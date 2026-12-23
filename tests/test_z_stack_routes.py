@@ -394,7 +394,7 @@ def test_projection_is_printed_when_the_ome_zarr_images_are_left_out(tmp_path):
     write_ngff(tmp_path / "exp/c/r/a.ome.zarr", stack, "zyx")
     write_ome(tmp_path / "exp/c/r/b.ome.tif", stack, "ZYX", **CALIBRATED)
     scan = scan_dataset(tmp_path / "exp", tmp_path / "out", exclude=["c/r/a.ome.zarr"])
-    args = Namespace(experiment="exp", output="out")
+    args = Namespace(experiment="exp", output="out", axes=None)
     for given, found in ((scan.excluded, 3), ((), 0)):
         result = DatasetDescription(
             replace(scan, excluded=given),

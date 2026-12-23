@@ -153,7 +153,9 @@ def masks_axes_unknown_issue(paths: Sequence[str]) -> ValidationIssue:
         "are not named, so it is not known whether they have depth slices (Z). Masks are "
         "never projected, and no axis is guessed. Nothing was written.",
         paths,
-        "Check and export the mask axes correctly. If these masks belong to the original 3-D "
+        "If you know the axes, state them once per mask type, for example --mask-axes Cells=ZYX "
+        '(in Python, mask_axes={"Cells": "ZYX"}). Otherwise check and export the mask axes '
+        "correctly. If these masks belong to the original 3-D "
         "images, keep them separate from the projected experiment.",
     )
 

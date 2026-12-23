@@ -187,6 +187,15 @@ def _add_projection_options(convert: argparse.ArgumentParser) -> None:
         "first slice as 0 (4:5 is slice 4 alone). Every selected image must contain that "
         "range. Default: all slices",
     )
+    convert.add_argument(
+        "--mask-axes",
+        action="append",
+        default=[],
+        metavar="TYPE=ROLES",
+        help="with --project: the axes of a mask type whose files do not name them, one role "
+        "(Y, X, Z or T) per axis as stored, for example Cells=ZYX (repeatable). It only tells "
+        "whether these masks have depth slices; masks are never projected",
+    )
 
 
 def _method(text: str) -> str:
@@ -218,6 +227,9 @@ def convert_command(args: argparse.Namespace) -> int:
     if args.z_range is not None and args.project is None:
         print("--z-range needs --project: it chooses the slices to project.", file=sys.stderr)
         return 2
+    if args.mask_axes and args.project is None:
+        print("--mask-axes needs --project: masks are looked at only then.", file=sys.stderr)
+        return 2
     pre = preflight(args.experiment, args.to, exclude=args.exclude)
     mapping = mapping_option(args, pre, None)
     if mapping is None or mapping is False:
@@ -232,6 +244,7 @@ def convert_command(args: argparse.Namespace) -> int:
         memory_limit=args.memory_limit,
         progress=print_progress,
         masks_folder=masks,
+        mask_axes=args.mask_axes or None,
         projection=None if args.project is None else Projection(args.project, args.z_range),
         store=args.store,
     )

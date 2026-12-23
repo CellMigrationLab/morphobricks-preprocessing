@@ -156,6 +156,7 @@ class ConversionOptions(TypedDict, total=False):
     memory_limit: int
     progress: Callable[[int, int, str], None] | None
     masks_folder: str | os.PathLike | None
+    mask_axes: Mapping[str, str] | None
     projection: Projection | None
     store: str
 
@@ -201,6 +202,10 @@ def convert_experiment(
         slices (the warning ``projection_masks_3d``: they are not carried) and for masks of
         the images to project that could not be looked at, which stop the projection
         (``projection_masks_unverified``).
+    mask_axes
+        With ``projection``: the axes of mask types whose files do not name them, as the run
+        takes them (``{"Cells": "ZYX"}``); without them such masks stop the projection
+        (``projection_masks_axes_unknown``).
     projection
         Write every image as a 2-D projection of its Z-stack (:class:`.projection.Projection`:
         a method, no default, and an optional slice range for the whole experiment) instead
@@ -247,6 +252,7 @@ def convert_experiment(
         memory_limit,
         projection=projection,
         masks_folder=masks_folder,
+        mask_axes=options.get("mask_axes"),
         store=store,
     )
     if has_errors(issues):

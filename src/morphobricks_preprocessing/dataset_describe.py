@@ -35,7 +35,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .axes import AxisMapping, prefill_experiment_mapping
+from .axes import AxisMapping, AxisReview, prefill_experiment_mapping, reference_axes
 from .axis_review import review_axes
 from .channel_order import CHANNEL_ORDER_DIFFERS as CHANNEL_ORDER_DIFFERS
 from .channel_order import agreement, header_order_issues
@@ -107,6 +107,10 @@ class FastStatements:
         With a colour list only: True for every acquisition, or the acquisition folders
         (relative to the experiment) whose images store R, G and B as three interleaved
         samples although their TIFF header does not say colour (experiment-v1 4.4b).
+    axes
+        The axis roles you confirm for every image (an :class:`.axes.AxisMapping`, or one letter
+        per stored axis, ``"ZYX"``, ``-`` for none), when the headers do not name every axis:
+        the channel counts are then read through them. None: from the headers alone.
     """
 
     channels: Sequence[str]
@@ -116,6 +120,7 @@ class FastStatements:
     accept_ids: bool = False
     ids: Mapping[str, str] = field(default_factory=dict)
     rgb_header_override: bool | Sequence[str | bool] = False
+    axes: AxisMapping | str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a statement of the wrong kind; nothing is coerced, dropped or defaulted.
@@ -137,6 +142,8 @@ class FastStatements:
             raise TypeError("ids: a mapping {folder label: ID}")
         if isinstance(self.rgb_header_override, (str, bytes)):
             raise TypeError("rgb_header_override: give True or a list of folders, not a string")
+        if not isinstance(self.axes, AxisMapping | str | None):
+            raise TypeError(f"axes: an AxisMapping or a text like 'ZYX', got {self.axes!r}")
 
 
 @dataclass(frozen=True)
@@ -276,6 +283,22 @@ def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
     return key, (() if tagged is None else tuple(tagged.raw_channel_names)), inspected
 
 
+def _roles_given(
+    given: AxisMapping | str | None, inspected: MetadataReport
+) -> tuple[AxisMapping | None, str | None]:
+    """Return the user's axis roles for these images (None when not given), or why not."""
+    if given is None or isinstance(given, AxisMapping):
+        return given, None
+    axes = reference_axes(inspected.files)
+    try:
+        return AxisMapping(axes or "", tuple(given)), None
+    except ValueError:
+        return None, (
+            f"the axis roles {given} (--axes) do not fit the images, whose axes are "
+            f"{axes or 'not known'}: give one role (X, Y, Z, C, T or -) for each axis"
+        )
+
+
 def describe_fast(
     scan: DatasetScan,
     statements: FastStatements,
@@ -320,15 +343,23 @@ def describe_fast(
         rgb_override=override,
     )
     blockers += unknown
+    axes, misfit = _roles_given(statements.axes, inspected)
+    if misfit is not None:
+        blockers.append(misfit)
     if not channels:
         blockers.insert(0, "give the tagged unit's channel IDs in order (--channels)")
     if not statements.image_type:
         blockers.insert(0, "give the image type of the list (--image-type)")
     if answers is None or blockers:
         return replace(base, blockers=tuple(blockers))
-    found = inspected.issues
+    found, review = inspected.issues, None
     suggested = prefill_experiment_mapping(inspected) if missing_as_singleton else None
-    if suggested is not None:
+    if axes is not None:  # judged as the run judges them, the choice on Z-stacks left to it
+        review = review_axes(
+            inspected, axes, missing_as_singleton=missing_as_singleton, keep_z_stacks=True
+        )
+        found = review.combined_issues(inspected)
+    elif suggested is not None:
         found = missing_answered(
             found,
             review_axes(inspected, suggested, missing_as_singleton=True, keep_z_stacks=True),
@@ -337,14 +368,18 @@ def describe_fast(
     if refused:  # an image whose header cannot be read is never published unchecked
         return replace(base, answers=answers, issues=tuple(refused))
     gate = (consumer, statements.image_type)
-    made = _checked_fast(replace(base, answers=answers), draft, inspected.files, publish, gate)
+    made = _checked_fast(
+        replace(base, answers=answers), draft, inspected.files, publish, gate, (axes, review)
+    )
     done = made.published or made.unchanged
-    return _with_z_question(made, inspected) if done else made
+    return _with_z_question(made, inspected, axes) if done else made
 
 
-def _with_z_question(made: DatasetDescription, inspected: MetadataReport) -> DatasetDescription:
-    """Say whether ``check``, with the roles the headers suggest, will ask for the Z choice."""
-    axes = prefill_experiment_mapping(inspected)
+def _with_z_question(
+    made: DatasetDescription, inspected: MetadataReport, given: AxisMapping | None = None
+) -> DatasetDescription:
+    """Say whether ``check`` will ask for the Z choice, with the roles given or suggested."""
+    axes = given or prefill_experiment_mapping(inspected)
     if axes is None:  # the headers' own refusal, which no --axes and no choice answers
         asked = any(header_depth_slices(found) > 1 for found in inspected.files)
     else:
@@ -373,14 +408,27 @@ def _checked_fast(
     headers: list,
     publish: bool,
     consumer: tuple[ConsumerRequest | None, str] = (None, ""),
+    confirmed: tuple[AxisMapping | None, AxisReview | None] = (None, None),
 ) -> DatasetDescription:
-    """Build the candidate, check every image against it, then publish when asked."""
+    """Build the candidate, check every image against it, then publish when asked.
+
+    ``confirmed``: the axis roles the user gave and their review, or None for both.
+    """
+    axes, review = confirmed
     try:
         candidate = description_from_draft(draft, base.answers)
     except DraftError as exc:
         return replace(base, refusal=str(exc))
     headers_of = (candidate, base.scan.discovery, headers, set(base.scan.excluded))
-    report = check_physical(candidate, base.scan.discovery, headers, excluded=base.scan.excluded)
+    mappings = {} if review is None else review.file_mappings
+    roles = {path: found.roles for path, found in mappings.items()}
+    report = check_physical(
+        candidate,
+        base.scan.discovery,
+        headers,
+        excluded=base.scan.excluded,
+        roles=roles,
+    )
     found = replace(
         base,
         description=candidate,
@@ -391,13 +439,13 @@ def _checked_fast(
         agreement=agreement(*headers_of),
     )
     gate = describe_gate(
-        consumer[0], base.scan, axes=None, image_type=consumer[1], issues=found.issues
+        consumer[0], base.scan, axes=axes, image_type=consumer[1], issues=found.issues
     )
     found = gated(found, gate)
     if base.scan.published is not None:  # described before: the same again, or a change
         if not found.ready or not _same_statements(candidate, base.scan.published.description):
             return found
-        return replace(found, unchanged=True, run_axes=axes_for_run(headers))
+        return replace(found, unchanged=True, run_axes=_run_axes(headers, axes))
     if not publish or not found.ready:
         return found
     if (refused := rechecked(found, gate)) is not None:  # just before publication
@@ -405,7 +453,12 @@ def _checked_fast(
     output = base.scan.output_folder
     output.mkdir(parents=True, exist_ok=True)
     publication = publish_description(output, candidate, base_sha256="absent", write_design=True)
-    return replace(found, publication=publication, run_axes=axes_for_run(headers))
+    return replace(found, publication=publication, run_axes=_run_axes(headers, axes))
+
+
+def _run_axes(headers: list, given: AxisMapping | None) -> AxisAnswer:
+    """Return the run's answer on the axis roles: the roles given, already reviewed, if any."""
+    return axes_for_run(headers) if given is None else AxisAnswer(given, stated=True)
 
 
 def describe_dataset(
@@ -429,9 +482,10 @@ def describe_dataset(
         :class:`FastStatements` (a new fast-mode description) or the strict
         :class:`.draft_answers.DraftAnswers`.
     axes
-        Strict answers only: the axis roles the user confirmed for every image. Without them
-        nothing can be published and :attr:`DatasetDescription.suggested_axes` holds the
-        headers' suggestion.
+        The axis roles the user confirmed for every image. Strict answers need them: without
+        them nothing can be published and :attr:`DatasetDescription.suggested_axes` holds the
+        headers' suggestion. Fast-mode statements need them only when the headers leave an axis
+        without a name (the same as :attr:`FastStatements.axes`).
     missing_as_singleton
         Whether images lacking some axes have one plane along them.
     removals
@@ -508,6 +562,9 @@ def _answered(
     """Check fast or strict answers (``strict``: axes, singleton, removals, day); publish them."""
     axes, missing, removals, day = strict
     if isinstance(answers, FastStatements):
+        if axes is not None and answers.axes not in (None, axes):
+            raise ValueError("axes: given twice, with two different values")
+        answers = answers if axes is None else replace(answers, axes=axes)
         return describe_fast(
             scan, answers, publish=publish, consumer=consumer, missing_as_singleton=missing
         )

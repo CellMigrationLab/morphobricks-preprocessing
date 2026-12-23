@@ -72,6 +72,23 @@ true. Then check and run preprocessing.""",
     return describe
 
 
+def _add_dimension_options(describe: argparse.ArgumentParser) -> None:
+    """Add what the user states about the stored dimensions, as for ``check`` and ``run``."""
+    describe.add_argument(
+        "--axes",
+        metavar="ROLES",
+        help="roles of the stored dimensions, in their stored order (as for check and run), when "
+        "the image headers do not name them: for example ZYX for Z-stacks. Not needed for "
+        "images whose headers name every axis",
+    )
+    describe.add_argument(
+        "--missing-as-singleton",
+        action="store_true",
+        help="confirm that an image without a particular dimension has size 1 along it, for "
+        "example a plane image beside Z-stacks; give it to check and run too",
+    )
+
+
 def _add_fast_options(describe: argparse.ArgumentParser) -> None:
     """Add the fast-mode statements of ``describe`` (Spec ADR 0006, :mod:`.fast_answers`)."""
     describe.add_argument(
@@ -114,12 +131,6 @@ def _add_fast_options(describe: argparse.ArgumentParser) -> None:
         help="the date on which you confirm the description, written YYYY-MM-DD",
     )
     describe.add_argument(
-        "--missing-as-singleton",
-        action="store_true",
-        help="confirm that an image without a particular dimension has size 1 along it, for "
-        "example a plane image beside Z-stacks; give it to check and run too",
-    )
-    describe.add_argument(
         "--rgb-header-override",
         action="append",
         nargs="?",
@@ -133,4 +144,5 @@ def _add_fast_options(describe: argparse.ArgumentParser) -> None:
         "experiment folder before this option. An image that is not three interleaved "
         "samples is still refused",
     )
+    _add_dimension_options(describe)
     add_consumer_options(describe)  # Spec ADR 0009 (O7): fast-mode publication only

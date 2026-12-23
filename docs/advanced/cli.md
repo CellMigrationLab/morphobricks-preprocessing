@@ -132,6 +132,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 | `--confirmed-on YYYY-MM-DD` | The date of your statements | none |
 | `--rgb-header-override [FOLDER]` | The three interleaved samples are R, G, B although the TIFF header does not say RGB (repeatable with a folder) | off |
 | `--strict` | Per-acquisition channel descriptions, completed and published in the notebook | off (fast mode) |
+| `--axes ROLES` | Your roles for the stored dimensions, as for `run`, when the image headers do not name them, for example `ZYX` | from the headers |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that a dimension absent from an image has size 1, for example plane images beside Z-stacks | off |
 | `--publish` | Validate and save the description; without it, show a preview only | off |
 | `--consumer ID` / `--no-consumer` | Fast mode only: check the description for the app that will read the run (below) / check none | none: nothing is checked |
@@ -745,6 +746,7 @@ the file, so look at a copy.
 | `--store ome-tiff\|ome-zarr` | `ome-tiff`: correct the axis metadata where needed and copy the other images as they are; `ome-zarr`: convert every image read to OME-Zarr | `ome-tiff` |
 | `--project max\|mean\|sum` | Project the Z slices of each image; Z must be among the roles | no projection; no default method |
 | `--z-range START:STOP` | With `--project`: the Z slices to project | all slices |
+| `--mask-axes TYPE=ROLES` | With `--project`: the axes of a mask type whose files do not name them, as for `run` (repeatable). Masks are never projected | none |
 | `--exclude PATH` | Copy this image unchanged instead of converting it (repeatable); give the same exclusion whenever you describe, check or run the copies | none |
 | `--missing-as-singleton` | Confirm that an image without a particular dimension has size 1 along it | off |
 | `--output FOLDER` | The output folder of your runs on the originals, named in the next commands printed and where the masks folder is looked up | `EXPERIMENT_MorphoBricks_Preprocessing` |
@@ -887,7 +889,7 @@ Whether to project Z-stacks or keep them is
 [your choice](calibration-and-conversion.md#z-stacks-keep-them-or-project-them). `--project max`, `mean` or
 `sum` writes projected copies; there is no default method, and `--project` without one is an invalid command line (exit 2). `--z-range 2:10` uses only those
 slices of every image, zero-based with the end excluded (`4:5` is slice 4 alone); every image
-must have them. `--z-range` without `--project` is refused (exit 2). In Python:
+must have them. `--z-range` or `--mask-axes` without `--project` is refused (exit 2). In Python:
 `convert_experiment(..., projection=Projection("max", (2, 10)))`.
 
 ```bash
@@ -963,7 +965,7 @@ The card is not shown when another brick embeds step 1 without the output folder
 
 Exit status of `convert`: 0 when the copies were written or reused; 1 when the conversion was
 refused or failed; 2 for an invalid command line (including `--project` without a method and
-`--z-range` without `--project`).
+`--z-range` or `--mask-axes` without `--project`).
 
 ## Converting a mask (`convert-mask`)
 
