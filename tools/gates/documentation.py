@@ -324,8 +324,7 @@ def local_figure(root: Path, line: str) -> bool:
         return False
 
 
-def check_page(file: str, page: Page, root: Path, register: dict | None = None,
-               upcoming: list[str] | None = None) -> list[Issue]:
+def check_page(file: str, page: Page, root: Path, register: dict | None = None) -> list[Issue]:
     """Check required sections once, in order, and with actual content."""
     gate, required = GATES[file], REQUIRED[file]
     issues: list[Issue] = []
@@ -387,7 +386,7 @@ def check_page(file: str, page: Page, root: Path, register: dict | None = None,
     for section in page.sections:
         prose.setdefault(section.title, []).extend(section.prose)
     for section, rule, detail, size in documentation_usage.content_findings(root, file, page.blocks, prose, register,
-                                                                       page.source, upcoming):
+                                                                       page.source):
         add(section, rule, detail, size)
     return issues
 
@@ -426,10 +425,8 @@ def findings(root: Path) -> list[Issue]:
             issues.append(Issue(GATES[name], name, "<page>", "unreadable", 1, str(exc)))
             continue
         pages[name] = parse_page(text)
-    # S1: an upcoming release is marked only in the guide's Installation, for both pages.
-    upcoming = [line for s in pages[GUIDE].sections if s.title == "Installation" for line in s.prose] if GUIDE in pages else []
     for name, page in pages.items():
-        issues.extend(check_page(name, page, root, register, upcoming))
+        issues.extend(check_page(name, page, root, register))
     # Same stable issue key convention as G2; no line numbers in keys.
     unique: dict[str, Issue] = {}
     for issue in issues:

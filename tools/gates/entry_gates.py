@@ -69,7 +69,7 @@ def default_findings(declarations: Mapping[str, Mapping[str, Mapping]]) -> list[
             row = rows.get(name)
             if row is None:
                 problems.append(f"{name} is not in the Spec's closed list of defaults")
-            elif row.get("scope") == "notebook_only":
+            elif row.get("scope") == "notebook_only" and Path(file).parent.name not in row.get("packages", ()):
                 problems.append(f"{name} has a default only in the notebook card ({row['source']})")
             else:
                 if field.get("type") != row["type"]:
@@ -197,7 +197,14 @@ def _folded(node: ast.AST) -> object:
         value = _folded(node.operand)
         return UNKNOWN if value is UNKNOWN else not value
     if isinstance(node, ast.BoolOp):
+        # a literal operand that decides the result decides it whatever the others are
+        # (``False and x``, ``x or True``; Spec issue: ChatGPT cc B1)
         values = [_folded(v) for v in node.values]
+        decided = [v for v in values if v is not UNKNOWN]
+        if isinstance(node.op, ast.And) and any(not v for v in decided):
+            return False
+        if isinstance(node.op, ast.Or) and any(decided):
+            return True
         if UNKNOWN in values:
             return UNKNOWN
         return all(values) if isinstance(node.op, ast.And) else any(values)
@@ -237,6 +244,24 @@ def _yields(statement: ast.AST) -> bool:
         if not isinstance(node, (*FUNCTIONS, ast.ClassDef, ast.Lambda)):
             stack.extend(ast.iter_child_nodes(node))
     return False
+
+
+def _cannot_raise(statements: list[ast.stmt]) -> bool:
+    """Return whether a ``try`` body cannot raise, so that none of its ``except`` handlers runs: it holds
+    only ``pass``, ``...`` or literal expressions (a docstring)."""
+    return all(isinstance(s, ast.Pass) or (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))
+               for s in statements)
+
+
+def _empty_loop(node: ast.AST) -> bool:
+    """Return whether a ``for`` loop iterates a literal empty collection (``for _ in []``): its body never runs."""
+    if not isinstance(node, (ast.For, ast.AsyncFor)):
+        return False
+    value = _folded(node.iter)
+    try:
+        return value is not UNKNOWN and len(value) == 0
+    except TypeError:
+        return False
 
 
 def _breaks(statements: list[ast.stmt], jump: type = ast.Break) -> bool:
@@ -422,16 +447,23 @@ class _Reader:
                 return "jump"
         return "on"
 
-    def live(self, root: ast.AST, first: bool = False) -> list[ast.AST]:
+    def live(self, root: ast.AST, first: bool = False, reported: bool = True) -> list[ast.AST]:
         """Return the nodes of a function that run with their failures reported.
 
         Not followed: a statement after a ``return``, ``raise``, ``break``, ``continue`` or ``pytest.skip``
         / ``fail`` / ``xfail`` / ``exit`` of its list; the body under an expected or swallowed
         ``AssertionError`` (``with pytest.raises`` or ``suppress``, by name too; an ``except`` that catches
-        it and does not raise again; a ``finally`` that returns, breaks or continues); the arguments of
-        ``pytest.raises(E, f, ...)``; a branch a literal condition excludes (``if not True``, ``1 == 2``);
+        it and does not raise again; a ``finally`` that returns, breaks or continues, which swallows the
+        failures of the body, the handlers and the ``else``); the arguments of ``pytest.raises(E, f, ...)``;
+        a branch a literal condition excludes (``if not True``, ``1 == 2``); the body of a ``for`` over a
+        literal empty collection; an operand a literal one short-circuits (``False and x``); the handlers of
+        a ``try`` whose body cannot raise (``pass`` only); the ``else`` of a ``try`` whose body always leaves;
         a lambda; a nested function or class (:func:`compares` follows one that runs). With ``first``
         (a generator run by ``next``), a statement after the first ``yield`` of its list.
+
+        Without ``reported`` (G10: what code runs at all, failures reported or not), the bodies under an
+        expected or swallowed failure, the arguments of ``pytest.raises(E, f, ...)``, lambdas and nested
+        functions are followed too; only code that cannot run is left out.
         """
         found: list[ast.AST] = []
 
@@ -453,21 +485,29 @@ class _Reader:
 
         def visit(node: ast.AST) -> None:
             found.append(node)
-            if isinstance(node, ast.Lambda) or (node is not root and isinstance(node, (*FUNCTIONS, ast.ClassDef))):
+            if reported and (isinstance(node, ast.Lambda)
+                             or (node is not root and isinstance(node, (*FUNCTIONS, ast.ClassDef)))):
                 return
             if isinstance(node, (ast.With, ast.AsyncWith)):
                 for item in node.items:
                     visit(item.context_expr)
-                if not any(self.expects_failure(item.context_expr) for item in node.items):
+                if not reported or not any(self.expects_failure(item.context_expr) for item in node.items):
                     block(node.body)
                 return
             if isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
+                # a ``finally`` that returns, breaks or continues swallows every failure before it
+                hidden = reported and swallowing(node.finalbody)
                 swallowed = any(self.catches([h.type]) and self.ends(h.body) != "raise" for h in node.handlers)
-                if not swallowed and not swallowing(node.finalbody):
+                if not hidden and not (reported and swallowed):
                     block(node.body)
-                for handler in node.handlers:
-                    block(handler.body)
-                block(node.orelse)
+                for handler in node.handlers:  # the exception names are read (``except ERR``), run or not
+                    found.append(handler)
+                    if handler.type is not None:
+                        visit(handler.type)
+                    if not hidden and not _cannot_raise(node.body):
+                        block(handler.body)
+                if not hidden and not self.exits(node.body):
+                    block(node.orelse)
                 block(node.finalbody)
                 return
             if isinstance(node, (ast.If, ast.While, ast.IfExp)):
@@ -476,7 +516,18 @@ class _Reader:
                     taken = node.body if value else node.orelse
                     block(taken) if isinstance(taken, list) else visit(taken)
                     return
-            if isinstance(node, ast.Call) and self.expects_failure(node):
+            if _empty_loop(node):
+                visit(node.iter)
+                block(node.orelse)
+                return
+            if isinstance(node, ast.BoolOp):
+                for value in node.values:  # ``False and x``: ``x`` never runs
+                    visit(value)
+                    folded = _folded(value)
+                    if folded is not UNKNOWN and bool(folded) is isinstance(node.op, ast.Or):
+                        return
+                return
+            if reported and isinstance(node, ast.Call) and self.expects_failure(node):
                 visit(node.func)
                 return
             for _, value in ast.iter_fields(node):

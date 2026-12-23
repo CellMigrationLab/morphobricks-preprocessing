@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the MorphoBricks-Spec ADR 0014 gates (S7, G1-G14) on a brick.
+"""Run the MorphoBricks-Spec ADR 0014 gates (S7, G1-G15) on a brick.
 
 Shared by every brick (ADR 0014 S9): vendored byte for byte into each brick's ``tools/gates/`` by
 the Spec's ``tools/vendor_gates.py``. Never edit a brick's copy; fix the Spec and re-pin.
@@ -46,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # ``python -I`` does not add the script's folder
 
 import notebooks  # noqa: E402
+import cross_brick  # noqa: E402
 import entry_gates  # noqa: E402
 import scan  # noqa: E402
 from scan import Finding, Limits, Unit  # noqa: E402
@@ -85,6 +86,8 @@ class Brick:
     units: list[Unit] = field(default_factory=list)
     cells: list[Unit] = field(default_factory=list)
     tests: list[Unit] = field(default_factory=list)
+    others: list[Unit] = field(default_factory=list)
+    """The brick's other Python files (test helpers, tools), which G15 alone reads."""
     problems: list[str] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
 
@@ -132,6 +135,9 @@ def load(root: Path, register_path: str = DEFAULT_REGISTER) -> Brick:
     for pattern in config.get("tests", ["tests/**/test_*.py"]):
         for test in sorted(filter(kept, root.glob(pattern))):
             _parse(brick, brick.tests, brick.relative(test), test.read_text(encoding="utf-8"))
+    read = {unit.name for unit in [*brick.units, *brick.tests]}
+    for name in cross_brick.other_sources(root, read, excluded):
+        _parse(brick, brick.others, name, (root / name).read_text(encoding="utf-8"))
     return brick
 
 
@@ -402,13 +408,25 @@ def _package_name(node: ast.AST, aliases: Mapping[str, str], package: str) -> st
     return None
 
 
-def _called_names(node: ast.AST, aliases: Mapping[str, str], package: str) -> set[str]:
-    """Return the callables a test calls, or hands to a call (``cli_refusal(main, argv)``).
+def _runnable(node: ast.AST, aliases: Mapping[str, str]) -> list[ast.AST]:
+    """Return the nodes of a test or helper that can run: a function's code less what cannot run (a branch a
+    literal condition excludes, a statement after a ``return``/``raise``/``pytest.skip``, the body of a loop
+    over a literal empty collection, an operand ``False and`` skips; :meth:`entry_gates._Reader.live`
+    without ``reported``). Lambdas and nested functions count, as before; so do the decorators
+    (``@pytest.mark.parametrize("code", ["E_X"])``) and argument defaults. Any other node: all of it."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        signature = [n for part in [*node.decorator_list, node.args] for n in ast.walk(part)]
+        return signature + entry_gates._Reader([node], aliases).live(node, reported=False)
+    return list(ast.walk(node))
+
+
+def _called_names(nodes: Iterable[ast.AST], aliases: Mapping[str, str], package: str) -> set[str]:
+    """Return the callables a test calls, or hands to a call (``cli_refusal(main, argv)``), in these nodes.
 
     A name only referenced (``assert main and run``) is not called (audit F29).
     """
     names = set()
-    for call in ast.walk(node):
+    for call in nodes:
         if isinstance(call, ast.Call):
             for part in [call.func, *call.args, *(k.value for k in call.keywords)]:
                 name = _package_name(part, aliases, package)
@@ -423,26 +441,31 @@ def _module_tables(unit: Unit, names: set[str]) -> list[ast.AST]:
             if isinstance(node, (ast.Assign, ast.AnnAssign)) and scan._bound_names(node) & names]
 
 
-def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str], list[ast.AST]]:
-    """Return ``(callables called, strings written, nodes run)`` by a test and the helpers of its file it calls, at any depth.
+def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str], list[ast.AST], list[ast.AST]]:
+    """Return ``(callables called, strings written, nodes run, code that can run)`` by a test and the helpers
+    of its file it calls, at any depth.
 
-    Helpers are the file's module-level functions; one calling another is followed (audit F30).
+    Helpers are the file's module-level functions; one calling another is followed (audit F30). Only code
+    that can run counts (:func:`_runnable`): ``if False: main([...])`` runs nothing (ChatGPT cc B2).
     """
     aliases = scan.import_aliases(unit)
     helpers = {node.name: node for node in unit.tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
                and not node.name.startswith("test")}
     fixtures = {arg.arg for arg in test.args.args} if isinstance(test, (ast.FunctionDef, ast.AsyncFunctionDef)) else set()
     seen = fixtures & set(helpers)  # a fixture of the same file is part of the test
-    todo, called, strings, nodes = [test, *(helpers[name] for name in seen)], set(), set(), []
+    todo, called, strings, nodes, runnable = [test, *(helpers[name] for name in seen)], set(), set(), [], []
     while todo:
         node = todo.pop()
         nodes.append(node)
-        found = _called_names(node, aliases, package)
+        live = _runnable(node, aliases)
+        runnable += live
+        found = _called_names(live, aliases, package)
         called |= found
-        names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
-        strings |= {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+        names = {n.id for n in live if isinstance(n, ast.Name)}
+        strings |= {n.value for n in live if isinstance(n, ast.Constant) and isinstance(n.value, str)}
         for table in _module_tables(unit, names):  # ``ROUTES = {"cli": _cli}`` then ``route(root)``
             nodes.append(table)
+            runnable += list(ast.walk(table))
             strings |= {n.value for n in ast.walk(table) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
             listed = {_package_name(n, aliases, package) for n in ast.walk(table) if isinstance(n, (ast.Name, ast.Attribute))}
             found |= listed - {None}
@@ -450,7 +473,7 @@ def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str],
         for name in found & set(helpers) - seen:
             seen.add(name)
             todo.append(helpers[name])
-    return called, strings, nodes
+    return called, strings, nodes, runnable
 
 
 def _names_code(strings: Iterable[str], code: str) -> bool:
@@ -515,27 +538,48 @@ SUBPROCESS = frozenset({"subprocess.run", "subprocess.call", "subprocess.check_c
 """G10: the calls that start a command line; a script route is run when one starts the script."""
 
 
+INTERPRETER_FLAGS = frozenset({"-I", "-E", "-s", "-S", "-u", "-B", "-b", "-bb", "-O", "-OO", "-q", "-P", "-d", "-v"})
+"""G10: the Python interpreter options that may come before ``-m module`` (each takes no value)."""
+INTERPRETER_VALUED = frozenset({"-W", "-X"})
+"""G10: the interpreter options followed by a value (``-X dev``) that may come before ``-m module``."""
+
+
+def _interpreter(node: ast.AST, aliases: Mapping[str, str]) -> bool:
+    """Return whether an argv word starts Python: ``sys.executable``, or a literal ``python``/``python3[.N]``."""
+    if scan.dotted(node, aliases) == "sys.executable":
+        return True
+    return (isinstance(node, ast.Constant) and isinstance(node.value, str)
+            and re.fullmatch(r"python(?:3(?:\.\d+)?)?(?:\.exe)?", Path(node.value).name) is not None)
+
+
 def command_lines(nodes: Iterable[ast.AST], aliases: Mapping[str, str]) -> set[tuple[str, ...]]:
-    """Return what the ``subprocess`` calls of these nodes start: ``("toy",)`` for ``["toy", ...]`` and
+    """Return what the ``subprocess`` calls among these nodes start: ``("toy",)`` for ``["toy", ...]`` and
     ``("-m", "pkg.cli")`` for ``[sys.executable, "-m", "pkg.cli", ...]``.
 
     Only a literal list or tuple given to the call (first argument or ``args=``); a string with
-    ``shell=True``, or a list built elsewhere, is not read.
+    ``shell=True``, or a list built elsewhere, is not read. A module runs only when the interpreter
+    (``sys.executable`` or ``python``) is the first word and ``-m`` its first option that is not one of
+    :data:`INTERPRETER_FLAGS`: in ``[sys.executable, "-c", "pass", "-m", "toy.cli"]`` or ``["echo", "-m",
+    "toy.cli"]`` the module is only an argument (ChatGPT cc B2). The nodes are the flat list of code that
+    runs (:func:`_reach`), so a call in dead code is not read.
     """
     found: set[tuple[str, ...]] = set()
-    for node in nodes:
-        for call in ast.walk(node):
-            if not (isinstance(call, ast.Call) and scan.dotted(call.func, aliases) in SUBPROCESS):
-                continue
-            argv = _argument(call, 0, "args")
-            if not isinstance(argv, (ast.List, ast.Tuple)) or not argv.elts:
-                continue
-            words = [e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None for e in argv.elts]
-            if words[0]:
-                found.add((words[0],))
-            for first, second in zip(words, words[1:]):
-                if first == "-m" and second:
-                    found.add(("-m", second))
+    for call in nodes:
+        if not (isinstance(call, ast.Call) and scan.dotted(call.func, aliases) in SUBPROCESS):
+            continue
+        argv = _argument(call, 0, "args")
+        if not isinstance(argv, (ast.List, ast.Tuple)) or not argv.elts:
+            continue
+        words = [e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None for e in argv.elts]
+        if words[0]:
+            found.add((words[0],))
+        if not _interpreter(argv.elts[0], aliases):
+            continue
+        position = 1
+        while position < len(words) and (words[position] in INTERPRETER_FLAGS or words[position] in INTERPRETER_VALUED):
+            position += 2 if words[position] in INTERPRETER_VALUED else 1
+        if position + 1 < len(words) and words[position] == "-m" and words[position + 1]:
+            found.add(("-m", words[position + 1]))
     return found
 
 
@@ -563,7 +607,7 @@ def route_findings(brick: Brick) -> list[Finding]:
     callables = brick.register.get("route_callables", {})
     drivers = route_drivers(brick)
     reached = {key: _reach(node, units[key.split("::")[0]], brick.package) for key, node in functions.items()}
-    started = {key: command_lines(reached[key][2], scan.import_aliases(units[key.split("::")[0]])) for key in functions}
+    started = {key: command_lines(reached[key][3], scan.import_aliases(units[key.split("::")[0]])) for key in functions}
     findings = [Finding("G10", where, "<routes>", f"route {name} not registered", 1,
                         f"{name}: a shipped route the register omits (add its row and its test)")
                 for name in sorted(documented_routes(brick) - {r.get("ships", r["name"]) for r in rows.values()})]
@@ -581,7 +625,7 @@ def route_findings(brick: Brick) -> list[Finding]:
             if test not in functions:
                 brick.problems.append(f"G10 register: refusal {refusal['code']} names a test that does not exist: {test}")
                 continue
-            called, strings, _ = reached[test]
+            called, strings, *_ = reached[test]
             if _names_code(strings, refusal["code"]):
                 routes |= {route for route in refusal["applies_to"] if _runs(drivers[route], called, strings, started[test])}
         missing = sorted(set(refusal["applies_to"]) - routes)
@@ -721,6 +765,9 @@ def all_findings(brick: Brick) -> tuple[list[Finding], list[str]]:
     for unit in {id(unit): unit for unit, _ in commands}.values():
         findings += scan.forbidden_imports(unit, wrappers.get("forbidden_imports", []))
     findings += fast_variant_findings(brick) + route_findings(brick) + entry_findings(brick)
+    findings += cross_brick.private_use_findings([*brick.units, *brick.cells, *brick.tests, *brick.others], brick.package)
+    findings += cross_brick.entry_point_findings((brick.root / "pyproject.toml").read_text(encoding="utf-8"),
+                                                 brick.package)
     notebook_problems = notebooks.plan(brick.root, register)[1]  # G9: every notebook run or excluded with a why
     return merged(findings), [*brick.problems, *register_problems(brick), *notebook_problems]
 

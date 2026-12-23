@@ -313,16 +313,25 @@ def test_the_closed_list_is_the_adrs():
         "fov_subset": ("fov_subset", "all"),
         "keep_border_objects": ("boolean", False),
         "inspection": ("string", "thumbnails"),
+        "design": ("string", "paired"),
+        "format": ("string", "parquet"),
     }
 
 
 def test_the_closed_list_is_the_vendored_gates():
-    # #664: a row the Spec adds to G11's list must reach SPEC_DEFAULTS (the device has no value)
+    # #664: a row the Spec adds to G11's list must reach SPEC_DEFAULTS; a notebook-only row's value
+    # (the device's) holds only for its packages, in BRICK_DEFAULTS
     path = Path(__file__).resolve().parents[1] / "tools" / "gates" / "spec_defaults.toml"
     rows = tomllib.loads(path.read_text(encoding="utf-8"))["defaults"]
-    assert {name: (row["type"], row.get("value")) for name, row in rows.items()} == {
+    shared = {n: None if "packages" in row else row.get("value") for n, row in rows.items()}
+    assert {name: (rows[name]["type"], value) for name, value in shared.items()} == {
         name: (row.type, row.value) for name, row in SPEC_DEFAULTS.items()
     }
+    assert {
+        (package, name): row["value"]
+        for name, row in rows.items()
+        for package in row.get("packages", ())
+    } == {key: row.value for key, row in BRICK_DEFAULTS.items()}
 
 
 def test_the_device_is_the_notebooks_only_in_the_notebook():

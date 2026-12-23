@@ -8,25 +8,25 @@ S9). A defect or a new need is fixed in the Spec, then every brick re-pins.
 | File | What |
 |---|---|
 | `scan.py` | The source scanners: G4 primitives, G5 duplicates, G6 constants, G8 layers, G9 thin wrappers |
-| `gates.py` | The runner: reads the brick, checks G3, G7, G10 and (through `entry_gates.py`) G11-G14, applies the baseline rules (G2) and G1 |
+| `gates.py` | The runner: reads the brick, checks G3, G7, G10 and (through `entry_gates.py` and `cross_brick.py`) G11-G15, applies the baseline rules (G2) and G1 |
 | `equivalence.py` | For the brick's route tests (S6, G10): what "identical" means between two routes |
 | `fast_variants.py` | For the brick's fast-variant tests (S2, G7): the edge-case inputs and the comparison |
 | `notebooks.py` | G9's notebook execution: every notebook, top to bottom, in a fresh kernel |
 | `entry_gates.py` | G11-G14 (ADR 0014 S10): entry defaults, shared settings, refusal codes, route comparison |
+| `cross_brick.py` | G15 (ADR 0014 S11, ADR 0018): private names of other bricks |
 | `spec_defaults.toml`, `shared_keys.toml`, `refusal_codes.toml` | The Spec data G11-G13 read: ADR 0007's closed list of defaults, the shared settings' constraints, the `ENTRY_*`/`RUN_FOLDER_*` codes; each entry cites its ADR row |
 | `code_rules.py` | The MorphoBricks code standards Ruff does not check (file and function size, layers, ownership) |
 
-`gates.py`, `scan.py` and `code_rules.py` are standard library only; `equivalence.py` and `fast_variants.py`
+`gates.py`, `scan.py`, `cross_brick.py` and `code_rules.py` are standard library only; `equivalence.py` and `fast_variants.py`
 import `numpy`/`pandas` when they compare arrays or tables, and `notebooks.py` needs `nbclient`, `nbformat` and
 `ipykernel`. Python 3.11 or newer.
 
 **Run the gates on Python 3.11** whenever the verdict counts: brick CI, the owner's local gate,
-release evidence and every baseline written or lowered. The scripts run on 3.11 or newer, but G5's
-clone sizes are not the same on every version: 3.12 tokenizes f-strings differently (PEP 701). G2
-compares those sizes exactly, so a baseline written on one version can fail on another
-([#103](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/103)). The brick baselines
-are in 3.11 sizes. Never grow or regenerate a baseline to absorb a version difference; until G5's
-sizes are made version-independent, a run on another version is not evidence.
+release evidence and every baseline written or lowered. The scripts run on 3.11 or newer. G5's
+clone sizes are the same on every version since an f-string counts as one token, as in 3.11
+(3.12 and later split it, PEP 701;
+[#103](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/103)). The brick baselines
+are in 3.11 sizes. Never grow or regenerate a baseline to absorb a version difference.
 
 ## In a brick
 
@@ -140,6 +140,10 @@ index), `env`, `cwd` (`"{work}"`: run in the temporary folder, for a notebook th
 identical by a SHA-256 test. The brick's `tools/check.py` imports it from `tools/gates/`, and the pin test
 replaces the SHA-256 test.
 
+It does not catch two things. A function called while its module loads, whose import closes a cycle: the
+package then fails with `ImportError` on import, and no cycle is reported. And `contextlib.suppress` reached
+through another name (`c = contextlib`), another module's `contextlib`, or `importlib`.
+
 ## Owner decisions (G2)
 
 A change that `--check-against` refuses (a baseline entry new or grown, a register loosening) is admitted by an
@@ -239,7 +243,11 @@ it with `--lower-baseline`), so the baseline always equals the code.
   its file at any depth, **calls** one of **that route's own** callables: its `[route_callables]` entry, its
   row's `callables` or the target of its `pyproject.toml` script or entry point (or hands it to a call,
   `cli_refusal(main, argv)`), starts its script in a `subprocess` call with a literal argument list
-  (`["toy", ...]`, `[sys.executable, "-m", "toy.cli", ...]`), or, for a notebook, names the notebook's file.
+  (`["toy", ...]`, `[sys.executable, "-m", "toy.cli", ...]`; `-m` counts only as the interpreter's first option
+  after `-I`, `-u`, `-X dev` and the like, never after `-c` or a script, nor for another program), or, for a
+  notebook, names the notebook's file. Only code that can run counts: not a branch a literal condition
+  excludes, code after a `return`/`raise`/`pytest.skip`, a loop over a literal empty collection, an operand
+  `False and` skips or the handlers of a `try` whose body is `pass` (ChatGPT review cc).
   Another route's callable does not count: a Python-only test does not run the CLI or a notebook row (Spec
   issue 109). A reference is not
   a call (`assert main` runs nothing), and `subprocess.run` does not reach a route called `run`. Each declared
@@ -257,7 +265,10 @@ it with `--lower-baseline`), so the baseline always equals the code.
   `suppress` of an `AssertionError` (directly, through a name, a walrus, a tuple target, a class attribute
   or `self.X` set in `setUp`, an attribute only when every binding of it is one; the class and its set-up
   are read for this only, not for `Volatile(files=...)`, and bind only `self.X`, never a bare name); an `except` that catches it without raising again; a `finally` that returns,
-  breaks or continues; a branch a literal condition excludes; a lambda (Spec issues 109, 112).
+  breaks or continues (it swallows the failures of the body, the handlers and the `else`); a branch a literal
+  condition excludes; a `for` over a literal empty collection; an operand a literal one short-circuits
+  (`False and check(o)`, `True or check(o)`); the handlers of a `try` whose body is `pass` only, and the
+  `else` of one whose body always leaves; a lambda (Spec issues 109, 112; ChatGPT review cc).
   **G14 limits (left to review):** a neutraliser applied indirectly (`ExitStack.enter_context(raises(...))`, a
   file-local `@contextmanager` that wraps `raises`); a dead condition that depends on run-time values
   (`if os.environ.get(...)`); a named result mutated before its assert (`d.clear()`, `d[:] = []`); a rebound
@@ -276,15 +287,23 @@ it with `--lower-baseline`), so the baseline always equals the code.
   and `setup_class` are followed) is not seen, and the test counts. G14 does not prove the routes had the same input.
   **G10 limits:** a route callable is matched by its bare name (a file-local `def main` counts as the CLI); a
   callable the test monkeypatches still counts; a notebook named but not executed counts, and one found by
-  `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a command line built outside the
+  `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a route run in code whose reachability
+  depends on run-time values (`if os.environ.get(...)`), or a `try` handler reached only when a call raises,
+  counts; a command line built outside the
   `subprocess` call, or run with `shell=True`, is not read; a refusal counts on a route when one test of the
   refusal runs the route and names the code, even in different places. **G1 limits:** the JUnit report is not
   bound to a commit (CI must write it in the same job, on the same checkout), and a parametrized test some of
   whose cases were deselected passes on the cases that ran.
+- **G15:** a private name (one leading underscore) of another brick's package, reached by an import, an attribute,
+  `getattr` or `import_module` with a constant, or handed out by an entry point the brick declares for another brick. It
+  reads every Python file git tracks (a file that does not parse fails, G1; name a broken fixture in `[brick] exclude`) and
+  the notebooks. Its key is `G15 file::function pkg.module._name`, its size the number of uses. The bricks' packages
+  are listed in `cross_brick.py`. **Not seen:** `y = x` then `y._name`, members of a call's result or an object, a path
+  inside a string, a name imported in one notebook cell and used in another.
 
 What the gates do not catch is in ADR 0014 S7: two formulas that compute one quantity with different
 primitives. Review still checks new math against the register.
 
-## Proposed documentation gates D1/D2 (not yet active)
+## Proposed documentation gates D1/D2 (required before a release tag)
 
-[ADR 0016](../../docs/adr/0016-federated-documentation.md) and its [documentation standard](../../docs/documentation-standard.md) propose a common README and standalone entry guide for every software brick. The draft `documentation.py` and `documentation_usage.py` (with `doc_links.py`, shared with `tools/check_doc_links.py`) check the two source Markdown files offline. They are vendored with this folder but inactive in a brick until its register opts in with `[documentation] adopted = true` (ADR 0016 D-E, S10); their findings are never baselined. Shared notebook-cell composition (ADR 0016 D-G) is deferred until after the coordinated release. Run `python tools/gates/documentation.py --audit /path/to/brick` for an audit. Spec self-tests: `python -I -m unittest discover -s tools -p test_documentation.py -v`. This draft is not called by `gates.py`; it does not change G1-G14, CI or baseline rules.
+[ADR 0016](../../docs/adr/0016-federated-documentation.md) and its [documentation standard](../../docs/documentation-standard.md) propose a common README and standalone entry guide for every software brick. The draft `documentation.py` and `documentation_usage.py` (with `doc_links.py`, shared with `tools/check_doc_links.py`) check the two source Markdown files offline. They are vendored with this folder but inactive in a brick until its register opts in with `[documentation] adopted = true` (ADR 0016 D-E, S10); their findings are never baselined. Shared notebook-cell composition (ADR 0016 D-G) is deferred until after the coordinated release. Run `python tools/gates/documentation.py --audit /path/to/brick` for an audit. Spec self-tests: `python -I -m unittest discover -s tools -p test_documentation.py -v`. This draft is not called by `gates.py`; it does not change G1-G14, CI or baseline rules. A brick's version is not tagged while D1 or D2 fails (ADR 0016 S11, owner decision of 15 December 2026).
