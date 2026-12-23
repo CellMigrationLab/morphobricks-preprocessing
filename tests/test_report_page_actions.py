@@ -71,7 +71,7 @@ def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     assert "1 warning of the channel-identity check concerns the same" in shown.found
     assert shown.sections == ("repeats", "identity")
     left = card(found, "A channel does not look like itself: DNA")  # day1's is not explained
-    assert left.found.startswith("In 1 imaging unit,")
+    assert left.found.startswith("In 1 well or dish,")
     assert sum(t.startswith("DNA:") for t in titles(found)) == 1
 
 
@@ -103,7 +103,7 @@ def test_a_difference_not_found_everywhere_is_its_own_card(inputs):
     found = with_findings(inputs, intensity(values))
     assert shared_shifts(found, found.findings.intensity) == []
     shown = card(found, "Repeats differ in DNA")
-    assert "DNA, 99.8th percentile: 3-fold in A, B" in shown.body
+    assert "DNA, brightest pixels: 3-fold in A, B" in shown.body
 
 
 def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
@@ -185,7 +185,8 @@ def test_a_missing_pixel_size_and_a_saturated_image_have_their_cards(inputs):
     full = [replace(s, saturated_fraction=(0.4,)) for s in flat.summaries]
     report = summaries_report(full, IntensityCheckSettings())
     shown = " ".join(a.found for a in actions(with_findings(inputs, report), ()))
-    assert "2 warnings of this kind (saturated_image)" in shown
+    assert "true brightness is lost" in shown
+    assert "Saturated signal in 2 images" in titles(with_findings(inputs, report))
     assert "1 warning of this kind (no_intensity_spread)" in shown
 
 
@@ -315,8 +316,8 @@ def test_the_page_lists_each_action_with_its_card_and_folds_the_sections(inputs)
     page = render_page(with_findings(inputs, intensity(DIM_DAY)), ())
     wanted = re.findall(r'class="todo-row" href="#(action-\d+)"', page)
     cards = re.findall(r'<section class="card action" id="(action-\d+)"', page)
-    assert wanted == cards == ["action-1"]
-    assert "Before you analyse: 1 thing to look at" in page
+    assert wanted == cards == ["action-1", "action-2"]  # the dim repeat, the channels' names
+    assert "Before you analyse: 2 things to look at" in page
     assert page.index('id="todo"') < page.index('id="checked"') < page.index('id="action-1"')
     assert page.index(f'id="{cards[-1]}"') < page.index('id="details"') < page.index('id="data"')
     for key in ("data", "identity", "repeats", "images", "qc", "masks", "conditions"):

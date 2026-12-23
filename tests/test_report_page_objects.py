@@ -14,17 +14,17 @@ import pytest
 from morphobricks_preprocessing import run_experiment
 from morphobricks_preprocessing.mask_scan import MaskReport
 from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_mask_shots import mask_shots
 from morphobricks_preprocessing.report_page_model import CHECKED, MaskFileState, Picture
 from morphobricks_preprocessing.report_page_more import masks_section
 from morphobricks_preprocessing.report_page_objects import how_counted, objects_card, objects_lines
-from morphobricks_preprocessing.report_page_shots import field_shots
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
 
 SPECKS = (
-    "Every object counts, however small: specks left by the segmentation count too, so an image "
-    "with few real objects can be missed."
+    "Every one counts, however small: specks left by the segmentation count too, so an image "
+    "with few real cells can be missed."
 )
 
 
@@ -83,29 +83,27 @@ def text(card):
 def test_the_card_names_the_images_with_few_whole_objects(inputs):
     card = only(counted(inputs, {"worms": [(12, 3), (9, 5), 10, 30, 0]}))
     assert (card.kind, card.sections) == ("know", ("masks",))
-    assert card.title == "Few whole objects of worms in 2 of 5 images"
+    assert card.title == "Few whole outlines: worms in 2 of 5 images"
     assert card.found == (
-        "A typical image has 10 whole objects of worms; the images in the table have fewer than "
-        "10. With so few, one unusual object can change an image's typical value, so that value "
-        "is uncertain. This is a count: it does not say that the images or the masks are wrong. "
-        "An image without any whole object has no such value at all. All of them are in ctrl."
+        "Whole outlines in the middle image: worms: ctrl 9, drug 20. The images in the table have "
+        "fewer than 10. With so few, one unusual cell can change an image's value, so that value "
+        "is uncertain. These are outlines in the mask files, not cells in the image: the "
+        "segmentation may have missed some. An image without any whole outline has no such value "
+        "at all. All of them are in ctrl."
     )
-    assert card.steps == (
-        "Keep these images: few objects can be an effect of the condition.",
-        "See in the table which conditions and repeats they are in, and open some of them with "
-        "their mask: were objects missed or merged?",
-        "Summarise each image by one value, then compare biological repeats: objects are "
-        "individuals, and images of one repeat are not replicates.",
-    )
+    assert "are there cells without an outline?" in card.steps[0]  # before anything else
+    assert card.steps[1].startswith("If cells were missed, correct the segmentation")
+    assert "keep the image: it can be an effect of the condition" in card.steps[2]
+    assert "images of one repeat are not replicates" in card.steps[3]
     rows = card.body.split("<tbody>")[1].split("</tbody>")[0].split("<tr>")[1:]
     assert len(rows) == 2
     assert "004.tif" in rows[0] and '<td class="num">0</td><td class="num">0</td>' in rows[0]
     assert "001.tif" in rows[1] and '<td class="num">9</td><td class="num">14</td>' in rows[1]
-    assert "an object that touches the image border is cut, not whole" in card.body
-    assert "An object in several pieces is one object." in card.body
+    assert "An outline that touches the image border is cut, not whole" in card.body
+    assert "One in several pieces is one outline." in card.body
     assert SPECKS in card.body
     assert "time" not in text(card)
-    for word in ("cells", "nuclei", "quality", "statistic"):
+    for word in ("object", "quality", "statistic"):
         assert word not in text(card).lower()
 
 
@@ -129,12 +127,9 @@ def test_one_card_tells_every_mask_with_few_objects(inputs):
     masks = {"A": [12, 12, 3], "B": [40, 8, None], "C": [2, 2, 2], "D": [50, 4, 60]}
     card = only(counted(inputs, masks))
     assert card.title == (
-        "Few whole objects in some images: A in 1 of 3 images, B in 1 of 2 images, D in 1 of 3 "
-        "images"
+        "Few whole outlines: A in 1 of 3 images, B in 1 of 2 images, D in 1 of 3 images"
     )
-    assert card.found.startswith(
-        "A typical image has 12 whole objects of A, 24 whole objects of B, 50 whole objects of D;"
-    )
+    assert card.found.startswith("Whole outlines in the middle image: A: ")
     assert "no mask" in card.body
     assert "C: whole" not in card.body
 
@@ -147,23 +142,24 @@ def test_every_mask_has_a_line_with_its_usual_number(inputs):
         "half": [(10, 30), (13, 0)],
     }
     assert objects_lines(counted(inputs, masks)) == [
-        "one: a typical image has 1 whole object (if you expected more, check that each object "
-        "has its own label); the image border cuts 0 % of its objects. "
-        "1 image without a checked mask not counted",
-        "some: a typical image has 7 whole objects (4 to 12); the image border cuts 12 % of its "
-        "objects. 1 image without a checked mask not counted",
-        "none: a typical image has 0 whole objects",
-        "half: a typical image has about 11 whole objects (10 to 13); the image border cuts 38 % "
-        "of its objects. 2 images without a checked mask not counted",
+        "one: whole outlines in the middle image: 1 (if you expected more, check that each object "
+        "has its own label). No outline touches the image border in any image: cells at the "
+        "border may have been removed before this run. 1 image without a checked mask not counted",
+        "some: whole outlines in the middle image: ctrl about 5, drug 12 (single images: 4 to "
+        "12); the image border cuts 12 % of the outlines. 1 image without a checked mask not "
+        "counted",
+        "none: whole outlines in the middle image: 0",
+        "half: whole outlines in the middle image: about 11 (single images: 10 to 13); the image "
+        "border cuts 38 % of the outlines. 2 images without a checked mask not counted",
     ]
 
 
 @pytest.mark.parametrize(
-    ("cut", "said"), [(1, "less than 1 %"), (999, "more than 99 %"), (1000, "100 %"), (0, "0 %")]
+    ("cut", "said"), [(1, "less than 1 %"), (999, "more than 99 %"), (1000, "100 %")]
 )
 def test_a_share_is_0_or_100_percent_only_when_exact(inputs, cut, said):
     (line,) = objects_lines(counted(inputs, {"worms": [(1000 - cut, cut)]}))
-    assert line.endswith(f"the image border cuts {said} of its objects")
+    assert line.endswith(f"the image border cuts {said} of the outlines")
 
 
 def test_masks_without_separate_objects_are_not_checked(inputs):
@@ -172,34 +168,34 @@ def test_masks_without_separate_objects_are_not_checked(inputs):
     page = counted(inputs, masks, kinds=kinds)
     assert objects_card(page) == []
     assert objects_lines(page) == [
-        "tissue: whole objects not checked, a binary mask has no separate objects",
-        "mito: whole objects not checked, its labels say which object each part belongs to",
-        "deep: whole objects not checked, the masks have depth slices",
+        "tissue: outlines not counted, a binary mask has no separate objects",
+        "mito: outlines not counted, its labels say which object each part belongs to",
+        "deep: outlines not counted, the masks have depth slices",
     ]
     assert how_counted(page) == ""
     body = masks_section(page).body
-    assert "<li>deep: whole objects not checked, the masks have depth slices</li>" in body
-    assert "How objects are counted" not in body
+    assert "<li>deep: outlines not counted, the masks have depth slices</li>" in body
+    assert "How outlines are counted" not in body
 
 
 def test_a_binary_mask_with_depth_slices_is_said_to_be_binary(inputs):
     page = counted(inputs, {"tissue": ["depth"] * 3}, kinds={"tissue": "binary"})
     assert objects_lines(page) == [
-        "tissue: whole objects not checked, a binary mask has no separate objects"
+        "tissue: outlines not counted, a binary mask has no separate objects"
     ]
 
 
 def test_a_time_lapse_counts_each_time_point_and_uses_the_middle_one(inputs):
     page = counted(inputs, {"worms": [[20, 22, 1], [(3, 1), (4, 2), (40, 0)], [15, 15, 15]]})
     card = only(page)
-    assert card.title == "Few whole objects of worms in 1 of 3 images"
+    assert card.title == "Few whole outlines: worms in 1 of 3 images"
     assert '<td class="num">4</td><td class="num">6</td>' in card.body
     assert "each time point is counted; the middle value is used" in card.body
     assert "each time point is counted" in how_counted(page)
 
 
 def test_a_smaller_image_is_said_only_when_height_or_width_differ(inputs):
-    said = "The images differ in size, and a smaller image can hold fewer objects."
+    said = "The images differ in size, and a smaller image can hold fewer cells."
     counts = {"worms": [12, 12, 3]}
     same = counted(inputs, counts)
     assert said not in only(same).found
@@ -217,7 +213,8 @@ def test_masks_of_images_outside_the_run_are_not_counted(inputs):
     fewer = replace(page, manifest=replace(page.manifest, files=page.manifest.files[:3]))
     assert objects_card(fewer) == []
     assert objects_lines(fewer) == [
-        "worms: a typical image has 12 whole objects; the image border cuts 0 % of its objects"
+        "worms: whole outlines in the middle image: 12. No outline touches the image border in any "
+        "image: cells at the border may have been removed before this run"
     ]
 
 
@@ -238,7 +235,7 @@ def test_before_the_mask_step_the_page_says_not_counted_yet(inputs):
         masks = replace(page.masks, relationships=None, written_by_mask_step=by_mask_step)
         before = replace(page, masks=masks)
         assert objects_card(before) == [] and objects_lines(before) == []
-        heading = '<h3>Whole objects per image</h3><p class="note">'
+        heading = '<h3>Outlines per image</h3><p class="note">'
         assert f"{heading}{said}</p>" in masks_section(before).body
 
 
@@ -246,17 +243,17 @@ def test_before_the_mask_step_the_page_says_not_counted_yet(inputs):
 def test_a_repeated_run_says_the_objects_are_to_be_counted_again(tmp_path, mode):
     clean = make_clean_run(tmp_path, mask_types=("Cells",))
     page = clean.output / "report.html"
-    assert "Cells: a typical image has 2 whole" in page.read_text(encoding="utf-8")
+    assert "Cells: whole outlines in the middle image: 2" in page.read_text(encoding="utf-8")
     again = run_experiment(clean.experiment, output_folder=clean.output, mode=mode)
     assert again.ok
     text = page.read_text(encoding="utf-8")
     assert "Not counted yet: run the mask step." in text
-    assert "a typical image has" not in text
+    assert "whole outlines in the middle image" not in text
 
 
 def test_a_mask_that_was_not_read_is_said(inputs):
     page = counted(inputs, {"worms": [12, 12, 3], "gone": [None] * 3})
-    assert objects_lines(page)[1] == "gone: whole objects not checked, no mask of it was read"
+    assert objects_lines(page)[1] == "gone: outlines not counted, no mask of it was read"
     undeclared = replace(page, masks=replace(page.masks, declared=()))
     assert "the experiment description declares no mask" in masks_section(undeclared).body
 
@@ -286,11 +283,11 @@ def placed(page, conditions):
 def test_the_card_names_the_conditions_when_the_images_are_in_few(inputs, few, conditions, said):
     page = counted(inputs, {"w": [3 if k in few else 20 for k in range(16)]})
     found = only(placed(page, conditions)).found
-    assert found.endswith(said or "the masks are wrong.")
+    assert found.endswith(said or "the segmentation may have missed some.")
 
 
 def test_no_value_is_said_only_for_an_image_without_any_whole_object(inputs):
-    said = "An image without any whole object has no such value at all."
+    said = "An image without any whole outline has no such value at all."
     assert said in only(counted(inputs, {"w": [20, 20, (0, 5)]})).found
     assert said not in only(counted(inputs, {"w": [20, 20, 1]})).found
     assert said not in only(counted(inputs, {"w": [20, 20, [0, 0, 4]]})).found
@@ -311,12 +308,12 @@ def test_the_card_is_on_the_page_before_the_outlines(inputs):
         for k, f in enumerate(page.manifest.files)
     )
     page = replace(page, masks=replace(page.masks, files=files))
-    shown = {s.key: Picture(s, png=b"x") for _, s in field_shots(page, set())}
+    shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(page, set())}
     titles = [a.title for a in actions(replace(page, pictures=shown), [])]
-    card = titles.index("Few whole objects of worms in 1 of 3 images")
+    card = titles.index("Few whole outlines: worms in 1 of 3 images")
     assert titles[card + 1] == "See whether the masks follow the image"
 
 
 def test_the_mask_step_writes_the_line_on_the_page(run):
     page = (run.output / "report.html").read_text(encoding="utf-8")
-    assert "<h3>Whole objects per image</h3><ul><li>Cells: a typical image has 2 whole" in page
+    assert "<h3>Outlines per image</h3><ul><li>Cells: whole outlines in the middle image: 2" in page

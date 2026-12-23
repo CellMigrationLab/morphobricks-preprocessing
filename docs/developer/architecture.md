@@ -186,9 +186,10 @@ comparability and declared masks. Nothing is guessed from names.
   volume. `for_image` gives a worker one image's rows. `run_inputs_planes` reads whole planes and
   never chooses a slice of a Z-stack.
 - **Workers.** `run/workers.py` decides how many images a run reads at once, each image in one
-  thread: `workers` (an integer or `"auto"`) and `max_ram`. By default it is `"auto"` under
-  half the memory available when the run starts, falling back to one image at a time; an image
-  whose estimate exceeds the cap is refused (`image_over_max_ram`). Workers are operational:
+  thread: `workers` (an integer or `"auto"`) and `max_ram`. By default it is
+  `"auto"` under half the memory available when the run starts, and one image at a time when the
+  largest has fewer than 4 million pixel values or when that memory is unknown or too small; an image
+  whose estimate exceeds a cap you give is refused (`image_over_max_ram`). Workers are operational:
   they enter no key, manifest or table, and `run/execution.py` records them separately in
   `run_execution.json`. The memory figures come from `memory_figures.process_memory`, shared with the bricks
   (contract §16).
@@ -207,6 +208,9 @@ metric is blank, never zero.
 
 After the rows, `intensity.check_intensities` and `channel_identity.check_channel_identity`
 compare images, repeats and units through normalization's summaries; they change no row.
+`signal_checks` then looks at the part that holds the signal (saturation of the pixels above the
+threshold; for colour images, the tissue by `he_tissue_share`, with the tissue rule's constants on
+the histograms) and records its values in the run's report (contract §14.2).
 
 ## 9. Masks
 
@@ -364,10 +368,12 @@ what to look at before the analysis, then the sections in the design's reading o
   `report_page.failure_page` and the publication goes on. `refresh_page` rewrites it after the
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
-  `report_page.render_page` renders it: the action cards (`report_page_actions`; the one on the size of the images is
-  `report_page_size`, the one on few whole objects `report_page_objects`), the plots
-  (`report_page_svg`), the pictures (chosen by `report_page_shots`, read by
-  `report_page_pictures`), the Z-stacks (`report_page_volumes`; their pictures, made by the run,
+  `report_page.render_page` renders it: the first card (`report_page_summary`,
+  `report_page_front`, `report_page_imaging`, `report_page_listed`), the action cards
+  (`report_page_actions`; the one on the size of the images is `report_page_size`, the one on few
+  whole outlines `report_page_objects`, those on the masks `report_page_masks`), the plots
+  (`report_page_svg`), the pictures (chosen by `report_page_shots` and `report_page_mask_shots`, read
+  by `report_page_pictures`, which also compares each mask with each channel, `mask_follow`), the Z-stacks (`report_page_volumes`; their pictures, made by the run,
   `report_page_volume_pictures`) and the sections in `report_page_*.py` and the shared
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.

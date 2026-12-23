@@ -105,9 +105,9 @@ def test_repeats_are_counted_by_declared_group_not_by_folder_name(inputs):
 def test_without_declared_repeats_none_are_counted(inputs):
     found = replace(inputs, description=None)
     assert repeat_count(found) is None
-    assert "not declared" in design_text(found)
+    assert "not described" in design_text(found)
     assert comparison_text(found).startswith("Not known")
-    assert "<b>not declared</b>" in data_section(found).body
+    assert "<b>not described</b>" in data_section(found).body
 
 
 @pytest.mark.parametrize(
@@ -174,7 +174,7 @@ def test_names_from_folders_are_escaped_in_the_first_lines_and_the_conditions(in
     name = "<b>A & co"
     found = _design(inputs, {"r1": {name: "x", "B": "x"}, "r2": {"B": "y"}})
     assert name in comparison_text(found)
-    first = _checked_card([], comparison_text(found))
+    first = _checked_card(found, [])
     body = conditions_section(found, Figures([], 0, [])).body
     for html in (first, body):
         assert "Can conditions be compared?" in html
@@ -242,6 +242,7 @@ def _pair(child, parent, none, outside=0, relation="inside", direct=True):
 
 def test_cells_without_a_nucleus_are_said_in_words(inputs):
     class Report:
+        objects = ()
         relationships = (
             _pair("Nuclei", "Cells", 660, 3),
             _pair("Nuclei", "Cells2", 5, 0, "same_objects"),
@@ -274,7 +275,9 @@ def test_masks_not_checked_are_not_called_wrong(inputs):
 
     assert headline("not yet checked", "not yet checked").startswith("none of 2 files checked yet")
     partly = headline("checked", "checked", "not yet checked", "not yet checked")
-    assert partly.startswith("2 of 4 files checked and as declared in format, 2 not checked yet")
+    assert partly.startswith(
+        "2 of 4 files can be opened and hold what was declared, 2 not checked yet"
+    )
     assert "1 refused" in headline("checked", "refused")
 
 
@@ -286,7 +289,7 @@ def test_checked_masks_are_never_green(inputs):
     )
     section = masks_section(replace(inputs, masks=every))
     assert section.chips == ("format",)
-    assert "whether they fit the images was not checked" in section.headline
+    assert "whether the outlines fit the images was not checked" in section.headline
 
 
 def test_images_that_were_not_compared_are_said_so(inputs):

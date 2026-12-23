@@ -76,7 +76,7 @@ These are prompts to review your data, not automatic exclusion or correction rul
 | What you see | Why it happens | How to respond |
 |---|---|---|
 | Some images or repeats are unusually bright or dark (`image_intensity_outlier`, `repeat_intensity_shift`) | Intensity distributions differ from the comparison group. | Inspect the images, staining, acquisition, focus and possible artefacts. A real biological difference can also cause a warning. |
-| Images are saturated or a channel is blank (`saturated_image`, `no_intensity_spread`) | Pixels reach the type's maximum or lack intensity variation. | Check exposure, gain and signal. Saturated intensity cannot be recovered by normalisation. |
+| Images are saturated or a channel is blank (`saturated_image`, `saturated_signal`, `no_intensity_spread`) | Pixels reach the type's maximum or lack intensity variation. | Check exposure, gain and signal. Saturated intensity cannot be recovered by normalisation. |
 | A channel may be swapped (`channel_unlike_others`, `possible_channel_swap`, `ambiguous_channel_swap`) | A channel's intensity distribution is unusual relative to other images. | Check original images and acquisition records; correct the description only if the channel identity is actually wrong. |
 | A check was not assessable (`repeat_shift_not_assessable`, `image_outlier_not_assessable`, `saturation_not_assessable`) | Insufficient data or values that do not allow that comparison. Groups below the minimum image count may also be skipped without a note. | Review the limitation; inspect the original data. Acquire more independent repeats if that comparison is required. |
 

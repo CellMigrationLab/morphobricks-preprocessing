@@ -326,6 +326,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
     def _settings_edited(self) -> None:
         """Show "What will happen" again after a setting changed: it plans the next run."""
         self._plan_for_next_run = True
+        self._refresh_z_estimate()
         self._refresh_run_step()
 
     def _refresh_plan_card(self) -> None:
@@ -543,8 +544,9 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             )
             return
         self.run_next.value = ui.next_steps(
-            "Go to Step 4 (optional) and calculate the statistics.",
-            "Run its cell, choose how to group the images, then click Calculate statistics. "
+            "Open the report below and read what to look at first.",
+            "To compare the groups here (optional), open Compare groups on this page, choose how "
+            "to group the images, then click Calculate statistics. "
             "You can also finish here: the histogram table is ready for later MorphoBricks bricks.",
         )
 

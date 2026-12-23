@@ -236,6 +236,18 @@ def _by_kind(
     return kept
 
 
+def discard_rows(output: Path, paths: list[str]) -> list[str]:
+    """Remove what is staged of images the check before the commit refused; return the images.
+
+    Their pixels may have been read from other content than the one their staged rows are keyed
+    by, so a later run must not resume them.
+    """
+    for rel in paths:
+        discard_staged(output, rel)
+        discard_staged_volume(output, rel)
+    return paths
+
+
 def _is_volume(job: FileJob, rel: str) -> bool:
     """Return whether a file of the run is a volume (its rows are a read check, Z2)."""
     entry = job.entries.get(rel)

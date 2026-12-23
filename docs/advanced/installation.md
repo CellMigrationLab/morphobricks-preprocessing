@@ -33,7 +33,7 @@ and installs missing requirements into the active kernel. A standalone
 download installs from GitHub if needed (internet access and Git required).
 
 The optional `he-mask` extra installs scikit-image (through `morphobricks-normalization[histology]`)
-for the opt-in H&E tissue mask (`tissue-mask`, `RunInputs.he_tissue_mask`; rule `he_tissue_v2`
+for the opt-in H&E tissue mask (`tissue-mask`, `RunInputs.he_tissue_mask`; rule `he_tissue_v3`
 by default, provisional); without it, nothing of that helper is imported. `he_tissue_mask_array(rgb)` computes
 the same mask on a `uint8` `(Y, X, 3)` array with no run and writes nothing (no lineage; for runs,
 use `tissue-mask`); see [Masks: H&E tissue masks](masks.md#he-tissue-masks) and

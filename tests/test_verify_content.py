@@ -181,6 +181,30 @@ def test_an_image_whose_content_changes_while_it_is_read_is_never_published(
     assert again.csv_path.read_bytes() == reference_table(tmp_path, root)
 
 
+def test_the_rows_of_a_refused_image_are_not_resumed_once_the_first_image_is_back(
+    experiment, tmp_path, monkeypatch
+):
+    """Other pixels were read under the first content's key; the first image is then put back."""
+    root, out = experiment
+    path, read = root / IMAGES[1], run_module.resume._read_file
+    first, times = path.read_bytes(), path.stat()
+
+    def swapped(image, rel, *args):
+        if rel == IMAGES[1]:
+            rewrite_keeping_metadata(image)
+        return read(image, rel, *args)
+
+    mode = RunMode("restart", verify_content=True)
+    with monkeypatch.context() as patched:
+        patched.setattr(run_module.resume, "_read_file", swapped)
+        assert not run_described(root, TYX, output_folder=out, mode=mode).written
+    path.write_bytes(first)
+    os.utime(path, ns=(times.st_atime_ns, times.st_mtime_ns))
+    again = run_described(root, TYX, output_folder=out, mode=mode)
+    assert again.written and again.read == (IMAGES[1],)
+    assert again.csv_path.read_bytes() == reference_table(tmp_path, root)
+
+
 def test_an_image_that_cannot_be_hashed_is_unreadable_and_never_read(experiment, monkeypatch):
     # Review of #140: a strict run never reads or reuses an image without its SHA-256.
     root, out = experiment

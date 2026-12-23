@@ -70,7 +70,7 @@ from .recorded import (
 )
 from .report_step import write_run_page
 from .result import RunResult
-from .resume import changed_issue, changed_since
+from .resume import changed_issue, changed_since, discard_rows
 from .reuse import (
     blocked_run_issues,
     earlier_run_changed_issue,
@@ -79,6 +79,7 @@ from .reuse import (
     recorded_generation,
 )
 from .rows import _pixel_issues, _range_issues, _row_order
+from .signal_step import FIELD, recorded_signal, signal_step
 from .staging import clear_staging
 from .state import RunOptions, RunState
 from .steps import (
@@ -285,10 +286,9 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         bind_headers=True,
         progress=options.checking,  # minutes on a large experiment: it is reported (v0.9.0)
     )
-    loaded = load_description(output)
     links = options.lab_links  # provenance only (experiment-v1 9.3): checked, never a key
     header = partial(header_checks, pre, inputs, memory_limit=options.memory_limit)
-    checked, described = run_checks(output, pre, loaded, header, links)
+    checked, described = run_checks(output, pre, load_description(output), header, links)
     pre = _fitted(pre, checked)
     calibrated = calibration_change(usable(previous[0]), pre.calibration)
     inputs = replace(inputs, changes=(*inputs.changes, *calibrated))
@@ -310,6 +310,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         run = _with_mask_content(run)
         if has_errors(checked.issues):
             return _stop(run, base, None)
+    run = replace(run, signal=recorded_signal(output))  # before its report is replaced
     write_report(replace(_report(run, base), provisional=True), output)
     settings = RunSettings(
         checked.bins,
@@ -468,9 +469,9 @@ def _publish(
     execution = execution_record(workers, rows.plan, rows.workers, len(rows.read))
     output, pre, design = run.output, run.pre, run.checked.design
     records = sorted(rows.records, key=_row_order)
-    # From the rows in memory: no image is read again.
     intensity = check_intensities(records, run.inputs.intensity_settings)
     identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
+    intensity, signal = signal_step(run, rows, settings, intensity)
     masks = None if pre.masks is None else mask_manifest(pre.masks, pre.discovery.root)
     outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks, rows))
     removes = removed_files(outcome.replaced)
@@ -493,7 +494,7 @@ def _publish(
             if changed:
                 raise _SourcesChangedError(changed, masks=True)
             report = replace(_report(run, outcome, (intensity, identity)), status=WRITTEN)
-            report = replace(report, manifest_sha256=sha256)
+            report = replace(report, manifest_sha256=sha256, data={**report.data, FIELD: signal})
             write_report(report, staged)
             # The report page, from this generation only, before the final source check.
             checks, found = (intensity, identity), (records, rows.volumes)
@@ -558,7 +559,7 @@ def _final_content_check(
             return
         changed = content_changed(rows.entries.values(), root)
         if changed:
-            raise _SourcesChangedError(changed, "content")
+            raise _SourcesChangedError(discard_rows(run.output, changed), "content")
         changed = [] if masks is None else content_changed_masks(masks, root, run.mask_content)
         if changed:
             raise _SourcesChangedError(changed, "content", masks=True)

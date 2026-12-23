@@ -21,7 +21,8 @@ And it says how many images the run reads at once (``workers``, ``max_ram``; iss
 :mod:`.workers`): operational only, in no row key, output file or recorded input. Unset
 (``workers=None``), the default of every route (owner decision of 7 December 2026): Auto under
 half the memory available when the run starts, one image at a time when that memory cannot
-be read (:func:`.workers.default_workers`). :func:`settings_workers` turns the settings
+be read or when the images are small (:data:`.workers.SMALL_IMAGE`,
+:func:`.workers.default_workers`). :func:`settings_workers` turns the settings
 file's and the command line's ``workers`` and ``max_ram`` into these.
 """
 
@@ -96,7 +97,8 @@ class RunMode:
         the largest image's working-memory estimate fits. None (the default, owner decision
         of 7 December 2026): ``"auto"`` under half the memory available when the run starts,
         one image at a time when that memory cannot be read or that cap cannot hold the
-        largest image to read (:func:`.workers.default_workers`). The outputs are byte for
+        largest image to read, or when the images are small
+        (:data:`.workers.SMALL_IMAGE`, :func:`.workers.default_workers`). The outputs are byte for
         byte the same with any value; it is not recorded.
     max_ram
         With ``workers="auto"``, the bytes of memory the run may use; None: no RAM cap.
@@ -105,7 +107,8 @@ class RunMode:
         image is read, as :func:`.preflight.preflight`'s ``progress``:
         ``(phase, done, total, path)``, a phase of :data:`.phases.PHASES`, once per header,
         then in a ``verify_content`` run :data:`.phases.CONTENTS`, once per image hashed,
-        and at the end :data:`.phases.PICTURES`, once per picture of the report page.
+        and at the end, for the report page, :data:`.phases.OUTLINES`, once per image with a
+        mask, and :data:`.phases.PICTURES`, once per picture.
         On a large experiment this check takes minutes (owner test of v0.9.0). Operational
         only, like ``workers``: not recorded, not compared, and the outputs are the same.
     memo

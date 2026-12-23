@@ -182,7 +182,7 @@ def describe_settings(settings: ChannelIdentitySettings) -> str:
 
 
 def channel_identity_summary(report: ChannelIdentityReport) -> str:
-    """Describe the check in one line, e.g. ``"24 unit channels compared: 1 channel warning."``.
+    """Describe the check in one line: the channels compared and the number of warnings.
 
     Only the unit channels compared with a reference count; with none, it says that no
     channel could be checked.
@@ -191,9 +191,9 @@ def channel_identity_summary(report: ChannelIdentityReport) -> str:
         return "no channel could be checked."
     if not report.compared:
         return "no channel could be checked (see the list of what was not checked)."
-    compared = plural(report.compared, "unit channel")
+    compared = f"{plural(report.compared, 'channel')} of single technical repeats"
     if not report.issues:
-        return f"{compared} compared: each looks like the same channel of the other units."
+        return f"{compared} compared: each looks like the same channel of the other repeats."
     return f"{compared} compared: {plural(len(report.issues), 'channel warning')}."
 
 
@@ -206,11 +206,13 @@ def not_compared_text(report: ChannelIdentityReport) -> str | None:
 
 
 def channel_identity_text(report: ChannelIdentityReport) -> str:
-    """Describe the check as plain ASCII text: summary, limits, warnings by kind, not checked."""
-    lines = [
-        f"Channel identity: {channel_identity_summary(report)}",
-        f"  Limits: {describe_settings(report.settings)}.",
-    ]
+    """Describe the check as plain ASCII text: summary, limits, warnings by kind, not checked.
+
+    The limits only when a channel was compared: without one they decided nothing.
+    """
+    lines = [f"Channel identity: {channel_identity_summary(report)}"]
+    if report.compared:
+        lines.append(f"  Limits: {describe_settings(report.settings)}.")
     for code in CHANNEL_IDENTITY_CODES:
         found = [issue for issue in report.issues if issue.code == code]
         if found:

@@ -800,7 +800,7 @@ def test_full_run_and_statistics(experiment, tmp_path):
     nb.run_button.click()
     assert nb.result.written
     assert "Done: 9 planes in the table" in nb.run_status.value
-    assert "Step 4 (optional)" in nb.run_next.value
+    assert "Compare groups" in nb.run_next.value and "Step 4" not in nb.run_next.value
     assert "What next?" in nb.run_next.value
     assert "Calculate statistics" in nb.run_next.value
     assert "planes in the table" in nb.run_tiles.value

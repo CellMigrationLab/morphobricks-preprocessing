@@ -396,11 +396,12 @@ is only read. A binary mask becomes an instance mask (its 8-connected objects), 
 image becomes one binary mask per class value. The source must be declared and checked first.
 
 **Generated masks.** For 8-bit H&E (RGB) images, **Make an H&E tissue mask (optional)** writes
-a binary region mask by a fixed provisional rule (`he_tissue_v2` by default). It is a tissue
+a binary region mask by a fixed provisional rule (`he_tissue_v3` by default: all tissue, only empty space left out). It is a tissue
 region, to be used as a region (`region_mask`) in the next brick, never as cells. Preview it and
-look at the kept share first. A closed **Advanced** section holds the route, the memory
-budget, the workers and the inspection pictures; leave it alone unless a refusal asks you to
-choose. Cellpose masks are generated in
+look at the kept share first. To measure fibres between the nuclei, choose `he_tissue_v2` as
+the **Rule** in the closed **Advanced** section, which also holds the route, the memory
+budget, the workers and the inspection pictures; leave those alone unless a refusal asks
+you to choose. Cellpose masks are generated in
 [section 11](#11-optional-cellpose-cells-4-and-5).
 
 **In the notebook.** Open **Masks**. For each mask type choose *separate objects*, *regions* or
@@ -539,7 +540,9 @@ image is a Z-stack that you keep: no histogram is computed then). Settings:
 
 - **Images read at once.** **Auto** by default, on every route (the notebook, the command line
   and Python): as many images at once as the processors and the **Memory cap (GiB)** allow,
-  the cap half of the memory available when the run starts. Until you change the number or the
+  the cap half of the memory available when the run starts. Small images (fewer than 4 million
+  pixel values, all planes and channels) are read one at a time, which is faster, unless you set
+  the cap yourself. Until you change the number or the
   cap, the notebook shows a preview of that default and the run works it out itself when it
   starts, for the images it still has to read; it reads one image at a time when it cannot
   read the available memory or the cap cannot hold the largest of them, and says so
@@ -1305,7 +1308,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    reordered or guessed, and the description is not saved while any acquisition is listed. An
    acquisition changed from colour (RGB) to separate channels is listed too, until you confirm
    its channels: Submit does it when its header names fit the row by themselves, else use the
-   override. An acquisition whose own images disagree is in no row and is listed at Submit. **Saved tags**
+   override. When the experiment was saved with one image type for every folder, another type
+   cannot be saved over it: *Check and save* says so, keeps your draft and says what to do. An
+   acquisition whose own images disagree is in no row and is listed at Submit. **Saved tags**
    then shows what every acquisition holds; to change them, change the rows and Submit again.
    A row filled from your choice in a broader row says so ("check it before Submit"); a row
    whose acquisitions already hold one saved list shows that list instead ("as saved"). With
@@ -1460,7 +1465,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    again; the plan names any difference from the run now recorded.
    **Images read at once** (in Settings) is **Auto** by default: as many images at once as
    the CPUs allow and the **Memory cap (GiB)** fits (the command line's `--max-ram`), each in
-   its own thread. The cap starts at half of the memory the computer had available when the
+   its own thread. Small images (fewer than 4 million pixel values, all planes and channels) are
+   read one at a time, which is faster, unless you set the cap yourself.
+   The cap starts at half of the memory the computer had available when the
    notebook started (on Linux, also within the limit of its container), rounded down to
    0.1 GiB, and the line under it says the figure; change it if other programs need more or
    less, or set 0 for no cap. Every route has the same default (the command line's
@@ -1483,6 +1490,8 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    yourself are given to the run: an image that alone needs
    more than your cap stops the run before any pixel is read (`image_over_max_ram`): raise
    the cap or choose 1. The result says how many images were read at once.
+   The notebook still shows **Auto** for small images; the run then says "with images this small,
+   reading several at once is slower".
    After the run: its result with the link **Open the report in a new tab** (`report.html`,
    which shows the intensity checks and plots), and collapsed panels for the **intensity
    check limits**, **Compare groups** (pooled statistics and a distribution plot per condition, repeat or
@@ -1642,7 +1651,7 @@ continues.
 | `axes_x_before_y` | Error | The roles you confirmed put X before Y (for example a plain stack confirmed `TXY`). Reading them would transpose every plane, and nothing is ever read transposed. Save the images again with Y before X, or as OME-TIFF copies with Y before X (the `convert` command, Reference E); if the roles are wrong, correct them. |
 | `plain_stack_not_confirmed` | Error | Some images that do not name their axes (plain stacks) are new or changed since you confirmed the axis roles, so the confirmation does not cover them: a plain stack's roles are your statement about the images you checked, and are never applied to others. Check their roles with the preview and confirm them again (on the command line: give `--axes`). |
 | `missing_xy_axis`, `duplicate_axis_role` | Error | X/Y missing or a role used twice. Correct the axis roles. |
-| `unassigned_axis` | Error | A dimension with several planes has no role. Choose Z, C or T. |
+| `unassigned_axis` | Error (a warning in `check`) | A dimension with several planes has no role. Choose Z, C or T. When the image headers do not name it, `check` and `describe` print one `run` command for each role that fits: use the right one. |
 | `unsupported_axis` | Error | A position or tile dimension. Export each position separately. |
 | `z_stacks_not_chosen` | Error | Images have more than one depth slice (Z-stacks) and no choice was made; every such image is named with its number of slices. Keep them as volumes (`--keep-z-stacks`, `RunMode(keep_z_stacks=True)`), for tools that analyse volumes. Or make 2-D projected copies first (`convert EXPERIMENT --to FOLDER --axes ROLES --project max|mean|sum`; the originals are only read) and run on the copies; or exclude the images. A Z axis of one slice is accepted. Found from the header's Z axis, and again from the axis roles you confirm (a plain stack given a Z role). |
 | `plane_over_memory_limit` | Error | A plane cannot be read within the memory limit, not even in blocks (for example, it is stored compressed in one piece). Raise the limit, or save the images again as tiled or uncompressed TIFF files or as OME-Zarr with smaller chunks. |
@@ -1669,7 +1678,7 @@ continues.
 | `conversion_work_folder_unowned` | Error | `convert`: the folder for the copies holds `.mbconv` (or `.morphobricks-conversion.partial`, its earlier name), the name of the folder a conversion writes its copies in, but not as a conversion leaves it: its owner file is missing or not well formed, or it holds something else than that file and the folder `files`. An owner file of NUL bytes only is named as unreadable, possibly left by a power loss, so ownership cannot be proven. Nothing is removed or written. Move or remove it yourself, or choose a new, empty folder. |
 | `conversion_work_folder_not_removed` | Error | `convert`: the folder for the copies holds the work folder of a conversion that was stopped, and it cannot be removed: a file in it may be open in another program (an antivirus, or a sync client such as OneDrive). Nothing is written, and the work folder is named. Close those programs or wait, then convert again; or remove the work folder yourself. |
 | `copy_folder_not_empty` | Error | `convert`: the folder for the copies holds files and no conversion record. Nothing is overwritten; choose a new or empty folder. When the folder also holds the work folder of a stopped conversion, the message says the files named may be copies it had moved into place when it was interrupted: remove them, then convert again. |
-| `copy_differs` | Error | `convert`: images in the folder of copies differ from the copies this conversion would write (an original changed, other roles, a copy changed, an image no longer in the experiment), or the folder holds copies of another experiment. Nothing is overwritten; convert into a new folder, or remove those copies first. |
+| `copy_differs` | Error | `convert`: images in the folder of copies differ from the copies this conversion would write (an original changed, other roles, a copy changed, an image no longer in the experiment, or the copies were made by an earlier version of preprocessing, which did not keep the name of a single channel), or the folder holds copies of another experiment. Nothing is overwritten. Results already made from these copies stay usable if the copies themselves were not changed. To convert again, convert into a new, empty folder, then describe the new copies and run preprocessing on them. |
 | `cannot_convert_pixel_type` | Error | `convert`: images of 64-bit integers cannot be saved as OME-TIFF, and pixel values are never changed to fit. Save them again with named axes in a 32-bit type if their values fit, or correct the roles. |
 | `nothing_to_project` | Error | `convert` with a projection: no image has a depth axis (Z) under the roles you gave. Check the stored axis order: Z must be the axis of the slices of a stack. If these images have no depth dimension, omit `--project`. Nothing was written. |
 | `projection_z_range_outside` | Error | `convert` with a projection: the slice range does not fit every image; the shorter images are named. Give a range every image has, or leave it out. |
@@ -1694,7 +1703,7 @@ continues.
 | `mask_changed_during_run` | Error | A mask changed or went missing after the run checked its header and before it published its results (its size or time, or for an OME-Zarr label image its files; also its content, unless content verification is turned off with `--no-verify-content`). Nothing is published; the discovery report is written. Wait until nothing writes to the masks, then run again: the images already read resume from their staged rows. |
 | `mask_header_unbound` | Error | `scan_masks` called directly with masks found without their headers bound to the files' fingerprints (`find_masks(..., bind=True)` or `preflight(..., bind_headers=True)`), so their headers might describe other versions of the files. No mask is read and no report is made. Find the masks with their headers bound and scan again. The `masks` command and the notebook always bind them. |
 | `mask_changed_during_scan` | Error | The `masks` command (or **Describe the masks**): a mask changed or went missing after its header was read or while its pixels were read. No report is written; an earlier `mask_relationships.json` is left as it was. Wait until nothing writes to the masks, then describe them again. |
-| `mask_step_memory` | Error | The `masks` command (or **Describe the masks**): an image's masks are too large to read whole within the memory limit (1 GiB unless `--memory-limit`, or the notebook's memory setting, says otherwise) and cannot be read in row bands either: they are stored with Zstandard or PackBits compression, or in pieces that cannot be read apart, or one row does not fit, or a mask holds so many labels that their counts outgrow the limit. The masks are never read whole in their place. No report is written; an earlier `mask_relationships.json` is left as it was. Allow more memory, or save the masks as tiled TIFF (uncompressed, deflate, LZW or LZMA) or OME-Zarr, then describe them again. |
+| `mask_step_memory` | Error | The `masks` command (or **Describe the masks**): an image's masks are too large to read whole within the memory limit (1 GiB unless `--memory-limit`, or the notebook's memory setting, says otherwise) and cannot be read in row bands either: they are stored with Zstandard or PackBits compression, or in pieces that cannot be read apart, or one row does not fit, or a mask holds so many labels that their counts outgrow the limit. The masks are never read whole in their place. No report is written; an earlier `mask_relationships.json` is left as it was. Allow more memory, or, when the message says so, save the masks as tiled TIFF (uncompressed, deflate, LZW or LZMA) or OME-Zarr, then describe them again. |
 | `mask_status_not_recorded` | Warning | The mask step read another masks folder than the one the run in this output folder recorded (or the run recorded none): its checks are not recorded as the run's, `mask_representation.json` is left as it was, and the report shows none of its relationships or refusals. To check the run's masks, run the mask step on the masks folder the run recorded; to use these masks, run preprocessing with this masks folder, then the mask step. |
 | `mask_over_read_limit` | Warning | The `masks` command (or **Describe the masks**) with a memory limit above 1 GiB: it could read these masks, but they keep all their depth slices or time points together, so opening one needs more than 1 GiB, and the next steps and the other bricks will refuse them whatever the limit. Save each mask again (8-bit or 16-bit: open it in Fiji, **File > Save As > Tiff**), then run preprocessing and the mask step again. |
 | `mask_without_pixels` | Error | The `masks` command (or **Describe the masks**): a mask plane has no pixels (a height or width of 0), so it has no objects to describe. No report is written. Save the mask again with its image's height and width. |
@@ -1737,6 +1746,8 @@ continues.
 | `image_intensity_outlier` | Warning (intensity check) | An image's median or high percentile in a channel is far from the other images of its condition and biological repeat. Look at it: it may be out of focus, contain debris or bubbles, or have been acquired differently. Exclude it if it is faulty. |
 | `repeat_intensity_shift` | Warning (intensity check) | The brightest biological repeat of a condition is at least 1.5 times the dimmest (`repeat_fold_limit`), in the mean of their images' medians or 99.8th percentiles. Compared from 2 biological repeats on; the images (fields of view) of one repeat do not count as repeats. It does not say which of the two is unusual. Check whether they were prepared or acquired differently, and whether the same repeat differs in every condition; normalising per biological repeat in later bricks removes such differences. |
 | `saturated_image` | Warning (intensity check) | More than the limit (default 1 %) of an image's pixels in a channel are at the largest value of its pixel type, so their true intensity is lost. Check the exposure, gain or laser power. |
+| `saturated_signal` | Warning (intensity check) | More than 5 % of the signal of an image channel (the pixels above the image's own threshold) are at the largest value of its pixel type. Do not compare how bright this stain is in that image; its shape can still be measured. |
+| `tissue_mostly_lost` | Warning (intensity check) | A colour image has less than half the tissue of the other images of its condition and biological repeat. Open it: if the tissue was torn off, folded or out of the field, leave the image out. |
 | `no_intensity_spread` | Warning (intensity check) | An image's channel has the same 1st and 99.8th percentile (empty or blank), so it cannot be normalised on its own. Check the channel, or exclude the image. |
 | `channel_unlike_others` | Warning (channel check) | One imaging unit's channel does not look like the same channel in the other units of its condition: its level, brightness or contrast differ by about 1.8 times or more and by much more than the units usually differ. The message names the nearest other channel, or says it looks like a channel this unit does not have (for example a fourth channel only other repeats have). Look at that unit's images in that channel: check its channel tag and how the images were exported, and whether the stain, exposure or acquisition differed. Nothing is changed or blocked. With very noisy data (units differing by about 30 % per channel) false warnings are frequent (171 of 300 simulated runs without a swap warned); floats converted from whole numbers with medians near zero can warn falsely, and 16-bit and 0-1 float images agree only above the integer floor (a high percentile above about 333 counts). |
 | `possible_channel_swap` | Warning (channel check) | Two channels of one imaging unit look like each other's channel in the other units (for example "DAPI and GFP look swapped"), or one channel clearly looks like another channel of the same unit: its channel tags may be in the wrong order. Check the unit's channels against how its images were acquired; if they are swapped, correct them in the experiment description and run again. Nothing is changed or blocked. A swap made in every unit of a condition is not found: the check compares each unit with the other units of its condition. When a channel could be swapped with two others, the pair whose two channels look most like each other is named, and the third channel gets its own "does not look like ... but like ..." warning; channel names never decide. |

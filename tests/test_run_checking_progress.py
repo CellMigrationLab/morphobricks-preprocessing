@@ -24,7 +24,7 @@ from morphobricks_preprocessing.mask_names import _mask_owner, _stems, mask_name
 from morphobricks_preprocessing.metadata import MetadataReport
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
-from morphobricks_preprocessing.run.phases import CONTENTS, PHASES, PICTURES
+from morphobricks_preprocessing.run.phases import CONTENTS, OUTLINES, PHASES, PICTURES
 from morphobricks_preprocessing.testing import make_clean_run
 from test_notebook_check_save import answer_all, exp  # noqa: F401
 from tiff_tree import write_tiff
@@ -365,8 +365,13 @@ def test_the_mask_step_and_the_command_line_say_which_picture_is_made(tmp_path, 
     calls = []
     step = prepare_mask_step(run.experiment, run.output)
     assert describe_masks(step, checking=lambda *call: calls.append(call)).report is not None
-    count = len(calls) - 1
-    assert count > 0 and [c[:3] for c in calls] == [(PICTURES, i, count) for i in range(count + 1)]
+    # First every image is compared with its mask, then each picture is made.
+    images = [c[:3] for c in calls if c[0] == OUTLINES]
+    assert images == [(OUTLINES, i, 4) for i in range(4)] == [c[:3] for c in calls[:4]]
+    pictures = calls[4:]
+    count = len(pictures) - 1
+    assert count > 0
+    assert [c[:3] for c in pictures] == [(PICTURES, i, count) for i in range(count + 1)]
     assert all(c[3] for c in calls[:-1]) and calls[-1][3] == ""
     capsys.readouterr()
     assert main(["masks", "--output", str(run.output)]) == 0

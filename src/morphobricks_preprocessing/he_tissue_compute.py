@@ -1,7 +1,7 @@
 """The per-pixel stage of the H&E tissue rules, shared by both routes (Spec ADR 0005 BM15, TM4).
 
 One plane (the whole-plane route) or one window (the tiled route) goes through the same calls:
-:func:`.he_tissue_rule.measured_pixels` (v2's rescaling to the plane's white, given that white),
+:func:`.he_tissue_rule.measured_pixels` (v2 and v3: the rescaling to the plane's white, given),
 :func:`colour_maths` (normalization's ``stain.to_scalar(..., preset="he_eosin")`` and
 ``optical_density``, never reimplemented) and :func:`.he_tissue_rule.pixel_components`. Every
 value of this stage depends on its own pixel only, so a window gives the plane's values on its
@@ -23,6 +23,7 @@ from morphobricks_normalization import stain
 from morphobricks_normalization.optical_density import check_white, optical_density
 from morphobricks_normalization.scalar_inputs import rgb_yxc
 
+from .he_tissue_glass import glass_share
 from .he_tissue_rule import measured_pixels, pixel_components
 
 PRESET = "he_eosin"
@@ -70,11 +71,11 @@ def window_components(
     """Return each component's pixel rule on one window, and the window's floored fraction.
 
     ``pixels`` is a C-contiguous ``uint8`` ``(3, h, w)`` window of the plane, ``white`` the
-    plane's white (v2, from the whole plane's joint histogram) or None (v1). The values are
+    plane's white (v2 and v3, from the whole plane's joint histogram) or None (v1). The values are
     the plane's on the window's pixels (TM4); nothing here looks past the window.
     ``stains`` is given ``E`` and ``H``, for the run's inspection pictures.
     """
     E, H, od, floored = colour_maths(measured_pixels(pixels, white))
     if stains is not None:
         stains(E, H)
-    return pixel_components(E, H, od, record), floored
+    return pixel_components(E, H, od, record, glass_share(pixels, white, record)), floored
