@@ -241,14 +241,17 @@ def test_one_press_reads_each_image_whole_twice(tmp_path, stub, larger, reads, m
     # step's page, once for the comparison and the picture (one ContentMemo); and the comparison
     # of each page, which reads all the channels, the whole of these small files.
     whole = dict.fromkeys(images, 2 + 1 + 2)
-    # Per mask: 5 as before, then its pixels for the comparison and for the picture of each page.
-    whole |= dict.fromkeys(masks, 5 + 2 + 2)
+    # Per mask: 5 as before, its pixels for the comparison of each page and for the picture of
+    # the run's page; the mask step's page takes that picture over and only checks the mask's
+    # content (once, one ContentMemo). The masks of this stub cannot be compared with a channel,
+    # and a comparison without a result is not kept, so both pages read for it.
+    whole |= dict.fromkeys(masks, 5 + 2 + 1 + 1)
     assert reads.whole == Counter({**whole, masks[0]: 10})
     # Opens: the first image is also shown in each of its 3 channels, and was the example the
     # axes are read from. The mask step's plan reads each mask's storage header twice
     # (describe_masks and scan_masks plan before any pixel is read, review of PR #670).
-    opens = {**dict.fromkeys(images, 17), **dict.fromkeys(masks, 14)}
-    assert reads.opens == Counter({**opens, images[0]: 45, masks[0]: 15})
+    opens = {**dict.fromkeys(images, 15), **dict.fromkeys(masks, 14)}
+    assert reads.opens == Counter({**opens, images[0]: 37, masks[0]: 15})
 
 
 def test_a_file_changed_mid_press_is_still_caught(tmp_path, stub, monkeypatch):

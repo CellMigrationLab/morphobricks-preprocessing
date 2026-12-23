@@ -39,6 +39,7 @@ FILES = (
     "morphobricks_entry.json",
     ".morphobricks-preprocessing.lock",
     ".morphobricks-conversion.json",
+    ".report_reads.json",
 )
 FOLDERS = (".publish", ".staging", ".mask_scan", "ome_zarr")
 VARYING = {
