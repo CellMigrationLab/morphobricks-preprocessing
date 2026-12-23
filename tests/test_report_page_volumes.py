@@ -88,9 +88,11 @@ def two_stacks(tmp_path_factory):
 def test_the_page_says_the_planes_the_z_step_and_what_was_not_computed(two_stacks):
     _, page = two_stacks
     told = section(page, "stacks")
-    assert f"{A} 5 0.7 micrometer image file 1 1 5 2 shown" in told
-    assert f"{B} 7 0.7 micrometer image file 1 1 7 2 shown" in told
+    assert f"{A} 32 × 32 0.1 µm 5 0.7 micrometer image file 1 1 5 2 shown" in told
+    assert f"{B} 32 × 32 0.1 µm 7 0.7 micrometer image file 1 1 7 2 shown" in told
     assert report_page_volumes.NOT_COMPUTED in told
+    assert "Every image has 32 × 32 pixels (height × width). One pixel is 0.1 µm" in text(page)
+    assert "The slices are 0.7 µm apart." in text(page)
     assert "planes read: 12" in told and "all of them could be read" in told
     assert "No next tool was named" in told
 
@@ -110,7 +112,7 @@ def test_a_section_made_from_the_tables_never_says_no_warnings(two_stacks):
 def test_both_pictures_are_shown_with_their_labels_and_nearest_masked_plane(two_stacks):
     _, page = two_stacks
     shown = text(page[page.index('id="stack-pictures"') : page.index('id="details"')])
-    assert page.count(IMAGE) == 4
+    assert page.count(IMAGE) == 4 and shown.count("grey range ") == 4
     assert (
         "Slice 4 of 5, first time point, channel ch1: the slice nearest the middle (slice 3)"
         in shown
@@ -134,6 +136,8 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
     assert "written by the mask step" in after
     images = re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", page)
     assert re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", after) == images
+    ranges = re.findall(r"grey range [^·]+", text(page))
+    assert len(ranges) == 4 and re.findall(r"grey range [^·]+", text(after)) == ranges
     assert "2 of 2 files can be opened" in text(after)
     (out / "report.html").unlink()
     check_masks(out)
@@ -147,7 +151,7 @@ def test_a_z_step_that_is_not_known_is_asked_for_in_plain_words(tmp_path):
     told = text(page)
     assert "Before you analyse: 2 things to look at" in told  # and the channel's name
     assert "Give the Z step: 2 of 2 Z-stacks have none" in told
-    assert f"{A} 3 not known - 1 1 3" in section(page, "stacks")
+    assert f"{A} 16 × 16 0.1 µm 3 not known - 1 1 3" in section(page, "stacks")
     assert "Z step missing for 2 Z-stacks" in told
 
 
@@ -176,7 +180,9 @@ def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
 def test_every_channel_of_a_stack_is_counted(tmp_path):
     _, page = page_of(tmp_path, {A: stack((2, 3, 16, 16))}, "CZYX")
     assert "planes read: 6" in section(page, "stacks")
-    assert f"{A} 3 0.7 micrometer image file 1 2 6 4 shown" in section(page, "stacks")
+    assert f"{A} 16 × 16 0.1 µm 3 0.7 micrometer image file 1 2 6 4 shown" in section(
+        page, "stacks"
+    )
 
 
 def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
@@ -199,7 +205,9 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
 
 def test_a_time_lapse_of_stacks_counts_every_plane(tmp_path):
     _, page = page_of(tmp_path, {A: stack((2, 3, 16, 16))}, "TZYX")
-    assert f"{A} 3 0.7 micrometer image file 2 1 6 2 shown" in section(page, "stacks")
+    assert f"{A} 16 × 16 0.1 µm 3 0.7 micrometer image file 2 1 6 2 shown" in section(
+        page, "stacks"
+    )
     assert "at its first time point" in text(page)
 
 
@@ -217,14 +225,18 @@ def test_the_next_tool_that_was_checked_is_named(tmp_path):
 
 def entry(path, condition="ctrl"):
     return SimpleNamespace(
-        relative_path=path, image_kind="volume", labels=(condition, "r", "s"), channel_ids=("DNA",)
+        relative_path=path,
+        image_kind="volume",
+        labels=(condition, "r", "s"),
+        channel_ids=("DNA",),
+        pixel_sizes=(),
     )
 
 
 def volume(size=8, *, reason=None, chunks=None, choice=None):
     png = png_bytes(np.random.default_rng(size).integers(0, 255, (size, size)).astype(np.uint8))
     made = [
-        SimpleNamespace(kind=kind, channel=0, label=f"{kind} label", png=png)
+        SimpleNamespace(kind=kind, channel=0, label=f"{kind} label", png=png, limits=(3.0, 50730.0))
         for kind in ("plane", "maximum")
     ]
     return SimpleNamespace(
@@ -269,7 +281,7 @@ def noisy(channels, side=512):
     """Return a Z-stack whose pictures cannot be compressed: a plane and a maximum per channel."""
     png = png_bytes(np.random.default_rng(side).integers(0, 255, (side, side)).astype(np.uint8))
     made = [
-        SimpleNamespace(kind=kind, channel=c, label=f"{kind} {c}", png=png)
+        SimpleNamespace(kind=kind, channel=c, label=f"{kind} {c}", png=png, limits=None)
         for c in range(channels)
         for kind in ("plane", "maximum")
     ]
@@ -333,6 +345,12 @@ def test_a_picture_with_a_refused_mask_is_not_kept_and_a_foreign_page_is_not_use
     page += "".join(report_page.picture_html(p, "x") for p in made.pictures.values())
     kept = pictures.kept_pictures(asked, page)
     assert kept.stacks == made.stacks
+    assert page.count("grey range 3 to 50,730") == 2
+    assert [(p.low, p.high) for p in kept.pictures.values()] == [(3.0, 50730.0)] * 2
+    older = re.sub(r', ?"limits": ?\[[^]]*\]', "", page)  # a page of v0.11.3 lists no range
+    assert older != page
+    shown = pictures.kept_pictures(asked, older)
+    assert [(p.png is None, p.low) for p in shown.pictures.values()] == [(False, None)] * 2
     assert [p.png for p in kept.pictures.values()] == [p.png for p in made.pictures.values()]
     state = MaskFileState("nuclei", "Nuclei/a.tif", "a.tif", "refused")
     refused = pictures.kept_pictures(replace(asked, masks=MaskPage(files=(state,))), page)

@@ -71,7 +71,7 @@ sentences wrong or missing. `report_page_design` words, from recorded facts only
 | Topic | Rule |
 |---|---|
 | Biological repeats | The declared repeat groups (as `discovery_report.repeats_text`, issue #456), never condition × repeat folder. Without declared groups: "not described". When every image is in the one repeat called `single` and a condition has two images or more, nobody counted: the page asks "Are they from separate patients, animals or cultures?" and gives no number of repeats. |
-| Can conditions be compared? | Said in "What was checked" and "Conditions", from the number of repeats per condition only (owner decision of 23 December 2026). Cells and images can always be compared, as an exploration. That a difference is reproducible can be shown only when every condition has at least 3 biological repeats (`MIN_REPRODUCIBLE` in `report_page_design`). A channel imaged in fewer repeats than its condition is named, with the same rule. No condition is compared and no test is made. |
+| Can conditions be compared? | Said in "What was checked" and "Conditions", from the number of repeats per condition only (owner decision of 23 December 2026). The answer starts with what it is about, "Enough biological repeats: yes" (or "no", "not known"), and "What was checked" then links the "Look here first", problem and "Please check" cards to solve before comparing. Cells and images can always be compared, as an exploration. That a difference is reproducible can be shown only when every condition has at least 3 biological repeats (`MIN_REPRODUCIBLE` in `report_page_design`). A channel imaged in fewer repeats than its condition is named, with the same rule. No condition is compared and no test is made. |
 | Missing pixel size | *Please check*, with what it prevents and how to state it. |
 | Notes | `NOTE_CODES` (hard links, near-square pixels, planes read in blocks, SVS baseline only) are listed as notes and do not count as warnings. The run's own report is unchanged. An error is never a note. |
 | Masks | *Fit not checked*, never green: the representation is checked, not whether the mask fits its image. |
@@ -101,13 +101,25 @@ size of the images (section 3b) when images differ.
 - **Movies.** Time points and slices are in the first card. `named_series` finds recordings saved
   as one file per time point by their names; their outliers become one "Know this" card, without
   pairs of pictures, and are not in "images flagged". The recorded warnings do not change.
+- **Films** (`report_page_films`). A card shows the first, the middle and the last time point of up
+  to 6 films (one of each condition first, up to 12 conditions), in small pictures with one grey
+  range per film, and the middle brightness and the brightest pixels of every time point. For files
+  per time point these are the recorded image summaries; for an image with several time points the
+  same summary (normalization's `image_summaries`) of the histogram rows of each time point, the
+  same from the run and from the mask step. The card says what to look for. Nothing is judged: no
+  limit and no warning. Kept Z-stacks have no histogram rows and are left out.
+- **Names.** `PageInputs.condition` shows a condition by its described name in every graph, table,
+  card and caption, unless another condition has the same name; the first table gives the folder too.
+- **Z-stacks.** The first card and the table under "Z-stacks" give the height, the width, the size
+  of a pixel and the distance between slices, where the manifest has them.
 - **Masks.** Outlines cut by the border (of all, not of the middle image), images or time points
   without an outline, and objects without a partner are in the first card.
 - **Imaging by condition.** A setting is named when two conditions share no value of it: this needs
   no limit. The background (the recorded low percentile) of a channel is named when all images of
   one condition are above all those of another and the middle ones differ `LISTED_FOLD` or more, in
   conditions of `min_images` images or more. The lower value must not be below 0, and the difference
-  over 1 % (`NEGLIGIBLE`) of the bright range. The brightest pixels are given beside it. The
+  over 1 % (`NEGLIGIBLE`) of the bright range. The brightest pixels are given beside it. The same
+  rule gives a "Please check" card (`background_card`) with the values, the limit and what to do. The
   brightness alone is only listed: it differs for biological reasons too.
 - **Uneven light and fixed shadows.** A finding of `run/light_step.py` is a "Please check" card
   among the first, a sentence in "What was checked" (also when nothing was found or nothing could
@@ -145,7 +157,9 @@ real runs and approved it. The page is now, in this order:
 | Action | From | Shown with |
 |---|---|---|
 | The outlines of a mask may not match some images ("Look here first") | The mask follows no channel there although it does in others: section 7. An observation of the page, not a finding of the run | The means inside and outside, here and in the other images; the outlines. The image's other masks are in doubt too, shown here and never as examples, except one that itself follows its channel there (`FOLLOWS`): a knock-out can empty one mask and leave the nuclei right |
-| Many cells may have no outline (`report_page_outlines.missing_outlines`; first of the "Please check" cards, together with the few whole outlines) | For a mask of separate objects and the channel it follows: the bright part of the image (`foreground_fraction` of `image_qc.csv`) divided by the outlined part, in the middle image of each condition with `min_images` images or more. A condition is named at `LISTED_FOLD` (1.5) or more, if it is also that many times the lowest condition and the lowest is under 1.5: there the outlines do cover the stain. Not for colour images, movies, stacks, a mask that does not follow the channel in that image, or an image whose `otsu_separation` is not above 0.65 (`CLEAR`): noise alone gives 0.64, and its threshold splits the noise; a very full field gives about as little. With fewer images left, "What was checked" says that the condition was not compared | The ratio of each condition and the images it is from, or "not compared" |
+| Many cells may have no outline (`report_page_outlines.missing_outlines`; first of the "Please check" cards, together with the few whole outlines) | For a mask of separate objects and the channel it follows: the bright part of the image (`foreground_fraction` of `image_qc.csv`) divided by the outlined part, in the middle image of each condition with `min_images` images or more. A condition is named at `LISTED_FOLD` (1.5) or more, if it is also that many times the lowest condition and the lowest is under 1.5: there the outlines do cover the stain. Not for colour images, movies, stacks, a mask that does not follow the channel in that image, or an image whose `otsu_separation` is not above 0.65 (`CLEAR`): noise alone gives 0.64, and its threshold splits the noise; a very full field gives about as little. With fewer images left, "What was checked" says that the condition was not compared | The ratio of every condition and mask compared, the images it is from, and "please check", "no warning" or "not checked", with the limit under the table; the column "outlines" of the first table says the same, and is about the outlines only |
+| Few whole outlines (`objects_card`) | The typical image has 10 (`FEW`) whole outlines or more, and an image fewer | The counts; where an image has 10 outlines or more with the cut ones, the image border is named as the likely cause |
+| The background of a channel differs between conditions (`background_card`) | Section 3c | The darkest and brightest pixels of each condition, the limit, what to look up |
 | Uneven light and fixed shadows | Section 3c | What it does to an intensity per cell, what to do, a link to the pictures |
 | Outlines without a partner, such as cells without a nucleus (`alone_card`) | From 20 % (`LARGE_SHARE`, a display limit) of the outlines of a condition, for a pair whose outlines hold one partner more often than several; else only the line under "Masks" | The share by condition; the 10 images with the largest share |
 | No outline at some time points (`empty_times_card`) | Movies, for a mask with outlines at other time points | The time points of each movie |
@@ -302,12 +316,14 @@ named under the picture.
 - **Selection**, deterministic, in this order, so that the images a card names are the last left
   out: for up to 6 images that stand out, the image and the one nearest the middle value of its
   repeat, with one grey range; likewise for up to 6 colour images with much less tissue; the masks
-  that match nothing (below); for up to 3 shared differences between repeats, the condition where it
-  is largest, in up to 4 repeats (the image nearest the repeat's middle value); one image in each
-  of its channels, up to 8; the masks (below) or, without masks, one field for up to 12 conditions
+  that match nothing (below); one picture of the masks per condition; for up to 3 shared differences between repeats, the condition where it
+  is largest, in up to 4 repeats (the image nearest the repeat's middle value); three time
+  points of up to 6 films (section 3c); one image in each of its channels, up to 8; the other
+  pictures of the masks (below) or, without masks, one field for up to 12 conditions
   (the first image by path that the outlier check does not flag).
 - **Pictures of the masks** (`report_page_mask_shots`): up to 4 of masks that follow no channel and of the other masks of these images;
-  the first mask in one image of up to 12 conditions; for each mask the image it follows least;
+  the first mask in one image of up to 24 conditions, at 512 px for up to 6 conditions, 384 px for up
+  to 12 and 256 px beyond; the card names the conditions without a picture; for each mask the image it follows least;
   then the second mask and second and third images per condition, each round whole or not at all, up to
   8 pictures (4 in colour, whose files are about four times larger, and one closer view).
   One mask per picture. Images of which a mask matches nothing are only in that card. The closer view of a region is taken at an edge of it (`edge_window`: the part nearest half inside).
@@ -340,7 +356,12 @@ named under the picture.
   never averaged. A mask has one colour on the whole page. A refused mask, or one that is no
   longer the file the run recorded, is never drawn. One whose check on record is only older than
   the run is drawn, and its card asks for the mask step alone.
-- **Scale bar** on each picture whose image has a pixel size (1, 2 or 5 times a power of ten, in µm).
+- **Scale bar** on each picture whose image has a pixel size (1, 2 or 5 times a power of ten, in µm);
+  without one, the caption says so. The channel names are laid over the picture too, on one line with
+  a dark band (cut with "..." when too long, whole on hover), with the colour of each in a colour
+  picture, and the caption gives the grey range, also of a Z-stack's (#718). They are part of the
+  page, not of the PNG: sharp at any size and readable by a screen reader, but not kept when a
+  picture is saved alone.
 - **Fixed limits:** 160 reads (channels, masks, and 2 per image under `verify_content`); at most
   512 px on the long side, by a whole reduction (a 1,080 px image is 360 px whole); 31 grey levels, each value at the nearest (256 for a dim
   picture, whose few greys cost no more); 320 kB of PNG per picture, read again at the

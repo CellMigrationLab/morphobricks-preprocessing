@@ -18,6 +18,7 @@ from .frame_intervals import (
 from .manifest_files import FileEntry
 from .report_kit import esc, table_html
 from .report_page_model import PageInputs
+from .z_steps import EVEN_TOLERANCE, Z_STEP_TOLERANCE, z_step_lines, z_step_rows
 
 MAX_ROWS = 500
 """Rows of the channels table at most; the manifest records them all."""
@@ -31,16 +32,12 @@ def _size(entry: FileEntry, role: str) -> tuple[str, str]:
     return "not recorded", ""
 
 
-def frame_interval_html(report: Mapping) -> str:
-    """Return the time between frames of each image with a T role, from the run's report (#749).
+def step_tables_html(report: Mapping) -> str:
+    """Return the time between frames (#749) and the Z step (#750) of each image that has them.
 
-    Empty when the report records none (no image has a T role).
+    From the run's report; empty when it records neither (no T role, no stack along Z).
     """
-    rows = interval_rows(report)
-    if not rows:
-        return ""
-    lines = "".join(f"<li>{esc(line.strip())}</li>" for line in interval_lines(report))
-    note = (
+    times = (
         "Read from the image metadata, never guessed. Times within "
         f"{FRAME_INTERVAL_TOLERANCE:.0%} of each other count as the same; images and conditions "
         "with different times are the warning different_frame_intervals (the run goes on). "
@@ -48,10 +45,25 @@ def frame_interval_html(report: Mapping) -> str:
         "record one is the warning missing_frame_interval. Frames are regular when every step is "
         f"within {REGULARITY_TOLERANCE:.0%} of the mean step."
     )
-    return (
-        f"<h3>Time between frames</h3><ul>{lines}</ul>"
-        + table_html(("image", "frames", "time between frames", "from"), rows, numeric=(1,))
+    steps = (
+        "The Z step is read from the image metadata or stated by you, never guessed. Steps within "
+        f"{Z_STEP_TOLERANCE:.0%} of each other count as the same; images and conditions with "
+        "different steps are the warning different_z_steps (the run goes on). The plane positions "
+        "(OME PositionZ) only tell whether the planes are evenly spaced: every distance within "
+        f"{EVEN_TOLERANCE:.0%} of the mean."
+    )
+    parts = (
+        ("Time between frames", interval_lines(report), interval_rows(report), times,
+         ("image", "frames", "time between frames", "from")),
+        ("Z step", z_step_lines(report), z_step_rows(report), steps,
+         ("image", "planes", "Z step", "from", "spacing")),
+    )  # fmt: skip
+    return "".join(
+        f"<h3>{title}</h3><ul>{''.join(f'<li>{esc(line.strip())}</li>' for line in lines)}</ul>"
+        + table_html(headers, rows, numeric=(1,))
         + f'<p class="note">{esc(note)}</p>'
+        for title, lines, rows, note, headers in parts
+        if rows
     )
 
 

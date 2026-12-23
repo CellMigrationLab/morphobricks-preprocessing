@@ -221,8 +221,8 @@ def test_m1_auto_plans_the_tiled_route_when_only_the_histogram_is_over(tmp_path,
 
 def test_m1_the_measured_peak_of_a_small_v2_plane_is_within_its_plan(tmp_path):
     # 200 x 200 px: main planned 4.5 MB and the route peaked at 7.5 MB, the histogram's 6.3 MB
-    # uncounted. (On a plane of a few thousand pixels the reader's own fixed buffers dominate;
-    # the reader plans and refuses those itself, outside this plan.)
+    # uncounted. (On a plane of a few thousand pixels the reader's own fixed buffers dominate:
+    # test_he_tissue_read_plan.py.)
     run = rgb_run(tmp_path, {"a.tif": he_like((200, 200), seed=2)})
     gc.collect()
     tracemalloc.start()

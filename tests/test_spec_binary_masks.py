@@ -26,7 +26,6 @@ import numpy as np
 import pytest
 import tifffile
 
-import morphobricks_preprocessing.run_inputs_mask as mask_reads
 from described_tree import run_described
 from description_tree import MAPPING, build_experiment
 from morphobricks_preprocessing import (
@@ -50,6 +49,7 @@ from morphobricks_preprocessing.mask_rules import (
 )
 from morphobricks_preprocessing.masks import check_object_set
 from morphobricks_preprocessing.masks.binary import CONNECTIVITY
+from morphobricks_preprocessing.masks.read import OpenMask
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run_inputs_request import LABELLER_CONNECTIVITY
 from spec_pin import fixtures
@@ -201,7 +201,7 @@ def test_the_read_guard_refuses_a_plane_with_two_values_through_label_binary(tmp
     inputs, resolved = _resolve(out, _objects())
     (selection,) = resolved.require()
     plane = _blobs((1, 3, 1, 3), value=3) + _blobs((5, 7, 5, 7), value=7)
-    monkeypatch.setattr(mask_reads, "read_mask_plane", lambda *a, **k: plane)
+    monkeypatch.setattr(OpenMask, "read", lambda *a, **k: plane)
     with pytest.raises(MaskContradictsRepresentationError) as raised:
         inputs.read_objects(selection, "TumorRegion", 0, 0)
     path = f"tumor_region/{selection.relative_path}"

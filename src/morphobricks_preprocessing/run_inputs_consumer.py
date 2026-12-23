@@ -12,11 +12,18 @@ sizes and calibration; no pixel is read.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from .consumer_rules import DIMENSIONS_NOT_ALLOWED, ImageFacts, offence_lines, offences
 from .manifest_versions import MANIFEST_VERSION
+from .recorded_sizes import PIXELS
 from .run_inputs_error import RunInputsError
 from .run_inputs_request import Capabilities
+from .shell_words import by_hand_text, quote_word
+from .validation import plural
+
+if TYPE_CHECKING:
+    from .run_inputs import RunInputs
 
 NONE, PLANES, VOLUMES = "none", "planes", "volumes"
 VOLUME_SUPPORT = (NONE, PLANES, VOLUMES)
@@ -147,3 +154,88 @@ class ConsumerInputs:
 
 
 __all__ = ["ConsumerDimensionsNotAllowedError", "ConsumerInputs", "capabilities_for"]
+
+MOST_TARGETS = 10
+"""The most folders and images one printed ``calibrate`` command names."""
+
+
+def missing_pixel_size_message(inputs: RunInputs, brick: str) -> str | None:
+    """Return the one warning a brick gives about images whose pixel size is not known (#815).
+
+    MorphoRelate and MorphoObjects each kept a copy of this text. The brick decides when to say
+    it, and says it on every run: Python's default filter shows a repeated ``warnings.warn``
+    from one place only once.
+
+    Parameters
+    ----------
+    inputs
+        The opened run.
+    brick
+        The brick's name, as the text shows it (``"MorphoRelate"``).
+
+    Returns
+    -------
+    str or None
+        How many images have no size, what that means for the brick's numbers, and the commands
+        that state it for these images only, with the run's own paths. None when every image
+        has an X and a Y size in a length unit or is stated in pixels.
+    """
+    fovs = inputs.fovs()
+    without: dict[bool, list[str]] = {True: [], False: []}
+    for fov in fovs:
+        sizes = inputs.pixel_sizes(fov).items()
+        unknown = (
+            s.source != PIXELS and s.micrometers() is None for r, s in sizes if r in ("X", "Y")
+        )
+        without[any(unknown)].append(fov.relative_path)
+    if not without[True]:
+        return None
+    lacking, targets = len(without[True]), _size_targets(without[True], without[False])
+    command = "morphobricks-preprocessing"
+    experiment = quote_word(str(inputs.experiment_root))
+    output = f"--output {quote_word(str(inputs.output_folder))}"
+    shown = targets[:MOST_TARGETS]
+    stated = " ".join(f"--size {quote_word(t)} XY SIZE um" for t in shown)
+    lines = [f"{command} calibrate {experiment} {output} {stated}"]
+    lines.append(f"{command} run {experiment} {output}")
+    if inputs.masks_root is not None:
+        lines[1] += f" --masks {quote_word(str(inputs.masks_root))}"
+        lines.append(f"{command} masks {experiment} {output}")
+    have = "has" if lacking == 1 else "have"
+    more = ""
+    if len(targets) > len(shown):
+        more = (
+            f"The command names the first {len(shown)} of {len(targets):,} folders and images; "
+            "this message then names the next ones.\n"
+        )
+    return (
+        f"{lacking:,} of {plural(len(fovs), 'image')} {have} no pixel size in micrometres along "
+        f"X, Y or both. {brick}'s lengths and areas for them are in pixels and cannot be compared "
+        "with those of a run in micrometres. If you know the size, state it (SIZE is the length "
+        f"of one pixel), then run preprocessing and {brick} again, {brick} with a new --output:\n"
+        + more
+        + "\n".join(f"  {line}" for line in lines)
+        + by_hand_text(str(inputs.experiment_root), str(inputs.output_folder), *shown)
+    )
+
+
+def _size_targets(lacking: list[str], others: list[str]) -> list[str]:
+    """Return the fewest ``calibrate`` targets that hold every image of ``lacking`` and no other.
+
+    ``.`` only when no image has a size: a statement replaces the size an image's header gives.
+    """
+    if not others:
+        return ["."]
+    kept = {parent for path in others for parent in _folders(path)}
+    return list(
+        dict.fromkeys(
+            next((folder for folder in _folders(path) if folder not in kept), path)
+            for path in lacking
+        )
+    )
+
+
+def _folders(path: str) -> list[str]:
+    """Return the folders holding a relative path, the outermost first."""
+    parts = path.split("/")
+    return ["/".join(parts[:n]) for n in range(1, len(parts))]

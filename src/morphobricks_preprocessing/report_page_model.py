@@ -15,10 +15,13 @@ reaches the page (design section 2).
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import PurePath, PurePosixPath, PureWindowsPath
+
+from morphobricks_normalization.summaries import ImageSummary
 
 from .channel_identity_model import ChannelIdentityReport
 from .description import Description
@@ -131,7 +134,8 @@ class Shot:
 
     ``channels`` is one channel ID, or the three of a colour image. The pictures of one
     ``group`` share their grey range. ``centre`` shows the middle of the plane instead of all
-    of it. ``side`` is the picture's long side at most, ``within`` (0: no limit) the source
+    of it. ``t`` is the time point shown, counted from 0 (0 in an image without any).
+    ``side`` is the picture's long side at most, ``within`` (0: no limit) the source
     pixels read on each side of the middle of the plane at most.
     """
 
@@ -143,6 +147,7 @@ class Shot:
     centre: bool = False
     side: int = 512
     within: int = 0
+    t: int = 0
 
 
 @dataclass(frozen=True)
@@ -150,7 +155,9 @@ class Picture:
     """What :mod:`.report_page_pictures` made of a :class:`Shot`: a PNG, or why there is none.
 
     ``note`` is what to know about the pixels (flat, not finite, dim, shown smaller);
-    ``across`` the micrometres its width shows (None: not known), for the scale bar.
+    ``across`` the micrometres its width shows (None: not known), for the scale bar;
+    ``low`` and ``high`` the values drawn black and white (None for a colour picture, whose
+    channels have their own).
     """
 
     shot: Shot
@@ -168,7 +175,7 @@ class StackPicture:
     """One orientation picture of a Z-stack, by its key in :attr:`PageInputs.pictures`.
 
     ``title`` is what it shows, ``label`` the run's own caption (source coordinates and use),
-    ``masks`` those outlined on it.
+    ``masks`` those outlined on it, ``limits`` the values drawn black and white (None: not known).
     """
 
     key: str
@@ -177,6 +184,7 @@ class StackPicture:
     title: str
     label: str
     masks: tuple[DrawnMask, ...] = ()
+    limits: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -224,12 +232,14 @@ class RepeatGroups:
 
     ``summaries`` are :class:`.report.GroupSummary` at the biological-repeat level; ``curves``
     the thinned cumulative distribution of each repeat, by channel ID. ``note`` says why
-    either is empty.
+    either is empty. ``times`` is, by path, the image summary of each time point of the films
+    the page shows (:mod:`.report_page_films`), in their order.
     """
 
     summaries: tuple = ()
     curves: Mapping[str, tuple[Curve, ...]] = field(default_factory=dict)
     note: str = "No pooled values: the page was built without the histogram rows."
+    times: Mapping[str, tuple[ImageSummary, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -292,6 +302,25 @@ class PageInputs:
         description of one page never changes.
         """
         return {} if self.description is None else repeat_ids(self.description)
+
+    @cached_property
+    def condition_ids(self) -> dict[str, str]:
+        """The described name of each condition folder, where no other condition has the same."""
+        if self.description is None:
+            return {}
+        described = self.description.conditions.items()
+        names = {c.source_folder: c.display_name or key for key, c in described}
+        folders = names.keys() | {f.labels[0] for f in self.manifest.files}
+        taken = Counter([*names.values(), *(f for f in folders if f not in names)])
+        return {
+            folder: name
+            for folder, name in names.items()
+            if taken[name] == 1 and (name == folder or name not in folders)
+        }
+
+    def condition(self, folder: str) -> str:
+        """Return how a condition is shown: its described name, else its folder."""
+        return self.condition_ids.get(folder, folder)
 
     def repeat(self, condition: str, folder: str) -> str:
         """Return how a biological-repeat folder is shown: its declared ID, else the folder."""

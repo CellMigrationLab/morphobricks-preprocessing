@@ -33,7 +33,7 @@ from .report_page_data import (
     channels_table,
     declared_channels_html,
     dimensions_table,
-    frame_interval_html,
+    step_tables_html,
 )
 from .report_page_design import (
     design_text,
@@ -277,7 +277,7 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
         body += "<h3>Files left out</h3>" + table_html(
             ("file",), [(scrub(str(e), inputs.roots),) for e in excluded]
         )
-    body += _left_out(report) + frame_interval_html(report)
+    body += _left_out(report) + step_tables_html(report)
     headline = found + (f"{plural(len(issues), 'warning')}" if issues else "no warning")
     headline += f" and {plural(len(notes), 'note')} recorded" if notes else " recorded"
     headline += (
@@ -449,7 +449,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
                 body += _repeat_figure(inputs, figures, figure, (channel, name), (boxes, named))
         rows = [
             (
-                b.condition,
+                inputs.condition(b.condition),
                 inputs.repeat(b.condition, b.biological_repeat),
                 path,
                 f"{median:.6g}",
@@ -491,7 +491,7 @@ def _repeat_figure(
     (figure_id, statistic), (channel, name), (boxes, named) = figure, shown, data
     clusters = [
         Cluster(
-            b.condition,
+            inputs.condition(b.condition),
             inputs.repeat(b.condition, b.biological_repeat),
             tuple(
                 Point(value, figures.name(path), ", ".join(codes), bool(codes))

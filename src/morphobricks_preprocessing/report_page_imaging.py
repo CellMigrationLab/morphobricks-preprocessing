@@ -10,19 +10,21 @@ comes from the microscope or from the condition is not said. Pure: everything co
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from statistics import median
 
 from morphobricks_normalization.summaries import ImageSummary
 
 from .manifest_files import FileEntry
 from .physical_sizes import pixel_size_groups
-from .report_kit import table_html
+from .report_kit import esc, table_html
 from .report_page_design import named
 from .report_page_findings import near_zero, recorded_value
 from .report_page_listed import LISTED_FOLD
-from .report_page_model import PageInputs
+from .report_page_model import Action, PageInputs
 from .report_page_repeats import HIGH, LOW, MEDIAN
 from .report_page_svg import number
+from .validation import plural
 
 NEGLIGIBLE = 0.01
 """A difference of background up to this part of the images' bright range is not named."""
@@ -85,7 +87,7 @@ def setting_facts(inputs: PageInputs) -> list[str]:
     No limit is needed: a setting counts when no image of one condition shares its value with
     any image of another. Such a difference cannot be told from the effect of the condition. An
     unknown value is no difference: only recorded values are compared. The background is named
-    by the same rule and a size (:func:`_backgrounds`).
+    by the same rule and a size (:func:`backgrounds`).
     """
     conditions, found = _by_condition(inputs), []
     for name, read in _SETTINGS:
@@ -97,8 +99,9 @@ def setting_facts(inputs: PageInputs) -> list[str]:
         values = {c: v for c, v in values.items() if v}
         sets = list(values.values())
         if any(not a & b for i, a in enumerate(sets) for b in sets[i + 1 :]):
-            found.append(f"{name}: {named([f'{c} {_few(v)}' for c, v in values.items()])}")
-    found += _backgrounds(inputs)
+            each = [f"{inputs.condition(c)} {_few(v)}" for c, v in values.items()]
+            found.append(f"{name}: {named(each)}")
+    found += [b.text(inputs) for b in backgrounds(inputs)]
     if not found:
         return []
     return [
@@ -108,7 +111,30 @@ def setting_facts(inputs: PageInputs) -> list[str]:
     ]
 
 
-def _backgrounds(inputs: PageInputs) -> list[str]:
+@dataclass(frozen=True)
+class Background:
+    """A channel whose background differs between conditions.
+
+    ``dark`` and ``bright`` are the darkest and the brightest pixels recorded for each image, by
+    condition, of the conditions that were compared.
+    """
+
+    channel: str
+    dark: Mapping[str, Sequence[float]]
+    bright: Mapping[str, Sequence[float]]
+
+    def text(self, inputs: PageInputs) -> str:
+        """Return the values in the middle image of each condition, on one line."""
+        shown, most = (
+            named([f"{inputs.condition(c)} {number(median(v))}" for c, v in values.items() if v])
+            for values in (self.dark, self.bright)
+        )
+        return (
+            f"Background of {self.channel} (darkest pixels): {shown}; its brightest pixels: {most}"
+        )
+
+
+def backgrounds(inputs: PageInputs) -> list[Background]:
     """Return the channels whose background differs between conditions, with its values.
 
     The background is the image's recorded low percentile: an exposure, a camera setting or a
@@ -144,11 +170,61 @@ def _backgrounds(inputs: PageInputs) -> list[str]:
             for a, high in values.items()
             for low in values.values()
         ):
-            shown = named([f"{c} {number(median(v))}" for c, v in values.items()])
-            most = named([f"{c} {number(median(v))}" for c, v in bright.items() if v])
-            found.append(f"Background of {channel} (darkest pixels): {shown}; its brightest "
-                         f"pixels: {most}")  # fmt: skip
+            found.append(Background(channel, values, bright))
     return found
+
+
+def background_card(inputs: PageInputs) -> list[Action]:
+    """Return the card on channels whose background differs between conditions; none without."""
+    found = backgrounds(inputs)
+    if not found:
+        return []
+    said, rows = [], []
+    for b in found:
+        middle = sorted((median(v), c) for c, v in b.dark.items())
+        (low, darkest), (high, brightest) = middle[0], middle[-1]
+        said.append(
+            f"{b.channel}: {number(low)} in {inputs.condition(darkest)}, {number(high)} in "
+            f"{inputs.condition(brightest)}."
+        )
+        rows += [
+            (b.channel, inputs.condition(c), len(v), number(median(v)),
+             number(median(b.bright[c])) if b.bright[c] else "-")
+            for c, v in b.dark.items()
+        ]  # fmt: skip
+    least = inputs.findings.intensity.settings.min_images
+    headers = ("channel", "condition", "images", "darkest pixels", "brightest pixels")
+    note = (
+        f"Listed when every image of one condition has a brighter background than every image of "
+        f"another, and the middle image at least {LISTED_FOLD:g} times brighter, the "
+        "size from which this page lists a difference between images. Not listed: a difference of "
+        f"{100 * NEGLIGIBLE:g} % or less of the bright range, or of a few grey levels. "
+        f"Conditions with fewer than {plural(least, 'image')} are not compared."
+    )
+    return [
+        Action(
+            "check",
+            f"The background of {named([b.channel for b in found])} differs between conditions",
+            "The darkest pixels of the middle image are the background. "
+            + " ".join(said)
+            + " Another exposure, laser or lamp power, gain or camera offset does this, and so can "
+            "haze, unbound stain or cells that fill the image. Such a difference is in every "
+            "brightness you measure, and can look like an effect of the condition.",
+            (
+                "Look up the exposure, the laser or lamp power, the gain and the camera settings "
+                "of each condition, and the day it was imaged.",
+                "If they differ, do not compare the brightness of this channel between these "
+                "conditions. Shape and position can still be compared.",
+                "If they are the same, open an image of each condition with one display range: is "
+                "the background haze, unbound stain, or an image full of cells? Subtract the "
+                "background of each image before you compare brightness.",
+            ),
+            "<h3>The middle image of each condition</h3>"
+            + table_html(headers, rows, numeric=(2, 3, 4))
+            + f'<p class="note">{esc(note)}</p>',
+            ("conditions",),
+        )
+    ]
 
 
 def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
@@ -198,4 +274,11 @@ def condition_names(inputs: PageInputs) -> dict[str, str]:
     return found
 
 
-__all__ = ["condition_names", "imaging_table", "setting_facts"]
+__all__ = [
+    "Background",
+    "background_card",
+    "backgrounds",
+    "condition_names",
+    "imaging_table",
+    "setting_facts",
+]

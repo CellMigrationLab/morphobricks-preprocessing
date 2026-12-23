@@ -129,11 +129,11 @@ def test_outlines_lie_exactly_on_the_plane_and_crop_shown(tmp_path, monkeypatch,
         plane[200 + 20 * t : 260 + 20 * t, 300 + 10 * t : 420 + 10 * t] = 1
         plane[430:437, 500:590] = 2
 
-    def write(path, _yx):
+    def write(path, *_):
         path.parent.mkdir(parents=True, exist_ok=True)
         tifffile.imwrite(path, labels, photometric="minisblack", metadata={"axes": axes})
 
-    monkeypatch.setattr(testing, "_write_mask", write)
+    monkeypatch.setattr(testing, "write_mask", write)
     wide = make_clean_run(tmp_path, axes=axes, shape=shape, mask_types=("Cells",))
     inputs = recorded_page_inputs(wide.output, wide.experiment, ((), (None, "")))
     shots, masks = shots_of(wide, inputs)

@@ -65,10 +65,17 @@ def _found(light: Mapping) -> tuple[list[Mapping], list[Mapping]]:
     return [e for e in entries if e["uneven"]], [e for e in entries if e["shadow"]]
 
 
-def _what(light: Mapping) -> str:
-    """Return what was found, in a few words; empty without a finding."""
+def _what(light: Mapping, counted: bool = False) -> str:
+    """Return what was found, in a few words; empty without a finding.
+
+    ``counted`` adds in how many repeats, for each: they need not be the same repeats.
+    """
     names = zip(("uneven light", "a fixed shadow"), _found(light), strict=True)
-    return " and ".join(name for name, entries in names if entries)
+    return " and ".join(
+        f"{name} in {plural(len(_repeats(entries)), 'repeat')}" if counted else name
+        for name, entries in names
+        if entries
+    )
 
 
 def _repeats(entries: Sequence[Mapping]) -> list[str]:
@@ -110,11 +117,8 @@ def light_card(inputs: PageInputs) -> list[Action]:
 def light_short(inputs: PageInputs) -> str:
     """Return the finding in a few words, for one line; empty without one."""
     light = _light(inputs)
-    what = "" if light is None else _what(light)
-    if not what:
-        return ""
-    count = plural(len(_repeats([e for found in _found(light) for e in found])), "repeat")
-    return f"{what} in {count}, which changes the intensities measured per cell"
+    what = "" if light is None else _what(light, counted=True)
+    return f"{what}, which changes the intensities measured per cell" if what else ""
 
 
 def light_text(inputs: PageInputs) -> str:

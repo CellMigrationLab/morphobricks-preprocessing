@@ -22,7 +22,7 @@ import json
 import logging
 import os
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .channel_identity import check_channel_identity
@@ -49,7 +49,8 @@ from .mask_representation import (
 )
 from .mask_rules import MASK_CONTRADICTS_REPRESENTATION as BINARY_CONTRADICTION
 from .mask_scan import MASK_REPORT_FILENAME, MaskReport
-from .report_page_groups import pooled_groups, repeat_groups
+from .report_page_films import film_paths
+from .report_page_groups import pooled_groups, repeat_groups, with_times
 from .report_page_listed import listed_findings
 from .report_page_model import (
     CHECKED,
@@ -343,7 +344,9 @@ def _in_parts(output: Path, experiment_root: Path | None) -> tuple[object, _Rows
         return _whole(output, experiment_root)
     scan = found["scan"]
     try:
-        groups = None if scan.pools is None else pooled_groups(scan.pools)
+        groups = None
+        if scan.pools is not None:
+            groups = replace(pooled_groups(scan.pools), times=scan.times)
     except Exception as exc:  # the whole read's pooling says it, where it says it
         raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
     return inputs, _Rows(scan.identities, lambda _: scan.intensity, lambda: groups)
@@ -359,7 +362,7 @@ def _whole(output: Path, experiment_root: Path | None) -> tuple[object, _Rows]:
     return inputs, _Rows(
         identities,
         lambda settings: check_intensities(records, settings),
-        lambda: repeat_groups(records),
+        lambda: with_times(repeat_groups(records), records, film_paths(inputs.manifest.files)),
     )
 
 

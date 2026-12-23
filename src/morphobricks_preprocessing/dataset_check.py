@@ -56,6 +56,7 @@ from .run.reuse import read_previous
 from .unit_consistency import unit_checked
 from .validation import ValidationIssue, has_errors, warning
 from .window_chunks import check_window_chunks
+from .z_steps import z_step_warnings
 from .zarr_missing import chunk_warnings, image_chunks, left_out
 
 
@@ -300,6 +301,7 @@ def check_findings(
             *check_window_chunks(root, review),
             *chunk_warnings(images),
             *interval_warnings(times),  # #749
+            *z_step_warnings(pre, review.file_mappings),  # #750
             *mixed_kinds(pre, review),
             *_mask_planes(pre, review),
         )

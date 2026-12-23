@@ -22,7 +22,11 @@ from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, DrawnMask, PageI
 
 BINARY = "binary"
 FIELDS = 12
-"""Conditions shown with one image at most."""
+"""Conditions shown with one image at most, on a page without masks."""
+CONDITIONS = 24
+"""Conditions shown with their masks at most."""
+SIDES = ((6, 512), (12, 384), (CONDITIONS, 256))
+"""A picture's long side in pixels at most, by up to how many conditions there are to show."""
 PICTURES = 8
 """Pictures of masks after the first image of each condition, at most in all."""
 IN_COLOUR = 4
@@ -182,7 +186,7 @@ def _rounds(inputs: PageInputs, named: set[str]) -> Iterator[list[tuple[str, str
 
     def nth(mask: str, n: int) -> list[tuple[str, str, str]]:
         """Return example ``n`` of each condition; the second mask starts at the second."""
-        conditions, found = list(examples[mask].values())[:FIELDS], []
+        conditions, found = list(examples[mask].values())[:CONDITIONS], []
         for those in conditions:
             if n < len(those):
                 place = (n + (mask in main[1:])) % len(those)
@@ -218,13 +222,15 @@ def mask_shots(inputs: PageInputs, named: set[str]) -> list[MaskShot]:
         new = {(m, p): why for m, p, why in wanted if (m, p) not in chosen}
         if index < 2 or len(chosen) + len(new) <= most:
             chosen |= new
+    shown_conditions = {entries[path].labels[0] for _, path in chosen}
+    side = next((s for n, s in SIDES if len(shown_conditions) <= n), SIDES[-1][1])
     found = []
     for (mask, path), why in chosen.items():
         drawn, (shown, _) = (
             _drawn(inputs, mask, path),
             mask_channel(inputs, mask, entries[path]),
         )
-        shot = Shot(f"mask-{len(found)}", path, shown, "", (drawn,), not drawn.region)
+        shot = Shot(f"mask-{len(found)}", path, shown, "", (drawn,), not drawn.region, side=side)
         found.append(MaskShot(mask, entries[path].labels[0], why, shot))
     if inputs.manifest.image_type == RGB:  # a region on a stain: a closer look at its edge
         regions = [m for m in found if m.shot.masks[0].region]

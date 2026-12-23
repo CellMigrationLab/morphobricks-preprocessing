@@ -17,7 +17,7 @@ still have before and after it is copied (:mod:`.conversion_write`).
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict, Unpack
@@ -173,7 +173,11 @@ def _plan(
             if rel in review.file_mappings and not meta.is_ome_zarr
         }
     issues += _rgb_contradictions(to_convert, headers, review.file_mappings)
-    issues += _cannot_convert(root, to_convert, headers, review.file_mappings, memory_limit)
+    if not as_zarr:  # OME-Zarr holds 64-bit integers as they are (#450)
+        issues += _not_in_ome_tiff(to_convert, headers)
+    if not has_errors(issues):  # the planes read in blocks, and those over the limit
+        fitted = {rel: review.file_mappings[rel] for rel in to_convert}
+        issues += check_planes(root, fitted, memory_limit=memory_limit)
     if has_errors(issues):
         return (), issues
     planned = []
@@ -343,18 +347,12 @@ def _plan_projected(
     return tuple(planned), issues
 
 
-def _cannot_convert(
-    root: Path,
-    to_convert: set[str],
-    headers: dict[str, TiffMetadata],
-    mappings: Mapping[str, AxisMapping],
-    memory_limit: int,
+def _not_in_ome_tiff(
+    to_convert: set[str], headers: dict[str, TiffMetadata]
 ) -> list[ValidationIssue]:
-    """Return why images cannot be converted (errors) and the planes read in blocks."""
+    """Refuse the images whose pixel type an OME-TIFF copy cannot hold."""
     wide = sorted(rel for rel in to_convert if headers[rel].dtype.name in _NOT_IN_OME)
-    if wide:
-        return [pixel_type_issue(wide, headers[wide[0]].dtype.name)]
-    return check_planes(root, {rel: mappings[rel] for rel in to_convert}, memory_limit=memory_limit)
+    return [pixel_type_issue(wide, headers[wide[0]].dtype.name)] if wide else []
 
 
 def _converted(meta: TiffMetadata, mapping: AxisMapping, source: Fingerprint) -> PlannedCopy:

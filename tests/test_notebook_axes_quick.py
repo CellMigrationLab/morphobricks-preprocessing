@@ -83,6 +83,24 @@ def test_an_unchanged_reopen_offers_the_run_s_roles_and_moves_on(exp):  # noqa: 
     assert nb._stepper.current == 6  # every answer is saved: the run is next
 
 
+def test_the_recorded_roles_are_compared_with_the_files_once_per_card(exp, monkeypatch):  # noqa: F811
+    from morphobricks_preprocessing import notebook_axes_quick
+
+    first = stepper(*exp)
+    first.quick_confirm.click()
+    answer_all(first)
+    assert first.save_experiment()
+    assert first.run().written
+    nb = stepper(*exp)
+    asked, real = [], notebook_axes_quick.unchanged_confirmation
+    monkeypatch.setattr(
+        notebook_axes_quick, "unchanged_confirmation", lambda *a: asked.append(1) or real(*a)
+    )
+    nb._refresh_quick_axes()
+    assert ui.is_visible(nb.quick_card) and len(asked) == 1
+    assert "the earlier run of this experiment recorded" in nb.quick_text.value
+
+
 def test_a_role_edited_after_the_offer_is_not_confirmed_by_the_old_offer(exp):  # noqa: F811
     nb = stepper(*exp)
     offer = nb._quick_offer

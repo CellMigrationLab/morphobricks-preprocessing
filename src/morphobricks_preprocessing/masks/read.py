@@ -29,6 +29,7 @@ from ..zarr_input import (
     NgffImage,
     ZarrUnavailableError,
     is_zarr_name,
+    read_stored,
 )
 from .header import (
     MaskDamagedError,
@@ -210,6 +211,18 @@ class OpenMask:
             if is_contiguous(series):
                 return math.prod(_yx(axes, shape))
         return _series_decoded(series)
+
+    def read_work(self) -> int:
+        """Return an upper bound of what reading one plane holds, the plane included."""
+        itemsize, beside = np.dtype(self.mask.dtype).itemsize, self.memory_beside()
+        if not beside:
+            return READ_FACTOR * self.plane_pixels() * itemsize
+        plane = math.prod(_yx(self.mask.axes, self.mask.shape)) * itemsize
+        return max(READ_FACTOR * plane, plane + beside)
+
+    def read_memory(self) -> int:
+        """Return :meth:`read_work` and the file's header (:meth:`header_memory`)."""
+        return self.read_work() + self.header_memory()
 
     def header_memory(self) -> int:
         """Return what the open file's header holds, in bytes: the tables of every page."""
@@ -446,7 +459,7 @@ def _read_zarr_plane(
     itemsize = np.dtype(array.dtype).itemsize
     if not _deep(labels) or READ_FACTOR * _chunks_decoded(labels) * itemsize <= memory_limit:
         with _naming(mask), reading_pixels(array, selection):
-            return np.asarray(array[selection])
+            return np.asarray(read_stored(array, selection))
     parts = zarr_parts(labels, mask, Path(mask.path))
     needed = parts.memory_beside()
     if needed > memory_limit:

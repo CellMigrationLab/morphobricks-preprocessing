@@ -18,12 +18,19 @@ from . import notebook_style as ui
 from .axes import AxisReview
 from .discovery import default_output_folder
 from .discovery_report import REPORT_TEXT_FILENAME
-from .manifest import MANIFEST_FILENAME, ManifestFormatError, read_manifest
+from .manifest import MANIFEST_FILENAME
 from .notebook_options import _PLAN_PATHS, IMAGE_TYPE_NAMES
 from .notebook_render import change_lines
 from .planes import PlaneLayout, format_bytes
 from .run import FULL
-from .run.planned import memory_plan, plane_layouts, planned_changes, reread_text, restart_text
+from .run.planned import (
+    earlier_run,
+    memory_plan,
+    plane_layouts,
+    planned_changes,
+    reread_text,
+    restart_text,
+)
 from .run.recorded import GivenInputs, InputChange
 from .validation import plural
 
@@ -119,9 +126,8 @@ class _RunPlan:
 
     def _earlier_run_line(self, manifest: Path) -> str:
         """Describe the earlier run a ``restart`` builds on."""
-        try:
-            earlier = read_manifest(manifest)
-        except ManifestFormatError:
+        earlier, _ = earlier_run(manifest.parent.resolve())
+        if earlier is None:
             return "An earlier run was found but cannot be read; it will be replaced."
         found = (
             f"An earlier run was found ({plural(len(earlier.files), 'image')}, "

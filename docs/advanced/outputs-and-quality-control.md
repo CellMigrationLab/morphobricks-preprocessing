@@ -55,7 +55,7 @@ other file, so you can send it to a colleague. The mask step writes it again wit
 outdated.
 
 It starts with **The experiment**: the size of the images, the channels in the order of the file, and
-for each condition its repeats, images, outlines per image and flagged images, and what to check in that row, if anything. Then come what to
+for each condition its repeats, images, outlines per image and flagged images, and, with a warning on the outlines of a condition, a column "outlines", which says nothing of other warnings. Then come what to
 look at before you analyse, what was checked, and one card for each finding, with pictures. The
 details follow, folded: the recorded data, whether the stains are in the right order (channel
 identity), the biological repeats, the images to check, the image measures for image analysts, the
@@ -66,8 +66,9 @@ nothing; with too few images or repeats, the section says the check was not made
 never green: "Fit not checked" means the files hold the kind of mask you declared, but nobody
 checked that the outlines fit the images.
 
-"What was checked" starts with **Can conditions be compared?** It looks only at how many biological
-repeats each condition has. You can always compare cells or images between conditions, as an
+"What was checked" starts with **Can conditions be compared?** The answer says only whether there are
+enough biological repeats, never that the images are comparable: solve the cards listed under it
+first. You can always compare cells or images between conditions, as an
 exploration. To say that a difference is reproducible, every condition needs at least 3 biological
 repeats. When nobody described the repeats, the page asks whether the images come from separate
 patients, animals or cultures. Notes (for example, how a large file was read) are listed apart from warnings.
@@ -95,6 +96,13 @@ Read it as a description, not a verdict:
   image of one condition shares with any image of another. Such a difference can look like an
   effect of the condition. "Conditions" lists these settings and the brightness of each condition.
   It is a description: no limit is set and no test is made.
+- A card names each channel whose **background** (darkest pixels) is at least 1.5 times brighter in
+  one condition than in another, and brighter in every one of its images. Look up the exposure, the
+  lamp or laser power and the gain. If they differ, do not compare brightness between these
+  conditions.
+- For **films**, a card shows the first, the middle and the last time point of up to 6 films (up to
+  12 with more conditions) and the brightness at every time point. Nothing is judged: play each
+  film from start to end.
 - Images whose names differ only in a time point (`embryo1_t001`, `embryo1_t051`; three or more
   in one folder) are time points of one recording. Those far from the others of their repeat are
   a note, not images that may be faulty: a sample changes with time. The run still records the
@@ -105,7 +113,8 @@ Read it as a description, not a verdict:
 - After the mask step, "Masks" says how many whole outlines (not cut by the image border) the middle
   image of each condition has. If the middle image of the run has 10 or more, a card names the
   images with fewer than 10. Check first whether the segmentation missed cells. If there really are
-  few, keep the image: it can be an effect of the condition. Every outline counts, however small,
+  few, keep the image: it can be an effect of the condition. Where an image has 10 outlines or more
+  but the image border cuts them, the card says that the border is the likely cause. Every outline counts, however small,
   so many specks can hide an image with few real cells.
 - When an OME-Zarr mask (a label image) has chunks that are not stored, "Masks" names it and how
   many; the run's summary says the same. Writers usually leave out empty regions, and zarr reads
@@ -119,6 +128,11 @@ Read it as a description, not a verdict:
   warning `different_frame_intervals`; the run goes on. Some images with a time and some without
   is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
   the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
+- For Z-stacks, "The data" lists the Z step of each image and where it is from, or says that none
+  is recorded. Where an OME-TIFF gives the height of each plane (`PositionZ`), it says whether the
+  planes are evenly spaced (every distance within 5 % of the mean) and whether the Z step agrees
+  with them. Images or conditions whose Z steps differ by more than 1 % are the warning
+  `different_z_steps`; the run goes on.
 - "Uneven light and fixed shadows" (and "Light" in `discovery_report.txt`): from 30 images per biological repeat and channel, it
   says whether the same place of every image is darker: a fixed shadow (dirt in the light path)
   or uneven light (corners more than 20 % darker than the centre). It says how strong, in which
@@ -132,7 +146,7 @@ Read it as a description, not a verdict:
   "Counted once per slice", the relationships and `mask_relationships.json` count an object in
   each plane, then sum: one nucleus spans several planes and counts once in each. The page, the
   notebook and the `masks` command say so beside the number.
-- In a run that keeps Z-stacks, "Z-stacks" lists the planes, the Z step and its source of each,
+- In a run that keeps Z-stacks, "Z-stacks" lists the size, the planes, the Z step and its source of each,
   and says that every plane was read. Histograms, normalization and quality measures are not
   computed for them, so the other sections say what they leave out. The two pictures of a Z-stack
   (one plane and the maximum projection) are for orientation only. If you delete `report.html`,

@@ -21,6 +21,7 @@ from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_data import calibrated
 from .report_page_model import PageInputs, Picture, scrub
+from .report_page_svg import number
 from .validation import plural
 
 NOTE_CODES = frozenset(
@@ -87,7 +88,11 @@ NO_CONDITION = "no condition described"
 MIN_REPRODUCIBLE = 3
 """Biological repeats per condition from which a difference can be said to be reproducible, or
 not (owner decision of 23 December 2026). With fewer, comparing is an exploration."""
-_EXPLORE = "Yes, as an exploration: you can compare cells or images between conditions."
+ENOUGH = "Enough biological repeats:"
+"""How the answer starts: it is about the number of repeats, never about the conditions."""
+_CELLS = "You can compare cells or images between conditions, as an exploration."
+_EXPLORE = f"{ENOUGH} no. {_CELLS}"
+_UNKNOWN = f"{ENOUGH} not known. {_CELLS}"
 _SHORT = "comparing conditions is an exploration"
 _NEEDED = (
     f"To say that a difference is reproducible, at least {MIN_REPRODUCIBLE} biological repeats "
@@ -95,9 +100,9 @@ _NEEDED = (
 )
 
 
-def condition_text(condition: str) -> str:
+def condition_text(inputs: PageInputs, condition: str) -> str:
     """Return a condition as a caption names it, also when none is described."""
-    return NO_CONDITION if condition == SINGLE else condition
+    return NO_CONDITION if condition == SINGLE else inputs.condition(condition)
 
 
 def repeats_question(inputs: PageInputs) -> str:
@@ -122,7 +127,7 @@ def short_comparison(inputs: PageInputs) -> str:
     elif repeats_question(inputs):
         text = f"{_SHORT}, the biological repeats are not described"
     elif not (few := [c for c, repeats in found.items() if len(repeats) < MIN_REPRODUCIBLE]):
-        text = "differences between conditions can be checked across repeats"
+        text = "enough biological repeats to check a difference between conditions"
     else:
         counts = {len(found[c]) for c in few}
         many = "one biological repeat" if counts == {1} else (
@@ -161,17 +166,17 @@ def comparison_text(inputs: PageInputs) -> str:
         if len({f.labels[0] for f in inputs.manifest.files}) < 2:
             return "This run has one condition, so there is nothing to compare it with."
         return (
-            f"{_EXPLORE} The run records no declared biological repeats, so this cannot show that "
+            f"{_UNKNOWN} The run records no declared biological repeats, so this cannot show that "
             "a difference is reproducible."
         )
     if len(found) == 1:
         text = "This run has one condition, so there is nothing to compare it with."
         return " ".join([text, *channel_gaps(inputs, found)])
-    single = [condition for condition, repeats in found.items() if len(repeats) == 1]
+    single = [inputs.condition(c) for c, repeats in found.items() if len(repeats) == 1]
     few = any(len(repeats) < MIN_REPRODUCIBLE for repeats in found.values())
     if repeats_question(inputs):
         text = (
-            f"{_EXPLORE} Nobody described the biological repeats (see the question at the top), so "
+            f"{_UNKNOWN} Nobody described the biological repeats (see the question at the top), so "
             "this cannot show that a difference is reproducible."
         )
     elif len(single) == len(found):
@@ -189,9 +194,10 @@ def comparison_text(inputs: PageInputs) -> str:
         text = f"{_EXPLORE} The design has {design_text(inputs)}. {_NEEDED}"
     else:
         text = (
-            "Yes: you can compare cells or images between conditions. The design has "
-            f"{design_text(inputs)}, so whether a difference is reproducible can "
-            "be checked across repeats. This page does not compare them."
+            f"{ENOUGH} yes. The design has {design_text(inputs)}, so whether a difference is "
+            "reproducible can be checked across repeats. You can also compare cells or images. "
+            "Only the number of repeats is looked at here; this page does not compare the "
+            "conditions."
         )
     return " ".join([text, *channel_gaps(inputs, found)])
 
@@ -207,8 +213,10 @@ def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]
     lines = []
     for channel, conditions in sorted(having.items()):
         counts = {c: (len(conditions.get(c, ())), len(repeats)) for c, repeats in found.items()}
-        absent = [c for c, (n, _) in counts.items() if n == 0]
-        fewer = {c: (n, total) for c, (n, total) in counts.items() if 0 < n < total}
+        absent = [inputs.condition(c) for c, (n, _) in counts.items() if n == 0]
+        fewer = {
+            inputs.condition(c): (n, total) for c, (n, total) in counts.items() if 0 < n < total
+        }
         if absent:
             lines.append(
                 f"Channel {channel} was not imaged in {named(absent)}, so it cannot be compared "
@@ -334,12 +342,38 @@ def _scale_bar(across: float | None) -> str:
     return f'<span class="scale" style="width:{100 * length / across:.2f}%">{text}</span>'
 
 
+def _channel_names(channels: Sequence[str]) -> str:
+    """Return the channels' names laid over a picture, each colour in words (#718).
+
+    A colour image, whose channels are its red, green and blue, is only called one. The names take
+    one line, cut with "..." when longer than the picture is wide; hovering shows them whole.
+    """
+    if len(channels) != 3:
+        text = ", ".join(channels)
+    elif tuple(channels) == ("R", "G", "B"):
+        text = "colour image"
+    else:
+        red, green, blue = channels
+        text = f"red: {red} · green: {green} · blue: {blue}"
+    return f'<span class="channel" title="{esc(text)}">{esc(text)}</span>'
+
+
+def _shown_range(picture: Picture) -> str:
+    """Return the values drawn black and white, for the caption; empty when not known."""
+    if picture.low is None or picture.high is None:
+        return ""
+    return f"grey range {number(picture.low)} to {number(picture.high)}"
+
+
 def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
     """Return one picture with its caption, or why it is not shown; empty without a picture."""
     if picture is None:
         return ""
     name = picture.shot.path.rsplit("/", 1)[-1]
-    lines = [name, *(p for p in (picture.plane, note, picture.note) if p)]
+    scale = _scale_bar(picture.across)
+    no_scale = "" if scale or picture.png is None else "no scale bar: pixel size not known"
+    told = (picture.plane, note, _shown_range(picture), no_scale, picture.note)
+    lines = [name, *(p for p in told if p)]
     caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
     if picture.png is None:
         return (
@@ -356,7 +390,7 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
     return (
         f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
         f'<img src="data:image/png;base64,{data}" alt="{esc(label)}" loading="lazy">'
-        f"{_scale_bar(picture.across)}</span><figcaption>{caption}</figcaption></figure>"
+        f"{_channel_names(picture.shot.channels)}{scale}</span><figcaption>{caption}</figcaption></figure>"
     )
 
 

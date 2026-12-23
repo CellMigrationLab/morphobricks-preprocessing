@@ -8,9 +8,12 @@ user had to edit ``morphobricks.toml`` by hand.
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 
 import pytest
+import tifffile
 
+from morphobricks_preprocessing import dataset_masks
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
@@ -20,6 +23,7 @@ from morphobricks_preprocessing.mask_declare import (
     declare_masks,
     with_declared_masks,
 )
+from morphobricks_preprocessing.run.mask_step import prepare_mask_step, recorded_masks
 from morphobricks_preprocessing.testing import clean_description, make_clean_run
 
 
@@ -137,3 +141,82 @@ def test_a_mask_type_differing_only_in_case_from_a_masks_folder_entry_is_refused
     with pytest.raises(MaskDeclarationRefused) as refused:
         declare_masks(run.output, {"cells": "instances"}, masks_folder=masks)
     assert "mask_type_folder" in refused.value.codes
+
+
+def test_masks_stored_as_floats_are_named_when_they_are_declared(described, capsys):
+    """The run refuses them; declare-masks says so first, and declares all the same (#863)."""
+    run, masks = described
+    first = sorted((masks / "Cells").rglob("*.tif"))[0]
+    asked = ["declare-masks", "--output", str(run.output), "--type", "Cells=instances"]
+    asked += ["--masks", str(masks)]
+    assert main(asked) == 0
+    assert "Warning" not in capsys.readouterr().out
+    tifffile.imwrite(first, tifffile.imread(first).astype("float32"), metadata={"axes": "YX"})
+    assert main(asked) == 0
+    said = " ".join(capsys.readouterr().out.split())
+    name = first.relative_to(masks).as_posix()
+    assert f"Warning: {name} is stored as float32, not as whole numbers" in said
+    assert main(["run", str(run.experiment), "--output", str(run.output), *asked[-2:]]) == 1
+    assert "do not hold whole numbers" in " ".join(capsys.readouterr().out.split())
+
+
+def test_the_mask_check_says_the_run_comes_first(described, capsys):
+    """Declared, but no complete run used them: no advice that ends in a file named None (#863)."""
+    run, masks = described
+    out = str(run.output)
+    assert main(["masks", "--output", out]) == 1
+    assert "run preprocessing with --masks FOLDER, then" in " ".join(
+        capsys.readouterr().out.split()
+    )
+    assert main(["declare-masks", "--output", out, "--type", "Cells=instances"]) == 0
+    capsys.readouterr()
+    assert main(["masks", "--output", out]) == 1
+    said = " ".join(capsys.readouterr().out.split())
+    assert "the description declares Cells" in said
+    assert "The last complete preprocessing run used no masks" in said
+    assert "Run preprocessing with --masks FOLDER, let it finish" in said
+    assert main(["masks", "--output", out, "--masks", str(masks)]) == 0
+    said = " ".join(capsys.readouterr().out.split())
+    assert "None" not in said and "can now be used" not in said
+    assert "nothing was saved" in said and "Run preprocessing with this masks folder" in said
+
+
+def test_after_a_run_with_masks_the_folder_searched_is_named_not_the_run(described, capsys):
+    """An empty, a too deep or an emptied folder: the run did use masks, so it is not blamed."""
+    run, masks = described
+    out = str(run.output)
+    declare_masks(run.output, {"Cells": "instances"})
+    assert main(["run", str(run.experiment), "--output", out, "--masks", str(masks)]) == 0
+    empty = run.output.parent / "empty"
+    empty.mkdir()
+    leaf = sorted((masks / "Cells").rglob("*.tif"))[0].parent
+
+    def said(*given):
+        capsys.readouterr()
+        assert main(["masks", "--output", out, *given]) == 1
+        return " ".join(capsys.readouterr().out.split())
+
+    texts = {empty: said("--masks", str(empty)), leaf: said("--masks", str(leaf))}
+    for path in masks.rglob("*.tif"):
+        path.unlink()
+    texts[masks] = said()  # the recorded folder, emptied since
+    for folder, text in texts.items():
+        assert f"The folder searched is {folder.resolve()}. Check that" in text
+        assert "last complete preprocessing run" not in text and "Run preprocessing" not in text
+
+
+def test_without_a_readable_run_or_with_masks_inside_images_the_run_is_not_misreported(
+    described, monkeypatch
+):
+    """What the run recorded is said only when it is known (#863)."""
+    run, _ = described
+    declare_masks(run.output, {"Cells": "instances"})
+    step = prepare_mask_step(run.experiment, run.output)
+    assert "used no masks" in dataset_masks.no_masks_text(step)
+    inside = replace(recorded_masks(run.output), mask_types=("Cells",))
+    monkeypatch.setattr(dataset_masks, "recorded_masks", lambda output: inside)
+    text = dataset_masks.no_masks_text(step)
+    assert "recorded masks of Cells inside the images" in text and "used no" not in text
+    monkeypatch.setattr(dataset_masks, "recorded_masks", lambda output: None)
+    text = dataset_masks.no_masks_text(step)
+    assert "No complete preprocessing run was found" in text and "used no" not in text
