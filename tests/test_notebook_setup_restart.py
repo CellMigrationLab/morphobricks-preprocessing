@@ -47,7 +47,8 @@ def _imports_into_sys_modules(monkeypatch, module_file):
         if name != PACKAGE:
             return found
         if PACKAGE not in sys.modules:
-            sys.modules[PACKAGE] = SimpleNamespace(__file__=str(module_file))
+            loaded = SimpleNamespace(__file__=str(module_file))
+            monkeypatch.setitem(sys.modules, PACKAGE, loaded)  # undone after the test (#802)
         return sys.modules[PACKAGE]
 
     monkeypatch.setattr(importlib, "import_module", load)

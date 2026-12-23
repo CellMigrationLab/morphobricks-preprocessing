@@ -32,12 +32,22 @@ NEAR_ZERO = 10
 
 
 def recorded_value(summary: ImageSummary, channel: str, statistic: str) -> float | None:
-    """Return an image's recorded median or high percentile in ``channel``; None without one."""
+    """Return an image's recorded value in ``channel``; None without one.
+
+    ``statistic`` is ``median``, ``p_low`` or ``p_high`` (:data:`.report_page_repeats.MEDIAN`).
+    """
     if channel not in summary.channels:
         return None
-    values = summary.median if statistic == MEDIAN else summary.p_high
-    value = values[summary.channels.index(channel)]
+    value = getattr(summary, statistic)[summary.channels.index(channel)]
     return None if value is None or not math.isfinite(value) else float(value)
+
+
+def near_zero(summary: ImageSummary, *values: float) -> bool:
+    """Return True when all the values are so few grey levels that their ratio says nothing.
+
+    Whole-number images only: a decimal number has no smallest step to compare with.
+    """
+    return np.dtype(summary.dtype).kind in "iu" and max(values) < NEAR_ZERO
 
 
 @dataclass(frozen=True)
@@ -114,12 +124,8 @@ class StandOut:
 
     @property
     def near_zero(self) -> bool:
-        """True when both values are so few grey levels that their ratio says nothing.
-
-        Whole-number images only: a decimal number has no smallest step to compare with.
-        """
-        whole = np.dtype(self.summary.dtype).kind in "iu"
-        return whole and max(self.value, self.reference) < NEAR_ZERO
+        """True when both values are too few grey levels for a ratio (:func:`near_zero`)."""
+        return near_zero(self.summary, self.value, self.reference)
 
     @property
     def ratio(self) -> float | None:
@@ -222,6 +228,7 @@ __all__ = [
     "StandOut",
     "UNLIKE_OTHERS",
     "explained_by",
+    "near_zero",
     "other_differences",
     "recorded_value",
     "same_repeat",

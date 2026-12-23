@@ -241,3 +241,34 @@ def test_unticking_after_a_new_check_takes_back_the_no_click_tags_made_before_it
     assert (tmp_path / "fast" / DRAFT_FILENAME).read_bytes() == answers_to_bytes(
         strict.draft_answers
     )
+
+
+def test_another_output_folder_with_the_same_draft_is_not_given_the_strict_draft(tmp_path):
+    """Only the file's contents were compared (#331): a copy of the draft took it over."""
+    root, masks, out = _stale_aliases(tmp_path)
+    nb = stepper(root, masks, out)
+    assert nb._strict.draft is not None  # drug/rep3 was tagged with no click
+    for name in ("b", "c"):
+        shutil.copytree(out, tmp_path / name)  # byte-identical drafts
+    nb.output.value = str(tmp_path / "b")
+    fresh = stepper(root, masks, tmp_path / "c")
+    for page in (nb, fresh):
+        page.channel_grid.same_channels.value = False
+    assert nb.draft_answers == fresh.draft_answers
+
+
+def test_a_refused_untick_is_said_on_the_grid(tmp_path, monkeypatch):
+    """The strict page's draft could not be written back: nothing said so (#331)."""
+    root, masks, out = _stale_aliases(tmp_path)
+    nb = stepper(root, masks, out)
+    grid, strict = nb.channel_grid, nb._strict.draft
+    with monkeypatch.context() as patch:
+        patch.setattr(nb, "_save_answers", lambda *_, **__: False)
+        patch.setattr(nb, "_refusal", "the disk is full")
+        grid.same_channels.value = False
+        assert "Not saved." in grid.problem.value and "the disk is full" in grid.problem.value
+    assert nb._strict.draft == strict  # kept, so the next untick writes it
+    grid.same_channels.value = True
+    grid.same_channels.value = False
+    unit = nb.draft_answers.units.get(("drug", "rep3", "single"))
+    assert "Not saved." not in grid.problem.value and (unit is None or not any(unit.channels))

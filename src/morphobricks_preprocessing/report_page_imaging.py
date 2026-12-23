@@ -1,9 +1,10 @@
 """How each condition was imaged, from the recorded settings and brightness (design section 3c).
 
-:func:`setting_facts` names the settings that differ between the conditions and
-:func:`imaging_table` lists them with the brightness of each condition. Descriptive only: no
-limit is set, no test is made, and whether a difference comes from the microscope or from the
-condition is not said. Pure: everything comes from :class:`.report_page_model.PageInputs`.
+:func:`setting_facts` names the settings and the background that differ between the conditions and
+:func:`imaging_table` lists them with the brightness of each condition. Descriptive only: the one
+limit is the page's own for a difference it lists, no test is made, and whether a difference
+comes from the microscope or from the condition is not said. Pure: everything comes from
+:class:`.report_page_model.PageInputs`.
 """
 
 from __future__ import annotations
@@ -11,13 +12,20 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from statistics import median
 
+from morphobricks_normalization.summaries import ImageSummary
+
 from .manifest_files import FileEntry
 from .physical_sizes import pixel_size_groups
 from .report_kit import table_html
 from .report_page_design import named
-from .report_page_findings import recorded_value
+from .report_page_findings import near_zero, recorded_value
+from .report_page_listed import LISTED_FOLD
 from .report_page_model import PageInputs
-from .report_page_repeats import HIGH, MEDIAN
+from .report_page_repeats import HIGH, LOW, MEDIAN
+from .report_page_svg import number
+
+NEGLIGIBLE = 0.01
+"""A difference of background up to this part of the images' bright range is not named."""
 
 
 def _sizes(files: Sequence[FileEntry], roles: str) -> dict[str, str]:
@@ -76,7 +84,8 @@ def setting_facts(inputs: PageInputs) -> list[str]:
 
     No limit is needed: a setting counts when no image of one condition shares its value with
     any image of another. Such a difference cannot be told from the effect of the condition. An
-    unknown value is no difference: only recorded values are compared.
+    unknown value is no difference: only recorded values are compared. The background is named
+    by the same rule and a size (:func:`_backgrounds`).
     """
     conditions, found = _by_condition(inputs), []
     for name, read in _SETTINGS:
@@ -89,6 +98,7 @@ def setting_facts(inputs: PageInputs) -> list[str]:
         sets = list(values.values())
         if any(not a & b for i, a in enumerate(sets) for b in sets[i + 1 :]):
             found.append(f"{name}: {named([f'{c} {_few(v)}' for c, v in values.items()])}")
+    found += _backgrounds(inputs)
     if not found:
         return []
     return [
@@ -96,6 +106,49 @@ def setting_facts(inputs: PageInputs) -> list[str]:
         + "; ".join(found)
         + "."
     ]
+
+
+def _backgrounds(inputs: PageInputs) -> list[str]:
+    """Return the channels whose background differs between conditions, with its values.
+
+    The background is the image's recorded low percentile: an exposure, a camera setting or a
+    haze changes it, and so can a sample that fills the image. Named when all the images of one
+    condition are above all those of another, :data:`.report_page_listed.LISTED_FOLD` times in the
+    middle image or more, by more than :data:`NEGLIGIBLE` of the bright range, and not both only a
+    few grey levels. A value below 0 gives no ratio. The brightest pixels of such a channel
+    are given beside it; alone they are not named: a condition can change them.
+    Conditions with fewer images than the image check needs are not compared.
+    """
+    intensity = inputs.findings.intensity
+    if intensity is None:
+        return []
+    found = []
+    for channel in sorted({c for s in intensity.summaries for c in s.channels}):
+        images: dict[str, list[tuple[float, ImageSummary]]] = {}
+        for s in intensity.summaries:
+            if (value := recorded_value(s, channel, LOW)) is not None:
+                images.setdefault(s.condition, []).append((value, s))
+        images = {c: v for c, v in images.items() if len(v) >= intensity.settings.min_images}
+        values = {c: [value for value, _ in v] for c, v in sorted(images.items())}
+        bright = {
+            c: [b for _, s in images[c] if (b := recorded_value(s, channel, HIGH)) is not None]
+            for c in values
+        }
+        ranges = [median(v) - median(values[c]) for c, v in bright.items() if v]
+        least = NEGLIGIBLE * min(ranges, default=0.0)
+        if any(
+            min(high) > max(low)
+            and 0 <= LISTED_FOLD * median(low) <= median(high)
+            and median(high) - median(low) > least
+            and not near_zero(images[a][0][1], median(high), median(low))
+            for a, high in values.items()
+            for low in values.values()
+        ):
+            shown = named([f"{c} {number(median(v))}" for c, v in values.items()])
+            most = named([f"{c} {number(median(v))}" for c, v in bright.items() if v])
+            found.append(f"Background of {channel} (darkest pixels): {shown}; its brightest "
+                         f"pixels: {most}")  # fmt: skip
+    return found
 
 
 def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
@@ -124,7 +177,7 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
                     if s.condition == condition
                     and (v := recorded_value(s, channel, statistic)) is not None
                 ]
-                row.append(f"{median(found):,.4g}" if found else "-")
+                row.append(number(median(found)) if found else "-")
         rows.append(row)
     headers = ["condition", *(n.lower() for n, _ in shown)]
     for channel in channels:
