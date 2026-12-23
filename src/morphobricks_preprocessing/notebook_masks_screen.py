@@ -249,7 +249,11 @@ class _MasksScreen:
                 analysed,
                 review,
                 channel,
-                StripOptions(cache=self._mask_cache, memory_limit=self._memory_limit()),
+                StripOptions(
+                    cache=self._mask_cache,
+                    memory_limit=self._memory_limit(),
+                    mask_limit=self._memory_limit_set(),
+                ),
                 pre.header_fingerprints,
             )
         found = self._mask_found[(source_type, channel)]

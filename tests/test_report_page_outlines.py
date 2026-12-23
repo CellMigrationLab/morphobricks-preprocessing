@@ -49,6 +49,7 @@ from morphobricks_preprocessing.whole_objects import (
 from report_page_fixtures import intensity, with_findings
 
 EACH = 6
+OUTLINES = ">outlines</th>"
 COMPARE = (
     "You can compare the cells themselves (exploratory). An image with few cells then adds "
     "little to the result. To say that a difference is reproducible, compare at least 3 "
@@ -122,6 +123,50 @@ def test_cells_that_may_have_no_outline_are_said_first_and_in_the_table(inputs):
     )
 
 
+def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
+    page = experiment(inputs, {"ctrl": 1.1, "drug": 2.5, "faint": 2.5, "near": 1.4})
+    rows = tuple(
+        replace(r, qc=replace(r.qc, otsu_separation=0.5)) if "faint" in r.relative_path else r
+        for r in page.qc_rows
+    )
+    page = replace(page, qc_rows=rows)
+    first, (card,) = experiment_card(page), objects_card(page)
+
+    def last(markup, condition):
+        row = next(r for r in markup.split("<tr>") if r.startswith(f"<td>{condition}</td>"))
+        return row.split("</tr>")[0].rsplit("<td", 1)[-1].split(">", 1)[-1].split("<")[0]
+
+    assert last(first, "ctrl") == last(first, "near") == "no warning"
+    assert last(first, "faint") == "missing outlines not checked: Cells, Nuclei"
+    assert "<td>-</td>" not in first and "at least 1.5" in first
+    results = [last(card.body, c) for c in ("ctrl", "drug", "faint", "near")]
+    assert results == ["no warning", "please check", "not checked", "no warning"]
+    assert "at least 1.5 times the lowest condition" in card.body and "time-lapses" in card.body
+    follows = tuple(
+        replace(f, covered=0.01) if f.mask_id == "Nuclei" else f for f in page.follows.found
+    )  # as nucleoli on a nuclear stain: they cover it nowhere, so nothing says what is usual
+    small = replace(page, follows=replace(page.follows, found=follows))
+    (card,) = objects_card(small)
+    assert "Nuclei, on" not in card.body and "in no condition: Nuclei." in card.body
+    assert last(experiment_card(small), "ctrl") == "no warning"
+    assert "Not checked in any condition: Nuclei." in experiment_card(small)
+    assert any("higher than the others'" in step for step in card.steps)
+
+
+def test_no_warning_on_outlines_is_not_read_as_no_warning_at_all(inputs):
+    page = experiment(inputs, {"ctrl": 1.1, "drug": 2.5, "hazy": 1.1})
+    found = page.findings.intensity
+    dark = {"ctrl": 100.0, "drug": 100.0, "hazy": 400.0}
+    levels = [replace(s, p_low=(dark[s.condition],) * len(s.channels)) for s in found.summaries]
+    page = with_findings(page, replace(found, summaries=tuple(levels)))
+    assert any("background" in a.title and "in hazy" in a.found for a in actions(page, ()))
+    first = experiment_card(page)
+    assert OUTLINES in first and ">please check</th>" not in first
+    row = next(r for r in first.split("<tr>") if r.startswith("<td>hazy</td>"))
+    assert "<td>no warning</td>" in row
+    assert "about the outlines only" in first and "such as its background" in first
+
+
 @pytest.mark.parametrize(
     "changed",
     [
@@ -135,7 +180,7 @@ def test_cells_that_may_have_no_outline_are_said_first_and_in_the_table(inputs):
 def test_nothing_is_said_of_missing_outlines_without_the_evidence(inputs, changed):
     page = experiment(inputs, **changed)
     assert missing_outlines(page, ["Cells", "Nuclei"]) == []
-    assert objects_card(page) == [] and "please check" not in experiment_card(page)
+    assert objects_card(page) == [] and OUTLINES not in experiment_card(page)
 
 
 @pytest.mark.parametrize("clear", [0.45, 0.62, None])

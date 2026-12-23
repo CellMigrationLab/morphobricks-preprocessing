@@ -13,6 +13,8 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import shutil
+import subprocess
 import sys
 from importlib import metadata
 from types import SimpleNamespace
@@ -20,8 +22,12 @@ from types import SimpleNamespace
 import pytest
 
 from code_identity_tree import COMMIT, FILES, install, modules_of
-from morphobricks_preprocessing.code_identity import code_identity
-from morphobricks_preprocessing.lineage_schema import IDENTITY_KEYS
+from morphobricks_preprocessing.code_identity import (
+    code_identity,
+    loaded_identity,
+    replaced_since_loaded,
+)
+from morphobricks_preprocessing.lineage_schema import IDENTITY_KEYS, INSTALL_REPLACED
 
 
 def test_a_verified_install_records_its_record_digest_and_commit(tmp_path):
@@ -173,3 +179,59 @@ def test_the_installed_preprocessing_is_identified_for_real():
     record = (dist._path / "RECORD").read_bytes()
     assert found["record_sha256"] == hashlib.sha256(record).hexdigest()
     assert found["verified"], found["reason"]
+
+
+def _replace(site, value):
+    """Replace the installation in place, as ``pip install`` in an open notebook does."""
+    shutil.rmtree(site)
+    return install(site, {**FILES, "fakepkg/mod.py": f"Y = {value}\n".encode()})
+
+
+def test_a_package_replaced_while_its_old_code_is_loaded_is_not_verified(tmp_path):
+    """Every file agrees with the new RECORD, yet the functions loaded are the old ones (#539)."""
+    site = tmp_path / "site"
+    dist = install(site)
+    modules = modules_of(site)
+    before = code_identity(dist, modules)
+    assert before["verified"]
+    after = code_identity(_replace(site, 222), modules)
+    assert (after["verified"], after["reason"]) == (False, INSTALL_REPLACED)
+    assert after["record_sha256"] != before["record_sha256"]
+    again = code_identity(_replace(site, 2), modules)  # the build that was loaded, once more
+    assert again == before
+
+
+def test_an_identity_already_checked_is_not_returned_for_a_replaced_package(tmp_path, monkeypatch):
+    site = tmp_path / "site"
+    install(site)
+    monkeypatch.syspath_prepend(str(site))
+    assert loaded_identity("fakepkg")["verified"] and loaded_identity("fakepkg")["verified"]
+    _replace(site, 222)
+    assert loaded_identity("fakepkg")["reason"] == INSTALL_REPLACED
+
+
+def test_an_upgrade_beside_the_loaded_code_is_a_replacement(tmp_path):
+    """An upgrade writes another ``.dist-info`` folder where the earlier one was."""
+    dist = install(tmp_path)
+    assert not replaced_since_loaded(dist)
+    folder = tmp_path / "fakepkg-1.0.dist-info"
+    record = folder / "RECORD"
+    record.write_text(record.read_text().replace("-1.0.", "-1.1."), encoding="utf-8")
+    newer = folder.rename(tmp_path / "fakepkg-1.1.dist-info")
+    assert replaced_since_loaded(metadata.PathDistribution(newer))
+
+
+def test_the_packages_loaded_with_preprocessing_are_noted_at_import():
+    """In a new interpreter: noted before any identity is asked for."""
+    said = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import morphobricks_preprocessing.code_identity as c; "
+            "print([p.name for p in c._LOADED])",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "morphobricks_normalization" in said.stdout

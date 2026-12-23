@@ -126,9 +126,9 @@ def _astray_line(inputs: PageInputs, image: ImageFollow, astray: set[str]) -> st
     ]
     inside, outside = (median(getattr(o, k) for o in others) for k in ("inside", "outside"))
     return (
-        f"{image.path}: {mask}. In {channel} the mean is {number(here.inside)} inside the "
-        f"outlines and {number(here.outside)} outside. In the other "
-        f"{plural(len(others), 'image') if len(others) > 1 else 'image'}: "
+        f"{image.path}: {mask}. In {channel} the mean of the reduced picture is "
+        f"{number(here.inside)} inside the outlines and {number(here.outside)} outside. In the "
+        f"other {plural(len(others), 'image') if len(others) > 1 else 'image'}: "
         f"{number(inside)} inside and {number(outside)} outside."
     )
 
@@ -156,7 +156,9 @@ def _pictures(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
         part = "closer" if m.shot.centre and m.shot.masks[0].region else ""
         note = " · ".join(p for p in (f"{m.mask_id}{shown}", part, _WHY.get(m.why, "")) if p)
         picture = inputs.pictures.get(m.shot.key)
-        found.append(picture_html(picture, condition_text(m.condition), note, m.why in IN_DOUBT))
+        found.append(
+            picture_html(picture, condition_text(inputs, m.condition), note, m.why in IN_DOUBT)
+        )
     return "".join(found)
 
 
@@ -320,13 +322,19 @@ def _compared(inputs: PageInputs) -> str:
 
 def _not_shown(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
     """Return which conditions have no picture, and why, or how many are shown."""
-    conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
+    conditions = {
+        f.relative_path: condition_text(inputs, f.labels[0]) for f in inputs.manifest.files
+    }
     masked = {conditions[p] for _, p in mask_files(inputs) if p in conditions}
-    shown, text = {m.condition for m in shots}, ""
+    drawn = [m for m in shots if getattr(inputs.pictures.get(m.shot.key), "png", None)]
+    shown, text = {condition_text(inputs, m.condition) for m in drawn}, ""
     if lacking := sorted(set(conditions.values()) - masked):
         text += f" No picture of {named(lacking)}: none of the masks can be shown there."
-    if len(masked) > len(shown):
-        text += f" {len(shown)} of {len(masked)} conditions with masks are shown."
+    if without := sorted(masked - shown):
+        text += (
+            f" {len(shown)} of {len(masked)} conditions with masks are shown, for want of room or "
+            f"because no picture could be made; without one: {named(without)}."
+        )
     return text
 
 

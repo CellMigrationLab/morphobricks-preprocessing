@@ -44,6 +44,7 @@ from .report_page_findings import (
 )
 from .report_page_front import in_named_series, series_card
 from .report_page_illumination import light_card
+from .report_page_imaging import background_card
 from .report_page_listed import LISTED_FOLD
 from .report_page_masks import mask_cards
 from .report_page_model import Action, PageInputs, Picture, scrub
@@ -136,7 +137,7 @@ def _shift_action(
             total = len(next(c.values for c in shift.comparisons if c.condition == condition))
             part = "each repeat" if len(shots) == total else f"{len(shots)} of its {total} repeats"
             body += (
-                f"<h3>{esc(condition)} in {part}</h3><div class="
+                f"<h3>{esc(inputs.condition(condition))} in {part}</h3><div class="
                 f'"pictures">{shown}</div><p class="figure-legend">{esc(shift.channel)}, all '
                 f"with one grey range{_range(p for _, p in pictures)}. For each repeat shown: "
                 "the image nearest its middle value.</p>"
@@ -165,7 +166,7 @@ def _other_repeats(
         ordered = sorted(found, key=lambda c: c.fold or 0.0)
         low, high = fold_text(ordered[0], limit), fold_text(ordered[-1], limit)
         size = low if low == high else f"{low} to {high}"
-        where = named([c.condition for c in found])
+        where = named([inputs.condition(c.condition) for c in found])
         items.append(f"{channel}, {measure_name(statistic)}: {size}-fold in {where}")
     channels = sorted({c.channel for c in others})
     more = named(channels)
@@ -200,7 +201,7 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
         ratio = ratio_text(item) + ("" if item.ratio is None else " the others")
         others = [c for c in item.channels if c != item.channel]
         s = item.summary
-        names = (s.condition, inputs.repeat(s.condition, s.biological_repeat))
+        names = (inputs.condition(s.condition), inputs.repeat(s.condition, s.biological_repeat))
         where = ", ".join(n for n in names if n != SINGLE)
         text = f"{item.channel} {measure_name(item.statistic)}: {ratio}"
         text += f"; also {named(others)}" if others else ""
@@ -461,7 +462,8 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     codes = {str(i.get("code", "")) for i in recorded}
     outlines = objects_card(inputs)
     # What makes numbers per image or intensities per cell wrong comes first of its kind.
-    found = [a for a in outlines if a.kind == "check"] + light_card(inputs)
+    found = [a for a in outlines if a.kind == "check"]
+    found += background_card(inputs) + light_card(inputs)
     found += alone_card(inputs) + empty_times_card(inputs)
     handled: set[str] = set()
     shifts: list[SharedShift] = []

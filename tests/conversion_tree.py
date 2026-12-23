@@ -84,7 +84,11 @@ def run_with(
     masks=None,
     suffix_layout=False,
 ):
-    """A described run with one image; ``extra`` maps extra mask IDs to their pixels."""
+    """A described run with one image; ``extra`` maps extra mask IDs to their pixels.
+
+    A ``tumor`` of several 8 x 8 tiles makes the image and the nuclei as large.
+    """
+    tiles = tumor.shape[-1] // 8
     extra = extra or {}
     data = description(tuple(extra), declared)
     root, out = tmp_path / "exp", tmp_path / "out"
@@ -93,15 +97,19 @@ def run_with(
     (out / "morphobricks.toml").write_bytes(data)
     (image,) = build_experiment(root, description_from_bytes(data), 1)
     mapping, axes = MAPPING, "YX"
+    side = 8 * tiles
+    if tiles > 1 and t == 1:
+        pixels = np.random.default_rng(1).integers(0, 200, (2, side, side), dtype=np.uint8)
+        write(root / image, pixels, "CYX")
     if t > 1:
         roles = "T"
         mapping = prefill_mapping(roles + "CYX")
         shape = (t,)
-        pixels = np.random.default_rng(1).integers(0, 200, (*shape, 2, 8, 8), dtype=np.uint8)
+        pixels = np.random.default_rng(1).integers(0, 200, (*shape, 2, side, side), dtype=np.uint8)
         write(root / image, pixels, roles + "CYX")
         axes = roles + "YX"
-        tumor = np.broadcast_to(tumor, (*shape, 8, 8)).copy() if tumor.ndim == 2 else tumor
-    nuclei = np.broadcast_to(NUCLEI, (*tumor.shape[:-2], 8, 8)).copy()
+        tumor = np.broadcast_to(tumor, (*shape, side, side)).copy() if tumor.ndim == 2 else tumor
+    nuclei = np.broadcast_to(np.tile(NUCLEI, (tiles, tiles)), tumor.shape).copy()
     write(masks / "nuclei" / image, nuclei, axes)
     if suffix_layout:
         write(masks / image.replace(".tif", "_tumor_region.tif"), tumor, axes)

@@ -88,9 +88,11 @@ def two_stacks(tmp_path_factory):
 def test_the_page_says_the_planes_the_z_step_and_what_was_not_computed(two_stacks):
     _, page = two_stacks
     told = section(page, "stacks")
-    assert f"{A} 5 0.7 micrometer image file 1 1 5 2 shown" in told
-    assert f"{B} 7 0.7 micrometer image file 1 1 7 2 shown" in told
+    assert f"{A} 32 × 32 0.1 µm 5 0.7 micrometer image file 1 1 5 2 shown" in told
+    assert f"{B} 32 × 32 0.1 µm 7 0.7 micrometer image file 1 1 7 2 shown" in told
     assert report_page_volumes.NOT_COMPUTED in told
+    assert "Every image has 32 × 32 pixels (height × width). One pixel is 0.1 µm" in text(page)
+    assert "The slices are 0.7 µm apart." in text(page)
     assert "planes read: 12" in told and "all of them could be read" in told
     assert "No next tool was named" in told
 
@@ -149,7 +151,7 @@ def test_a_z_step_that_is_not_known_is_asked_for_in_plain_words(tmp_path):
     told = text(page)
     assert "Before you analyse: 2 things to look at" in told  # and the channel's name
     assert "Give the Z step: 2 of 2 Z-stacks have none" in told
-    assert f"{A} 3 not known - 1 1 3" in section(page, "stacks")
+    assert f"{A} 16 × 16 0.1 µm 3 not known - 1 1 3" in section(page, "stacks")
     assert "Z step missing for 2 Z-stacks" in told
 
 
@@ -178,7 +180,9 @@ def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
 def test_every_channel_of_a_stack_is_counted(tmp_path):
     _, page = page_of(tmp_path, {A: stack((2, 3, 16, 16))}, "CZYX")
     assert "planes read: 6" in section(page, "stacks")
-    assert f"{A} 3 0.7 micrometer image file 1 2 6 4 shown" in section(page, "stacks")
+    assert f"{A} 16 × 16 0.1 µm 3 0.7 micrometer image file 1 2 6 4 shown" in section(
+        page, "stacks"
+    )
 
 
 def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
@@ -201,7 +205,9 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
 
 def test_a_time_lapse_of_stacks_counts_every_plane(tmp_path):
     _, page = page_of(tmp_path, {A: stack((2, 3, 16, 16))}, "TZYX")
-    assert f"{A} 3 0.7 micrometer image file 2 1 6 2 shown" in section(page, "stacks")
+    assert f"{A} 16 × 16 0.1 µm 3 0.7 micrometer image file 2 1 6 2 shown" in section(
+        page, "stacks"
+    )
     assert "at its first time point" in text(page)
 
 

@@ -188,7 +188,7 @@ class _Reader:
         layout = plane_layout(path, mapping)
         depth = mapping.index_of("Z")
         z = None if depth is None else layout.shape[depth] // 2
-        t = 0 if mapping.index_of("T") is not None else None
+        t = shot.t if mapping.index_of("T") is not None else None
         height, width = (layout.shape[mapping.index_of(a)] for a in "YX")
         ids = list(entry.channel_ids)
         wanted = [ids.index(c) for c in shot.channels]

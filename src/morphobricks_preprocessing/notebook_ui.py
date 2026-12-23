@@ -72,6 +72,7 @@ from .notebook_options import (
     IMAGE_TYPE_OPTIONS,
     LEVEL_OPTIONS,
     ROLE_OPTIONS,
+    RUN_DEFAULTS,
 )
 from .notebook_output import _OutputCards
 from .notebook_plots import (
@@ -461,6 +462,14 @@ class PreprocessingNotebook(
 
     def _memory_limit(self) -> int:
         return int(self.memory_gib.value * 2**30)
+
+    def _memory_limit_set(self) -> int | None:
+        """Return the memory limit when it is not the default, else None: a mask is then read whole.
+
+        Owner decision of 23 December 2026: only a limit the user set refuses a large mask.
+        """
+        limit = self._memory_limit()
+        return None if limit == RUN_DEFAULTS["memory_limit"] else limit
 
     def _histogram_settings(self) -> HistogramSettings:
         """Return the histogram range chosen in step 3; raise ValueError for unusable quantiles."""

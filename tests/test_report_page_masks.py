@@ -25,7 +25,7 @@ from morphobricks_preprocessing.inspection_display import box_grid, read_labels,
 from morphobricks_preprocessing.report_kit_style import CSS
 from morphobricks_preprocessing.report_page_design import picture_html, repeats_question
 from morphobricks_preprocessing.report_page_mask_shots import (
-    FIELDS,
+    CONDITIONS,
     IN_COLOUR,
     PER_CONDITION,
     PICTURES,
@@ -38,6 +38,7 @@ from morphobricks_preprocessing.report_page_saturation import (
     saturation_html,
     saturation_line,
 )
+from morphobricks_preprocessing.report_page_shots import plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_summary import experiment_card, names_card
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
@@ -119,7 +120,9 @@ def test_the_wrong_mask_file_is_named_and_shown_first(run, inputs):
     assert shown.index(OBSERVED, first) < shown.index("See whether the masks", first)
     assert mask_shots(inputs, set())[0].shot.path == WRONG
     (card,) = astray_card(inputs, [])
-    assert re.search(rf"{WRONG}: Nuclei\. In \w+ the mean is \d+ inside", card.body)
+    assert re.search(
+        rf"{WRONG}: Nuclei\. In \w+ the mean of the reduced picture is \d+ inside", card.body
+    )
 
 
 def test_the_observation_is_no_finding_of_the_run(run):
@@ -252,8 +255,9 @@ def test_each_condition_has_several_images_within_the_limit(inputs):
     assert [sum(m.condition == f"c{c:02}" for m in two) for c in range(2)] == [PER_CONDITION] * 2
     large = mask_shots(many(inputs, 40, 3), set())
     assert (
-        len({m.condition for m in large}) == len(large) == FIELDS
+        len({m.condition for m in large}) == len(large) == CONDITIONS
     )  # the first round is always whole
+    assert {m.shot.side for m in large} == {256} and {m.shot.side for m in three} == {512}
     colour = many(inputs, 1, 9)
     colour = replace(
         colour,
@@ -268,6 +272,26 @@ def test_each_condition_has_several_images_within_the_limit(inputs):
     assert {m.shot.masks[0].colour for m in shots} == {3}  # never the blue of a stain
 
 
+def test_every_condition_has_its_mask_picture_before_the_pictures_that_can_go(inputs):
+    page = many(inputs, 9, 3)
+    keys = [s.key for s in plan(page)]
+    first = {m.condition for m in mask_shots(page, set()) if m.shot.key in keys[:9]}
+    assert len(first) == 9  # the page leaves out pictures from the end
+
+
+def test_a_condition_without_its_picture_is_named(inputs):
+    page = many(inputs, 3, 1)
+    shots = mask_shots(page, set())
+    pictures = {m.shot.key: Picture(m.shot, png=b"x") for m in shots}
+    all_shown = mask_cards(replace(page, pictures=pictures), set())[-1].body
+    assert "Not shown:" not in all_shown and "conditions with masks are shown" not in all_shown
+    for m in shots:
+        if m.condition == "c01":
+            pictures[m.shot.key] = Picture(m.shot, reason="no room")
+    body = mask_cards(replace(page, pictures=pictures), set())[-1].body
+    assert "2 of 3 conditions with masks are shown" in body and "without one: c01." in body
+
+
 # The first card -----------------------------------------------------------------------------------
 
 
@@ -278,8 +302,15 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
     assert f"in the order of the file (as Fiji shows them): 1 {ids[0]}, 2 {ids[1]}" in card
     rows = re.findall(r"<tr>(.*?)</tr>", card.split("<tbody>")[1])
     assert [re.findall(r"<td[^>]*>(.*?)</td>", r) for r in rows] == [
-        ["ctrl", "2", "2", "12", "0", "-"],
-        ["drug", "2", "2", "12", "0", "the outlines of Nuclei may be wrong in 1 image"],
+        ["ctrl", "2", "2", "12", "0", "missing outlines not checked: Nuclei"],
+        [
+            "drug",
+            "2",
+            "2",
+            "12",
+            "0",
+            "the outlines of Nuclei may be wrong in 1 image; missing outlines not checked: Nuclei",
+        ],
     ]
     assert "no image flagged; 1 image whose outlines may not match" in card
     assert text(run[2]).index("The experiment") < text(run[2]).index("What was checked")

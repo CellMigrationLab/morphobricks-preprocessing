@@ -167,7 +167,7 @@ result = mp.preprocess_dataset(plan)  # the masks; histograms are reused, except
 if not result.written:
     raise SystemExit(f"Not written: {[issue.code for issue in result.issues]}")
 
-checked = wf.validate_masks(output_folder=out)  # reads every mask; mask_relationships.json
+checked = wf.validate_masks(output_folder=out)  # reads the masks; mask_relationships.json
 if not checked.ok:
     raise SystemExit(f"Masks refused: {[issue.code for issue in checked.issues]}")
 print(checked.path)
