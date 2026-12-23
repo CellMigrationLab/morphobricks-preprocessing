@@ -21,13 +21,19 @@ byte-equal to the strict page's.
 
 import random
 from dataclasses import replace
+from functools import partial
 
 import pytest
 
 from morphobricks_preprocessing.channel_answers import synced, with_tags
 from morphobricks_preprocessing.channel_labels import UnitLayout, tags_of
 from morphobricks_preprocessing.channel_matrix import REFUSED, matrix_rows
-from morphobricks_preprocessing.draft_answers import ChannelAnswer, DraftAnswers, UnitAnswer
+from morphobricks_preprocessing.draft_answers import (
+    ChannelAnswer,
+    DraftAnswers,
+    RepeatAnswer,
+    UnitAnswer,
+)
 from morphobricks_preprocessing.draft_format import SPEC_COMMIT, answers_to_bytes
 from morphobricks_preprocessing.strict_draft import StrictShadow, patched
 
@@ -39,7 +45,9 @@ from morphobricks_preprocessing.notebook_channels_type import (  # noqa: E402
     ImageTypeColumn,
     ImageTypeRows,
 )
+from morphobricks_preprocessing.notebook_description import _with_ids  # noqa: E402
 from morphobricks_preprocessing.notebook_image_type_line import ImageTypeLine  # noqa: E402
+from morphobricks_preprocessing.notebook_names import _updated  # noqa: E402
 
 MISSING = object()
 SEEDS = range(250)
@@ -278,6 +286,8 @@ class Sequence:
             self.toggle,
             self.toggle,
             self.row_of_tags,
+            self.names,
+            self.pairing,
         ]
         action = self.rng.choice(actions)
         action()
@@ -350,6 +360,22 @@ class Sequence:
         self.log.append(f"use for all = {value}")
         for page in (self.fast, self.strict):
             page.line._write(value)
+
+    def names(self):
+        """A shown-as name or an ID typed or emptied: a change, run on both drafts (#331)."""
+        kind, key = self.rng.choice([("conditions", "a"), ("conditions", "b"), ("repeats", "r1")])
+        text = self.rng.choice([None, "Shown"])
+        self.log.append(f"name {kind} {key} = {text}")
+        for page in (self.fast, self.strict):
+            page.store.change(partial(_updated, kind=kind, key=key, display_name=text))
+
+    def pairing(self):
+        """An answer of another card, saved whole: the same edit on both (:func:`patched`)."""
+        key, value = self.rng.choice([("a", "r1"), ("b", "r2")]), self.rng.choice(["r1", "r2"])
+        self.log.append(f"pairing {key} = {value}")
+        for page in (self.fast, self.strict):
+            now = page.store.saved
+            assert page.store.update(replace(now, pairing={**now.pairing, key: value}))
 
     def recheck(self):
         """A new check of the folders: header names renamed, or a unit added."""
@@ -442,6 +468,21 @@ def test_use_for_all_with_every_type_already_answered_resyncs_the_strict_pages_d
     assert strict.store.saved.channels["DNA"].header_names is None  # resynced: dropped
     fast.grid.same_channels.value = False
     assert fast.draft == strict.draft
+
+
+def test_taking_an_id_back_keeps_the_date_only_the_strict_draft_holds():
+    """Run as a change, the edit drops an empty entry of each draft on its own (#331).
+
+    A re-check with no click dropped the draft's ``confirmed_on``; the strict page's draft kept
+    it. Copied as an edit, taking the ID back removed the strict page's dated entry too.
+    """
+    before = replace(_start(stale=False), repeats={"r1": RepeatAnswer(id="Day1")})
+    strict = replace(before, repeats={"r1": RepeatAnswer(id="Day1", confirmed_on="2026-11-16")})
+    shadow = StrictShadow()
+    shadow.hold(strict)
+    change = partial(_with_ids, ids={})
+    shadow.follow(before, change(before), change)
+    assert shadow.draft.repeats == {"r1": RepeatAnswer(confirmed_on="2026-11-16")}
 
 
 def test_patched_applies_the_same_edit_field_by_field():

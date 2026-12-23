@@ -24,6 +24,7 @@ from morphobricks_preprocessing.report_page_design import (
     pixel_size_text,
     projection_text,
     repeat_count,
+    short_comparison,
     sort_issues,
 )
 from morphobricks_preprocessing.report_page_more import (
@@ -106,7 +107,7 @@ def test_without_declared_repeats_none_are_counted(inputs):
     found = replace(inputs, description=None)
     assert repeat_count(found) is None
     assert "not described" in design_text(found)
-    assert comparison_text(found).startswith("Not known")
+    assert "no declared biological repeats, so this cannot show" in comparison_text(found)
     assert "<b>not described</b>" in data_section(found).body
 
 
@@ -114,13 +115,65 @@ def test_without_declared_repeats_none_are_counted(inputs):
     ("repeats", "start"),
     [
         ({"r1": {"A": "x"}}, "This run has one condition"),
-        ({"r1": {"A": "x", "B": "x"}}, "Describe only."),
-        ({"r1": {"A": "x", "B": "x"}, "r2": {"A": "y"}}, "Not for every condition. B has"),
-        (NINE, "The design has 9 conditions, 3 biological repeats in each"),
+        ({"r1": {"A": "x", "B": "x"}}, "Yes, as an exploration: you can compare cells or images"),
+        ({"r1": {"A": "x", "B": "x"}, "r2": {"A": "y"}}, "Yes, as an exploration"),
+        (
+            NINE,
+            "Yes: you can compare cells or images between conditions. The design has 9 ",
+        ),
     ],
 )
 def test_what_the_design_allows_is_said(inputs, repeats, start):
     assert comparison_text(_design(inputs, repeats)).startswith(start)
+
+
+ONE = {"r1": {"A": "x", "B": "x"}}
+TWO = {**ONE, "r2": {"A": "y", "B": "y"}}
+THREE = {**TWO, "r3": {"A": "z", "B": "z"}}
+NEEDED = "at least 3 biological repeats per condition are needed"
+
+
+@pytest.mark.parametrize(
+    ("repeats", "said", "short"),
+    [
+        (ONE, "Each condition has one biological repeat, so this cannot show that a difference "
+         "is reproducible.", "each condition has one biological repeat"),
+        ({**ONE, "r2": {"A": "y"}}, "B has one biological repeat, so this cannot show",
+         "each condition has fewer than 3 biological repeats"),
+        (TWO, NEEDED, "each condition has fewer than 3 biological repeats"),
+        ({**TWO, "r3": {"A": "z"}}, NEEDED, "some conditions have fewer than 3 biological repeats"),
+    ],
+)  # fmt: skip
+def test_reproducible_needs_three_repeats_in_every_condition(inputs, repeats, said, short):
+    found = _design(inputs, repeats)
+    text = comparison_text(found)
+    assert text.startswith("Yes, as an exploration: you can compare cells or images between")
+    assert said in text and "can be checked across repeats" not in text
+    assert short_comparison(found) == f"comparing conditions is an exploration, {short}"
+
+
+def test_with_three_repeats_reproducibility_can_be_checked(inputs):
+    found = _design(inputs, THREE)
+    assert "can be checked across repeats" in comparison_text(found)
+    assert "exploration" not in comparison_text(found) + short_comparison(found)
+
+
+def test_a_channel_in_two_of_three_repeats_is_an_exploration(inputs):
+    channels = {"r1": ("DNA", "E"), "r2": ("DNA", "E"), "r3": ("DNA",)}
+    text = comparison_text(_design(inputs, THREE, channels))
+    assert "Channel E was imaged in only 2 of the 3 biological repeats" in text
+    assert "with fewer than 3 biological repeats, it cannot show that a difference is" in text
+
+
+def test_undescribed_repeats_allow_an_exploration_only(inputs):
+    found = _design(inputs, {"single": {"A": "single", "B": "single"}})
+    more = tuple(replace(f, relative_path=f"{f.labels[0]}/b.tif") for f in found.manifest.files)
+    files = (*found.manifest.files, *more)
+    found = replace(found, manifest=replace(found.manifest, files=files))
+    text = comparison_text(found)
+    assert text.startswith("Yes, as an exploration: you can compare cells or images between")
+    assert "Nobody described the biological repeats" in text and "cannot show that" in text
+    assert short_comparison(found).endswith("exploration, the biological repeats are not described")
 
 
 def test_a_channel_imaged_in_fewer_repeats_is_named(inputs):
@@ -129,7 +182,10 @@ def test_a_channel_imaged_in_fewer_repeats_is_named(inputs):
     assert (
         "Channel pMLC was imaged in only 1 of the 3 biological repeats of each condition." in text
     )
-    assert text.endswith("With one repeat, a difference in this channel can be described only.")
+    assert text.endswith(
+        "Comparing this channel is then an exploration: with one repeat, it cannot show that a "
+        "difference is reproducible."
+    )
     assert "Channel DNA" not in text
     uneven = {"r1": {"A": "x", "B": "x"}, "r2": {"A": "y", "B": "y"}, "r3": {"A": "z"}}
     text = comparison_text(_design(inputs, uneven, {"r3": ("DNA",), "r1": ("DNA", "E")}))
@@ -151,7 +207,7 @@ def test_a_channel_absent_from_a_condition_cannot_be_compared_there(inputs):
     )
     text = comparison_text(found)
     assert "Channel PHASE was not imaged in B, so it cannot be compared between that and" in text
-    assert "every biological repeat" not in text.split("compare them.")[1]
+    assert "every biological repeat" not in text.split("Channel", 1)[1]
 
 
 def test_one_condition_still_says_which_channel_a_repeat_lacks(inputs):

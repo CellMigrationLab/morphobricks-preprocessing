@@ -21,6 +21,7 @@ from __future__ import annotations
 import html
 import logging
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import ipywidgets as widgets
@@ -45,7 +46,7 @@ from .notebook_description_view import (
     refusal_card,
 )
 from .notebook_names import _NameRows, _updated
-from .notebook_strict_draft import _StrictDraft
+from .notebook_strict_draft import Change, _StrictDraft
 from .run import NewerRunRefused, OutputLockedError
 from .run.draft_file import (
     NO_DRAFT,
@@ -400,7 +401,7 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
             if not self._confirm_ids():
                 self.ids_confirmed.set(False, notify=False)
         else:
-            self._answer(_with_ids(self.draft_answers, {}))
+            self._answer_change(lambda answers: _with_ids(answers, {}))
         self._show_names_status()
 
     def _wanted_ids(self) -> dict[tuple[str, str], str]:
@@ -419,13 +420,13 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
     def _confirm_ids(self) -> bool:
         """Adopt every ID as shown, or none: each refusal is listed with the reader's reason."""
         wanted = self._wanted_ids()
-        return self._adopt_ids(wanted, _with_ids(self.draft_answers, wanted))
+        return self._adopt_ids(wanted, lambda answers: _with_ids(answers, wanted))
 
-    def _adopt_ids(self, wanted: dict[tuple[str, str], str], answers: DraftAnswers) -> bool:
-        """Save ``answers`` (which adopt ``wanted``) in one answer, unless an ID is refused.
+    def _adopt_ids(self, wanted: dict[tuple[str, str], str], change: Change) -> bool:
+        """Save the ``change`` that adopts ``wanted`` in one answer, unless an ID is refused.
 
         Each ID is first tried on its own, so every refusal is listed with the reader's
-        reason; then ``answers`` are saved once. Nothing is adopted when anything is refused.
+        reason; then the change is saved once. Nothing is adopted when anything is refused.
         """
         problems = []
         for (kind, key), text in wanted.items():
@@ -434,7 +435,7 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
             except DraftError as exc:
                 problems.append((f"{KIND_NAMES[kind].capitalize()} {key}", exc))
         if not problems:
-            if self._answer(answers):
+            if self._answer_change(change):
                 return True
             problems.append(("These IDs together", self._refusal))
         self._names_refusal = refusal_card(
@@ -534,13 +535,12 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
         """Save the choice of what ``condition`` is compared against; a loop is refused."""
         if self._refreshing or self.draft is None:
             return
-        answers = self.draft_answers
         if self._chosen_reference(condition) == target:
             return
         self._draft_note = ""
-        new = _updated(answers, "conditions", condition, reference=target)
+        change = partial(_updated, kind="conditions", key=condition, reference=target)
         # One refresh, of the cards as they are: the dropdown chosen in stays on the page.
-        if self._answer(new, rebuild=False):
+        if self._answer_change(change, rebuild=False):
             self._references_refusal = ""
         else:
             self._references_refusal = refusal_card(
@@ -578,6 +578,14 @@ def _with_ids(answers: DraftAnswers, ids: dict[tuple[str, str], str]) -> DraftAn
         repeats={k: v for k, v in repeats.items() if v != RepeatAnswer()},
         technical_repeats=technical,
     )
+
+
+def _with_design(answers: DraftAnswers, ids: dict, no_reference: list[str]) -> DraftAnswers:
+    """Return the answers with exactly these IDs, and these conditions compared with none."""
+    answers = _with_ids(answers, ids)
+    for condition in no_reference:
+        answers = _updated(answers, "conditions", condition, reference="")
+    return answers
 
 
 __all__ = ["AnswerNotSaved", "_DescriptionCard"]
