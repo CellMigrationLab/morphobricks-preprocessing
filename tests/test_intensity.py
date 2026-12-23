@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from morphobricks_normalization.checks import IntensityCheckSettings, intensity_checks
@@ -9,6 +11,7 @@ from morphobricks_normalization.summaries import image_summaries
 from morphobricks_preprocessing.intensity import (
     INTENSITY_CODES,
     NOTE_CODES,
+    IntensityReport,
     check_intensities,
     check_table,
     cumulative_share,
@@ -84,8 +87,10 @@ def test_the_checks_are_the_normalization_bricks(table):
     summaries = image_summaries(table)
     assert report.summaries == tuple(summaries)
     assert report.issues == tuple(intensity_checks(summaries))
-    # Every channel has finite pixels, so the fifth code (normalization #57) is absent.
-    assert set(codes(report.warnings)) == set(INTENSITY_CODES) - {"channel_without_finite_pixels"}
+    # Every channel has finite pixels, so the fifth code (normalization #57) is absent; two are
+    # this brick's own (test_signal_checks.py).
+    other = {"channel_without_finite_pixels", "saturated_signal", "tissue_mostly_lost"}
+    assert set(codes(report.warnings)) == set(INTENSITY_CODES) - other
     # Normalization 0.11.0's info notes, checks that could not be made, are not warnings:
     # solo has one biological repeat, and C1 is the same in every image (zero spread).
     assert set(codes(report.notes)) == {
@@ -236,6 +241,36 @@ def test_intensity_summary(table):
     # be compared. Notes are counted apart from warnings.
     assert codes(quiet.notes) == ["repeat_shift_not_assessable"] * 2 and not quiet.warnings
     assert intensity_summary(quiet) == "2 images checked: no intensity warnings, 2 notes."
+
+
+def test_the_text_says_how_many_images_were_not_compared_with_others():
+    # Issue #852: "12 images checked: no intensity warnings" when no image could be compared.
+    folders = {(c, f"rep{r}"): [100, 100] for c in ("ctrl", "drug") for r in (1, 2, 3)}
+    report = check_intensities(rows(folders))
+    assert not report.warnings and report.not_compared() == (12, 0)
+    first, second, limits = intensity_text(report).splitlines()[:3]
+    assert first.startswith("Intensity checks: 12 images checked: no intensity warnings")
+    assert second == (
+        "  12 images not compared with others: fewer than 5 images in their condition and "
+        "biological repeat. Only checks of each image on its own were made for them."
+    )
+    assert limits.startswith("  Limits: ")
+    # the limit is the run's own, and nothing is said when every image was compared
+    enough = check_intensities(rows(folders), IntensityCheckSettings(min_images=2))
+    assert enough.not_compared() == (0, 0) and "not compared" not in intensity_text(enough)
+
+
+def test_an_image_compared_in_only_some_channels_is_counted_apart():
+    full = check_intensities(rows({("a", "r"): [100, 101, 102, 103, 104]}))
+    blank = [replace(s, median=(s.median[0], None)) for s in full.summaries[:1]]
+    report = IntensityReport((*blank, *full.summaries[1:]))
+    assert report.not_compared() == (0, 4)  # C1 has 4 images with a value; the blank one has none
+    assert report.not_compared_lines() == [
+        "4 images compared with others in only some channels: fewer than 5 images in their "
+        "condition and biological repeat have the other channels."
+    ]
+    nothing = [replace(s, median=(None, None)) for s in full.summaries]
+    assert IntensityReport(tuple(nothing)).not_compared() == (0, 0)  # their own warning names them
 
 
 def test_the_text_lists_the_notes_apart_from_the_warnings(table):

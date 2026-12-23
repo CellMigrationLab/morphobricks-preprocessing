@@ -70,7 +70,7 @@ from .mask_pieces import piece_counts as piece_counts  # moved there (issue #69)
 from .mask_scan_windows import WHOLE_PLANE, ImageReads, PlaneSums, plan_reads, windowed_masks
 from .masks import MaskFile, MaskInventory, check_labels, read_mask
 from .planes import DEFAULT_MEMORY_LIMIT
-from .whole_objects import ImageObjects, PlaneObjects, image_objects
+from .whole_objects import ImageObjects, PlaneObjects, VolumeLabels, image_objects
 
 logger = logging.getLogger(__name__)
 
@@ -403,12 +403,15 @@ def scan_masks(
         for name in found_masks:
             seen[name] += 1
         counted: list[Mapping[str, PlaneObjects]] = []
+        volume = VolumeLabels(counts_of["T"]) if counts_of["Z"] > 1 else None
         plan = None if plans is None else plans[image]
         for plane in _image_planes(inventory, root, image, plan, limits):
             _add_plane(plane, pieces, single, totals)
             counted.append(plane.objects)
+            if volume is not None:
+                volume.add({name: labels for name, (labels, _) in plane.pieces.items()})
         check_scanned(found_masks.values(), inventory.folder, root, before, verify_content)
-        objects += image_objects(image, counted, depth=counts_of["Z"] > 1)
+        objects += image_objects(image, counted, volume)
     if progress is not None:
         progress(len(images), len(images), "")
     types = {

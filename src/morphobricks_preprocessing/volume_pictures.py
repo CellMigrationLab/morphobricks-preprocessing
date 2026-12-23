@@ -115,19 +115,19 @@ def choose_plane(z_count: int, masks: Sequence[VolumeMask] = ()) -> PlaneChoice:
 
 def plane_label(choice: PlaneChoice, channel: str) -> str:
     """Return the label of the shown plane, naming its source coordinates."""
-    where = f"t = 0, z = {choice.z} of {choice.z_count} (0-based), channel {channel}"
+    where = f"slice {choice.z + 1} of {choice.z_count}, first time point, channel {channel}"
     masks = f" Masks: {', '.join(choice.mask_ids)}." if choice.mask_ids else ""
     if choice.reason == NEAREST_MASK:
         head = (
-            f"Plane {where}: the plane nearest the middle "
-            f"(z = {middle_plane(choice.z_count)}) with a mask."
+            f"{where[0].upper()}{where[1:]}: the slice nearest the middle "
+            f"(slice {middle_plane(choice.z_count) + 1}) with a mask."
         )
     else:
-        head = f"Middle plane, {where}."
+        head = f"{where[0].upper()}{where[1:]}: the middle slice."
         if choice.reason == NO_MASK:
             masks = " No mask registered."
         elif choice.reason == EMPTY_MASKS:
-            masks += " No labelled pixels at t = 0."
+            masks += " No labelled pixels at the first time point."
         elif choice.reason == MASK_UNREADABLE:
             masks += f" A mask could not be read ({choice.detail}); outlines left out."
     return f"{head}{masks} {ORIENTATION}"
@@ -135,7 +135,8 @@ def plane_label(choice: PlaneChoice, channel: str) -> str:
 
 def projection_label(z_count: int, channel: str) -> str:
     """Return the label of the maximum projection."""
-    return f"Maximum over Z of {z_count} planes at t = 0, channel {channel}. {PROJECTION_NOTE}"
+    where = f"{z_count} slices at the first time point, channel {channel}"
+    return f"Maximum over Z of {where}. {PROJECTION_NOTE}"
 
 
 @dataclass(frozen=True)

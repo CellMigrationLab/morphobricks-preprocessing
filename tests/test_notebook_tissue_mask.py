@@ -90,8 +90,8 @@ def test_the_preview_writes_nothing_and_shows_the_shares_and_notes(tmp_path, mon
         bytes(card.picture.value).startswith(b"\x89PNG") and card.picture.layout.display != "none"
     )
     text = card.numbers.value
-    assert "kept 80.4 % · nuclei 1.6 % · red cells 0.8 % · empty 17.2 %" in text
-    assert "Tissue-mask rule: he_tissue_v2 (provisional" in text
+    assert "kept 73.1 % · empty 26.9 %" in text
+    assert "Tissue-mask rule: he_tissue_v3 (provisional" in text
     assert "this mask will not be reused on retry" in text  # an unverified identity
 
 
@@ -111,7 +111,7 @@ def test_the_write_happens_only_on_the_click(tmp_path, monkeypatch):
     assert "declare the mask HETissue as binary" in card.status.value
     assert "source_channels" not in card.status.value
     assert "region_mask = &quot;HETissue&quot;" in card.status.value
-    assert f"HETissue/{IMAGE}: kept 80.4 %" in card.result.value
+    assert f"HETissue/{IMAGE}: kept 73.1 %" in card.result.value
     card.button.click()  # the same click again: nothing changes
     assert "Written: 0 file(s); already written before: 1." in card.status.value
 
@@ -178,8 +178,7 @@ def test_a_plane_that_cannot_be_read_is_a_refusal_not_a_working_status(tmp_path,
         raise PlaneMemoryError("the plane needs 9 GiB; the limit is 2 GiB")
 
     # What RunInputs.read_plane raises when the plane does not fit the memory limit.
-    for name in ("he_tissue_mask", "preview_he_tissue_mask"):
-        monkeypatch.setattr(cards.RunInputs, name, refuse)
+    monkeypatch.setattr(cards.RunInputs, "read_plane", refuse)
     monkeypatch.setattr(cards.importlib.util, "find_spec", lambda name: True)  # the extra
     run = rgb_run(tmp_path)
     card = cards.TissueMaskCard()
@@ -215,8 +214,8 @@ def test_a_mask_computed_by_tiles_is_shown_as_the_picture_of_the_written_mask(
     card.positions.value = (IMAGE,)
     card.name.value = "HETissue"
     card.button.click()
-    assert f"HETissue/{IMAGE}: kept 80.4 % (tiled route)" in card.result.value
-    assert f"The picture shows the written mask of HETissue/{IMAGE}" in card.result.value
+    assert f"HETissue/{IMAGE}: kept 73.1 % (tiled route with 1 worker)" in card.result.value
+    assert f"The picture shows the written mask of HETissue/{IMAGE}" in card.numbers.value
     assert card.picture.layout.display != "none"
     result = run.he_tissue_mask(IMAGE, output_mask_id="HETissue", route="tiled")  # reused
     assert card.picture.value == tissue_mask_thumbnail(run, result).png

@@ -112,6 +112,16 @@ def test_keeping_shows_the_cost_before_any_pixel_is_read(nb, monkeypatch):
     assert not nb._keeps_stacks() and "z stacks not chosen" in _text(nb.axis_status.value)
 
 
+def test_the_cost_follows_the_content_check_box_at_once(nb):
+    nb.z_choice.value = "keep"
+    nb.verify_content.value = False
+    once = nb.z_estimate.value
+    nb.verify_content.value = True
+    assert nb.z_estimate.value != once
+    nb.verify_content.value = False
+    assert nb.z_estimate.value == once
+
+
 def test_kept_stacks_go_through_every_step_and_the_choice_is_taken_over(nb, tmp_path):
     out = tmp_path / "out"
     nb.z_choice.value = "keep"
@@ -309,6 +319,9 @@ def test_the_estimate_is_counted_from_the_header(tmp_path):
     )
     read, work = found.stored_bytes / 1e6, found.decoded_bytes / 1e6
     assert found.seconds == pytest.approx([read / s[0] + work / s[1] for s in (FAST, SLOW)])
+    checked = estimate_volumes(stacks, hash_passes=3)  # the run also hashes each file
+    assert (found.read_bytes, checked.read_bytes) == (found.stored_bytes, 4 * found.stored_bytes)
+    assert checked.seconds == pytest.approx([4 * read / s[0] + work / s[1] for s in (FAST, SLOW)])
     assert found.staging_bytes == (3 + 1) * 2 * 3 * 20 * 30  # a plane and a maximum, in colour
     assert estimate_volumes([]) is None
 

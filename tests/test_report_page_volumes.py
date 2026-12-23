@@ -16,6 +16,7 @@ from morphobricks_preprocessing import AxisMapping, report_page, report_page_vol
 from morphobricks_preprocessing import report_page_volume_pictures as pictures
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
 from morphobricks_preprocessing.manifest import read_manifest
+from morphobricks_preprocessing.mask_text import PER_PLANE, mask_report_summary, mask_type_rows
 from morphobricks_preprocessing.preview_render import png_bytes, png_pixels
 from morphobricks_preprocessing.recorded_sizes import STATED, RecordedSize
 from morphobricks_preprocessing.report_page_model import (
@@ -28,7 +29,9 @@ from morphobricks_preprocessing.report_page_model import (
 from morphobricks_preprocessing.report_page_pictures import MAX_PNG, MAX_TOTAL_PNG
 from morphobricks_preprocessing.report_page_sections import Section
 from morphobricks_preprocessing.run import report_step
+from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run.modes import RunMode
+from morphobricks_preprocessing.testing import make_clean_run
 from volume_tree import CALIBRATED, write_ome
 
 A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
@@ -95,7 +98,7 @@ def test_the_page_says_the_planes_the_z_step_and_what_was_not_computed(two_stack
 def test_a_section_made_from_the_tables_never_says_no_warnings(two_stacks):
     _, page = two_stacks
     for key in ("repeats", "images", "qc", "identity"):
-        assert "Not assessed" in section(page, key)
+        assert "Not checked" in section(page, key)
         assert report_page_volumes.NOT_COMPUTED in section(page, key)
     assert "No warnings" not in section(page, "images")
     assert "not compared" not in section(page, "repeats")
@@ -108,7 +111,10 @@ def test_both_pictures_are_shown_with_their_labels_and_nearest_masked_plane(two_
     _, page = two_stacks
     shown = text(page[page.index('id="stack-pictures"') : page.index('id="details"')])
     assert page.count(IMAGE) == 4
-    assert "z = 3 of 5 (0-based), channel ch1: the plane nearest the middle (z = 2)" in shown
+    assert (
+        "Slice 4 of 5, first time point, channel ch1: the slice nearest the middle (slice 3)"
+        in shown
+    )
     assert shown.count("not a result, not used by any step") == 2
     assert "Masks are drawn in colour on the plane, not on the maximum projection" in shown
     assert "See whether the masks follow the Z-stacks" in text(page)
@@ -128,7 +134,7 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
     assert "written by the mask step" in after
     images = re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", page)
     assert re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", after) == images
-    assert "2 of 2 files checked" in text(after)
+    assert "2 of 2 files can be opened" in text(after)
     (out / "report.html").unlink()
     check_masks(out)
     after = (out / "report.html").read_text(encoding="utf-8")
@@ -139,7 +145,7 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
 def test_a_z_step_that_is_not_known_is_asked_for_in_plain_words(tmp_path):
     _, page = page_of(tmp_path, {A: stack((3, 16, 16)), B: stack((3, 16, 16))}, sizes=NO_Z)
     told = text(page)
-    assert "Before you analyse: 1 thing to look at" in told
+    assert "Before you analyse: 2 things to look at" in told  # and the channel's name
     assert "Give the Z step: 2 of 2 Z-stacks have none" in told
     assert f"{A} 3 not known - 1 1 3" in section(page, "stacks")
     assert "Z step missing for 2 Z-stacks" in told
@@ -155,7 +161,7 @@ def test_a_z_step_missing_for_some_stacks_has_one_card(tmp_path):
     page = (out / "report.html").read_text(encoding="utf-8")
     told = text(page)
     assert "Give the Z step: 1 of 2 Z-stacks has none" in told, codes
-    assert "Before you analyse: 1 thing to look at" in told
+    assert "Before you analyse: 2 things to look at" in told  # and the channel's name
 
 
 def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
@@ -375,3 +381,43 @@ def test_a_run_of_planes_has_nothing_about_stacks(tmp_path, monkeypatch):
     assert "Z-stack" not in text(page)
     ((inputs, _),) = kept
     assert inputs.stacks == type(inputs.stacks)()
+
+
+def test_every_number_of_objects_in_a_z_stack_says_it_is_counted_by_plane(tmp_path):
+    """One nucleus through 3 planes is 3 in the mask step's numbers: said wherever they are."""
+    labels, regions = np.zeros((5, 32, 32), np.uint16), np.zeros((5, 32, 32), np.uint16)
+    labels[1:4, 4:9, 4:9] = 1
+    regions[:, 14:30, 14:30] = 1
+    root = tmp_path / "exp"
+    write_ome(root / A, stack((5, 32, 32)), "ZYX", **SQUARE)
+    for name, mask in (("Nuclei", labels), ("Regions", regions)):
+        write_ome(tmp_path / "masks" / name / A, mask, "ZYX")
+    out = tmp_path / "out"
+    result = run_described(
+        root,
+        AxisMapping("ZYX", "ZYX"),
+        output_folder=out,
+        masks_folder=tmp_path / "masks",
+        mode=RunMode("restart", workers=1, keep_z_stacks=True),
+    )
+    assert result.written, result.issues
+    report = describe_masks(prepare_mask_step(root, out)).report
+    assert report.types["Nuclei"].objects == 3
+    (line,) = [i for i in mask_report_summary(report).splitlines() if i.startswith("  Nuclei:")]
+    assert (
+        "1 different label in the whole Z-stacks; 3 positive labels" in line and PER_PLANE in line
+    )
+    kinds = mask_type_rows(report)
+    assert kinds[0][3:5] == ["Objects", "Counted once per slice"]
+    assert [r[3:5] for r in kinds[1:]] == [["1", "3"], ["1", "5"]]
+    page = (out / "report.html").read_text(encoding="utf-8")
+    shown = section(page, "masks")
+    assert "Z-stacks (Nuclei, Regions): Objects is the number of different labels" in shown
+    assert PER_PLANE in shown and "Nuclei: 1 objects" not in shown
+    top = text(page[page.index('id="experiment"') : page.index('id="todo"')])
+    assert "Nuclei per image" in top and "the different labels in the whole Z-stack" in top
+
+
+def test_masks_of_planes_do_not_mention_z_stacks(tmp_path):
+    clean = make_clean_run(tmp_path, mask_types=("Cells",))
+    assert PER_PLANE not in (clean.output / "report.html").read_text(encoding="utf-8")

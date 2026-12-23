@@ -197,7 +197,12 @@ def reread_text(recorded: Mapping[str, str]) -> str | None:
     reason = recompute_reason(recorded)
     if reason is None:
         return None
-    later = " Runs after this one read only new or changed images." if versions_known() else ""
+    later = (
+        " Runs after this one read only new or changed images, except kept Z-stacks, which every "
+        "run reads."
+        if versions_known()
+        else ""
+    )
     return f"Every image will be read again: {reason}. {REREAD_TIME}{later}"
 
 

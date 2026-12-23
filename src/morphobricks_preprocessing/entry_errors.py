@@ -257,6 +257,21 @@ def entry_output_exists(
     )
 
 
+def other_version_text(code: str, output: str | Path, made_with: object, installed: object) -> str:
+    """Return the refusal of an output made with another version of preprocessing, for every brick.
+
+    ``made_with`` and ``installed`` are resolver versions: whole numbers that grow.
+    """
+    known = type(made_with) is int and type(installed) is int
+    which = ("an earlier" if made_with < installed else "a later") if known else "another"
+    return (
+        f"{code}: the output folder {output} was made with {which} version of MorphoBricks "
+        f"preprocessing (resolver version {made_with}; the installed one has {installed}), so its "
+        "results cannot be reused. Your installation is fine. Give another --output; the folder "
+        "was not changed."
+    )
+
+
 def entry_output_incomplete(output: str | Path, brick: str, reason: str) -> EntryError:
     """Return ``ENTRY_OUTPUT_INCOMPLETE``: no readable record, a file that differs, an extra one."""
     fix = "Remove it yourself or give another --output; it is never overwritten or reused."

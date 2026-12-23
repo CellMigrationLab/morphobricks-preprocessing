@@ -39,7 +39,6 @@ from he_tissue_tree import (  # noqa: E402
 from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
 from morphobricks_preprocessing import he_tissue_mask_array  # noqa: E402
 from morphobricks_preprocessing.he_tissue_rule import (  # noqa: E402
-    DEFAULT_RULE,
     joint_histogram,
     rule_record,
     white_from_histogram,
@@ -76,7 +75,6 @@ def blank(colour, noise, seed=0):
 
 def test_v2_is_v1s_components_with_the_white_estimated():
     v1, v2 = record("he_tissue_v1"), record("he_tissue_v2")
-    assert DEFAULT_RULE == "he_tissue_v2"
     assert (v2["id"], v2["version"], v2["status"]) == ("he_tissue", 2, "provisional")
     assert v2["components"] == v1["components"]  # no threshold or size changed
     assert v2["colour"] == v1["colour"] and v2["combine"] == v1["combine"]
@@ -157,7 +155,7 @@ def test_v1_keeps_nothing_on_a_grey_glass_core_and_v2_keeps_its_tissue():
     rgb = core_crop()
     v1 = he_tissue_mask_array(rgb, rule="he_tissue_v1").record.fractions
     assert v1["kept"] == 0.0 and v1["nuclei"] == 1.0  # the reported failure
-    v2 = he_tissue_mask_array(rgb).record.fractions  # the default rule
+    v2 = he_tissue_mask_array(rgb, rule="he_tissue_v2").record.fractions
     assert 0.25 <= v2["kept"] <= 0.6  # 0.350: stroma kept
     assert 0.3 <= v2["background"] <= 0.7  # 0.515: the glass and the lumen
     assert 0.05 <= v2["nuclei"] <= 0.3  # 0.135
@@ -169,7 +167,7 @@ def test_v1_keeps_nothing_on_a_grey_glass_core_and_v2_keeps_its_tissue():
     [((255, 255, 255), 0), ((242, 242, 244), 2), ((127, 135, 145), 2), ((127, 135, 145), 0)],
 )
 def test_a_blank_slide_keeps_nothing(colour, noise):
-    found = he_tissue_mask_array(blank(colour, noise))
+    found = he_tissue_mask_array(blank(colour, noise), rule="he_tissue_v2")
     assert found.record.fractions["kept"] < 0.01
 
 
@@ -178,8 +176,10 @@ def test_the_run_route_with_the_header_override_keeps_the_cores_tissue(tmp_path,
     rgb = core_crop()
     # The scanner wrote MINISBLACK for its R, G, B samples: read with the RGB header override.
     run = rgb_run(tmp_path, {"a.tif": rgb}, override=True, scanner={"a.tif"})
-    result = run.he_tissue_mask(f"{UNIT}/a.tif", output_mask_id="HETissue")
+    result = run.he_tissue_mask(f"{UNIT}/a.tif", output_mask_id="HETissue", rule="he_tissue_v2")
     assert result.record["rule"]["version"] == 2
     assert result.record["rgb_header_override"]["image"]["override"] == "used"
     assert 0.25 <= result.fractions["kept"] <= 0.6
-    assert dict(result.fractions) == dict(he_tissue_mask_array(rgb).record.fractions)
+    assert dict(result.fractions) == dict(
+        he_tissue_mask_array(rgb, rule="he_tissue_v2").record.fractions
+    )

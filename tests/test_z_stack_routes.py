@@ -19,8 +19,9 @@ from file_sets import position_images
 from file_sets import write_ome as write_set
 from morphobricks_preprocessing import AxisMapping, RunMode, preflight, read_manifest
 from morphobricks_preprocessing.cli import main
-from morphobricks_preprocessing.cli_describe import _z_stack_steps
+from morphobricks_preprocessing.cli_next_steps import _z_stack_steps
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
+from morphobricks_preprocessing.dataset_axes import AxisAnswer
 from morphobricks_preprocessing.dataset_describe import (
     DatasetDescription,
     FastStatements,
@@ -122,6 +123,8 @@ def test_the_command_line_describes_checks_and_runs_stacks(tmp_path, capsys):
         assert main(command) == 0
     ran = said(capsys)
     assert "Channel identity: no channel could be checked." in ran and "see the list" not in ran
+    after = ran.split("no channel could be checked.")[1].lstrip("\n")
+    assert not after.startswith("  Limits:")  # they decided nothing
     assert "Intensity checks: not made. Every image is a Z-stack" in ran
     assert "0 images checked" not in ran and "no intensity warnings" not in ran
 
@@ -397,6 +400,7 @@ def test_projection_is_printed_when_the_ome_zarr_images_are_left_out(tmp_path):
             replace(scan, excluded=given),
             has_z_stacks=True,
             suggested_axes=AxisMapping("ZYX", "ZYX"),
+            run_axes=AxisAnswer(AxisMapping("ZYX", "ZYX")),
         )
         lines = _z_stack_steps(args, list(given), result, "exp")
         assert sum("--project" in line for line in lines) == found

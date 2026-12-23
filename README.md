@@ -100,7 +100,8 @@ JupyterLab or LabConstrictor and answer its seven steps.
 - Images are not corrected (no flat-field or background subtraction) and not normalised.
 - Intensity warnings are prompts to look at the images, not verdicts: they never change a result
   and never stop a run. With very noisy data, false warnings are frequent.
-- The H&E tissue mask rules (`he_tissue_v1`, `he_tissue_v2`) are provisional.
+- The H&E tissue mask rules (`he_tissue_v1`, `he_tissue_v2`, `he_tissue_v3`) are
+  provisional.
 - Cellpose segmentation is in the notebooks and in Python (`workflow.segment_dataset`), not on
   the command line; Cellpose and PyTorch are not dependencies of the package.
 - Which outputs the tests prove identical between the notebook, Python and the command line,

@@ -27,7 +27,7 @@ from .z_stack_service import found_words, next_tools, reading_cost, stack_depths
 
 KEEP, FLATTEN = "keep", "flatten"
 COMPUTE = ("Compute histograms", "Read every new or changed image and write the table")
-READ_ONLY = ("Read the images", "Read every plane of every Z-stack once; no histogram is computed")
+READ_ONLY = ("Read the images", "Open every plane of every Z-stack; no histogram is computed")
 """The run button's text and tooltip; the second when every image is a Z-stack that is kept."""
 CHOICES = [
     ("Keep the 3-D stacks, for a next tool that analyses volumes", KEEP),
@@ -39,8 +39,8 @@ INTRO = (
     "images are only read either way."
 )
 KEPT_MEANS = (
-    "Every plane is read once, to check that the files open. Histograms, normalization and "
-    "image quality measures are <b>not computed</b> for Z-stacks. A tool that analyses planes "
+    "Every run opens every plane, to check that the files can be read. Histograms, normalization "
+    "and image quality measures are <b>not computed</b> for Z-stacks. A tool that analyses planes "
     "only refuses the run."
 )
 TAKEN_OVER = "The earlier run in this output folder kept its 3-D stacks, so that is chosen here."
@@ -68,6 +68,7 @@ class _ZStackChoice:
         self._z_adopting = False
         self._z_taken_over = False  # the choice shown is the earlier run's
         self._z_shown: tuple | None = None
+        self._z_costed: tuple | None = None  # the folder check, review and depths of the estimate
         self._tool_checked: tuple[object, tuple, tuple] | None = None
         self.z_choice = widgets.RadioButtons(
             options=CHOICES, value=None, layout=widgets.Layout(width="99%")
@@ -154,12 +155,26 @@ class _ZStackChoice:
         if self._z_taken_over:
             self.z_found.value += f"<div>{TAKEN_OVER}</div>"
         self._list_next_tools()
-        limit = self._memory_limit()
-        key = (self._z_check, self.mapping, tuple(depths), limit)
-        if self._z_shown != key:  # the headers are opened once per check and roles
-            self.z_estimate.value = cost_html(*reading_cost(self.preflight, review, depths, limit))
-            self._z_shown = key
+        self._z_costed = (self.preflight, review, depths)
+        self._refresh_z_estimate()
         self.next_tool_status.value = self._next_tool_html()
+
+    def _refresh_z_estimate(self) -> None:
+        """Say what reading the kept stacks takes with the settings now shown, at once.
+
+        Also called when a setting changes: checking the content reads every file more often.
+        """
+        costed = getattr(self, "_z_costed", None)  # an embedding tool may build no Axes step
+        if costed is None or costed[0] is not self.preflight:
+            return
+        _, review, depths = costed
+        limit = self._memory_limit()
+        verify = self.verify_content.value
+        key = (self._z_check, self.mapping, tuple(depths), limit, verify)
+        if self._z_shown != key:  # the headers are opened once per check, roles and setting
+            cost = reading_cost(self.preflight, review, depths, limit, verify_content=verify)
+            self.z_estimate.value = cost_html(*cost)
+            self._z_shown = key
 
     # The next tool ---------------------------------------------------------------------------
 

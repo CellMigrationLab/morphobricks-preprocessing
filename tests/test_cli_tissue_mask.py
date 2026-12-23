@@ -9,11 +9,23 @@ from __future__ import annotations
 import json
 import sys
 
+import numpy as np
 import pytest
+import tifffile
 
-from he_tissue_tree import IDENTITY_PATCH, UNIT, identities, rgb_run, tree
+from he_tissue_tree import (
+    IDENTITY_PATCH,
+    UNIT,
+    declared,
+    description,
+    identities,
+    rgb_run,
+    tree,
+)
+from morphobricks_preprocessing import RunInputs, prefill_mapping
 from morphobricks_preprocessing.cli import build_parser, main
 from morphobricks_preprocessing.mask_lineage import LINEAGE_FILENAME
+from morphobricks_preprocessing.testing_described import publish_and_run
 
 IMAGE = f"{UNIT}/a.tif"
 
@@ -44,8 +56,8 @@ def test_it_writes_every_rgb_image_and_names_the_next_steps(tmp_path, capsys, mo
     args = ["tissue-mask", "--output", str(run.output_folder), "--to", "HETissue"]
     assert main(args) == 0
     printed = capsys.readouterr().out
-    assert "Tissue-mask rule: he_tissue_v2 (provisional" in printed
-    assert f"{IMAGE}: mask saved to HETissue/{IMAGE}; retained area: 80.4 % of the image" in printed
+    assert "Tissue-mask rule: he_tissue_v3 (provisional" in printed
+    assert f"{IMAGE}: mask saved to HETissue/{IMAGE}; retained area: 73.1 % of the image" in printed
     output = run.output_folder
     assert (
         f"morphobricks-preprocessing declare-masks --output {output} --type HETissue=binary "
@@ -118,8 +130,7 @@ def test_a_plane_that_cannot_be_read_exits_1_with_its_message(tmp_path, capsys, 
         raise PlaneMemoryError("the plane needs 9 GiB; the limit is 2 GiB")
 
     # What RunInputs.read_plane raises when the plane does not fit the memory limit.
-    for name in ("he_tissue_mask", "preview_he_tissue_mask"):
-        monkeypatch.setattr(RunInputs, name, refuse)
+    monkeypatch.setattr(RunInputs, "read_plane", refuse)
     run = rgb_run(tmp_path)
     before = tree(run.masks_root)
     assert main(["tissue-mask", "--output", str(run.output_folder), "--to", "HETissue"]) == 1
@@ -197,3 +208,46 @@ def test_masks_names_the_folder_to_create_and_a_busy_folder_is_refused(
     assert main([*args, "--masks", str(tmp_path / "third")]) == 1  # the run has one now
     assert "this run records" in capsys.readouterr().out
     assert not (tmp_path / "third").exists()
+
+
+# Optional, and never in place of the user's own mask (owner, 22 December 2026) ------------------
+
+
+def test_without_tissue_mask_an_he_run_makes_and_declares_no_tissue_mask(tmp_path):
+    run = rgb_run(tmp_path)
+    files = {path for path in tree(run.masks_root) if not path.startswith("NucleusMasks/")}
+    assert not any("tissue" in path.lower() or path.endswith(".tif") for path in files)
+    assert not (run.masks_root / "NucleusMasks" / LINEAGE_FILENAME).exists()
+    assert list(run.manifest.experiment_description["masks"]) == ["Nuclei"]
+    bare = rgb_run(tmp_path / "bare", masks=False)
+    assert bare.masks_root is None and not bare.manifest.experiment_description.get("masks")
+
+
+def test_a_users_own_region_mask_is_used_and_never_overwritten(tmp_path, capsys):
+    pytest.importorskip("skimage")
+    run = rgb_run(tmp_path)
+    own = np.zeros((96, 96), np.uint8)
+    own[10:60, 20:70] = 1
+    path = run.masks_root / "Tissue" / IMAGE
+    path.parent.mkdir(parents=True)
+    tifffile.imwrite(path, own, photometric="minisblack", metadata={"axes": "YX"})
+    before = tree(run.masks_root)
+    command = ["tissue-mask", "--output", str(run.output_folder), "--to", "Tissue"]
+    assert main(command) == 1  # added since the run
+    printed = capsys.readouterr().out
+    assert f"added since the run: Tissue/{IMAGE}" in printed
+    assert "Nothing was read or written." in printed
+    assert tree(run.masks_root) == before
+
+    publish_and_run(
+        tmp_path, run.experiment_root, run.masks_root, prefill_mapping("YXS"),
+        declared(description(1), "Tissue"),
+    )  # fmt: skip
+    run = RunInputs.open(run.output_folder)
+    region = run.manifest.experiment_description["masks"]["Tissue"]
+    assert region["representation"] == "binary"
+    assert np.array_equal(run.read_mask(IMAGE, "Tissue"), own)
+    before = tree(run.masks_root)
+    assert main(command) == 1
+    assert "is declared in the description already" in capsys.readouterr().out
+    assert tree(run.masks_root) == before
