@@ -32,6 +32,7 @@ from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_unnamed import listed_units, text_lines
 from .frame_intervals import FIELD as FRAME_FIELD
 from .frame_intervals import interval_data, interval_lines
+from .illumination_text import light_lines
 from .image_names import position_id
 from .recorded_sizes import HEADER, PIXELS, STATED, RecordedSize
 from .validation import ValidationIssue, plural
@@ -171,6 +172,7 @@ class DiscoveryReport:
         lines.extend(_image_lines(data))
         lines.extend(f"  {line}" for line in left_out_lines(data))
         lines.extend(interval_lines(data))
+        lines.extend(light_lines(data))
         lines.extend(_mask_lines(data))
         lines.extend(text_lines(data.get(UNNAMED_FIELD, ())))
         lines.extend(_outcome_lines(self.outcome))

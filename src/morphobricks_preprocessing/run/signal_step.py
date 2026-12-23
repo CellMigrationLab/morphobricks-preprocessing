@@ -8,14 +8,10 @@ earlier run keeps its recorded values.
 
 from __future__ import annotations
 
-import json
 import logging
-from collections.abc import Mapping
-from pathlib import Path
 
 import numpy as np
 
-from ..discovery_report import REPORT_FILENAME
 from ..he_tissue_rule import LEVELS, SUMS, joint_histogram
 from ..he_tissue_share import TissueShare, tissue_share
 from ..image_type import RGB
@@ -23,7 +19,7 @@ from ..intensity import IntensityReport
 from ..manifest import RunSettings
 from ..planes import PlaneReadError, iter_xyc_planes
 from ..signal_checks import FIELD, recorded_tissue, signal_checked
-from .reuse import recorded_generation
+from .light_step import light_step
 from .state import RunState
 from .steps import Rows
 
@@ -43,7 +39,7 @@ def colour_tissue(run: RunState, rows: Rows, settings: RunSettings) -> dict[str,
     if run.inputs.image_type != RGB:
         return {}
     kept = set(images) - set(rows.read) - set(rows.resumed)
-    found = recorded_tissue(run.signal, {path: images[path] for path in kept})
+    found = recorded_tissue(run.earlier.get(FIELD), {path: images[path] for path in kept})
     for path, channels in sorted(images.items()):
         if path in found:
             continue
@@ -56,18 +52,6 @@ def colour_tissue(run: RunState, rows: Rows, settings: RunSettings) -> dict[str,
             return {}
         found[path] = tissue_share(joint, channels)
     return {path: found[path] for path in sorted(found)}
-
-
-def recorded_signal(output: Path) -> Mapping | None:
-    """Return the signal checks of the run recorded in ``output``; None without its report.
-
-    Read before a run writes its own report there; only from the report of the recorded manifest.
-    """
-    try:
-        report = json.loads((output / REPORT_FILENAME).read_text(encoding="utf-8"))
-        return report[FIELD] if report["manifest_sha256"] == recorded_generation(output) else None
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
 
 
 def _joint(run: RunState, path: str, settings: RunSettings) -> np.ndarray | None:
@@ -91,9 +75,13 @@ def _joint(run: RunState, path: str, settings: RunSettings) -> np.ndarray | None
 def signal_step(
     run: RunState, rows: Rows, settings: RunSettings, intensity: IntensityReport
 ) -> tuple[IntensityReport, dict]:
-    """Return a run's intensity report with the checks on its signal, and what they recorded."""
+    """Return a run's intensity report with the checks on its signal, and the report's fields.
+
+    The fields are what the signal checks and the light check (:mod:`.light_step`) recorded.
+    """
     tissue = colour_tissue(run, rows, settings)
-    return signal_checked(intensity, rows.qc, run.inputs.image_type, tissue)
+    intensity, signal = signal_checked(intensity, rows.qc, run.inputs.image_type, tissue)
+    return intensity, {FIELD: signal, **light_step(run, rows)}
 
 
-__all__ = ["FIELD", "colour_tissue", "recorded_signal", "signal_step"]
+__all__ = ["colour_tissue", "signal_step"]

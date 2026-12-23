@@ -22,6 +22,11 @@ from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
 from .report_page_findings import shared_shifts, standing_out
 from .report_page_front import quality_gap
+from .report_page_illumination import (
+    has_light_pictures,
+    illumination_overview,
+    without_light_pictures,
+)
 from .report_page_listed import smaller_text
 from .report_page_model import LEFT_OUT, PageInputs
 from .report_page_more import (
@@ -106,6 +111,7 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
     found = []
     if stacks := stacks_overview(inputs):
         found.append((*stacks[:2], _overview(*stacks)))
+    light_at = len(found)
     intensity = inputs.findings.intensity
     if intensity is not None and intensity.summaries:
         shifts, left_out = shared_shifts(inputs, intensity), left_out_note(inputs)
@@ -115,6 +121,7 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
             intro = "Each square compares the biological repeats of one condition in one channel."
             intro += left_out
             found.append(("repeat-map", title, _overview("repeat-map", title, intro, folds)))
+            light_at = len(found)
         measured = {s.channel: s.statistic for s in reversed(shifts)}
         title = f"Every {'plane image' if left_out else 'image'} on one map"
         intro = (
@@ -144,6 +151,7 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
                 intro += f" The first {len(shots)} of {count} conditions."
             body = f'<div class="pictures">{fields}</div>'
             found.append(("fields", title, _overview("fields", title, intro, body)))
+    found.insert(light_at, illumination_overview(inputs))  # beside the repeats
     return found
 
 
@@ -199,6 +207,8 @@ def _with_room(
     while (excess := _too_large(page, limit)) > 0 and any(p.png for p in inputs.pictures.values()):
         inputs = _fewer_pictures(inputs, excess)
         page = made(inputs)
+    if _too_large(page, limit) > 0 and has_light_pictures(inputs):
+        page = made(without_light_pictures(inputs))  # the last to go
     return page
 
 

@@ -19,6 +19,7 @@ from ..axes import (
     AxisMapping,
 )
 from ..histogram_pools import compact
+from ..illumination import TileMeans, one_image
 from ..image_qc import ImageQc, PlaneQc
 from ..image_qc_table import QcRow
 from ..manifest import (
@@ -78,19 +79,21 @@ def _read_file(
     settings: RunSettings,
     position: str,
     channels: tuple[str, ...],
-) -> tuple[list[PlaneRecord], list[NarrowRange], list[QcRow]]:
+) -> tuple[list[PlaneRecord], list[NarrowRange], list[QcRow], dict[str, np.ndarray | None]]:
     """Histogram every XYC plane of ``path``, recording the rows under the source ``rel``.
 
     One row per plane holds the histograms of all its channels (schema version 5), named by
     ``channels``, the canonical IDs of its unit's confirmed list (entry ``i`` is source
     channel ``C<i>``), binned with the run's histogram range. Also returns the channel planes
     whose range check found the central range too narrow, by channel ID, and the image QC
-    row of every channel plane, measured in the same pass (contract §19).
+    row of every channel plane, measured in the same pass (contract §19), and each channel's
+    reduced image for the light check (:mod:`..illumination`; the median of its frames).
 
     A channel that cannot be measured fails the image (Spec ADR 0003 HV3); the other planes
     are measured still, so that :class:`ChannelReadError` names every failed one.
     """
     records, narrow, failed, qc = [], [], [], []
+    light: dict[str, list] = {channel: [] for channel in channels}
     for plane in iter_xyc_planes(
         path,
         mapping,
@@ -114,7 +117,7 @@ def _read_file(
         record = PlaneRecord(
             rel,
             *labels,
-            histograms=tuple(compact(histogram) for histogram, _, _ in measured),
+            histograms=tuple(compact(histogram) for histogram, *_ in measured),
             z=plane.z,
             t=plane.t,
             position_id=position,
@@ -123,43 +126,47 @@ def _read_file(
         records.append(record)
         narrow.extend(
             NarrowRange(rel, record.plane_id, channel, check)
-            for channel, (_, check, _) in zip(channels, measured, strict=True)
+            for channel, (_, check, *_) in zip(channels, measured, strict=True)
             if check is not None and check.narrow
         )
         qc.extend(
             QcRow.of(record, channel, blocks, found)
-            for channel, blocks, (_, _, found) in zip(channels, in_blocks, measured, strict=True)
+            for channel, blocks, (_, _, found, _) in zip(channels, in_blocks, measured, strict=True)
         )
+        for channel, (*_, tiles) in zip(channels, measured, strict=True):
+            light[channel].append(tiles)
     if failed:
         raise ChannelReadError(tuple(failed))
-    return records, narrow, qc
+    return records, narrow, qc, {channel: one_image(found) for channel, found in light.items()}
 
 
 def _measure(
     plane: Plane, settings: RunSettings
-) -> tuple[PlaneHistogram, RangeCheck | None, ImageQc]:
-    """Return a channel plane's histogram, range check and QC metrics, from the same reads.
+) -> tuple[PlaneHistogram, RangeCheck | None, ImageQc, np.ndarray | None]:
+    """Return a channel plane's histogram, range check, QC metrics and tile means, in one read.
 
-    The QC sums are taken from the blocks of the histogram's first pass over the plane, so
-    no pixel is read again for them (contract §19).
+    The QC sums and the tile means are taken from the blocks of the histogram's first pass
+    over the plane, so no pixel is read again for them (contract §19).
     """
     transposed = plane.reader is not None and plane.reader.transposed
     qc = PlaneQc(plane.shape, plane.dtype, transposed)
+    tiles = TileMeans(plane.shape, plane.dtype)
     passes = []
 
     def blocks() -> Iterator[np.ndarray]:
-        """Yield the plane's blocks; the first pass also adds them to the QC sums."""
+        """Yield the plane's blocks; the first pass also adds them to the sums."""
         tap = not passes
         passes.append(tap)
         for block in plane.blocks():
             if tap:
                 qc.add(block.y, block.x, block.pixels)
+                tiles.add(block.y, block.x, block.pixels)
             yield block.pixels
 
     histogram, check = histogram_with_range_check(
         blocks, plane.dtype, settings.bin_count, settings=settings.histogram
     )
-    return histogram, check, qc.finish(histogram)
+    return histogram, check, qc.finish(histogram), tiles.finish()
 
 
 def _bin_count(dtype, bin_count: int | None) -> tuple[int | None, list[ValidationIssue]]:  # noqa: ANN001

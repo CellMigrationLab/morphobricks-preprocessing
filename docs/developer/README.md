@@ -20,6 +20,7 @@ Coding agents start at [`AGENTS.md`](../../AGENTS.md).
 |---|---|
 | [HTML report](design/html-report.md) | Implemented (#656); the accepted design and its decisions |
 | [Lazy windows](design/lazy-windows.md) | Implemented access layer; a cached mask reader and image levels still open |
+| [Light check](design/illumination-check.md) | Implemented: uneven light and fixed shadows, an observation of the report |
 | [H&E tissue mask](design/he-tissue-mask.md) | Implemented as a provisional rule; validation requirements still open |
 
 ## Validation evidence

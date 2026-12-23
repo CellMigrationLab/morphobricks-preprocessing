@@ -24,6 +24,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
 from morphobricks_normalization.records import PlaneRecord
 
 from ..axes import AxisReview
@@ -88,6 +89,8 @@ class NewRows:
         (:attr:`.workers.WorkerPlan.serial_reason`, decision 36); None when nothing was planned.
     volumes
         ``{volume: its staged read check}`` for every volume read or resumed (no rows, Z2).
+    light
+        ``{file: its reduced channels}`` for the light check (:mod:`..illumination`).
     """
 
     records: list[PlaneRecord] = field(default_factory=list)
@@ -103,6 +106,7 @@ class NewRows:
     refused: ValidationIssue | None = None
     plan: WorkerPlan | None = None
     volumes: dict[str, StagedVolume] = field(default_factory=dict)
+    light: dict[str, Mapping[str, np.ndarray | None]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -274,6 +278,7 @@ def _resumed(
             found.records.extend(earlier.records)
             found.narrow.extend(earlier.narrow)
             found.qc.extend(earlier.qc)
+            found.light[rel] = earlier.light
         found.resumed.append(rel)
         return True
     found.discarded[rel] = _why_any_discarded(earlier.key, key, job.full, unchanged)
@@ -369,6 +374,8 @@ class FileRead:
     failures
         When failed: each plane and channel that could not be measured, with the cause, or
         the file and the cause when it could not be read plane by plane.
+    light
+        Its reduced channels for the light check (:mod:`..illumination`); empty unless read.
     """
 
     relative_path: str
@@ -378,6 +385,7 @@ class FileRead:
     failures: tuple[str, ...] = ()
     qc: tuple[QcRow, ...] = ()
     volume: StagedVolume | None = None
+    light: Mapping[str, np.ndarray | None] = field(default_factory=dict)
 
 
 def _read_checked(job: FileJob, rel: str) -> FileRead:
@@ -403,7 +411,7 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
     if _is_volume(job, rel):
         return _read_volume_between(job, rel, expected)
     try:
-        rows, ranges, qc = _read_file(
+        rows, ranges, qc, light = _read_file(
             root / rel,
             rel,
             labels,
@@ -423,7 +431,7 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
         and current_content(root / rel) != job.entries[rel].content_sha256
     ):
         return FileRead(rel, CHANGED)
-    return FileRead(rel, READ, tuple(rows), tuple(ranges), qc=tuple(qc))
+    return FileRead(rel, READ, tuple(rows), tuple(ranges), qc=tuple(qc), light=light)
 
 
 def _read_volume_between(job: FileJob, rel: str, expected: Fingerprint) -> FileRead:
@@ -447,7 +455,7 @@ def _stage(job: FileJob, key: dict, result: FileRead) -> None:
     if result.volume is not None:
         stage_volume(job.output, result.volume)
     else:
-        stage_file(job.output, key, result.rows, result.ranges, result.qc)
+        stage_file(job.output, key, result.rows, result.ranges, result.qc, result.light)
 
 
 def _take(job: FileJob, key: dict, result: FileRead, found: NewRows) -> None:
@@ -472,6 +480,7 @@ def _add(result: FileRead, found: NewRows) -> None:
         found.records.extend(result.rows)
         found.narrow.extend(result.ranges)
         found.qc.extend(result.qc)
+        found.light[rel] = result.light
         found.read.append(rel)
 
 

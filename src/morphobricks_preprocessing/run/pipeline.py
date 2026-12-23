@@ -73,13 +73,14 @@ from .result import RunResult
 from .resume import changed_issue, changed_since
 from .reuse import (
     blocked_run_issues,
+    earlier_report,
     earlier_run_changed_issue,
     read_previous,
     recorded_experiment_root,
     recorded_generation,
 )
 from .rows import _pixel_issues, _range_issues, _row_order
-from .signal_step import FIELD, recorded_signal, signal_step
+from .signal_step import signal_step
 from .staging import clear_staging
 from .state import RunOptions, RunState
 from .steps import (
@@ -310,7 +311,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         run = _with_mask_content(run)
         if has_errors(checked.issues):
             return _stop(run, base, None)
-    run = replace(run, signal=recorded_signal(output))  # before its report is replaced
+    run = replace(run, earlier=earlier_report(output))  # before its report is replaced
     write_report(replace(_report(run, base), provisional=True), output)
     settings = RunSettings(
         checked.bins,
@@ -471,7 +472,7 @@ def _publish(
     records = sorted(rows.records, key=_row_order)
     intensity = check_intensities(records, run.inputs.intensity_settings)
     identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
-    intensity, signal = signal_step(run, rows, settings, intensity)
+    intensity, told = signal_step(run, rows, settings, intensity)
     masks = None if pre.masks is None else mask_manifest(pre.masks, pre.discovery.root)
     outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks, rows))
     removes = removed_files(outcome.replaced)
@@ -494,7 +495,7 @@ def _publish(
             if changed:
                 raise _SourcesChangedError(changed, masks=True)
             report = replace(_report(run, outcome, (intensity, identity)), status=WRITTEN)
-            report = replace(report, manifest_sha256=sha256, data={**report.data, FIELD: signal})
+            report = replace(report, manifest_sha256=sha256, data={**report.data, **told})
             write_report(report, staged)
             # The report page, from this generation only, before the final source check.
             checks, found = (intensity, identity), (records, rows.volumes)

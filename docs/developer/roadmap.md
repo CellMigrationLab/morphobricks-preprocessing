@@ -53,8 +53,8 @@ noted.
 - A1. Run on the lab's own test datasets and fix what they show (owner, then S–M).
   Audit of ten reports on 15 December 2026 (microscopist and biologist). Step 1, wrong or
   missing sentences, is done ([design §3a](design/html-report.md)); step 2, larger pictures with
-  the worst images first, comes with the shared previews (A4); step 3, new checks (masks that do
-  not fit their image, illumination), needs a design.
+  the worst images first, comes with the shared previews (A4); step 3, new checks: illumination is
+  done ([design](design/illumination-check.md)); masks that do not fit their image need a design.
 - A2. Volumes in the report, after C3: Z count, Z calibration, "no histogram or QC computed", the
   consumer check when a consumer was chosen (M; a new section of
   [`html-report.md`](design/html-report.md)).

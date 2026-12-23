@@ -118,6 +118,14 @@ Read it as a description, not a verdict:
   warning `different_frame_intervals`; the run goes on. Some images with a time and some without
   is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
   the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
+- "Uneven light and fixed shadows" (and "Light" in `discovery_report.txt`): from 30 images per biological repeat and channel, it
+  says whether the same place of every image is darker: a fixed shadow (dirt in the light path)
+  or uneven light (corners more than 20 % darker than the centre). It says how strong, in which
+  channel, and what to do. When each repeat is one plate, such a shadow and the repeat cannot be
+  told apart. It is an observation: no image is corrected or left out, and the run goes on. With
+  too few images, colour images or kept Z-stacks it says "not assessed" and why. Pixel values
+  are used as stored: a camera offset makes a shadow look weaker and can hide it. After a run that
+  read only some of a repeat's images again, use `--mode full` to assess that repeat.
 - For the mask of a Z-stack, "Objects" and the first table give the different labels in the whole
   stack. This is the number of objects only if a label keeps its number from slice to slice.
   "Counted once per slice", the relationships and `mask_relationships.json` count an object in

@@ -1,0 +1,223 @@
+"""What the light check found, in plain words (:mod:`.illumination`).
+
+One observation per biological repeat that has something to tell: what, in which channels, how
+strong, what it does to a comparison and what to do. The run report's text and the report page
+use the same sentences.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+from .illumination import (
+    ASSESSED,
+    COLOUR,
+    FEW,
+    FIELD,
+    MIN_IMAGES,
+    MIN_SIDE,
+    NO_LIGHT,
+    NO_VALUES,
+    REUSED,
+    SAME_SCENE,
+    SHADOW_DEPTH,
+    SMALL,
+    VOLUME,
+    ZEROS,
+    flagged,
+)
+from .validation import plural
+
+WHY = {
+    FEW: f"fewer than {MIN_IMAGES} images; with so few, cells that happen to "
+    "lie in one place look like a shadow",
+    COLOUR: "colour (RGB) images are not checked",
+    VOLUME: "images kept as Z-stacks are not checked",
+    SMALL: f"the images are under {MIN_SIDE} pixels wide or high",
+    REUSED: "images were taken over from an earlier run without reading them again. To check "
+    "them, run again and recompute everything (command line: --mode full)",
+    SAME_SCENE: "every image is bright at the same place, as in one position imaged many times "
+    "or with a bright reflection, so the light cannot be told from the sample. A shadow may be "
+    "there: look at a few images",
+    NO_LIGHT: "the usual image has nearly the same value everywhere, as with few labelled objects "
+    "on an even background, in images already corrected or in saturated images, so a shadow "
+    "would not show",
+    NO_VALUES: f"fewer than {MIN_IMAGES} images can be used: in the others at least half of the "
+    "image is zero, or a pixel is not a number",
+    ZEROS: "the same part of the images is zero, as with a black border, dead columns of the "
+    "camera or a background cut to zero, so the light cannot be measured there",
+}
+"""Why a group is not assessed, by reason."""
+
+NOT_IN_RUN = "Not assessed in this run: its report holds no light check."
+NOTHING = (
+    "Nothing found: no fixed shadow, and no corner more than 20 % darker than the centre, in what "
+    "was assessed."
+)
+LIMITS = (
+    "Pixel values are used as stored: a camera offset (the value of an image without light) is "
+    "not taken off. With an offset, shadows and dark corners look weaker than they are, and can "
+    "be missed altogether.",
+    "A shadow in only some images of a repeat looks weaker, or is missed.",
+)
+"""What the values cannot tell, said whenever something was assessed."""
+MEANING = (
+    "Cells at a dark place look dimmer than they are, so part of the difference between cells is "
+    "their place in the image.",
+    "Dirt in the light path or the lens gives this. So does a sample that always lies at the same "
+    "place in the image (a pattern, a spheroid, cells that grow only inside a round well), or a "
+    "border added to the images.",
+)
+"""What a finding means, the same for every repeat."""
+ONE_REPEAT = (
+    "The images are grouped by biological repeat, so this shadow and the repeat cannot be told "
+    "apart: a difference between repeats can come from the light."
+)
+EVERY_REPEAT = (
+    "Every repeat has a shadow. Where the pictures show the same one, it changes the repeats "
+    "alike; where they differ, a difference between repeats can come from the light."
+)
+WHAT_TO_DO = (
+    "Look at the picture in report.html, then at a few images, to see whether the pattern is real.",
+    "Only if the pattern is the light, not your sample: clean the light path (camera window, "
+    "filters, objective) before the next acquisition, and for these images use a flat-field "
+    "correction made for this repeat and channel, from blank images or from all its images (for "
+    "example BaSiC or CellProfiler), before measuring intensities. Preprocessing corrects "
+    "nothing.",
+    "Until then, compare intensities between conditions inside one repeat, with the same "
+    "positions imaged in each.",
+)
+
+
+@dataclass(frozen=True)
+class Observation:
+    """What to tell about one biological repeat (and image size): a title and sentences."""
+
+    group: str
+    title: str
+    sentences: tuple[str, ...]
+    picture: Mapping | None = None
+    picture_channel: str = ""
+
+
+def _names(channels: Sequence[str]) -> str:
+    return ", ".join(channels)
+
+
+def _percent(share: float) -> str:
+    return f"{100 * share:.1f} %" if share < 0.1 else f"{100 * share:.0f} %"
+
+
+def observations(data: Mapping) -> list[Observation]:
+    """Return one observation per repeat with a finding, from the report's ``illumination``."""
+    entries = data["groups"]
+    repeats = {entry["repeat_group"] for entry in entries}
+    found: dict[tuple, list[Mapping]] = {}
+    for entry in entries:
+        if flagged(entry):
+            found.setdefault((entry["repeat_group"], *entry["size"]), []).append(entry)
+    dark = {entry["repeat_group"] for entry in entries if entry.get("shadow")}
+    repeat = "" if len(repeats) < 2 else EVERY_REPEAT if dark == repeats else ONE_REPEAT
+    return [_observation(key[0], members, repeat) for key, members in found.items()]
+
+
+def _observation(group: str, entries: Sequence[Mapping], repeat: str) -> Observation:
+    """Return the observation of one repeat from its channels with a finding.
+
+    ``repeat`` is what a shadow does to a comparison of the repeats; empty with one repeat.
+    """
+    shadows = [entry for entry in entries if entry["shadow"]]
+    uneven = [entry for entry in entries if entry["uneven"]]
+    sentences = []
+    if shadows:
+        worst = max(shadows, key=lambda entry: entry["shadow_depth"])
+        area = max(entry["shadow_area"] for entry in shadows)
+        sentences.append(
+            f"The same dark area is at the same place in the images of repeat {group}, in "
+            f"{_names([entry['channel'] for entry in shadows])}. It is up to "
+            f"{_percent(worst['shadow_depth'])} darker than its surroundings (in "
+            f"{worst['channel']}) and covers up to {_percent(area)} of the image."
+        )
+    if uneven:
+        dark = [entry["darkest_corner"] for entry in uneven]
+        span = f"{min(dark):.2f}" + (f" to {max(dark):.2f}" if max(dark) > min(dark) else "")
+        sentences.append(
+            f"The light is uneven in {_names([entry['channel'] for entry in uneven])}: the "
+            f"darkest corner has {span} times the brightness of the centre."
+        )
+    if shadows and repeat:
+        sentences.append(repeat)
+    title = "A fixed shadow in the images" if shadows else "Uneven light"
+    shown = next((entry for entry in entries if "picture" in entry), None)
+    return Observation(
+        group,
+        f"{title}: repeat {group}",
+        tuple(sentences),
+        None if shown is None else shown["picture"],
+        "" if shown is None else shown["channel"],
+    )
+
+
+def not_assessed(data: Mapping) -> list[str]:
+    """Return one line per reason for what was not assessed, naming the repeats and channels."""
+    lines = []
+    for reason, why in WHY.items():
+        entries = [entry for entry in data["groups"] if entry.get("reason") == reason]
+        if entries:
+            groups = _names(sorted({entry["repeat_group"] for entry in entries}))
+            channels = _names(list(dict.fromkeys(entry["channel"] for entry in entries)))
+            lines.append(f"Not assessed (repeat {groups}; {channels}): {why}.")
+    return lines
+
+
+def weak_limits(data: Mapping) -> list[str]:
+    """Return a line for the channels where only a stronger shadow than usual would show."""
+    weak = [e for e in data["groups"] if e.get("shadow_limit", 0) > SHADOW_DEPTH + 0.005]
+    if not weak:
+        return []
+    named = _names([f"repeat {entry['repeat_group']} {entry['channel']}" for entry in weak])
+    limit = _percent(max(entry["shadow_limit"] for entry in weak))
+    return [
+        f"The images differ much from each other in {named}: shadows under about {limit} are "
+        "missed there, and stronger ones can be. More images make the check finer."
+    ]
+
+
+def light_lines(data: Mapping) -> list[str]:
+    """Return the lines of ``discovery_report.txt``; none for a report without the check."""
+    light = data.get(FIELD)
+    if light is None:
+        return []
+    assessed = sum(entry["status"] == ASSESSED for entry in light["groups"])
+    count = len(light["groups"])
+    lines = [
+        f"Light (fixed shadows, uneven light): {assessed} of {plural(count, 'group')} assessed"
+    ]
+    told = observations(light)
+    for observation in told:
+        lines.append(f"  {observation.title}")
+        lines.extend(f"    {sentence}" for sentence in observation.sentences)
+    if told:
+        lines.extend(f"  {sentence}" for sentence in MEANING)
+        lines.extend(f"  To do: {step}" for step in WHAT_TO_DO)
+    elif assessed:
+        lines.append(f"  {NOTHING}")
+    if assessed:
+        lines.extend(f"  {sentence}" for sentence in LIMITS)
+    return lines + [f"  {line}" for line in (*weak_limits(light), *not_assessed(light))]
+
+
+__all__ = [
+    "LIMITS",
+    "MEANING",
+    "NOTHING",
+    "NOT_IN_RUN",
+    "Observation",
+    "WHAT_TO_DO",
+    "WHY",
+    "light_lines",
+    "not_assessed",
+    "observations",
+    "weak_limits",
+]
