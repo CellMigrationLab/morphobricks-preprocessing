@@ -471,6 +471,17 @@ def _allowed_text(declared: SettingDeclaration, inputs: object | None) -> tuple[
     return tuple(v if isinstance(v, str) else json.dumps(v) for v in allowed)
 
 
+def _to_choose(declared: SettingDeclaration, inputs: object | None) -> tuple[object, bool]:
+    """Return the placeholder (inside a list for a list) and whether "all" may replace it."""
+    choices = _allowed_text(declared, inputs)
+    listed = declared.type.startswith("list")
+    whole = bool(listed and choices and declared.from_folder == "channel_ids")
+    if whole:
+        choices = choices[:-1]  # "all", the whole value and never an item
+    text = f"{PLACEHOLDER} {' | '.join(choices) if choices else declared.help}>"
+    return ([text] if listed else text), whole
+
+
 def settings_template(
     declaration: EntryDeclaration,
     inputs: object | None = None,
@@ -506,14 +517,9 @@ def settings_template(
         elif _single(allowed, declared) and declared.required == "always":
             value = allowed[0]
         elif declared.required != "never":
-            choices = _allowed_text(declared, inputs)
-            listed = declared.type.startswith("list")
-            if listed and choices and declared.from_folder == "channel_ids":
-                choices = choices[:-1]  # "all", the whole value and never an item
+            value, whole = _to_choose(declared, inputs)
+            if whole:
                 every.add(key)
-            value = f"{PLACEHOLDER} {' | '.join(choices) if choices else declared.help}>"
-            if listed:
-                value = [value]
         else:
             continue
         sections.setdefault(declared.section, {})[declared.name] = value
