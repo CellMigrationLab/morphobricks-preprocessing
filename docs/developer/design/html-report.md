@@ -341,8 +341,9 @@ named under the picture.
   longer the file the run recorded, is never drawn. One whose check on record is only older than
   the run is drawn, and its card asks for the mask step alone.
 - **Scale bar** on each picture whose image has a pixel size (1, 2 or 5 times a power of ten, in µm);
-  without one, the caption says so. The channel names are laid over the picture too, with the colour
-  of each in a colour picture, and the caption gives the grey range (#718). They are part of the
+  without one, the caption says so. The channel names are laid over the picture too, on one line with
+  a dark band (cut with "..." when too long, whole on hover), with the colour of each in a colour
+  picture, and the caption gives the grey range, also of a Z-stack's (#718). They are part of the
   page, not of the PNG: sharp at any size and readable by a screen reader, but not kept when a
   picture is saved alone.
 - **Fixed limits:** 160 reads (channels, masks, and 2 per image under `verify_content`); at most

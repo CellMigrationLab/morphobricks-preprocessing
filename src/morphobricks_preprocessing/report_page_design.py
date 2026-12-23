@@ -21,6 +21,7 @@ from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_data import calibrated
 from .report_page_model import PageInputs, Picture, scrub
+from .report_page_svg import number
 from .validation import plural
 
 NOTE_CODES = frozenset(
@@ -337,7 +338,8 @@ def _scale_bar(across: float | None) -> str:
 def _channel_names(channels: Sequence[str]) -> str:
     """Return the channels' names laid over a picture, each colour in words (#718).
 
-    A colour image, whose channels are its red, green and blue, is only called one.
+    A colour image, whose channels are its red, green and blue, is only called one. The names take
+    one line, cut with "..." when longer than the picture is wide; hovering shows them whole.
     """
     if len(channels) != 3:
         text = ", ".join(channels)
@@ -346,14 +348,14 @@ def _channel_names(channels: Sequence[str]) -> str:
     else:
         red, green, blue = channels
         text = f"red: {red} · green: {green} · blue: {blue}"
-    return f'<span class="channel">{esc(text)}</span>'
+    return f'<span class="channel" title="{esc(text)}">{esc(text)}</span>'
 
 
 def _shown_range(picture: Picture) -> str:
     """Return the values drawn black and white, for the caption; empty when not known."""
     if picture.low is None or picture.high is None:
         return ""
-    return f"grey range {picture.low:,.4g} to {picture.high:,.4g}"
+    return f"grey range {number(picture.low)} to {number(picture.high)}"
 
 
 def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:

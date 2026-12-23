@@ -123,7 +123,8 @@ def run_pictures(
             masks = _drawn(volume.evidence, item, path, paths)
             label = scrub(" ".join(filter(None, (item.label, note))), inputs.roots)
             key = f"stack-{number}-{item.channel}-{item.kind}"
-            made.append((StackPicture(key, path, channel, TITLES[item.kind], label, masks), png))
+            shown = (TITLES[item.kind], label, masks, item.limits)
+            made.append((StackPicture(key, path, channel, *shown), png))
         size = sum(len(png) for _, png in made)
         if size > room:
             left_out[path] = LEFT_OUT
@@ -176,7 +177,8 @@ def _picture(
 ) -> Picture:
     """Return a listed picture as the page shows any other."""
     shot = Shot(item.key, item.path, (item.channel,), item.path)  # the label names the masks
-    return Picture(shot, png, reason=reason, note=item.label, across=across)
+    low, high = item.limits or (None, None)
+    return Picture(shot, png, low, high, reason=reason, note=item.label, across=across)
 
 
 def fitted(png: bytes, limit: int) -> tuple[bytes, str]:
@@ -215,6 +217,7 @@ def picture_data(stacks: StackPictures, pictures: Mapping[str, Picture]) -> dict
                 "title": item.title,
                 "label": item.label,
                 "masks": [[m.mask_id, m.path, m.colour] for m in item.masks],
+                "limits": item.limits,
                 "sha256": None if png is None else hashlib.sha256(png).hexdigest(),
                 "reason": "" if shown is None else shown.reason,
             }
@@ -276,6 +279,7 @@ def _read_page(page: str | None, sha256: str) -> tuple[list, tuple, dict]:
                 p["title"],
                 p["label"],
                 tuple(DrawnMask(mask, path, False, colour) for mask, path, colour in p["masks"]),
+                tuple(p["limits"]) if p.get("limits") else None,  # a page of v0.11.3 has none
             ),
             p["sha256"],
             p["reason"],

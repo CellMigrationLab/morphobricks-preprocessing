@@ -170,7 +170,7 @@ class StackPicture:
     """One orientation picture of a Z-stack, by its key in :attr:`PageInputs.pictures`.
 
     ``title`` is what it shows, ``label`` the run's own caption (source coordinates and use),
-    ``masks`` those outlined on it.
+    ``masks`` those outlined on it, ``limits`` the values drawn black and white (None: not known).
     """
 
     key: str
@@ -179,6 +179,7 @@ class StackPicture:
     title: str
     label: str
     masks: tuple[DrawnMask, ...] = ()
+    limits: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
