@@ -363,13 +363,43 @@ def body_clones(units: Iterable[Unit], limits: Limits = Limits()) -> list[Findin
     return findings
 
 
+def _whole_strings(text: str) -> Iterator[tokenize.TokenInfo]:
+    """Yield the tokens of ``text`` with each f-string as one ``STRING`` token holding its source.
+
+    Python 3.12 and later split an f-string into its parts (PEP 701), Python 3.11 does not; a clone's size
+    would then depend on the Python that runs the gate (Spec issue 103). Baselines are in 3.11 sizes.
+    """
+    starts, ends = ({getattr(tokenize, f"{kind}STRING_{edge}", None) for kind in "FT"} - {None}
+                    for edge in ("START", "END"))
+    lines = io.StringIO(text).readlines()
+    first, depth = None, 0
+    for token in tokenize.generate_tokens(io.StringIO(text).readline):
+        if token.type in starts:
+            first = first or token
+            depth += 1
+        elif token.type in ends:
+            depth -= 1
+            if not depth:
+                (top, left), (bottom, right) = first.start, token.end
+                source = lines[top - 1: bottom]
+                source[-1] = source[-1][:right]
+                source[0] = source[0][left:]
+                yield tokenize.TokenInfo(tokenize.STRING, "".join(source), first.start, token.end, first.line)
+                first = None
+        elif not depth:
+            yield token
+
+
 def code_tokens(text: str) -> list[tuple[str, int]]:
-    """Return ``(token, line)`` of the code's tokens without comments, layout and docstrings."""
+    """Return ``(token, line)`` of the code's tokens without comments, layout and docstrings.
+
+    The same tokens on every Python: an f-string is one, as Python 3.11 reads it (:func:`_whole_strings`).
+    """
     skipped = {tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT,
                tokenize.ENCODING, tokenize.ENDMARKER}
     tokens: list[tuple[str, int]] = []
     statement_start = True
-    for token in tokenize.generate_tokens(io.StringIO(text).readline):
+    for token in _whole_strings(text):
         if token.type in {tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT}:
             statement_start = True
         if token.type in skipped:
