@@ -40,6 +40,7 @@ class MaskRecords:
         self._folder = output / RECORDS_FOLDER
         self._masks, self._thresholds = masks, dict(thresholds)
         self._used: set[str] = set()
+        self.reused = 0  # the images whose kept sums were used
 
     def find(self, image: str, masks: Mapping[str, tuple]) -> ImageSums | None:
         """Return the image's kept sums when its record is of these ``masks``, else None."""
@@ -49,12 +50,14 @@ class MaskRecords:
             record = json.loads(path.read_text(encoding="utf-8"))
             if record["sha256"] != _digest(record) or record["key"] != self._key(image, masks):
                 return None
-            return ImageSums.from_dict(image, record["sums"])
+            sums = ImageSums.from_dict(image, record["sums"])
         except FileNotFoundError:
             return None
         except (OSError, ValueError, KeyError, TypeError):
             logger.warning("Cannot use the mask record %s; its image is read", path, exc_info=True)
             return None
+        self.reused += 1
+        return sums
 
     def keep(self, image: str, masks: Mapping[str, tuple], sums: ImageSums) -> None:
         """Write the record of an image just read; the scan goes on when it cannot be written."""

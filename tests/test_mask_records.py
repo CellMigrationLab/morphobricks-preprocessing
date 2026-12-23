@@ -9,7 +9,9 @@ import tifffile
 
 from described_tree import without_mask_step
 from morphobricks_preprocessing import mask_scan
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.mask_scan import MASK_REPORT_FILENAME
+from morphobricks_preprocessing.notebook_mask_step import _described_status
 from morphobricks_preprocessing.run import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run.mask_records import RECORDS_FOLDER
 from morphobricks_preprocessing.testing import make_clean_run
@@ -149,3 +151,17 @@ def test_a_scan_goes_on_when_its_records_cannot_be_written(clean, read, caplog):
     result, _ = _describe(clean)
     assert result.path is not None and len(read) == 4
     assert "Cannot keep the mask counts" in caplog.text
+
+
+def test_one_line_says_how_many_images_were_unchanged(clean, capsys):
+    first, _ = _describe(clean)
+    assert first.reused == 0 and first.reused_text == ""
+    assert "counts reused" not in _described_status(first)
+    mask = prepare_mask_step(None, clean.output).masks.for_image("ctrl/rep1/a.ome.tif")["Cells"]
+    _write(clean.masks / mask.path, np.ones((24, 24), np.uint16))
+    capsys.readouterr()
+    assert main(["masks", "--output", str(clean.output)]) == 0
+    printed = capsys.readouterr().out.splitlines()
+    assert printed.count("3 of 4 images unchanged, counts reused") == 1
+    again, _ = _describe(clean)
+    assert "4 of 4 images unchanged, counts reused." in _described_status(again)

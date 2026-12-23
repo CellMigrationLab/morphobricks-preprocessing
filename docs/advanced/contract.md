@@ -1533,7 +1533,9 @@ size and time kept is found only with `verify_content`, as for images (§9.4). T
 from the same counts, kept or just read, and has the same bytes either way. Records are never a
 result: `mask_relationships.json` alone says that the step finished. They are kept after it, removed
 once a finished step no longer has their image, and may be deleted at any time. The step on
-another masks folder than the recorded one keeps none. The strict binary check above still reads
+another masks folder than the recorded one keeps none. The command line and the notebook's card say
+how many images were not read again ("6 of 8 images unchanged, counts reused";
+`MaskStepResult.reused`). The strict binary check above still reads
 every `binary` mask.
 
 A mask plane of no pixels (a height or width of 0) stops the scan with a `ValueError` naming

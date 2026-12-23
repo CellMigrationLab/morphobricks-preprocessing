@@ -59,7 +59,7 @@ from ..masks.read import memory_beside_plane
 from ..open_checks import Checking
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from ..required_description import description_required_issue, is_published
-from ..validation import ValidationIssue, has_errors, warning
+from ..validation import ValidationIssue, has_errors, plural, warning
 from .description_run import RunDescription, load_description
 from .lock import OutputLockedError, lock_issue, output_lock
 from .mask_records import MaskRecords
@@ -147,6 +147,9 @@ class MaskStepResult:
         The published description the masks were checked against, as read under the lock
         (its mask IDs and representations are what governed the scan, #550); None when no
         mask was read.
+    reused
+        The images unchanged since an earlier step, whose kept counts were used instead of
+        reading their masks again (:mod:`.mask_records`).
     """
 
     report: MaskReport | None
@@ -154,6 +157,15 @@ class MaskStepResult:
     refusal: ValidationIssue | None = None
     issues: tuple[ValidationIssue, ...] = ()
     description: Description | None = None
+    reused: int = 0
+
+    @property
+    def reused_text(self) -> str:
+        """How many images were not read again, in one line; empty when all were read."""
+        if self.report is None or not self.reused:
+            return ""
+        images = plural(self.report.images, "image")
+        return f"{self.reused:,} of {images} unchanged, counts reused"
 
 
 @dataclass(frozen=True)
@@ -410,7 +422,13 @@ def describe_masks(
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
     except NewerRunRefused as exc:  # Spec A14 under the lock: a stale step (ChatGPT ip-B1)
         return MaskStepResult(report=None, path=None, refusal=exc.issue)
-    return MaskStepResult(report, path, issues=(*issues, *large), description=described.description)
+    return MaskStepResult(
+        report,
+        path,
+        issues=(*issues, *large),
+        description=described.description,
+        reused=0 if kept is None else kept.reused,
+    )
 
 
 def _status_bytes(output: Path) -> bytes | None:
