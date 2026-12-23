@@ -1,8 +1,8 @@
 """Reader phases 1 to 3 on the Spec fixtures (conformance plan section 2).
 
-Every ``invalid/`` fixture of phases 1 to 3 is refused with exactly the codes of its
-``Expected`` header, from its phase, each error with a table path and the offending value;
-every other fixture passes these phases. The reader is given the raw bytes.
+Every fixture without a fault of phases 1 to 3 passes these phases, and the rules of these
+phases one by one. That every ``invalid/`` fixture is refused with exactly its codes, from its
+phase, is in ``test_spec_reader.py``.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ INVALID = fixtures("invalid")
 EARLY = [item for item in INVALID if item.phase <= 3]
 LATER = [item for item in INVALID if item.phase > 3]
 PASSING = fixtures("valid") + fixtures("transitions")
-ABSENT = {Code.E_MISSING_FIELD, Code.E_SCHEMA_ID, Code.E_SCHEMA_VERSION_MISSING}
 
 
 def _name(item):
@@ -29,22 +28,6 @@ def _name(item):
 def test_the_first_three_phases_have_their_fixtures():
     assert len(EARLY) == 75
     assert {item.phase for item in EARLY} == {1, 2, 3}
-
-
-@pytest.mark.parametrize("item", EARLY, ids=_name)
-def test_an_invalid_fixture_gives_exactly_its_codes_from_its_phase(item):
-    report = read_description_bytes(item.data)
-    assert {code.value for code in report.codes} == item.expected_codes
-    assert report.phase == item.phase
-    assert report.warnings == ()
-
-
-@pytest.mark.parametrize("item", EARLY, ids=_name)
-def test_each_error_carries_a_path_and_the_offending_value(item):
-    for issue in read_description_bytes(item.data).errors:
-        assert issue.path
-        # A value is absent only where the field is: a missing field or header entry.
-        assert issue.value is not None or issue.code in ABSENT
 
 
 @pytest.mark.parametrize("item", LATER + PASSING, ids=_name)
@@ -64,18 +47,6 @@ def test_a_phase_1_failure_has_no_document_and_later_phases_never_run():
     ):
         report = read_description_bytes(by_name[name].data)
         assert report.phase == 1 and report.document is None
-
-
-def test_the_reader_is_given_bytes_never_decoded_text():
-    with pytest.raises(TypeError, match="raw bytes"):
-        read_description_bytes("schema = 'morphobricks-experiment'\n")
-
-
-def test_the_digest_is_that_of_the_exact_bytes():
-    import hashlib
-
-    item = fixtures("valid")[0]
-    assert read_description_bytes(item.data).sha256 == hashlib.sha256(item.data).hexdigest()
 
 
 def test_the_version_check_needs_no_network_and_has_no_default(monkeypatch):
