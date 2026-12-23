@@ -77,6 +77,7 @@ class RunState:
             return None
         return mask_manifest(masks, self.pre.discovery.root, self.mask_content)
 
+
 class SourcesChangedError(Exception):
     """Raised inside the publication when images or masks changed since the run checked them."""
 

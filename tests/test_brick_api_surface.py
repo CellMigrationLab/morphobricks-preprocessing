@@ -42,8 +42,8 @@ PATH = "str | os.PathLike"
 RUN_INPUTS_METHODS = {
     "open": (
         f"(output_folder: '{PATH}', experiment_root: '{PATH} | None' = None, "
-        f"masks_root: '{PATH} | None' = None, *, verify_content: 'bool | None' = None) "
-        "-> 'RunInputs'"
+        f"masks_root: '{PATH} | None' = None, *, verify_content: 'bool | None' = None, "
+        "progress: 'Checking | None' = None) -> 'RunInputs'"
     ),
     "fovs": "(self) -> 'tuple[Fov, ...]'",
     "pixel_sizes": "(self, fov: 'Fov | str') -> 'dict[str, RecordedSize]'",
@@ -260,7 +260,8 @@ HELPERS = {
     ),
     make_clean_run: (
         f"(folder: '{PATH}', *, axes: 'str' = 'CYX', shape: 'tuple[int, ...]' = (2, 16, 20), "
-        "mask_types: 'tuple[str, ...]' = (), pixel_size: 'float | None' = 0.5, "
+        "mask_types: 'tuple[str, ...] | Mapping[str, str]' = (), "
+        "pixel_size: 'float | None' = 0.5, "
         "design: 'bool' = False, seed: 'int' = 0, "
         "description: 'Description | bytes | str | None' = None) -> 'CleanRun'"
     ),
