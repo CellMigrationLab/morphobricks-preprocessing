@@ -13,6 +13,7 @@ Coding agents start at [`AGENTS.md`](../../AGENTS.md).
 | [Architecture](architecture.md) | How the code is organised today: stages, modules, routes, outputs |
 | [Release checklist](release-checklist.md) | Everything that must pass and be recorded before a tag |
 | [Roadmap](roadmap.md) | Unfinished work, with its dependencies and open decisions |
+| [Stable 2 checklist](stable-2-checklist.md) | What is left before Stable 2 (v0.12.0); the open issues; owner questions |
 
 ## Active designs
 
