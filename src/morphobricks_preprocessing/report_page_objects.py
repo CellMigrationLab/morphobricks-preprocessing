@@ -6,7 +6,8 @@ while the mask step reads the masks). With few of them, an image's middle value 
 Two results, both a count and never a judgement about quality (owner decision D51):
 
 - :func:`objects_card`: the images with fewer than :data:`FEW` whole outlines, for each mask
-  whose middle image has :data:`FEW` or more;
+  whose middle image has :data:`FEW` or more. "Please check" when the run's own values say that
+  many cells may have no outline in some conditions (:mod:`.report_page_outlines`);
 - :func:`objects_lines`: for every declared mask, one line with the number per condition, or why
   its outlines are not counted (a binary mask, labels of a parent, depth slices).
 
@@ -24,8 +25,15 @@ from statistics import median
 
 from .manifest_files import FileEntry
 from .report_kit import esc, table_html
-from .report_page_design import NAMED_AT_MOST, named
+from .report_page_design import MIN_REPRODUCIBLE, NAMED_AT_MOST, named
 from .report_page_model import Action, PageInputs
+from .report_page_outlines import (
+    missing_outlines,
+    missing_steps,
+    missing_table,
+    missing_text,
+    missing_title,
+)
 from .size_checks import role_size
 from .validation import plural
 
@@ -189,14 +197,18 @@ def beside(inputs: PageInputs, counts: Sequence[Counts], path: str, others: Sequ
 
 
 def objects_card(inputs: PageInputs) -> list[Action]:
-    """Return the card naming the images with few whole objects; nothing without one."""
-    found = [c for c in object_counts(inputs)[0] if c.few]
-    if not found:
-        return []
-    return [
-        Action("know", _title(found), _found(inputs, found), _STEPS, _table(inputs, found),
-               ("masks",))
-    ]  # fmt: skip
+    """Return the card on outlines that may be missing and on images with few whole ones."""
+    counted = object_counts(inputs)[0]
+    found = [c for c in counted if c.few]
+    few = (_title(found), _found(inputs, found), _table(inputs, found)) if found else ("", "", "")
+    if missing := missing_outlines(inputs, [c.name for c in counted]):
+        steps = (*missing_steps(missing), *(_STEPS[2:] if found else ()))
+        body = missing_table(missing)
+        if found:
+            body += f"<h3>{esc(few[0])}</h3><p>{esc(few[1])}</p>{few[2]}"
+        title, text = missing_title(missing), missing_text(missing)
+        return [Action("check", title, text, steps, body, ("masks",))]
+    return [Action("know", few[0], few[1], _STEPS, few[2], ("masks",))] if found else []
 
 
 def _where(inputs: PageInputs, found: list[Counts]) -> str:
@@ -252,8 +264,9 @@ _STEPS = (
     "outline?",
     "If cells were missed, correct the segmentation before you count or measure.",
     "If there really are few cells, keep the image: it can be an effect of the condition.",
-    "Summarise each image by one value, then compare biological repeats: cells are "
-    "individuals, and images of one repeat are not replicates.",
+    "You can compare the cells themselves (exploratory). An image with few cells then adds "
+    "little to the result. To say that a difference is reproducible, compare at least "
+    f"{MIN_REPRODUCIBLE} biological repeats.",
 )
 
 
