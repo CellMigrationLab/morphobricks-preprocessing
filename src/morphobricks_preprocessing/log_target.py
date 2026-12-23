@@ -46,6 +46,7 @@ from .mask_representation import REPRESENTATION_FILENAME
 from .mask_scan import MASK_REPORT_FILENAME
 from .ome_zarr_copy import NOTEBOOK_FOLDER_NAME
 from .projection import COPY_FOLDER_PREFIX, METHODS
+from .report_page_kept import KEPT_FILENAME
 from .run.draft_file import UNUSED_PREFIX
 from .run.execution import EXECUTION_FILENAME
 from .run.generation import PUBLISH_FOLDER
@@ -75,6 +76,7 @@ PROTECTED_OUTPUTS = frozenset(
         PUBLISH_FOLDER,
         STAGING_FOLDER,
         RECORDS_FOLDER,
+        KEPT_FILENAME,
         DESCRIPTION_FILENAME,
         DRAFT_FILENAME,
         RECORDS_FILENAME,

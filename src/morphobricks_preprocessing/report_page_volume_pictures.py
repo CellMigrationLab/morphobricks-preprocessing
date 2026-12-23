@@ -287,10 +287,10 @@ def _read_page(page: str | None, sha256: str) -> tuple[list, tuple, dict]:
         for p in data["pictures"]
     ]
     told = (dict(data["left_out"]), dict(data["parts"]), str(data["note"]))
-    return pictures, told, _pngs(page)
+    return pictures, told, page_pngs(page)
 
 
-def _pngs(page: str) -> dict[str, bytes]:
+def page_pngs(page: str) -> dict[str, bytes]:
     """Return every picture inside a page by its SHA-256."""
     found = {}
     for text in re.findall(r'src="data:image/png;base64,([A-Za-z0-9+/=]+)"', page):
@@ -302,5 +302,5 @@ def _pngs(page: str) -> dict[str, bytes]:
     return found
 
 
-__all__ = ["GONE", "LEFT_OUT", "ISLAND", "MASK_CHANGED", "fitted", "kept_pictures", "picture_data",
-           "run_pictures"]  # fmt: skip
+__all__ = ["GONE", "LEFT_OUT", "ISLAND", "MASK_CHANGED", "fitted", "kept_pictures", "page_pngs",
+           "picture_data", "run_pictures"]  # fmt: skip

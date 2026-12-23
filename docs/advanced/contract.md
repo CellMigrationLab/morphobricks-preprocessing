@@ -258,7 +258,7 @@ and as or inside a file or folder the brick writes or keeps in the output folder
 `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`, the description
 `morphobricks.toml`, `morphobricks.draft.json`, `morphobricks.records.jsonl`,
 `morphobricks_entry.json`, the lock, `.morphobricks-conversion.json`, the publication and
-staging folders `.publish` and `.staging` (§9.4), the mask step's records `.mask_scan` (§15.1), the notebook's folder of OME-Zarr copies
+staging folders `.publish` and `.staging` (§9.4), the mask step's records `.mask_scan` (§15.1), what the report page read `.report_reads.json` (§9.5), the notebook's folder of OME-Zarr copies
 `ome_zarr`: the one registry `log_target.PROTECTED_OUTPUTS`, issue #536), or with a name that
 begins `morphobricks.draft.unused-` or `projected_` and a projection method (`projected_max`,
 `projected_mean`, `projected_sum`: `log_target.PROTECTED_PREFIXES`, the unused drafts and the
@@ -1229,7 +1229,13 @@ their messages and *The data*'s table of warnings stay as they are.
 The page compares the pixels inside and outside the outlines of each mask in every channel
 (`mask_follow`; the design's section 7), draws a mask on the channel it follows best, and names the
 images in which a mask follows none although it does in at least half of the others. This is shown
-only: no other output file holds it, and no warning code, exit code or exclusion depends on it. The
+only: no output file but the page is a record of it, and no warning code, exit code or exclusion
+depends on it. The page keeps these numbers, with the captions of its pictures, in the hidden file
+`.report_reads.json` (`report_page_kept`), so that the next page of the folder does not read the
+same images again: it takes them, and the pictures from the page it replaces, only when each image
+and mask is still the recorded one (by fingerprint, and by content with `verify_content`) and the
+package versions are the same. A run writes the file after its commit. It is never a result: the page
+has the same bytes with it or without it, and it may be deleted at any time. The
 page of a run compares up to 24 images, that of the mask step up to 2,000 (an even sample beyond)
 and says how many. The mask step's numbers of objects count an object once per plane of a mask with
 depth slices, then sum (§15): the page, the notebook and the command line say so beside them.
