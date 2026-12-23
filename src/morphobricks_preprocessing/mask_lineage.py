@@ -180,9 +180,34 @@ def read_lineage(folder: Path) -> tuple[LineageLine, ...]:
     path = Path(folder) / LINEAGE_FILENAME
     if not path.is_file():
         return ()
+    text = path.read_text(encoding="utf-8")
+    known, checked = _CHECKED.get(path, ("", ()))
+    if not text.startswith(known):
+        known, checked = "", ()
+    lines = checked + _checked_lines(path, text[len(known) :], len(checked) + 1)
+    if text.endswith("\n"):
+        _CHECKED.clear()  # one folder's lines at most
+        _CHECKED[path] = (text, lines)
+    return tuple(LineageLine(line.text, _own_copy(line.record)) for line in lines)
+
+
+_CHECKED: dict[Path, tuple[str, tuple[LineageLine, ...]]] = {}
+"""The last lineage file read and its lines. A batch adds a line to the file for each image and
+reads it several times: only what follows the same text is parsed (#468). The file itself is read
+every time."""
+
+
+def _own_copy(value: object) -> object:
+    """Return a record's own copy: what a caller changes is not what the next caller reads."""
+    if isinstance(value, dict):
+        return {key: _own_copy(item) for key, item in value.items()}
+    return [_own_copy(item) for item in value] if isinstance(value, list) else value
+
+
+def _checked_lines(path: Path, added: str, first: int) -> tuple[LineageLine, ...]:
+    """Return the lines of ``added``, checked (:func:`read_lineage`); ``first`` is its number."""
     lines = []
-    texts = path.read_text(encoding="utf-8").splitlines(keepends=True)
-    for number, text in enumerate(texts, start=1):
+    for number, text in enumerate(added.splitlines(keepends=True), start=first):
         try:
             record = parse_line(text)
         except DuplicateKeyError as exc:

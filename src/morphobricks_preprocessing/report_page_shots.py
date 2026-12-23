@@ -2,10 +2,11 @@
 
 :func:`plan` is deterministic and pure. The images a card names come first, so that they are the
 last left out: those that stand out most, each beside a typical one of its repeat; those with much
-less tissue than the others, likewise; those a mask does not match. Then, for each shared
-difference between repeats, the same condition in every repeat; one image in each of its channels;
-the masks on the channel each follows (:mod:`.report_page_mask_shots`), or without masks one image
-per condition. :mod:`.report_page_pictures` reads them, in this order, within the page's limits.
+less tissue than the others, likewise; those a mask does not match. Then one picture of the masks
+per condition (:mod:`.report_page_mask_shots`); for each shared difference between repeats, the
+same condition in every repeat; three time points of a few films (:mod:`.report_page_films`); one
+image in each of its channels; more pictures of the masks, or without masks one image per
+condition. :mod:`.report_page_pictures` reads them, in this order, within the page's limits.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from .image_type import RGB
 from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
+from .report_page_films import SIDE, film_key, shown_films
 from .report_page_findings import (
     SharedShift,
     StandOut,
@@ -171,6 +173,17 @@ def channel_shots(inputs: PageInputs, named: set[str]) -> list[Shot]:
     ]
 
 
+def film_shots(inputs: PageInputs) -> list[Shot]:
+    """Return the first, the middle and the last time point of the films the page shows."""
+    entries, found = {e.relative_path: e for e in inputs.manifest.files}, []
+    for index, film in enumerate(shown_films(inputs.manifest.files)):
+        channels = _field_channel(inputs, entries[film.points[0][0]])
+        for place, (path, t) in enumerate(film.points[i] for i in film.shown):
+            key, group = film_key(index, place), f"film-{index}"
+            found.append(Shot(key, path, channels, group, side=SIDE, t=t))
+    return found
+
+
 def plan(inputs: PageInputs) -> list[Shot]:
     """Return every picture the page wants, the most useful first."""
     intensity = inputs.findings.intensity
@@ -188,10 +201,16 @@ def plan(inputs: PageInputs) -> list[Shot]:
         flagged += [shot for _, shot in tissue_shots(inputs, intensity)]
     masks = mask_shots(inputs, named)
     flagged += [m.shot for m in masks if m.why in IN_DOUBT]
-    examples = [m.shot for m in masks if m.why not in IN_DOUBT]
+    first: dict[str, Shot] = {}  # one picture per condition, before what shows a difference
+    for m in masks:
+        if m.why not in IN_DOUBT:
+            first.setdefault(m.condition, m.shot)
+    leading = list(first.values())
+    examples = [m.shot for m in masks if m.why not in IN_DOUBT and m.shot not in leading]
     if not masks:
         examples = [shot for _, shot in field_shots(inputs, named)]
-    return [*flagged, *shifts, *channel_shots(inputs, named), *examples]
+    others = [*shifts, *film_shots(inputs), *channel_shots(inputs, named)]
+    return [*flagged, *leading, *others, *examples]
 
 
 __all__ = [
@@ -199,6 +218,7 @@ __all__ = [
     "SHIFTS",
     "channel_shots",
     "field_shots",
+    "film_shots",
     "pair_shots",
     "plan",
     "shift_shots",

@@ -449,7 +449,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
                 body += _repeat_figure(inputs, figures, figure, (channel, name), (boxes, named))
         rows = [
             (
-                b.condition,
+                inputs.condition(b.condition),
                 inputs.repeat(b.condition, b.biological_repeat),
                 path,
                 f"{median:.6g}",
@@ -491,7 +491,7 @@ def _repeat_figure(
     (figure_id, statistic), (channel, name), (boxes, named) = figure, shown, data
     clusters = [
         Cluster(
-            b.condition,
+            inputs.condition(b.condition),
             inputs.repeat(b.condition, b.biological_repeat),
             tuple(
                 Point(value, figures.name(path), ", ".join(codes), bool(codes))

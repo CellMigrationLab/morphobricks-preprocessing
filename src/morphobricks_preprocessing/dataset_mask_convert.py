@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .dataset_scan import path_list
 from .mask_conversion import MaskConversionResult, images_with_mask
-from .planes import DEFAULT_MEMORY_LIMIT
+from .masks.whole import RAISE
 from .run_inputs import RunInputs
 
 NO_FILES = "mask_files_not_recorded"
@@ -35,6 +35,15 @@ class MasksNotConverted(ValueError):
     def __init__(self, code: str, message: str, action: str) -> None:
         self.code, self.action = code, action
         super().__init__(message)
+
+
+NOTEBOOK_LIMIT = '"Memory limit (GiB)" in step 3'
+"""What the notebook calls the memory limit."""
+
+
+def refusal_naming(text: str, limit: str) -> str:
+    """Return a mask refusal's ``text`` with the limit under the name the user gives it by."""
+    return text.replace(RAISE, f"Raise {limit}")
 
 
 @dataclass(frozen=True)
@@ -82,9 +91,9 @@ def convert_masks(
     before_each
         ``before_each(so_far)`` before each image (the command line prints each line as done).
     memory_limit
-        The most memory, in bytes, read beside a plane of a mask that keeps its depth slices or
-        time points together (:func:`.masks.read.read_mask`); more is refused. None is
-        1 GiB.
+        The most memory, in bytes, the conversion of one image may hold; one that needs more is
+        refused before it is read. None: no mask is refused for its size, except one that keeps
+        more than 1 GiB of depth slices or time points together (:func:`.masks.read.read_mask`).
 
     Raises
     ------
@@ -120,7 +129,7 @@ def convert_masks(
         images=tuple(chosen),
     )
     written: list[MaskConversionResult] = []
-    limit = {"memory_limit": DEFAULT_MEMORY_LIMIT if memory_limit is None else memory_limit}
+    limit = {"memory_limit": memory_limit}
     for image in chosen:
         if before_each is not None:
             before_each(MaskConversion(**base, written=tuple(written)))
@@ -137,4 +146,11 @@ def convert_masks(
     return MaskConversion(**base, written=tuple(written))
 
 
-__all__ = ["NO_FILES", "MaskConversion", "MasksNotConverted", "convert_masks"]
+__all__ = [
+    "NOTEBOOK_LIMIT",
+    "NO_FILES",
+    "MaskConversion",
+    "MasksNotConverted",
+    "convert_masks",
+    "refusal_naming",
+]

@@ -88,13 +88,16 @@ def test_the_card_names_the_images_with_few_whole_objects(inputs):
         "Whole outlines in the middle image: worms: ctrl 9, drug 20. The images in the table have "
         "fewer than 10. With so few, one unusual cell can change an image's value, so that value "
         "is uncertain. These are outlines in the mask files, not cells in the image: the "
-        "segmentation may have missed some. An image without any whole outline has no such value "
-        "at all. All of them are in ctrl."
+        "segmentation may have missed some. worms: 1 of these 2 images has 10 outlines or more, "
+        "but fewer than 10 that the image border does not cut (in the middle image it cuts 10 % of "
+        "them). There the border is the likely cause, not missed cells. An image without any whole "
+        "outline has no such value at all. All of them are in ctrl."
     )
-    assert "are there cells without an outline?" in card.steps[0]  # before anything else
-    assert card.steps[1].startswith("If cells were missed, correct the segmentation")
-    assert "keep the image: it can be an effect of the condition" in card.steps[2]
-    assert card.steps[3] == (
+    assert "larger or stitched images" in card.steps[0]  # where the border is the cause
+    assert "are there cells without an outline?" in card.steps[1]
+    assert card.steps[2].startswith("If cells were missed, correct the segmentation")
+    assert "keep the image: it can be an effect of the condition" in card.steps[3]
+    assert card.steps[4] == (
         "You can compare the cells themselves (exploratory). An image with few cells then adds "
         "little to the result. To say that a difference is reproducible, compare at least 3 "
         "biological repeats."
@@ -288,6 +291,15 @@ def test_the_card_names_the_conditions_when_the_images_are_in_few(inputs, few, c
     page = counted(inputs, {"w": [3 if k in few else 20 for k in range(16)]})
     found = only(placed(page, conditions)).found
     assert found.endswith(said or "the segmentation may have missed some.")
+
+
+def test_the_border_is_the_cause_only_where_enough_outlines_are_cut(inputs):
+    calm = only(counted(inputs, {"w": [20, 20, 3]}))  # none is cut: cells may be missed
+    assert "border is the likely cause" not in calm.found
+    assert calm.steps[0].startswith("Open some of these images")
+    cut = only(counted(inputs, {"w": [*[(20, 20)] * 4, (4, 9), (2, 8), 3]}))
+    assert "w: 2 of these 3 images have 10 outlines or more" in cut.found
+    assert "in the middle image it cuts 50 % of them" in cut.found
 
 
 def test_no_value_is_said_only_for_an_image_without_any_whole_object(inputs):
