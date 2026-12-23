@@ -104,6 +104,21 @@ def record_parts(
         file.close()
 
 
+def checked_content_sha256(path: str | Path) -> str:
+    """Return ``parquet_io.content_sha256`` of a table: every row checked, then its digest (#77).
+
+    Both are done part by part, so the memory does not grow with the number of images. A table
+    that cannot be read so (:class:`PartsUnusable`) is read whole, which says why it is refused.
+    """
+    rows = 1
+    try:
+        for _, records in record_parts(path):
+            rows = max(rows, len(records))
+        return content_sha256_in_parts(path, rows)
+    except PartsUnusable:
+        return parquet_io.content_sha256(path)
+
+
 def content_sha256_in_parts(path: str | Path, rows: int) -> str:
     """Return the content digest of a checked table (ADR 0008 PQ6), reading ``rows`` at a time.
 
@@ -168,6 +183,7 @@ __all__ = [
     "REVIEWED_NORMALIZATION",
     "PartsUnusable",
     "check_reviewed",
+    "checked_content_sha256",
     "content_sha256_in_parts",
     "part_rows",
     "record_parts",
