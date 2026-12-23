@@ -8,7 +8,9 @@ computed nothing. The same values decide which rows are kept (:mod:`.run.reuse`,
 
 Rows of an earlier version are kept when every version since gives the same values
 (:data:`ROW_VALUES_SINCE`, #837; owner, 23 December 2026). ``tests/test_row_values.py`` compares the
-values with a stored reference, and says to raise it when one changes.
+values with a stored reference, and says to raise it when one changes. A run that keeps such rows
+records the oldest version that computed any of them (:func:`older_rows`), so that a correction
+made later still finds them.
 """
 
 from __future__ import annotations
@@ -34,6 +36,9 @@ value (a histogram or an image QC metric) raises the first to the release that m
 v0.11.3 the version recorded with kept rows could be a later one than theirs (#823)."""
 NORMALIZATION_TESTED = "0.12.1"
 """The latest normalization the reference values were compared with: the pinned one."""
+OLDEST_ROWS = "{} (oldest kept rows)"
+"""The name, in the manifest's ``versions``, of the oldest version of a package of
+:data:`ROW_PACKAGES` that computed any row the run kept; only there when it is not the run's."""
 
 
 def _installed(name: str) -> str:
@@ -127,21 +132,43 @@ def _release(version_text: str) -> tuple[int, ...] | None:
     return tuple(map(int, version_text.split("."))) if plain else None
 
 
+def rows_computed_by(recorded: Mapping[str, str]) -> dict[str, str]:
+    """Return the oldest version of each package that computed any row of a recorded run.
+
+    ``recorded`` is as for :func:`other_versions`: the run's own version, unless the run kept
+    rows of an earlier one (:data:`OLDEST_ROWS`).
+    """
+    found = {n: recorded.get(OLDEST_ROWS.format(n), recorded.get(n)) for n in ROW_PACKAGES}
+    return {name: version_text for name, version_text in found.items() if version_text is not None}
+
+
+def older_rows(recorded: Mapping[str, str]) -> dict[str, str]:
+    """Return what a run that keeps rows of the run ``recorded`` adds to its ``versions``.
+
+    ``{OLDEST_ROWS name: version}`` for each package whose oldest version is not the loaded one.
+    It is the oldest one of the earlier run, also when the rows it computed are no longer kept.
+    """
+    oldest = rows_computed_by(recorded)
+    return {OLDEST_ROWS.format(n): v for n, v in oldest.items() if v != _LOADED[n]}
+
+
 def recompute_reason(recorded: Mapping[str, str]) -> str | None:
     """Say why no earlier row is kept because of the versions, or None when rows can be.
 
     ``recorded`` is as for :func:`other_versions`; an earlier version whose rows have the same
-    values (:data:`ROW_VALUES_SINCE`) is no reason.
+    values (:data:`ROW_VALUES_SINCE`) is no reason. Both the run's version and the oldest one that
+    computed any of its rows (:func:`rows_computed_by`) must be such a version.
     """
     if unknown := [name for name, now in row_versions().items() if now == UNKNOWN_VERSION]:
         return (
             f"the version of {' and '.join(unknown)} in use is unknown (it is run without being "
             "installed), so earlier rows are never reused; install it with pip to reuse them"
         )
-    if all(_same_values(n, recorded.get(n, ""), now) for n, now in row_versions().items()):
-        return None
-    differ = ", ".join(other_versions(recorded))
-    return f"the earlier rows were computed by another version: {differ}"
+    for computed in (recorded, rows_computed_by(recorded)):
+        if not all(_same_values(n, computed.get(n, ""), now) for n, now in row_versions().items()):
+            differ = ", ".join(other_versions(computed))
+            return f"the earlier rows were computed by another version: {differ}"
+    return None
 
 
 def _shown(recorded: str) -> str:
