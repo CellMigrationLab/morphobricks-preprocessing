@@ -28,7 +28,7 @@ from .report_page_design import (
     short_comparison,
 )
 from .report_page_model import Action, PageInputs, Shot
-from .report_page_objects import DEPTH, Counts, count_text, object_counts
+from .report_page_objects import Counts, count_text, object_counts, stack_counts
 from .report_page_saturation import saturation_line
 from .report_page_size import size_text
 from .validation import plural
@@ -111,9 +111,9 @@ def _facts(inputs: PageInputs) -> list[str]:
 
 def experiment_card(inputs: PageInputs) -> str:
     """Return the first card of the page."""
-    counts, not_counted = object_counts(inputs)
+    counts, deep = object_counts(inputs)[0], stack_counts(inputs)
     body = "<ul>" + "".join(f"<li>{esc(line)}</li>" for line in _facts(inputs)) + "</ul>"
-    body += _table(inputs, counts)
+    body += _table(inputs, [*counts, *deep])
     if counts:
         body += (
             f'<p class="note">{esc(named([c.name for c in counts]))} per image: the outlines in '
@@ -122,10 +122,11 @@ def experiment_card(inputs: PageInputs) -> str:
         )
     elif inputs.masks.files and inputs.masks.relationships is None:
         body += '<p class="note">Run the mask step to see the number of cells per image.</p>'
-    if deep := [mask for mask, why in not_counted if why == DEPTH]:
+    if deep:
         body += (
-            f'<p class="note">{esc(named(deep))}: no number per image. The masks of a Z-stack are '
-            "counted plane by plane, and one nucleus spans several planes.</p>"
+            f'<p class="note">{esc(named([c.name for c in deep]))} per image: the different labels '
+            "in the whole Z-stack, as the middle image (lowest to highest). This is the number of "
+            "objects only if a label keeps its number from slice to slice.</p>"
         )
     flagged = len(flagged_images(inputs))
     said = [short_comparison(inputs)]
