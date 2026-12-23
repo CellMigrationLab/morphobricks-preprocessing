@@ -42,8 +42,6 @@ class RunOptions:
     """The earlier run the settings were resolved against (``RunMode.recorded_manifest``)."""
     consumer: ConsumerRequest | None = None
     """The consumer pick and bundles (``RunMode.consumer``, Spec ADR 0009); None: no check."""
-    earlier_light: Mapping | None = None
-    """The earlier run's light check (:func:`.light_step.earlier_light`)."""
 
 
 @dataclass(frozen=True)
@@ -65,7 +63,8 @@ class RunState:
     lab_links: LabLinks | None = None
     consumer: ConsumerOutcome = field(default_factory=ConsumerOutcome)
     """The consumer check (:mod:`..consumer_check`): its pin and the record the run publishes."""
-    earlier_light: Mapping | None = None
-    """The earlier run's light check (:func:`.light_step.earlier_light`)."""
+    earlier: Mapping = field(default_factory=dict)
+    """The earlier run's own report (:func:`.reuse.earlier_report`): images taken over keep the
+    values it recorded."""
     checking: Callable[[str, int, int, str], None] | None = None
     """As :attr:`.modes.RunMode.checking`: here told each picture of the report page."""

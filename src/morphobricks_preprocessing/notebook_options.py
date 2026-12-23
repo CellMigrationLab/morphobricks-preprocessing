@@ -166,7 +166,9 @@ _MAX_PLOTTED_GROUPS = 12
 _CHECK_LABELS = {
     "image_intensity_outlier": "Image outlier",
     "repeat_intensity_shift": "Repeats differ",
+    "tissue_mostly_lost": "Tissue mostly lost",
     "saturated_image": "Saturated",
+    "saturated_signal": "Signal saturated",
     "no_intensity_spread": "No spread",
     "channel_without_finite_pixels": "Not checked",
     "image_outlier_not_assessable": "Outlier not assessable",

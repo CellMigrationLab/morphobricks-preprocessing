@@ -453,7 +453,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
                 inputs.repeat(b.condition, b.biological_repeat),
                 path,
                 f"{median:.6g}",
-                f"{high:.6g}",
+                "-" if high is None else f"{high:.6g}",
                 ", ".join(codes),
             )
             for b in boxes

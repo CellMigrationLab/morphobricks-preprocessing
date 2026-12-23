@@ -177,7 +177,7 @@ def test_r1_the_thumbnail_refuses_a_stored_file_of_another_shape(tmp_path):
 def test_m1_the_whole_plane_plan_counts_v2s_fixed_histogram(tmp_path, monkeypatch):
     run = rgb_run(tmp_path, {"a.tif": pink((80, 90))})
     per_pixel = 80 * 90 * B_WHOLE
-    estimate = whole_plane_estimate((80, 90), white=True)
+    estimate = whole_plane_estimate((80, 90), white=1.0)
     assert estimate >= per_pixel + 3 * SUMS * LEVELS * 8  # the joint histogram alone
     no_whole_reads(monkeypatch)
     for budget in (per_pixel, per_pixel + (1 << 20), estimate - 1):  # once accepted by main
@@ -207,7 +207,7 @@ def test_m1_the_whole_plane_plan_counts_v2s_fixed_histogram(tmp_path, monkeypatc
 
 def test_m1_v1_has_no_histogram_so_its_plan_is_per_pixel_only():
     assert whole_plane_estimate((80, 90), white=False) == 80 * 90 * B_WHOLE
-    assert whole_plane_estimate((80, 90), white=True) > 80 * 90 * B_WHOLE + JOINT_BYTES
+    assert whole_plane_estimate((80, 90), white=1.0) > 80 * 90 * B_WHOLE + JOINT_BYTES
 
 
 def test_m1_auto_plans_the_tiled_route_when_only_the_histogram_is_over(tmp_path, monkeypatch):
@@ -237,7 +237,7 @@ def test_m1_the_measured_peak_of_a_small_v2_plane_is_within_its_plan(tmp_path):
 # M2: the tiled plan counts what is live -------------------------------------------------------
 
 
-def _plan(run, geometry, white=True):
+def _plan(run, geometry, white=1.0):
     ready = helper.prepared(run, IMAGE, "HET", "he_tissue_v2" if white else "he_tissue_v1")
     plan, reader = route_module._planned_tiles(run, ready, BIG, geometry)
     return ready, plan, reader
@@ -250,7 +250,7 @@ def test_m2_the_source_passes_stay_within_their_planned_terms(tmp_path):
         gc.collect()
         tracemalloc.start()
         try:
-            he_tissue_tiles.source_passes(run, ready.found, reader, plan, white=True)
+            he_tissue_tiles.source_passes(run, ready.found, reader, plan, rule=ready.record)
             peak = tracemalloc.get_traced_memory()[1]
         finally:
             tracemalloc.stop()

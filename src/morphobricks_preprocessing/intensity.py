@@ -54,17 +54,27 @@ from morphobricks_normalization.summaries import ImageSummary, image_summaries
 
 from .validation import ValidationIssue, plural, warning
 
+SATURATED_SIGNAL, TISSUE_MOSTLY_LOST = "saturated_signal", "tissue_mostly_lost"
+"""The codes of this brick's own checks on the part that holds signal (:mod:`.signal_checks`)."""
 INTENSITY_CODES = (
     IMAGE_INTENSITY_OUTLIER,
     REPEAT_INTENSITY_SHIFT,
+    TISSUE_MOSTLY_LOST,
     SATURATED_IMAGE,
+    SATURATED_SIGNAL,
     NO_INTENSITY_SPREAD,
     CHANNEL_WITHOUT_FINITE_PIXELS,
 )
 # Checks that could not be made (normalization 0.11.0, severity ``info``): notes, not warnings.
 NOTE_CODES = (IMAGE_OUTLIER_NOT_ASSESSABLE, REPEAT_SHIFT_NOT_ASSESSABLE, SATURATION_NOT_ASSESSABLE)
 # Findings about one image, which the plots mark on that image.
-IMAGE_CODES = (IMAGE_INTENSITY_OUTLIER, SATURATED_IMAGE, NO_INTENSITY_SPREAD)
+IMAGE_CODES = (
+    IMAGE_INTENSITY_OUTLIER,
+    TISSUE_MOSTLY_LOST,
+    SATURATED_IMAGE,
+    SATURATED_SIGNAL,
+    NO_INTENSITY_SPREAD,
+)
 
 
 @dataclass(frozen=True)
@@ -85,11 +95,15 @@ class IntensityReport:
         :attr:`warnings`.
     settings
         The limits used.
+    tissue
+        True when the summaries are those of the stained pixels of colour images
+        (:func:`.signal_checks.with_signal`): a median, and no percentile.
     """
 
     summaries: tuple[ImageSummary, ...] = ()
     issues: tuple[Issue, ...] = ()
     settings: IntensityCheckSettings = field(default_factory=IntensityCheckSettings)
+    tissue: bool = False
 
     @property
     def warnings(self) -> tuple[Issue, ...]:
@@ -239,7 +253,8 @@ class RepeatBox:
     paths
         The images with a value in the channel.
     medians, highs
-        Their median and high percentile, in the order of ``paths``.
+        Their median and high percentile, in the order of ``paths`` (no high percentile, None,
+        for the stained pixels of colour images).
     flagged
         For each image, the codes of the warnings about it in the channel.
     shifted
@@ -250,7 +265,7 @@ class RepeatBox:
     biological_repeat: str
     paths: tuple[str, ...]
     medians: tuple[float, ...]
-    highs: tuple[float, ...]
+    highs: tuple[float | None, ...]
     flagged: tuple[tuple[str, ...], ...]
     shifted: bool = False
 
@@ -391,7 +406,9 @@ def cumulative_share(pooled: PooledHistogram) -> np.ndarray:
 CHECK_TITLES = {
     IMAGE_INTENSITY_OUTLIER: "Images far from the others of their biological repeat",
     REPEAT_INTENSITY_SHIFT: "Biological repeats of one condition that differ",
+    TISSUE_MOSTLY_LOST: "Images with much less tissue than the others",
     SATURATED_IMAGE: "Saturated images",
+    SATURATED_SIGNAL: "Images whose signal is saturated",
     NO_INTENSITY_SPREAD: "Images without intensity spread",
     CHANNEL_WITHOUT_FINITE_PIXELS: "Image channels without finite pixels, not checked",
     IMAGE_OUTLIER_NOT_ASSESSABLE: "Images whose outlier check could not be made",

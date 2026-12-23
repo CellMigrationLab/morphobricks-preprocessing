@@ -5,7 +5,9 @@ Moved from ``run.py`` (PP-3).
 
 from __future__ import annotations
 
+import json
 import logging
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
@@ -21,6 +23,7 @@ from morphobricks_normalization.table_format import (
 from ..axes import (
     AxisMapping,
 )
+from ..discovery_report import REPORT_FILENAME, WRITTEN
 from ..histogram_parts import PartsUnusable, record_parts
 from ..histogram_pools import compact
 from ..image_qc_record import IMAGE_QC_FILENAME, same_metrics
@@ -113,6 +116,21 @@ def recorded_generation(output: Path) -> str:
         return file_sha256(path)
     except FileNotFoundError:
         return NO_EARLIER_RUN
+
+
+def earlier_report(output: Path) -> Mapping:
+    """Return the report of the run published in ``output``; empty without one of its own.
+
+    Read before a run writes its provisional report there. A report of another manifest, or of a
+    run that wrote nothing, is not the published run's.
+    """
+    try:
+        data = json.loads((output / REPORT_FILENAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict) or data.get("status") != WRITTEN:
+        return {}
+    return data if data.get("manifest_sha256") == recorded_generation(output) else {}
 
 
 def earlier_run_changed_issue(output: Path) -> ValidationIssue:

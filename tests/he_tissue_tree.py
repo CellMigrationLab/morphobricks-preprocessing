@@ -94,9 +94,10 @@ def disc(shape, centre, radius):
 def synthetic_he():
     """Return the 96 x 96 image of design §7 and its parts (boolean masks before clean-up).
 
-    An eosin-pink field; a hematoxylin disc (nucleus, radius 5); a saturated red disc (red cell,
-    radius 4); a 40 x 40 near-white block (1600 px: background); a 30 x 30 near-white block
-    (900 px: kept, under the 1000 px limit); a 3 x 3 hematoxylin speck (9 px: kept).
+    An eosin-pink field (its green varies by 10 levels, as tissue does: a flat colour is what
+    ``he_tissue_v3`` takes for glass); a hematoxylin disc (nucleus, radius 5); a saturated
+    red disc (red cell, radius 4); a 40 x 40 near-white block (1600 px: background); a 30 x 30
+    near-white block (900 px: kept, under the 1000 px limit); a 3 x 3 speck (9 px: kept).
     """
     shape = (96, 96)
     parts = {
@@ -111,6 +112,7 @@ def synthetic_he():
     parts["small_white"][55:85, 56:86] = True
     rgb = np.empty((*shape, 3), np.uint8)
     rgb[...] = PINK
+    rgb[..., 1] += np.random.default_rng(0).integers(-10, 11, shape).astype(np.int8).view(np.uint8)
     for name, colour in (
         ("nucleus", NUCLEUS),
         ("speck", NUCLEUS),

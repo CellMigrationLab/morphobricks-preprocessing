@@ -183,9 +183,14 @@ image and never stops a run. Preprocessing records histograms; it does not norma
 | `image_intensity_outlier` | An image lies far from the other images of its condition and biological repeat. | Focus, exposure, an empty field or debris. |
 | `repeat_intensity_shift` | The brightest biological repeat of a condition is at least `repeat_fold_limit` times the dimmest. It does not say which of the two is unusual. | Staining, acquisition settings, the day's preparation; whether the same repeat differs in every condition. |
 | `saturated_image` | More pixels than `saturation_limit` are saturated. | Exposure; saturated intensities cannot be recovered. |
+| `saturated_signal` | More than 5 % of the signal, the pixels above the image's own threshold, are saturated. A stain that covers little of the image can lose its brightest part while `saturated_image` stays silent. | Exposure; do not compare intensities in that image. |
+| `tissue_mostly_lost` | A colour image has less than half the tissue of the other images of its repeat. | Tissue torn off, folded or out of the field. |
 | `no_intensity_spread` | An image has no intensity spread in a channel. | A blank or failed channel. |
 | `channel_unlike_others`, `possible_channel_swap`, `ambiguous_channel_swap` | A channel does not look like the same channel elsewhere, or two channels look exchanged. | The channel order of that acquisition and your channel list. |
 | `narrow_histogram_range` | A channel's central range (1st to 99.8th percentile) covers fewer bins than `min_central_bins`; only for histograms that are not exact. | The bit depth, the exposure and the `histogram_range` setting. |
+
+For colour images (H&E), `image_intensity_outlier` and `repeat_intensity_shift` compare the stained
+pixels, not the bare glass. The rules are in [contract §14.2](contract.md#142-the-part-that-holds-the-signal-signal_checks-version-1).
 
 The limits are [settings](settings.md#intensity-quality-checks) and change only which warnings
 are reported:
