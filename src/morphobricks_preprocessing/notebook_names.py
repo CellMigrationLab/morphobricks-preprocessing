@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import html
 from dataclasses import replace
+from functools import partial
 
 import ipywidgets as widgets
 
@@ -168,10 +169,10 @@ class _NameRows:
         self._draft_note = ""
         answers = self.draft_answers
         kind = "conditions" if entry.kind == "conditions" else "repeats"
-        new = _updated(answers, kind, entry.key, display_name=text or None)
-        if new != answers:
+        change = partial(_updated, kind=kind, key=entry.key, display_name=text or None)
+        if change(answers) != answers:
             self._names_refusal = ""
-            self._answer(new, rebuild=False)
+            self._answer_change(change, rebuild=False)
 
     def _update_name_hints(self, kind: str) -> None:
         """Show a small orange hint beside every shown-as name that another one of its kind has."""

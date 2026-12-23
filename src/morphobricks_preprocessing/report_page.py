@@ -25,6 +25,7 @@ from .report_page_front import quality_gap
 from .report_page_illumination import (
     has_light_pictures,
     illumination_overview,
+    light_text,
     without_light_pictures,
 )
 from .report_page_listed import smaller_text
@@ -36,6 +37,8 @@ from .report_page_more import (
     provenance_section,
     qc_section,
 )
+from .report_page_objects import object_counts
+from .report_page_outlines import not_compared
 from .report_page_plots import PAGE_POINTS
 from .report_page_sections import (
     Figures,
@@ -47,7 +50,7 @@ from .report_page_sections import (
 )
 from .report_page_shots import channel_shots, field_shots
 from .report_page_summary import ID as SUMMARY
-from .report_page_summary import channels_overview, experiment_card
+from .report_page_summary import channels_overview, experiment_card, flagged_images
 from .report_page_svg import fold_map, image_map
 from .report_page_volumes import LOOK, stacks_overview, stacks_section, without_statistics
 from .validation import plural
@@ -91,6 +94,9 @@ def _checked_card(inputs: PageInputs, sections: Sequence[Section], linked: bool 
     body = f"<p><strong>Can conditions be compared?</strong> {esc(comparison_text(inputs))}</p>"
     if smaller := smaller_text(inputs.findings.smaller):
         body += f"<p><strong>Small differences between images:</strong> {esc(smaller)}</p>"
+    body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
+    if skipped := not_compared(inputs, [c.name for c in object_counts(inputs)[0]]):
+        body += f"<p><strong>Cells without an outline:</strong> {esc(skipped)}</p>"
     if clear:
         body += f"<h3>Checked, and nothing found</h3>{rows(clear)}"
     if open_:
@@ -129,7 +135,8 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
             "bright repeat shows as a block, a single odd image as one square. Conditions are "
             "not compared with each other." + left_out
         )
-        squares = image_map(inputs, intensity, measured, shifts[0].channel if shifts else None)
+        first = shifts[0].channel if shifts else None
+        squares = image_map(inputs, intensity, measured, first, flagged_images(inputs))
         found.append(("image-map", title, _overview("image-map", title, intro, squares)))
     named = set() if intensity is None else {f.path for f in standing_out(intensity)}
     named |= set(inputs.findings.smaller)
@@ -163,8 +170,8 @@ def _too_large(page: str, limit: int | None = None) -> int:
 def _fewer_pictures(inputs: PageInputs, excess: int) -> PageInputs:
     """Return ``inputs`` without the last pictures planned, at least ``excess`` bytes of them.
 
-    The plan's order is the order of use (:func:`.report_page_shots.plan`), so the images that
-    stand out go first, then the conditions, then the repeats. Pictures that are compared go
+    The plan's order is the order of use (:func:`.report_page_shots.plan`), so the examples go
+    first, then the repeats, and the images a card names last. Pictures that are compared go
     together, and the place of each says why it is empty.
     """
     pictures, freed, group = dict(inputs.pictures), 0, None

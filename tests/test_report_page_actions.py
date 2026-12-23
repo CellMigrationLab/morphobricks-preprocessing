@@ -278,6 +278,23 @@ def test_the_image_map_is_blue_for_dimmer_and_red_for_brighter(inputs):
     assert marks == [("d3", "00"), ("d0", "01"), ("d6", "02")]
 
 
+def test_the_map_frames_the_images_the_table_counts_in_every_channel(inputs):
+    values = {"A": {"day1": [(100, 1000), (100, 1001), (100, 9000)]}}
+    path = "A/day1/02.tif"
+    drawn = svg.image_map(inputs, intensity(values, ("DNA", "RNA")), {}, None, {path})
+    assert "flagged: 1 image, as in the table at the top" in drawn
+    marks = re.findall(r'<rect class="d3 named"[^>]*data-tip="(\d+)\.tif', drawn)
+    assert marks == ["02", "02"]  # once in each channel's map
+
+
+def test_values_of_a_few_grey_levels_have_no_colour_on_the_map(inputs):
+    values = {"A": {"day1": [(1, 1000), (1, 1000), (4, 1000)]}}
+    drawn = svg.image_map(inputs, intensity(values), {"DNA": "median"}, None, {"A/day1/02.tif"})
+    assert not re.findall(r'<rect class="d\d', drawn)
+    assert drawn.count('<rect class="blank') == 3 and '<rect class="blank named"' in drawn
+    assert "No colour for 3 images: under 10 grey levels" in drawn
+
+
 def test_an_infinite_ratio_and_a_value_of_0_are_drawn(inputs):
     values = {"A": {"x": [(100, 1e-200)], "y": [(100, 1e200)]}, "B": {"x": [(0, 0)], "y": [(9, 9)]}}
     drawn = svg.fold_map(inputs, intensity(values))
