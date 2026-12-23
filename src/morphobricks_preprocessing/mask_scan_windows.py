@@ -246,8 +246,8 @@ def _best_bands(
 
     A band shorter than a compressed TIFF mask's strips or tiles decodes each of them again for
     every band that crosses it (#672). One row of them kept per mask is enough to decode each
-    once: that is taken when it leaves at least half the tallest band's rows. The bands never
-    change a result, only how often a piece is decoded.
+    once: that is taken whenever it leaves room for a band, however thin, since decoding costs
+    more than more bands do. The bands never change a result, only how often a piece is decoded.
     """
     rows = _tallest(windows, size, budget, {})
     kept = {}
@@ -256,7 +256,7 @@ def _best_bands(
         if unit and rows < size[0] and rows % unit:
             kept[name] = nbytes
     with_kept = _tallest(windows, size, budget, kept) if kept else 0
-    return (with_kept, kept) if 2 * with_kept >= rows else (rows, {})
+    return (with_kept, kept) if with_kept else (rows, {})
 
 
 def plan_reads(inventory: MaskInventory, root: Path, memory_limit: int) -> dict[str, ImageReads]:

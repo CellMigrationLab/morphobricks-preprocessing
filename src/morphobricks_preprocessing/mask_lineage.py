@@ -188,13 +188,20 @@ def read_lineage(folder: Path) -> tuple[LineageLine, ...]:
     if text.endswith("\n"):
         _CHECKED.clear()  # one folder's lines at most
         _CHECKED[path] = (text, lines)
-    return lines
+    return tuple(LineageLine(line.text, _own_copy(line.record)) for line in lines)
 
 
 _CHECKED: dict[Path, tuple[str, tuple[LineageLine, ...]]] = {}
 """The last lineage file read and its lines. A batch adds a line to the file for each image and
 reads it several times: only what follows the same text is parsed (#468). The file itself is read
 every time."""
+
+
+def _own_copy(value: object) -> object:
+    """Return a record's own copy: what a caller changes is not what the next caller reads."""
+    if isinstance(value, dict):
+        return {key: _own_copy(item) for key, item in value.items()}
+    return [_own_copy(item) for item in value] if isinstance(value, list) else value
 
 
 def _checked_lines(path: Path, added: str, first: int) -> tuple[LineageLine, ...]:

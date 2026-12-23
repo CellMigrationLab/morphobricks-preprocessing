@@ -64,3 +64,16 @@ def test_a_bad_added_line_is_refused_with_its_own_number(folder):
     for _ in range(2):
         with pytest.raises(ValueError, match="line 2 is not a mask lineage record"):
             read_lineage(folder)
+
+
+def test_an_edit_of_a_record_is_not_read_by_the_next_caller(folder, parsed):
+    """The lines are kept between reads, never the records a caller was given."""
+    expected = json.loads((folder / LINEAGE_FILENAME).read_text(encoding="utf-8"))
+    for _ in range(2):  # the caller that had the line parsed, then one given the kept line
+        (line,) = read_lineage(folder)
+        assert line.record == expected and list(line.record) == list(expected)
+        line.record["output"]["path"] = "elsewhere.tif"
+        line.record["output"]["shape"].append(9)
+        line.record["operation"] = "edited"
+    (line,) = read_lineage(folder)
+    assert line.record == expected and len(parsed) == 1
