@@ -4,8 +4,8 @@ The masks folder is the one the experiment's run recorded and the mask types are
 description declares, with the representation you stated there: nothing about a mask is asked or
 guessed. A mask is found where the run of the whole experiment looks for it, in either layout
 (``<type>/<image's folders>/<image name>`` or ``<image's folders>/<image name>_<type>``, contract
-§15). Only the two folders that can hold it are listed, so a large masks folder costs nothing.
-Both files are returned when both layouts have one: the small run then refuses them as the whole
+§15), by the same rule (:class:`.masks.pairing.ImageNames`). Only the folders on the way to it are
+listed, so a large masks folder costs nothing. Both files are returned when both layouts have one: the small run then refuses them as the whole
 run does.
 """
 
@@ -18,33 +18,36 @@ from pathlib import Path, PurePosixPath
 from .dataset_scan import id_list
 from .description import Description
 from .field_files import FieldRefused
-from .image_names import is_tiff_name, position_id
+from .image_names import is_tiff_name
 from .manifest import RunManifest
+from .masks.pairing import ImageNames
 from .run.recorded import recorded_mask_axes
 from .validation import ValidationIssue
 
 
-def _names(folder: Path) -> Iterator[str]:
-    """Return the TIFF files directly in a folder, none when it does not exist yet."""
-    if folder.is_dir():
-        yield from sorted(path.name for path in folder.iterdir() if is_tiff_name(path.name))
+def _files(folder: Path, parts: Iterable[str]) -> Iterator[Path]:
+    """Return the TIFF files directly in a folder below ``folder``, in any case; none without it."""
+    folders = [folder]
+    for part in parts:
+        below = (path for place in folders for path in sorted(place.iterdir()) if path.is_dir())
+        folders = [path for path in below if path.name.casefold() == part.casefold()]
+    for place in folders:
+        yield from (path for path in sorted(place.iterdir()) if is_tiff_name(path.name))
 
 
 def masks_of(folder: Path, image: str, mask_type: str) -> tuple[str, ...]:
     """Return the paths, relative to the masks folder, of an image's masks of one type."""
-    place, stem = PurePosixPath(image).parent, position_id(image).casefold()
-    beside = f"{stem}_{mask_type}".casefold()
-    by_type = [
-        f"{mask_type}/{place / name}"
-        for name in _names(folder / mask_type / place)
-        if position_id(name).casefold() == stem
-    ]
-    by_name = [
-        (place / name).as_posix()
-        for name in _names(folder / place)
-        if position_id(name).casefold() == beside
-    ]
-    return (*by_type, *by_name)
+    if not folder.is_dir():
+        return ()
+    place, names = PurePosixPath(image).parent.parts, ImageNames([image])
+    listed = (*_files(folder, (mask_type, *place)), *_files(folder, place))
+    found = [path.relative_to(folder) for path in listed]
+    asked = mask_type.casefold()
+    return tuple(
+        path.as_posix()
+        for path in found
+        if any(kind.casefold() == asked for _, kind in names.matches(path))
+    )
 
 
 def stated_mask_axes(recorded: RunManifest, types: Iterable[str]) -> Mapping[str, str] | None:

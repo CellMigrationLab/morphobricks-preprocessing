@@ -1,9 +1,9 @@
 """A run holds each plane's histogram as its occupied bins (#77).
 
 What these tests hold: a compact histogram gives every value of the histogram it was made from,
-bit for bit, and keeps none of the arrays it makes; a run and an unchanged rerun publish the
-same bytes as with whole histograms; and an earlier table that cannot be read in parts is
-still reused.
+bit for bit, and keeps none of the arrays it makes; a run, a resumed run and an unchanged rerun
+publish the same bytes as with whole histograms; and an earlier table that cannot be read in
+parts is still reused.
 """
 
 from __future__ import annotations
@@ -19,7 +19,8 @@ from described_tree import run_described
 from morphobricks_preprocessing import prefill_mapping
 from morphobricks_preprocessing.histogram_parts import PartsUnusable
 from morphobricks_preprocessing.histogram_pools import compact
-from morphobricks_preprocessing.run import reuse, rows
+from morphobricks_preprocessing.run import resume, reuse, rows, staging
+from morphobricks_preprocessing.run.modes import RunMode
 from run_files import outputs
 from tiff_tree import write_data
 from worker_bytes import fixed_clock, fresh_run
@@ -108,6 +109,45 @@ def test_a_run_and_a_rerun_publish_the_same_bytes_as_with_whole_histograms(
     _, whole = fresh_run(experiment, out, 1, CYX, keep=())
     assert first["plane_histograms.parquet"] and first == whole
     assert again == _rerun(experiment, out)
+
+
+def _resumed(experiment, output, monkeypatch):
+    """Stop a run at its sixth image, then resume it; return the bytes of its published files."""
+    read, calls = resume._read_file, []
+
+    def stopping(*args, **kwargs):
+        calls.append(args[1])
+        if len(calls) == 6:
+            raise KeyboardInterrupt
+        return read(*args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(resume, "_read_file", stopping)
+        with pytest.raises(KeyboardInterrupt):
+            fresh_run(experiment, output, 1, CYX, keep=())
+    result = run_described(experiment, CYX, output_folder=output, mode=RunMode(workers=1))
+    assert result.written and len(result.resumed) == 5 and len(result.read) == 3
+    return outputs(output)
+
+
+def test_a_resumed_run_holds_occupied_bins_and_publishes_the_same_bytes(
+    tmp_path, experiment, monkeypatch
+):
+    """The staged rows were held whole, so a resumed run needed as much memory as before #846."""
+    out, held, load = tmp_path / "out", [], resume.load_staged
+
+    def loading(*args, **kwargs):
+        found = load(*args, **kwargs)
+        held.extend(found[0].values())
+        return found
+
+    monkeypatch.setattr(resume, "load_staged", loading)
+    first = _resumed(experiment, out, monkeypatch)
+    histograms = [h for file in held for row in file.records for h in row.histograms]
+    assert len(histograms) == 5 * 3
+    assert all("occupied" in vars(h) and "counts" not in vars(h) for h in histograms)
+    monkeypatch.setattr(staging, "compact_row", lambda row: row)
+    assert first["plane_histograms.parquet"] and _resumed(experiment, out, monkeypatch) == first
 
 
 def test_a_table_that_cannot_be_read_in_parts_is_still_reused(tmp_path, experiment, monkeypatch):

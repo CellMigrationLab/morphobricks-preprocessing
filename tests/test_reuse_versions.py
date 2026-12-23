@@ -192,7 +192,7 @@ def test_the_plan_and_the_command_say_it_before_the_run(earlier, capsys):
     said = plan_preprocessing(experiment, out).reread
     assert said.startswith("Every image will be read again: the earlier rows were computed by")
     assert f"{ROW_PACKAGES[0]} 0.0.1 (now " in said and "minutes per 1,000 images" in said
-    assert "Runs after this one read only new or changed images." in said
+    assert "read only new or changed images, except kept Z-stacks, which every run reads." in said
     assert main(["run", str(experiment), "--output", str(out), "--mode", "full"]) == 0
     assert "Every image will be read again" not in capsys.readouterr().out  # full: as asked
     recorded_by(out, ROW_PACKAGES[0], "0.0.1")

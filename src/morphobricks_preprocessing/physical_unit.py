@@ -84,10 +84,12 @@ def layout_of(
 
     The channel count is the length of the confirmed ``C`` role when ``roles`` are given, else
     what the header names (the ``C`` axis, or the samples of an RGB image); None when the header
-    leaves an axis open and no roles say which dimension is the channel. ``rgb`` reads the image
-    as RGB whatever its header's colour interpretation: its effective type after a valid RGB
-    header override (:func:`.rgb_override.effectively_rgb`), so that images differing only in
-    colour interpretation are homogeneous (experiment-v1 4.4b). ``axes`` are the confirmed roles
+    leaves an axis with several planes open and names no ``C``, and no roles say which dimension
+    is the channel.
+    ``rgb`` reads the image as RGB whatever its header's colour interpretation: its effective
+    type after a valid RGB header override (:func:`.rgb_override.effectively_rgb`), so that
+    images differing only in colour interpretation are homogeneous (experiment-v1 4.4b).
+    ``axes`` are the confirmed roles
     (else the header's axes) without Z and T: neither its size nor its presence makes a unit's
     images differ (Spec ADR 0010 VC11).
     """
@@ -96,11 +98,18 @@ def layout_of(
         count: int | None = header_channel_count(meta)
     elif roles is not None:
         count = dict(zip(roles, meta.shape, strict=True)).get("C", 1)
-    elif OPEN_AXIS in named_axes(meta):
+    elif _may_hold_channels(meta):
         count = None
     else:
         count = header_channel_count(meta)
     return Layout(count, tuple(meta.raw_channel_names), meta.rgb_samples or rgb, axes)
+
+
+def _may_hold_channels(meta: TiffMetadata) -> bool:
+    """Return True when an axis the header does not name may be the channels: none is named C."""
+    named = named_axes(meta)
+    several = (size > 1 for name, size in zip(named, meta.shape, strict=True) if name == OPEN_AXIS)
+    return "C" not in named and any(several)
 
 
 def override_fits(declared: Unit, layout: Layout, meta: TiffMetadata) -> bool:

@@ -83,6 +83,32 @@ def test_the_masks_are_those_the_whole_run_reads(tmp_path, layout):
         assert np.array_equal(_objects(field.output_folder, name), _objects(out, name))
 
 
+def test_the_images_folders_are_found_in_another_case_as_the_whole_run_does(tmp_path):
+    root, out, masks = _masked(tmp_path)
+    _image(root / NEW, 99)
+    new = "Cells/TREATED/Repeat_1/IMAGE_03.TIF"
+    if (masks / "cells").is_dir():
+        pytest.skip("this file system ignores case")
+    _mask(masks / new, 3)
+    field = _register(out, tmp_path / "field", masks=["Cells"])
+    assert json.loads(field.record.read_text("utf-8"))["masks"]["Cells"]["path"] == new
+    _whole(root, out)
+    whole = mp.read_manifest(out / mp.MANIFEST_FILENAME).masks["files"]
+    assert new in {entry["path"] for entry in whole}
+
+
+def test_a_type_folder_in_another_case_is_refused_as_the_whole_run_does(tmp_path):
+    root, out, masks = _masked(tmp_path)
+    _image(root / NEW, 99)
+    if (masks / "cells").is_dir():
+        pytest.skip("this file system ignores case")
+    _mask(masks / "cells" / NEW, 3)
+    refused = _refused(out, tmp_path / "field", masks=["Cells"])
+    assert refused.code == "field_not_accepted" and not (tmp_path / "field").exists()
+    assert "cells" in " ".join(issue.message for issue in refused.issues if issue.is_error)
+    assert not mp.preprocess_dataset(mp.plan_preprocessing(root, out)).written
+
+
 def test_the_image_waits_for_every_mask_asked_for(tmp_path):
     root, out, masks = _masked(tmp_path)
     _image(root / NEW, 99)

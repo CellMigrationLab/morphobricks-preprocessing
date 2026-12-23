@@ -50,6 +50,7 @@ from .mask_representation import (
 from .mask_rules import MASK_CONTRADICTS_REPRESENTATION as BINARY_CONTRADICTION
 from .mask_scan import MASK_REPORT_FILENAME, MaskReport
 from .report_page_groups import pooled_groups, repeat_groups
+from .report_page_listed import listed_findings
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -66,6 +67,7 @@ from .report_page_model import (
 from .run.generation import published_path
 from .run_inputs import mask_unchanged
 from .run_inputs_error import RunInputsError
+from .signal_checks import FIELD, with_signal
 from .validation import ValidationIssue
 from .versions import other_versions
 
@@ -119,7 +121,7 @@ def page_inputs(
         manifest_sha256=sha256,
         description=description,
         run_report=run_report,
-        findings=findings,
+        findings=listed_findings(findings),
         qc_rows=tuple(sorted(qc, key=QcRow.order)),
         masks=masks,
         written_by="the run",
@@ -389,7 +391,7 @@ def _page_from(
     manifest = inputs.manifest
     qc = _qc_rows(output, manifest, rows.identities)
     report, note = _run_report(output, sha256)
-    findings = _findings(manifest, rows)
+    findings = _findings(manifest, rows, report)
     refusals, relationships = masks
     mask_states = mask_page(
         manifest,
@@ -407,7 +409,7 @@ def _page_from(
         description=description,
         run_report=report,
         run_report_note=note,
-        findings=findings,
+        findings=listed_findings(findings),
         qc_rows=qc,
         masks=mask_states,
         written_by="the mask step",
@@ -490,13 +492,14 @@ def _unavailable(manifest: object) -> Findings | None:
     return None
 
 
-def _findings(manifest: object, rows: _Rows) -> Findings:
+def _findings(manifest: object, rows: _Rows, report: Mapping | None) -> Findings:
     """Return the findings recomputed with the recorded settings, under the recorded versions."""
     unavailable = _unavailable(manifest)
     if unavailable is not None:
         return unavailable
     intensity = rows.intensity(manifest.intensity_checks)
     identity = check_channel_identity(intensity.summaries, manifest.channel_identity)
+    intensity = with_signal(intensity, (report or {}).get(FIELD))
     return Findings(RECOMPUTED, intensity, identity, defaulted=manifest.intensity_defaulted)
 
 

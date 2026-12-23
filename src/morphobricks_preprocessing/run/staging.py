@@ -42,6 +42,7 @@ from ..image_qc import QC_VERSION
 from ..image_qc_table import QcRow, read_image_qc, write_image_qc
 from ..manifest import NarrowRange, file_sha256
 from ..versions import row_versions
+from .reuse import compact_row
 
 logger = logging.getLogger(__name__)
 
@@ -230,7 +231,7 @@ def _read_staged(path: Path) -> StagedFile:
     rows = path.with_suffix(ROWS_SUFFIX)
     if path.stem != _stem(relative) or file_sha256(rows) != data["rows_sha256"]:
         raise ValueError("its rows file is not the one it names")
-    records = tuple(read_plane_histograms(rows))
+    records = tuple(map(compact_row, read_plane_histograms(rows)))  # held until publication (#77)
     if not records or any(r.source_relative_path != relative for r in records):
         raise ValueError("its rows are not the file's")
     qc_rows = path.with_suffix(QC_SUFFIX)

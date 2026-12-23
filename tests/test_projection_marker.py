@@ -111,3 +111,17 @@ def test_a_marked_projection_is_still_marked(tmp_path):
 
     copies = projected_tree(tmp_path)
     assert set(marked_images(copies, NAMES)) == set(NAMES)
+
+
+@pytest.mark.parametrize("size", range(9))
+def test_a_tiff_of_a_few_bytes_is_not_marked_and_the_run_refuses_it(tmp_path, size):
+    """A file cut within its first header (3 to 7 bytes) stopped the plan with ``struct.error``."""
+    from morphobricks_preprocessing.projection_marker import is_projected_copy
+
+    path = tmp_path / "experiment" / "ctrl" / "r1" / "a.tif"
+    path.parent.mkdir(parents=True)
+    tifffile.imwrite(path, np.zeros((4, 4), np.uint8))
+    path.write_bytes(path.read_bytes()[:size])
+    assert is_projected_copy(path) is False
+    pre = preflight(tmp_path / "experiment", tmp_path / "out")
+    assert "unreadable_tiff" in {issue.code for issue in pre.issues}

@@ -39,7 +39,7 @@ from .description_service import (
     review_candidate,
 )
 from .draft import DraftError
-from .draft_answers import RepeatAnswer, apply_answers, missing_confirmations
+from .draft_answers import RepeatAnswer, apply_answers, missing_confirmations, type_words
 from .draft_format import DraftFileError
 from .fingerprint import changed_since_check
 from .mask_answers import masks_unanswered
@@ -213,7 +213,10 @@ class _CheckSaveScreen(_ReplicateBoxes):
         self._check = None
         if not todo[0] and not todo[1]:
             self._check = self._candidate_check(answers)
-        self.todo.value = todo_html(*todo)
+        layout = answers.channel_layout
+        fresh = layout is not None and answers.base_sha256 == "absent"
+        list_type = type_words(layout.image_type) if fresh else ""
+        self.todo.value = todo_html(*todo, new_list_type=list_type)
         self.checks.value = checks_html(self._check) or self._blocked(state)
         rows = self.channel_grid.by_repeat.listed()  # a repeat folder's row left units unfilled
         ready = (

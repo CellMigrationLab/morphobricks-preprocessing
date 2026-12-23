@@ -213,8 +213,7 @@ def check_mask_step(
     except MaskChangedError as exc:  # changed since its header was read, or while read
         return MaskValidation(step, issues=(*step.issues, exc.issue), failure=CHANGED)
     except MaskStepMemoryRefused as exc:  # not within the memory limit (roadmap B5)
-        action = "Allow more memory, or save the masks as tiled TIFF or OME-Zarr."
-        refused = error(exc.code, str(exc), (), action)
+        refused = error(exc.code, str(exc), (), exc.action)
         issues = (*step.issues, refused)
         return MaskValidation(step, issues=issues, failure=UNUSABLE, detail=str(exc))
     except ValueError as exc:  # masks whose pixels cannot be used (planes, labels)

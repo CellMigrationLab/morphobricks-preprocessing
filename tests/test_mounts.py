@@ -13,6 +13,7 @@ name otherwise; the others replace the mount table, so they always run.
 import os
 import shutil
 import subprocess
+import types
 from pathlib import Path
 
 import numpy as np
@@ -87,6 +88,34 @@ def test_a_mounted_folder_in_the_experiment_is_entered_with_a_warning_naming_it(
     assert "Entered:" in issue.message
     assert "Nothing to do if the mount stays connected" in issue.action
     assert "drug/rep2/b.tif" in found.images
+
+
+@pytest.mark.parametrize("what", ["file", "folder"])
+def test_a_link_to_another_file_system_is_reported_as_a_link_only(tree, monkeypatch, what):
+    """It was named twice: as a link, and as a mount point, which it is not."""
+    root, outside = tree
+    link, target = (
+        (root / "drug/rep1/far.tif", outside / "far.tif")
+        if what == "file"
+        else (root / "drug/rep2", outside)
+    )
+    try:
+        link.symlink_to(target, target_is_directory=what == "folder")
+    except (OSError, NotImplementedError):
+        pytest.skip("symbolic links cannot be made here")
+    real_stat = os.stat
+
+    def stat(path, *args, **kwargs):
+        found = real_stat(path, *args, **kwargs)
+        if not str(os.path.realpath(path)).startswith(str(outside)):
+            return found
+        fields = {k: getattr(found, k) for k in dir(found) if k.startswith("st_")}
+        return types.SimpleNamespace(**{**fields, "st_dev": found.st_dev + 1})
+
+    monkeypatch.setattr(os, "stat", stat)
+    found = discover_experiment(root)
+    assert _warnings(found.issues) == ["link_outside_folder"]
+    assert len(_issue(found.issues, "link_outside_folder").paths) == 1
 
 
 def test_the_experiment_folder_itself_may_be_a_mount_point(tree, mounted):

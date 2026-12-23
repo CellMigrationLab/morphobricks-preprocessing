@@ -231,3 +231,9 @@ def _rgb_problem(count: int | None, dtypes: set) -> str | None:
             f"{'channel' if count == 1 else 'channels'} of type {names}."
         )
     return None
+
+
+def type_words(kind: str | None) -> str:
+    """Return an answered image type in words; an unknown one as written, never an error."""
+    known = {"channels": "separate channels", "rgb": "colour (RGB)", None: "not answered"}
+    return known.get(kind, str(kind))

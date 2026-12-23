@@ -37,6 +37,8 @@ from pathlib import Path
 
 from .axes import AxisMapping, prefill_experiment_mapping
 from .axis_review import review_axes
+from .channel_order import CHANNEL_ORDER_DIFFERS as CHANNEL_ORDER_DIFFERS
+from .channel_order import agreement, header_order_issues
 from .consumer_describe import describe_gate, gated, rechecked
 from .consumer_request import BundledManifests, ConsumerRequest, request_from
 from .dataset_axes import AxisAnswer, axes_for_run
@@ -151,7 +153,10 @@ class DatasetDescription:
     mode ``suggested_axes`` are the roles the headers suggest when ``axes`` were not given
     (a suggestion: give them back as ``axes`` only once you confirmed them). ``has_z_stacks``:
     fast mode published images that ``check`` and ``run`` need the user's Z choice for;
-    ``suggested_axes`` are then given too, or None with the reason in ``warnings``.
+    ``suggested_axes`` are then given too, or None with the reason in ``warnings``, which also
+    say when the headers name the listed channels in another order. ``agreement``: what the
+    headers say about the channel list, in one sentence. ``unchanged``: the statements are those
+    of the description already published, so nothing was written.
     """
 
     scan: DatasetScan
@@ -169,6 +174,8 @@ class DatasetDescription:
     refusal: str | None = None
     publication: Publication | None = None
     has_z_stacks: bool = False
+    agreement: str = ""
+    unchanged: bool = False
 
     @property
     def ready(self) -> bool:
@@ -289,6 +296,8 @@ def describe_fast(
     (Spec ADR 0009, O7), with the roles the headers name; a refused check publishes nothing.
     ``missing_as_singleton``: the user's answer that an image lacking some of the axes has one
     plane along them, judged by the roles the headers suggest, as ``check`` does.
+    For a scan with a published description (give ``draft``, the draft of a new one) nothing is
+    ever written: ``unchanged`` says whether the statements are the published ones.
     """
     if not isinstance(consumer, ConsumerRequest):
         consumer = request_from(consumer, consumer_manifests, no_consumer=no_consumer)
@@ -329,7 +338,8 @@ def describe_fast(
         return replace(base, answers=answers, issues=tuple(refused))
     gate = (consumer, statements.image_type)
     made = _checked_fast(replace(base, answers=answers), draft, inspected.files, publish, gate)
-    return _with_z_question(made, inspected) if made.published else made
+    done = made.published or made.unchanged
+    return _with_z_question(made, inspected) if done else made
 
 
 def _with_z_question(made: DatasetDescription, inspected: MetadataReport) -> DatasetDescription:
@@ -341,8 +351,20 @@ def _with_z_question(made: DatasetDescription, inspected: MetadataReport) -> Dat
         review = review_axes(inspected, axes, missing_as_singleton=True)
         asked = any(issue.code == Z_STACK_CODE for issue in review.issues)
     clash = tuple(i for i in inspected.issues if i.code == ARRANGED_DIFFERENTLY)
-    asked_of = replace(made, has_z_stacks=True, suggested_axes=axes, warnings=clash)
+    asked_of = replace(
+        made, has_z_stacks=True, suggested_axes=axes, warnings=(*made.warnings, *clash)
+    )
     return asked_of if asked else made
+
+
+def _same_statements(candidate: Description, published: Description) -> bool:
+    """Return True when the published description is the candidate, its masks left aside.
+
+    Masks are declared after the publication and are no statement of the fast mode.
+    """
+    ids = {kind: used for kind, used in published.used_ids.items() if kind != "masks"}
+    mine = {kind: used for kind, used in candidate.used_ids.items() if kind != "masks"}
+    return replace(candidate, used_ids=mine) == replace(published, masks={}, used_ids=ids)
 
 
 def _checked_fast(
@@ -357,6 +379,7 @@ def _checked_fast(
         candidate = description_from_draft(draft, base.answers)
     except DraftError as exc:
         return replace(base, refusal=str(exc))
+    headers_of = (candidate, base.scan.discovery, headers, set(base.scan.excluded))
     report = check_physical(candidate, base.scan.discovery, headers, excluded=base.scan.excluded)
     found = replace(
         base,
@@ -364,11 +387,17 @@ def _checked_fast(
         issues=tuple(physical_issues(report.issues)),
         unchecked=tuple(report.unchecked),
         override_fits=any(issue.override_fits for issue in report.issues),
+        warnings=tuple(header_order_issues(*headers_of)),
+        agreement=agreement(*headers_of),
     )
     gate = describe_gate(
         consumer[0], base.scan, axes=None, image_type=consumer[1], issues=found.issues
     )
     found = gated(found, gate)
+    if base.scan.published is not None:  # described before: the same again, or a change
+        if not found.ready or not _same_statements(candidate, base.scan.published.description):
+            return found
+        return replace(found, unchanged=True, run_axes=axes_for_run(headers))
     if not publish or not found.ready:
         return found
     if (refused := rechecked(found, gate)) is not None:  # just before publication

@@ -31,6 +31,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from .cli_next_steps import NO_AXES, SINGLE_PLANES, SPLIT
 from .cli_run import mapping_option, parse_size, print_progress
 from .conversion import ConversionResult, convert_experiment
 from .conversion_record import RECORD_FILENAME
@@ -284,18 +285,38 @@ class _NextOptions:
         return "".join(words) + (" --missing-as-singleton" if self.missing_as_singleton else "")
 
 
-def _next_commands(dest: Path, output: Path, axes: str, after: _NextOptions) -> list[str]:
-    """Return the describe, check and run lines for the copies in ``dest`` (paths quoted)."""
-    folder, out, keep = quote_word(str(dest)), quote_word(str(output)), after.arguments()
-    exclude = "".join(f" --exclude {quote_word(path)}" for path in after.exclude)
-    return [
-        f"  morphobricks-preprocessing describe {folder} --output {out}{exclude}",
+def _next_commands(result: ConversionResult, output: Path, after: _NextOptions) -> list[str]:
+    """Return the describe, check and run lines for the copies (paths quoted), or why none.
+
+    The roles and ``--missing-as-singleton`` are what the run takes for the copies as they are
+    (:attr:`.conversion.ConversionResult.run_axes`), so each command works as it is printed. For
+    Z-stacks ``describe`` prints the commands, with the choice only the user can make.
+    """
+    dest, answer = result.destination, result.run_axes
+    if result.suggested_axes is None:
+        return [NO_AXES, format_issues(() if answer is None else answer.refused), SPLIT]
+    missing = after.missing_as_singleton or answer.single_planes
+    keep = _NextOptions(after.exclude, missing).arguments()
+    folder, out = quote_word(str(dest)), quote_word(str(output))
+    lines = [
+        *([SINGLE_PLANES] if answer.single_planes and not after.missing_as_singleton else []),
+        f"  morphobricks-preprocessing describe {folder} --output {out}{keep}",
         "Publish the description with describe --publish and your confirmed channel and "
         "design options (or in the notebook). Once it is published, run:",
-        f"  morphobricks-preprocessing check {folder} --output {out}{keep}",
-        f"  morphobricks-preprocessing run {folder} --output {out}{axes}{keep}",
-        *by_hand_lines(str(dest), str(output), *after.exclude),
     ]
+    if result.has_z_stacks:
+        lines[-1] = (
+            "Publish the description with describe --publish and your confirmed channel and design "
+            "options (or in the notebook). The copies are Z-stacks: describe then prints the next "
+            "commands, to keep the 3-D stacks or to make 2-D copies."
+        )
+    else:
+        axes = axes_option(result.suggested_axes)
+        lines += [
+            f"  morphobricks-preprocessing check {folder} --output {out}{keep}",
+            f"  morphobricks-preprocessing run {folder} --output {out} {axes}{keep}",
+        ]
+    return [*lines, *by_hand_lines(str(dest), str(output), *after.exclude)]
 
 
 def conversion_text(
@@ -348,10 +369,7 @@ def conversion_text(
         f"{where}. If it already holds a published description that matches these copies, "
         "keep using it and skip describe. Otherwise describe the copied experiment first:",
     ]
-    axes = f" {axes_option(result.suggested_axes or 'ROLES')}"
-    lines += _next_commands(dest, output, axes, after)
-    if not result.suggested_axes:
-        lines.append("Replace ROLES with the roles of the copies' stored dimensions.")
+    lines += _next_commands(result, output, after)
     return "\n".join(lines)
 
 
@@ -385,7 +403,6 @@ def projection_text(
     dest, projection = result.destination, result.projection
     bounds = projection.z_range
     slices = "all slices" if bounds is None else f"slices {bounds[0]}:{bounds[1]}"
-    axes = f" {axes_option(result.suggested_axes or 'ROLES')}"
     return "\n".join(
         [
             f"Projected copies in {dest}:",
@@ -402,6 +419,6 @@ def projection_text(
             f"running preprocessing, with a new output folder ({output}). Review the channel "
             "names, experimental design and pixel sizes. Masks are not projected: make 2-D "
             "masks for the projected images.",
-            *_next_commands(dest, output, axes, after),
+            *_next_commands(result, output, after),
         ]
     )

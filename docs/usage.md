@@ -256,6 +256,14 @@ See [Outputs and quality control](advanced/outputs-and-quality-control.md) to un
 
 If your analysis requires masks, complete the [mask registration and validation workflow](advanced/masks.md).
 
+On the command line, declare each mask type after `describe --publish` and before `run`: `run --masks` refuses a mask type that the description does not declare. Then check the masks:
+
+```bash
+morphobricks-preprocessing declare-masks --output my_experiment_MorphoBricks_Preprocessing --masks my_masks --type Cells=instances
+morphobricks-preprocessing run my_experiment --masks my_masks
+morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessing
+```
+
 If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 
 To review all of this at once, open `report.html` from the output folder in a web browser:

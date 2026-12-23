@@ -213,6 +213,8 @@ def test_workflow_d_tissue_masks_registered_and_validated(tmp_path, monkeypatch)
 
 def test_the_command_line_prints_each_tissue_mask_as_it_is_written(tmp_path, monkeypatch, capsys):
     pytest.importorskip("skimage")
+    from morphobricks_preprocessing import he_tissue_route
+
     monkeypatch.setattr(IDENTITY_PATCH, lambda: identities())
     root, out = he_experiment(tmp_path / "he"), tmp_path / "he_out"
     statements = fast(channels=("R", "G", "B"), image_type="rgb")
@@ -221,13 +223,13 @@ def test_the_command_line_prints_each_tissue_mask_as_it_is_written(tmp_path, mon
     assert mp.read_manifest(out / mp.MANIFEST_FILENAME).image_type == "rgb"  # the declared one
     capsys.readouterr()
     seen = []
-    original = mp.RunInputs.he_tissue_mask
+    original = he_tissue_route.write_tissue_mask
 
-    def watched(self, image, **kwargs):
+    def watched(*args):
         seen.append(capsys.readouterr().out)  # what was printed before this image is read
-        return original(self, image, **kwargs)
+        return original(*args)
 
-    monkeypatch.setattr(mp.RunInputs, "he_tissue_mask", watched)
+    monkeypatch.setattr(he_tissue_route, "write_tissue_mask", watched)
     images = ["core_a/a.tif", "core_b/a.tif"]
     argv = ["tissue-mask", "--output", str(out), "--to", "HETissue", "--rule", "he_tissue_v2"]
     assert main([*argv, *(f"--image={i}" for i in images)]) == 0

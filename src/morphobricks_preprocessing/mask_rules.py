@@ -222,16 +222,22 @@ def stale_check_message(mask_id: str, scope: str) -> str:
     )
 
 
+UNCHECKED_FIX = (
+    "If the masks folder was moved without the experiment, first run preprocessing again with "
+    "--masks naming the new folder. Then, or if nothing was moved, run the masks step on this "
+    "output folder"
+)
+"""What to do for ``A_MASK_UNCHECKED``, in the order that works; the user guide says the same."""
+
+
 def unchecked_message(mask_id: str, scope: str) -> str:
     """Return the ``A_MASK_UNCHECKED`` message of a mask the mask step has not checked.
 
-    ``scope`` says which files, as for :func:`stale_check_message`. The message names both
-    fixes: the masks step, and, when the masks folder was moved without the experiment, a new
-    preprocessing run with ``--masks`` naming the new folder before the masks step (#813).
+    ``scope`` says which files, as for :func:`stale_check_message`. The message ends
+    with :data:`UNCHECKED_FIX`: after a move of the masks folder, a new preprocessing run comes
+    first, because the masks step alone then finds no masks (#813).
     """
     return (
         f"The mask {mask_id!r} is not yet checked against its declared representation {scope}. "
-        "Run the masks step on this output folder first. If the masks folder was moved without "
-        "the experiment, run preprocessing again with --masks naming the new folder, then the "
-        "masks step (A_MASK_UNCHECKED)."
+        f"{UNCHECKED_FIX} (A_MASK_UNCHECKED)."
     )

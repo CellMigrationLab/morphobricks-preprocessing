@@ -21,6 +21,8 @@ FOLDERS = {  # images (axes, shape), the mask of the first one, options, accepte
     "stacks": (["ZYX", "ZYX"], None, [KEEP], True),
     "stack and plane, no choice": (["ZYX", "YX"], None, [KEEP], False),
     "stack and plane": (["ZYX", "YX"], None, [KEEP, SINGLE], True),
+    "channels, arranged differently": (["TCYX", "CTYX"], None, [], False),
+    "channels, one arrangement": (["TCYX", "TCYX"], None, [], True),
     "mask of a plane": (["YX"], ("YX", ()), [], True),
     "stack mask of a plane": (["YX"], ("ZYX", (5,)), [], False),
     "mask of a stack": (["ZYX"], ("ZYX", (5,)), [KEEP], True),
@@ -32,7 +34,7 @@ FOLDERS = {  # images (axes, shape), the mask of the first one, options, accepte
     "mask of a time-lapse, 2 times of 3": (["TYX"], ("TYX", (2,)), [], False),
     "mask of another size": (["YX"], ("YX", None), [], False),
 }
-LENGTHS = {"Z": 5, "T": 3}
+LENGTHS = {"Z": 5, "T": 3, "C": 2}
 
 
 def _write(tmp_path, images, mask):
