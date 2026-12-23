@@ -21,15 +21,17 @@ file by :func:`os.path.samefile`. The rule
 reads the file system (``stat``) and writes nothing. It is a check made before the caller
 opens the file, not a lock: what changes in between is not seen (a file or hard link
 created at the path, the path or a folder above it replaced by a link into a protected
-folder, a protected folder created).
+folder, a protected folder created). :func:`open_checked` closes that gap for a file
+that is appended to (``--log``): it opens the file and checks again before anything is written.
 """
 
 from __future__ import annotations
 
 import os
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from types import MappingProxyType
+from typing import TextIO
 
 from .links import parts_below
 
@@ -148,3 +150,61 @@ def same_file(one: str | os.PathLike, other: str | os.PathLike) -> bool:
         return os.path.samefile(one, other)
     except OSError:  # one of them does not exist: not the same file
         return False
+
+
+CHANGED_MEANWHILE = "it changed between the check and its opening"
+
+
+def open_checked(
+    path: str | os.PathLike, refusal: Callable[[], str | None]
+) -> tuple[TextIO | None, str | None]:
+    """Open ``path`` to append text, only while it is the file ``refusal`` allowed (#151).
+
+    Fails closed (owner, 24 November 2026): a file that was not there when it was checked is
+    created exclusively, so one that appears meanwhile is never written to; one that was there
+    must be the same file once opened. ``refusal`` is asked again with the file open, before
+    anything is written, so a path or folder replaced by a link into a protected folder is
+    refused too. A file created here and then refused is removed.
+
+    Parameters
+    ----------
+    path
+        The file asked for; it need not exist.
+    refusal
+        Returns why the file may not be written now, or None when it may.
+
+    Returns
+    -------
+    tuple
+        ``(the open UTF-8 stream, None)``, or ``(None, why it is refused)``.
+    """
+    before = _stat(path)  # what the check is about to look at
+    if (why := refusal()) is not None:
+        return None, why
+    flags = os.O_WRONLY | os.O_APPEND
+    # The resolved path: an exclusive create does not follow a link to a file still to be made.
+    target = Path(path) if before else Path(path).resolve()
+    try:
+        descriptor = os.open(target, flags if before else flags | os.O_CREAT | os.O_EXCL, 0o666)
+    except (FileExistsError, FileNotFoundError):
+        return None, CHANGED_MEANWHILE
+    opened = os.fstat(descriptor)
+    now = _stat(path)
+    same = now is not None and os.path.samestat(now, opened)
+    same = same and (before is None or os.path.samestat(before, opened))
+    why = refusal() if same else CHANGED_MEANWHILE
+    if why is None:
+        return os.fdopen(descriptor, "a", encoding="utf-8"), None
+    os.close(descriptor)
+    left = _stat(target)
+    if before is None and left is not None and os.path.samestat(left, opened):
+        target.unlink()
+    return None, why
+
+
+def _stat(path: str | os.PathLike) -> os.stat_result | None:
+    """Return the ``stat`` of the file at ``path``, links followed; None when there is none."""
+    try:
+        return os.stat(path)
+    except FileNotFoundError:
+        return None
