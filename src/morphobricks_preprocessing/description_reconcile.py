@@ -96,7 +96,8 @@ class FolderRename:
 
     ``kind`` is ``condition`` (``old``/``new`` are condition folders), ``member`` (source repeat
     folders under the published condition folder ``condition``) or ``technical`` (technical-repeat
-    folders). ``confirmed_on`` is a user fact and has no default.
+    folders). ``old`` and ``condition`` are always the published folders, also when another
+    statement renames that condition. ``confirmed_on`` is a user fact and has no default.
     """
 
     kind: str
@@ -216,18 +217,71 @@ def renamed_key(key: UnitFolders, rename: FolderRename) -> UnitFolders:
     return key
 
 
-def _check_rename(
-    rename: FolderRename, published: Iterable[UnitFolders], observed: Iterable[UnitFolders]
+_RENAMED_FIELD = {CONDITION: "condition", MEMBER: "source_repeat", TECHNICAL: "technical"}
+"""The part of a unit's folders each kind of statement changes."""
+
+
+def renamed_units(
+    published: Iterable[UnitFolders], renames: Iterable[FolderRename]
+) -> dict[UnitFolders, UnitFolders]:
+    """Return each published unit's folders after every rename statement (no checks).
+
+    The statements are one change of the published folders (#403): each is matched with the
+    published folders, whatever the others say, so their order never matters.
+    """
+    now = {key: key for key in published}
+    for rename in renames:
+        field = _RENAMED_FIELD[rename.kind]
+        for key in now:
+            if renamed_key(key, rename) != key:
+                now[key] = replace(now[key], **{field: rename.new})
+    return now
+
+
+def _check_renames(
+    renames: tuple[FolderRename, ...],
+    now: Mapping[UnitFolders, UnitFolders],
+    observed: Iterable[UnitFolders],
 ) -> None:
-    """Refuse a rename whose old folder is not published or still exists, or new one is absent."""
-    seen, held = list(observed), list(published)
-    moved = {key for key in held if renamed_key(key, rename) != key}
-    after = {renamed_key(key, rename) for key in moved}
-    if not moved:
-        raise RenameRefused(f"no published folder {rename.old!r} to rename ({rename.kind})")
-    if after & (set(held) - moved):
+    """Refuse a statement that names no published folder or one renamed twice, then each one."""
+    stated, seen = set(), list(observed)
+    for rename in renames:
+        if all(renamed_key(key, rename) == key for key in now):
+            raise RenameRefused(_not_published(rename, renames))
+        if (what := (rename.kind, rename.condition, rename.old)) in stated:
+            raise RenameRefused(f"the folder {rename.old!r} is renamed twice ({rename.kind})")
+        stated.add(what)
+    for rename in renames:
+        _check_rename(rename, now, seen)
+
+
+def _not_published(rename: FolderRename, renames: tuple[FolderRename, ...]) -> str:
+    """Say that the folder named is not published, and which condition name to use (#403)."""
+    text = f"no published folder {rename.old!r} to rename ({rename.kind})"
+    if rename.kind != MEMBER:
+        return text
+    text += f" in the condition folder {rename.condition!r}"
+    for other in renames:
+        if other.kind == CONDITION and other.new == rename.condition:
+            return (
+                f"{text}: that is the new name of the condition. Name its published (old) folder, "
+                f"{other.old!r}, as a repeat renamed together with its condition always does"
+            )
+    return f"{text}. Name the condition by its published (old) folder"
+
+
+def _check_rename(
+    rename: FolderRename, now: Mapping[UnitFolders, UnitFolders], seen: list[UnitFolders]
+) -> None:
+    """Refuse a rename whose old folder is still there, or whose new one is taken or absent."""
+    moved = {key for key in now if renamed_key(key, rename) != key}
+    others = {now[key] for key in now if key not in moved} | (set(now) - moved)
+    after = [now[key] for key in moved]
+    if len(set(after)) < len(after) or set(after) & others:
         raise RenameRefused(f"{rename.new!r} is already a folder of the published file")
-    if any(renamed_key(key, rename) != key for key in seen):
+    field = _RENAMED_FIELD[rename.kind]
+    left = {replace(now[key], **{field: rename.old}) for key in moved}  # only this one not done
+    if any(key in left or renamed_key(key, rename) != key for key in seen):
         raise RenameRefused(f"the folder {rename.old!r} is still in the experiment")
     if not any(key in after for key in seen):
         raise RenameRefused(f"the folder {rename.new!r} is not in the experiment")
@@ -293,7 +347,8 @@ def reconcile(
         The units found in the folder now, by their exact source folder labels.
     renames
         The user's explicit statements that a folder was renamed; without one a renamed folder is
-        a removed unit plus a new one.
+        a removed unit plus a new one. Several are one change, in any order: each names published
+        folders (a member rename its published condition), even below a renamed one.
 
     Returns
     -------
@@ -308,10 +363,8 @@ def reconcile(
     """
     units = published_units(published)
     statements = tuple(renames)
-    now = {key: key for key in units}
-    for rename in statements:
-        _check_rename(rename, now.values(), observed)
-        now = {key: renamed_key(current, rename) for key, current in now.items()}
+    now = renamed_units(units, statements)
+    _check_renames(statements, now, observed)
     changes, reasons = [], {key: set() for key in units}
     renamed = {key for key in units if now[key] != key}
     for key, unit in units.items():
@@ -448,4 +501,5 @@ __all__ = [
     "published_units",
     "reconcile",
     "renamed_key",
+    "renamed_units",
 ]

@@ -19,8 +19,8 @@ is read. Another revision is refused ("check the folder again"), never shown as 
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -60,7 +60,9 @@ class MaskEvidence:
     ``plane`` which plane is shown; ``label`` the channel label the user tagged at that C index
     (None when not tagged); ``problem`` why something is missing. ``panels`` are every channel
     of the plane shown; ``colour`` is True when the picture is their colour composite, and
-    ``colour_problem`` says why a colour folder is drawn on one channel instead.
+    ``colour_problem`` says why a colour folder is drawn on one channel instead. ``drawn`` keeps
+    the PNGs made from these pixels, shared by the copies of one evidence (another label, or in
+    colour), so that an answer to one mask does not compress every picture again (#429).
     """
 
     source_type: str
@@ -78,6 +80,7 @@ class MaskEvidence:
     panels: tuple[Panel, ...] = ()
     colour: bool = False
     colour_problem: str = ""
+    drawn: dict[object, bytes | None] = field(default_factory=dict, compare=False, repr=False)
 
     def in_colour(self) -> MaskEvidence:
         """Return the evidence drawn on the colour picture of the three channels (RGB folder).
@@ -95,20 +98,36 @@ class MaskEvidence:
 
     def image_png(self) -> bytes | None:
         """Return the image channel's picture as PNG bytes, or None."""
-        return None if self.picture is None else png_bytes(self.picture.pixels)
+        if self.picture is None:
+            return None
+        return self._once(("image", self.colour), lambda: png_bytes(self.picture.pixels))
 
     def mask_png(self) -> bytes | None:
         """Return the mask alone, grey with its own contrast (shown before any answer)."""
-        return None if self.labels is None else png_bytes(display_panel(self.labels).pixels)
+        if self.labels is None:
+            return None
+        return self._once("mask", lambda: png_bytes(display_panel(self.labels).pixels))
 
     def overlay_png(self, representation: str | None) -> bytes | None:
         """Return the mask drawn on the image as the user declared it, or None."""
         if self.picture is None or self.labels is None:
             return None
+        return self._once(
+            ("overlay", self.colour, representation), lambda: self._overlay(representation)
+        )
+
+    def _overlay(self, representation: str | None) -> bytes | None:
+        """Draw the mask on the image, or None when it cannot be drawn so."""
         try:
             return mask_overlay_png(self.picture, self.labels, representation)
         except OverlayRefused:
             return None
+
+    def _once(self, key: object, draw: Callable[[], bytes | None]) -> bytes | None:
+        """Return the PNG kept under ``key``, drawing it the first time."""
+        if key not in self.drawn:
+            self.drawn[key] = draw()
+        return self.drawn[key]
 
 
 def representative(

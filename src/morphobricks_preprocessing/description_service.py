@@ -166,6 +166,10 @@ def publish_answers(
     No draft file is written, so none can be left behind; a folder holding one is refused
     (``R_DRAFT_EXISTS``, checked under the lock by the writer).
 
+    The answers are published as given: ``answers.tag_review``, the folders the notebook's *Tag
+    channels* refused, is not checked here, unlike :func:`.run.draft_file.publish_draft`
+    (``unit_review_unconfirmed``).
+
     Raises
     ------
     OutputInsideMasksError, DraftFileError, DraftExists, PublicationRefused, OutputLockedError

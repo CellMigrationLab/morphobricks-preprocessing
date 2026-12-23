@@ -25,6 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -37,17 +38,22 @@ logger = logging.getLogger(__name__)
 
 VOLUMES_FOLDER = "volumes"
 """The volumes' staging folder, inside :data:`.staging.STAGING_FOLDER`."""
-VOLUME_STAGING_VERSION = "1"
+VOLUME_STAGING_VERSION = "2"
+"""2: with the grey range of each picture (``limits``)."""
 
 
 @dataclass(frozen=True)
 class StagedPicture:
-    """A staged picture: its kind, channel, label and PNG bytes (checked against its digest)."""
+    """A staged picture: its kind, channel, label and PNG bytes (checked against its digest).
+
+    ``limits`` are the values drawn black and white (:class:`..inspection_render.Thumbnail`).
+    """
 
     kind: str
     channel: int
     label: str
     png: bytes
+    limits: tuple[float, float] | None
 
 
 @dataclass(frozen=True)
@@ -88,9 +94,15 @@ def evidence(check: VolumeCheck) -> dict:
 def from_check(relative_path: str, key: dict, check: VolumeCheck) -> StagedVolume:
     """Return the staged form of a check just made."""
     pictures = tuple(
-        StagedPicture(p.kind, p.channel, p.label, p.thumbnail.png) for p in check.pictures
+        StagedPicture(p.kind, p.channel, p.label, p.thumbnail.png, _limits(p.thumbnail.limits))
+        for p in check.pictures
     )
     return StagedVolume(relative_path, key, evidence(check), pictures, check.pictures_left_out)
+
+
+def _limits(limits: Sequence[float] | None) -> tuple[float, float] | None:
+    """Return a picture's grey range as plain numbers, the same made or read back."""
+    return None if limits is None else (float(limits[0]), float(limits[1]))
 
 
 def stage_volume(output: Path, volume: StagedVolume) -> None:
@@ -107,6 +119,7 @@ def stage_volume(output: Path, volume: StagedVolume) -> None:
                 "kind": picture.kind,
                 "channel": picture.channel,
                 "label": picture.label,
+                "limits": picture.limits,
                 "sha256": file_sha256(path),
             }
         )
@@ -176,6 +189,7 @@ def _read(path: Path) -> StagedVolume:
                 int(picture["channel"]),
                 str(picture["label"]),
                 png.read_bytes(),
+                _limits(picture["limits"]),
             )
         )
     return StagedVolume(

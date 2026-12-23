@@ -542,11 +542,11 @@ def manifest_bytes(path: str | os.PathLike) -> bytes:
     Raises
     ------
     ManifestFormatError
-        If the path is a folder: an unreadable manifest, never a raw ``IsADirectoryError``
-        (on Windows a folder raises ``PermissionError``, so it is checked first).
+        If the path is no regular file: never a raw OS error, nor a wait on a named pipe (#674).
     """
-    if Path(path).is_dir():
-        raise ManifestFormatError(f"{path} is not a valid manifest: it is a folder")
+    if Path(path).exists() and not Path(path).is_file():
+        what = "a folder" if Path(path).is_dir() else "not a regular file"
+        raise ManifestFormatError(f"{path} is not a valid manifest: it is {what}")
     return Path(path).read_bytes()
 
 

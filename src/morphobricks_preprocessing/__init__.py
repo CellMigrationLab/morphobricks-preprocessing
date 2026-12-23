@@ -226,7 +226,11 @@ from .run import (
 )
 from .run_folder_errors import RUN_FOLDER_CODES, RunFolderError
 from .run_inputs import Fov, LazyImage, RunInputs, RunInputsError, UnrecordedFilesError
-from .run_inputs_consumer import ConsumerDimensionsNotAllowedError, capabilities_for
+from .run_inputs_consumer import (
+    ConsumerDimensionsNotAllowedError,
+    capabilities_for,
+    missing_pixel_size_message,
+)
 from .run_inputs_error import (
     ChannelNotFoundError,
     DescriptionRequiredError,
@@ -446,6 +450,7 @@ __all__ = [
     "checked_labels",
     "default_output",
     "fit_scaling",
+    "missing_pixel_size_message",
     "publish",
     "read_declaration",
     "resolve_settings",

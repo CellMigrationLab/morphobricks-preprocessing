@@ -40,7 +40,9 @@ import functools
 import logging
 import sys
 from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path
+from typing import Literal
 
 from .cli_calibrate import add_calibrate_parser, calibrate_command, calibration_summary
 from .cli_convert import add_convert_parser, convert_command, originals_scope
@@ -48,7 +50,7 @@ from .cli_convert_mask import add_convert_mask_parser, convert_mask_command
 from .cli_declare_masks import add_declare_masks_parser, declare_masks_command
 from .cli_describe import add_describe_parser, describe_command
 from .cli_masks import add_masks_arguments, masks_command
-from .cli_next_steps import role_needed, role_steps
+from .cli_next_steps import cost_text, role_needed, role_steps
 from .cli_run import (
     REUSED_MISSING,
     add_keep_z_stacks,
@@ -63,7 +65,7 @@ from .cli_settings import add_settings_parser, settings_command
 from .cli_tissue_mask import add_tissue_mask_parser, tissue_mask_command
 from .dataset_check import AxisAnswer, DatasetCheck, validate_dataset
 from .discovery import OutputFolderNeeded, default_output_folder
-from .log_target import run_log_refusal
+from .log_target import open_log, run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
 from .printed_commands import axes_option, by_hand_text, placeholder_refusal, quote_word
@@ -241,11 +243,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     # The log is opened only now, once the arguments are checked, and never inside the
     # experiment, the masks or the copies, or over an output file (issue #99).
-    refusal = _log_refusal(args) if getattr(args, "log", None) else None
-    if refusal is not None:
-        print(refusal)
+    handler = _attach_log(args) if getattr(args, "log", None) else None
+    if handler is False:
         return 1
-    handler = _attach_log(args.log) if getattr(args, "log", None) else None
     try:
         if args.command == "convert":
             return convert_command(args) if _remove_stale_lock(args) else 1
@@ -382,6 +382,8 @@ def _check(args: argparse.Namespace) -> int:
         print(format_issues(found.description_issues))
     if review is not None:
         _print_review(args, found)
+        if found.keep_z_stacks and found.ok and (cost := cost_text(pre, review)):
+            print(f"\n{cost}")
     if found.report_refusal is not None:
         print("\n" + format_issues([found.report_refusal]))
     roles = None if review is None else pre.suggested_mapping.roles_string
@@ -509,8 +511,14 @@ def _log_refusal(args: argparse.Namespace) -> str | None:
     return run_log_refusal(args.log, experiment, output, args.masks)
 
 
-def _attach_log(path: str) -> logging.Handler:
-    handler = logging.FileHandler(path, encoding="utf-8")
+def _attach_log(args: argparse.Namespace) -> logging.Handler | Literal[False]:
+    """Send the package's messages to ``--log``; False after printing why it is refused."""
+    stream, refusal = open_log(args.log, partial(_log_refusal, args))
+    if stream is None:
+        print(refusal)
+        return False
+    handler = logging.FileHandler(args.log, encoding="utf-8", delay=True)
+    handler.stream = stream
     handler.setLevel(logging.DEBUG)
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logger = logging.getLogger("morphobricks_preprocessing")
