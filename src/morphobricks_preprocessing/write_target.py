@@ -203,8 +203,11 @@ def open_checked(
 
 
 def _stat(path: str | os.PathLike) -> os.stat_result | None:
-    """Return the ``stat`` of the file at ``path``, links followed; None when there is none."""
+    """Return the ``stat`` of the file at ``path``, links followed; None when there is none.
+
+    A path below a file (``report.html/run.log``) has none either: the check refuses it.
+    """
     try:
         return os.stat(path)
-    except FileNotFoundError:
+    except (FileNotFoundError, NotADirectoryError):
         return None

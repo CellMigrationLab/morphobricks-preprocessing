@@ -90,3 +90,10 @@ def test_a_log_is_created_then_appended_to_also_through_a_link(tmp_path):
         with stream:
             stream.write(text)
     assert log.read_text(encoding="utf-8") == "one é\ntwo\n"
+
+
+def test_a_log_named_below_a_file_of_the_run_is_refused_not_a_traceback(clean, capsys):
+    report = clean.output / "report.html"
+    before = report.read_bytes()
+    assert _run_with(clean, report / "run.log") == 1
+    assert "log" in capsys.readouterr().out.lower() and report.read_bytes() == before
