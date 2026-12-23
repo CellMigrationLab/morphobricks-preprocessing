@@ -66,6 +66,11 @@ LOST_ACTION = (
     "little tissue, keep it."
 )
 
+UNSURE_GLASS = (
+    " Its bare glass is not clear, so pale tissue may have been counted as glass: look at the "
+    "image before you believe this."
+)
+
 
 def signal_data(
     summaries: Iterable[ImageSummary],
@@ -255,6 +260,8 @@ def _lost(
                     f"{100 * others:.3g} % in the middle one of the other {len(paths) - 1} images "
                     f"of condition '{condition}', biological repeat '{repeat}'."
                 )
+                if images[path]["glass_found"] is not True:
+                    message += UNSURE_GLASS
                 issues.append(
                     Issue(WARNING, TISSUE_MOSTLY_LOST, message, items=(path,), action=LOST_ACTION)
                 )

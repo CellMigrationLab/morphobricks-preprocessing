@@ -13,7 +13,7 @@ from described_tree import run_described
 from morphobricks_preprocessing import signal_checks
 from morphobricks_preprocessing.axes import prefill_mapping
 from morphobricks_preprocessing.he_tissue_array import he_tissue_mask_array
-from morphobricks_preprocessing.he_tissue_rule import joint_histogram, rule_record
+from morphobricks_preprocessing.he_tissue_rule import BRIGHTNESS, joint_histogram, rule_record
 from morphobricks_preprocessing.he_tissue_share import GLASS_FROM, tissue_share
 from morphobricks_preprocessing.image_qc import histogram_metrics
 from morphobricks_preprocessing.image_qc_table import QcRow
@@ -165,11 +165,11 @@ def test_the_tissue_share_is_the_pixel_test_of_the_tissue_rule():
     image = np.stack(section(0.6)).astype(int) + rng.integers(-1, 2, (3, SIDE, SIDE))
     image = image.astype(np.uint8)
     found = tissue_share(joint_histogram(image), RGB_IDS)
-    assert found.glass_found
+    assert found.glass_found is True
     assert found.share == pytest.approx(0.6, abs=1e-12)
     assert found.median["G"] == 90
     rule = rule_record("he_tissue_v3", hed_source="", hed_sha256="")
-    assert rule["components"][0]["pixel"] == [["(R+G+B)/glass(R+G+B)", ">=", GLASS_FROM]]
+    assert rule["components"][0]["pixel"] == [[BRIGHTNESS, ">=", GLASS_FROM]]
     # The mask itself, on one block of tissue whose edges the clean-up leaves alone.
     mask = he_tissue_mask_array(np.moveaxis(image, 0, -1))
     assert mask.record.fractions["kept"] == pytest.approx(0.6, abs=0.001)
@@ -195,6 +195,34 @@ def test_an_image_of_glass_only_has_no_tissue():
         tissue_share(np.zeros((3, 766, 256), int), RGB_IDS)
     with pytest.raises(ValueError, match="joint histogram"):
         tissue_share(np.ones((3, 256), int), RGB_IDS)
+
+
+@pytest.mark.parametrize(
+    ("filling", "found"), [((0, 0, 0), True), ((255, 255, 255), "unsure"), (None, True)]
+)
+def test_the_filling_of_a_canvas_is_no_tissue_and_a_doubt_on_the_glass_is_kept(filling, found):
+    # 30 % tissue on grey glass; the filling takes most of the canvas.
+    image = np.stack(section(0.3))
+    if filling is not None:
+        image[:, SIDE * 4 // 10 :] = np.array(filling, np.uint8)[:, None, None]
+    own = tissue_share(joint_histogram(image), RGB_IDS)
+    assert own.glass == dict(zip(RGB_IDS, (125, 133, 142), strict=True))
+    assert own.share == pytest.approx(0.3, abs=1e-12) and own.median["G"] == 90
+    assert own.glass_found == found
+    mask = he_tissue_mask_array(np.moveaxis(image, 0, -1)).record
+    assert mask.fractions["kept"] == pytest.approx(own.share, abs=0.001)
+
+
+def test_little_tissue_beside_a_doubtful_glass_says_so():
+    planes = {f"core{i}.tif": [section(0.6)] for i in range(5)}
+    white = np.stack(section(0.1))
+    white[:, SIDE * 4 // 10 :] = 255
+    for other, said in ((section(0.1), False), (tuple(white), True)):
+        report, data = checked({**planes, "core4.tif": [other]}, "rgb", RGB_IDS)
+        (lost,) = [i for i in report.issues if i.code == "tissue_mostly_lost"]
+        assert lost.items == ("core4.tif",)
+        assert ("bare glass is not clear" in lost.message) == said
+        assert json.loads(json.dumps(data)) == data
 
 
 def cores(shares, **changed):
