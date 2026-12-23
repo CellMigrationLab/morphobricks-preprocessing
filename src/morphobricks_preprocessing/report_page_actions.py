@@ -13,11 +13,16 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping, Sequence
 
-from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER, REPEAT_INTENSITY_SHIFT
+from morphobricks_normalization.issues import (
+    IMAGE_INTENSITY_OUTLIER,
+    REPEAT_INTENSITY_SHIFT,
+    SATURATED_IMAGE,
+)
 
 from .channel_identity_text import finding_issues
 from .description_rules import SINGLE
-from .intensity import CHECK_TITLES, IntensityReport
+from .image_type import RGB
+from .intensity import CHECK_TITLES, SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
 from .report_kit import chip, esc, row_html, table_html
 from .report_page_design import (
     channel_gaps,
@@ -49,6 +54,7 @@ from .report_page_repeats import (
     measure_name,
     measures_note,
 )
+from .report_page_saturation import saturation_card
 from .report_page_sections import Section
 from .report_page_shots import (
     PAIRS,
@@ -67,9 +73,16 @@ MORE_CELLS = (
     " The middle brightness is that of whole images, so a repeat with more cells per image is "
     "brighter even when each cell is stained the same."
 )
+ONE_TITLE = {TISSUE_MOSTLY_LOST: "1 image with much less tissue than the others"}
+"""The title of a check's card when it names one image, where it differs."""
 MISSING_CHANNEL = "channel_missing_from_repeats"
 NAMED = 20
 """Images or folders named after one message at most."""
+
+
+def _more_cells_brighter(inputs: PageInputs) -> bool:
+    """Return True when more cells make an image brighter: not in colour, where a stain is dark."""
+    return inputs.manifest.image_type != RGB
 
 
 def _range(pictures: Iterable[Picture | None]) -> str:
@@ -159,7 +172,11 @@ def _other_repeats(
             f"Repeats {'also ' if shifts else ''}differ in {more}",
             f"{plural(len(others), 'difference')} of {limit_text(limit)}-fold or more between "
             "the repeats of the same condition."
-            + (MORE_CELLS if any(c.statistic == MEDIAN for c in others) else ""),
+            + (
+                MORE_CELLS
+                if _more_cells_brighter(inputs) and any(c.statistic == MEDIAN for c in others)
+                else ""
+            ),
             (
                 "See the map of repeats below: which channel, which condition?",
                 "Look at the images of those repeats: fewer cells, a different focus or a "
@@ -236,7 +253,7 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
     )
     if without:
         text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
-    if any(f.statistic == MEDIAN for f in found):
+    if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):
         text += (
             " The middle brightness is that of the whole image: an image with more cells is "
             "brighter even when each cell is stained the same."
@@ -394,6 +411,7 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
         steps = list(dict.fromkeys(str(i["action"]) for i in issues if i["action"]))
         one = len(steps) == 1
         kind, title = _importance(code, issues)
+        title = ONE_TITLE.get(code, title) if len(issues) == 1 else title
         if code == UNPAIRED:
             kind, title, advice = _unpaired(inputs)
             steps, one = [advice], True
@@ -439,6 +457,9 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     found += _identity_actions(inputs, shifts)
     if identity is not None:
         handled |= {f.code for f in identity.findings}
+    if saturated := saturation_card(inputs):
+        found += saturated
+        handled |= {SATURATED_IMAGE, SATURATED_SIGNAL}
     found += size_card(inputs)
     stacks, stack_codes = stacks_cards(inputs)
     found += stacks

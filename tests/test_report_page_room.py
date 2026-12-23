@@ -164,6 +164,13 @@ def test_pictures_are_left_out_until_the_notebook_can_show_the_page(inputs):
     assert "pictures-left-out" not in few
 
 
+def test_a_page_the_notebook_cannot_show_says_so(inputs, monkeypatch):
+    large = replace(large_run(inputs, 270), pictures={})
+    assert "page-large" not in render_page(large, ())
+    monkeypatch.setattr(report_page, "NOTEBOOK_BYTES", 1_000_000)
+    assert "larger than the notebook can show" in render_page(large, ())
+
+
 def test_both_cards_count_the_time_points_of_a_recording_alike(inputs):
     entry, channels = inputs.manifest.files[0], ("ch1",)
     values = [(100, 900), (101, 910), (99, 905), (102, 899), (400, 3600)]

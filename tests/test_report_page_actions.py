@@ -185,7 +185,8 @@ def test_a_missing_pixel_size_and_a_saturated_image_have_their_cards(inputs):
     full = [replace(s, saturated_fraction=(0.4,)) for s in flat.summaries]
     report = summaries_report(full, IntensityCheckSettings())
     shown = " ".join(a.found for a in actions(with_findings(inputs, report), ()))
-    assert "2 warnings of this kind (saturated_image)" in shown
+    assert "true brightness is lost" in shown
+    assert "Saturated signal in 2 images" in titles(with_findings(inputs, report))
     assert "1 warning of this kind (no_intensity_spread)" in shown
 
 
