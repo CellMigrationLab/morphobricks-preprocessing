@@ -2446,8 +2446,9 @@ which sets the blocks (with the file's strips, tiles or chunks), changes no valu
 type of at most 16 bits every sum is exact and a plane read whole or in any blocks gives the same
 bytes (tested on blocks down to one pixel, a step exactly on a block edge, TIFF strips and tiles,
 OME-Zarr 0.4 and 0.5 and sharded chunks, at three memory limits); for a float or 32-bit plane
-the sums are rounded in float64, so its last digits can differ with the blocks (measured: under
-about `1e-8` relative for float32: up to `1.1e-8` on the test kit; owner decision of 17 December 2026: float sums are not made exact, the difference is documented). In version 1 the pairs across a block edge were left
+the sums are rounded in float64, so its last digits can differ with the blocks (measured
+for float32, relative: up to `1.1e-8` on the test kit; up to `3.5e-7` on a made-up OME-Zarr image of
+random noise in shards, for a `correlation_4` near zero, `3e-12` absolute; owner decision of 17 December 2026: float sums are not made exact, the difference is documented). In version 1 the pairs across a block edge were left
 out: the neighbour metrics of planes read in blocks differed from the whole plane's (measured on
 the test kit: up to 0.3 % for `tenengrad` and `laplacian_variance`, up to 0.9 % for
 `correlation_16`, which was blank in bands of at most 16 rows), and a seam on a block edge could
