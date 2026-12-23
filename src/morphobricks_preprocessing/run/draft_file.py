@@ -42,7 +42,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from .._io import write_text_atomic
+from .._io import new_name, write_text_atomic
 from ..description import DescriptionError
 from ..description_file import DESCRIPTION_FILENAME, DRAFT_FILENAME, read_file_bytes, sha256_hex
 from ..description_removal import Removal
@@ -255,7 +255,7 @@ def _keep_aside(folder: Path, data: bytes) -> Path:
     while True:
         copy = folder / f"{UNUSED_PREFIX}{number}.json"
         try:
-            stream = copy.open("xb")  # exclusive: an existing copy is never replaced
+            stream = new_name(copy).open("xb")  # exclusive: nothing there is replaced
         except FileExistsError:
             number += 1
             continue
