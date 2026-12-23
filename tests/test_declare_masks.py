@@ -10,6 +10,7 @@ from __future__ import annotations
 import shutil
 
 import pytest
+import tifffile
 
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.description import description_from_bytes
@@ -137,3 +138,39 @@ def test_a_mask_type_differing_only_in_case_from_a_masks_folder_entry_is_refused
     with pytest.raises(MaskDeclarationRefused) as refused:
         declare_masks(run.output, {"cells": "instances"}, masks_folder=masks)
     assert "mask_type_folder" in refused.value.codes
+
+
+def test_masks_stored_as_floats_are_named_when_they_are_declared(described, capsys):
+    """The run refuses them; declare-masks says so first, and declares all the same (#863)."""
+    run, masks = described
+    first = sorted((masks / "Cells").rglob("*.tif"))[0]
+    asked = ["declare-masks", "--output", str(run.output), "--type", "Cells=instances"]
+    asked += ["--masks", str(masks)]
+    assert main(asked) == 0
+    assert "Warning" not in capsys.readouterr().out
+    tifffile.imwrite(first, tifffile.imread(first).astype("float32"), metadata={"axes": "YX"})
+    assert main(asked) == 0
+    said = " ".join(capsys.readouterr().out.split())
+    name = first.relative_to(masks).as_posix()
+    assert f"Warning: {name} is stored as float32, not as whole numbers" in said
+    assert main(["run", str(run.experiment), "--output", str(run.output), *asked[-2:]]) == 1
+    assert "do not hold whole numbers" in " ".join(capsys.readouterr().out.split())
+
+
+def test_the_mask_check_says_the_run_comes_first(described, capsys):
+    """Declared, but no complete run used them: no advice that ends in a file named None (#863)."""
+    run, masks = described
+    out = str(run.output)
+    assert main(["masks", "--output", out]) == 1
+    assert "run preprocessing with --masks FOLDER, then" in " ".join(
+        capsys.readouterr().out.split()
+    )
+    assert main(["declare-masks", "--output", out, "--type", "Cells=instances"]) == 0
+    capsys.readouterr()
+    assert main(["masks", "--output", out]) == 1
+    said = " ".join(capsys.readouterr().out.split())
+    assert "the description declares Cells" in said and "Run preprocessing again with" in said
+    assert main(["masks", "--output", out, "--masks", str(masks)]) == 0
+    said = " ".join(capsys.readouterr().out.split())
+    assert "None" not in said and "can now be used" not in said
+    assert "nothing was saved" in said and "Run preprocessing with this masks folder" in said
