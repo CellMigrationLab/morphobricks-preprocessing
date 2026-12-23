@@ -68,9 +68,9 @@ def test_a_background_that_differs_between_conditions_is_imaged_differently():
         levels = _levels(dict(zip("ab", low, strict=True)), dict(zip("ab", high, strict=True)))
         return " ".join(setting_facts(_inputs(files, intensity=levels)))
 
-    found = said((100, 300), (1000, 4000))
+    found = said((100, 300), (1000, 40000))
     assert found.startswith("Imaged") and "Background of DNA (darkest pixels): a 102" in found
-    assert "b 302" in found and "its brightest pixels: a 1,002, b 4,002" in found
+    assert "b 302" in found and "its brightest pixels: a 1,002, b 40,002" in found
     assert said((100, 140), (1000, 1000)) == ""  # under 1.5-fold
     assert said((100, 100), (1000, 4000)) == ""  # brightness alone can be the condition
     assert said((1, 5), (1000, 1000)) == ""  # a few grey levels

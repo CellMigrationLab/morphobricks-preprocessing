@@ -22,6 +22,7 @@ from .report_page_findings import near_zero, recorded_value
 from .report_page_listed import LISTED_FOLD
 from .report_page_model import PageInputs
 from .report_page_repeats import HIGH, LOW, MEDIAN
+from .report_page_svg import number
 
 
 def _sizes(files: Sequence[FileEntry], roles: str) -> dict[str, str]:
@@ -132,12 +133,12 @@ def _backgrounds(inputs: PageInputs) -> list[str]:
             for a, high in values.items()
             for low in values.values()
         ):
-            shown = named([f"{c} {median(v):,.4g}" for c, v in values.items()])
+            shown = named([f"{c} {number(median(v))}" for c, v in values.items()])
             bright = {
                 c: [b for _, s in images[c] if (b := recorded_value(s, channel, HIGH)) is not None]
                 for c in values
             }
-            most = named([f"{c} {median(v):,.4g}" for c, v in bright.items() if v])
+            most = named([f"{c} {number(median(v))}" for c, v in bright.items() if v])
             found.append(f"Background of {channel} (darkest pixels): {shown}; its brightest "
                          f"pixels: {most}")  # fmt: skip
     return found
@@ -169,7 +170,7 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
                     if s.condition == condition
                     and (v := recorded_value(s, channel, statistic)) is not None
                 ]
-                row.append(f"{median(found):,.4g}" if found else "-")
+                row.append(number(median(found)) if found else "-")
         rows.append(row)
     headers = ["condition", *(n.lower() for n, _ in shown)]
     for channel in channels:
