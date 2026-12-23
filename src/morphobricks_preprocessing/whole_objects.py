@@ -23,9 +23,11 @@ __all__ = [
     "B_IN_SET",
     "BorderLabels",
     "ImageObjects",
+    "ImagePartners",
     "PlaneObjects",
     "VolumeLabels",
     "image_objects",
+    "image_partners",
 ]
 
 B_IN_SET = 96
@@ -58,6 +60,20 @@ class ImageObjects:
     mask_type: str
     planes: tuple[PlaneObjects, ...] | None
     volume: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class ImagePartners:
+    """How many objects of one mask type (the parent) of one image hold none of another.
+
+    Summed over the image's planes, as the pair's evidence is over all images.
+    """
+
+    image: str
+    child: str
+    parent: str
+    parents: int
+    alone: int
 
 
 class VolumeLabels:
@@ -118,3 +134,18 @@ def image_objects(
         return [ImageObjects(image, n, None, found) for n, found in volume.counts().items()]
     names = planes[0] if planes else {}
     return [ImageObjects(image, n, tuple(p[n] for p in planes)) for n in names]
+
+
+def image_partners(
+    image: str, planes: list[Mapping[tuple[str, str], Mapping[str, int]]]
+) -> list[ImagePartners]:
+    """Return one image's objects without a partner, per pair, from the counts of its planes."""
+    return [
+        ImagePartners(
+            image,
+            *pair,
+            sum(p[pair]["parents"] for p in planes),
+            sum(p[pair]["parents_with_0_children"] for p in planes),
+        )
+        for pair in (planes[0] if planes else {})
+    ]

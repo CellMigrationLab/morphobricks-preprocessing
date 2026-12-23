@@ -92,6 +92,7 @@ th[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }
 th.num { text-align: right; }
 td.num { font-variant-numeric: tabular-nums; text-align: right; }
 td:not(.num) { white-space: normal; overflow-wrap: anywhere; min-width: 8ch; }
+td:first-child:not(.num) { min-width: 12ch; }
 ul.significant li, .feature-head h4 { overflow-wrap: anywhere; }
 pre { background: var(--surface-2); padding: 10px 12px; border-radius: 8px; overflow-x: auto;
   white-space: pre-wrap; overflow-wrap: anywhere;
