@@ -320,8 +320,9 @@ def describe_masks(
         Called as ``progress(done, total, image)`` before each image is read, and once
         with ``image`` empty at the end.
     checking
-        Called as ``checking("pictures", done, total, image)`` for each picture of the report
-        page, after the masks are read (:data:`.phases.PICTURES`).
+        Called as ``checking(phase, done, total, image)`` for the report page, after the masks are
+        read: for each image compared with its masks (:data:`.phases.OUTLINES`), then for each
+        picture (:data:`.phases.PICTURES`).
 
     Returns
     -------

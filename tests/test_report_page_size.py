@@ -313,4 +313,4 @@ def test_a_run_with_a_missing_pixel_size_has_one_card_for_its_four_warnings(tmp_
     codes, page = run_of(tmp_path, (64, 0.5), (64, 1.0), (32, None))
     assert {*CODES, NO_SIZE} <= codes
     assert page.count(f"<h2>{GIVE}1 of 3 images has none, and the images differ in size</h2>") == 1
-    assert page.count('<section class="card action"') == 1
+    assert page.count('<section class="card action"') == 2  # and the channels' names

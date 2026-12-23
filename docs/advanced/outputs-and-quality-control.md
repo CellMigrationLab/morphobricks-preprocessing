@@ -54,29 +54,58 @@ notebook, Python or the command line. Open it in any web browser; it needs no ne
 other file, so you can send it to a colleague. The mask step writes it again with its results; while it runs, the page is marked as possibly
 outdated.
 
-It shows, in this order: a summary, the recorded data, channel identity, the biological
-repeats, images to check with a few small previews, the image QC measures, the masks, the
-conditions, what the page cannot tell, and the provenance. Each section carries two kinds of
+It starts with **The experiment**: the size of the images, the channels in the order of the file, and
+for each condition its repeats, images, outlines per image and flagged images. Then come what to
+look at before you analyse, what was checked, and one card for each finding, with pictures. The
+details follow, folded: the recorded data, whether the stains are in the right order (channel
+identity), the biological repeats, the images to check, the image measures for image analysts, the
+masks, the conditions, what the page cannot tell, and the provenance. Each section carries two kinds of
 label: what was found (no warnings, please check, problem) and how much could be checked
-(partly checked, not assessed). A green label means every applicable check was made and found
+(partly checked, not checked). A green label means every applicable check was made and found
 nothing; with too few images or repeats, the section says the check was not made. Masks are
-never green: "Format checked" means the files hold the kind of mask you declared, not that the
-outlines fit the images.
+never green: "Fit not checked" means the files hold the kind of mask you declared, but nobody
+checked that the outlines fit the images.
 
-The summary starts with **Can conditions be compared?** It looks only at how many biological
+"What was checked" starts with **Can conditions be compared?** It looks only at how many biological
 repeats each condition has. With one, you can describe a difference but not show that it is
-reproducible. Notes (for example, how a large file was read) are listed apart from warnings.
+reproducible. When nobody described the repeats, the page asks whether the images come from separate
+patients, animals or cultures. Notes (for example, how a large file was read) are listed apart from warnings.
+
+Two measures of brightness are used. **Middle brightness** is the median of all pixels of an image,
+background included: an image with more cells is brighter even when each cell is stained the same.
+**Brightest pixels** is the value that only the brightest 0.2 % of the pixels pass (the 99.8th
+percentile).
 
 Read it as a description, not a verdict:
 
+- Each mask is drawn on the channel it follows best, chosen from the pixels: nuclei on the nuclear
+  stain, whatever its name. The page says which channel and why.
+- **"The outlines of … may not match the image"** means that no channel is clearly brighter or
+  dimmer inside the outlines than outside in that image, although one is in most others. This is
+  expected where the stain is absent (a negative control, a knock-out); otherwise the mask file may
+  belong to another image. The check needs most masks of a kind to be right. Look at it before you measure. It is not a warning of the run: no exit code, table
+  or exclusion depends on it. A mask that covers nearly the whole image cannot be judged this way,
+  and outlines of another image that match by chance are not found, so look at the pictures too.
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
+- "Image quality not checked" at the top means that an empty list says nothing about the images:
+  Z-stacks kept in 3-D have no such check, and a movie is judged as a whole, so a bad time point
+  or a drift over time is not seen. Look at some of them yourself.
+- The first card names the settings (image size, pixel size, Z step, slices, time points) that no
+  image of one condition shares with any image of another. Such a difference can look like an
+  effect of the condition. "Conditions" lists these settings and the brightness of each condition.
+  It is a description: no limit is set and no test is made.
+- Images whose names differ only in a time point (`embryo1_t001`, `embryo1_t051`; three or more
+  in one folder) are time points of one recording. Those far from the others of their repeat are
+  a note, not images that may be faulty: a sample changes with time. The run still records the
+  warning for each.
 - When the images do not have the same size, one card says whether they show the same area, in
   µm². If they do not, compare numbers and totals per area, not per image. Without the pixel size
   of every image, the card asks for it and speaks of pixels: the area is then not known.
-- After the mask step, "Masks" says how many whole objects (not cut by the image border) a typical
-  image has. If that is 10 or more, a card names the images with fewer than 10: their typical
-  value is uncertain. Keep them, few objects can be an effect of the condition. Every object
-  counts, however small, so many specks can hide an image with few real objects.
+- After the mask step, "Masks" says how many whole outlines (not cut by the image border) the middle
+  image of each condition has. If the middle image of the run has 10 or more, a card names the
+  images with fewer than 10. Check first whether the segmentation missed cells. If there really are
+  few, keep the image: it can be an effect of the condition. Every outline counts, however small,
+  so many specks can hide an image with few real cells.
 - When an OME-Zarr mask (a label image) has chunks that are not stored, "Masks" names it and how
   many; the run's summary says the same. Writers usually leave out empty regions, and zarr reads
   them as the fill value, in a mask the background. A bad copy loses objects with them. For images
@@ -89,19 +118,26 @@ Read it as a description, not a verdict:
   warning `different_frame_intervals`; the run goes on. Some images with a time and some without
   is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
   the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
+- For the mask of a Z-stack, "Objects" and the first table give the different labels in the whole
+  stack. This is the number of objects only if a label keeps its number from slice to slice.
+  "Counted once per slice", the relationships and `mask_relationships.json` count an object in
+  each plane, then sum: one nucleus spans several planes and counts once in each. The page, the
+  notebook and the `masks` command say so beside the number.
 - In a run that keeps Z-stacks, "Z-stacks" lists the planes, the Z step and its source of each,
   and says that every plane was read. Histograms, normalization and quality measures are not
   computed for them, so the other sections say what they leave out. The two pictures of a Z-stack
   (one plane and the maximum projection) are for orientation only. If you delete `report.html`,
   the mask step cannot make them again: run preprocessing again.
-- Channel identity is the consistency of intensity signatures, not proof of what was imaged.
+- The table "Saturated pixels in every image" ("Images to check") lists shares below the limit of
+  the warning too. They are shares of all pixels, the empty background included.
+- Channel identity is the consistency of typical brightness patterns, not proof of what was imaged.
 - The QC measures, the repeats' pooled intensities and the condition overview describe; nothing
   is tested, ranked or excluded. In the condition overview each biological repeat is one point,
   so a condition with more images does not weigh more.
 - Mask validation checks the representation, not segmentation accuracy.
 - The previews are selected examples, not representative images.
 
-The page is a snapshot of the run whose manifest SHA-256 it names; it is not part of the
+The page is a snapshot of the run whose manifest SHA-256 it names under Provenance and files; it is not part of the
 manifest, and later tools never read it. It shows paths relative to their folders, but file and
 folder names and the previews can still identify an experiment. When the recorded outputs
 cannot be verified, the page says so instead of showing findings.

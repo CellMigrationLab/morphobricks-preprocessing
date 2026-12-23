@@ -11,11 +11,14 @@ import pytest
 from morphobricks_preprocessing import report_page
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
+from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
 from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import picture_html
 from morphobricks_preprocessing.report_page_model import DrawnMask, MaskPage, Picture, Shot
+from morphobricks_preprocessing.report_page_sections import images_section
 from morphobricks_preprocessing.report_page_shots import plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.report_page_summary import flagged_images
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import intensity, with_findings
 from test_preview_render import decode
@@ -105,7 +108,10 @@ def picture_of(planes, limits=None, masks=(), labels=(), box=None):
     """Return the picture of ``(C, Y, X)`` planes, without a file."""
     box = box or (0, planes.shape[1], 0, planes.shape[2])
     channels = read_shown(
-        lambda b: planes[:, b[0] : b[1], b[2] : b[3]], box, box_grid(box, pictures.SIDE), 64
+        lambda b: planes[:, b[0] : b[1], b[2] : b[3]],
+        box,
+        box_grid(box, Shot("k", "a", ()).side),
+        64,
     )
     shot = Shot("k", "a.tif", ("c",) * len(planes), masks=masks)
     return pictures._picture(shot, pictures._Read(channels, list(labels), "", ""), limits)
@@ -141,3 +147,46 @@ def test_the_text_of_a_picture_names_its_masks_and_what_is_special():
     note = "shown smaller, at 410 × 410 pixels, to keep the page small; 1 non-finite pixel"
     shown = picture_html(Picture(shot, png=b"x", note=note), "ctrl")
     assert f'alt="ctrl: a.tif, DNA, Cells outlined, Tissue tinted outside ({note})"' in shown
+
+
+def test_pictures_are_left_out_until_the_notebook_can_show_the_page(inputs):
+    large = large_run(inputs, 270)
+    shots, noise = plan(large), np.random.default_rng(1)
+    each = 3_700_000 // len(shots)
+    page = render_page(
+        replace(large, pictures={s.key: Picture(s, png=noise.bytes(each)) for s in shots}), ()
+    )
+    assert MAX_EMBEDDED == report_page.NOTEBOOK_BYTES >= len(page.encode())
+    left = page.count(report_page.NO_ROOM)
+    assert 0 < left < len(shots) and figure_data(page) is not None
+    assert f"{left} pictures of {len(shots)} were left out" in page
+    few = render_page(replace(large, pictures={s.key: Picture(s, png=b"x") for s in shots}), ())
+    assert "pictures-left-out" not in few
+
+
+def test_both_cards_count_the_time_points_of_a_recording_alike(inputs):
+    entry, channels = inputs.manifest.files[0], ("ch1",)
+    values = [(100, 900), (101, 910), (99, 905), (102, 899), (400, 3600)]
+    found = with_findings(inputs, intensity({"cond": {"day": values}}, channels))
+    summaries = found.findings.intensity.summaries
+    names = {s.source_relative_path: f"cond/day/E1_t{i:03d}.tif" for i, s in enumerate(summaries)}
+    report = replace(
+        found.findings.intensity,
+        summaries=tuple(
+            replace(s, source_relative_path=names[s.source_relative_path]) for s in summaries
+        ),
+        issues=tuple(
+            replace(i, items=tuple(names.get(p, p) for p in i.items))
+            for i in found.findings.intensity.issues
+        ),
+    )
+    files = tuple(
+        replace(entry, relative_path=p, labels=("cond", "day", "single"), channel_ids=channels)
+        for p in names.values()
+    )
+    page = with_findings(replace(inputs, manifest=replace(inputs.manifest, files=files)), report)
+    assert report.warnings and not flagged_images(page)
+    section = images_section(page)
+    assert "no image flagged" in section.headline
+    assert "1 time point unlike the rest of the repeat" in section.headline
+    assert "check" not in section.chips  # a note, on both cards

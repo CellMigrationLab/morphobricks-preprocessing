@@ -48,6 +48,40 @@ def mask_summary(masks: MaskInventory) -> str:
     return "\n".join(lines)
 
 
+PER_PLANE = "objects counted in each plane, then summed; one nucleus spans several planes"
+"""Said beside every number of objects of a mask with depth slices (a Z-stack)."""
+
+
+PER_SLICE = "Counted once per slice"
+"""The heading of the per-plane numbers in the table of the mask types."""
+
+
+def counted_per_plane(report: MaskReport) -> list[str]:
+    """Return the mask types with depth slices: their objects are summed over the planes."""
+    return sorted({o.mask_type for o in report.objects if o.planes is None})
+
+
+def stack_objects(report: MaskReport, mask_type: str) -> int | None:
+    """Return a mask's different labels per whole Z-stack, summed; None without depth slices."""
+    found = [o.volume for o in report.objects if o.mask_type == mask_type and o.planes is None]
+    return sum(map(sum, found)) if found else None
+
+
+ONLY_IF = "It is the number of objects only if a label keeps its number from slice to slice."
+
+
+def per_plane_note(report: MaskReport, ids: Mapping[str, str] | None = None) -> str:
+    """Return which masks' numbers count an object once per plane; empty without Z-stacks."""
+    names = [(ids or {}).get(name, name) for name in counted_per_plane(report)]
+    if not names:
+        return ""
+    return (
+        f"Z-stacks ({', '.join(names)}): Objects is the number of different labels in the whole "
+        f"stack. {ONLY_IF} "
+        f"“{PER_SLICE}” and the relationships below: {PER_PLANE}."
+    )
+
+
 def mask_report_summary(report: MaskReport) -> str:
     """Describe the mask types, their relationships and the hierarchy in plain words.
 
@@ -58,14 +92,23 @@ def mask_report_summary(report: MaskReport) -> str:
         f"Mask properties measured from the pixel values ({plural(report.images, 'image')} "
         "scanned). These properties do not replace the declared mask representation.",
     ]
+    deep = counted_per_plane(report)
     for name, summary in sorted(report.types.items()):
-        lines.append(
-            f"  {name}: {_MASK_KINDS[summary.kind]}; {plural(summary.objects, 'positive label')}; "
-            f"median {summary.median_pieces_per_label:g} connected piece(s) per label"
+        whole = (
+            f"{plural(stack_objects(report, name) or 0, 'different label')} in the whole Z-stacks; "
         )
+        lines.append(
+            f"  {name}: {_MASK_KINDS[summary.kind]}; {whole if name in deep else ''}"
+            f"{plural(summary.objects, 'positive label')}; "
+            f"median {summary.median_pieces_per_label:g} connected piece(s) per label"
+            f"{f' ({PER_PLANE})' if name in deep else ''}"
+        )
+    if deep:
+        lines.append(f"  Z-stacks: the different labels of each whole stack are counted. {ONLY_IF}")
     relationships = [pair for pair in report.relationships if pair.relation != "same_objects"]
     if relationships:
         lines += ["", "Relationships found:"]
+        lines += [f"  {note}" for note in [per_plane_note(report)] if note]
         lines += [_relationship_line(pair) for pair in relationships]
     if report.same_objects:
         lines += ["", "Masks that look like two segmentations of the same objects:"]
@@ -134,12 +177,17 @@ def mask_type_rows(
     """
     shown = declared is not None
     header = ["Mask", *(["Declared kind"] if shown else []), "Kind (suggested)"]
-    rows = [[*header, "Images", "Objects", "Median pieces per label"]]
+    deep = counted_per_plane(report)
+    slices = [PER_SLICE] if deep else []
+    rows = [[*header, "Images", "Objects", *slices, "Median pieces per label"]]
     for name, summary in sorted(report.types.items()):
         answer = [declared.get(name, NOT_DESCRIBED)] if declared is not None else []
+        whole = stack_objects(report, name)
+        objects = f"{summary.objects:,}" if whole is None else f"{whole:,}"
+        in_slices = [] if not deep else ["-" if whole is None else f"{summary.objects:,}"]
         rows.append(
             [_mask_cell(name, ids), *answer, _MASK_KINDS[summary.kind]]
-            + [f"{summary.images:,}", f"{summary.objects:,}"]
+            + [f"{summary.images:,}", objects, *in_slices]
             + [f"{summary.median_pieces_per_label:g}"]
         )
     return rows
