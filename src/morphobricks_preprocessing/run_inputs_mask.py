@@ -24,13 +24,13 @@ import numpy as np
 
 from .manifest import RunManifest
 from .mask_rules import check_binary_values
-from .masks import FOLDER, MaskFile, check_labels, read_mask
+from .masks import FOLDER, MaskFile, check_labels
 from .masks.binary import label_binary
 from .masks.header import _mask_header
 from .masks.layout import _yx
 from .masks.objects import ObjectsReadPlan, objects_read_plan
-from .masks.parts import READ_FACTOR
-from .masks.read import OpenMask, open_mask, read_mask_plane
+from .masks.read import OpenMask, open_mask
+from .masks.whole import open_within, read_plane_within, whole_plane_memory
 from .masks.window import mask_window_plan, read_mask_window
 from .plane_errors import PlaneMemoryError
 from .planes import DEFAULT_MEMORY_LIMIT, format_bytes
@@ -72,12 +72,23 @@ class MaskInputs:
         return tuple((self.manifest.masks or {}).get("types", ()))
 
     def read_mask(
-        self, fov: Fov | str, mask_type: str, z: int | None = None, t: int | None = None
+        self,
+        fov: Fov | str,
+        mask_type: str,
+        z: int | None = None,
+        t: int | None = None,
+        *,
+        memory_limit: int = DEFAULT_MEMORY_LIMIT,
     ) -> np.ndarray:
         """Read one mask plane by the recorded pairing, checking its labels.
 
+        ``memory_limit`` is the most memory the read may hold, in bytes, the plane included.
+
         Raises
         ------
+        PlaneMemoryError
+            When the read could hold more than ``memory_limit``, counted from the header (up to 4
+            times the plane); no pixel is read then (#359).
         TypeError
             If ``z`` or ``t`` is neither None nor a whole number.
         IndexError
@@ -90,9 +101,17 @@ class MaskInputs:
         call = "read_mask(fov, mask_type, z, t)"
         z, t = (None if v is None else _coordinate(v, k, call) for k, v in (("z", z), ("t", t)))
         mask, folder = self._recorded_mask(fov, mask_type, z, t)
-        return read_mask(mask, folder, self.experiment_root, z=z, t=t)
+        return read_plane_within(mask, folder, self.experiment_root, memory_limit, z=z, t=t)
 
-    def read_objects(self, selection: FovSelection, mask_id: str, t: int, z: int) -> np.ndarray:
+    def read_objects(
+        self,
+        selection: FovSelection,
+        mask_id: str,
+        t: int,
+        z: int,
+        *,
+        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+    ) -> np.ndarray:
         """Read one plane of a selection's ``objects`` use as int32 object labels.
 
         The one helper that applies a recorded conversion (Spec ADR 0005 BM2, BM6), whole
@@ -116,6 +135,8 @@ class MaskInputs:
             The mask ID of its ``objects`` use.
         t, z
             The plane's zero-based coordinates (0 for an axis the image lacks).
+        memory_limit
+            The most memory the read may hold, in bytes: what :meth:`objects_read_plan` counts.
 
         Returns
         -------
@@ -130,6 +151,8 @@ class MaskInputs:
             ``parent_labels`` mask, or a selection whose conversion does not fit its declared
             representation (a programming error: the resolver never gives one); a label
             outside 0 to the int32 limit (``check_labels``).
+        PlaneMemoryError
+            When the read could hold more than ``memory_limit``; no pixel is read then (#359).
         MaskContradictsRepresentationError
             ``R_MASK_CONTRADICTS_REPRESENTATION`` from ``label_binary``.
         TypeError, IndexError, RunInputsError, MaskUncheckedError
@@ -141,7 +164,12 @@ class MaskInputs:
         use = _objects_use(selection, mask_id)
         mask, folder = self._recorded_mask(selection.relative_path, use.source_type, z, t)
         _refuse_outside(selection, t, z)
-        pixels = read_mask_plane(mask, folder, self.experiment_root, z=z, t=t)
+        shape = tuple(_yx(mask.axes, mask.shape))
+        held = objects_read_plan(shape, mask.dtype, use.conversion).memory_estimate
+        with open_within(
+            mask, folder, self.experiment_root, memory_limit, held=held, advice=_OBJECTS_ADVICE
+        ) as opened:
+            pixels = opened.read({"Z": z, "T": t}, memory_limit)
         if use.conversion == CONNECTED_COMPONENTS:
             return label_binary(pixels, name=mask.path)
         check_labels(pixels, f"the mask {mask.path}")
@@ -223,7 +251,8 @@ class MaskInputs:
         The estimate is the read's peak: the stored plane it holds, plus the ``int32`` result,
         4 bytes per pixel whatever the stored type (a ``uint8`` mask: 5 times its stored size in
         all), plus, for ``connected_components``, an upper bound of the labeller's own working
-        memory (:func:`.masks.binary.labelling_bytes`); see
+        memory (:func:`.masks.binary.labelling_bytes`). ``peak_bytes`` counts the decoding too,
+        and is what ``memory_limit`` is compared with; see
         :class:`.masks.objects.ObjectsReadPlan`. The region-read estimate,
         :meth:`mask_window_plan`, is the stored type's. No pixel is read and no digest
         computed; the selection and the mask are refused as :meth:`read_objects` refuses them.
@@ -234,8 +263,19 @@ class MaskInputs:
             As :meth:`read_objects`, before any pixel is read.
         """
         use = _objects_use(selection, mask_id)
-        mask, _ = self._recorded_mask(selection.relative_path, use.source_type, None, None)
-        return objects_read_plan(tuple(_yx(mask.axes, mask.shape)), mask.dtype, use.conversion)
+        mask, folder = self._recorded_mask(selection.relative_path, use.source_type, None, None)
+        reading = whole_plane_memory(mask, folder, self.experiment_root)
+        shape = tuple(_yx(mask.axes, mask.shape))
+        return objects_read_plan(shape, mask.dtype, use.conversion, reading)
+
+    def mask_read_memory(self, fov: Fov | str, mask_type: str) -> int:
+        """Return the most one :meth:`read_mask` plane may hold, in bytes, from the header only.
+
+        What its ``memory_limit`` is compared with: an upper bound that counts the plane, all it
+        is decoded from and the file's header (issue #359). Refused as :meth:`read_mask`.
+        """
+        mask, folder = self._recorded_mask(fov, mask_type, None, None)
+        return whole_plane_memory(mask, folder, self.experiment_root)
 
     def read_mask_window(
         self,
@@ -250,10 +290,10 @@ class MaskInputs:
     ) -> np.ndarray:
         """Read an exact window of one mask plane as a ``(h, w)`` array of its stored labels.
 
-        The window is bitwise that slice of :meth:`read_mask`, in the mask's stored integer
-        (or boolean) pixel type: nothing is relabelled, cast or made binary, whatever the
-        declared representation. Only the stored pieces the window intersects are read (TIFF
-        strips or tiles, OME-Zarr chunks), and only the window's labels are checked
+        The window holds the values of that slice of :meth:`read_mask`, in the mask's stored integer
+        (or boolean) pixel type and native byte order (#359): nothing is relabelled, cast or made
+        binary, whatever the declared representation. Only the stored pieces the window intersects
+        are read (TIFF strips or tiles, OME-Zarr chunks), and only the window's labels are checked
         (:func:`.masks.check_labels`).
 
         Parameters
@@ -416,6 +456,10 @@ def _objects_use(selection: FovSelection, mask_id: str) -> MaskSelection:
     return mask
 
 
+_OBJECTS_ADVICE = "work on a smaller image: objects are read from whole planes only"
+"""What else to do about an object set over the memory limit (:meth:`MaskInputs.read_objects`)."""
+
+
 def _volume_memory(opened: OpenMask, limit: int) -> int:
     """Return how much of ``limit`` is left for what is opened beside each plane of a volume.
 
@@ -431,13 +475,9 @@ def _volume_memory(opened: OpenMask, limit: int) -> int:
     itemsize = np.dtype(mask.dtype).itemsize
     plane = math.prod(_yx(mask.axes, mask.shape)) * itemsize
     held = (depth + (depth > 1)) * plane + opened.header_memory()
-    beside = opened.memory_beside()
-    if beside:
-        work = max(READ_FACTOR * plane, plane + beside)
-    else:
-        work = READ_FACTOR * opened.plane_pixels() * itemsize
+    work = opened.read_work()
     if held + work > limit:
-        raise _volume_refusal(mask, held + work, beside, limit)
+        raise _volume_refusal(mask, held + work, opened.memory_beside(), limit)
     return limit - held - plane
 
 

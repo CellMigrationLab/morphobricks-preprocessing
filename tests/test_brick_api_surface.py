@@ -70,8 +70,9 @@ RUN_INPUTS_METHODS = {
     "mask_types": "(self) -> 'tuple[str, ...]'",
     "read_mask": (
         "(self, fov: 'Fov | str', mask_type: 'str', z: 'int | None' = None, "
-        "t: 'int | None' = None) -> 'np.ndarray'"
+        "t: 'int | None' = None, *, memory_limit: 'int' = 1073741824) -> 'np.ndarray'"
     ),
+    "mask_read_memory": "(self, fov: 'Fov | str', mask_type: 'str') -> 'int'",  # #359
     "read_mask_window": (
         "(self, fov: 'Fov | str', mask_type: 'str', *, t: 'int', z: 'int', "
         "bounds: 'tuple[int, int, int, int]', level: 'int' = 0, "
@@ -120,7 +121,8 @@ RUN_INPUTS_METHODS = {
         "requires_calibration: 'Sequence[str]') -> 'None'"
     ),
     "read_objects": (
-        "(self, selection: 'FovSelection', mask_id: 'str', t: 'int', z: 'int') -> 'np.ndarray'"
+        "(self, selection: 'FovSelection', mask_id: 'str', t: 'int', z: 'int', *, "
+        "memory_limit: 'int' = 1073741824) -> 'np.ndarray'"
     ),
     "objects_read_plan": "(self, selection: 'FovSelection', mask_id: 'str') -> 'ObjectsReadPlan'",
     "binary_to_instances": (
@@ -214,6 +216,7 @@ FIELDS = {
         ("result_bytes", "int"),
         ("conversion_bytes", "int"),
         ("memory_estimate", "int"),
+        ("read_bytes", "int"),
     ],
     Provenance: [
         ("resolver_version", "int"),

@@ -988,7 +988,7 @@ morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Prep
 | `--to-instances NEW_ID` | Write the 8-connected objects of a binary mask as the instances mask NEW_ID | one of the two is required |
 | `--to-classes PREFIX` | Write one binary mask `PREFIX_class<value>` per class value of a class image | one of the two is required |
 | `--image PATH` | Convert only this image, relative to the experiment folder (repeatable) | every image with a file of the mask |
-| `--memory-limit SIZE` | Working memory for a mask that keeps its depth slices or time points together, such as `2GiB`; one that needs more is refused | `1GiB` |
+| `--memory-limit SIZE` | The most memory a conversion may use, such as `4GiB`. A mask is converted whole; one that needs more is refused before it is read | `1GiB` |
 
 - `--to-instances` takes a mask declared `binary`, with one depth slice (each time point is
   labelled on its own).

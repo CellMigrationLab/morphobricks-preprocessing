@@ -797,7 +797,7 @@ It gives:
   lets such a file be read. The file is opened once, and a mask that changed while it was read is
   refused (`RUN_FOLDER_STALE`). `read_mask` still needs `z`
   for a mask of several Z planes;
-- `read_objects(selection, mask_id, t, z)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
+- `read_objects(selection, mask_id, t, z, *, memory_limit=)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
   the one helper that reads a resolved selection's `(mask_id, "objects")` use as a new `int32`
   array of the plane's shape, applying the recorded conversion, whole planes only (no window
   argument). An `instances` mask without a conversion gives its stored labels, checked by
@@ -831,7 +831,9 @@ It gives:
   `int32` one 8 bytes per pixel, the stored plane and the copy returned), counting the decoded
   plane only: a compressed file's encoded pieces held while they are decoded (up to the plane's
   compressed size, up to `stored_bytes` for a mask that does not compress), an OME-Zarr chunk
-  that also holds other planes and a few kilobytes of header are not counted. Without a
+  that also holds other planes and a few kilobytes of header are not counted. They are in
+  `read_bytes`, an upper bound of what reading the plane holds before the result is made;
+  `peak_bytes`, the larger of the two, is what `memory_limit` is compared with (#359). Without a
   conversion `conversion_bytes` is 0. With `connected_components` it is
   `masks.binary.labelling_bytes(shape, stored_dtype)`, an upper bound for every plane of that
   shape and type of what `label_binary` allocates beside its input and its result: the larger of
@@ -840,11 +842,20 @@ It gives:
   most one provisional label per 2 × 2 block plus one line, counted three times for its
   doublings; its two line buffers; and the `int64` labels of a plane that could hold more
   components than the `int32` limit). A region read's estimate stays `mask_window_plan`'s, from the stored type;
-- `mask_types()` and `read_mask(fov, type, z=None, t=None)`: the recorded pairing only, read
+- `mask_types()` and `read_mask(fov, type, z=None, t=None, *, memory_limit=)`: the recorded pairing only, read
   as stored through the recorded `axes` and `roles` by preprocessing's reader with
   `check_labels`; a mask changed since the run is refused; a mask entry recorded `shared: true`
   (a 2-D mask shared by every plane, no longer supported) is refused at `open` with a re-run
-  hint, never trusted;
+  hint, never trusted. `mask_read_memory(fov, type)` gives what one such read may hold, from the
+  header only;
+- **masks read whole (issues #359, #671; owner decision of 23 December 2026).** `read_mask`,
+  `read_objects`, the mask conversions (`binary_to_instances`, `classes_to_binary`,
+  `convert-mask`) and the notebook's mask pictures hold a whole plane, so each is refused with
+  `MaskMemoryError` before any pixel is read when it could hold more than `memory_limit` (1 GiB
+  unless given). Counted from the header, as an upper bound: 4 times what the plane is decoded
+  from (`READ_FACTOR`), the header, and what is made of the plane (`peak_bytes`;
+  `masks.whole.conversion_memory`). A region over it is read with `read_mask_window`. The
+  library functions `masks.read_mask` and `read_mask_file` keep the rule below;
 - **masks that keep several planes together (issue #71; owner decision of 15 December 2026).** A
   mask saved one plane per page, or of one plane, is read by its page, with no limit. One plane of
   a mask that keeps several in one TIFF page or OME-Zarr chunk (a volumetric page; a Fiji stack

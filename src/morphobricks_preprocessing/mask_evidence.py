@@ -27,7 +27,8 @@ import numpy as np
 
 from .axes import AxisReview
 from .fingerprint import Fingerprint, current_fingerprint
-from .masks import MaskFile, MaskInventory, read_mask
+from .masks import MaskFile, MaskInventory
+from .masks.whole import read_plane_within
 from .preview import (
     FILE_CHANGED,
     PreviewRefused,
@@ -46,6 +47,7 @@ from .preview_render import (
     png_bytes,
 )
 
+ADVICE = "go on without its picture: the check, the run and the mask step do not need it"
 READ_ERRORS = (PreviewRefused, OSError, ValueError, IndexError)
 """Why a picture or a value count may not be available; each becomes a sentence, never a guess."""
 
@@ -165,7 +167,7 @@ def mask_evidence(
         panel = strip.panels[channel or 0]
         z = strip.z if "Z" in first.axes else None
         t = strip.t if "T" in first.axes else None
-        plane = _read_bound(first, masks.folder, root, (z, t))
+        plane = _read_bound(first, masks.folder, root, (z, t), options.memory_limit)
         values = int(np.unique(plane).size)
         labels = labels_thumbnail(plane, panel.plane).pixels
     except READ_ERRORS as exc:
@@ -191,15 +193,23 @@ def mask_evidence(
 
 
 def _read_bound(
-    mask: MaskFile, folder: Path | None, root: Path, where: tuple[int | None, int | None]
+    mask: MaskFile,
+    folder: Path | None,
+    root: Path,
+    where: tuple[int | None, int | None],
+    memory_limit: int,
 ) -> np.ndarray:
     """Read the mask plane only as the revision whose header was read; refuse another.
 
     A mask bound by the check (:attr:`.masks.MaskFile.bound`) must still have that fingerprint;
-    one found without binding must keep one fingerprint across the read.
+    one found without binding must keep one fingerprint across the read. The whole plane is needed
+    for the exact number of values, so one over ``memory_limit`` is refused before any pixel is
+    read, never sampled (#671): the evidence then says why it has no picture.
 
     Raises
     ------
+    MaskMemoryError
+        The plane is over ``memory_limit``.
     PreviewRefused
         ``file_changed_while_shown``.
     """
@@ -208,7 +218,9 @@ def _read_bound(
     if before is None:
         raise PreviewRefused(FILE_CHANGED, f"the mask {mask.path} is gone: check the folder again.")
     check_unchanged(path, before, f"the mask {mask.path}")
-    plane = read_mask(mask, folder, root, z=where[0], t=where[1])
+    plane = read_plane_within(
+        mask, folder, root, memory_limit, z=where[0], t=where[1], advice=ADVICE
+    )
     check_unchanged(path, before, f"the mask {mask.path}")
     return plane
 

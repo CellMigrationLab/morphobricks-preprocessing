@@ -54,7 +54,10 @@ class ObjectsReadPlan:
         the decoded plane: a compressed file's encoded pieces, which the reader holds while it
         decodes them (up to the plane's compressed size: small for a label mask, up to
         ``stored_bytes`` for one that does not compress), an OME-Zarr chunk that also holds
-        other planes, and a few kilobytes of header are not counted.
+        other planes, and a few kilobytes of header are counted in ``read_bytes`` only.
+    read_bytes
+        An upper bound of what reading the stored plane holds, before the result is made: the
+        plane, all it is decoded from and the file's header (issue #359).
     """
 
     shape: tuple[int, int]
@@ -65,12 +68,20 @@ class ObjectsReadPlan:
     result_bytes: int
     conversion_bytes: int
     memory_estimate: int
+    read_bytes: int = 0
+
+    @property
+    def peak_bytes(self) -> int:
+        """The most ``read_objects`` holds at once: what its ``memory_limit`` is compared with."""
+        return max(self.read_bytes, self.memory_estimate)
 
 
 def objects_read_plan(
-    shape: tuple[int, int], stored_dtype: np.dtype, conversion: str | None
+    shape: tuple[int, int], stored_dtype: np.dtype, conversion: str | None, read_bytes: int = 0
 ) -> ObjectsReadPlan:
     """Return the :class:`ObjectsReadPlan` of a ``(height, width)`` plane of ``stored_dtype``.
+
+    ``read_bytes`` is what the read holds by its file's header (:func:`.whole.whole_plane_memory`).
 
     Raises
     ------
@@ -93,6 +104,7 @@ def objects_read_plan(
         result_bytes=result,
         conversion_bytes=work,
         memory_estimate=stored + result + work,
+        read_bytes=int(read_bytes),
     )
 
 

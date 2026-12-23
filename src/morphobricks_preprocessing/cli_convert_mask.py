@@ -69,8 +69,8 @@ def add_convert_mask_parser(commands: argparse._SubParsersAction) -> argparse.Ar
         "--memory-limit",
         type=parse_size,
         metavar="SIZE",
-        help="working memory for a mask that keeps its depth slices or time points together, "
-        "e.g. 2GiB (default: 1GiB)",
+        help="the most memory a conversion may use, e.g. 4GiB (default: 1GiB). A mask is converted "
+        "whole; one that needs more is refused before it is read",
     )
     return convert
 
