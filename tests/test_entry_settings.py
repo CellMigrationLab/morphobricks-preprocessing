@@ -201,7 +201,8 @@ def test_an_earlier_record_fills_a_setting_with_source_record(inputs):
 def test_the_template_lists_the_folders_values_and_reads_back(inputs, tmp_path):
     text = settings_template(_declaration(), inputs)
     data = tomllib.loads(text)
-    assert data["common"]["channels"] == "<CHOOSE: DNA | ACTIN | all>"
+    assert data["common"]["channels"] == ["<CHOOSE: DNA | ACTIN>"]
+    assert 'channels = ["<CHOOSE: DNA | ACTIN>"]  # or, without the brackets: "all"' in text
     assert data["common"]["patch_size"] == 128  # defaults written out, seen by the person
     assert f"keep_border_objects = false  # Spec default: {CITED}" in text
     assert "channel_index" not in data["common"]  # a recorded fact is never asked
@@ -209,9 +210,76 @@ def test_the_template_lists_the_folders_values_and_reads_back(inputs, tmp_path):
     path.write_text(text, encoding="utf-8")
     with pytest.raises(errors.EntryError, match="ENTRY_SETTING_MISSING"):
         resolve_settings(_declaration(), path, inputs=inputs)
-    path.write_text(text.replace('"<CHOOSE: DNA | ACTIN | all>"', '["DNA"]'), encoding="utf-8")
+    path.write_text(text.replace('"<CHOOSE: DNA | ACTIN>"', '"DNA"'), encoding="utf-8")
     found = resolve_settings(_declaration(), path, inputs=inputs)
     assert found.sources["common.patch_size"] == "given"
+
+
+KINDS = {  # name -> (declaration, the TOML a person writes for each offered word)
+    "text": ({"type": "string", "allowed": ["a", "b"]}, ['"a"', '"b"']),
+    "integer": ({"type": "integer", "allowed": [2, 3]}, ["2", "3"]),
+    "number": ({"type": "number", "allowed": [0.5, 2]}, ["0.5", "2"]),
+    "boolean": ({"type": "boolean", "allowed": [True, False]}, ["true", "false"]),
+    "texts": ({"type": "list[string]", "allowed": ["a", "b"]}, ['"a"', '"b"', '"a", "b"']),
+    "integers": ({"type": "list[integer]", "allowed": [2, 3]}, ["2", "3", "2, 3"]),
+    "numbers": ({"type": "list[number]", "allowed": [0.5, 2]}, ["0.5", "2"]),
+    "items": ({"type": "list", "allowed": ["a", "b"]}, ['"a"', '"b"']),
+    "channels": (
+        {"type": "list[string]", "allowed": {"from_folder": "channel_ids"}},
+        ['"DNA"', '"ACTIN"', '"DNA", "ACTIN"'],
+    ),
+}
+
+
+def _one(kind):
+    """Return the declaration of one setting of ``kind`` that has no default."""
+    defaults = {"settings_version": 1, "common": {kind: {"unit": "", "help": "Choose."}}}
+    return read_declaration("demo", defaults, {f"common.{kind}": KINDS[kind][0]})
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_every_offered_word_filled_into_the_template_is_accepted(kind, inputs, tmp_path):
+    declaration = _one(kind)
+    text = settings_template(declaration, inputs)
+    offered = tomllib.loads(text)["common"][kind]
+    listed = KINDS[kind][0]["type"].startswith("list")
+    assert isinstance(offered, list) is listed
+    placeholder = offered[0] if listed else offered
+    words = KINDS[kind][1]
+    assert placeholder[len("<CHOOSE: ") : -1].split(" | ") == [
+        word.strip('"') for word in words if ", " not in word
+    ]
+    path = tmp_path / "settings.toml"
+    for word in words:
+        path.write_text(text.replace(f'"{placeholder}"', word), encoding="utf-8")
+        found = resolve_settings(declaration, path, inputs=inputs)
+        assert found.sources[f"common.{kind}"] == "given"
+    if kind == "channels":  # the comment's "all", in place of the whole list
+        path.write_text(text.replace(f'["{placeholder}"]', '"all"'), encoding="utf-8")
+        assert resolve_settings(declaration, path, inputs=inputs).values["common.channels"] == "all"
+
+
+@pytest.mark.parametrize("kind", ["texts", "integers", "items", "channels"])
+def test_a_placeholder_left_in_a_list_is_refused_as_missing(kind, inputs, tmp_path):
+    declaration = _one(kind)
+    path = tmp_path / "settings.toml"
+    path.write_text(settings_template(declaration, inputs), encoding="utf-8")
+    with pytest.raises(errors.EntryError) as raised:
+        resolve_settings(declaration, path, inputs=inputs)
+    assert raised.value.code == "ENTRY_SETTING_MISSING"
+    assert raised.value.subjects == (f"common.{kind}",)
+
+
+def test_a_placeholder_beside_other_values_in_a_list_is_invalid():
+    """With no allowed values nothing else would refuse the placeholder."""
+    declaration = read_declaration(
+        "demo",
+        {"settings_version": 1, "common": {"names": {"unit": "", "help": "Names."}}},
+        {"common.names": {"type": "list[string]"}},
+    )
+    assert tomllib.loads(settings_template(declaration))["common"]["names"] == ["<CHOOSE: Names.>"]
+    with pytest.raises(errors.EntryError, match="beside other values"):
+        resolve_settings(declaration, {"common": {"names": ["a", "<CHOOSE: Names.>"]}})
 
 
 def test_folder_values_read_no_pixel(inputs):

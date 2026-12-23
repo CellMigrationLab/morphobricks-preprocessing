@@ -27,7 +27,8 @@ module is the one reader every brick's entry uses:
   ``ENTRY_SETTING_MISSING`` (:mod:`.entry_errors`).
 - **The file to fill** (:func:`settings_template`): what ``<brick> settings -o FILE --run-folder
   RUN`` writes: every default written out, the Spec defaults with their citation, and a
-  ``"<CHOOSE: ...>"`` placeholder listing the allowed values for each required setting with no
+  ``"<CHOOSE: ...>"`` placeholder (inside a list for a list setting) listing the allowed values
+  for each required setting with no
   default.
 """
 
@@ -334,6 +335,11 @@ def _fix_conditional(
                 changed = True
 
 
+def _placeholder(value: object) -> bool:
+    """Return True for a ``"<CHOOSE: ...>"`` text still to fill."""
+    return isinstance(value, str) and value.startswith(PLACEHOLDER)
+
+
 def resolve_settings(
     declaration: EntryDeclaration,
     settings: str | os.PathLike | Mapping | None = None,
@@ -379,11 +385,17 @@ def resolve_settings(
         allowed = _allowed(declared, inputs)
         if key in given:
             value = given[key]
-            if isinstance(value, str) and value.startswith(PLACEHOLDER):
+            listed = declared.type.startswith("list") and isinstance(value, list)
+            unfilled = [_placeholder(item) for item in (value if listed else [value])]
+            if unfilled and all(unfilled):
                 pending.append(declared)
                 continue
             if declared.recorded_fact is not None:
                 problems.append(recorded_fact(key, declared.recorded_fact))
+                continue
+            if any(unfilled):
+                reason = f'"{PLACEHOLDER} ...>" stands beside other values in the list'
+                problems.append(InvalidSetting(key, reason, "Remove the placeholder."))
                 continue
             problem = _value_problem(declared, value, allowed)
             if problem is not None:
@@ -459,6 +471,17 @@ def _allowed_text(declared: SettingDeclaration, inputs: object | None) -> tuple[
     return tuple(v if isinstance(v, str) else json.dumps(v) for v in allowed)
 
 
+def _to_choose(declared: SettingDeclaration, inputs: object | None) -> tuple[object, bool]:
+    """Return the placeholder (inside a list for a list) and whether "all" may replace it."""
+    choices = _allowed_text(declared, inputs)
+    listed = declared.type.startswith("list")
+    whole = bool(listed and choices and declared.from_folder == "channel_ids")
+    if whole:
+        choices = choices[:-1]  # "all", the whole value and never an item
+    text = f"{PLACEHOLDER} {' | '.join(choices) if choices else declared.help}>"
+    return ([text] if listed else text), whole
+
+
 def settings_template(
     declaration: EntryDeclaration,
     inputs: object | None = None,
@@ -468,7 +491,10 @@ def settings_template(
 
     Every setting: the value given, else ``defaults.toml``'s default written out, else the Spec
     default (its citation in a comment), else, when required, ``"<CHOOSE: a | b>"`` with the
-    allowed values from the folder. Recorded facts are left out. A default device is a comment,
+    allowed values from the folder; for a list setting it stands inside a list,
+    ``["<CHOOSE: a | b>"]``, so writing an offered value in its place gives a list (``"all"``,
+    which is not an item of a list, is then offered in a comment). A value in ``given`` is
+    written as it is. Recorded facts are left out. A default device is a comment,
     never a value: a device that stands in a settings file was named (ADR 0002 AR9). The text is
     TOML that ADR 0011's ``load_settings`` reads; :func:`resolve_settings` refuses a placeholder
     left in it.
@@ -476,6 +502,7 @@ def settings_template(
     given = dict(given or {})
     sections: dict[str, dict[str, object]] = {}
     cited: dict[str, str] = {}
+    every: set[str] = set()  # list settings that "all" may replace
     for key, declared in declaration.settings.items():
         if declared.recorded_fact is not None:
             continue
@@ -490,8 +517,9 @@ def settings_template(
         elif _single(allowed, declared) and declared.required == "always":
             value = allowed[0]
         elif declared.required != "never":
-            choices = _allowed_text(declared, inputs)
-            value = f"{PLACEHOLDER} {' | '.join(choices) if choices else declared.help}>"
+            value, whole = _to_choose(declared, inputs)
+            if whole:
+                every.add(key)
         else:
             continue
         sections.setdefault(declared.section, {})[declared.name] = value
@@ -506,5 +534,7 @@ def settings_template(
                 line = f"{line}  # Spec default: {cited[key]}"
                 if name == "device":
                     line = f"# {line}"
+            elif key in every:
+                line = f'{line}  # or, without the brackets: "all"'
         lines.append(line)
     return "\n".join(lines) + "\n"
