@@ -278,16 +278,22 @@ rule to it, and names the `--rule` that continues it and a free ID.
       tissue a little darker than the glass around it. It is then kept: on one of our two test
       slides the whole uterine lumen, 4 to 5 % darker, was kept (about 1 % of the kept area).
     - **Black filling** (exact black, as around a stitched image) is left out as empty space, in pieces
-      of 800 pixels or more. Nearly black pixels are kept as tissue.
+      of 800 pixels or more. Tissue clipped to exact black over such an area, such as a dark fold or
+      dense pigment, is left out too. Nearly black pixels are kept.
     - **Little glass and a white border.** A white border, white filling or glare does no harm while
-      the image shows clear glass of its own. Without it, the white is taken as the glass.
+      the image shows clear glass of its own. Without it, the white is taken as the glass,
+      unless the image holds a pale, even area: that is then taken as the glass and left out, even if
+      it is tissue. The command warns when there is more pure white than glass.
 - **How far it was checked.** On hand-drawn areas of nine public images it kept 98 to 99 % of the
   tissue and 0.4 to 0.6 % of the glass. The 3.5 % was chosen after all nine images had been seen, so
   this is only a partial check on new images: look at your own masks.
 - **Warnings.** The mask is always written, but `tissue-mask` (and the notebook card, and
   `warnings` on the Python results) warns you when 95 % or more of the image is kept, and when no
   clear area of bare glass was found. The second warning is a check on the colours in the image: it
-  can miss an image without glass, and it can also appear when there is glass of uneven colour.
+  can miss an image without glass, and it can also appear when there is glass of uneven colour. A
+  third warning says that much of the image is pure white and that a darker, even area was taken as
+  the glass. If the white is filling, the mask is right. If the white is the glass itself, pale
+  tissue may be missing: draw or supply your own mask.
 - **Dirt and faint tissue.** Pen marks, dust, hairs, cover-slip edges and other dirt larger than 200 pixels are
   kept as tissue, because they are darker than the glass. Very pale stroma is lost in places, and
   out-of-focus edges can be a few pixels too wide.

@@ -1820,7 +1820,9 @@ written (`ValueError`), naming the rule that continues it, when one known rule d
 command and shown by the notebook card, also for a reused mask: when `fractions["kept"]` is at
 least 0.95 (any rule), and, under v2 and v3, when the plane shows no bare glass (`glass_found`
 False: the search above found neither a level nor pure white; from the joint histogram, so the same
-on both routes; v2's own white is unchanged). Neither is recorded in the lineage line, and neither changes the mask.
+on both routes; v2's own white is unchanged), and, under v3, when pure white holds more pixels than
+the level taken as the glass (`glass_found` `"unsure"`): white filling round a pale glass and pale
+tissue on clipped glass cannot be told apart. None is recorded in the lineage line, and none changes the mask.
 
 **Inputs, refused before any pixel is read** (a `ValueError` naming the position): the position
 is resolved by its image path from `RunInputs.fovs()`, and a caller's `image_type`, axes, counts

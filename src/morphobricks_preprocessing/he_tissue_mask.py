@@ -63,7 +63,7 @@ from morphobricks_normalization import stain
 from .code_identity import code_identity
 from .he_tissue_compute import PRESET, PRESET_VERSION, SOURCE_AXES, colour_maths
 from .he_tissue_file import check_written, publish_mask
-from .he_tissue_glass import Warned, glass_share, plane_white
+from .he_tissue_glass import GlassFound, Warned, glass_share, plane_white
 from .he_tissue_inspection import check_ready, published, stage, whole_plane_pictures
 from .he_tissue_reuse import (
     BatchChecks,
@@ -158,7 +158,8 @@ class TissueMaskResult(Warned):
         the inspection it was written with; else None.
     glass_found
         Whether the image shows bare glass (:func:`.he_tissue_glass.plane_white`); None for a
-        rule that does not look for it (v1). Found again by each call, never recorded.
+        rule that does not look for it (v1); ``"unsure"`` (v3) when exact white holds more
+        pixels than the glass taken. Found again by each call, never recorded.
     """
 
     image: str
@@ -172,7 +173,7 @@ class TissueMaskResult(Warned):
     execution: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
     inspection: str | None = None
     inspection_note: str | None = None
-    glass_found: bool | None = None
+    glass_found: GlassFound = None
 
     @property
     def record(self) -> dict:
@@ -219,7 +220,7 @@ class TissueMaskPreview(Warned):
     rule: Mapping[str, Any]
     code: Mapping[str, Mapping[str, object]]
     white: tuple[float, float, float] | None = None
-    glass_found: bool | None = None
+    glass_found: GlassFound = None
 
     @property
     def reusable(self) -> bool:
@@ -581,7 +582,7 @@ def _lineage_record(planned: Mapping[str, Any], computed: _Computed) -> dict:
     return {key: found[key] for key in BM15_LINE_KEYS}
 
 
-def _result(image: str, text: str, *, published: bool, glass: bool | None) -> TissueMaskResult:
+def _result(image: str, text: str, *, published: bool, glass: GlassFound) -> TissueMaskResult:
     """Return the result of one call from its lineage line as stored."""
     record = json.loads(text)
     return TissueMaskResult(
