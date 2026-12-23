@@ -1,0 +1,42 @@
+# Temporary: removed in this branch's last commit.
+name: Windows commands (temporary)
+on:
+  push:
+    branches: [claude/windows-commands]
+jobs:
+  windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e ".[dev,notebook,zarr,he-mask]"
+      - if: matrix.python-version == '3.11'
+        run: python -m pip install "zarr>=2.18,<3"
+      - run: >-
+          python -m pytest -ra tests/test_brick_helpers.py tests/test_channel_order.py
+          tests/test_check_asks_the_run.py tests/test_convert_record_failure.py
+          tests/test_describe_axes.py tests/test_draft_file_unseen.py
+          tests/test_z_stack_routes.py tests/test_shell_words.py tests/test_dangling_names.py
+          tests/test_entry_record.py tests/test_segmentation_handoff.py
+          tests/test_segmentation_write_lock.py tests/test_inspection_output_safety.py
+          tests/test_modes_lock_report.py
+      # For the record: the link tests with main's program (each is expected to fail).
+      - if: always()
+        continue-on-error: true
+        run: |
+          sed -i 's/new_name(path), "x"/path, "x"/' src/morphobricks_preprocessing/entry_record.py
+          sed -i 's/os.open(new_name(target)/os.open(target/' src/morphobricks_preprocessing/segmentation_handoff.py
+          sed -i 's/os.open(new_name(path)/os.open(path/' src/morphobricks_preprocessing/lock_file.py
+          git diff --stat
+          python -m pytest -ra --tb=line tests/test_dangling_names.py
