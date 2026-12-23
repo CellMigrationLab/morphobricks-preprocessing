@@ -65,6 +65,23 @@ class Thumb:
     note: str = ""
 
 
+def _channel_thumb(panels: tuple[Panel, ...], c: int) -> Thumb:
+    """Draw one channel, or say that the image does not have it."""
+    if c >= len(panels):
+        return Thumb(None, f"the image has no channel {c}")
+    return Thumb(png_bytes(panels[c].pixels), panels[c].note)
+
+
+def _colour_thumb(panels: tuple[Panel, ...]) -> Thumb:
+    """Draw three channels as one colour picture, or say why they cannot be."""
+    try:
+        panel = colour_composite(panels)
+    except ValueError as exc:
+        return Thumb(None, str(exc))
+    note = f"{COLOUR_TEXT}; {panel.note}" if panel.note else COLOUR_TEXT
+    return Thumb(png_bytes(panel.pixels), note)
+
+
 class Thumbnails:
     """Reads and keeps the channel pictures of the units' representative images.
 
@@ -84,6 +101,7 @@ class Thumbnails:
         self.bound = bound
         self._cache = PreviewCache()
         self._strips: dict[tuple[str, int], tuple[Panel, ...] | Thumb] = {}
+        self._drawn: dict[tuple[str | None, int, int | None], Thumb] = {}  # their PNGs (#429)
         self._planes: dict[str, tuple[tuple[int, int], int | None, int | None]] = {}
         self._tiles: dict[tuple[str, bool], TilePictures | Thumb] = {}
         self.where: dict[str, str] = {}
@@ -116,14 +134,7 @@ class Thumbnails:
 
     def get(self, layout: UnitLayout, c: int, *, detail: bool = False) -> Thumb:
         """Return channel ``c`` of the unit's representative image, 256 px or 1024 px detail."""
-        if not layout.image or not layout.usable:
-            return Thumb(None, layout.problem)
-        found = self._read(layout, DETAIL_SIDE if detail else THUMBNAIL_SIDE)
-        if isinstance(found, Thumb):
-            return found
-        if c >= len(found):
-            return Thumb(None, f"the image has no channel {c}")
-        return Thumb(png_bytes(found[c].pixels), found[c].note)
+        return self._thumb(layout, c, detail)
 
     def colour(self, layout: UnitLayout, *, detail: bool = False) -> Thumb:
         """Return the unit's three channels as one colour picture (display only).
@@ -131,17 +142,20 @@ class Thumbnails:
         The note says how it is drawn (:data:`COLOUR_TEXT`); a unit whose image cannot be drawn
         in colour gets no picture and the reason.
         """
+        return self._thumb(layout, None, detail)
+
+    def _thumb(self, layout: UnitLayout, c: int | None, detail: bool) -> Thumb:
+        """Return the picture of channel ``c`` (None: in colour), compressed once (#429)."""
         if not layout.image or not layout.usable:
             return Thumb(None, layout.problem)
-        found = self._read(layout, DETAIL_SIDE if detail else THUMBNAIL_SIDE)
+        side = DETAIL_SIDE if detail else THUMBNAIL_SIDE
+        found = self._read(layout, side)
         if isinstance(found, Thumb):
             return found
-        try:
-            panel = colour_composite(found)
-        except ValueError as exc:
-            return Thumb(None, str(exc))
-        note = f"{COLOUR_TEXT}; {panel.note}" if panel.note else COLOUR_TEXT
-        return Thumb(png_bytes(panel.pixels), note)
+        key = (layout.image, side, c)
+        if key not in self._drawn:
+            self._drawn[key] = _colour_thumb(found) if c is None else _channel_thumb(found, c)
+        return self._drawn[key]
 
     def picture(self, layout: UnitLayout, colour: bool) -> Thumb:
         """Return the unit's picture: the colour picture when shown as colour, else channel 1."""
@@ -178,6 +192,7 @@ class Thumbnails:
         """Read the plane at native pixels (not cached) and return the thumbnail and crop."""
         mapping = confirmed_mapping(self.review, image)
         has_c = mapping.index_of("C") is not None
+        factor = downscale_factor(self._planes[image][0], THUMBNAIL_SIDE)
         planes = []
         try:
             expected = checked_fingerprint(self.bound, image)
@@ -190,16 +205,20 @@ class Thumbnails:
                     z=where[0],
                     c=c if has_c else None,
                     t=where[1],
-                    memory_limit=self.memory_limit,
+                    # what the channels read before still hold counts towards the limit (#432)
+                    memory_limit=max(1, self.memory_limit - sum(p.nbytes for p in planes)),
                 )
                 if plane.reduced:
                     reason = "no 1:1 detail: a plane this large is read reduced"
-                    return no_crop(TilePictures(thumb.png, plane.step, note=thumb.note), reason)
-                planes.append(plane.pixels)
+                    return no_crop(TilePictures(thumb.png, factor, note=thumb.note), reason)
+                own = plane.pixels.base is None  # else it can keep the other channels alive
+                planes.append(plane.pixels if own else plane.pixels.copy())
             check_unchanged(self.root / image, expected, image)  # and after the read
             return tile_pictures(planes, colour, THUMBNAIL_SIDE)
         except READ_ERRORS as exc:
-            return no_crop(TilePictures(thumb.png, 1, note=thumb.note), f"no 1:1 detail: {exc}")
+            return no_crop(
+                TilePictures(thumb.png, factor, note=thumb.note), f"no 1:1 detail: {exc}"
+            )
 
     def plane(self, layout: UnitLayout) -> str:
         """Return which plane the pictures of this unit show ("depth slice 3, time point 0")."""

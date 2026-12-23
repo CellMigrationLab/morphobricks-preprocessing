@@ -215,7 +215,8 @@ tagging the channels again; a saved header name that a new tag drops is confirme
 Declare each mask type before running preprocessing with those masks: right after publishing
 the description, or later for masks added to an existing run. An undeclared mask type is refused
 by `run` (`R_MASK_TYPE_NOT_DECLARED`). How to arrange the masks folder and what each
-representation means for later tools is on [Masks](masks.md).
+representation means for later tools is on [Masks](masks.md). With `--masks`, a warning names a
+mask type whose first TIFF mask is not stored as whole numbers, which `run` refuses.
 
 Prerequisite: a published description in `--output`.
 
@@ -334,7 +335,8 @@ those roles without `--axes`, and still checks them. When an axis has several pl
 do not name it, `describe` and `check` print one `run` command for each role that fits, and you
 use the right one. Images with several depth slices need a
 choice, `--keep-z-stacks` or [`convert --project`](#projecting-z-stacks); without one, `check` and
-`run` stop (`z_stacks_not_chosen`). See
+`run` stop (`z_stacks_not_chosen`). With `--keep-z-stacks`, `check` prints what reading them will
+take, and so does a `run` that reads every image. See
 [Z-stacks: keep them or project them](calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 
 `run` checks the axes with the roles given. When all is well it says that every image names its
@@ -776,7 +778,8 @@ planes are read and written in blocks within `--memory-limit`.
   dimension cannot say how the pages split, and nothing guesses it. Save it again with its
   dimensions (for example as a hyperstack in Fiji, which writes ImageJ metadata naming them),
   then check it again.
-- Images of 64-bit integers cannot be saved as OME-TIFF (`cannot_convert_pixel_type`).
+- Images of 64-bit integers cannot be saved as OME-TIFF (`cannot_convert_pixel_type`); OME-Zarr
+  (`--store ome-zarr`) keeps them as they are.
 - Images whose planes cannot be read within the memory limit, and a folder without the space for
   the copies, are refused before anything is written. An original that changes while `convert`
   reads its metadata is refused (`source_changed_during_check`); convert again once nothing

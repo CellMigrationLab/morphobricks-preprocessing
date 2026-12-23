@@ -86,7 +86,7 @@ def write_generation(
         # and reuse) and the content digest of the table as read back and checked (identity).
         histogram_table_sha256=tables[0],
         histogram_table_content_sha256=tables[1],
-        versions=package_versions(),
+        versions={**package_versions(), **rows.older},
         written_at=datetime.now(UTC).isoformat(timespec="seconds"),
         experiment_design_sha256=design_sha256,
         masks=masks,

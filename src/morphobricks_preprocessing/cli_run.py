@@ -26,6 +26,7 @@ from typing import Literal
 from .axes import AxisMapping, reference_axes
 from .channel_identity import channel_identity_text
 from .cli_consumer import add_consumer_options, consumer_keywords
+from .cli_next_steps import cost_text
 from .cli_run_options import SETTING_OPTIONS, add_run_settings
 from .cli_run_options import parse_size as parse_size
 from .dataset_run import (
@@ -259,7 +260,7 @@ def run_command(args: argparse.Namespace) -> int:
     request = _run_request(args, plan, links)
     if plan.axes_problem is not None or request is None:
         return 1
-    _print_inputs(args, plan)
+    _print_inputs(args, plan, request)
     if links is not None:
         print(lab_links_text(links))
         print()
@@ -444,7 +445,7 @@ def _run_request(
         return None
 
 
-def _print_inputs(args: argparse.Namespace, plan: PreprocessingPlan) -> None:
+def _print_inputs(args: argparse.Namespace, plan: PreprocessingPlan, request: RunRequest) -> None:
     """Print the axis roles and the image type the plan uses (the run's, decided there)."""
     recorded, review = plan.recorded, plan.axis_review
     if plan.axes is None:
@@ -463,6 +464,16 @@ def _print_inputs(args: argparse.Namespace, plan: PreprocessingPlan) -> None:
     print()
     if plan.reread is not None and args.mode != FULL:
         print(f"{plan.reread}\n", flush=True)
+    _print_cost(plan, request)
+
+
+def _print_cost(plan: PreprocessingPlan, request: RunRequest) -> None:
+    """Say what reading the kept Z-stacks will take, when this run reads every image (#824)."""
+    every = plan.recorded is None or plan.reread is not None or request.mode.name == FULL
+    if every and plan.inputs.keep_z_stacks and plan.axis_review is not None:
+        verify = request.mode.verify_content
+        if text := cost_text(plan.preflight, plan.axis_review, request.memory_limit, verify):
+            print(f"{text}\n", flush=True)
 
 
 def image_type_note(

@@ -15,7 +15,7 @@ from morphobricks_normalization.fitting import ChannelScopeIncompleteError
 from morphobricks_normalization.histogram import PlaneHistogram
 from morphobricks_normalization.pooling import NoValidPixelsError, PooledHistogram
 from morphobricks_normalization.records import LEVELS, PlaneRecord, group_records
-from morphobricks_normalization.settings import PARTIAL_CHANNELS
+from morphobricks_normalization.settings import DEFAULT_PERCENTILE, PARTIAL_CHANNELS
 
 from .axes import AxisMapping, AxisReview, axis_length_ranges, axis_name
 from .dataset import BalanceTable
@@ -354,7 +354,7 @@ class GroupSummary:
 def group_summaries(
     records: Sequence[PlaneRecord],
     level: str,
-    percentiles: Sequence[float] = (1.0, 99.8),
+    percentiles: Sequence[float] = DEFAULT_PERCENTILE,
     *,
     pool_channels: bool = False,
     partial_channels: str = "refuse",
