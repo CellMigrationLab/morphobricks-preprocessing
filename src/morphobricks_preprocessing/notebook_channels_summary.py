@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     import ipywidgets as widgets
 
     from .channel_labels import UnitLayout
+    from .notebook_channels_repeat import RepeatRows
     from .notebook_channels_view import AnswerStore
 
 
@@ -28,6 +29,7 @@ class _GridSummary:
     layouts: Sequence[UnitLayout]
     labels: list[str]
     message: str
+    by_repeat: RepeatRows
     usage_html: widgets.HTML
     problem: widgets.HTML
     status: widgets.HTML
@@ -78,7 +80,8 @@ class _GridSummary:
         """Return the status: what is still to answer, or that every channel is tagged."""
         answers = self.store.answers()
         left = remaining(self.layouts, answers.units, self.labels)
-        if left.done:
+        refused = len(self.by_repeat.listed())  # tagged or not, the save waits for them (#420)
+        if left.done and not refused:
             return ui.status("ok", f"Every channel of every one of the {total} folders is tagged.")
         parts = []
         if left.cells:
@@ -87,6 +90,8 @@ class _GridSummary:
             parts.append(f"{left.types} image type(s) still to choose")
         if left.blocked:
             parts.append(f"{left.blocked} folder(s) cannot be tagged")
+        if refused:
+            parts.append(f"{refused} folder(s) to confirm (their repeat's row did not fill them)")
         return ui.status("warn", "Not finished: " + ", ".join(parts) + ".")
 
 

@@ -256,15 +256,15 @@ class TagMatrix:
         finally:
             self.setting_tick = False
 
-    def take_back(self) -> None:
-        """Write the strict page's draft back (the statement unticked).
+    def take_back(self) -> bool:
+        """Write the strict page's draft back (the statement unticked); False when refused.
 
         Every user save since the first no-click tags was applied to it as to the draft
         (:mod:`.strict_draft`): the units tagged with no click are untagged, a unit the user
         clicked on keeps the tags of the click, and the aliases are those the strict page holds
         after the same saves.
         """
-        restore_strict(self.grid.store)
+        return restore_strict(self.grid.store)
 
     # What is in the matrix -----------------------------------------------------------------
 
