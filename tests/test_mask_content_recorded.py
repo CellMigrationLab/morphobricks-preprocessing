@@ -12,7 +12,7 @@ from described_tree import run_described
 from morphobricks_preprocessing import RunInputs
 from morphobricks_preprocessing.axes import prefill_mapping
 from morphobricks_preprocessing.manifest import ManifestFormatError, RunManifest, read_manifest
-from morphobricks_preprocessing.manifest_versions import check_mask_content
+from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION, check_mask_content
 from morphobricks_preprocessing.mask_scan import MASK_REPORT_FILENAME
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run_folder_errors import RunFolderError
@@ -112,7 +112,7 @@ def test_a_version_7_run_opens_and_its_mask_report_is_kept(tree, tmp_path):
     data = as_version_7(again)
     (out / "run_manifest.json").write_text(json.dumps(data, indent=2), "utf-8")
     (out / MASK_REPORT_FILENAME).write_text("{}", "utf-8")
-    assert _run(tree, out)["manifest_version"] == "8"
+    assert _run(tree, out)["manifest_version"] == MANIFEST_VERSION
     assert (out / MASK_REPORT_FILENAME).exists()  # the masks are the same
 
 

@@ -320,7 +320,7 @@ def test_every_row_has_its_position_id(experiment):
         rel: rel.rsplit("/", 1)[-1].removesuffix(".tif") for rel in IMAGES
     }
     data = json.loads(result.manifest_path.read_text(encoding="utf-8"))
-    assert data["manifest_version"] == "7" and data["schema_version"] == "6"
+    assert data["schema_version"] == "6"
     assert all("position_id" in f for f in data["files"])
 
 

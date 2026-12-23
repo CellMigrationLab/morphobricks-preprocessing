@@ -1,5 +1,6 @@
-"""Manifest version "7" is written; "7", "6" and "5" are read (Spec ADR 0008-0010; decision 10).
+"""Manifest version "8" is written; "8", "7", "6" and "5" are read (Spec ADR 0008-0010; #609).
 
+Version 8 is version 7 with each mask's content SHA-256 (``test_mask_content_recorded.py``).
 Version 7 is version 6 with the required ``consumer_check`` record (Spec ADR 0009) and the
 fields of planes and volumes (Spec ADR 0010: ``test_volume_record_runs.py``); a version 6
 manifest is read as written, without them, and never holds one. Version 6 records the histogram
@@ -64,7 +65,7 @@ def test_every_run_writes_version_7_with_its_description(experiment, verify_cont
     assert data["experiment_description"]["sha256"]
     assert data["settings"]["verify_content"] is verify_content
     assert all(bool(e.get("content_sha256")) is verify_content for e in data["files"])
-    assert RunInputs.open(out).manifest.manifest_version == "8"
+    assert RunInputs.open(out).manifest.manifest_version == MANIFEST_VERSION
 
 
 def test_turning_content_verification_off_recomputes_every_row(experiment):
@@ -75,7 +76,7 @@ def test_turning_content_verification_off_recomputes_every_row(experiment):
     off = run_described(root, output_folder=out, mode=RunMode("restart", verify_content=False))
     assert off.written and off.read == tuple(IMAGES)
     assert off.rebuild_reason == "content verification (verify_content) was turned off"
-    assert _data(out)["manifest_version"] == "8"
+    assert _data(out)["manifest_version"] == MANIFEST_VERSION
 
 
 @pytest.mark.parametrize("version", ["1", "2", "3", "4", "9", "²"])
@@ -104,7 +105,7 @@ def test_a_refused_older_manifest_is_replaced_by_the_next_run(experiment):
     _write(out, data)
     again = run_described(root, TYX, output_folder=out)
     assert again.written and again.read == tuple(IMAGES)  # nothing reused from it
-    assert _data(out)["manifest_version"] == "8"
+    assert _data(out)["manifest_version"] == MANIFEST_VERSION
 
 
 @pytest.mark.parametrize(
@@ -169,7 +170,7 @@ def test_a_version_5_run_is_read_and_refused_with_the_fix_then_recomputed(experi
     assert again.rebuild_reason == "the earlier table uses a different format version"
     assert not old.exists() and (out / "plane_histograms.parquet").exists()
     assert any(r.startswith("plane_histograms.csv") for r in again.replaced), again.replaced
-    assert RunInputs.open(out).manifest.manifest_version == "8"
+    assert RunInputs.open(out).manifest.manifest_version == MANIFEST_VERSION
 
 
 def test_a_version_5_manifest_is_never_written(experiment, tmp_path):
@@ -232,7 +233,7 @@ def test_a_version_6_manifest_is_read_as_written_without_a_consumer_check(experi
     assert RunInputs.open(out).manifest.manifest_version == "6"
     again = run_described(root, TYX, output_folder=out)
     assert again.written and again.read == ()  # its rows are reused: the same table version
-    assert _data(out)["manifest_version"] == "8"
+    assert _data(out)["manifest_version"] == MANIFEST_VERSION
 
 
 @pytest.mark.parametrize(

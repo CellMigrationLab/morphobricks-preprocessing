@@ -496,7 +496,7 @@ opens the run:
 - an output folder that is not a run (`RUN_FOLDER_NOT_A_RUN`) or holds a stopped run
   (`RUN_FOLDER_STOPPED`, *A stopped run* below), and one without a published description
   (`A_DESCRIPTION_REQUIRED`, §0);
-- a manifest of a version other than 6 or 5 (`RUN_FOLDER_VERSION`). A version 5 manifest is read,
+- a manifest of a version other than 8, 7, 6 or 5 (`RUN_FOLDER_VERSION`). A version 5 manifest is read,
   but its run is refused (`RUN_FOLDER_VERSION`, run preprocessing again into the same output
   folder): its table is the schema version 5 `plane_histograms.csv`, which no reader of this
   release reads (Spec ADR 0008); nothing is converted;

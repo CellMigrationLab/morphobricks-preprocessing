@@ -210,19 +210,19 @@ class RunManifest:
     consumer_check
         The consumer check (Spec ADR 0009, :mod:`.consumer_record`): the checked form when the
         run was checked for a consumer, else ``{"consumer": None, "available": [...]}``.
-        Required in a version 7 manifest; None only in a version 6 or 5 manifest read back.
+        Required in versions 8 and 7; None only in a version 6 or 5 manifest read back.
     checks, statistics_artifacts, z_handling
         The recorded warnings (:mod:`.manifest_checks`), whether the tables were computed, and
         whether Z-stacks were kept or projected (:mod:`.manifest_volume`): Spec ADR 0010 VC5,
-        VC1, VZ32. Required in version 7 and derived from the entries; None before it.
+        VC1, VZ32. Required in versions 8 and 7, derived from the entries; None before it.
     small_copies
-        Reserved for the report's small pictures: required in version 7 and null.
+        Reserved for the report's small pictures: required in versions 8 and 7, null.
     schema_version
         Version of the histogram table format, as text: ``"6"`` (``"5"`` in a version 5
         manifest).
     manifest_version
-        Version of the manifest format (:mod:`.manifest_versions`): ``"7"``, the only one
-        written; ``"6"`` and ``"5"`` are read too, any other is refused.
+        Version of the manifest format (:mod:`.manifest_versions`): ``"8"``, the only one
+        written; ``"7"``, ``"6"`` and ``"5"`` are read too, any other is refused.
     """
 
     experiment_root: str
