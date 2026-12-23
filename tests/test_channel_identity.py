@@ -90,7 +90,7 @@ def test_consistent_units_give_no_finding():
     assert report.findings == () and report.not_checked == ()
     assert report.validation_issues() == []
     assert len(report.units) == 8 and len(report.signatures) == 24 and report.compared == 24
-    assert "24 unit channels compared: each looks like the same channel" in (
+    assert "24 channels of single technical repeats compared: each looks like the same channel" in (
         channel_identity_text(report)
     )
 

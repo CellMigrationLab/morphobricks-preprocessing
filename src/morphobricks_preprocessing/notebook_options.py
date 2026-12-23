@@ -148,10 +148,12 @@ def serial_note(cap: float, need: int) -> str:
 
 
 WORKERS_HELP = (
-    "Each image is read whole in its own thread. The outputs are byte-identical whatever the "
-    "number. The speed-up is modest: most of the histogram work holds Python's global "
-    "interpreter lock (GIL), so the threads mostly take turns. More images at once also needs "
-    "more memory: each holds its own plane (or block) in memory."
+    "Each image is read whole in its own thread. Unless you choose the number or the memory cap "
+    "here, the run reads small images (fewer than 4 million pixel values, all channels and planes "
+    "counted) one at a time, which is faster. The outputs are "
+    "byte-identical whatever the number. The speed-up is modest: most of the histogram work holds "
+    "Python's global interpreter lock (GIL), so the threads mostly take turns. More images at "
+    "once also needs more memory: each holds its own plane (or block) in memory."
 )
 MAX_RAM_HELP = (
     "With Auto only: the memory the run may use, in GiB (0: no cap). Auto then reads only as "
@@ -164,7 +166,9 @@ _MAX_PLOTTED_GROUPS = 12
 _CHECK_LABELS = {
     "image_intensity_outlier": "Image outlier",
     "repeat_intensity_shift": "Repeats differ",
+    "tissue_mostly_lost": "Tissue mostly lost",
     "saturated_image": "Saturated",
+    "saturated_signal": "Signal saturated",
     "no_intensity_spread": "No spread",
     "channel_without_finite_pixels": "Not checked",
     "image_outlier_not_assessable": "Outlier not assessable",

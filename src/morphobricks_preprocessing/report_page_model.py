@@ -25,6 +25,7 @@ from .description import Description
 from .image_qc_table import QcRow
 from .intensity import IntensityReport
 from .manifest import RunManifest
+from .mask_follow import Follows
 from .mask_scan import MaskReport
 from .notebook_values import natural_key
 
@@ -54,6 +55,8 @@ class Findings:
     reason: str = ""
     defaulted: tuple[str, ...] = ()
     """Limits the run did not record, recomputed with their defaults (ChatGPT fo F2)."""
+    smaller: tuple[str, ...] = ()
+    """Images left out of ``intensity``: a difference too small to list."""
 
 
 @dataclass(frozen=True)
@@ -104,11 +107,16 @@ class MaskPage:
     relationships_sha256: str | None = None
 
 
+LEFT_OUT = "it is over the page's limits for pictures"
+"""Why a picture is not shown when the others took the room for pictures."""
+
+
 @dataclass(frozen=True)
 class DrawnMask:
     """One mask drawn on a picture: a region is tinted outside it, else objects are outlined.
 
-    ``colour`` is the place of the mask's outline colour, the same one on every picture.
+    ``colour`` is the place of the mask's colour in :data:`.report_page_pictures.OUTLINES`, the
+    same one on every picture.
     """
 
     mask_id: str
@@ -123,7 +131,8 @@ class Shot:
 
     ``channels`` is one channel ID, or the three of a colour image. The pictures of one
     ``group`` share their grey range. ``centre`` shows the middle of the plane instead of all
-    of it.
+    of it. ``side`` is the picture's long side at most, ``within`` (0: no limit) the source
+    pixels read on each side of the middle of the plane at most.
     """
 
     key: str
@@ -132,13 +141,16 @@ class Shot:
     group: str = ""
     masks: tuple[DrawnMask, ...] = ()
     centre: bool = False
+    side: int = 512
+    within: int = 0
 
 
 @dataclass(frozen=True)
 class Picture:
     """What :mod:`.report_page_pictures` made of a :class:`Shot`: a PNG, or why there is none.
 
-    ``note`` is what to know about the pixels (flat, not finite, dim, shown smaller).
+    ``note`` is what to know about the pixels (flat, not finite, dim, shown smaller);
+    ``across`` the micrometres its width shows (None: not known), for the scale bar.
     """
 
     shot: Shot
@@ -148,6 +160,7 @@ class Picture:
     plane: str = ""
     reason: str = ""
     note: str = ""
+    across: float | None = None
 
 
 @dataclass(frozen=True)
@@ -250,6 +263,8 @@ class PageInputs:
         Each biological repeat's pixels pooled per channel, from the histogram rows.
     stacks
         The Z-stacks' orientation pictures (:mod:`.report_page_volume_pictures`).
+    follows
+        How each mask stands out in each channel of its images (:mod:`.mask_follow`).
     """
 
     manifest: RunManifest
@@ -267,6 +282,7 @@ class PageInputs:
     records_used: tuple[tuple[str, str], ...] = ()
     groups: RepeatGroups = field(default_factory=RepeatGroups)
     stacks: StackPictures = field(default_factory=StackPictures)
+    follows: Follows = field(default_factory=Follows)
 
     @cached_property
     def repeat_names(self) -> dict[tuple[str, str], str]:
@@ -316,11 +332,22 @@ def scrub(text: str, roots: Sequence[str]) -> str:
 
 _START = r"(?:/(?=[^\s/][^/\n<>]*/)|[A-Za-z]:[\\/]|\\\\(?=[^\s\\]))"
 """How an absolute path begins: POSIX (of at least two parts), a Windows drive or UNC."""
-_FOLDERS = r"(?:[^\\/\n<>\"`]*[\\/]+)*"
 _KNOWN = "tiff?|zarr|parquet|jsonl?|toml|csv|txt|html|log|png|jpe?g|npy|py|ipynb|partial"
+_SAYS = (
+    "is|are|was|were|has|have|holds?|cannot|can|could|does|do|did|may|must|differs?|exists?|already"
+    "|after|before|while|changed|contains?|contradicts|declares|gives|lists?|names|needs|reaches"
+    r"|records?|recorded|remains|line \d+|for loading|given as|as the|by hand|yourself"
+)
+"""The words that messages of this package put after a path."""
+_STOP = (
+    rf"(?![:;.,]\s| (?:->|--|\()| (?:{_SAYS})\b| (?:(?:and|from|in|or|to) )?{_START}"
+    rf"|\.(?:{_KNOWN})(?:[\s,;:)]|$))"
+)
+"""What a path written without quotes never goes past, so that the message after it stays."""
+_FOLDERS = rf"(?:(?:{_STOP}[^\\/\n<>\"`])*[\\/]+)*"
 _NAME = (
-    rf"(?:(?:(?![:;.,] )[^\\/\n<>\"`])*\.(?:{_KNOWN})\b"  # up to the extension
-    r"|(?:(?![.,]?(?:\s|$))[^\\/\n<>\"'`,;:)]| (?=\S))*)"  # no extension: the whole clause
+    rf"(?:(?:{_STOP}[^\\/\n<>\"`])*\.(?:{_KNOWN})\b"  # up to the extension
+    rf"|(?:{_STOP}(?![.,]?(?:\s|$))[^\\/\n<>\"'`,;:)]|{_STOP} (?=\S))*)"  # no extension: the clause
 )
 _OTHER_PATH = re.compile(
     rf"(?<=')(?={_START})[^'\n]+(?=')|(?<=\")(?={_START})[^\"\n]+(?=\")"
@@ -330,8 +357,10 @@ _OTHER_PATH = re.compile(
 """An absolute path, whole: folder and file names may hold spaces.
 
 In quotes it ends at the quote. Without quotes, where a name with spaces ends cannot be told, so
-it ends at the last known file extension or at the punctuation that closes the clause: some words
-after the path may be hidden too, and no part of the path is shown.
+it ends at the first known file extension, at the punctuation that closes the clause, at an arrow
+or at a word that messages put after a path (:data:`_STOP`). The price: of a folder name that holds
+one of these (``Dr. Ada``), the part after it is shown. The path is always hidden at least up to its
+first space.
 """
 
 

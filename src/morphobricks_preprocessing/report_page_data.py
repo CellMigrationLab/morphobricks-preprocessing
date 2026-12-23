@@ -17,6 +17,7 @@ from .frame_intervals import (
 )
 from .manifest_files import FileEntry
 from .report_kit import esc, table_html
+from .report_page_model import PageInputs
 
 MAX_ROWS = 500
 """Rows of the channels table at most; the manifest records them all."""
@@ -103,4 +104,31 @@ def channels_table(files: Sequence[FileEntry]) -> str:
     )
 
 
-__all__ = ["MAX_ROWS", "calibrated", "calibration_table", "channels_table", "dimensions_table"]
+def declared_channels_html(inputs: PageInputs) -> str:
+    """Return the declared channels and the header names recorded for them."""
+    names: dict[str, set[str]] = {}
+    for f in inputs.manifest.files:
+        for i, channel in enumerate(f.channel_ids):
+            if i < len(f.channel_names) and f.channel_names[i]:
+                names.setdefault(channel, set()).add(f.channel_names[i])
+    declared = inputs.description.channels if inputs.description is not None else {}
+    ids = sorted(set(declared) | {c for f in inputs.manifest.files for c in f.channel_ids})
+    rows = [
+        (
+            channel,
+            (declared[channel].display_name or "") if channel in declared else "not declared",
+            ", ".join(sorted(names.get(channel, ()))) or "none in the headers",
+        )
+        for channel in ids
+    ]
+    return table_html(("channel ID", "declared name", "names in the image headers"), rows)
+
+
+__all__ = [
+    "MAX_ROWS",
+    "calibrated",
+    "calibration_table",
+    "channels_table",
+    "declared_channels_html",
+    "dimensions_table",
+]

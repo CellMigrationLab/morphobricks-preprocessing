@@ -89,6 +89,7 @@ th, td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var
 th { color: var(--text-2); font-weight: 600; cursor: pointer; user-select: none; }
 th[aria-sort="ascending"]::after { content: " ▲"; font-size: 10px; }
 th[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }
+th.num { text-align: right; }
 td.num { font-variant-numeric: tabular-nums; text-align: right; }
 td:not(.num) { white-space: normal; overflow-wrap: anywhere; min-width: 8ch; }
 ul.significant li, .feature-head h4 { overflow-wrap: anywhere; }
@@ -298,6 +299,11 @@ section.action h2 { font-size: 20px; margin: 4px 0 6px; }
 .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 12px; margin-top: 8px; }
 .pictures.two { grid-template-columns: 1fr 1fr; }
+.pictures.large { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+.view { position: relative; display: block; }
+.scale { position: absolute; right: 3%; bottom: 3%; border-top: 4px solid #ffffff; color: #ffffff;
+  font-size: 12.5px; line-height: 1.25; text-align: center; white-space: nowrap;
+  text-shadow: 0 0 3px #000000, 0 0 3px #000000; box-shadow: 0 0 2px #000000; }
 figure.shown { background: none; border: 2px solid transparent; border-radius: 8px;
   min-width: 0; padding: 0; }
 figure.shown.hot { border-color: var(--hot); }

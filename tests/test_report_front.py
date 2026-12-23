@@ -1,0 +1,114 @@
+"""The first card's facts: movies, imaging by condition, masks and what was not checked."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace as Fake
+
+from morphobricks_preprocessing.recorded_sizes import RecordedSize
+from morphobricks_preprocessing.report_page_actions import _unpaired, todo_card
+from morphobricks_preprocessing.report_page_front import (
+    in_named_series,
+    named_series,
+    quality_gap,
+    series_facts,
+)
+from morphobricks_preprocessing.report_page_imaging import imaging_table, setting_facts
+from morphobricks_preprocessing.report_page_masks import mask_facts
+from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
+
+
+def _file(path, z=1, t=1, shape=(8, 9), step=None, kind="plane"):
+    condition = path.split("/")[0]
+    sizes = () if step is None else (RecordedSize("Z", step, "micrometer", "header"),)
+    return Fake(
+        relative_path=path,
+        labels=(condition, "r1", "single"),
+        z_count=z,
+        t_count=t,
+        plane_count=z * t,
+        image_kind=kind,
+        shape=shape,
+        roles=("Y", "X"),
+        pixel_sizes=sizes,
+    )
+
+
+def _inputs(files, intensity="given", relationships=None, declared=()):
+    return Fake(
+        manifest=Fake(files=files),
+        findings=Fake(intensity=intensity),
+        qc_rows=(),
+        run_report=None,
+        description=None,
+        repeat_names={},
+        masks=Fake(relationships=relationships, declared=declared),
+    )
+
+
+def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():
+    names = ["a/E1_t001.tif", "a/E1_t051.tif", "a/E1_t101.tif", "a/E2_t1.tif", "a/E2_t2.tif"]
+    others = ["a/BR00121438_D07_f01.tif", "a/E1_first.tif", "b/E1_t001.tif"]
+    inputs = _inputs([_file(p) for p in names + others])
+    assert named_series(inputs) == [names[:3]]
+    assert in_named_series(inputs) == set(names[:3])
+    assert series_facts(inputs) == ["By their names, 3 images are time points of 1 recording."]
+
+
+def test_movies_and_stacks_are_said_and_are_never_an_all_clear():
+    movie = _inputs([_file("a/m.tif", z=5, t=7)])
+    assert series_facts(movie)[0] == "The image is a movie: 7 time points."
+    assert "The image is a Z-stack: 5 slices." in series_facts(movie)
+    assert "judged as a whole" in quality_gap(movie)
+    stacks = _inputs([_file("a/s.tif", z=5, kind="volume")])
+    assert quality_gap(stacks).startswith("Image quality not checked: these are Z-stacks")
+    assert quality_gap(_inputs([_file("a/p.tif")])) == ""
+    assert "not available" in quality_gap(_inputs([_file("a/p.tif")], intensity=None))
+    card = todo_card([], gap=quality_gap(stacks))
+    assert "Not checked" in card and "No check flagged" not in card
+    assert "No check flagged anything to look at" in todo_card([])
+
+
+def test_a_setting_counts_only_when_two_conditions_share_no_value():
+    same = [_file("a/1.tif", step=2.0), _file("b/1.tif", step=2.0)]
+    assert setting_facts(_inputs(same)) == []
+    mixed = [_file("a/1.tif", step=2.0), _file("a/2.tif", step=1.0), _file("b/1.tif", step=2.0)]
+    assert setting_facts(_inputs(mixed)) == []
+    (said,) = setting_facts(_inputs([_file("a/1.tif", step=2.0), _file("b/1.tif", step=1.75)]))
+    assert "Z step: a 2 µm, b 1.75 µm" in said and "Image size" not in said
+
+
+def test_the_imaging_table_gives_each_conditions_middle_brightness():
+    def one(condition, value):
+        return Fake(condition=condition, channels=("dna",), median=(value,), p_high=(2 * value,))
+
+    found = Fake(summaries=[one("a", 100.0), one("a", 300.0), one("b", 10.0)])
+    table = imaging_table(_inputs([_file("a/1.tif"), _file("b/1.tif")], found), {"a": "ctrl"})
+    assert "ctrl" in table and "200" in table and "10" in table
+    assert imaging_table(_inputs([_file("a/1.tif")], found), {}) == ""
+
+
+def test_cut_and_empty_outlines_are_on_the_first_card():
+    planes = (PlaneObjects(4, 3), PlaneObjects(0, 0), PlaneObjects(6, 2))
+    report = Fake(objects=(ImageObjects("a/m.tif", "cells", planes),), relationships=(), types={})
+    inputs = _inputs([_file("a/m.tif", t=3)], None, report, (("Cells", "cells", "instance"),))
+    cut, empty = mask_facts(inputs)
+    assert cut.startswith("Cells: the image border cuts 5 of 10 outlines (50 %)")
+    assert empty == "Cells: no outline in 1 of 3 time points."
+
+
+def test_an_unpaired_design_is_not_called_incomplete():
+    files = [_labelled("a", "e1"), _labelled("b", "e2")]
+    names = {("a", "e1"): "e1", ("b", "e2"): "e2"}
+    inputs = Fake(manifest=Fake(files=files), description=object(), repeat_names=names)
+    kind, title, _ = _unpaired(inputs)
+    assert (kind, title) == ("know", "Each biological repeat is in one condition only")
+    more = Fake(
+        manifest=Fake(files=[*files, _labelled("b", "e1")]),
+        description=object(),
+        repeat_names={**names, ("b", "e1"): "e1"},
+    )
+    assert _unpaired(more)[0] == "check"
+
+
+def _labelled(condition, repeat):
+    return Fake(labels=(condition, repeat, "single"))

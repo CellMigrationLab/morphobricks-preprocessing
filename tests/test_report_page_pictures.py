@@ -25,6 +25,7 @@ from morphobricks_preprocessing.planes import PlaneMemoryError
 from morphobricks_preprocessing.preview_render import outline
 from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import picture_html
+from morphobricks_preprocessing.report_page_mask_shots import mask_shots
 from morphobricks_preprocessing.report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -69,7 +70,8 @@ def shots_of(run, inputs):
 def test_each_condition_is_shown_with_its_mask_outlines(run, inputs):
     shots, masks = shots_of(run, inputs)
     fields = [s for s in shots if s.masks]
-    assert len(fields) == len({f.labels[0] for f in inputs.manifest.files})
+    conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
+    assert {conditions[s.path] for s in fields} == set(conditions.values())
     shown = pictures.read_pictures(inputs, shots, run.experiment, masks)
     for shot in fields:
         found = shown[shot.key]
@@ -79,7 +81,7 @@ def test_each_condition_is_shown_with_its_mask_outlines(run, inputs):
         ]
         assert found.png != plain.png
     page = render_page(replace(inputs, pictures=shown), ())
-    assert "See whether the masks follow the image" in page and "Yellow lines: Cells" in page
+    assert "See whether the masks follow the image" in page and "; yellow lines." in page
 
 
 def test_the_run_writes_the_pictures_into_its_page(run):
@@ -145,6 +147,11 @@ def test_outlines_lie_exactly_on_the_plane_and_crop_shown(tmp_path, monkeypatch,
     assert yellow.any() and np.array_equal(yellow, outline(middle))
 
 
+def shown_masks(found, named=frozenset()):
+    """Return ``(mask, condition, colour)`` of the masks' pictures, in the order chosen."""
+    return [(m.mask_id, m.condition, m.shot.masks[0].colour) for m in mask_shots(found, set(named))]
+
+
 def test_a_mask_keeps_its_colour_in_every_condition(inputs):
     first, second = sorted({f.labels[0] for f in inputs.manifest.files})
     images = {f.labels[0]: f.relative_path for f in inputs.manifest.files}
@@ -157,28 +164,35 @@ def test_a_mask_keeps_its_colour_in_every_condition(inputs):
         ),
     )
     found = replace(inputs, masks=page)
-    shots = dict(field_shots(found, set()))
-    assert [(m.mask_id, m.colour) for m in shots[first].masks] == [("Cells", 0), ("Nuclei", 1)]
-    assert [(m.mask_id, m.colour) for m in shots[second].masks] == [("Nuclei", 1)]
-    shown = {s.key: Picture(s, png=b"x") for s in shots.values()}
+    assert set(shown_masks(found)) == {
+        ("Cells", first, 0),
+        ("Nuclei", first, 1),
+        ("Nuclei", second, 1),
+    }
+    shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
     body = card(replace(found, pictures=shown), "See whether the masks").body
-    assert "Yellow lines: Cells; light blue lines: Nuclei." in body
+    assert "yellow lines" in body.split("<h3>Nuclei</h3>")[0]
+    assert "light blue lines" in body.split("<h3>Nuclei</h3>")[1]
     only = replace(page, files=page.files[:1])
     found = replace(inputs, masks=only, pictures=shown)
-    assert list(dict(field_shots(found, set()))) == [first]
-    assert (
-        f"No picture of {second}: none of these masks" in card(found, "See whether the masks").body
-    )
+    assert shown_masks(found) == [("Cells", first, 0)]
+    assert f"No picture of {second}: none of the masks" in card(found, "See whether the masks").body
 
 
-def test_a_field_avoids_named_images_and_images_without_a_mask(inputs):
+def test_the_example_avoids_named_images_and_images_without_a_mask(inputs):
     condition = min(f.labels[0] for f in inputs.manifest.files)
     paths = sorted(f.relative_path for f in inputs.manifest.files if f.labels[0] == condition)
-    assert dict(field_shots(inputs, set()))[condition].path == paths[0]
-    assert dict(field_shots(inputs, {paths[0]}))[condition].path == paths[1]
+
+    def first(found, named=()):
+        shots = mask_shots(found, set(named))
+        return next(m.shot.path for m in shots if m.condition == condition)
+
+    assert first(inputs) == paths[0]
+    assert first(inputs, {paths[0]}) == paths[1]
     files = tuple(f for f in inputs.masks.files if f.image != paths[0])
     fewer = replace(inputs, masks=replace(inputs.masks, files=files))
-    assert dict(field_shots(fewer, {paths[1]}))[condition].path == paths[1]
+    assert first(fewer, {paths[1]}) == paths[1]
+    assert dict(field_shots(inputs, {paths[0]}))[condition].path == paths[1]
 
 
 def test_a_replaced_mask_is_named_and_never_drawn(tmp_path):
@@ -203,7 +217,7 @@ def test_every_mask_refused_for_a_condition_is_said(inputs):
         for f in inputs.masks.files
     )
     found = replace(inputs, masks=replace(inputs.masks, files=files))
-    assert "ctrl" not in dict(field_shots(found, set()))
+    assert "ctrl" not in {condition for _, condition, _ in shown_masks(found)}
     shown = card(found, "2 mask files refused")
     assert shown.kind == "problem" and "values 1 and 3" in shown.body
     changed = tuple(
@@ -211,7 +225,7 @@ def test_every_mask_refused_for_a_condition_is_said(inputs):
     )
     found = replace(inputs, masks=replace(inputs.masks, files=changed))
     assert card(found, "4 mask files no longer as recorded")
-    assert not any(s.masks for _, s in field_shots(found, set()))
+    assert mask_shots(found, set()) == []
 
 
 def test_a_mask_taken_by_a_new_run_only_needs_the_mask_step(tmp_path):
@@ -261,7 +275,7 @@ def test_a_deleted_mask_is_named_after_the_mask_step_too(tmp_path):
     assert "Not shown" not in body and "No picture of" not in body  # the other image is drawn
 
 
-def test_a_condition_with_only_a_mask_that_is_not_drawn_is_named(inputs):
+def test_a_condition_with_only_the_third_mask_is_shown_with_it(inputs):
     images = {f.labels[0]: f.relative_path for f in inputs.manifest.files}
     page = MaskPage(
         declared=tuple((m, m, "instances") for m in ("Cells", "Nuclei", "Vesicles")),
@@ -272,9 +286,9 @@ def test_a_condition_with_only_a_mask_that_is_not_drawn_is_named(inputs):
         ),
     )
     found = replace(inputs, masks=page)
-    shown = {s.key: Picture(s, png=b"x") for _, s in field_shots(found, set())}
+    shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
     body = card(replace(found, pictures=shown), "See whether the masks").body
-    assert "No picture of drug" in body and "The first" not in body
+    assert "<h3>Vesicles</h3>" in body and "No picture of" not in body
 
 
 def test_what_is_kept_of_a_shot_is_only_its_picture_s_pixels(run, inputs):
@@ -300,8 +314,8 @@ def test_the_pictures_of_a_group_share_their_grey_range(run, inputs):
 def test_a_picture_over_its_size_takes_the_next_whole_reduction(run, inputs, monkeypatch):
     path, channel = inputs.manifest.files[0].relative_path, inputs.manifest.files[0].channel_ids[:1]
     shots, masks = shots_of(run, inputs)
-    shot = replace(next(s for s in shots if s.masks), key="a", path=path, channels=channel)
-    monkeypatch.setattr(pictures, "SIDE", 16)  # 32 source pixels: a reduction by 2
+    shot = next(s for s in shots if s.masks)
+    shot = replace(shot, key="a", path=path, channels=channel, side=16)  # a reduction by 2 or 4
     seen = drawn_by(monkeypatch)
     whole = pictures.read_pictures(inputs, [shot], run.experiment, masks)["a"]
     side = seen[0].shape[0]
@@ -546,31 +560,15 @@ def test_pages_that_cannot_be_read_in_parts_are_read_whole_within_the_limit(
         channel_of(inputs, path, pixels[0], 100_000, mapping, 2)
 
 
-def test_bad_pixels_and_a_mask_that_is_missing_are_said_under_the_picture(run, inputs):
+def test_bad_pixels_are_said_under_the_picture(run, inputs):
     plane = np.arange(64.0 * 64).reshape(64, 64)
     plane[5, 6] = np.inf
     box = (0, 64, 0, 64)
     channels = read_shown(lambda _: plane[None], box, box_grid(box, 64), 64)
     path = inputs.manifest.files[0].relative_path
-    note = "no Nuclei mask to draw on this image"
-    made = pictures._picture(Shot("a", path, ("c",)), pictures._Read(channels, [], "", note), None)
+    made = pictures._picture(Shot("a", path, ("c",)), pictures._Read(channels, [], ""), None)
     caption = picture_html(made, "ctrl")
     assert "1 non-finite pixel (NaN or infinity): each magenta square" in caption
-    assert note in caption
-
-
-def test_a_mask_drawn_on_other_images_is_named_where_it_is_missing(run, inputs):
-    shots, masks = shots_of(run, inputs)
-    shot = next(s for s in shots if s.masks)
-    files = (
-        *inputs.masks.files,
-        MaskFileState("Nuclei", "n.tif", "another image", CHECKED),
-    )
-    declared = (*inputs.masks.declared, ("Nuclei", "Nuclei", "instances"))
-    two = replace(inputs, masks=replace(inputs.masks, declared=declared, files=files))
-    assert pictures.read_pictures(inputs, [shot], run.experiment, masks)[shot.key].note == ""
-    shown = pictures.read_pictures(two, [shot], run.experiment, masks)[shot.key]
-    assert shown.png and shown.note == "no Nuclei mask to draw on this image"
 
 
 def test_compared_images_of_one_brightness_look_the_same_when_one_is_larger(inputs):

@@ -25,9 +25,29 @@ HIGH = "p_high"
 NO_VALUES = "no image of the condition has pixels in the channel"
 
 
-def measure_name(intensity: IntensityReport, statistic: str) -> str:
-    """Return a measurement's name: ``median`` or ``99.8th percentile``."""
-    return "median" if statistic == MEDIAN else f"{intensity.high_percentile:g}th percentile"
+def measure_name(statistic: str) -> str:
+    """Return a measurement's name on the page: middle brightness or brightest pixels."""
+    return "middle brightness" if statistic == MEDIAN else "brightest pixels"
+
+
+def percentile_name(intensity: IntensityReport) -> str:
+    """Return the technical name of the brightest pixels' value, such as ``99.8th percentile``."""
+    return f"{intensity.high_percentile:g}th percentile"
+
+
+def measures_note(intensity: IntensityReport) -> str:
+    """Return what the page's two measures of brightness are."""
+    if intensity.tissue:
+        return (
+            "Middle brightness: the median of the stained pixels of the image, the bare glass "
+            "left out, so an image with less tissue is not brighter for that."
+        )
+    return (
+        "Middle brightness: the median of all pixels of the image, background included, so it "
+        "also depends on how much of the image cells cover. Brightest pixels: the value that "
+        f"only the brightest {100 - intensity.high_percentile:.3g} % of the pixels pass (the "
+        f"{percentile_name(intensity)})."
+    )
 
 
 def named_repeats(intensity: IntensityReport, channel: str, statistic: str) -> set[tuple[str, str]]:
@@ -81,7 +101,7 @@ def assessed(intensity: IntensityReport, notes: bool) -> Assessed:
         "<h3>Not assessed</h3>"
         + table_html(
             ("condition", "channel", "measurement", "why no ratio"),
-            [(c, ch, measure_name(intensity, st), why) for c, ch, st, why in missing],
+            [(c, ch, measure_name(st), why) for c, ch, st, why in missing],
         )
         if missing
         else ""
@@ -111,7 +131,7 @@ def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[s
             text = _difference(inputs, named, len(compared), limit)
             if unassessed := _unassessed(missing, channel, statistic):
                 text = text[:-1] + f"; not assessed in {plural(unassessed, 'condition')}."
-            lines.append(f"{channel}, {measure_name(intensity, statistic)}: {text}")
+            lines.append(f"{channel}, {measure_name(statistic)}: {text}")
     return lines
 
 
@@ -150,7 +170,7 @@ def found_everywhere(inputs: PageInputs, intensity: IntensityReport) -> list[str
             n, unassessed = len(compared), _unassessed(missing, channel, statistic)
             scope = f"{n} of {n} conditions compared"
             scope += f"; not assessed in {unassessed}" if unassessed else ""
-            measure = measure_name(intensity, statistic)
+            measure = measure_name(statistic)
             shared[f"{channel}, {measure} ({dimmest} the dimmest in {scope})"] = None
     return list(shared)
 
@@ -242,7 +262,7 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
         (
             c.condition,
             c.channel,
-            measure_name(intensity, c.statistic),
+            measure_name(c.statistic),
             fold_text(c, intensity.settings.repeat_fold_limit),
             _repeat_value(inputs, c, c.lowest),
             _repeat_value(inputs, c, c.highest),
@@ -252,7 +272,7 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
     ]
     if not rows:
         return ""
-    headers = ("condition", "channel", "measurement", "fold", "dimmest", "brightest", "named")
+    headers = ("condition", "channel", "measurement", "fold", "dimmest", "brightest", "flagged")
     return "<h3>Every comparison</h3>" + table_html(headers, rows, numeric=(3,))
 
 
@@ -285,6 +305,8 @@ __all__ = [
     "found_everywhere",
     "limit_text",
     "measure_name",
+    "measures_note",
+    "percentile_name",
     "named_repeats",
     "shared_differences",
 ]
