@@ -251,6 +251,7 @@ class RunInputs(
         masks_root: str | os.PathLike | None = None,
         *,
         verify_content: bool | None = None,
+        progress: Checking | None = None,
     ) -> RunInputs:
         """Open a clean run, checking its table, design and images against its manifest.
 
@@ -268,6 +269,10 @@ class RunInputs(
             Compare each image's content SHA-256 with the run's: None (default) as the run
             recorded, False never, True always (:func:`.run_inputs_checks.verifying`); the
             stale reasons: :func:`.run_inputs_checks.refuse_stale_images`.
+        progress
+            Told what is checked, as ``progress(phase, done, total, path)`` with a phase of
+            :data:`.open_checks.OPEN_PHASES` (``"contents"``: each image read whole), so that a
+            long open can show it (#583). It changes nothing.
 
         Raises
         ------
@@ -292,7 +297,11 @@ class RunInputs(
             cannot be read; it names the file (another version: ``RUN_FOLDER_VERSION``).
         """
         return open_checked(
-            output_folder, experiment_root, masks_root, verify_content=verify_content
+            output_folder,
+            experiment_root,
+            masks_root,
+            checking=progress or quiet,
+            verify_content=verify_content,
         )
 
     @classmethod

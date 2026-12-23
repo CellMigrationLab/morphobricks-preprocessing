@@ -151,20 +151,23 @@ def _write_image(path: Path, unit: Unit, seed: int) -> None:
     tifffile.imwrite(path, pixels, photometric="minisblack", metadata={"axes": "CYX"})
 
 
-def _write_mask(path: Path, representation: str) -> None:
-    """Write a 2-D mask for its declared representation.
+def write_mask(
+    path: Path, representation: str, yx: tuple[int, ...], side: int, dtype: type
+) -> None:
+    """Write a 2-D mask of ``yx`` pixels for its declared representation, near the corners.
 
-    ``instances``: two labelled squares; ``parent_labels``: two groups (values 1 and 2) of two
-    separate squares each; ``binary``: one region of 1.
+    ``instances``: two labelled squares of ``side`` pixels; ``parent_labels``: two groups
+    (values 1 and 2) of two separate squares each; ``binary``: one region of 1.
     """
-    labels = np.zeros((IMAGE_SIZE, IMAGE_SIZE), np.uint8)
-    labels[1:3, 1:3] = 1
+    labels = np.zeros(yx, dtype)
+    first, last = slice(1, 1 + side), slice(-1 - side, -1)
+    labels[first, first] = 1
     if representation == "instances":
-        labels[-3:-1, -3:-1] = 2
+        labels[last, last] = 2
     elif representation == "parent_labels":
-        labels[1:3, -3:-1] = 1
-        labels[-3:-1, -3:-1] = 2
-        labels[-3:-1, 1:3] = 2
+        labels[first, last] = 1
+        labels[last, last] = 2
+        labels[last, first] = 2
     path.parent.mkdir(parents=True, exist_ok=True)
     tifffile.imwrite(path, labels, photometric="minisblack", metadata={"axes": "YX"})
 
@@ -266,7 +269,8 @@ def write_described_tree(
             _write_image(root / rel, unit, seed=len(found) + 1)
             for mask_id in mask_ids if rel in masked else ():
                 mask = description.masks[mask_id]
-                _write_mask(masks_root / mask.source_type / rel, mask.representation)
+                where = masks_root / mask.source_type / rel
+                write_mask(where, mask.representation, (IMAGE_SIZE, IMAGE_SIZE), 2, np.uint8)
             found.append(rel)
     return sorted(found)
 

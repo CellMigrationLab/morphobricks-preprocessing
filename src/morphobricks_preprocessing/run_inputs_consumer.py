@@ -12,11 +12,18 @@ sizes and calibration; no pixel is read.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from .consumer_rules import DIMENSIONS_NOT_ALLOWED, ImageFacts, offence_lines, offences
 from .manifest_versions import MANIFEST_VERSION
+from .recorded_sizes import PIXELS
 from .run_inputs_error import RunInputsError
 from .run_inputs_request import Capabilities
+from .shell_words import by_hand_text, quote_word
+from .validation import plural
+
+if TYPE_CHECKING:
+    from .run_inputs import RunInputs
 
 NONE, PLANES, VOLUMES = "none", "planes", "volumes"
 VOLUME_SUPPORT = (NONE, PLANES, VOLUMES)
@@ -147,3 +154,54 @@ class ConsumerInputs:
 
 
 __all__ = ["ConsumerDimensionsNotAllowedError", "ConsumerInputs", "capabilities_for"]
+
+
+def missing_pixel_size_message(inputs: RunInputs, brick: str) -> str | None:
+    """Return the one warning a brick gives about images whose pixel size is not known (#815).
+
+    MorphoRelate and MorphoObjects each kept a copy of this text. The brick decides when to say
+    it, and says it on every run: Python's default filter shows a repeated ``warnings.warn``
+    from one place only once.
+
+    Parameters
+    ----------
+    inputs
+        The opened run.
+    brick
+        The brick's name, as the text shows it (``"MorphoRelate"``).
+
+    Returns
+    -------
+    str or None
+        How many images have no size, what that means for the brick's numbers, and the commands
+        that state it, with the run's own paths. None when every image has an X and a Y size in
+        a length unit or is stated in pixels.
+    """
+    fovs = inputs.fovs()
+    lacking = sum(
+        any(
+            size.source != PIXELS and size.micrometers() is None
+            for role, size in inputs.pixel_sizes(fov).items()
+            if role in ("X", "Y")
+        )
+        for fov in fovs
+    )
+    if not lacking:
+        return None
+    command = "morphobricks-preprocessing"
+    experiment = quote_word(str(inputs.experiment_root))
+    output = f"--output {quote_word(str(inputs.output_folder))}"
+    lines = [f"{command} calibrate {experiment} {output} --size . XY SIZE um"]
+    lines.append(f"{command} run {experiment} {output}")
+    if inputs.masks_root is not None:
+        lines[1] += f" --masks {quote_word(str(inputs.masks_root))}"
+        lines.append(f"{command} masks {experiment} {output}")
+    have = "has" if lacking == 1 else "have"
+    return (
+        f"{lacking:,} of {plural(len(fovs), 'image')} {have} no pixel size in micrometres along "
+        f"X, Y or both. {brick}'s lengths and areas for them are in pixels and cannot be compared "
+        "with those of a run in micrometres. If you know the size, state it (SIZE is the length "
+        f"of one pixel), then run preprocessing and {brick} again, {brick} with a new --output:\n"
+        + "\n".join(f"  {line}" for line in lines)
+        + by_hand_text(str(inputs.experiment_root), str(inputs.output_folder))
+    )
