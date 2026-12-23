@@ -13,14 +13,14 @@ from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
 from morphobricks_preprocessing.report_page import render_page
-from morphobricks_preprocessing.report_page_actions import picture_html
+from morphobricks_preprocessing.report_page_actions import actions, picture_html
 from morphobricks_preprocessing.report_page_model import DrawnMask, MaskPage, Picture, Shot
 from morphobricks_preprocessing.report_page_sections import images_section
 from morphobricks_preprocessing.report_page_shots import plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_summary import flagged_images
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import intensity, with_findings
+from report_page_fixtures import ODD, intensity, with_findings
 from test_preview_render import decode
 
 
@@ -91,6 +91,31 @@ def test_pictures_go_from_the_last_planned_and_a_comparison_goes_whole(inputs):
     assert left(900) == keys[:4]
     assert left(1700) == keys[:3] and left(2100) == keys[:2]  # then the conditions, one by one
     assert left(2500) == left(10**9) == []  # last, the repeats, together
+
+
+def test_the_pictures_of_flagged_images_are_the_last_left_out(inputs):
+    values = {c: {**ODD["A"], "day2": [(40, 200)] * 6} for c in "AB"}
+    found = with_findings(inputs, intensity(values))
+    paths = {s.source_relative_path: s for s in found.findings.intensity.summaries}
+    entry = inputs.manifest.files[0]
+    files = tuple(
+        replace(entry, relative_path=p, labels=(s.condition, p.split("/")[1], "single"),
+                channel_ids=("DNA",))
+        for p, s in paths.items()
+    )  # fmt: skip
+    found = replace(found, manifest=replace(inputs.manifest, files=files), masks=MaskPage())
+    keys = [shot.key.split("-")[0] for shot in plan(found)]
+    assert keys[0] == "image" and set(keys) >= {"image", "shift", "field"}
+    assert keys.index("shift") == keys.count("image")  # all of them, then the others
+
+
+def test_a_card_without_pictures_does_not_send_the_reader_to_them(inputs):
+    found = with_findings(inputs, intensity(ODD))
+    shots = [s for s in plan(found) if s.key.startswith("image-")]
+    for png, said in ((b"x", True), (None, False)):
+        given = replace(found, pictures={s.key: Picture(s, png=png) for s in shots})
+        (card,) = [a for a in actions(given, ()) if a.title.startswith("Look at")]
+        assert ("Compare the pairs below" in card.steps[0]) is said
 
 
 def test_without_room_for_the_plots_the_pictures_come_back(inputs, monkeypatch):

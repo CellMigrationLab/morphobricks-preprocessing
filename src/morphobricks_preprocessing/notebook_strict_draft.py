@@ -14,10 +14,13 @@ draft after the same user actions, byte for byte. The notebook keeps that draft
 - unticking (:meth:`_StrictDraft._restore_strict`) saves the strict page's draft back;
 - a new check of the folders closes the cards (:meth:`_StrictDraft._put_strict_aside`) and reads
   the saved draft again: the strict page's draft is carried over the same way
-  (:meth:`_StrictDraft._carried_strict`); any other draft read drops it.
+  (:meth:`_StrictDraft._carried_strict`); any other draft read, or one of another output
+  folder, drops it.
 """
 
 from __future__ import annotations
+
+from pathlib import Path
 
 from .draft import DraftError
 from .draft_answers import DraftAnswers, apply_answers
@@ -26,6 +29,9 @@ from .strict_draft import Change, StrictShadow
 
 class _StrictDraft:
     """The notebook's saves of the draft answers, with fast mode's strict page's draft."""
+
+    _strict_folder: Path | None = None
+    """The output folder of the draft the strict page's draft is kept beside."""
 
     def _answer(
         self, answers: DraftAnswers, *, rebuild: bool = True, change: Change | None = None
@@ -45,6 +51,10 @@ class _StrictDraft:
                 self._strict.follow(before, answers, change, self._strict_settled)
         return ok
 
+    def _answer_change(self, change: Change, *, rebuild: bool = True) -> bool:
+        """Save a user's change of the answers, run on both drafts; False when it is refused."""
+        return self._answer(change(self.draft_answers), rebuild=rebuild, change=change)
+
     def _answer_unattended(self, answers: DraftAnswers) -> bool:
         """Save answers made with no click (fast mode's trusted headers): the draft only."""
         before, ok = self.draft_answers, False
@@ -53,6 +63,7 @@ class _StrictDraft:
         finally:
             if self._saved(ok, before) and self._strict.draft is None:
                 self._strict_held()
+                self._strict_folder = self._draft_folder()
                 self._strict.hold(before)
         return ok
 
@@ -97,7 +108,8 @@ class _StrictDraft:
 
         Kept only when the file read holds the draft as it was when the strict page's draft was
         last kept (the draft's last save): it is then carried over to the folders as the file
-        was (:meth:`_carried`). Any other draft read (another output folder, none) drops it.
+        was (:meth:`_carried`). Any other draft read (none, or the draft of another output folder,
+        even one with the very same answers, #331) drops it.
         """
         before, strict = getattr(self, "_strict_aside", (None, None))
         if self._strict.draft is not None:
@@ -106,11 +118,18 @@ class _StrictDraft:
         self._strict.forget()
         if strict is None or read is None or read != before:
             return
+        if self._draft_folder() != self._strict_folder:
+            return
         try:
             carried = self._carried(strict)[0]
         except DraftError:
             return
         self._strict.hold(carried)
+
+    def _draft_folder(self) -> Path | None:
+        """Return the output folder of the draft file read or written last; None without one."""
+        pin = self._draft_pin
+        return None if pin is None else pin[0]
 
     # Hooks of a described run --------------------------------------------------------------
 

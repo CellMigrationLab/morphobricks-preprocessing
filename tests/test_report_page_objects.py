@@ -94,7 +94,11 @@ def test_the_card_names_the_images_with_few_whole_objects(inputs):
     assert "are there cells without an outline?" in card.steps[0]  # before anything else
     assert card.steps[1].startswith("If cells were missed, correct the segmentation")
     assert "keep the image: it can be an effect of the condition" in card.steps[2]
-    assert "images of one repeat are not replicates" in card.steps[3]
+    assert card.steps[3] == (
+        "You can compare the cells themselves (exploratory). An image with few cells then adds "
+        "little to the result. To say that a difference is reproducible, compare at least 3 "
+        "biological repeats."
+    )
     rows = card.body.split("<tbody>")[1].split("</tbody>")[0].split("<tr>")[1:]
     assert len(rows) == 2
     assert "004.tif" in rows[0] and '<td class="num">0</td><td class="num">0</td>' in rows[0]

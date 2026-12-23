@@ -9,12 +9,15 @@ the page has room. Pure and deterministic: :mod:`.report_page_pictures` reads th
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass, replace
+
+import numpy as np
 
 from .image_type import RGB
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
+from .mask_follow import FOLLOWS
 from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, DrawnMask, PageInputs, Shot
 
 BINARY = "binary"
@@ -36,8 +39,11 @@ _ORDER = {"instances": 0, BINARY: 1, "parent_labels": 2}
 DECLARED, CONTRAST, COLOUR, UNKNOWN = "declared", "contrast", "colour", "unknown"
 """Why a mask is drawn on its channel: declared as its source, the strongest contrast, a colour
 image, or not known (nothing could be compared)."""
-TYPICAL, LEAST, NONE_FOLLOWED = "", "least", "none"
-"""Why an image is shown: an example, the one the mask follows least, or one it does not follow."""
+TYPICAL, LEAST, NONE_FOLLOWED, DOUBTED = "", "least", "none", "doubted"
+"""Why an image is shown: an example, the one the mask follows least, one it does not follow, or
+one that another mask does not follow, so that this mask is in doubt too."""
+IN_DOUBT = (NONE_FOLLOWED, DOUBTED)
+"""Pictures of the card on masks that may not match, never examples."""
 
 
 @dataclass(frozen=True)
@@ -113,9 +119,31 @@ def follow_shots(inputs: PageInputs, within: int, side: int) -> list[Shot]:
     return shots
 
 
-def _examples(inputs: PageInputs, named: set[str]) -> dict[str, dict[str, list[FileEntry]]]:
+def in_doubt(inputs: PageInputs) -> dict[tuple[str, str], str]:
+    """Return why each mask in doubt is, by ``(mask, image)``: it, or another one, matches nothing.
+
+    When a mask follows no channel in an image, the image's other masks are in doubt too, except
+    one that itself follows its channel there (:data:`.mask_follow.FOLLOWS`): it fits the image.
+    """
+    astray = inputs.follows.astray()
+    found = {(a.mask_id, a.path): NONE_FOLLOWED for a in astray}
+    paths, files = sorted({a.path for a in astray}), mask_files(inputs)
+    for mask in drawn_masks(inputs):
+        seen = {i.path: i.channels for i in inputs.follows.of(mask)}
+        for path in paths:
+            channel = inputs.follows.channel(mask, tuple(seen.get(path, ())))
+            fits = channel is not None and abs(seen[path][channel].value) >= FOLLOWS
+            if (mask, path) in files and not fits:
+                found.setdefault((mask, path), DOUBTED)
+    return found
+
+
+def _examples(
+    inputs: PageInputs, named: set[str], doubtful: Collection[tuple[str, str]]
+) -> dict[str, dict[str, list[FileEntry]]]:
     """Return the images each mask may be shown on, by mask and condition, the best first.
 
+    Never one in which the mask is ``doubtful`` (:func:`in_doubt`).
     Images the outlier check does not name first, and one of each repeat before a second.
     """
     files = mask_files(inputs)
@@ -124,7 +152,8 @@ def _examples(inputs: PageInputs, named: set[str]) -> dict[str, dict[str, list[F
         repeats: dict[tuple[str, str], int] = {}
         order: dict[str, list[tuple]] = {}
         for entry in sorted(_planes(inputs), key=lambda e: e.relative_path in named):
-            if (mask, entry.relative_path) in files:
+            pair = (mask, entry.relative_path)
+            if pair in files and pair not in doubtful:
                 key = (entry.labels[0], entry.labels[1])
                 rank = (entry.relative_path in named, repeats.get(key, 0), entry.relative_path)
                 repeats[key] = repeats.get(key, 0) + 1
@@ -137,17 +166,18 @@ def _examples(inputs: PageInputs, named: set[str]) -> dict[str, dict[str, list[F
 
 
 def _rounds(inputs: PageInputs, named: set[str]) -> Iterator[list[tuple[str, str, str]]]:
-    """Yield the rounds of ``(mask, path, why)``, the most useful first."""
-    astray = inputs.follows.astray()
-    yield [(a.mask_id, a.path, NONE_FOLLOWED) for a in astray[:ASTRAY]]
-    examples = _examples(inputs, named)
+    """Yield the rounds of ``(mask, path, why)``, the most useful first.
+
+    A mask in doubt in an image is no example there (:func:`in_doubt`).
+    """
+    doubtful = in_doubt(inputs)
+    yield [(mask, path, why) for (mask, path), why in doubtful.items()][:ASTRAY]
+    examples = _examples(inputs, named, doubtful)
     kinds = {m: kind for m, _, kind in inputs.masks.declared}
     main = [m for m in examples if kinds[m] in ("instances", BINARY)][:2] or list(examples)[:1]
 
-    wrong = {(a.mask_id, a.path) for a in astray}
-
     def least(mask: str) -> list[tuple[str, str, str]]:
-        fits = [i.path for i in inputs.follows.weakest(mask) if (mask, i.path) not in wrong]
+        fits = [i.path for i in inputs.follows.weakest(mask) if (mask, i.path) not in doubtful]
         return [(mask, fits[0], LEAST)] if len(fits) > 1 else []
 
     def nth(mask: str, n: int) -> list[tuple[str, str, str]]:
@@ -168,7 +198,7 @@ def _rounds(inputs: PageInputs, named: set[str]) -> Iterator[list[tuple[str, str
             yield nth(mask, n)
     for mask in examples:
         if mask not in main:
-            yield [e for e in nth(mask, 0) if e[:2] not in wrong][:1]
+            yield nth(mask, 0)[:1]
 
 
 def mask_shots(inputs: PageInputs, named: set[str]) -> list[MaskShot]:
@@ -196,7 +226,7 @@ def mask_shots(inputs: PageInputs, named: set[str]) -> list[MaskShot]:
         )
         shot = Shot(f"mask-{len(found)}", path, shown, "", (drawn,), not drawn.region)
         found.append(MaskShot(mask, entries[path].labels[0], why, shot))
-    if inputs.manifest.image_type == RGB:  # a region on a stain: its edges need a closer look
+    if inputs.manifest.image_type == RGB:  # a region on a stain: a closer look at its edge
         regions = [m for m in found if m.shot.masks[0].region]
         for m in sorted(regions, key=lambda m: m.why != LEAST)[:1]:
             close = replace(m.shot, key=f"{m.shot.key}-close", centre=True)
@@ -204,15 +234,38 @@ def mask_shots(inputs: PageInputs, named: set[str]) -> list[MaskShot]:
     return found
 
 
+def edge_window(inside: np.ndarray, size: tuple[int, int]) -> tuple[int, int, bool] | None:
+    """Return where to look closely at a region: ``(row, column, at its edge)`` of a window.
+
+    ``inside`` is the region as a boolean plane, ``size`` the window's rows and columns. The
+    window is the one nearest half full, so that it holds the region, its edge and what is
+    outside; of equal ones the fuller, then the nearest to the middle. None without a region.
+    """
+    if not inside.any():
+        return None
+    high, wide = (min(n, of) for n, of in zip(size, inside.shape, strict=True))
+    sums = np.pad(inside.astype(np.int64), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    full = sums[high:, wide:] - sums[:-high, wide:] - sums[high:, :-wide] + sums[:-high, :-wide]
+    rows, columns = np.ogrid[: full.shape[0], : full.shape[1]]
+    middle = (2 * rows - full.shape[0] + 1) ** 2 + (2 * columns - full.shape[1] + 1) ** 2
+    order = np.lexsort((middle.ravel(), -full.ravel(), np.abs(2 * full - high * wide).ravel()))
+    row, column = np.unravel_index(order[0], full.shape)
+    return int(row), int(column), bool(0 < full[row, column] < high * wide)
+
+
 __all__ = [
     "COLOURS",
     "CONTRAST",
     "COLOUR",
     "DECLARED",
+    "DOUBTED",
+    "IN_DOUBT",
     "LEAST",
     "NONE_FOLLOWED",
     "MaskShot",
     "drawn_masks",
+    "in_doubt",
+    "edge_window",
     "follow_shots",
     "mask_channel",
     "mask_files",
