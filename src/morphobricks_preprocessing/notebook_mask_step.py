@@ -119,7 +119,7 @@ class _MaskStepCard:
         )
         self.mask_step_button.on_click(lambda _: self._on_describe_masks())
         self.mask_conversion = MaskConversionCard(
-            self._memory_limit
+            self._memory_limit_set
         )  # Spec ADR 0005 BM12, under this card
         self.tissue_mask = TissueMaskCard()  # Spec ADR 0005 BM15, beside Convert a mask
 
@@ -363,6 +363,7 @@ def _described_status(result: MaskStepResult) -> str:
         f"{plural(report.images, 'image')}.",
         [
             *map(html.escape, partial),
+            *([f"{result.reused_text}."] if result.reused_text else []),
             f"Written: <b>{html.escape(str(result.path))}</b>",
             f"Thresholds: {html.escape(mask_thresholds_used(report))}.",
             f"<b>{html.escape(_SUGGESTIONS)}</b>",

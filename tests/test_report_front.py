@@ -12,7 +12,11 @@ from morphobricks_preprocessing.report_page_front import (
     quality_gap,
     series_facts,
 )
-from morphobricks_preprocessing.report_page_imaging import imaging_table, setting_facts
+from morphobricks_preprocessing.report_page_imaging import (
+    background_card,
+    imaging_table,
+    setting_facts,
+)
 from morphobricks_preprocessing.report_page_masks import mask_facts
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
 
@@ -44,6 +48,7 @@ def _inputs(files, intensity=NO_VALUES, relationships=None, declared=()):
         run_report=None,
         description=None,
         repeat_names={},
+        condition=lambda folder: folder,
         masks=Fake(relationships=relationships, declared=declared),
     )
 
@@ -83,6 +88,22 @@ def test_a_background_that_differs_between_conditions_is_imaged_differently():
     assert said((0, 0.00001), (1, 1), 0, "float32") == ""  # negligible
     assert said((100, 200), (1e6, 1e6)) == ""  # negligible against what is bright
     assert said((100, 200), (5000, 5000))
+
+
+def test_a_background_the_existing_limit_names_has_a_card_with_advice():
+    files = [_file(f"{c}/{i}.tif") for c in "ab" for i in range(6)]
+
+    def card(low):
+        levels = _levels(dict(zip("ab", low, strict=True)), {"a": 9000, "b": 9000})
+        return background_card(_inputs(files, intensity=levels))
+
+    (found,) = card((100, 300))
+    assert found.kind == "check"
+    assert found.title == "The background of DNA differs between conditions"
+    assert "DNA: 102 in a, 302 in b." in found.found
+    assert "exposure" in found.steps[0] and "do not compare the brightness" in found.steps[1]
+    assert "at least 1.5 times brighter" in found.body and "fewer than 5 images" in found.body
+    assert card((100, 140)) == []  # the same limit as the line on the first card
 
 
 def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():

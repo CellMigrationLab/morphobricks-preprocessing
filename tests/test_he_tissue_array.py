@@ -290,7 +290,9 @@ def test_a_non_editable_install_states_verified_identities_for_real():
         "direct_url.json") or "{}")  # fmt: skip
     if direct.get("dir_info", {}).get("editable"):
         pytest.skip("preprocessing is an editable install here: it is never verified")
-    helper.code_identities.cache_clear()
+    from morphobricks_preprocessing import code_identity
+
+    code_identity._identity_once.cache_clear()
     record = he_tissue_mask_array(synthetic_he()[0]).record
     assert record.code["preprocessing"]["verified"], record.code["preprocessing"]["reason"]
     assert record.code["normalization"]["verified"], record.code["normalization"]["reason"]

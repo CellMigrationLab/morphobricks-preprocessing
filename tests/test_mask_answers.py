@@ -168,6 +168,17 @@ def test_the_evidence_counts_values_and_draws_nothing_undeclared(tmp_path):
     assert found.overlay_png(None) is None  # never drawn before the user says what it is
     assert found.overlay_png("instances").startswith(b"\x89PNG")
     assert found.mask_png().startswith(b"\x89PNG") and found.image_png().startswith(b"\x89PNG")
+    over = mask_evidence(
+        inventory,
+        "Nuclei",
+        root,
+        sorted(images),
+        review,
+        1,
+        StripOptions(cache=PreviewCache(), memory_limit=2**30, mask_limit=1),
+        bound,
+    )
+    assert over.picture is None and "over the limit of" in over.problem  # one the user set (#671)
     missing = mask_evidence(
         inventory,
         "Nuclei",

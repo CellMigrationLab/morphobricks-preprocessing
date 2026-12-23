@@ -67,6 +67,18 @@ class Missing:
     left_out: tuple[str, ...] = ()
     images: Mapping[str, int] = field(default_factory=dict)
 
+    def judged(self, condition: str) -> bool:
+        """Return True when the rule could name ``condition``: compared, with one to compare it to.
+
+        Where the outlines cover the stain in no condition, nothing says what is usual.
+        """
+        return condition in self.ratios and self.covers
+
+    @property
+    def covers(self) -> bool:
+        """True when the outlines cover their stain in one condition or more."""
+        return min(self.ratios.values(), default=LISTED_FOLD) < LISTED_FOLD
+
 
 def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
     """Return the ``masks`` whose outlines may be missing in some conditions, more than in others.
@@ -78,10 +90,10 @@ def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
     stain. Images without a clear stain (:data:`CLEAR`) are left out, and conditions with fewer
     images than the image check needs are not compared (:func:`not_compared`).
     """
-    return [m for m in _outlined(inputs, masks) if m.conditions]
+    return [m for m in outlined(inputs, masks) if m.conditions]
 
 
-def _outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
+def outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
     """Return what was compared of each of the ``masks``, with or without a finding."""
     intensity = inputs.findings.intensity
     if intensity is None or inputs.manifest.image_type == RGB:
@@ -109,17 +121,32 @@ def _outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
     return found
 
 
+LIMIT = (
+    f"Please check: at least {LISTED_FOLD:g}, and at least {LISTED_FOLD:g} times the lowest "
+    "condition. No warning: under this limit, so a smaller part of the cells can still be "
+    "without an outline."
+)
+"""What :func:`missing_outlines` names and what it does not see."""
+_USABLE = (
+    "Not used: time-lapses, Z-stacks, very large images, images in which the stain does not stand "
+    "out clearly, and outlines that do not follow it."
+)
+
+
 def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
     """Return in which conditions missing outlines were not looked for, and why; else empty."""
     groups: dict[tuple[str, ...], list[str]] = {}
     if len({f.labels[0] for f in inputs.manifest.files}) > 1:
-        for m in _outlined(inputs, masks):
+        for m in outlined(inputs, masks):
             if m.left_out:
                 groups.setdefault(m.left_out, []).append(m.mask)
     if not groups:
         return ""
     least = inputs.findings.intensity.settings.min_images
-    where = "; ".join(f"{named(m)} in {named(conditions)}" for conditions, m in groups.items())
+    where = "; ".join(
+        f"{named(m)} in {named([inputs.condition(c) for c in conditions])}"
+        for conditions, m in groups.items()
+    )
     return (
         f"Not compared: {where}. Fewer than {least} images there can be used: one plane each, a "
         "stain that stands out clearly (not so in a faint or a very full image), and outlines that "
@@ -141,57 +168,81 @@ def _whole_planes(inputs: PageInputs) -> dict[str, str]:
     return found
 
 
-def missing_title(found: Sequence[Missing]) -> str:
+def missing_title(inputs: PageInputs, found: Sequence[Missing]) -> str:
     """Return the title of the card on ``found``."""
     masks = " and ".join(m.mask for m in found)
-    return f"Many {masks} may have no outline in {named(_conditions(found))}"
+    return f"Many {masks} may have no outline in {_named_conditions(inputs, found)}"
 
 
-def missing_text(found: Sequence[Missing]) -> str:
+def missing_text(inputs: PageInputs, found: Sequence[Missing]) -> str:
     """Return what ``found`` does to the numbers of the page."""
-    where = named(_conditions(found))
+    where = _named_conditions(inputs, found)
     return (
         f"In {where}, the bright stain covers much more of the image than the outlines do; in "
         "another condition it does not. The number of outlines per image can then be too low in "
         f"{where}, and a difference between conditions can come from the segmentation. Cells "
-        "without an outline are not measured either, and they can be the unusual ones."
+        "without an outline are not measured either, and they can be the unusual ones. The table "
+        "lists every condition, also those without a warning or not checked."
     )
 
 
-def missing_table(found: Sequence[Missing]) -> str:
-    """Return the measured ratios of ``found``, one row per condition."""
+def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
+    """Return the measured ratios of ``found``, one row per condition of the run.
+
+    ``found`` is every mask compared (:func:`outlined`), also those without a finding. A mask
+    whose outlines cover the stain nowhere, such as nucleoli on a nuclear stain, is only named.
+    """
+    apart = named([m.mask for m in found if not m.covers])
+    found = [m for m in found if m.covers]
+    never = " Not in the table, as their outlines cover the stain in no condition: "
+    never = f"{never}{apart}." if apart else ""
     conditions = sorted({c for m in found for c in (*m.ratios, *m.left_out)})
     rows = [
         (
-            condition_text(c),
+            condition_text(inputs, c),
             *(
                 f"{m.ratios[c]:.1f} ({plural(m.images[c], 'image')})"
                 if c in m.ratios
                 else "not compared"
                 for m in found
             ),
+            "please check" if any(c in m.conditions for m in found) else _unnamed(found, c),
         )
         for c in conditions
     ]
-    headers = ("condition", *(f"{m.mask}, on {m.channel}" for m in found))
+    headers = ("condition", *(f"{m.mask}, on {m.channel}" for m in found), "result")
     return (
         "<h3>Bright area divided by outlined area, in the middle image</h3>"
-        + table_html(headers, rows, numeric=range(1, len(headers)))
-        + '<p class="note">About 1: the outlines cover the stain. In brackets: the images that '
-        "could be used. The bright area is the part of the image above its own threshold "
-        "(foreground_fraction in image_qc.csv).</p>"
+        + table_html(headers, rows, numeric=range(1, len(headers) - 1))
+        + f'<p class="note">About 1: the outlines cover the stain. {esc(LIMIT)} In brackets: '
+        "the images that could be used. The bright area is the part of the image above its own "
+        f"threshold (foreground_fraction in image_qc.csv). {esc(_USABLE + never)}</p>"
     )
 
 
-def missing_steps(found: Sequence[Missing]) -> tuple[str, ...]:
+def _unnamed(found: Sequence[Missing], condition: str) -> str:
+    """Return the result of a condition that is not named: checked in every mask, some or none."""
+    unknown = [m.mask for m in found if not m.judged(condition)]
+    if len(unknown) == len(found):
+        return "not checked"
+    return f"no warning; {named(unknown)} not checked" if unknown else "no warning"
+
+
+def missing_steps(inputs: PageInputs, found: Sequence[Missing]) -> tuple[str, ...]:
     """Return what to do about ``found``."""
     return (
-        f"Open a few images of {named(_conditions(found))} with their masks, and a few of the "
-        "other conditions: are there cells without an outline?",
+        f"Open a few images of {_named_conditions(inputs, found)} with their masks, and a few of "
+        "the other conditions: are there cells without an outline?",
+        "Look too at the conditions without a warning whose value is higher than the others': "
+        "fewer missed cells stay under the limit.",
         "If cells were missed, correct the segmentation before you count or measure.",
         "If every cell has its outline, something else is bright (debris, haze, another "
         "structure): keep the masks.",
     )
+
+
+def _named_conditions(inputs: PageInputs, found: Sequence[Missing]) -> str:
+    return named([inputs.condition(c) for c in _conditions(found)])
 
 
 def _conditions(found: Sequence[Missing]) -> list[str]:
@@ -234,7 +285,8 @@ def alone_card(inputs: PageInputs) -> list[Action]:
         shares = {c: _share(counts) for c, counts in sorted(by_condition.items())}
         if one >= more and any(share >= LARGE_SHARE for *_, share in shares.values()):
             names = ids.get(pair.parent, pair.parent), ids.get(pair.child, pair.child)
-            cards.append(_alone(names, mine, shares, conditions))
+            called = {c: condition_text(inputs, c) for c in shares}
+            cards.append(_alone(names, mine, shares, (conditions, called)))
     return cards
 
 
@@ -242,18 +294,21 @@ _SEVERAL = ("2_children", "3_or_more_children")
 
 
 def _alone(
-    names: tuple[str, str],
+    masks: tuple[str, str],
     counts: Sequence[ImagePartners],
     shares: Mapping[str, tuple[int, int, float]],
-    conditions: Mapping[str, str],
+    where: tuple[Mapping[str, str], Mapping[str, str]],
 ) -> Action:
-    """Return the card of one pair: ``names`` are the outer and the inner mask."""
-    outer, inner = names
+    """Return the card of one pair: ``masks`` are the outer and the inner mask.
+
+    ``where`` is the condition of each image, and how each condition is shown.
+    """
+    (outer, inner), (conditions, names) = masks, where
     alone, every, share = _share(counts)
-    each = ", ".join(f"{condition_text(c)} {percent(s)}" for c, (*_, s) in shares.items())
+    each = ", ".join(f"{names[c]} {percent(s)}" for c, (*_, s) in shares.items())
     worst = sorted(counts, key=lambda p: (-p.alone / p.parents, -p.alone, p.image))
     rows = [
-        (p.image, condition_text(conditions[p.image]), p.alone, p.parents,
+        (p.image, names[conditions[p.image]], p.alone, p.parents,
          percent(p.alone / p.parents))
         for p in worst[:WORST] if p.alone
     ]  # fmt: skip
@@ -341,7 +396,13 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
 
 
 def row_marks(inputs: PageInputs, masks: Iterable[str]) -> dict[str, str]:
-    """Return what to check in a condition's row of numbers, by condition; empty without any."""
+    """Return what the column "outlines" says of each condition; empty without a warning.
+
+    With one condition to check, every other one says "no warning", or which masks were not
+    checked for missing outlines there. Masks that can be checked in no condition are not repeated
+    in every row (:func:`never_checked`), unless no mask can.
+    """
+    masks = list(masks)
     conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
     marks: dict[str, list[str]] = {}
     found = missing_outlines(inputs, masks)
@@ -356,7 +417,22 @@ def row_marks(inputs: PageInputs, masks: Iterable[str]) -> dict[str, str]:
         names, count = named(sorted({m for m, _ in pairs})), len({path for _, path in pairs})
         said = f"the outlines of {names} may be wrong in {plural(count, 'image')}"
         marks.setdefault(condition, []).append(said)
-    return {condition: "; ".join(said) for condition, said in marks.items()}
+    if not marks:
+        return {}
+    compared = [m for m in outlined(inputs, masks) if m.covers]
+    for condition in sorted(set(conditions.values())):
+        unknown = [m.mask for m in compared if not m.judged(condition)]
+        if not compared or unknown:
+            text = f"missing outlines not checked: {named(unknown or masks)}"
+            marks.setdefault(condition, []).append(text)
+    every = dict.fromkeys(conditions.values(), "no warning")
+    return every | {condition: "; ".join(said) for condition, said in marks.items()}
+
+
+def never_checked(inputs: PageInputs, masks: Iterable[str]) -> list[str]:
+    """Return the masks whose missing outlines can be checked in no condition, though others can."""
+    known = {m.mask for m in outlined(inputs, masks) if m.covers}
+    return [mask for mask in masks if mask not in known] if known else []
 
 
 __all__ = [
@@ -370,6 +446,8 @@ __all__ = [
     "missing_table",
     "missing_text",
     "missing_title",
+    "never_checked",
     "not_compared",
+    "outlined",
     "row_marks",
 ]

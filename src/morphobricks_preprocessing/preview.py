@@ -302,6 +302,8 @@ class StripOptions:
     ``z`` and ``t`` override the middle Z and the first T. ``header_names`` are the raw channel
     names the header gave, for the labels only. ``expected`` is the fingerprint the file had when
     its header was read; a different one is refused. ``cache`` holds reduced planes already read.
+    ``mask_limit`` is the memory limit the user set, for a mask drawn on the strip and read whole
+    (None: none set).
     """
 
     side: int = THUMBNAIL_SIDE
@@ -311,6 +313,7 @@ class StripOptions:
     expected: Fingerprint | None = None
     cache: PreviewCache | None = None
     memory_limit: int = DEFAULT_MEMORY_LIMIT
+    mask_limit: int | None = None
 
 
 def _plane_key(

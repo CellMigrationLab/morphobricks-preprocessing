@@ -17,11 +17,19 @@ code is reached through a ``.pth`` path, as an editable install whose installer 
 ``dir_info``) is never verified, reason ``"no import package in RECORD"``: checks (4) and (5)
 would otherwise hold vacuously for code run from a source tree. A version or a commit alone is
 never an identity: two builds of one commit with different ``RECORD`` bytes are two identities.
+
+Checks (1)-(5) read the files as they are now, but a package replaced while Python runs (``pip
+install`` in an open notebook) leaves the code loaded earlier running. So (6): ``RECORD`` must
+still have the bytes it had when this process loaded the distribution, else the reason is
+:data:`.lineage_schema.INSTALL_REPLACED` (issue #539; owner, 23 December 2026). For
+:data:`LOADED_WITH_PACKAGE` that is when this package was imported; for any other distribution,
+when its identity was first asked for, so a replacement before that is not seen.
 """
 
 from __future__ import annotations
 
 import base64
+import functools
 import hashlib
 import json
 import os
@@ -29,12 +37,16 @@ import sys
 from collections.abc import Mapping
 from importlib import metadata
 from pathlib import Path
-from types import ModuleType
+from types import MappingProxyType, ModuleType
 
-from .lineage_schema import EDITABLE_INSTALL, IDENTITY_KEYS, RECORD_MISSING
+from .lineage_schema import EDITABLE_INSTALL, IDENTITY_KEYS, INSTALL_REPLACED, RECORD_MISSING
 
 EXECUTABLE_SUFFIXES = (".py", ".so", ".pyd")
 """The files of an import package that run as code (Python sources and extension modules)."""
+LOADED_WITH_PACKAGE = ("morphobricks-preprocessing", "morphobricks-normalization")
+"""The distributions whose code is loaded with this package: their ``RECORD`` is noted at import."""
+_LOADED: dict[Path, str] = {}
+"""``RECORD`` file -> its SHA-256 when this process loaded the distribution (check 6)."""
 
 
 def code_identity(
@@ -58,6 +70,8 @@ def code_identity(
     dist = metadata.distribution(distribution) if isinstance(distribution, str) else distribution
     record_bytes = _record_bytes(dist)
     reason = _first_failure(dist, record_bytes, sys.modules if modules is None else modules)
+    if reason is None and replaced_since_loaded(dist):
+        reason = INSTALL_REPLACED
     values = (
         dist.metadata["Name"],
         dist.version,
@@ -67,6 +81,52 @@ def code_identity(
         reason,
     )
     return dict(zip(IDENTITY_KEYS, values, strict=True))
+
+
+def loaded_identity(name: str) -> Mapping[str, object]:
+    """Return the identity of the installed distribution ``name``, its files checked once.
+
+    ``RECORD`` is compared at each call, so an installation replaced meanwhile is seen.
+    """
+    return _identity_once(name, replaced_since_loaded(name))
+
+
+@functools.cache
+def _identity_once(name: str, replaced: bool) -> Mapping[str, object]:
+    """Return the read-only identity of ``name``; checked again once it is found replaced."""
+    return MappingProxyType(code_identity(name))
+
+
+def replaced_since_loaded(distribution: metadata.Distribution | str) -> bool:
+    """Return True when ``RECORD`` no longer has the bytes noted for this process (check 6).
+
+    The first call for a distribution notes them. A reinstallation of the same build has the
+    same bytes, so it is not a replacement.
+    """
+    dist = metadata.distribution(distribution) if isinstance(distribution, str) else distribution
+    path, record_bytes = _record_path(dist), _record_bytes(dist)
+    if path is None or record_bytes is None:
+        return False  # refused by check (2)
+    now = hashlib.sha256(record_bytes).hexdigest()
+    return _LOADED.setdefault(_place(path), now) != now
+
+
+def _place(path: Path) -> Path:
+    """Return what is noted for a ``RECORD``: its folder's name without the version.
+
+    An upgrade writes ``name-2.dist-info`` where ``name-1.dist-info`` was.
+    """
+    folder = path.parent
+    return Path(os.path.realpath(folder.parent)) / folder.name.split("-", 1)[0]
+
+
+def _note_loaded() -> None:
+    """Note the ``RECORD`` of :data:`LOADED_WITH_PACKAGE`; one not installed is passed over."""
+    for name in LOADED_WITH_PACKAGE:
+        try:
+            replaced_since_loaded(name)
+        except metadata.PackageNotFoundError:  # run from a source tree: refused by check (5)
+            continue
 
 
 def _direct_url(dist: metadata.Distribution) -> dict:
@@ -183,3 +243,6 @@ def _shown(dist: metadata.Distribution, path: Path) -> str:
         return path.relative_to(base).as_posix()
     except ValueError:
         return path.as_posix()
+
+
+_note_loaded()

@@ -258,7 +258,7 @@ and as or inside a file or folder the brick writes or keeps in the output folder
 `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`, the description
 `morphobricks.toml`, `morphobricks.draft.json`, `morphobricks.records.jsonl`,
 `morphobricks_entry.json`, the lock, `.morphobricks-conversion.json`, the publication and
-staging folders `.publish` and `.staging` (§9.4), the notebook's folder of OME-Zarr copies
+staging folders `.publish` and `.staging` (§9.4), the mask step's records `.mask_scan` (§15.1), the notebook's folder of OME-Zarr copies
 `ome_zarr`: the one registry `log_target.PROTECTED_OUTPUTS`, issue #536), or with a name that
 begins `morphobricks.draft.unused-` or `projected_` and a projection method (`projected_max`,
 `projected_mean`, `projected_sum`: `log_target.PROTECTED_PREFIXES`, the unused drafts and the
@@ -804,7 +804,7 @@ It gives:
   lets such a file be read. The file is opened once, and a mask that changed while it was read is
   refused (`RUN_FOLDER_STALE`). `read_mask` still needs `z`
   for a mask of several Z planes;
-- `read_objects(selection, mask_id, t, z)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
+- `read_objects(selection, mask_id, t, z, *, memory_limit=)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
   the one helper that reads a resolved selection's `(mask_id, "objects")` use as a new `int32`
   array of the plane's shape, applying the recorded conversion, whole planes only (no window
   argument). An `instances` mask without a conversion gives its stored labels, checked by
@@ -838,7 +838,9 @@ It gives:
   `int32` one 8 bytes per pixel, the stored plane and the copy returned), counting the decoded
   plane only: a compressed file's encoded pieces held while they are decoded (up to the plane's
   compressed size, up to `stored_bytes` for a mask that does not compress), an OME-Zarr chunk
-  that also holds other planes and a few kilobytes of header are not counted. Without a
+  that also holds other planes and a few kilobytes of header are not counted. They are in
+  `read_bytes`, an upper bound of what reading the plane holds before the result is made;
+  `peak_bytes`, the larger of the two, is what a given `memory_limit` is compared with (#359). Without a
   conversion `conversion_bytes` is 0. With `connected_components` it is
   `masks.binary.labelling_bytes(shape, stored_dtype)`, an upper bound for every plane of that
   shape and type of what `label_binary` allocates beside its input and its result: the larger of
@@ -847,11 +849,23 @@ It gives:
   most one provisional label per 2 × 2 block plus one line, counted three times for its
   doublings; its two line buffers; and the `int64` labels of a plane that could hold more
   components than the `int32` limit). A region read's estimate stays `mask_window_plan`'s, from the stored type;
-- `mask_types()` and `read_mask(fov, type, z=None, t=None)`: the recorded pairing only, read
+- `mask_types()` and `read_mask(fov, type, z=None, t=None, *, memory_limit=)`: the recorded pairing only, read
   as stored through the recorded `axes` and `roles` by preprocessing's reader with
   `check_labels`; a mask changed since the run is refused; a mask entry recorded `shared: true`
   (a 2-D mask shared by every plane, no longer supported) is refused at `open` with a re-run
-  hint, never trusted;
+  hint, never trusted. `mask_read_memory(fov, type)` gives what one such read may hold, from the
+  header only;
+- **masks read whole (issues #359, #671; owner decision of 23 December 2026).** `read_mask`,
+  `read_objects`, the mask conversions (`binary_to_instances`, `classes_to_binary`,
+  `convert-mask`) and the notebook's mask pictures hold a whole plane. When the user gives a
+  `memory_limit` (`--memory-limit`; in the notebook, a memory limit other than its default), each
+  is refused with `MaskMemoryError` before any pixel is read when it could hold more. Without one
+  (None, the default), no mask is refused for its size, also inside the other bricks, and only the
+  rule below applies, at 1 GiB. A default limit may come later, when every brick can pass its own.
+  Counted from the header, as an upper bound: 4 times what the plane is decoded
+  from (`READ_FACTOR`), the header, and what is made of the plane (`peak_bytes`;
+  `masks.whole.conversion_memory`). A region over it is read with `read_mask_window`. The
+  library functions `masks.read_mask` and `read_mask_file` keep the rule below;
 - **masks that keep several planes together (issue #71; owner decision of 15 December 2026).** A
   mask saved one plane per page, or of one plane, is read by its page, with no limit. One plane of
   a mask that keeps several in one TIFF page or OME-Zarr chunk (a volumetric page; a Fiji stack
@@ -865,8 +879,7 @@ It gives:
   columns that are not the page's), which is read whole only when 4 times the bytes it decodes
   (`masks.parts.READ_FACTOR`) fit. The limit is that of image planes, 1 GiB, for `read_mask`,
   `read_objects`, `read_mask_file`, the mask conversions and the notebook's mask pictures
-  (`masks.read_mask(..., memory_limit=)` takes another, and the conversions their own
-  `memory_limit`), and the mask step's own in the mask step, which warns of a mask these reads will
+  (each but `read_mask_file` takes another `memory_limit`), and the mask step's own in the mask step, which warns of a mask these reads will
   refuse (`mask_over_read_limit`, looked for only when its limit is above 1 GiB);
 - **a mask that is not the file its header described is refused, never read as another plane (PR
   #712).** An uncompressed ImageJ or OME-TIFF stack without its end opens as one 2-D image. Every
@@ -1531,6 +1544,22 @@ report is written whole, by one rename, only after every image is scanned), and 
 `mask_relationships.json` is left as it was. With `verify_content` (`prepare_mask_step(...,
 verify_content=True)`, CLI `masks --verify-content`; by default the recorded run's setting)
 each mask's content SHA-256 is also taken before and after its scan and must not change.
+
+**Resuming (issue #164).** As soon as an image's masks are read, and have not changed meanwhile,
+their counts are kept as one JSON record in `.mask_scan` in the output folder
+(`run.mask_records`). A later mask step reads only the images without a usable record: one whose
+masks (type, file, axes, shape, pixel type, fingerprint, and content SHA-256 under
+`verify_content`), masks folder, thresholds and package versions are all those it names, and whose
+own SHA-256 is right. So a changed mask makes only its image read again, and a file changed with its
+size and time kept is found only with `verify_content`, as for images (§9.4). The report is made
+from the same counts, kept or just read, and has the same bytes either way. Records are never a
+result: `mask_relationships.json` alone says that the step finished. They are kept after it, removed
+once a finished step no longer has their image, and may be deleted at any time. The step on
+another masks folder than the recorded one keeps none. The command line and the notebook's card say
+how many images were not read again ("6 of 8 images unchanged, counts reused";
+`MaskStepResult.reused`). The strict binary check above still reads
+every `binary` mask.
+
 A mask plane of no pixels (a height or width of 0) stops the scan with a `ValueError` naming
 the mask (`mask_without_pixels`, #568): it has no labels, and would otherwise count
 as an image of its mask type and as a plane of at most one label in its kind. A TIFF mask page
@@ -1627,9 +1656,10 @@ keyword-only `memory_limit`; None (their default) reads every plane whole, unpla
 
 What the limit bounds: each plane's reads and the working memory of its scan, on either route.
 It does not bound what the step keeps across planes and images for its summary: the pieces of
-every label of every plane of every mask (8 bytes per label per plane, from `_add_plane`), held
-until the end and about three times that while their medians are taken (`_summary`), nor the
-counts kept per pair of masks (a few integers). A time-lapse of many planes of distinct labels
+every label of every plane of an image's masks (8 bytes per label per plane, `sum_planes`), held
+until that image is counted, and about three times that for every image of one mask type while its
+median is taken (`_summary`); nor the counts kept per image and per pair of masks (a few
+integers). A time-lapse of many planes of distinct labels
 can therefore exceed the limit by that much (100 planes of 4096 labels: about 10 MiB); this is
 not planned.
 
@@ -1729,8 +1759,8 @@ are read raises an error.
 ### 15.2 Mask conversion helpers (Spec ADR 0005 BM12)
 
 A mask is converted only on purpose, into **new** mask files; the source is never changed.
-`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=1 GiB)` and
-`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=1 GiB)` (module `mask_conversion`; the
+`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=None)` and
+`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=None)` (module `mask_conversion`; the
 command `convert-mask` and the notebook card **Convert a mask** call them) take the opened run,
 a position and a declared mask ID, never paths, and return a `MaskConversionResult`
 (`operation`, `image`, `mask_id`, `source_path`, `representation` to declare each output with,
@@ -2004,7 +2034,9 @@ and `od_floored`), `helper` `morphobricks_preprocessing.RunInputs.he_tissue_mask
 `he_tissue_mask`). A code identity is verified only for a non-editable install whose `RECORD` is
 readable (its exact bytes hashed), every hashed file unchanged, at least one import package
 placed by its `RECORD`, every `.py` or extension module of its import packages listed with a
-hash, and every imported module of them loaded from a hashed `RECORD` entry; otherwise `verified` is false and `reason` names the first failed check.
+hash, every imported module of them loaded from a hashed `RECORD` entry, and the installed `RECORD` the
+one noted when the package was loaded (`replaced_since_loaded`: a package replaced in a running
+Python runs its earlier code; issue #539, owner decision of 23 December 2026); otherwise `verified` is false and `reason` names the first failed check.
 
 **Retry (BM15's own comparator).** An existing output is the same computation, and the call is a
 no-op (`published` False), only when both lines are `reusable`, they are equal in every key
@@ -2308,8 +2340,8 @@ call them instead of keeping copies (the code rules' `RESERVED_NAMES` fail a cop
 | Calibration of one image (calibration version 1) | `read_fov_calibration(value)`, `recorded_fov_calibration(sizes)`, `FovCalibration`, `FovCalibrationError`, `FOV_CALIBRATION_VERSION`, `FOV_CALIBRATION_STATUSES` (the public namespace `fov_calibration`: `from morphobricks_preprocessing import fov_calibration`) | The one reader of the calibration a MorphoFeature provider is given: `{"version": 1, "y": {"size_um", "source"}, "x": {"size_um", "source"}}`, sizes in micrometres. **It reports what it finds and the caller decides what its brick refuses.** `status` is `length` (both axes have a size: `size_um` is `(Y, X)`, exact, never averaged), `pixels` (both stated as pixels), `unknown` (no axis has a size and nothing gives at least one of them), `partial` (a size on one axis only) or `absent` (`None`: no calibration was given at all). `reason` is a sentence for the last three. `status`, `square` and `reason` are `pixel_shape`'s own (`square` is true for declared pixels, None without a usable size), so the two readers agree on every image. Unknown and absent are never turned into stated pixels nor into a size of 1. Only a value that is not a calibration is a `FovCalibrationError` (a `ValueError`): another shape or version, a size that is not positive and finite, a size its source does not allow, two sizes whose product is not a normal float64. `recorded_fov_calibration` takes `RunInputs.pixel_sizes(fov)`, and `as_mapping()` gives the mapping back. |
 | Resolver versions (owner decision R1, 21 December 2026) | `check_resolver(minimum, found=RESOLVER_CONTRACT_VERSION, *, consumer=)`, `resolver_supported(minimum, found=)`, `resolver_version(version)`, `resolver_version_text(version)`, `RESOLVER_CONTRACT_VERSION` (the public namespace `resolver_versions`: `from morphobricks_preprocessing import resolver_versions`) | A consumer accepts any resolver contract version at or above its minimum **within the same major**; the major bumps only for a breaking change. A version is `"MAJOR.MINOR"`, `(major, minor)` or the integer major, read with minor 0: `RESOLVER_VERSION` (5) and `provenance.resolver_version` stay the integer major, so a consumer comparing them with `{5}` keeps working across minor bumps; `RESOLVER_CONTRACT_VERSION` is `(5, 0)`. `check_resolver` raises normalization's `ResolverVersionError` (`RESOLVER_VERSION_UNSUPPORTED`, `found` as given, `supported` the minimum's `(major,)`) for an older minor or another major; a value that is not a version (a float such as `5.1`, a boolean, a negative number) is a `ValueError`. |
 | Z projection of an array | `project_stack(stack, method, *, axis)` (`projection`, also at the package top level), `ProjectionRefused` | A Z-stack already in memory, projected as a projected copy is (§17): `max` in the input type; `sum` exact (uint32 or int32 for 8- and 16-bit integers, float64 for 32-bit ones); `mean`, and a sum of floats, in float64, slices added in ascending order. The axis is given, never guessed; the other axes are kept in order. Refused with the copy's codes: 64-bit integers and every other type outside its table (`cannot_convert_pixel_type`), a sum that could not be exact, an overflow, an undefined sum. It records nothing: a brick that projects an array says so in its own record, and for files the projection is the recorded copy. |
-| Shortest path inside an object | `path_lengths(objects, starts, spacing=(1.0, 1.0))` (`object_paths`, also at the package top level) | For every pixel of an instance mask, the length of the shortest path to it from the starting pixels of its own object: 8-connected steps of the pixel height, the pixel width (`spacing`, `(dy, dx)`) or `sqrt(dy^2 + dx^2)`, added in path order in float64 and compared strictly, with no tolerance (a step whose square leaves the float range is never taken). All objects are searched in one call and a path never crosses into another label, even one that touches. 0 at the starts; **infinite** where no path leads (the background, an object or a piece without a start): a caller that wants NaN replaces the infinite values. A `ValueError` for a mask that fails `checked_labels`, starts that are not true/false, have another shape or lie outside the objects, and a pixel size that is not finite and above 0. |
-| Distance to an object's edge | `edge_squared_distances(objects, *, border_is_edge, ratio=None, with_border=None)` and `edge_distances(objects, spacing, *, border_is_edge)` (`object_edges`, also at the package top level); `NO_EDGE` | For every pixel of an instance mask, the Euclidean distance to the nearest pixel outside its own object, another object included; 0 in the background. `border_is_edge` has no default: True counts the pixels beyond the image as outside, False only the pixels of the image. `edge_squared_distances` gives exact whole-number squares in pixels (int64), or with `ratio` (pixel height / pixel width, only where the border is an edge) float64 squares in units of the pixel width; `edge_distances` gives float64 distances in the unit of `spacing`, `(dy, dx)`, the values of SciPy's exact transform with that sampling. They are two functions because the square root of the first times a pixel size can differ from the second in the last bit. An object that covers the whole image has no edge when the border is none: -1 (`NO_EDGE`) from the first, infinite from the second. A caller that needs both border rules gives the first result as `with_border`, and only the objects cut by the border are measured again. A `ValueError` for a mask that fails `checked_labels`, a border rule that is not True or False, and a pixel size or ratio that is not finite and above 0. Memory follows the largest object, not only the batch, and is not limited: for one object of 4,096 x 4,096 pixels the peak is about 1.7 GiB for the squares (108 bytes per pixel) and 1.1 GiB for the distances (67 bytes per pixel). |
+| Shortest path inside an object | `path_lengths(objects, starts, spacing=(1.0, 1.0))` (`object_paths`, also at the package top level) | For every pixel of an instance mask, the length of the shortest path to it from the starting pixels of its own object: 8-connected steps of the pixel height, the pixel width (`spacing`, `(dy, dx)`) or `sqrt(dy^2 + dx^2)`, added in path order in float64 and compared strictly, with no tolerance (a step whose square leaves the float range is never taken). All objects are searched in one call and a path never crosses into another label, even one that touches. 0 at the starts; **infinite** where no path leads (the background, an object or a piece without a start): a caller that wants NaN replaces the infinite values. A `ValueError` for a mask that fails `checked_labels`, starts that are not true/false, have another shape or lie outside the objects, and a pixel size that is not finite and above 0. A copy in a brick is not refused yet: the name joins `RESERVED_NAMES` once the bricks call this one. |
+| Distance to an object's edge | `edge_distances(objects, spacing, *, border_is_edge)` (`object_edges`, also at the package top level) | For every pixel of an instance mask, the Euclidean distance to the nearest pixel outside its own object, another object included; 0 in the background. float64, in the unit of `spacing`, `(dy, dx)`: the values of SciPy's exact transform (`distance_transform_edt`) with that sampling. With `spacing=(1, 1)`, `rint(distances**2)` is the exact whole-number square. `border_is_edge` has no default: True counts the pixels beyond the image as outside, False only the pixels of the image; an object that covers the whole image then has no edge and its distances are infinite. A `ValueError` for a mask that fails `checked_labels`, a border rule that is not True or False, and a pixel size that is not finite and above 0. Memory follows the largest object and is not limited: about 1.1 GiB for one object of 4,096 x 4,096 pixels (67 bytes per pixel). |
 | Memory of this process | `process_memory(figure)`, `MEMORY_FIGURES` (`memory_figures`, also at the package top level) | Bytes, or None when the platform does not say; the caller chooses the figure, there is no default. `"available"`: what the process could still use now (Linux `MemAvailable`, lowered to each control group's limit minus its usage; Windows' available physical memory; elsewhere the physical memory), the figure of a run's default workers (`run.workers.available_memory`). `"total"`: the physical memory lowered to each control group's limit, the same whatever else is running, for a refusal that must not depend on the moment. The control groups are the one the process is in, each above it, and the mount (a container's own), cgroup v2 and v1. |
 | Experiment design | (none: there is no design reader for bricks) | `experiment_design.csv` is an output only (Spec ADR 0002 AR11 (3)); no brick reads it for its repeat groups. A brick takes `repeat_group` from the published description through `RunInputs` (`Fov.repeat_group`, `resolve_request`, `RunInputs.repeat_groups()`, §22). `RunInputs.open` refuses a design file whose SHA-256 is not the manifest's (`RUN_FOLDER_STALE`, §21.1). |
 | Binary masks (Spec ADR 0005) | `masks.binary.label_binary(mask, *, name)` (also `label_binary`), `CONNECTIVITY`, `STRUCTURE`, `labelling_bytes(shape, dtype)` (§9.1 `objects_read_plan`); `masks.check_object_set(value, *, name)` (also `check_object_set`); `mask_rules.refuse_not_instances`, `refuse_binary_values`, `check_binary_values`, `MaskContradictsRepresentationError` | The one labeller of a `binary` mask (8-connected, 1 to n in row-major order of first pixels, `int32`, §9.1 `read_objects`) and the one constructor of each shared refusal. `check_object_set` refuses an in-memory object set that is not a plain `numpy.ndarray` of a signed or unsigned integer dtype with `A_MASK_NOT_INSTANCES`: the array message (`'cells' is a bool array, not an object set. ...`) or the non-array one (`'cells' is a list (not a plain NumPy array), not an object set. ...`); a boolean array is a region only. `check_binary_values(values, *, dtype, path)` is the binary value rule (§15.1). No other code builds these messages (a test scans the source). |
@@ -2623,7 +2655,8 @@ identity is what is uncertain (the first one the record lists, `entry_identity.u
 the fix of `ENTRY_IDENTITY_UNCERTAIN` cases (a)-(b) names that library, its version and why
 (`uncertain_code_fix`: no `RECORD`, with the `pip install --force-reinstall --no-deps
 "<name>==<version>"` that writes one, or an editable install) instead of telling the user to
-reinstall the brick. These are the six codes preprocessing builds; ADR 0007 and ADR 0015 I4 also
+reinstall the brick; a brick replaced while Python runs (§15.3's `replaced_since_loaded`, issue
+#539) is told to restart Python, not to install anything. These are the six codes preprocessing builds; ADR 0007 and ADR 0015 I4 also
 name `ENTRY_MASK_OTHER_RULE`, for which preprocessing has no constructor.
 
 **21.3 Settings** (`entry_settings`, `entry_declaration`). A brick declares its settings in its

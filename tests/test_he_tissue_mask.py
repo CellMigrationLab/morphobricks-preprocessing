@@ -504,7 +504,9 @@ def test_a_non_editable_install_is_verified_and_reused_for_real(tmp_path):
         "direct_url.json") or "{}")  # fmt: skip
     if direct.get("dir_info", {}).get("editable"):
         pytest.skip("preprocessing is an editable install here: it is never verified")
-    helper.code_identities.cache_clear()
+    from morphobricks_preprocessing import code_identity
+
+    code_identity._identity_once.cache_clear()
     run = rgb_run(tmp_path)
     first = run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     code = first.record["code"]

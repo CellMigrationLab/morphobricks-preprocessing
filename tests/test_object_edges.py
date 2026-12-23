@@ -1,27 +1,22 @@
 """Distances to the object's edge (contract §16) against independent slow references.
 
-The whole-number squares are compared with a search over every outside pixel, exactly. The
-physical distances are compared with that search to the last bits, and with SciPy's transform of
-the whole image, one object at a time, bit for bit.
+They are compared with a search over every outside pixel, exactly in whole numbers for square
+pixels of size 1 and to the last bits for others, and with SciPy's transform of the whole image,
+one object at a time, bit for bit.
 """
 
 from __future__ import annotations
 
 import inspect
 import math
-from fractions import Fraction
 
 import numpy as np
 import pytest
 from scipy import ndimage
 
 import morphobricks_preprocessing as package
-from morphobricks_preprocessing import object_edges, squared_transform
-from morphobricks_preprocessing.object_edges import (
-    NO_EDGE,
-    edge_distances,
-    edge_squared_distances,
-)
+from morphobricks_preprocessing import object_edges
+from morphobricks_preprocessing.object_edges import edge_distances
 
 SPACINGS = ((1.0, 1.0), (0.108, 0.108), (0.7, 1.3), (3.0, 0.05))
 
@@ -55,13 +50,13 @@ def _scipy(objects: np.ndarray, spacing: tuple[float, float], border: bool) -> n
 
 
 def _check(objects: np.ndarray, spacings=SPACINGS) -> None:
-    """Compare both functions with the references, for both border rules."""
+    """Compare the distances with the references, for both border rules."""
     objects = np.asarray(objects)
-    with_border = edge_squared_distances(objects, border_is_edge=True)
     for border in (True, False):
-        squared = edge_squared_distances(objects, border_is_edge=border)
-        assert squared.dtype == np.int64
-        np.testing.assert_array_equal(squared, _least(objects, border))
+        squares = _least(objects, border)
+        one = edge_distances(objects, (1, 1), border_is_edge=border)
+        assert np.array_equal(np.isinf(one), squares < 0)
+        np.testing.assert_array_equal(np.rint(one[squares >= 0] ** 2), squares[squares >= 0])
         for spacing in spacings:
             found = edge_distances(objects, spacing, border_is_edge=border)
             expected = _scipy(objects, spacing, border)
@@ -69,12 +64,6 @@ def _check(objects: np.ndarray, spacings=SPACINGS) -> None:
             least = _least(objects, border, *spacing)
             least = np.where(least < 0, np.inf, np.sqrt(np.abs(least)))
             np.testing.assert_allclose(found, least, rtol=1e-15, atol=0)
-    again = edge_squared_distances(objects, border_is_edge=False, with_border=with_border)
-    np.testing.assert_array_equal(again, squared)
-    for ratio in (0.7, 60.0):
-        found = edge_squared_distances(objects, border_is_edge=True, ratio=ratio)
-        assert found.dtype == np.float64
-        np.testing.assert_allclose(found, _least(objects, True, ratio, 1.0), rtol=1e-12, atol=0)
 
 
 def _disc(shape: tuple[int, int], centre: tuple[int, int], radius: float) -> np.ndarray:
@@ -132,120 +121,64 @@ def test_random_masks_give_the_references():
 
 
 def test_a_very_large_object_gives_the_exact_squares():
-    # Wider than the direct comparison reaches, so the envelope is used too.
     rows, cols = 1100, 1240
-    found = edge_squared_distances(np.ones((rows, cols), dtype=bool), border_is_edge=True)
+    found = edge_distances(np.ones((rows, cols), dtype=bool), (1, 1), border_is_edge=True)
     y, x = np.ogrid[:rows, :cols]
     away = np.minimum(np.minimum(y + 1, rows - y), np.minimum(x + 1, cols - x))
-    np.testing.assert_array_equal(found, away**2)
-    assert away.max() > squared_transform._NEAR
+    np.testing.assert_array_equal(found, away)
 
 
-def test_the_two_row_passes_give_the_same_integers():
-    generator = np.random.default_rng(4)
-    distance = generator.integers(0, 40, (60, 50))
-    distance[0] = distance[-1] = 0
-    squared = distance**2
-    near = squared_transform._near_minimum(squared.astype(np.int32), int(distance.max()))
-    np.testing.assert_array_equal(near, squared_transform.envelope(squared))
-
-
-def test_batches_and_pieces_do_not_change_a_value(monkeypatch):
-    masks = [_masks()[name] for name in ("one pixel each", "touching", "scattered", "round")]
+def test_measuring_piece_by_piece_does_not_change_a_value(monkeypatch):
+    masks = [_masks()[name] for name in ("disconnected", "touching", "scattered", "round")]
 
     def _all():
         return [
-            (
-                edge_squared_distances(mask, border_is_edge=False).tobytes(),
-                edge_distances(mask, (0.108, 0.2), border_is_edge=False).tobytes(),
-            )
+            edge_distances(mask, (0.108, 0.2), border_is_edge=border).tobytes()
             for mask in masks
+            for border in (True, False)
         ]
 
     before = _all()
-    monkeypatch.setattr(object_edges, "_CELL_BUDGET", 1)
     monkeypatch.setattr(object_edges, "_SCATTERED", 0)
     assert _all() == before
 
 
-def test_the_squares_and_the_distances_differ_only_by_rounding():
-    # Why there are two functions: 0.108 * sqrt(2) and sqrt(2 * 0.108^2) are not the same float.
-    objects = _masks()["round"]
-    squared = edge_squared_distances(objects, border_is_edge=True)
-    physical = edge_distances(objects, (0.108, 0.108), border_is_edge=True)
-    scaled = np.sqrt(squared) * 0.108
-    assert (scaled != physical).any()
-    np.testing.assert_allclose(scaled, physical, rtol=1e-15, atol=0)
-    exact = Fraction(0.108) ** 2 * int(squared.max())
-    assert math.isclose(physical.max(), math.sqrt(exact), rel_tol=1e-15)
-
-
 def test_an_object_that_covers_the_image_has_no_edge_without_the_border():
     whole = _masks()["whole image"]
-    assert (edge_squared_distances(whole, border_is_edge=False) == NO_EDGE).all()
     assert np.isinf(edge_distances(whole, (0.5, 0.5), border_is_edge=False)).all()
 
 
-def test_the_arrays_given_are_not_changed():
+def test_the_mask_given_is_not_changed():
     objects = _masks()["touching"]
-    first = edge_squared_distances(objects, border_is_edge=True)
-    before = objects.copy(), first.copy()
-    edge_squared_distances(objects, border_is_edge=False, with_border=first)
+    before = objects.copy()
     edge_distances(objects, (1, 2), border_is_edge=False)
-    assert np.array_equal(objects, before[0]) and np.array_equal(first, before[1])
+    assert np.array_equal(objects, before)
 
 
 MASK = np.ones((3, 4), dtype=np.int32)
 
 
 @pytest.mark.parametrize(
-    ("changed", "said"),
-    [
-        ({"objects": MASK.astype(float)}, "whole-number labels"),
-        ({"objects": -MASK}, "negative labels"),
-        ({"objects": MASK[0]}, "must be a 2D instance mask"),
-        ({"objects": MASK[:0]}, "is empty"),
-        ({"border_is_edge": None}, "True or False"),
-        ({"border_is_edge": 1}, "True or False"),
-        ({"ratio": 0}, "above 0"),
-        ({"ratio": math.nan}, "finite"),
-        ({"ratio": True}, "finite number"),
-        ({"ratio": "2"}, "finite number"),
-        ({"ratio": 2.0, "border_is_edge": False}, "call edge_distances"),
-        ({"with_border": MASK.astype(np.int64)}, "only taken with border_is_edge=False"),
-        ({"with_border": MASK, "border_is_edge": False}, "for the same mask"),
-        ({"with_border": np.zeros((3, 4), np.int64), "border_is_edge": False}, "same mask"),
-    ],
-)
-def test_bad_input_of_the_squares_is_refused(changed, said):
-    given = {"objects": MASK, "border_is_edge": True, **changed}
-    with pytest.raises(ValueError, match=said):
-        edge_squared_distances(given.pop("objects"), **given)
-
-
-@pytest.mark.parametrize(
     ("objects", "spacing", "border", "said"),
     [
         (MASK.astype(float), (1, 1), True, "whole-number labels"),
-        (MASK, (1, 1), "yes", "True or False"),
+        (-MASK, (1, 1), True, "negative labels"),
+        (MASK[0], (1, 1), True, "must be a 2D instance mask"),
+        (MASK[:0], (1, 1), True, "is empty"),
+        (MASK, (1, 1), None, "True or False"),
+        (MASK, (1, 1), 1, "True or False"),
         (MASK, (1,), True, "two numbers"),
         (MASK, (0, 1), True, "above 0"),
         (MASK, (1, math.inf), False, "finite"),
     ],
 )
-def test_bad_input_of_the_distances_is_refused(objects, spacing, border, said):
+def test_bad_input_is_refused_with_a_clear_message(objects, spacing, border, said):
     with pytest.raises(ValueError, match=said):
         edge_distances(objects, spacing, border_is_edge=border)
 
 
-def test_the_public_names_and_signatures_are_pinned():
-    for function in (edge_distances, edge_squared_distances):
-        assert getattr(package, function.__name__) is function
-        assert function.__name__ in package.__all__
-    assert str(inspect.signature(edge_squared_distances)) == (
-        "(objects: 'ArrayLike', *, border_is_edge: 'bool', ratio: 'float | None' = None, "
-        "with_border: 'np.ndarray | None' = None) -> 'np.ndarray'"
-    )
+def test_the_public_name_and_signature_are_pinned():
+    assert package.edge_distances is edge_distances and "edge_distances" in package.__all__
     assert str(inspect.signature(edge_distances)) == (
         "(objects: 'ArrayLike', spacing: 'Sequence[float]', *, border_is_edge: 'bool') "
         "-> 'np.ndarray'"

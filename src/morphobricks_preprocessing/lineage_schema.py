@@ -71,6 +71,8 @@ IDENTITY_KEYS = ("distribution", "version", "verified", "record_sha256", "vcs_co
 EDITABLE_INSTALL = "editable install"
 RECORD_MISSING = "RECORD missing"
 """Two of its reasons, also a library's ``uncertain`` (:mod:`.entry_identity`)."""
+INSTALL_REPLACED = "installation replaced since it was loaded; restart Python"
+"""Its reason when Python still runs code of an earlier installation (issue #539)."""
 FRACTION_KEYS = ("kept", "nuclei", "red_cells", "background", "od_floored")
 OVERRIDE_KEYS = ("declared", "image")
 

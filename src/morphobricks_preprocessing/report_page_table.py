@@ -24,6 +24,7 @@ caller then reads the table whole, as before, so the page and its refusals are t
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,6 +37,8 @@ from .histogram_pools import RepeatPools
 from .image_qc_table import QcRow
 from .intensity import IntensityReport, summaries_report
 from .manifest import RunManifest
+from .report_page_films import film_paths
+from .report_page_groups import time_summaries
 from .run_inputs_checks import (
     check_content,
     check_row_planes,
@@ -57,17 +60,21 @@ class TableScan:
         The intensity checks with the settings given, or None when none were given.
     pools
         Each biological repeat's pixels per channel, or None when no settings were given.
+    times
+        The summary of each time point of the films the page shows, by path.
     """
 
     identities: list[tuple[str, ...]] = field(default_factory=list)
     intensity: IntensityReport | None = None
     pools: RepeatPools | None = None
+    times: dict[str, tuple[ImageSummary, ...]] = field(default_factory=dict)
 
 
 class _Images:
     """Each image's summary, made when its last plane is read (an image's planes together)."""
 
-    def __init__(self) -> None:
+    def __init__(self, films: Collection[str] = ()) -> None:
+        self.films, self.times = frozenset(films), {}
         self.summaries: list[ImageSummary] = []
         self.planes: list[PlaneRecord] = []
         self.current: tuple[str, ...] | None = None
@@ -88,6 +95,9 @@ class _Images:
         """Summarise the image being read; return every summary in ``image_summaries``' order."""
         if self.planes:
             self.summaries += image_summaries(self.planes)
+            path = self.planes[0].source_relative_path
+            if path in self.films:
+                self.times[path] = time_summaries(self.planes)
             self.planes = []
         return sorted(self.summaries, key=summary_order)
 
@@ -125,7 +135,7 @@ def scan_table(
     check_table_version(table.parent, manifest)
     recorded = recorded_channels(manifest)
     scan = TableScan(pools=None if settings is None else RepeatPools())
-    images, other, rows, planes = _Images(), None, 1, []
+    images, other, rows, planes = _Images(film_paths(manifest.files)), None, 1, []
     for _, records in record_parts(table, budget):
         rows = max(rows, len(records))
         for record in records:
@@ -141,6 +151,7 @@ def scan_table(
     check_row_planes(planes, manifest)
     if settings is not None:
         scan.intensity = _intensity(images, settings)
+        scan.times = dict(sorted(images.times.items()))
     return scan
 
 
