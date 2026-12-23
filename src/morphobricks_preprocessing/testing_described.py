@@ -152,19 +152,27 @@ def _write_image(path: Path, unit: Unit, seed: int) -> None:
 
 
 def _write_mask(path: Path, representation: str) -> None:
-    """Write a 2-D mask for its declared representation.
+    """Write a described tree's mask; tests of other bricks replace this one, by this name."""
+    write_mask(path, representation, (IMAGE_SIZE, IMAGE_SIZE), 2, np.uint8)
 
-    ``instances``: two labelled squares; ``parent_labels``: two groups (values 1 and 2) of two
-    separate squares each; ``binary``: one region of 1.
+
+def write_mask(
+    path: Path, representation: str, yx: tuple[int, ...], side: int, dtype: type
+) -> None:
+    """Write a 2-D mask of ``yx`` pixels for its declared representation, near the corners.
+
+    ``instances``: two labelled squares of ``side`` pixels; ``parent_labels``: two groups
+    (values 1 and 2) of two separate squares each; ``binary``: one region of 1.
     """
-    labels = np.zeros((IMAGE_SIZE, IMAGE_SIZE), np.uint8)
-    labels[1:3, 1:3] = 1
+    labels = np.zeros(yx, dtype)
+    first, last = slice(1, 1 + side), slice(-1 - side, -1)
+    labels[first, first] = 1
     if representation == "instances":
-        labels[-3:-1, -3:-1] = 2
+        labels[last, last] = 2
     elif representation == "parent_labels":
-        labels[1:3, -3:-1] = 1
-        labels[-3:-1, -3:-1] = 2
-        labels[-3:-1, 1:3] = 2
+        labels[first, last] = 1
+        labels[last, last] = 2
+        labels[last, first] = 2
     path.parent.mkdir(parents=True, exist_ok=True)
     tifffile.imwrite(path, labels, photometric="minisblack", metadata={"axes": "YX"})
 

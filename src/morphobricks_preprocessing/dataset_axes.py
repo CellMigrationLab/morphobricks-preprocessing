@@ -36,8 +36,8 @@ class AxisAnswer:
     that the run takes only when they are left out (None: no readable image, or TIFF images
     arranged differently). ``refused`` is why the run takes no roles. ``single_planes`` is True
     when it takes the headers' own roles only with the user's word that images lacking some axes
-    have one plane along them. ``needs_role`` is the run's refusal of an axis with several planes
-    that the headers do not name, and ``choices`` are the roles it takes once the user says what
+    have one plane along them. ``needs_role`` is the run's refusal of these roles while an axis
+    the headers do not name has none, and ``choices`` are the roles it takes once the user says what
     that axis is. ``stated`` is True when the run needs ``--axes``, because the headers leave an
     axis without a name.
     """
@@ -48,6 +48,11 @@ class AxisAnswer:
     needs_role: ValidationIssue | None = None
     choices: tuple[AxisMapping, ...] = ()
     stated: bool = False
+
+    @property
+    def several_planes(self) -> bool:
+        """True when the axis that needs a role has several planes itself."""
+        return self.needs_role is not None and self.needs_role.code == UNASSIGNED
 
 
 def axes_for_run(
@@ -87,14 +92,18 @@ def axes_for_run(
 def _with_choices(
     files: list[TiffMetadata], answer: AxisAnswer, missing_as_singleton: bool
 ) -> AxisAnswer:
-    """Add the roles the run takes for an axis nobody named, when it has several planes."""
+    """Add the roles the run takes for an axis nobody named, when it refuses it without one.
+
+    Whatever the refusal (#860): an axis with several planes (:data:`UNASSIGNED`), or another
+    image with several planes along an axis these roles leave out.
+    """
     mapping = answer.mapping
     suggested = prefill_mapping(mapping.axes)
     answer = replace(answer, stated=None in suggested.roles)
     issues = _refused(files, mapping, missing_as_singleton)
-    needed = next((issue for issue in issues if issue.code == UNASSIGNED), None)
-    if needed is None:
+    if not answer.stated or not issues:
         return answer
+    needed = next((issue for issue in issues if issue.code == UNASSIGNED), issues[0])
     taken = [
         given
         for given in _answers(suggested, mapping)

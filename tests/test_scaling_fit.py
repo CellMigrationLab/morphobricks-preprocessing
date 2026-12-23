@@ -202,7 +202,7 @@ def test_the_fit_refuses_what_it_cannot_fit(run):
     name, inputs, reference = run
     channels = reference["channels"]
     with pytest.raises(ValueError, match="not fitted on a run"):
-        fit_scaling(inputs, NormalizationSettings(scope="plane"), channels)
+        fit_scaling(inputs, NormalizationSettings(scope="patch"), channels)
     with pytest.raises(ValueError, match="source"):
         fit_scaling(inputs, NormalizationSettings(scope="fov"), channels, source="disk")
     with pytest.raises(ValueError, match="is not a FOV of this run"):

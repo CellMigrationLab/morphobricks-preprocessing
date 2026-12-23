@@ -268,7 +268,8 @@ class SegmentationJob:
         Replace masks that are already there (default: skip them).
     channel_roles, output
         The role of each of ``plan.channel_ids`` and the output (``cells`` or ``nuclei``),
-        recorded with them; ``()`` and None record none (null).
+        recorded with them; ``()`` and None record none (null). The output is also the record's
+        ``purpose``.
     channel_numbers
         The channel number typed for a channel chosen by number (#440), as
         ``((channel ID, number), ...)``; recorded with the ID it was translated to.
@@ -456,6 +457,7 @@ def _batch(job: SegmentationJob, batch_id: str, images: list[SegmentedImage]) ->
         run_folder=os.fspath(job.inputs.output_folder),
         run_manifest_sha256=job.run_manifest_sha256,  # pinned, never the file's now (aq B2)
         images=tuple(images),
+        purpose=job.output,  # the output the user chose: ``cells``, ``nuclei`` or None
     )
 
 

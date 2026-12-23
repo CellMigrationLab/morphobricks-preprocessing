@@ -50,6 +50,7 @@ from morphobricks_normalization.parquet_io import read_plane_histograms
 from morphobricks_normalization.pooling import NoValidPixelsError, PooledHistogram
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.repeat_comparison import RepeatComparison, compare_repeats
+from morphobricks_normalization.settings import DEFAULT_PERCENTILE
 from morphobricks_normalization.summaries import ImageSummary, image_summaries
 
 from .validation import ValidationIssue, plural, warning
@@ -143,7 +144,7 @@ class IntensityReport:
     @property
     def high_percentile(self) -> float:
         """The high percentile of the summaries, in percent (99.8 by default)."""
-        return self.summaries[0].percentile[1] if self.summaries else 99.8
+        return self.summaries[0].percentile[1] if self.summaries else DEFAULT_PERCENTILE[1]
 
     def flagged_images(self, channel: str) -> dict[str, tuple[str, ...]]:
         """Return the codes of the warnings about each image in ``channel``, by path."""

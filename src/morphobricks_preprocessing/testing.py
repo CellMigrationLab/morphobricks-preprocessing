@@ -10,6 +10,7 @@ would give them.
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
@@ -17,10 +18,11 @@ import tifffile
 
 from .axes import prefill_mapping
 from .description import Channel, Condition, Description, Mask, Member, Repeat, Unit
+from .description_rules import REPRESENTATIONS
 from .testing_described import CleanRun as CleanRun
 from .testing_described import described_images as described_images
 from .testing_described import make_described_run as make_described_run
-from .testing_described import publish_and_run
+from .testing_described import publish_and_run, write_mask
 
 DEFAULTS = {"axes": "CYX", "shape": (2, 16, 20), "pixel_size": 0.5, "design": False}
 """The defaults of the arguments a ``description`` replaces (changing one then raises)."""
@@ -31,14 +33,18 @@ CONFIRMED_ON = "2026-01-01"
 
 
 def clean_description(
-    channels: int, mask_types: tuple[str, ...] = (), *, reference: bool = False
+    channels: int,
+    mask_types: tuple[str, ...] = (),
+    *,
+    reference: bool = False,
+    representations: Mapping[str, str] | None = None,
 ) -> Description:
     """Return the description of :func:`make_clean_run`'s experiment.
 
     Conditions ``ctrl`` and ``drug`` (folders of the same names), one repeat ``rep1`` confirmed
     on :data:`CONFIRMED_ON` holding both (two images each, no technical-repeat folder), the
-    channels ``ch1`` .. ``chN`` (the images' headers name none), and one ``instances`` mask per
-    mask type, its ID the type's name.
+    channels ``ch1`` .. ``chN`` (the images' headers name none), and one mask per mask type
+    (``instances`` unless ``representations`` says otherwise), its ID the type's name.
 
     Parameters
     ----------
@@ -49,7 +55,10 @@ def clean_description(
     reference
         True: ``drug`` is compared against ``ctrl`` (``ctrl`` is then the control of the
         derived ``experiment_design.csv``).
+    representations
+        A mask type's representation when it is not ``instances``.
     """
+    declared = dict(representations or {})
     ids = tuple(f"ch{index + 1}" for index in range(channels))
     unit = {"single": Unit("single", ids)}
     return Description(
@@ -67,7 +76,7 @@ def clean_description(
             "repeats": ("rep1",),
             "technical_repeats": ("single",),
         },
-        masks={name: Mask(name, "instances") for name in mask_types},
+        masks={name: Mask(name, declared.get(name, "instances")) for name in mask_types},
     )
 
 
@@ -76,7 +85,7 @@ def make_clean_run(
     *,
     axes: str = DEFAULTS["axes"],
     shape: tuple[int, ...] = DEFAULTS["shape"],
-    mask_types: tuple[str, ...] = (),
+    mask_types: tuple[str, ...] | Mapping[str, str] = (),
     pixel_size: float | None = DEFAULTS["pixel_size"],
     design: bool = DEFAULTS["design"],
     seed: int = 0,
@@ -98,7 +107,11 @@ def make_clean_run(
         The images' axes (Y before X; ``YX`` planes with ``C``, ``Z`` and/or ``T``) and shape.
     mask_types
         Mask types to write (``("Cells",)``); 2-D masks need images with one plane. Each is
-        also the mask's ID in the description, so it must be a valid ID.
+        also the mask's ID in the description, so it must be a valid ID. Every one is
+        ``instances``, unless a mapping gives each type's representation
+        (``{"Cells": "instances", "Tissue": "binary"}``, #601): it is declared, and the mask is
+        written for it (``binary``: one region of 1; ``parent_labels``: two groups of two
+        separate objects).
     pixel_size
         The X and Y pixel size in micrometres written to the headers, or None for none.
     design
@@ -124,7 +137,8 @@ def make_clean_run(
     Raises
     ------
     ValueError
-        If a ``description`` is given with an argument it replaces, or with an unknown mask ID.
+        If a ``description`` is given with an argument it replaces, or with an unknown mask ID,
+        or with a word in ``mask_types`` that is no representation.
     RuntimeError
         If the run or the mask step does not write its outputs (its issues are in the message).
     """
@@ -134,6 +148,7 @@ def make_clean_run(
         if changed:
             raise ValueError(f"{changed} cannot be set together with a description")
         return make_described_run(folder, description, masks=tuple(mask_types))
+    kinds = _representations(mask_types)
     root = Path(folder)
     experiment, masks = root / "experiment", (root / "masks" if mask_types else None)
     rng = np.random.default_rng(seed)
@@ -147,16 +162,20 @@ def make_clean_run(
             data = rng.integers(0, 4000, shape, dtype=np.uint16)
             tifffile.imwrite(path, data, ome=True, photometric="minisblack", metadata=metadata)
             for mask_type in mask_types:
-                _write_mask(masks / mask_type / condition / "rep1" / f"{name}.tif", shape[-2:])
+                path = masks / mask_type / condition / "rep1" / f"{name}.tif"
+                write_mask(path, kinds[mask_type], shape[-2:], 3, np.uint16)
     channels = shape[axes.index("C")] if "C" in axes else 1
-    described = clean_description(channels, tuple(mask_types), reference=design)
+    described = clean_description(
+        channels, tuple(mask_types), reference=design, representations=kinds
+    )
     return publish_and_run(root, experiment, masks, prefill_mapping(axes), described)
 
 
-def _write_mask(path: Path, yx: tuple[int, ...]) -> None:
-    """Write a 2-D label image with two square objects (labels 1 and 2)."""
-    labels = np.zeros(yx, np.uint16)
-    labels[1:4, 1:4] = 1
-    labels[-4:-1, -4:-1] = 2
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tifffile.imwrite(path, labels, photometric="minisblack", metadata={"axes": "YX"})
+def _representations(mask_types: tuple[str, ...] | Mapping[str, str]) -> dict[str, str]:
+    """Return each mask type's representation; a word that is none is refused."""
+    if not isinstance(mask_types, Mapping):
+        return dict.fromkeys(mask_types, "instances")
+    wrong = sorted(set(mask_types.values()) - set(REPRESENTATIONS))
+    if wrong:
+        raise ValueError(f"{wrong}: a mask type's representation is one of {REPRESENTATIONS}")
+    return dict(mask_types)

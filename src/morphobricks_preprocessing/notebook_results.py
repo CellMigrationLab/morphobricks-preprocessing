@@ -16,7 +16,7 @@ from . import notebook_style as ui
 from .notebook_options import _WIDE, LEVEL_OPTIONS
 from .notebook_plots import distribution_png
 from .notebook_progress import Wait
-from .report import LEVEL_NAMES, group_summaries, group_table
+from .report import DEFAULT_PERCENTILE, LEVEL_NAMES, group_summaries, group_table
 from .validation import plural
 
 STAGES = 3
@@ -81,7 +81,10 @@ class _ResultsStep:
             ],
             style={"button_width": "150px"},
         )
-        self.percentiles = widgets.Text(value="1, 99.8", layout=widgets.Layout(width="200px"))
+        self.percentiles = widgets.Text(
+            value=", ".join(f"{p:g}" for p in DEFAULT_PERCENTILE),
+            layout=widgets.Layout(width="200px"),
+        )
         self.statistics_button = ui.button(
             " Calculate statistics",
             style="info",
