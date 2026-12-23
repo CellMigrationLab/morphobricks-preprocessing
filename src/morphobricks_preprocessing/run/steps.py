@@ -31,6 +31,7 @@ from ..planes import check_planes
 from ..source_content import with_content
 from ..validation import ValidationIssue, error, has_errors, plural
 from ..window_chunks import check_window_chunks
+from ..z_steps import z_step_warnings
 from ..zarr_missing import ImageChunks, chunk_warnings, image_chunks
 from .check_step import with_copies_refusal
 from .entries import Comparison, compare_with_previous, file_entries
@@ -165,6 +166,7 @@ def header_checks(
     # The time between frames compared within and between conditions: never refused (#749).
     leaves, files = pre.discovery.leaves, pre.metadata.files
     issues.extend(interval_warnings(image_intervals(files, leaves, review.file_mappings)))
+    issues.extend(z_step_warnings(pre, review.file_mappings))  # and the Z steps (#750)
     return Checked(review, type_review, design, issues, bins, image_chunks=chunks)
 
 
