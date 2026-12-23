@@ -26,7 +26,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from morphobricks_preprocessing import plane_layout, prefill_mapping
+from morphobricks_preprocessing import iter_planes, plane_layout, prefill_mapping
+from window_peaks import _peak
 from zarr_tree import write_ngff, write_sharded_ngff
 
 PEAKS = Path(__file__).resolve().parent / "zarr_plane_peaks.py"
@@ -126,3 +127,35 @@ def test_a_runs_plan_of_an_ome_zarr_plane_is_unchanged(tmp_path, name, whole, bl
     assert (found.in_blocks, found.memory_estimate) == (False, whole)
     found = plane_layout(path, mapping, memory_limit=4 * MIB)
     assert (found.block_shape, found.block_memory_estimate) == (block_shape, block)
+
+
+@pytest.mark.parametrize("sharded", [True, False])
+@pytest.mark.parametrize(
+    ("limit", "block_shape"),
+    [
+        (2 * MIB, None),  # one chunk stored and decoded already pass it: 1.22 times the plan before
+        (3 * MIB, (25, 1024)),  # enough: the block of before
+        (4 * MIB, (49, 1024)),  # before: 6 rows of two chunks, 1.10 times the plan
+    ],
+)
+def test_a_runs_block_counts_its_chunks_stored_and_decoded(tmp_path, sharded, limit, block_shape):
+    """Noise does not compress: the read of a block holds each 1 MiB chunk twice (#721)."""
+    noise = np.random.default_rng(0).integers(0, 250, (2048, 2048), dtype=np.uint8)
+    path, mapping = tmp_path / "a.zarr", prefill_mapping("YX")
+    if sharded:
+        write_sharded_ngff(path, noise, "yx", chunks=(1024, 1024), shards=(2048, 2048))
+    else:
+        write_ngff(path, noise, "yx", chunks=(1024, 1024))
+    layout = plane_layout(path, mapping, memory_limit=limit)
+    assert layout.block_shape == block_shape
+    if block_shape is None:
+        assert not layout.fits and layout.block_memory_estimate > 2 * MIB
+        return
+
+    def read():
+        for plane in iter_planes(path, mapping, memory_limit=limit):
+            for _ in plane.blocks():
+                pass
+
+    read()  # first-use state
+    assert _peak(read) <= layout.block_memory_estimate <= limit

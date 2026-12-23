@@ -105,6 +105,10 @@ ID_ONLY_NEW = (
     "--id names the IDs of a new fast-mode description; a published description, or the "
     "strict mode, names them in the notebook. Nothing was written."
 )
+AXES_ONLY_FAST = (
+    "--axes confirms the axis roles for a new fast-mode description (with --channels); the "
+    "strict mode asks for them in the notebook. Nothing was written."
+)
 PUBLISHED_UNCHANGED = (
     "{options} would change the published description in {output}, which describe never "
     "changes. Nothing was written. To check the experiment against it, repeat the command "
@@ -254,6 +258,8 @@ def _ignored_options(args: argparse.Namespace, *, published: bool, output: Path)
         return PUBLISHED_UNCHANGED.format(options=", ".join(given), output=output)
     if published and args.id:
         return ID_ONLY_NEW
+    if args.strict and args.axes is not None:
+        return AXES_ONLY_FAST
     if args.rgb_header_override:
         new_fast = not published and not args.strict
         return OVERRIDE_NEEDS_CHANNELS if new_fast else OVERRIDE_ONLY_FAST
@@ -284,6 +290,7 @@ def _statements(args: argparse.Namespace) -> FastStatements:
         confirmed_on=args.confirmed_on,
         accept_ids=args.accept_ids,
         rgb_header_override=args.rgb_header_override,
+        axes=args.axes,
     )
 
 
@@ -380,8 +387,8 @@ def _fast_published(result: DatasetDescription | None, refused: Exception | None
     if result.unchecked:  # every image's count and type checked, never a guessed count
         print(
             "Not published: these images could not be checked against the channel list (their "
-            "header does not state the channel count, or cannot be read; name their axes, for "
-            "example with the notebook or convert, and describe again):"
+            "header does not state the channel count, or cannot be read; if you can name their "
+            "axes, describe again with --axes, for example --axes ZYX):"
         )
         print("\n".join(f"  - {path}" for path in result.unchecked))
         return False
@@ -412,6 +419,7 @@ def _fast_options_given(args: argparse.Namespace) -> list[str]:
         "--comparable": args.comparable,
         "--confirmed-on": args.confirmed_on is not None,
         "--missing-as-singleton": args.missing_as_singleton,
+        "--axes": args.axes is not None,
     }
     return [name for name, used in given.items() if used]
 

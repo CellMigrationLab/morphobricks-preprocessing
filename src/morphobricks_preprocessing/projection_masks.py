@@ -24,11 +24,12 @@ left to the run that uses the masks.
 from __future__ import annotations
 
 import os
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
 
 from .discovery import DiscoveryResult
 from .links import LINK_CODES
 from .masks import MaskInventory, find_masks
+from .masks.stated import SHARED_REMOVED_CODE
 from .metadata import TiffMetadata
 from .projection_issues import (
     FOLDER_CODES,
@@ -48,11 +49,16 @@ image to project (an ambiguous mask of excluded images only is no
 error: :attr:`.masks.MaskInventory.ambiguous_excluded`)."""
 
 
+STATED_CODES = frozenset({"invalid_mask_axes", "mask_axes_contradict_header", SHARED_REMOVED_CODE})
+"""The errors of axes stated for a mask type: wrong, or against the header. Always refused."""
+
+
 def projection_mask_issues(
     masks_folder: str | os.PathLike | None,
     discovery: DiscoveryResult,
     headers: Iterable[TiffMetadata],
     images: Collection[str],
+    mask_axes: Mapping[str, str] | None = None,
 ) -> list[ValidationIssue]:
     """Return the issues for masks of the projected images that are, or may be, 3-D.
 
@@ -67,16 +73,22 @@ def projection_mask_issues(
     images
         The images to be projected (relative paths); the masks of other images are left
         alone.
+    mask_axes
+        The axes the user states for mask types whose files do not name them
+        (``{"Cells": "ZYX"}``), as the run takes them.
 
     Returns
     -------
     list of ValidationIssue
         ``projection_masks_unverified``, ``projection_masks_3d`` and
-        ``projection_masks_axes_unknown``, or nothing.
+        ``projection_masks_axes_unknown``, the errors of ``mask_axes`` (:data:`STATED_CODES`),
+        or nothing.
     """
     if masks_folder is None:
         return []
-    inventory = find_masks(masks_folder, discovery, headers)
+    inventory = find_masks(masks_folder, discovery, headers, mask_axes=mask_axes)
+    misstated = [i for i in inventory.issues if i.is_error and i.code in STATED_CODES]
+    named = {path for issue in misstated for path in issue.paths}
     unverified = _unverified(inventory, images)
     folder_messages = [
         issue.message
@@ -90,9 +102,9 @@ def projection_mask_issues(
             continue
         if mask.axes and mask.planes["Z"] > 1:
             deep.setdefault(mask.mask_type, []).append(mask.path)
-        elif not mask.axes and len(mask.shape) > 2:
+        elif not mask.axes and len(mask.shape) > 2 and mask.path not in named:
             unknown.append(mask.path)
-    issues = []
+    issues = misstated
     if unverified:
         issues.append(masks_unverified_issue(unverified, folder_messages))
     if deep:

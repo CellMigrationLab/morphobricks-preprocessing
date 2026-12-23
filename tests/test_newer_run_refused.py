@@ -30,7 +30,7 @@ def _a14(manifest, found, release=__version__):
     """Spec ADR 0007 A14's message for a newer run, written out here (not built by the code)."""
     return (
         f"RUN_FOLDER_VERSION: {manifest} was written by a newer preprocessing (run manifest "
-        f"version {found}; this one, {release}, reads 7 or 6 or 5). Update first: install the "
+        f"version {found}; this one, {release}, reads 8 or 7 or 6 or 5). Update first: install the "
         "current release of the MorphoBricks tool you are using, which brings its own "
         f"preprocessing. Do not run preprocessing {release} into this folder: it would replace "
         "the newer run. Nothing was read or written."
@@ -68,14 +68,14 @@ def test_the_code_is_run_folder_version():
 
 def test_the_constructor_gives_a14s_text_code_paths_and_reason(tmp_path):
     manifest = tmp_path / MANIFEST_FILENAME
-    refusal = run_folder_version_newer(manifest, "run manifest", "8", "7 or 6 or 5", "0.11.0")
-    assert str(refusal) == _a14(manifest, "8", "0.11.0")
+    refusal = run_folder_version_newer(manifest, "run manifest", "9", "8 or 7 or 6 or 5", "0.11.0")
+    assert str(refusal) == _a14(manifest, "9", "0.11.0")
     assert refusal.code == "RUN_FOLDER_VERSION"
     assert tuple(refusal.paths) == (str(manifest),)
-    assert refusal.reason == "run manifest version 8"
+    assert refusal.reason == "run manifest version 9"
 
 
-@pytest.mark.parametrize("found", ["8", "99"])
+@pytest.mark.parametrize("found", ["9", "99"])
 def test_run_refuses_a_newer_manifest_and_writes_nothing(clean, capsys, found):
     _record(clean, manifest_version=found)
     before = _snapshot(clean.output)
@@ -86,17 +86,17 @@ def test_run_refuses_a_newer_manifest_and_writes_nothing(clean, capsys, found):
 
 
 def test_the_issue_is_a14s_message(clean):
-    _record(clean, manifest_version="8")
+    _record(clean, manifest_version="9")
     manifest = clean.output / MANIFEST_FILENAME
     [issue] = newer_run_issues(clean.output)
-    assert (issue.code, issue.message) == ("RUN_FOLDER_VERSION", _a14(manifest, "8"))
+    assert (issue.code, issue.message) == ("RUN_FOLDER_VERSION", _a14(manifest, "9"))
     assert issue.is_error and issue.paths == (manifest.as_posix(),)
     [named] = newer_run_issues(clean.output, installed="0.12.0")
-    assert named.message == _a14(manifest, "8", "0.12.0")
+    assert named.message == _a14(manifest, "9", "0.12.0")
 
 
 def test_the_python_run_its_plan_and_the_mask_step_refuse_it(clean):
-    _record(clean, manifest_version="8")
+    _record(clean, manifest_version="9")
     before = _snapshot(clean.output)
     result = run_experiment(clean.experiment, output_folder=clean.output)
     assert not result.written
@@ -110,23 +110,23 @@ def test_the_python_run_its_plan_and_the_mask_step_refuse_it(clean):
 
 def test_masks_with_only_the_output_folder_gives_a14s_message(clean, capsys, caplog):
     """Review of #747: refused before the recorded experiment is read from that manifest."""
-    _record(clean, manifest_version="8")
+    _record(clean, manifest_version="9")
     before = _snapshot(clean.output)
     assert main(["masks", "--output", str(clean.output)]) == 1
     out = capsys.readouterr().out
-    assert _a14(clean.output / MANIFEST_FILENAME, "8") in out
+    assert _a14(clean.output / MANIFEST_FILENAME, "9") in out
     assert "experiment_not_recorded" not in out and "Traceback" not in caplog.text
     assert _snapshot(clean.output) == before
 
 
 def test_the_python_run_with_only_the_output_folder_gives_a14s_message(clean, caplog):
     """Review of #747 (F1): refused before the recorded experiment is read from that manifest."""
-    _record(clean, manifest_version="8")
+    _record(clean, manifest_version="9")
     before = _snapshot(clean.output)
     result = run_experiment(output_folder=clean.output)
     assert not result.written
     assert [(i.code, i.message) for i in result.issues] == [
-        (NEWER_RUN, _a14(clean.output / MANIFEST_FILENAME, "8"))
+        (NEWER_RUN, _a14(clean.output / MANIFEST_FILENAME, "9"))
     ]
     assert "Cannot read" not in caplog.text
     assert _snapshot(clean.output) == before
@@ -134,16 +134,16 @@ def test_the_python_run_with_only_the_output_folder_gives_a14s_message(clean, ca
 
 def test_the_plan_with_only_the_output_folder_gives_a14s_message(clean, caplog):
     """Review of #747 (F1): not experiment_not_recorded."""
-    _record(clean, manifest_version="8")
+    _record(clean, manifest_version="9")
     refusal = plan_preprocessing(None, clean.output).refusal
     manifest = clean.output / MANIFEST_FILENAME
-    assert (refusal.code, refusal.message) == (NEWER_RUN, _a14(manifest, "8"))
+    assert (refusal.code, refusal.message) == (NEWER_RUN, _a14(manifest, "9"))
     assert "Cannot read" not in caplog.text
 
 
 def test_the_python_run_does_not_read_the_newer_manifest_for_its_masks(clean, caplog):
     """Review of #747 (F2): refused before the recorded masks folder is read from it."""
-    _record(clean, manifest_version="8")
+    _record(clean, manifest_version="9")
     result = run_experiment(clean.experiment, output_folder=clean.output)
     assert [i.code for i in result.issues] == [NEWER_RUN]
     assert "Cannot read" not in caplog.text
@@ -153,7 +153,7 @@ def test_the_mask_step_refuses_it_in_the_default_output_folder(clean):
     default = default_output_folder(clean.experiment)
     shutil.move(clean.output, default)
     clean = replace(clean, output=default)
-    _record(clean, manifest_version="8")
+    _record(clean, manifest_version="9")
     before = _snapshot(default)
     step = prepare_mask_step(clean.experiment, None, masks_folder=clean.masks)
     assert step.refusal is not None and step.refusal.code == NEWER_RUN
@@ -194,5 +194,5 @@ def test_no_run_and_an_unreadable_manifest_are_left_to_the_readers(tmp_path, cle
     assert newer_run_issues(tmp_path) == []
     (clean.output / MANIFEST_FILENAME).write_text("{not json", encoding="utf-8")
     assert newer_run_issues(clean.output) == []
-    (clean.output / MANIFEST_FILENAME).write_text('["8"]', encoding="utf-8")
+    (clean.output / MANIFEST_FILENAME).write_text('["9"]', encoding="utf-8")
     assert newer_run_issues(clean.output) == []

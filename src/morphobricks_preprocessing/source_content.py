@@ -173,15 +173,21 @@ def stale_reasons(
         ``fingerprint`` when the entry records none or the image is gone or cannot be read
         (whether its content changed is not known).
     """
-    reasons = {}
-    for entry in entries:
-        path = root / entry.relative_path
-        if entry.content_sha256 is None or not path.exists():
-            reasons[entry.relative_path] = "fingerprint"
-            continue
-        now = current_content(path) if memo is None else current_content(path, memo)
-        if now is None:
-            reasons[entry.relative_path] = "fingerprint"
-        else:
-            reasons[entry.relative_path] = "touched" if now == entry.content_sha256 else "content"
-    return reasons
+    return {
+        entry.relative_path: changed_reason(entry.content_sha256, root / entry.relative_path, memo)
+        for entry in entries
+    }
+
+
+def changed_reason(recorded: str | None, path: Path | None, memo: ContentMemo | None = None) -> str:
+    """Return why a file whose fingerprint differs is stale (:func:`stale_reasons`'s words).
+
+    ``recorded`` is its content SHA-256 in the run, None when there is none; ``path`` where it
+    is now, None when it is not to be read.
+    """
+    if recorded is None or path is None or not path.exists():
+        return "fingerprint"
+    now = current_content(path) if memo is None else current_content(path, memo)
+    if now is None:
+        return "fingerprint"
+    return "touched" if now == recorded else "content"

@@ -43,6 +43,7 @@ from ..manifest_volume import (
     artifacts_state,
     z_handling,
 )
+from ..mask_record import same_masks
 from ..mask_scan import MASK_REPORT_FILENAME
 from ..validation import ValidationIssue, warning
 from .description_run import manifest_entry
@@ -215,7 +216,7 @@ def replaced_files(run: RunState, masks: dict | None, rows: Rows | None = None) 
         before = usable(run.previous[0])
         if run.mode == FULL:
             replaced[MASK_REPORT_FILENAME] = "removed: a full run recomputes every check"
-        elif before is None or before.masks != masks:
+        elif before is None or not same_masks(before.masks, masks):
             replaced[MASK_REPORT_FILENAME] = "removed: the masks changed since it was written"
     return replaced
 

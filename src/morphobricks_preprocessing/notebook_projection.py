@@ -375,6 +375,7 @@ class _ProjectionCard(_ZStackChoice):
                     memory_limit=self._memory_limit(),
                     progress=progressed,
                     masks_folder=self._runs_masks_folder(),
+                    mask_axes=self._mask_axes or None,
                     projection=chosen,
                     store=self._copy_store(),
                 )

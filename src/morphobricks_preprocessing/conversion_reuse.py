@@ -5,12 +5,16 @@ are unchanged: the copy's fingerprint and its SHA-256 (read whole, issue #87) as
 anything else already there is refused, never overwritten. A copy tree holding a link or a
 mount point anywhere below it is refused first (:func:`links_below`, issue #447): writes
 through it would land outside the folder chosen for the copies.
+
+One folder of an earlier version is accepted as a whole: :func:`earlier_copies` (issue #856).
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import re
+from dataclasses import replace
 from pathlib import Path
 
 from .content_hash import unchanged_content
@@ -23,8 +27,12 @@ from .mounts import MountCheck
 from .planned_copy import PlannedCopy
 from .run.lock import LOCK_FILENAME
 from .validation import ValidationIssue
+from .versions import UNKNOWN_VERSION
 
 logger = logging.getLogger(__name__)
+
+SINGLE_NAME_SINCE = (0, 12)
+"""The first version whose copies keep the name of an image's single channel (#844)."""
 
 
 def compare(
@@ -54,6 +62,43 @@ def compare(
     names = {item.relative_path for item in planned}
     paths += [e.relative_path for e in record.files if e.relative_path not in names]
     return reused, to_write, differs_issue(dest, sorted(paths)) if paths else None
+
+
+def earlier_copies(
+    root: Path, dest: Path, planned: tuple[PlannedCopy, ...], record: ConversionRecord
+) -> list[CopyEntry] | None:
+    """Return the copies of an earlier version, all of them, when only the single name is missing.
+
+    Versions before :data:`SINGLE_NAME_SINCE` did not keep the name of an image's single channel.
+    Such a folder is kept as it is, copies and record, never mixed with copies that have the
+    name (owner, 23 December 2026; issue #856). None, so refused as before, unless the record
+    is of this experiment, names such a version, lists exactly the images planned, no copy
+    already has a single name, the missing name is the one difference, and every copy is
+    unchanged (fingerprint and SHA-256); the sources' fingerprints are part of the plan.
+    """
+    version = record.versions.get("morphobricks-preprocessing", "")
+    if record.source_root != root.as_posix() or not _before_single_names(version):
+        return None
+    if {item.relative_path for item in planned} != {e.relative_path for e in record.files}:
+        return None
+    found, unnamed = [], False
+    for item in planned:
+        old, now = record.entry(item.relative_path), item.entry
+        if len(now.channel_names) == 1 and now.channel_names[0] is not None:
+            if old.channel_names:
+                return None
+            now, unnamed = replace(now, channel_names=()), True
+        if not _unchanged(old, now, dest / item.relative_path):
+            return None
+        found.append(old)
+    return found if unnamed else None
+
+
+def _before_single_names(version: str) -> bool:
+    """Return True for a known release before :data:`SINGLE_NAME_SINCE`."""
+    release = re.match(r"(\d+)\.(\d+)", version)
+    known = release is not None and version != UNKNOWN_VERSION
+    return known and tuple(map(int, release.groups())) < SINGLE_NAME_SINCE
 
 
 def _unchanged(old: CopyEntry, planned: CopyEntry, target: Path) -> bool:

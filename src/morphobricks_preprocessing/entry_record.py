@@ -184,8 +184,8 @@ def source_part(
     """Return the ``source`` part: each image and mask the request reads, as the run verified it.
 
     The content SHA-256 ``RunInputs.open`` verified (a run with ``verify_content``), or
-    :data:`FINGERPRINT_ONLY` when the run recorded none. Masks have no recorded content SHA-256
-    in the manifest, so they are :data:`FINGERPRINT_ONLY`.
+    :data:`FINGERPRINT_ONLY` when the run recorded none. A mask is always
+    :data:`FINGERPRINT_ONLY`: the open compares its fingerprint, never its content.
     """
     entries = {entry.relative_path: entry for entry in inputs.files}
     found = {}

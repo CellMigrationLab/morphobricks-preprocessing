@@ -19,6 +19,7 @@ run that keeps their rows still reports them. For projected copies it records th
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 from dataclasses import dataclass, field, replace
@@ -34,7 +35,7 @@ from ._io import write_text_atomic
 from .axes import AxisMapping
 from .channel_identity_model import ChannelIdentitySettings, recorded_settings, settings_entry
 from .consumer_record import KEY as CONSUMER_KEY
-from .consumer_record import ConsumerRecordError, recorded_consumer_check
+from .consumer_record import ConsumerRecordError, canonical_sha256, recorded_consumer_check
 from .description_record import KEY as DESCRIPTION_KEY
 from .description_record import SectionDigestsError, UnitRecordError, recorded_description
 from .ignored_masks import MANIFEST_KEY as IGNORED_KEY
@@ -73,13 +74,14 @@ from .manifest_files import (
     file_entry_with as file_entry_with,  # re-exported (moved)
 )
 from .manifest_versions import (
-    EARLIER_VERSION,
+    CLOSED_VERSIONS,
     RERUN,
-    TABLE_DIGESTS,
     UnsupportedVersionError,
+    check_mask_content,
     check_version,
     recorded_or_current,
     recorded_version,
+    table_digests,
 )
 from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
 from .manifest_versions import READ_VERSIONS_TEXT as READ_VERSIONS_TEXT
@@ -208,19 +210,19 @@ class RunManifest:
     consumer_check
         The consumer check (Spec ADR 0009, :mod:`.consumer_record`): the checked form when the
         run was checked for a consumer, else ``{"consumer": None, "available": [...]}``.
-        Required in a version 7 manifest; None only in a version 6 or 5 manifest read back.
+        Required in versions 8 and 7; None only in a version 6 or 5 manifest read back.
     checks, statistics_artifacts, z_handling
         The recorded warnings (:mod:`.manifest_checks`), whether the tables were computed, and
         whether Z-stacks were kept or projected (:mod:`.manifest_volume`): Spec ADR 0010 VC5,
-        VC1, VZ32. Required in version 7 and derived from the entries; None before it.
+        VC1, VZ32. Required in versions 8 and 7, derived from the entries; None before it.
     small_copies
-        Reserved for the report's small pictures: required in version 7 and null.
+        Reserved for the report's small pictures: required in versions 8 and 7, null.
     schema_version
         Version of the histogram table format, as text: ``"6"`` (``"5"`` in a version 5
         manifest).
     manifest_version
-        Version of the manifest format (:mod:`.manifest_versions`): ``"7"``, the only one
-        written; ``"6"`` and ``"5"`` are read too, any other is refused.
+        Version of the manifest format (:mod:`.manifest_versions`): ``"8"``, the only one
+        written; ``"7"``, ``"6"`` and ``"5"`` are read too, any other is refused.
     """
 
     experiment_root: str
@@ -254,6 +256,8 @@ class RunManifest:
     schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
     intensity_defaulted: tuple[str, ...] = field(default=(), compare=False)  # read only, fo F2
+    # A version 6 or 5 manifest's data as read (recorded_data); dataclasses.replace drops it.
+    _older_data: dict | None = field(default=None, init=False, repr=False, compare=False)
 
     @property
     def leaves(self) -> dict[str, tuple[str, str, str]]:
@@ -273,13 +277,33 @@ class RunManifest:
         Raises
         ------
         ValueError
-            If it is not a version 7 manifest (the only one written) with its
+            If it is not a version 8 manifest (the only one written) with its
             ``consumer_check`` and ``checks``, its tables and Z record do not agree with its
             entries (:func:`.manifest_volume.check_run_record`), or its version does not match
             its content verification (:func:`.manifest_versions.check_version`): the reader
             would refuse it.
         """
         self._check_written()
+        return self._data()
+
+    def recorded_data(self) -> dict:
+        """Return the manifest's data in the version it was read in, to compare or hash a run's.
+
+        Version 8: as :meth:`to_dict`; version 7: as ``to_dict`` in the releases that wrote it;
+        versions 6 and 5: the file's data (ValueError when the manifest was not read, or changed).
+        """
+        if self.manifest_version in CLOSED_VERSIONS:
+            return self._data()
+        if self._older_data is None:
+            raise ValueError(f"this version {self.manifest_version} manifest is not one as read")
+        return copy.deepcopy(self._older_data)
+
+    def recorded_sha256(self) -> str:
+        """Return the SHA-256 of :meth:`recorded_data` as canonical JSON, not of the file."""
+        return canonical_sha256(self.recorded_data())
+
+    def _data(self) -> dict:
+        """Return the manifest's data in its own version, unchecked."""
         data = {
             "manifest_version": self.manifest_version,
             "schema_version": self.schema_version,
@@ -348,10 +372,11 @@ class RunManifest:
             [(f.relative_path, f.content_sha256) for f in self.files],
             self.experiment_description is not None,
         )
+        check_mask_content(self.masks, self.manifest_version, self.settings.verify_content)
 
     def _agreeing(self) -> RunManifest:
-        """Return the manifest, refusing a version 7 one whose images contradict its record."""
-        if self.manifest_version != MANIFEST_VERSION:
+        """Return the manifest, refusing a closed one whose images contradict its record."""
+        if self.manifest_version not in CLOSED_VERSIONS:
             return self
         tables = (self.histogram_table_sha256, self.histogram_table_content_sha256, self.image_qc)
         recorded = (self.statistics_artifacts, self.z_handling)
@@ -359,11 +384,14 @@ class RunManifest:
         return self
 
     def _as_recorded(self, data: dict) -> RunManifest:
-        """Return the manifest read from ``data``, refusing a version 7 one that is not closed."""
-        if self.manifest_version == MANIFEST_VERSION:
-            if problem := closed_problem(data, self.to_dict()):
+        """Return the manifest read from ``data``, refusing a closed one that is not closed."""
+        if self.manifest_version in CLOSED_VERSIONS:
+            if problem := closed_problem(data, self._agreeing()._data()):
                 raise ManifestFormatError(problem)
-        return replace(self, intensity_defaulted=defaulted_limits(data.get("intensity_checks")))
+        read = replace(self, intensity_defaulted=defaulted_limits(data.get("intensity_checks")))
+        if self.manifest_version not in CLOSED_VERSIONS:
+            object.__setattr__(read, "_older_data", copy.deepcopy(data))
+        return read
 
     @classmethod
     def from_dict(cls, data: dict) -> RunManifest:
@@ -392,7 +420,7 @@ class RunManifest:
                 ),
                 mapping=AxisMapping(str(mapping["axes"]), tuple(mapping["roles"])),
                 files=tuple(file_from_data(f, version) for f in data["files"]),
-                **_table_digests(data, version),
+                **table_digests(data, version),
                 versions={str(k): str(v) for k, v in data.get("versions", {}).items()},
                 written_at=str(data.get("written_at", "")),
                 experiment_design_sha256=optional_text(data.get("experiment_design_sha256")),
@@ -442,35 +470,6 @@ def _malformed(exc: Exception) -> ManifestFormatError:
     return ManifestFormatError(f"The manifest is incomplete or malformed: {said}. {RERUN}")
 
 
-def _table_digests(data: dict, version: str) -> dict[str, str | None]:
-    """Return the histogram table's digests a manifest of ``version`` records.
-
-    Versions 7 and 6: ``histogram_table_sha256`` and ``histogram_table_content_sha256``, both
-    required, and no ``csv_sha256`` (ADR 0008: a manifest holding it, or missing either digest,
-    is a manifest of another version). Version 7: both null when no table was written (VC1).
-    Version 5: its ``csv_sha256`` (no content digest).
-    """
-    keys = TABLE_DIGESTS[version]
-    others = {key for held in TABLE_DIGESTS.values() for key in held if key not in keys}
-    stray = [key for key in others if key in data]
-    if stray:
-        raise ManifestFormatError(
-            f"The manifest says version {version} but holds {', '.join(stray)}, which a version "
-            f"{version} manifest never records: it is a manifest of another version. {RERUN}"
-        )
-    values = [data[key] for key in keys]  # a missing digest: KeyError, refused as incomplete
-    if version == MANIFEST_VERSION and values == [None, None]:
-        return dict.fromkeys(keys)
-    if any(not isinstance(value, str) or len(value) != 64 for value in values):
-        raise ManifestFormatError(
-            f"The manifest's {', '.join(keys)} must be SHA-256 digests (64 hexadecimal "
-            f"characters). {RERUN}"
-        )
-    if version != EARLIER_VERSION:
-        return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": values[1]}
-    return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": None}
-
-
 VERSION_7_KEYS = (CONSUMER_KEY, "checks", "statistics_artifacts", "z_handling", "small_copies")
 """The keys version 7 requires and versions 6 and 5 never hold (Spec ADR 0009, ADR 0010)."""
 
@@ -480,7 +479,7 @@ def _version_7_fields(data: dict, version: str) -> dict[str, object]:
 
     Version 7 requires ``image_qc`` too (null without a table); an older manifest may lack it.
     """
-    if version != MANIFEST_VERSION:
+    if version not in CLOSED_VERSIONS:
         stray = [key for key in VERSION_7_KEYS if key in data]
         if stray:
             raise ManifestFormatError(
@@ -575,7 +574,7 @@ def parse_manifest(raw: bytes, path: str | os.PathLike) -> RunManifest:
         raise ManifestFormatError(f"{path} is not a valid manifest: {exc}") from exc
     if not isinstance(data, dict):
         raise ManifestFormatError(f"{path} is not a valid manifest.")
-    if repeated and data.get("manifest_version") == MANIFEST_VERSION:  # closed (ADR 0010 VC15)
+    if repeated and data.get("manifest_version") in CLOSED_VERSIONS:  # closed (ADR 0010 VC15)
         raise ManifestFormatError(
             f"The run manifest holds the key {repeated[0]} twice in one object: the file was "
             f"changed. {RERUN}"

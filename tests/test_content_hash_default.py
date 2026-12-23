@@ -11,6 +11,7 @@ import pytest
 
 from described_tree import main_described, run_described
 from morphobricks_preprocessing import RunMode, read_manifest
+from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION
 from strict_tree import IMAGES, TYX, rewrite_keeping_metadata, write_experiment
 
 OFF = RunMode("restart", verify_content=False)
@@ -29,7 +30,9 @@ def test_a_run_given_no_mode_hashes_every_source_and_records_it(experiment):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
     data = settings_of(out)
-    assert data["manifest_version"] == "7" and data["settings"]["verify_content"] is True
+    assert (
+        data["manifest_version"] == MANIFEST_VERSION and data["settings"]["verify_content"] is True
+    )
     assert all(entry["content_sha256"] for entry in data["files"])
     assert read_manifest(out / "run_manifest.json").settings.verify_content
 
@@ -46,7 +49,9 @@ def test_an_opt_out_is_recorded_as_false_and_the_rewrite_is_not_seen(experiment)
     root, out = experiment
     assert run_described(root, TYX, output_folder=out, mode=OFF).written
     data = settings_of(out)
-    assert data["manifest_version"] == "7" and data["settings"]["verify_content"] is False
+    assert (
+        data["manifest_version"] == MANIFEST_VERSION and data["settings"]["verify_content"] is False
+    )
     assert not any("content_sha256" in entry for entry in data["files"])
     rewrite_keeping_metadata(root / IMAGES[0])
     again = run_described(root, output_folder=out)  # the earlier run's choice is kept
