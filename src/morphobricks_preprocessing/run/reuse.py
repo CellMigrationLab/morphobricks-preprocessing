@@ -52,7 +52,7 @@ EARLIER_RUN_CHANGED = "earlier_run_changed"
 MANIFEST_NOT_A_FILE = "run_manifest_not_a_file"
 NORMALIZATION_MISFIT = "normalization_does_not_fit"
 _NOT_A_FILE = "not a file"
-"""The :func:`recorded_generation` of a folder at the manifest's path: never a SHA-256."""
+"""The :func:`recorded_generation` of a manifest's path that holds no file: never a SHA-256."""
 
 
 def blocked_run_issues(output: Path) -> list[ValidationIssue]:
@@ -81,26 +81,37 @@ def _normalization_issues() -> list[ValidationIssue]:
     ]
 
 
-def manifest_not_a_file_issues(output: Path) -> list[ValidationIssue]:
-    """Refuse an output folder whose ``run_manifest.json`` is a folder, before anything is written.
+def manifest_not_a_file_issues(output: Path, *, during: bool = False) -> list[ValidationIssue]:
+    """Refuse an output folder whose ``run_manifest.json`` is not a file, before any write.
 
     A run publishes its generation by replacing that file (:mod:`.generation`), which cannot
-    replace a folder; the folder is never removed (it is not one this brick writes). Readers
-    take it as an unreadable manifest (:func:`.manifest.read_manifest`), as a corrupt one.
+    replace a folder, and would wait for ever on reading a named pipe (#674); what is there is
+    never removed (it is not something this brick writes). Readers take it as an unreadable
+    manifest (:func:`.manifest.read_manifest`), as a corrupt one. ``during``: it appeared
+    while the run read the images, and stopped its publication.
     """
     path = Path(output) / MANIFEST_FILENAME
-    if not path.is_dir():
+    if not _not_a_file(path):
         return []
+    what = "a folder" if path.is_dir() else "something that is not a regular file,"
+    it = "folder" if path.is_dir() else "item"
+    done = "It appeared during the run. Nothing was published."
+    done = done if during else "Nothing was read or written."
     return [
         error(
             MANIFEST_NOT_A_FILE,
-            f"The output folder holds a folder named {MANIFEST_FILENAME}, where a run records "
-            "its manifest, so no run can be published there. Nothing was read or written.",
+            f"The output folder holds {what} named {MANIFEST_FILENAME}, where a run records "
+            f"its manifest, so no run can be published there. {done}",
             [path.as_posix()],
-            "Move or rename that folder (preprocessing never writes a folder of that name), "
+            f"Move or rename that {it} (preprocessing never writes a {it} of that name), "
             "or choose another output folder, then run again.",
         )
     ]
+
+
+def _not_a_file(path: Path) -> bool:
+    """Return True for a folder, a named pipe or any other thing there that is not a file."""
+    return path.exists() and not path.is_file()
 
 
 def recorded_generation(output: Path) -> str:
@@ -110,7 +121,7 @@ def recorded_generation(output: Path) -> str:
     the manifest is read for the plan, and again under the run's lock.
     """
     path = Path(output) / MANIFEST_FILENAME
-    if path.is_dir():  # never equal to a SHA-256, so a run bound to one is refused
+    if _not_a_file(path):  # never equal to a SHA-256, so a run bound to one is refused
         return _NOT_A_FILE
     try:
         return file_sha256(path)
