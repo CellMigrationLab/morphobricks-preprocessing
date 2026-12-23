@@ -321,15 +321,7 @@ def _locked_conversion(
         earlier = read_record(dest)
     except ConversionRecordError as exc:
         return ConversionResult(dest, False, (record_issue(exc, dest),))
-    reused, to_write, refusal = compare(root, dest, planned, earlier)
-    if refusal is not None and earlier is not None and earlier[0].projection != options.projection:
-        refusal = projection_differs_issue(
-            dest, refusal.paths, earlier[0].projection, options.projection
-        )
-    elif refusal is not None and earlier is not None and options.recorded_in(earlier[0]):
-        kept = earlier_copies(root, dest, planned, earlier[0])
-        if kept is not None:  # an earlier version's folder, kept whole with its record (#856)
-            reused, to_write, refusal = kept, [], None
+    reused, to_write, refusal = _compared(root, dest, planned, earlier, options)
     owned = [work.path.name for work in leftovers if work.state == OWNED]
     if refusal is not None and refusal.code == "copy_folder_not_empty" and owned:
         # killed while moving its copies into place (#482)
@@ -372,6 +364,33 @@ def _locked_conversion(
         },
         projection=options.projection,
     )
+
+
+def _compared(
+    root: Path,
+    dest: Path,
+    planned: tuple[PlannedCopy, ...],
+    earlier: tuple[ConversionRecord, str] | None,
+    options: _Options,
+) -> tuple[list[CopyEntry], list[PlannedCopy], ValidationIssue | None]:
+    """Return the copies kept, those to write, and the refusal, as :func:`.compare` does.
+
+    A copy folder an earlier version wrote is kept whole with its record (#856); another
+    projection is named in the refusal.
+    """
+    reused, to_write, refusal = compare(root, dest, planned, earlier)
+    if refusal is None or earlier is None:
+        return reused, to_write, refusal
+    record = earlier[0]
+    if record.projection != options.projection:
+        refusal = projection_differs_issue(
+            dest, refusal.paths, record.projection, options.projection
+        )
+    elif options.recorded_in(record):
+        kept = earlier_copies(root, dest, planned, record)
+        if kept is not None:
+            return kept, [], None
+    return reused, to_write, refusal
 
 
 def _publish_record(
