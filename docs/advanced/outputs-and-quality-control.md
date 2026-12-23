@@ -87,6 +87,17 @@ Read it as a description, not a verdict:
   or exclusion depends on it. A mask that covers nearly the whole image cannot be judged this way,
   and outlines of another image that match by chance are not found, so look at the pictures too.
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
+- "Image quality not checked" at the top means that an empty list says nothing about the images:
+  Z-stacks kept in 3-D have no such check, and a movie is judged as a whole, so a bad time point
+  or a drift over time is not seen. Look at some of them yourself.
+- The first card names the settings (image size, pixel size, Z step, slices, time points) that no
+  image of one condition shares with any image of another. Such a difference can look like an
+  effect of the condition. "Conditions" lists these settings and the brightness of each condition.
+  It is a description: no limit is set and no test is made.
+- Images whose names differ only in a time point (`embryo1_t001`, `embryo1_t051`; three or more
+  in one folder) are time points of one recording. Those far from the others of their repeat are
+  a note, not images that may be faulty: a sample changes with time. The run still records the
+  warning for each.
 - When the images do not have the same size, one card says whether they show the same area, in
   µm². If they do not, compare numbers and totals per area, not per image. Without the pixel size
   of every image, the card asks for it and speaks of pixels: the area is then not known.

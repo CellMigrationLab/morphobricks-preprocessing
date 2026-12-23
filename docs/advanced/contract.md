@@ -1350,6 +1350,7 @@ apart from the limits in the manifest.
 | Run | `RunResult.intensity` holds the summaries, warnings and notes (`IntensityReport`) of a written table, None otherwise. The warnings never block and are kept apart from `RunResult.issues`. |
 | Notebook | After a successful run, a summary of the warnings under the run's result, the **Intensity check limits** (a collapsed **Check settings** panel; changing a limit changes nothing on screen and the next run records it) and a link to the report page (`report.html`), which holds the findings, the **Notes** and the plots (§9.5). **Compare groups** (pooled statistics and a distribution plot per group) shows no intensity checks (owner decision of 14 December 2026: the notebook no longer repeats them for a chosen table). Nothing is written. |
 | Command line | `run` prints the warnings after the run, grouped by kind with what to do once per kind, and draws no plots; `--outlier-limit`, `--repeat-fold-limit`, `--saturation-limit` (a fraction) and `--min-images` set the limits. |
+| Report page and notebook | List an `image_intensity_outlier` image whose largest named difference is at least 1.5-fold (`report_page_listed.LISTED_FOLD`), either way, or that has no ratio because a value is 0 or below; they count the others in one line that names `discovery_report.txt`. What a run records does not change. |
 
 ### 14.1 Channel identity (possible swaps)
 

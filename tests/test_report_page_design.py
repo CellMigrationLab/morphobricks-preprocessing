@@ -174,7 +174,7 @@ def test_names_from_folders_are_escaped_in_the_first_lines_and_the_conditions(in
     name = "<b>A & co"
     found = _design(inputs, {"r1": {name: "x", "B": "x"}, "r2": {"B": "y"}})
     assert name in comparison_text(found)
-    first = _checked_card([], comparison_text(found))
+    first = _checked_card(found, [])
     body = conditions_section(found, Figures([], 0, [])).body
     for html in (first, body):
         assert "Can conditions be compared?" in html
