@@ -137,6 +137,8 @@ def masks_command(args: argparse.Namespace) -> int:
 
 def _report(result: MaskStepResult) -> int:
     """Print the mask report, its issues and the closing line; return the exit status."""
+    if result.reused_text:
+        print(result.reused_text)
     print()
     print(mask_report_summary(result.report))
     if result.issues:

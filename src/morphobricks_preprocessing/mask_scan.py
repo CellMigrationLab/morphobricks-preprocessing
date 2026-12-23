@@ -49,6 +49,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations, permutations
@@ -62,20 +63,14 @@ from .border_rule import border_labels
 from .manifest import package_versions
 from .mask_binding import MaskChangedError as MaskChangedError  # raised by the scan
 from .mask_binding import check_scanned, refuse_unbound, scan_fingerprints
+from .mask_image_sums import ImageSums, KeptSums, sum_planes
 from .mask_pairs import PAIR_COUNTS, counts_both_ways, label_overlaps, overlap_counts
 from .mask_pairs import one_to_one_matches as one_to_one_matches  # moved there
 from .mask_pieces import piece_counts as piece_counts  # moved there (issue #69)
 from .mask_scan_windows import WHOLE_PLANE, ImageReads, PlaneSums, plan_reads, windowed_masks
 from .masks import MaskFile, MaskInventory, check_labels, read_mask
 from .planes import DEFAULT_MEMORY_LIMIT
-from .whole_objects import (
-    ImageObjects,
-    ImagePartners,
-    PlaneObjects,
-    VolumeLabels,
-    image_objects,
-    image_partners,
-)
+from .whole_objects import ImageObjects, ImagePartners, PlaneObjects
 
 logger = logging.getLogger(__name__)
 
@@ -335,6 +330,7 @@ def scan_masks(
     thresholds: Mapping[str, float] | None = None,
     verify_content: bool = False,
     memory_limit: int | None = None,
+    kept: KeptSums | None = None,
 ) -> MaskReport:
     """Read every image's masks and describe the mask types and their relationships.
 
@@ -363,6 +359,9 @@ def scan_masks(
         the summary are not bounded by it (contract §15.1). None reads every plane whole,
         unplanned; a mask that keeps many planes together is still refused over 1 GiB
         (:func:`.masks.read_mask`).
+    kept
+        Where the counts of images read by an earlier scan are kept (:mod:`.run.mask_records`):
+        an image whose masks are unchanged is then not read again. None reads every image.
 
     Returns
     -------
@@ -389,52 +388,37 @@ def scan_masks(
     images = inventory.images
     refuse_unbound(m for image in images for m in inventory.for_image(image).values())
     plans = None if memory_limit is None else plan_reads(inventory, root, memory_limit)
-    pieces: dict[str, list[np.ndarray]] = {name: [] for name in inventory.types}
-    single: dict[str, list[bool]] = {name: [] for name in inventory.types}
-    seen: dict[str, int] = dict.fromkeys(inventory.types, 0)
-    totals: dict[tuple[str, str], dict[str, int]] = {}
-    objects: list[ImageObjects] = []
-    partners: list[ImagePartners] = []
+    sums: list[ImageSums] = []
     for done, image in enumerate(images):
         if progress is not None:
             progress(done, len(images), image)
-        found_masks = inventory.for_image(image)
-        planes = {tuple(m.planes.items()) for m in found_masks.values()}
+        found = inventory.for_image(image)
+        planes = {tuple(m.planes.items()) for m in found.values()}
         if len(planes) != 1:
             raise ValueError(
                 f"the masks of {image} have different depth slices or time points "
                 "(mask_planes_differ)"
             )
-        counts_of = dict(next(iter(planes)))
-        before = scan_fingerprints(found_masks.values(), inventory.folder, root, verify_content)
-        for name in found_masks:
-            seen[name] += 1
-        counted: list[Mapping[str, PlaneObjects]] = []
-        paired: list[Mapping[tuple[str, str], Mapping[str, int]]] = []
-        volume = VolumeLabels(counts_of["T"]) if counts_of["Z"] > 1 else None
-        plan = None if plans is None else plans[image]
-        for plane in _image_planes(inventory, root, image, plan, limits):
-            _add_plane(plane, pieces, single, totals)
-            counted.append(plane.objects)
-            paired.append(plane.pairs)
-            if volume is not None:
-                volume.add({name: labels for name, (labels, _) in plane.pieces.items()})
-        check_scanned(found_masks.values(), inventory.folder, root, before, verify_content)
-        objects += image_objects(image, counted, volume)
-        partners += image_partners(image, paired)
+        before = scan_fingerprints(found.values(), inventory.folder, root, verify_content)
+        counted = None if kept is None else kept.find(image, before)
+        if counted is None:
+            plan = None if plans is None else plans[image]
+            read = _image_planes(inventory, root, image, plan, limits)
+            counted = sum_planes(image, read, dict(next(iter(planes))))
+            check_scanned(found.values(), inventory.folder, root, before, verify_content)
+            if kept is not None:
+                kept.keep(image, before, counted)
+        sums.append(counted)
     if progress is not None:
         progress(len(images), len(images), "")
-    types = {
-        name: _summary(name, seen[name], pieces[name], single[name], limits)
-        for name in inventory.types
-    }
+    types = {name: _summary(name, sums, limits) for name in inventory.types}
     return MaskReport(
         images=len(images),
         types=MappingProxyType(types),
-        pairs=_relations(types, totals, limits),
+        pairs=_relations(types, _totals(sums), limits),
         thresholds=limits,
-        objects=tuple(objects),
-        partners=tuple(partners),
+        objects=tuple(o for s in sums for o in s.objects),
+        partners=tuple(p for s in sums for p in s.partners),
     )
 
 
@@ -504,41 +488,34 @@ def _scan_plane(masks: Mapping[str, np.ndarray], limits: Mapping[str, float]) ->
     return PlaneSums(found, pairs, objects)
 
 
-def _add_plane(
-    plane: PlaneSums,
-    pieces: dict[str, list[np.ndarray]],
-    single: dict[str, list[bool]],
-    totals: dict[tuple[str, str], dict[str, int]],
-) -> None:
-    """Add one plane's pieces of every mask, and counts of every pair, to the totals."""
-    for name, (labels, counts) in plane.pieces.items():
-        pieces[name].append(counts)
-        single[name].append(labels.size <= 1)
-    for pair, found in plane.pairs.items():
-        total = totals.setdefault(pair, dict.fromkeys(PAIR_COUNTS, 0))
-        for key, value in found.items():
-            total[key] += value
+def _totals(sums: Sequence[ImageSums]) -> dict[tuple[str, str], dict[str, int]]:
+    """Return every pair's counts over all images."""
+    totals: dict[tuple[str, str], dict[str, int]] = {}
+    for image in sums:
+        for pair, found in image.pairs.items():
+            total = totals.setdefault(pair, dict.fromkeys(PAIR_COUNTS, 0))
+            for key, value in found.items():
+                total[key] += value
+    return totals
 
 
-def _summary(
-    name: str,
-    images: int,
-    pieces: list[np.ndarray],
-    single: list[bool],
-    limits: Mapping[str, float],
-) -> MaskTypeSummary:
+def _summary(name: str, sums: Sequence[ImageSums], limits: Mapping[str, float]) -> MaskTypeSummary:
     """Return a mask type's summary from its pieces per label in every image plane."""
-    every = np.concatenate(pieces) if pieces else np.zeros(0, dtype=np.int64)
+    seen = [image for image in sums if name in image.pieces]
+    pieces: Counter[int] = Counter()
+    for image in seen:
+        pieces.update(image.pieces[name])
+    every = np.repeat(sorted(pieces), [pieces[p] for p in sorted(pieces)]).astype(np.int64)
     median = float(np.median(every)) if every.size else 0.0
     if every.size == 0:
         kind = "empty"
-    elif all(single):
+    elif all(image.one_value[name] for image in seen):
         kind = "one_value"
     elif median > limits["grouped_median_pieces"]:
         kind = "grouped"
     else:
         kind = "instances"
-    return MaskTypeSummary(name, kind, images, int(every.size), median)
+    return MaskTypeSummary(name, kind, len(seen), int(every.size), median)
 
 
 def _relation(

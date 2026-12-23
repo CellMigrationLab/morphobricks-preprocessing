@@ -363,6 +363,7 @@ def _described_status(result: MaskStepResult) -> str:
         f"{plural(report.images, 'image')}.",
         [
             *map(html.escape, partial),
+            *([f"{result.reused_text}."] if result.reused_text else []),
             f"Written: <b>{html.escape(str(result.path))}</b>",
             f"Thresholds: {html.escape(mask_thresholds_used(report))}.",
             f"<b>{html.escape(_SUGGESTIONS)}</b>",

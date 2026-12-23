@@ -76,6 +76,18 @@ def test_check_labels_digest_is_of_its_verdicts_on_a_valid_and_a_bad_mask():
     assert "negative" in found["bad"][1] and cells.min() == 0
 
 
+def test_the_scan_case_counts_the_masks_as_the_mask_step_does():
+    cells, _ = kernels.inputs.label_masks(256, 64)
+    case = next(c for c in kernels.mask_cases((256,)) if c.name == "scan_position_256")
+    found = case.run()
+    assert set(found["pieces"]) == {"cells", "nuclei"} == {name for name, *_ in found["objects"]}
+    assert sum(count for _, count in found["pieces"]["cells"]) == len(np.unique(cells)) - 1
+    assert {(child, parent) for child, parent, _ in found["pairs"]} == {
+        ("cells", "nuclei"),
+        ("nuclei", "cells"),
+    }
+
+
 def test_the_description_digest_is_that_of_the_accepted_model():
     data = description_read.description_bytes(3)
     phase, issues, model = description_read.read(data)

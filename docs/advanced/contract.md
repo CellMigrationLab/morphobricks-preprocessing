@@ -258,7 +258,7 @@ and as or inside a file or folder the brick writes or keeps in the output folder
 `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`, the description
 `morphobricks.toml`, `morphobricks.draft.json`, `morphobricks.records.jsonl`,
 `morphobricks_entry.json`, the lock, `.morphobricks-conversion.json`, the publication and
-staging folders `.publish` and `.staging` (§9.4), the notebook's folder of OME-Zarr copies
+staging folders `.publish` and `.staging` (§9.4), the mask step's records `.mask_scan` (§15.1), the notebook's folder of OME-Zarr copies
 `ome_zarr`: the one registry `log_target.PROTECTED_OUTPUTS`, issue #536), or with a name that
 begins `morphobricks.draft.unused-` or `projected_` and a projection method (`projected_max`,
 `projected_mean`, `projected_sum`: `log_target.PROTECTED_PREFIXES`, the unused drafts and the
@@ -1544,6 +1544,22 @@ report is written whole, by one rename, only after every image is scanned), and 
 `mask_relationships.json` is left as it was. With `verify_content` (`prepare_mask_step(...,
 verify_content=True)`, CLI `masks --verify-content`; by default the recorded run's setting)
 each mask's content SHA-256 is also taken before and after its scan and must not change.
+
+**Resuming (issue #164).** As soon as an image's masks are read, and have not changed meanwhile,
+their counts are kept as one JSON record in `.mask_scan` in the output folder
+(`run.mask_records`). A later mask step reads only the images without a usable record: one whose
+masks (type, file, axes, shape, pixel type, fingerprint, and content SHA-256 under
+`verify_content`), masks folder, thresholds and package versions are all those it names, and whose
+own SHA-256 is right. So a changed mask makes only its image read again, and a file changed with its
+size and time kept is found only with `verify_content`, as for images (§9.4). The report is made
+from the same counts, kept or just read, and has the same bytes either way. Records are never a
+result: `mask_relationships.json` alone says that the step finished. They are kept after it, removed
+once a finished step no longer has their image, and may be deleted at any time. The step on
+another masks folder than the recorded one keeps none. The command line and the notebook's card say
+how many images were not read again ("6 of 8 images unchanged, counts reused";
+`MaskStepResult.reused`). The strict binary check above still reads
+every `binary` mask.
+
 A mask plane of no pixels (a height or width of 0) stops the scan with a `ValueError` naming
 the mask (`mask_without_pixels`, #568): it has no labels, and would otherwise count
 as an image of its mask type and as a plane of at most one label in its kind. A TIFF mask page
@@ -1640,9 +1656,10 @@ keyword-only `memory_limit`; None (their default) reads every plane whole, unpla
 
 What the limit bounds: each plane's reads and the working memory of its scan, on either route.
 It does not bound what the step keeps across planes and images for its summary: the pieces of
-every label of every plane of every mask (8 bytes per label per plane, from `_add_plane`), held
-until the end and about three times that while their medians are taken (`_summary`), nor the
-counts kept per pair of masks (a few integers). A time-lapse of many planes of distinct labels
+every label of every plane of an image's masks (8 bytes per label per plane, `sum_planes`), held
+until that image is counted, and about three times that for every image of one mask type while its
+median is taken (`_summary`); nor the counts kept per image and per pair of masks (a few
+integers). A time-lapse of many planes of distinct labels
 can therefore exceed the limit by that much (100 planes of 4096 labels: about 10 MiB); this is
 not planned.
 
