@@ -5,7 +5,6 @@ Found by the real-volume rehearsal of the Z-stack plan (step Z3, rows 3, 5 and 1
 
 from __future__ import annotations
 
-import shlex
 from argparse import Namespace
 from dataclasses import replace
 
@@ -32,6 +31,7 @@ from morphobricks_preprocessing.metadata import inspect_image
 from morphobricks_preprocessing.notebook_projection import copies_folder
 from morphobricks_preprocessing.projection import Projection
 from morphobricks_preprocessing.z_stack_service import copy_folders
+from shell_split import split_command
 from volume_tree import CALIBRATED, write_ome
 from zarr_tree import write_ngff
 
@@ -41,7 +41,7 @@ CLASH = "projected_copies_with_stacks"
 
 def printed(out):
     """Return the arguments of each next command ``out`` prints."""
-    lines = [shlex.split(x) for x in out.splitlines() if x.startswith("  morphobricks-")]
+    lines = [split_command(x) for x in out.splitlines() if x.startswith("  morphobricks-")]
     return [words[1:] for words in lines]
 
 

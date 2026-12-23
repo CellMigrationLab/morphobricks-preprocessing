@@ -36,7 +36,7 @@ from pathlib import Path
 import numpy as np
 import tifffile
 
-from ._io import give_output_mode
+from ._io import give_output_mode, new_name
 from .discovery import discover_experiment
 from .folder_rules import masks_folder_issues
 from .links import FOLLOWED_CODES, relative_inside
@@ -492,7 +492,7 @@ def _publish(temporary: Path, target: Path, overwrite: bool, what: str) -> None:
         os.replace(temporary, target)
         return
     try:
-        claimed = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+        claimed = os.open(new_name(target), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
     except FileExistsError:
         raise SegmentationError(
             f"{what} appeared at {target} while it was being written; nothing was replaced. "

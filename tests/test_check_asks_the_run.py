@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import shlex
-
 import numpy as np
 import pytest
 
@@ -15,6 +13,7 @@ from morphobricks_preprocessing.conversion_record import read_record
 from morphobricks_preprocessing.dataset_axes import axes_for_run
 from morphobricks_preprocessing.metadata import inspect_image, inspect_images
 from morphobricks_preprocessing.projection import Projection
+from shell_split import split_command
 from tiff_tree import write_data
 from volume_tree import write_ome
 from zarr_tree import write_ngff
@@ -57,7 +56,7 @@ def printed(out):
     """The commands a text prints, as their arguments."""
     lines = [line.strip() for line in out.splitlines()]
     name = "morphobricks-preprocessing "
-    return [shlex.split(line)[1:] for line in lines if line.startswith(name)]
+    return [split_command(line)[1:] for line in lines if line.startswith(name)]
 
 
 # The images, their channels, and whether run needs --missing-as-singleton: "no", "headers"
