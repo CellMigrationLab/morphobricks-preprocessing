@@ -1,6 +1,6 @@
 - "Can conditions be compared?" in the report now says what it looks at, "Enough biological repeats: yes, no or not known", and links the cards to solve before you compare.
 - A background that differs 1.5-fold or more between conditions has its own "Please check" card, with the values, the limit and what to do; before, it was only a line. The limit has not changed.
-- The table of the first card says "no warning", or which masks were not checked for missing outlines, in place of "-", with the limit; the card on missing outlines lists every condition and what is left out.
+- The table of the first card has a column "outlines" (its name was "please check"). It says "no warning", or which masks were not checked for missing outlines, in place of "-", with the limit; the card on missing outlines lists every condition and what is left out.
 - The report shows the first, the middle and the last time point of a few films, and their brightness at every time point. Nothing is judged from them.
 - Every condition (up to 24) has a picture of its masks, while the page has room; it names the conditions without one.
 - "Few whole outlines" names the image border as the likely cause where it cuts enough outlines, and says what to do.

@@ -66,8 +66,10 @@ def flagged_images(inputs: PageInputs) -> set[str]:
 
 
 _MARKS = (
-    "“Please check” is about the outlines. It says where the bright stain covers much more of the "
-    f"image than the outlines. {LIMIT} Not checked: too few images could be used."
+    "The last column is about the outlines only: a condition with “no warning” there can still "
+    "have a card below on something else, such as its background. Many outlines may be missing "
+    f"where the bright stain covers much more of the image than the outlines. {LIMIT} "
+    "Not checked: too few images could be used."
 )
 
 
@@ -110,7 +112,7 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
         "images flagged",
     )
     numeric = range(1, len(headers))
-    table = table_html((*headers, *(["please check"] if marks else [])), rows, numeric=numeric)
+    table = table_html((*headers, *(["outlines"] if marks else [])), rows, numeric=numeric)
     never = named(never_checked(inputs, [c.name for c in counts]))
     note = _MARKS + (f" Not checked in any condition: {never}." if never else "")
     return table + (f'<p class="note">{esc(note)}</p>' if marks else "")

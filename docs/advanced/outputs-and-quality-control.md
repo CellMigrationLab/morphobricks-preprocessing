@@ -55,7 +55,7 @@ other file, so you can send it to a colleague. The mask step writes it again wit
 outdated.
 
 It starts with **The experiment**: the size of the images, the channels in the order of the file, and
-for each condition its repeats, images, outlines per image and flagged images, and what to check in that row, if anything. Then come what to
+for each condition its repeats, images, outlines per image and flagged images, and, with a warning on the outlines of a condition, a column "outlines", which says nothing of other warnings. Then come what to
 look at before you analyse, what was checked, and one card for each finding, with pictures. The
 details follow, folded: the recorded data, whether the stains are in the right order (channel
 identity), the biological repeats, the images to check, the image measures for image analysts, the

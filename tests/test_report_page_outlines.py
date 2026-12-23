@@ -49,6 +49,7 @@ from morphobricks_preprocessing.whole_objects import (
 from report_page_fixtures import intensity, with_findings
 
 EACH = 6
+OUTLINES = ">outlines</th>"
 COMPARE = (
     "You can compare the cells themselves (exploratory). An image with few cells then adds "
     "little to the result. To say that a difference is reproducible, compare at least 3 "
@@ -152,6 +153,20 @@ def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
     assert any("higher than the others'" in step for step in card.steps)
 
 
+def test_no_warning_on_outlines_is_not_read_as_no_warning_at_all(inputs):
+    page = experiment(inputs, {"ctrl": 1.1, "drug": 2.5, "hazy": 1.1})
+    found = page.findings.intensity
+    dark = {"ctrl": 100.0, "drug": 100.0, "hazy": 400.0}
+    levels = [replace(s, p_low=(dark[s.condition],) * len(s.channels)) for s in found.summaries]
+    page = with_findings(page, replace(found, summaries=tuple(levels)))
+    assert any("background" in a.title and "in hazy" in a.found for a in actions(page, ()))
+    first = experiment_card(page)
+    assert OUTLINES in first and ">please check</th>" not in first
+    row = next(r for r in first.split("<tr>") if r.startswith("<td>hazy</td>"))
+    assert "<td>no warning</td>" in row
+    assert "about the outlines only" in first and "such as its background" in first
+
+
 @pytest.mark.parametrize(
     "changed",
     [
@@ -165,7 +180,7 @@ def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
 def test_nothing_is_said_of_missing_outlines_without_the_evidence(inputs, changed):
     page = experiment(inputs, **changed)
     assert missing_outlines(page, ["Cells", "Nuclei"]) == []
-    assert objects_card(page) == [] and "please check" not in experiment_card(page)
+    assert objects_card(page) == [] and OUTLINES not in experiment_card(page)
 
 
 @pytest.mark.parametrize("clear", [0.45, 0.62, None])

@@ -396,7 +396,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
 
 
 def row_marks(inputs: PageInputs, masks: Iterable[str]) -> dict[str, str]:
-    """Return what to check in a condition's row of numbers, by condition; empty without any.
+    """Return what the column "outlines" says of each condition; empty without a warning.
 
     With one condition to check, every other one says "no warning", or which masks were not
     checked for missing outlines there. Masks that can be checked in no condition are not repeated
