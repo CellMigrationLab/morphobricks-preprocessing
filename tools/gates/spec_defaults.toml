@@ -5,7 +5,8 @@
 # only on a setting with one of these names, this type and this value, with a "spec" citation
 # (ADR 0007, the declaration's `default` field and row E5). Each row cites its source line at Spec
 # main 28db7a0. A default in a brick's defaults TOML (ADR 0011: documentation, form hints) is not
-# read here: only what the entry applies.
+# read here: only what the entry applies. A `notebook_only` row allows no declared default, but in the
+# `packages` it names (the folder that holds the entry_settings.json), with its value.
 
 schema = 1
 
@@ -22,7 +23,9 @@ source = "ADR 0007:353; ADR 0002 AR6"
 [defaults.device]
 type = "string"
 scope = "notebook_only"
-source = "ADR 0007:354; ADR 0002 AR9 (the notebook card's default only; an entry declaration has none)"
+packages = ["fiberfeatures"]
+value = "cuda"
+source = "ADR 0007:354; ADR 0002 AR9 (the notebook card's default only); for `packages`, ADR 0007 closed list (row added 15 December 2026) and ADR 0002, default device cuda (owner decision of 15 December 2026)"
 
 [defaults.fov_subset]
 type = "fov_subset"
@@ -38,3 +41,13 @@ source = "ADR 0007:356; ADR 0012 FP9 (owner decision of 30 November 2026, ADR 00
 type = "string"
 value = "thumbnails"
 source = "ADR 0007 closed list (row added 6 December 2026); ADR 0015 I2 (accepted by the owner on 6 December 2026)"
+
+[defaults.design]
+type = "string"
+value = "paired"
+source = "ADR 0007 closed list (row added 15 December 2026); ADR 0017 UD2 (accepted by the owner on 15 December 2026)"
+
+[defaults.format]
+type = "string"
+value = "parquet"
+source = "ADR 0007 closed list, amendment A15 (accepted by the owner on 23 December 2026)"

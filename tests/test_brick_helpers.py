@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import inspect
-import shlex
 from types import SimpleNamespace
 
 import numpy as np
@@ -30,6 +29,7 @@ from morphobricks_preprocessing.testing import (
     make_clean_run,
     make_described_run,
 )
+from shell_split import split_command
 
 # --- #583: RunInputs.open says what it is checking
 
@@ -145,9 +145,9 @@ def test_the_message_counts_the_images_and_its_commands_state_the_size(tmp_path,
     assert "MorphoRelate's lengths and areas for them are in pixels" in text
     assert text.isascii() and "MorphoRelate with a new --output:" in text
     commands = [line.strip() for line in text.splitlines()[1:]]
-    assert [shlex.split(c)[1] for c in commands] == ["calibrate", "run", "masks"]
+    assert [split_command(c)[1] for c in commands] == ["calibrate", "run", "masks"]
     for command in commands:
-        assert main(shlex.split(command.replace("SIZE", "0.5"))[1:]) == 0
+        assert main(split_command(command.replace("SIZE", "0.5"))[1:]) == 0
     capsys.readouterr()
     after = RunInputs.open(made.output)
     assert missing_pixel_size_message(after, "MorphoRelate") is None
@@ -192,7 +192,7 @@ def test_the_command_of_a_mixed_run_leaves_the_sizes_the_headers_give(tmp_path, 
     commands = [line.strip() for line in text.splitlines()[1:]]
     assert f"--size {alone} XY SIZE um --size {folder} XY SIZE um" in commands[0]
     for command in commands:
-        assert main(shlex.split(command.replace("SIZE", "0.2"))[1:]) == 0
+        assert main(split_command(command.replace("SIZE", "0.2"))[1:]) == 0
     capsys.readouterr()
     assert _sizes(made) == {name: 0.5 if name == names[1] else 0.2 for name in names}
     assert missing_pixel_size_message(RunInputs.open(made.output), "MorphoRelate") is None

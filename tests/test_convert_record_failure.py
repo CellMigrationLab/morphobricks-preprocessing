@@ -11,7 +11,6 @@ from pathlib import Path
 
 import pytest
 
-import morphobricks_preprocessing._brick_settings as io_module
 import morphobricks_preprocessing.conversion as conversion_module
 import morphobricks_preprocessing.conversion_write as write_module
 from morphobricks_preprocessing import CONVERSION_RECORD_FILENAME, convert_experiment
@@ -38,8 +37,15 @@ def fail_record_write(monkeypatch, where):
         monkeypatch.setattr(conversion_module, "write_record", _raising(error))
     elif where == "serialise":
         monkeypatch.setattr(ConversionRecord, "to_dict", _raising(ValueError("not serialisable")))
-    else:  # in write_text_atomic, after the temporary file is written, before its rename
-        monkeypatch.setattr(io_module, "output_mode", _raising(PermissionError("denied")))
+    else:  # the rename onto the record, as on Windows when another program has it open
+        real = os.replace
+
+        def denied(source, destination, *args, **kwargs):
+            if Path(destination).name == CONVERSION_RECORD_FILENAME:
+                raise PermissionError("denied")
+            return real(source, destination, *args, **kwargs)
+
+        monkeypatch.setattr(os, "replace", denied)
 
 
 def _raising(error):

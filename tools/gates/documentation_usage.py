@@ -2,7 +2,7 @@
 
 ADR 0016 S1-S7, S9 and S10 (owner decision of 8 December 2026): the release-tag install, the Python
 example, the notebook register, the PyTorch CPU index, protected anchors and the ``[documentation]``
-table of the brick's register. Standard library and the local ``git`` only; no network.
+table of the brick's register. Standard library only; no network.
 """
 
 from __future__ import annotations
@@ -11,7 +11,6 @@ import ast
 import json
 import posixpath
 import re
-import subprocess
 import tomllib
 from collections.abc import Iterable
 from pathlib import Path
@@ -54,9 +53,8 @@ BRICK_COMMANDS = frozenset({
 })
 PLACEHOLDER = re.compile(r"<[A-Za-z][A-Za-z0-9_ .-]*>")
 SHELL_OPERATOR = re.compile(r"[;&|`$<>]")
-# S1: the exact visible line, in Installation, for a version that is not tagged yet.
+# S1: the dropped line (owner answer R7); a page that still holds it is refused, tagged or not.
 UPCOMING = re.compile(r"Upcoming release: v([0-9]+\.[0-9]+\.[0-9]+) is not tagged yet\.")
-TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 # S1 everywhere in the two pages: any GitHub requirement or ``==`` pin of the brick names a version.
 GIT_REF = re.compile(r"git\+(?:https?://|ssh://git@)(?:www\.)?github\.com[/:]CellMigrationLab/([A-Za-z0-9_.-]+?)(?:\.git)?"
                      r"@v?([0-9][^\s\"'`#)>\]]*)", re.I)
@@ -125,22 +123,6 @@ def installed_brick(line: str) -> tuple[str, str] | None:
         return None
     package, repo = name(match[2]), name(match[3])
     return (package, match[4]) if package == repo and package in BRICKS else None
-
-
-def git_tags(root: Path) -> list[str] | None:
-    """The brick's ``vX.Y.Z`` tags, read with ``git tag`` in the checkout; None when git cannot list them."""
-    try:
-        result = subprocess.run(["git", "-C", str(root), "tag", "--list"], capture_output=True, text=True,
-                                timeout=60, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if result.returncode != 0:
-        return None
-    return [tag for tag in result.stdout.split() if TAG.fullmatch(tag)]
-
-
-def _version(text: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in text.split("."))
 
 
 def read_register(root: Path) -> tuple[dict | None, list[str]]:
@@ -282,11 +264,15 @@ def notebook_register(root: Path, register: dict | None) -> list[str]:
     table = register.get(TABLE, {})
     if not isinstance(table, dict) or "user_notebooks" not in table or "other_notebooks" not in table:
         return [f"[{TABLE}] must list user_notebooks and other_notebooks (either may be empty)."]
-    user, other = _strings(register, "user_notebooks"), _strings(register, "other_notebooks")
-    problems = [f"{path} is listed twice" for path in sorted(set(user) & set(other))]
-    problems += [f"{path} is not a notebook with a code cell under notebooks/" for path in user
+    raw_user, raw_other = _strings(register, "user_notebooks"), _strings(register, "other_notebooks")
+    user, other = [posixpath.normpath(p) for p in raw_user], [posixpath.normpath(p) for p in raw_other]
+    listed = user + other  # ``./notebooks/A.ipynb`` is ``notebooks/A.ipynb``: each is classified once
+    problems = [f"{path} is listed twice" for path in sorted({p for p in listed if listed.count(p) > 1})]
+    problems += [f"{raw} is not a notebook with a code cell under notebooks/" for raw, path in zip(raw_user, user)
                  if not notebook_exists(root, path)]
-    problems += [f"{path} does not exist" for path in other if not (root / path).is_file()]
+    problems += [f"{raw} does not exist" for raw, path in zip(raw_other, other) if not (root / path).is_file()]
+    problems += [f"{raw} is not a .ipynb file under notebooks/" for raw, path in zip(raw_other, other)
+                 if (root / path).is_file() and not (path.endswith(".ipynb") and path.startswith("notebooks/"))]
     folder = root / "notebooks"
     found = {path.relative_to(root).as_posix() for path in folder.rglob("*.ipynb")
              if ".ipynb_checkpoints" not in path.parts} if folder.is_dir() else set()
@@ -295,25 +281,14 @@ def notebook_register(root: Path, register: dict | None) -> list[str]:
     return problems
 
 
-def install_problems(version: str | None, versions: list[str], prose: list[str], tags: list[str] | None) -> list[str]:
-    """S1: the brick's install tag equals its package version and exists, or is marked as the upcoming release."""
+def install_problems(version: str | None, versions: list[str], prose: list[str]) -> list[str]:
+    """S1: the brick's install names ``vX.Y.Z`` equal to its package version; the tag need not exist (R15)."""
     if version is None:
         return ["Cannot read the static package version ([project].version or setup.py version=)."]
     problems = [f"Install tag v{found} differs from the package version {version}."
                 for found in sorted(set(versions)) if found != version]
-    marked = {match[1] for line in prose if (match := UPCOMING.fullmatch(line.strip()))}
-    if tags is None:
-        return problems + ["Cannot list the brick's git tags (git tag); D2 never skips this check."]
-    if not tags:
-        return problems + ["The checkout holds no vX.Y.Z tag: fetch the tags (git fetch --tags) before D2."]
-    if f"v{version}" in tags:
-        if marked:
-            problems.append(f"v{version} exists: remove the 'Upcoming release' line.")
-    elif marked != {version}:
-        problems.append(f"v{version} is not a tag of the brick: tag it, or write exactly "
-                        f"'Upcoming release: v{version} is not tagged yet.'")
-    elif _version(version) <= max(_version(tag[1:]) for tag in tags):
-        problems.append(f"v{version} is not newer than every existing tag, so it is not the upcoming release.")
+    if any(UPCOMING.fullmatch(line.strip()) for line in prose):
+        problems.append("Remove the 'Upcoming release' line: the install names the package version, tagged or not.")
     return problems
 
 
@@ -336,24 +311,14 @@ def own_versions(lines: list[str], project: str | None) -> list[tuple[int, str]]
     return found
 
 
-def mention_problems(version: str | None, mentions: list[tuple[int, str]], upcoming: list[str],
-                     tags: list[str] | None) -> list[str]:
-    """S1 for an install of the brick outside the guide's checked Installation: never an invented tag.
-
-    The named version is the package version, and that version is a tag or the upcoming release that
-    the guide's **Installation** marks. Unreadable or missing tags are reported by D2's install check.
-    """
+def mention_problems(version: str | None, mentions: list[tuple[int, str]]) -> list[str]:
+    """S1 for an install of the brick outside the guide's checked Installation: it names the package version."""
     if not mentions:
         return []
     if version is None:
         return ["Cannot read the static package version ([project].version or setup.py version=)."]
-    problems = [f"line {number}: install of v{found} differs from the package version {version}."
-                for number, found in mentions if found != version]
-    marked = {match[1] for line in upcoming if (match := UPCOMING.fullmatch(line.strip()))}
-    if tags and f"v{version}" not in tags and marked != {version} and any(f == version for _, f in mentions):
-        problems.append(f"v{version} is not a tag of the brick, and the guide's Installation does not mark it "
-                        "as the upcoming release.")
-    return problems
+    return [f"line {number}: install of v{found} differs from the package version {version}."
+            for number, found in mentions if found != version]
 
 
 def notebook_link(raw: str, page: str = "docs/usage.md") -> str | None:
@@ -449,11 +414,10 @@ def brick_commands(lines: list[str], scripts: set[str]) -> list[str]:
 
 
 def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str, list[str]],
-                     register: dict | None, source: list[str] = (), upcoming: list[str] | None = None) -> list[Problem]:
+                     register: dict | None, source: list[str] = ()) -> list[Problem]:
     """Check canonical installs, Python-first examples and notebook discovery.
 
-    ``source`` holds the page's lines, searched for every install of the brick (S1 everywhere);
-    ``upcoming`` is the guide's **Installation** prose, where an upcoming release is marked.
+    ``source`` holds the page's lines, searched for every install of the brick (S1 everywhere).
     """
     problems: list[Problem] = []
     versions: list[str] = []
@@ -478,8 +442,7 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
         problems.append((section, "shell-example", f"{count} noncanonical shell line(s): keep only tagged brick pip installs and, in docs/usage.md, the brick console commands; move development and other shell commands to advanced documentation.", count))
     mentions = own_versions(list(source), project)
     if file != "docs/usage.md":
-        tags = git_tags(root) if mentions else None
-        for detail in mention_problems(version, mentions, upcoming or [], tags):
+        for detail in mention_problems(version, mentions):
             problems.append(("<page>", "install-tag", detail, 1))
         return problems
     if project not in BRICKS or not versions:
@@ -487,7 +450,7 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
     else:
         # The checked install of Installation, and every other install of the brick in the guide (S1).
         versions += [found for _, found in mentions]
-        for detail in install_problems(version, versions, prose.get("Installation", []), git_tags(root)):
+        for detail in install_problems(version, versions, prose.get("Installation", [])):
             problems.append(("Installation", "install-tag", detail, 1))
     examples = [block for block in blocks if block[0] == "Your first analysis" and block[1] == "python"]
     detail = example_problem(examples[0], *public_names(root, register, project)) if examples else (
@@ -507,6 +470,10 @@ def protected_anchors(root: Path, register: dict | None) -> list[str]:
         path, _, anchor = entry.partition("#")
         if not path or not anchor:
             problems.append(f"{entry}: name an anchor as path#anchor")
+            continue
+        if urlsplit(entry).scheme or urlsplit(entry).netloc:
+            # an external page cannot be checked here, so it protects nothing (ChatGPT review cc B3)
+            problems.append(f"{entry}: protect an anchor of a local Markdown file of the brick")
             continue
         if not path.lower().endswith(".md"):
             # Only Markdown anchors can be checked; an unchecked anchor is never silently accepted.

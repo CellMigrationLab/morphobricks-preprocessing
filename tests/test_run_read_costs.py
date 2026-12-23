@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 import tifffile
 from morphobricks_normalization import parquet_io
+from pyarrow import parquet
 
 from many_images_tree import build
 from morphobricks_preprocessing import (
@@ -24,8 +25,10 @@ TABLE = "plane_histograms.parquet"
 @pytest.fixture
 def whole_reads(monkeypatch):
     """The whole reads of a histogram table, counted."""
-    reads, real = [], parquet_io._read_arrow
-    monkeypatch.setattr(parquet_io, "_read_arrow", lambda path: reads.append(path) or real(path))
+    reads, real = [], parquet.read_table
+    monkeypatch.setattr(
+        parquet, "read_table", lambda path, **kw: reads.append(path) or real(path, **kw)
+    )
     return reads
 
 

@@ -49,7 +49,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from ._io import file_sha256 as file_sha256  # the one file digest (ADR 0014 S2)
+from ._io import file_sha256, new_name  # the one file digest (ADR 0014 S2)
 from .entry_errors import (
     UNCERTAIN_CODE,
     UNCERTAIN_MOVED,
@@ -311,7 +311,7 @@ def write_entry_record(folder: str | os.PathLike, record: Mapping) -> Path:
     _checked(data, Path(folder) / ENTRY_FILENAME)
     text = json.dumps(data, sort_keys=True, ensure_ascii=False, indent=1) + "\n"
     path = Path(folder) / ENTRY_FILENAME
-    with open(path, "x", encoding="utf-8", newline="\n") as handle:
+    with open(new_name(path), "x", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
         handle.flush()
         os.fsync(handle.fileno())

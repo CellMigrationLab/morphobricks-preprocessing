@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shlex
 from dataclasses import replace
 
 import numpy as np
@@ -17,6 +16,7 @@ from morphobricks_preprocessing import (
     scan_dataset,
 )
 from morphobricks_preprocessing.cli import main
+from shell_split import split_command
 from tiff_tree import write_plain
 from volume_tree import write_ome
 
@@ -56,7 +56,7 @@ def test_the_z_stacks_are_described_and_the_printed_commands_run(stacks, tmp_pat
     status, out = described(capsys, stacks, "--axes", "ZYX")
     assert status == 0, out
     assert "The --axes roles are those you gave" in out and "headers suggest" not in out
-    commands = [shlex.split(line)[1:] for line in out.splitlines() if "preprocessing run" in line]
+    commands = [split_command(line)[1:] for line in out.splitlines() if "preprocessing run" in line]
     (run,) = [c for c in commands if "--keep-z-stacks" in c]
     assert run[run.index("--axes") + 1] == "ZYX" if "--axes" in run else "--axes=ZYX" in run
     assert main(run) == 0, capsys.readouterr().out
