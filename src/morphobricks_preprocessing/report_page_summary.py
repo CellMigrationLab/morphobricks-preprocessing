@@ -29,10 +29,12 @@ from .report_page_design import (
     short_comparison,
 )
 from .report_page_front import in_named_series, quality_gap, series_facts
+from .report_page_illumination import light_short
 from .report_page_imaging import condition_names, setting_facts
 from .report_page_masks import mask_facts
 from .report_page_model import Action, PageInputs, Shot
 from .report_page_objects import Counts, count_text, object_counts, stack_counts
+from .report_page_outlines import doubtful_images, missing_outlines, missing_title, row_marks
 from .report_page_saturation import saturation_line
 from .report_page_size import size_text
 from .validation import plural
@@ -70,6 +72,7 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
     files, ids = inputs.manifest.files, inputs.repeat_names
     checked = any(f.image_kind != VOLUME for f in files) and inputs.findings.intensity is not None
     flagged, names, rows = flagged_images(inputs), condition_names(inputs), []
+    marks = row_marks(inputs, [c.name for c in counts])
     for condition in sorted({f.labels[0] for f in files}):
         mine = [f for f in files if f.labels[0] == condition]
         paths = [f.relative_path for f in mine]
@@ -83,6 +86,7 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
                 len(mine),
                 *(_spread([c.objects[p] for p in paths if p in c.objects]) for c in counts),
                 "not checked" if not checked else sum(p in flagged for p in paths),
+                *([marks.get(condition, "-")] if marks else []),
             )
         )
     headers = (
@@ -92,7 +96,8 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
         *(f"{c.name} per image" for c in counts),
         "images flagged",
     )
-    return table_html(headers, rows, numeric=range(1, len(headers)))
+    numeric = range(1, len(headers))
+    return table_html((*headers, *(["please check"] if marks else [])), rows, numeric=numeric)
 
 
 def _facts(inputs: PageInputs) -> list[str]:
@@ -155,7 +160,11 @@ def experiment_card(inputs: PageInputs) -> str:
         said.append(f"{plural(flagged, 'image')} flagged" if flagged else "no image flagged")
     if quality_gap(inputs):
         said.append("image quality not, or not fully, checked")
-    if astray := {i.path for i in inputs.follows.astray()}:
+    if light := light_short(inputs):
+        said.append(light)
+    if missing := missing_outlines(inputs, [c.name for c in counts]):
+        said.append(missing_title(missing).replace("Many", "many", 1))
+    if astray := doubtful_images(inputs):
         said.append(f"{plural(len(astray), 'image')} whose outlines may not match")
     body += f"<p><strong>In one line:</strong> {esc('; '.join(said))}.</p>"
     if question := repeats_question(inputs):
