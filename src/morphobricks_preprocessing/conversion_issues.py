@@ -237,7 +237,8 @@ def differs_issue(dest: Path, paths: list[str]) -> ValidationIssue:
         f"{plural(len(paths), 'image')} in {dest} differ from the copies this conversion "
         "would write: their source or roles changed, the copy was changed, the image is no "
         "longer in the experiment, or the copies were made by an earlier version of "
-        "preprocessing, which did not keep the name of a single channel. Nothing was overwritten.",
+        "preprocessing, which did not keep the name of a single channel (such a folder is used as "
+        "it is only when nothing else changed and no image was added). Nothing was overwritten.",
         paths,
         "Results already made from these copies stay usable if the copies themselves were not "
         "changed. To convert again, convert into a new, empty folder, then describe the new "
