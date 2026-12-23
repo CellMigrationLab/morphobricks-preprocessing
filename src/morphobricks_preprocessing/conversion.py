@@ -63,7 +63,7 @@ from .conversion_record import (
     read_record,
     write_record,
 )
-from .conversion_reuse import compare, links_below
+from .conversion_reuse import compare, earlier_copies, links_below
 from .conversion_write import (
     IN_USE,
     OWNED,
@@ -288,6 +288,14 @@ class _Options:
     holder: LockHolder
     projection: Projection | None = None
 
+    def recorded_in(self, record: ConversionRecord) -> bool:
+        """Return True when ``record`` was written with these options."""
+        return (record.mapping, record.missing_as_singleton, record.projection) == (
+            self.mapping,
+            self.missing_as_singleton,
+            self.projection,
+        )
+
 
 def _locked_conversion(
     root: Path,
@@ -318,6 +326,10 @@ def _locked_conversion(
         refusal = projection_differs_issue(
             dest, refusal.paths, earlier[0].projection, options.projection
         )
+    elif refusal is not None and earlier is not None and options.recorded_in(earlier[0]):
+        kept = earlier_copies(root, dest, planned, earlier[0])
+        if kept is not None:  # an earlier version's folder, kept whole with its record (#856)
+            reused, to_write, refusal = kept, [], None
     owned = [work.path.name for work in leftovers if work.state == OWNED]
     if refusal is not None and refusal.code == "copy_folder_not_empty" and owned:
         # killed while moving its copies into place (#482)
@@ -376,13 +388,7 @@ def _publish_record(
     """
     if earlier is not None:
         old, sha256 = earlier
-        same = (old.files, old.mapping, old.missing_as_singleton, old.projection) == (
-            tuple(files),
-            options.mapping,
-            options.missing_as_singleton,
-            options.projection,
-        )
-        if same:
+        if old.files == tuple(files) and options.recorded_in(old):
             return sha256
     record = ConversionRecord(
         source_root=root.as_posix(),
