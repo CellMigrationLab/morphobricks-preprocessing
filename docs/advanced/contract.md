@@ -1208,7 +1208,8 @@ After the mask step, the page also gives the **whole objects** of each declared 
 "whole outlines"
 (`report_page_objects`; owner decision D51), from the step's counts (§15.1) of the run's images.
 A card (*Know this*; *Please check* when the run's own values say that many cells may have no outline in
-some conditions: `foreground_fraction` of the channel the mask follows, against the outlined area)
+some conditions: `foreground_fraction` of the channel the mask follows, against the outlined
+area, in images whose `otsu_separation` is above 0.65)
 names the images with fewer than 10 whole objects, only for a mask whose
 typical image (the middle value over the images with that mask) has 10 or more; *Masks* has one
 line per mask with the middle number of each condition and the share of objects the border cuts, or,

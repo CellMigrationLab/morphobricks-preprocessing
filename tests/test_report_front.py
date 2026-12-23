@@ -48,13 +48,14 @@ def _inputs(files, intensity=NO_VALUES, relationships=None, declared=()):
     )
 
 
-def _levels(low, high):
+def _levels(low, high, step=1):
     """Six images per condition with these backgrounds and brightest pixels, in one channel."""
     return Fake(
         settings=Fake(min_images=5),
         summaries=tuple(
             Fake(source_relative_path=f"{c}/{i}.tif", condition=c, channels=("DNA",),
-                 dtype="uint16", p_low=(low[c] + i,), median=(low[c] + i,), p_high=(high[c] + i,),
+                 dtype="uint16", p_low=(low[c] + i * step,), median=(low[c] + i * step,),
+                 p_high=(high[c] + i * step,),
                  usable=(True,))
             for c in low for i in range(6)
         ),
@@ -64,8 +65,10 @@ def _levels(low, high):
 def test_a_background_that_differs_between_conditions_is_imaged_differently():
     files = [_file(f"{c}/{i}.tif") for c in "ab" for i in range(6)]
 
-    def said(low, high):
-        levels = _levels(dict(zip("ab", low, strict=True)), dict(zip("ab", high, strict=True)))
+    def said(low, high, step=1):
+        levels = _levels(
+            dict(zip("ab", low, strict=True)), dict(zip("ab", high, strict=True)), step
+        )
         return " ".join(setting_facts(_inputs(files, intensity=levels)))
 
     found = said((100, 300), (1000, 40000))
@@ -74,6 +77,10 @@ def test_a_background_that_differs_between_conditions_is_imaged_differently():
     assert said((100, 140), (1000, 1000)) == ""  # under 1.5-fold
     assert said((100, 100), (1000, 4000)) == ""  # brightness alone can be the condition
     assert said((1, 5), (1000, 1000)) == ""  # a few grey levels
+    assert said((-100, 300), (1000, 1000)) == ""  # no ratio with a value of 0 or below
+    assert said((0, 300), (1000, 1000), 0) == ""
+    assert said((100, 200), (1e6, 1e6)) == ""  # negligible against what is bright
+    assert said((100, 200), (5000, 5000))
 
 
 def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():

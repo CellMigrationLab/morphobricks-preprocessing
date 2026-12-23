@@ -27,6 +27,7 @@ from .report_page_mask_shots import (
     NONE_FOLLOWED,
     MaskShot,
     drawn_masks,
+    in_doubt,
     mask_channel,
     mask_files,
     mask_shots,
@@ -135,14 +136,15 @@ def _astray_line(inputs: PageInputs, image: ImageFollow, astray: set[str]) -> st
 def _other_masks(inputs: PageInputs, found: Sequence[ImageFollow]) -> str:
     """Return the sentence that doubts the images' other masks too; empty without any."""
     named_here = {(i.mask_id, i.path) for i in found}
-    paths = {i.path for i in found}
-    others = {m for m, path in mask_files(inputs) if path in paths and (m, path) not in named_here}
+    others = [(m, path) for m, path in in_doubt(inputs) if (m, path) not in named_here]
     if not others:
         return ""
-    which = "this image" if len(paths) == 1 else "these images"
+    count = len({path for _, path in others})
+    every = count == len({i.path for i in found})
+    where = "there" if every else f"in {count} of these images"
     return (
-        f" Doubt every mask of {which}, also {named(sorted(others))}: they can be wrong in the "
-        "same way without being named here."
+        f" Doubt also {named(sorted({m for m, _ in others}))} {where}: no clear match with their "
+        "channel either."
     )
 
 

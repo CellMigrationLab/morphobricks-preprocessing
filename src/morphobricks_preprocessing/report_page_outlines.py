@@ -7,8 +7,8 @@ Everything comes from what the run and the mask step already measured; nothing i
 - :func:`alone_card`: outlines without a partner, such as cells without a nucleus, when they are a
   large share in a condition;
 - :func:`empty_times_card`: the time points of a movie without any outline;
-- :func:`doubtful_images`: the images of which one mask matches no channel: all their masks are
-  then in doubt.
+- :func:`doubtful_images`: the images of which one mask matches no channel: which masks are then in
+  doubt is :func:`.report_page_mask_shots.in_doubt`.
 
 An observation to look at, never a warning of the run. Pure: no file is read.
 """
@@ -26,6 +26,7 @@ from .mask_text import counted_per_plane
 from .report_kit import esc, table_html
 from .report_page_design import condition_text, named
 from .report_page_listed import LISTED_FOLD
+from .report_page_mask_shots import in_doubt
 from .report_page_model import Action, PageInputs
 from .report_page_saturation import percent
 from .validation import plural
@@ -33,6 +34,11 @@ from .whole_objects import ImagePartners
 
 LARGE_SHARE = 0.2
 """From this share of a condition's outlines on, those without a partner have a card."""
+CLEAR = 0.65
+"""``otsu_separation`` an image needs for its bright area to be a stain, not half of its noise.
+
+Noise alone gives 2/pi, 0.64 (:mod:`.image_qc`): the threshold then splits the noise. So does
+a very full field. A display limit: the image is not compared, nothing else changes."""
 WORST = 10
 """Images named in the table of outlines without a partner at most."""
 
@@ -50,13 +56,15 @@ class Missing:
     """One mask whose outlines may be missing: how much more of the image its stain covers.
 
     ``ratios`` is, by condition, the bright area of ``channel`` over the outlined area in the
-    middle image; ``conditions`` those where outlines may be missing.
+    middle image; ``conditions`` those where outlines may be missing; ``left_out`` those with too
+    few images to compare.
     """
 
     mask: str
     channel: str
     ratios: Mapping[str, float]
     conditions: tuple[str, ...]
+    left_out: tuple[str, ...] = ()
 
 
 def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
@@ -66,31 +74,55 @@ def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
     best, the outlined area what :mod:`.mask_follow` measured. A condition is named when the first
     is :data:`.report_page_listed.LISTED_FOLD` times the second or more, and as many times what it
     is in the lowest condition, where it is under that limit: there the outlines do cover the
-    stain. Conditions with fewer images than the image check needs are not compared.
+    stain. Images without a clear stain (:data:`CLEAR`) are left out, and conditions with fewer
+    images than the image check needs are not compared (:func:`not_compared`).
     """
+    return [m for m in _outlined(inputs, masks) if m.conditions]
+
+
+def _outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
+    """Return what was compared of each of the ``masks``, with or without a finding."""
     intensity = inputs.findings.intensity
     if intensity is None or inputs.manifest.image_type == RGB:
         return []
     bright = {(r.relative_path, r.identity[-1]): r.qc.foreground_fraction
-              for r in inputs.qc_rows or ()}  # fmt: skip
-    doubtful, conditions = doubtful_images(inputs), _whole_planes(inputs)
-    found = []
+              for r in inputs.qc_rows or () if (r.qc.otsu_separation or 0) > CLEAR}  # fmt: skip
+    conditions, found = _whole_planes(inputs), []
+    every = {f.labels[0] for f in inputs.manifest.files}
     for mask in masks:
         channel = next((c for c, _ in inputs.follows.channels(mask)), "")
         ratios: dict[str, list[float]] = {}
         for image in inputs.follows.of(mask):
             area, contrast = bright.get((image.path, channel)), image.channels.get(channel)
-            if image.path not in conditions or image.path in doubtful or area is None:
+            if image.path not in conditions or area is None:
                 continue
             if contrast is not None and contrast.value >= FOLLOWS and image.covered > 0:
                 ratios.setdefault(conditions[image.path], []).append(area / image.covered)
         least = intensity.settings.min_images
         middle = {c: median(r) for c, r in sorted(ratios.items()) if len(r) >= least}
-        low = min(middle.values(), default=LISTED_FOLD)
+        low, most = min(middle.values(), default=LISTED_FOLD), ()
         if low < LISTED_FOLD:
             most = tuple(c for c, r in middle.items() if r >= LISTED_FOLD * max(1.0, low))
-            found += [Missing(mask, channel, middle, most)] if most else []
+        found.append(Missing(mask, channel, middle, most, tuple(sorted(every - set(middle)))))
     return found
+
+
+def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
+    """Return in which conditions missing outlines were not looked for, and why; else empty."""
+    groups: dict[tuple[str, ...], list[str]] = {}
+    if len({f.labels[0] for f in inputs.manifest.files}) > 1:
+        for m in _outlined(inputs, masks):
+            if m.left_out:
+                groups.setdefault(m.left_out, []).append(m.mask)
+    if not groups:
+        return ""
+    least = inputs.findings.intensity.settings.min_images
+    where = "; ".join(f"{named(m)} in {named(conditions)}" for conditions, m in groups.items())
+    return (
+        f"Not compared: {where}. Fewer than {least} images there can be used: one plane each, a "
+        "stain that stands out clearly (not so in a faint or a very full image), and outlines that "
+        "follow it."
+    )
 
 
 def _whole_planes(inputs: PageInputs) -> dict[str, str]:
@@ -227,7 +259,7 @@ def _alone(
             "If they are small pieces, remove them or segment again, then run preprocessing and "
             "the mask step again.",
             f"If they are real, correct the {inner} masks, or keep them if nothing is wrong (for "
-            "example when the other outline lies outside the plane).",
+            "example when the other outline lies outside the plane or outside the image).",
         ),
         f"<h3>The images with the largest share</h3>{table}",
         ("masks",),
@@ -305,13 +337,14 @@ def row_marks(inputs: PageInputs, masks: Iterable[str]) -> dict[str, str]:
     for condition in _conditions(found):
         mine = " and ".join(m.mask for m in found if condition in m.conditions)
         marks[condition] = [f"many {mine} may have no outline"]
-    doubtful: dict[str, int] = {}
-    for path in doubtful_images(inputs) & set(conditions):
-        doubtful[conditions[path]] = doubtful.get(conditions[path], 0) + 1
-    for condition, count in doubtful.items():
-        marks.setdefault(condition, []).append(
-            f"the masks of {plural(count, 'image')} may be wrong"
-        )
+    doubtful: dict[str, list[tuple[str, str]]] = {}
+    for mask, path in in_doubt(inputs):
+        if path in conditions:
+            doubtful.setdefault(conditions[path], []).append((mask, path))
+    for condition, pairs in doubtful.items():
+        names, count = named(sorted({m for m, _ in pairs})), len({path for _, path in pairs})
+        said = f"the outlines of {names} may be wrong in {plural(count, 'image')}"
+        marks.setdefault(condition, []).append(said)
     return {condition: "; ".join(said) for condition, said in marks.items()}
 
 
@@ -326,5 +359,6 @@ __all__ = [
     "missing_table",
     "missing_text",
     "missing_title",
+    "not_compared",
     "row_marks",
 ]

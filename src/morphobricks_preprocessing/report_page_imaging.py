@@ -24,6 +24,9 @@ from .report_page_model import PageInputs
 from .report_page_repeats import HIGH, LOW, MEDIAN
 from .report_page_svg import number
 
+NEGLIGIBLE = 0.01
+"""A difference of background up to this part of the images' bright range is not named."""
+
 
 def _sizes(files: Sequence[FileEntry], roles: str) -> dict[str, str]:
     """Return the known pixel sizes or Z steps by image, one text for the same size.
@@ -111,8 +114,9 @@ def _backgrounds(inputs: PageInputs) -> list[str]:
     The background is the image's recorded low percentile: an exposure, a camera setting or a
     haze changes it, and so can a sample that fills the image. Named when all the images of one
     condition are above all those of another, :data:`.report_page_listed.LISTED_FOLD` times in the
-    middle image or more, and not both only a few grey levels. The brightest pixels of such a
-    channel are given beside it; alone they are not named: a condition can change them.
+    middle image or more, by more than :data:`NEGLIGIBLE` of the bright range, and not both only a
+    few grey levels. A value of 0 or below gives no ratio. The brightest pixels of such a channel
+    are given beside it; alone they are not named: a condition can change them.
     Conditions with fewer images than the image check needs are not compared.
     """
     intensity = inputs.findings.intensity
@@ -126,18 +130,21 @@ def _backgrounds(inputs: PageInputs) -> list[str]:
                 images.setdefault(s.condition, []).append((value, s))
         images = {c: v for c, v in images.items() if len(v) >= intensity.settings.min_images}
         values = {c: [value for value, _ in v] for c, v in sorted(images.items())}
+        bright = {
+            c: [b for _, s in images[c] if (b := recorded_value(s, channel, HIGH)) is not None]
+            for c in values
+        }
+        ranges = [median(v) - median(values[c]) for c, v in bright.items() if v]
+        least = NEGLIGIBLE * min(ranges, default=0.0)
         if any(
             min(high) > max(low)
-            and median(high) >= LISTED_FOLD * median(low)
+            and 0 < LISTED_FOLD * median(low) <= median(high)
+            and median(high) - median(low) > least
             and not near_zero(images[a][0][1], median(high), median(low))
             for a, high in values.items()
             for low in values.values()
         ):
             shown = named([f"{c} {number(median(v))}" for c, v in values.items()])
-            bright = {
-                c: [b for _, s in images[c] if (b := recorded_value(s, channel, HIGH)) is not None]
-                for c in values
-            }
             most = named([f"{c} {number(median(v))}" for c, v in bright.items() if v])
             found.append(f"Background of {channel} (darkest pixels): {shown}; its brightest "
                          f"pixels: {most}")  # fmt: skip

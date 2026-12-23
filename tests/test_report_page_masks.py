@@ -148,9 +148,10 @@ def test_the_wrong_mask_card_says_no_more_than_was_measured(inputs):
 
 def test_the_other_masks_of_a_named_image_are_to_be_checked_too(inputs):
     files = tuple(replace(f, mask_id="Cells") for f in inputs.masks.files)
-    masks = replace(inputs.masks, files=(*inputs.masks.files, *files))
+    declared = (*inputs.masks.declared, ("Cells", "Cells", "instances"))
+    masks = replace(inputs.masks, declared=declared, files=(*inputs.masks.files, *files))
     (card,) = astray_card(replace(inputs, masks=masks), [])
-    assert "Doubt every mask of this image, also Cells" in card.found
+    assert "Doubt also Cells there" in card.found
 
 
 def test_most_images_are_read_in_the_channel_of_their_mask_only(run, inputs, monkeypatch):
@@ -277,7 +278,7 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
     rows = re.findall(r"<tr>(.*?)</tr>", card.split("<tbody>")[1])
     assert [re.findall(r"<td[^>]*>(.*?)</td>", r) for r in rows] == [
         ["ctrl", "2", "2", "12", "0", "-"],
-        ["drug", "2", "2", "12", "0", "the masks of 1 image may be wrong"],
+        ["drug", "2", "2", "12", "0", "the outlines of Nuclei may be wrong in 1 image"],
     ]
     assert "no image flagged; 1 image whose outlines may not match" in card
     assert text(run[2]).index("The experiment") < text(run[2]).index("What was checked")

@@ -9,7 +9,7 @@ the page has room. Pure and deterministic: :mod:`.report_page_pictures` reads th
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -17,6 +17,7 @@ import numpy as np
 from .image_type import RGB
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
+from .mask_follow import FOLLOWS
 from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, DrawnMask, PageInputs, Shot
 
 BINARY = "binary"
@@ -118,12 +119,31 @@ def follow_shots(inputs: PageInputs, within: int, side: int) -> list[Shot]:
     return shots
 
 
+def in_doubt(inputs: PageInputs) -> dict[tuple[str, str], str]:
+    """Return why each mask in doubt is, by ``(mask, image)``: it, or another one, matches nothing.
+
+    When a mask follows no channel in an image, the image's other masks are in doubt too, except
+    one that itself follows its channel there (:data:`.mask_follow.FOLLOWS`): it fits the image.
+    """
+    astray = inputs.follows.astray()
+    found = {(a.mask_id, a.path): NONE_FOLLOWED for a in astray}
+    paths, files = sorted({a.path for a in astray}), mask_files(inputs)
+    for mask in drawn_masks(inputs):
+        seen = {i.path: i.channels for i in inputs.follows.of(mask)}
+        for path in paths:
+            channel = inputs.follows.channel(mask, tuple(seen.get(path, ())))
+            fits = channel is not None and abs(seen[path][channel].value) >= FOLLOWS
+            if (mask, path) in files and not fits:
+                found.setdefault((mask, path), DOUBTED)
+    return found
+
+
 def _examples(
-    inputs: PageInputs, named: set[str], doubtful: set[str]
+    inputs: PageInputs, named: set[str], doubtful: Collection[tuple[str, str]]
 ) -> dict[str, dict[str, list[FileEntry]]]:
     """Return the images each mask may be shown on, by mask and condition, the best first.
 
-    Never a ``doubtful`` one, of which another mask or this one matches nothing.
+    Never one in which the mask is ``doubtful`` (:func:`in_doubt`).
     Images the outlier check does not name first, and one of each repeat before a second.
     """
     files = mask_files(inputs)
@@ -132,7 +152,8 @@ def _examples(
         repeats: dict[tuple[str, str], int] = {}
         order: dict[str, list[tuple]] = {}
         for entry in sorted(_planes(inputs), key=lambda e: e.relative_path in named):
-            if (mask, entry.relative_path) in files and entry.relative_path not in doubtful:
+            pair = (mask, entry.relative_path)
+            if pair in files and pair not in doubtful:
                 key = (entry.labels[0], entry.labels[1])
                 rank = (entry.relative_path in named, repeats.get(key, 0), entry.relative_path)
                 repeats[key] = repeats.get(key, 0) + 1
@@ -147,24 +168,16 @@ def _examples(
 def _rounds(inputs: PageInputs, named: set[str]) -> Iterator[list[tuple[str, str, str]]]:
     """Yield the rounds of ``(mask, path, why)``, the most useful first.
 
-    When a mask follows no channel in an image, no mask of that image is an example.
+    A mask in doubt in an image is no example there (:func:`in_doubt`).
     """
-    astray = inputs.follows.astray()
-    wrong, doubtful = {(a.mask_id, a.path) for a in astray}, {a.path for a in astray}
-    first = [(a.mask_id, a.path, NONE_FOLLOWED) for a in astray]
-    first += [
-        (mask, path, DOUBTED)
-        for path in sorted(doubtful)
-        for mask in drawn_masks(inputs)
-        if (mask, path) in mask_files(inputs) and (mask, path) not in wrong
-    ]
-    yield first[:ASTRAY]
+    doubtful = in_doubt(inputs)
+    yield [(mask, path, why) for (mask, path), why in doubtful.items()][:ASTRAY]
     examples = _examples(inputs, named, doubtful)
     kinds = {m: kind for m, _, kind in inputs.masks.declared}
     main = [m for m in examples if kinds[m] in ("instances", BINARY)][:2] or list(examples)[:1]
 
     def least(mask: str) -> list[tuple[str, str, str]]:
-        fits = [i.path for i in inputs.follows.weakest(mask) if i.path not in doubtful]
+        fits = [i.path for i in inputs.follows.weakest(mask) if (mask, i.path) not in doubtful]
         return [(mask, fits[0], LEAST)] if len(fits) > 1 else []
 
     def nth(mask: str, n: int) -> list[tuple[str, str, str]]:
@@ -251,6 +264,7 @@ __all__ = [
     "NONE_FOLLOWED",
     "MaskShot",
     "drawn_masks",
+    "in_doubt",
     "edge_window",
     "follow_shots",
     "mask_channel",

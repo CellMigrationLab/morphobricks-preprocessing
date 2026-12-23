@@ -17,12 +17,14 @@ from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.mask_follow import Follows, ImageFollow, Separation
 from morphobricks_preprocessing.mask_scan import MaskReport, PairRelation
+from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_mask_shots import (
     DOUBTED,
     IN_DOUBT,
     NONE_FOLLOWED,
     edge_window,
+    in_doubt,
     mask_shots,
 )
 from morphobricks_preprocessing.report_page_masks import astray_card, mask_cards
@@ -65,7 +67,7 @@ def inputs(tmp_path_factory):
     return recorded_page_inputs(run.output, run.experiment, ((), (None, "")))
 
 
-def experiment(inputs, bright, *, value=0.9, each=EACH, objects=20):
+def experiment(inputs, bright, *, value=0.9, each=EACH, objects=20, clear=0.8):
     """Conditions of ``each`` images; the stain covers ``bright`` times the outlined area."""
     base, state = inputs.manifest.files[0], inputs.masks.files[0]
     channel = base.channel_ids[0]
@@ -76,7 +78,7 @@ def experiment(inputs, bright, *, value=0.9, each=EACH, objects=20):
         for path in paths[c]:
             files.append(replace(base, relative_path=path, labels=(c, "day1", "single")))
             identity = tuple(path if v == row.relative_path else v for v in row.identity)
-            qc = replace(row.qc, foreground_fraction=0.1 * ratio)
+            qc = replace(row.qc, foreground_fraction=0.1 * ratio, otsu_separation=clear)
             rows.append(replace(row, identity=identity, qc=qc))
             seen = {channel: Separation(value, 900.0, 100.0)}
             follows += [ImageFollow(m, path, seen, 0.1) for m in ("Cells", "Nuclei")]
@@ -136,6 +138,21 @@ def test_nothing_is_said_of_missing_outlines_without_the_evidence(inputs, change
     assert objects_card(page) == [] and "please check" not in experiment_card(page)
 
 
+@pytest.mark.parametrize("clear", [0.45, 0.62, None])
+def test_a_faint_image_whose_threshold_splits_the_noise_is_not_compared(inputs, clear):
+    page = experiment(inputs, {"ctrl": 1.1, "drug": 45})
+    assert missing_outlines(page, ["Cells"])
+    rows = tuple(
+        replace(r, qc=replace(r.qc, otsu_separation=clear)) if "drug" in r.relative_path else r
+        for r in page.qc_rows
+    )
+    page = replace(page, qc_rows=rows)
+    assert missing_outlines(page, ["Cells"]) == []
+    assert "Not compared: Cells and Nuclei in drug." in render_page(page, ()).replace(
+        "Cells, Nuclei in", "Cells and Nuclei in"
+    )
+
+
 def test_a_movie_a_stack_and_a_colour_image_are_not_compared(inputs):
     page = experiment(inputs, {"ctrl": 1.1, "drug": 2.5})
     assert missing_outlines(page, ["Cells"])
@@ -168,10 +185,11 @@ def test_the_images_with_few_outlines_stay_on_the_card(inputs):
 
 def test_all_masks_of_an_image_are_in_doubt_when_one_matches_nothing(inputs):
     page = experiment(inputs, {"ctrl": 1.1, "drug": 1.1})
+    weak = {"Nuclei": 0.05, "Cells": 0.4}  # matches nothing; does not clearly follow
     bad = "ctrl/day1/00.tif"  # the first example without a doubt
     follows = tuple(
-        replace(f, channels={c: replace(s, value=0.05) for c, s in f.channels.items()})
-        if (f.mask_id, f.path) == ("Nuclei", bad)
+        replace(f, channels={c: replace(s, value=weak[f.mask_id]) for c, s in f.channels.items()})
+        if f.path == bad
         else f
         for f in page.follows.found
     )
@@ -185,13 +203,30 @@ def test_all_masks_of_an_image_are_in_doubt_when_one_matches_nothing(inputs):
     assert shots[0].why in IN_DOUBT and shots[1].why in IN_DOUBT
     page = replace(page, pictures={m.shot.key: Picture(m.shot, png=b"x") for m in shots})
     (card,) = astray_card(page, shots)
-    assert "Doubt every mask of this image, also Cells" in card.found
+    assert "Doubt also Cells there: no clear match with their channel either." in card.found
     assert "in doubt: another mask of this image does not match it" in card.body
     (look,) = [c for c in mask_cards(page, shots) if c.kind == "look"]
     assert look.body.count("<img") == len(shots) - 2 and "in doubt" not in look.body
     first = experiment_card(page)
     row = next(r for r in first.split("<tr>") if r.startswith("<td>ctrl</td>"))
-    assert "the masks of 1 image may be wrong" in row
+    assert "the outlines of Cells, Nuclei may be wrong in 1 image" in row
+
+
+def test_a_mask_that_follows_its_channel_is_not_in_doubt(inputs):
+    page = experiment(inputs, {"wild type": 1.1, "knock-out": 1.1})
+    follows = tuple(
+        replace(f, channels={c: replace(s, value=0.05) for c, s in f.channels.items()})
+        if f.mask_id == "Cells" and f.path.startswith("knock-out")
+        else f
+        for f in page.follows.found
+    )
+    page = replace(page, follows=replace(page.follows, found=follows))
+    assert {mask for mask, _ in in_doubt(page)} == {"Cells"}
+    shots = mask_shots(page, set())
+    shown = {(m.condition, m.why) for m in shots if m.mask_id == "Nuclei"}
+    assert ("knock-out", DOUBTED) not in shown and any(c == "knock-out" for c, _ in shown)
+    assert "Doubt also" not in astray_card(page, shots)[0].found
+    assert "the outlines of Cells may be wrong in 6 images" in experiment_card(page)
 
 
 # Outlines without a partner ----------------------------------------------------------------------
@@ -224,6 +259,7 @@ def test_many_cells_without_a_nucleus_have_a_card_with_the_worst_images(inputs):
     assert "drug 20 %" in card.found and "ctrl 0 %" in card.found
     rows = [r for r in card.body.split("<tr>") if r.startswith("<td>drug/")]
     assert rows[0].startswith("<td>drug/day1/01.tif</td>") and len(rows) == 5
+    assert "outside the plane or outside the image" in card.steps[-1]
     assert card.title in [a.title for a in actions(page, ())]
 
 

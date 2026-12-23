@@ -158,7 +158,12 @@ def comparison_text(inputs: PageInputs) -> str:
     """
     found = repeats_by_condition(inputs)
     if not found:
-        return "Not known: the run records no declared biological repeats."
+        if len({f.labels[0] for f in inputs.manifest.files}) < 2:
+            return "This run has one condition, so there is nothing to compare it with."
+        return (
+            f"{_EXPLORE} The run records no declared biological repeats, so this cannot show that "
+            "a difference is reproducible."
+        )
     if len(found) == 1:
         text = "This run has one condition, so there is nothing to compare it with."
         return " ".join([text, *channel_gaps(inputs, found)])
@@ -166,9 +171,8 @@ def comparison_text(inputs: PageInputs) -> str:
     few = any(len(repeats) < MIN_REPRODUCIBLE for repeats in found.values())
     if repeats_question(inputs):
         text = (
-            "Not known: nobody described the biological repeats (see the question at the top). "
-            "You can compare cells or images between conditions as an exploration, but without "
-            "them this cannot show that a difference is reproducible."
+            f"{_EXPLORE} Nobody described the biological repeats (see the question at the top), so "
+            "this cannot show that a difference is reproducible."
         )
     elif len(single) == len(found):
         text = (
@@ -185,7 +189,8 @@ def comparison_text(inputs: PageInputs) -> str:
         text = f"{_EXPLORE} The design has {design_text(inputs)}. {_NEEDED}"
     else:
         text = (
-            f"The design has {design_text(inputs)}, so whether a difference is reproducible can "
+            "Yes: you can compare cells or images between conditions. The design has "
+            f"{design_text(inputs)}, so whether a difference is reproducible can "
             "be checked across repeats. This page does not compare them."
         )
     return " ".join([text, *channel_gaps(inputs, found)])

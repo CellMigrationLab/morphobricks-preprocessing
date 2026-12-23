@@ -107,7 +107,7 @@ def test_without_declared_repeats_none_are_counted(inputs):
     found = replace(inputs, description=None)
     assert repeat_count(found) is None
     assert "not described" in design_text(found)
-    assert comparison_text(found).startswith("Not known")
+    assert "no declared biological repeats, so this cannot show" in comparison_text(found)
     assert "<b>not described</b>" in data_section(found).body
 
 
@@ -117,7 +117,10 @@ def test_without_declared_repeats_none_are_counted(inputs):
         ({"r1": {"A": "x"}}, "This run has one condition"),
         ({"r1": {"A": "x", "B": "x"}}, "Yes, as an exploration: you can compare cells or images"),
         ({"r1": {"A": "x", "B": "x"}, "r2": {"A": "y"}}, "Yes, as an exploration"),
-        (NINE, "The design has 9 conditions, 3 biological repeats in each"),
+        (
+            NINE,
+            "Yes: you can compare cells or images between conditions. The design has 9 ",
+        ),
     ],
 )
 def test_what_the_design_allows_is_said(inputs, repeats, start):
@@ -168,8 +171,8 @@ def test_undescribed_repeats_allow_an_exploration_only(inputs):
     files = (*found.manifest.files, *more)
     found = replace(found, manifest=replace(found.manifest, files=files))
     text = comparison_text(found)
-    assert text.startswith("Not known: nobody described the biological repeats")
-    assert "as an exploration, but without them this cannot show that a difference" in text
+    assert text.startswith("Yes, as an exploration: you can compare cells or images between")
+    assert "Nobody described the biological repeats" in text and "cannot show that" in text
     assert short_comparison(found).endswith("exploration, the biological repeats are not described")
 
 

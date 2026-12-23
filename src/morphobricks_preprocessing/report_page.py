@@ -37,6 +37,8 @@ from .report_page_more import (
     provenance_section,
     qc_section,
 )
+from .report_page_objects import object_counts
+from .report_page_outlines import not_compared
 from .report_page_plots import PAGE_POINTS
 from .report_page_sections import (
     Figures,
@@ -93,6 +95,8 @@ def _checked_card(inputs: PageInputs, sections: Sequence[Section], linked: bool 
     if smaller := smaller_text(inputs.findings.smaller):
         body += f"<p><strong>Small differences between images:</strong> {esc(smaller)}</p>"
     body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
+    if skipped := not_compared(inputs, [c.name for c in object_counts(inputs)[0]]):
+        body += f"<p><strong>Cells without an outline:</strong> {esc(skipped)}</p>"
     if clear:
         body += f"<h3>Checked, and nothing found</h3>{rows(clear)}"
     if open_:
