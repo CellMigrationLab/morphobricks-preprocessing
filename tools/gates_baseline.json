@@ -184,14 +184,6 @@
    "size": 16,
    "what": "body ~ src/morphobricks_preprocessing/notebook_cellpose_view.py::run_source.source"
   },
-  "G5 src/morphobricks_preprocessing/notebook_channel_thumbs.py::Thumbnails.colour clone ~ src/morphobricks_preprocessing/notebook_channel_thumbs.py::Thumbnails.get": {
-   "file": "src/morphobricks_preprocessing/notebook_channel_thumbs.py",
-   "function": "Thumbnails.colour",
-   "gate": "G5",
-   "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 56,
-   "what": "clone ~ src/morphobricks_preprocessing/notebook_channel_thumbs.py::Thumbnails.get"
-  },
   "G5 src/morphobricks_preprocessing/notebook_convert.py::_ConvertCard._convert_progressed body ~ src/morphobricks_preprocessing/notebook_mask_step.py::_MaskStepCard._mask_step_progressed": {
    "file": "src/morphobricks_preprocessing/notebook_convert.py",
    "function": "_ConvertCard._convert_progressed",
