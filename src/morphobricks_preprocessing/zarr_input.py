@@ -452,7 +452,7 @@ def read_selection(array: Any, selection: tuple) -> np.ndarray:  # noqa: ANN401
     return data.astype(canonical_dtype(data.dtype.newbyteorder("=")), copy=False)
 
 
-def read_stored(array: Any, selection: tuple) -> object:  # noqa: ANN401
+def read_stored(array: object, selection: tuple) -> object:
     """Return what zarr gives for a selection, in the stored byte order (:func:`read_selection`)."""
     if _zarr_major() >= 3:
         return _read_with_own_threads(array.async_array.getitem(selection))
