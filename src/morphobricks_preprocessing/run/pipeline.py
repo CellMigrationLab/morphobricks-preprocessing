@@ -70,7 +70,7 @@ from .recorded import (
 )
 from .report_step import write_run_page
 from .result import RunResult
-from .resume import changed_issue, changed_since
+from .resume import changed_issue, changed_since, discard_rows
 from .reuse import (
     blocked_run_issues,
     earlier_report,
@@ -560,7 +560,7 @@ def _final_content_check(
             return
         changed = content_changed(rows.entries.values(), root)
         if changed:
-            raise _SourcesChangedError(changed, "content")
+            raise _SourcesChangedError(discard_rows(run.output, changed), "content")
         changed = [] if masks is None else content_changed_masks(masks, root, run.mask_content)
         if changed:
             raise _SourcesChangedError(changed, "content", masks=True)

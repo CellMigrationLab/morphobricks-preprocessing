@@ -1,11 +1,12 @@
 """A strict run hashes every source again right before its commit (release review of rc5).
 
-Content is hashed when the entries are made and again after each fresh pixel read, but
-the check just before the commit compared only the fingerprint: a rewrite that restored
-the size and modification time after the last hashing published stale rows under a strict
-manifest. Now the last step before the manifest's rename hashes every recorded source,
-reused or freshly read (an OME-Zarr store by its store digest), and refuses with
-``source_changed_during_run``. The rewrite is injected right before that last check.
+Content is hashed when the entries are made (and was hashed again after each fresh pixel
+read, until the owner's decision of 22 December 2026), but the check just before the commit
+compared only the fingerprint: a rewrite that restored the size and modification time after
+the last hashing published stale rows under a strict manifest. Now the last step before the
+manifest's rename hashes every recorded source, reused or freshly read (an OME-Zarr store by
+its store digest), and refuses with ``source_changed_during_run``. The rewrite is injected
+right before that last check.
 """
 
 import os
@@ -154,8 +155,6 @@ def test_the_change_named_by_what_the_run_compared():
 
     default = changed_issue(["a.tif"]).message
     assert "(their size, time or files are no longer those the run started with)" in default
-    read = changed_issue(["a.tif"], "fingerprint or content").message
-    assert "size, time, files or content (SHA-256)" in read
     final = changed_issue(["a.tif"], "content").message
     assert "content (SHA-256) is no longer the one the run checked" in final
 

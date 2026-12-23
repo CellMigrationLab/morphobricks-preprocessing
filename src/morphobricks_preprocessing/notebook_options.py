@@ -75,8 +75,8 @@ VERIFY_CONTENT_HELP = (
     "An image counts as unchanged when its size and modification time are (for OME-Zarr, "
     "those of every file). A file rewritten with the same size and its time set back would "
     "not be seen. Verifying the content also compares each image's SHA-256 before its earlier "
-    "rows are reused. This reads each file whole: twice for an unchanged image, three times "
-    "more for one the run computes. Turning it on or off reads every image "
+    "rows are reused. This reads each file whole: twice for every image, besides reading the "
+    "pixels of one the run computes. Turning it on or off reads every image "
     "again."
 )
 
