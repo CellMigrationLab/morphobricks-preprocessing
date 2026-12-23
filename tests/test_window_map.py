@@ -360,6 +360,45 @@ def test_an_early_stop_cancels_the_windows_not_started(image, reads):
         assert not reader.closed and reader.stats().nbytes <= MIB
 
 
+def test_another_thread_cancels_a_map_the_consumer_is_waiting_on(image):
+    path, mapping = image
+    windows = [(i, i + 8, 0, 8) for i in range(180)]
+    started, waiting = [], threading.Event()
+
+    def slow(bounds, window):
+        started.append(bounds)
+        if len(started) == 6:
+            waiting.set()
+        time.sleep(0.02)
+        return bounds
+
+    with WindowReader(path, mapping, cache_bytes=MIB) as reader:
+        plan = map_plan(reader, windows, channels=[0], workers=2, max_in_flight=4)
+        results = map_windows(plan, slow, memory_budget=BUDGET)
+
+        def stop():
+            assert waiting.wait(30)
+            results.cancel()
+
+        other = threading.Thread(target=stop)
+        other.start()
+        got = list(results)  # inside next() when it is cancelled: close() is refused there
+        other.join()
+        assert got == windows[: len(got)] and 1 <= len(got) < 20
+        assert len(started) <= len(got) + 4 and not leftover_threads()
+        assert results.summary().delivered == len(got) and not results.summary().finished
+        assert list(results) == []
+
+
+def test_a_map_cancelled_before_it_starts_reads_nothing(image, reads):
+    path, mapping = image
+    with WindowReader(path, mapping, cache_bytes=MIB) as reader:
+        plan = map_plan(reader, [(0, 8, 0, 8)], channels=[0], workers=1)
+        results = map_windows(plan, lambda b, w: b, memory_budget=BUDGET)
+        results.cancel()
+        assert list(results) == [] and not reads and not leftover_threads()
+
+
 @pytest.fixture
 def no_collector():
     """Run with the cycle collector off: cleanup must come from reference counts alone."""
