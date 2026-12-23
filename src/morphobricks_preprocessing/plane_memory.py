@@ -93,8 +93,11 @@ def block_memory(
         if not binning.histogram:
             return memory + block + window_memory.zarr_read_work(block, chunks, size, False)
         # The read, which holds each chunk stored and decoded, then the binning: the larger (#721).
-        read = 2 * chunks * size + block + window_memory.ZARR_OPEN_BYTES
-        return max(held + block + read, memory + block + chunks * size)
+        # What zarr holds whatever the size counts up to the chunks' own size: a plane of a few
+        # kilobytes would otherwise cost more in blocks than whole.
+        decoded = chunks * size
+        read = 2 * decoded + block + min(window_memory.ZARR_OPEN_BYTES, decoded)
+        return max(held + block + read, memory + block + decoded)
     if binning.histogram:
         return memory + tiff_piece_memory(blocking, rows)
     if blocking.partial_rows:
