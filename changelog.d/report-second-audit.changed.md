@@ -2,7 +2,7 @@
 - A background that differs 1.5-fold or more between conditions has its own "Please check" card, with the values, the limit and what to do; before, it was only a line. The limit has not changed.
 - The table of the first card says "no warning", or which masks were not checked for missing outlines, in place of "-", with the limit; the card on missing outlines lists every condition and what is left out.
 - The report shows the first, the middle and the last time point of a few films, and their brightness at every time point. Nothing is judged from them.
-- Every condition (up to 24) has a picture of its masks, planned before the pictures that are left out first; the page names the conditions without one.
+- Every condition (up to 24) has a picture of its masks, while the page has room; it names the conditions without one.
 - "Few whole outlines" names the image border as the likely cause where it cuts enough outlines, and says what to do.
 - Pages of Z-stacks give the size of the images, the size of a pixel and the distance between slices.
 - Graphs, tables and captions of the report show the described name of a condition in place of its folder name.
