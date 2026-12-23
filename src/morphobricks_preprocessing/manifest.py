@@ -19,6 +19,7 @@ run that keeps their rows still reports them. For projected copies it records th
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 from dataclasses import dataclass, field, replace
@@ -34,7 +35,7 @@ from ._io import write_text_atomic
 from .axes import AxisMapping
 from .channel_identity_model import ChannelIdentitySettings, recorded_settings, settings_entry
 from .consumer_record import KEY as CONSUMER_KEY
-from .consumer_record import ConsumerRecordError, recorded_consumer_check
+from .consumer_record import ConsumerRecordError, canonical_sha256, recorded_consumer_check
 from .description_record import KEY as DESCRIPTION_KEY
 from .description_record import SectionDigestsError, UnitRecordError, recorded_description
 from .ignored_masks import MANIFEST_KEY as IGNORED_KEY
@@ -255,6 +256,8 @@ class RunManifest:
     schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
     intensity_defaulted: tuple[str, ...] = field(default=(), compare=False)  # read only, fo F2
+    # A version 6 or 5 manifest's data as read (recorded_data); dataclasses.replace drops it.
+    _older_data: dict | None = field(default=None, init=False, repr=False, compare=False)
 
     @property
     def leaves(self) -> dict[str, tuple[str, str, str]]:
@@ -282,6 +285,22 @@ class RunManifest:
         """
         self._check_written()
         return self._data()
+
+    def recorded_data(self) -> dict:
+        """Return the manifest's data in the version it was read in, to compare or hash a run's.
+
+        Version 8: as :meth:`to_dict`; version 7: as ``to_dict`` in the releases that wrote it;
+        versions 6 and 5: the file's data (ValueError when the manifest was not read, or changed).
+        """
+        if self.manifest_version in CLOSED_VERSIONS:
+            return self._data()
+        if self._older_data is None:
+            raise ValueError(f"this version {self.manifest_version} manifest is not one as read")
+        return copy.deepcopy(self._older_data)
+
+    def recorded_sha256(self) -> str:
+        """Return the SHA-256 of :meth:`recorded_data` as canonical JSON, not of the file."""
+        return canonical_sha256(self.recorded_data())
 
     def _data(self) -> dict:
         """Return the manifest's data in its own version, unchecked."""
@@ -369,7 +388,10 @@ class RunManifest:
         if self.manifest_version in CLOSED_VERSIONS:
             if problem := closed_problem(data, self._agreeing()._data()):
                 raise ManifestFormatError(problem)
-        return replace(self, intensity_defaulted=defaulted_limits(data.get("intensity_checks")))
+        read = replace(self, intensity_defaulted=defaulted_limits(data.get("intensity_checks")))
+        if self.manifest_version not in CLOSED_VERSIONS:
+            object.__setattr__(read, "_older_data", copy.deepcopy(data))
+        return read
 
     @classmethod
     def from_dict(cls, data: dict) -> RunManifest:

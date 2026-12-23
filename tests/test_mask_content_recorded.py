@@ -2,6 +2,7 @@
 
 import json
 import os
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -10,13 +11,13 @@ import tifffile
 from described_tree import run_described
 from morphobricks_preprocessing import RunInputs
 from morphobricks_preprocessing.axes import prefill_mapping
-from morphobricks_preprocessing.manifest import ManifestFormatError, read_manifest
+from morphobricks_preprocessing.manifest import ManifestFormatError, RunManifest, read_manifest
 from morphobricks_preprocessing.manifest_versions import check_mask_content
 from morphobricks_preprocessing.mask_scan import MASK_REPORT_FILENAME
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run_folder_errors import RunFolderError
 from morphobricks_preprocessing.source_content import source_content_sha256
-from older_manifests import as_version_7
+from older_manifests import as_version_6, as_version_7
 
 YX = prefill_mapping("YX")
 
@@ -122,3 +123,34 @@ def test_a_version_7_manifest_with_mask_content_is_refused(tree, tmp_path):
     (out / "run_manifest.json").write_text(json.dumps(data), "utf-8")
     with pytest.raises(ManifestFormatError, match="content_sha256"):
         read_manifest(out / "run_manifest.json")
+
+
+def test_a_run_of_versions_8_7_and_6_gives_its_data_and_digest_as_read(tree, tmp_path):
+    """A tool that compares the manifest of a run it opened: to_dict takes only version 8."""
+    out = tmp_path / "out"
+    digests = set()
+    for older in (None, as_version_7, as_version_6):
+        data = _run(tree, out)
+        if older is not None:
+            older(data)
+            (out / "run_manifest.json").write_text(json.dumps(data), "utf-8")
+        opened = RunInputs.open(out).manifest
+        published = read_manifest(out / "run_manifest.json")
+        assert opened.recorded_data() == published.recorded_data() == data
+        assert opened.recorded_sha256() == published.recorded_sha256()
+        digests.add(opened.recorded_sha256())
+        if older is None:
+            assert opened.to_dict() == data
+        else:
+            with pytest.raises(ValueError, match="only a version 8 manifest"):
+                opened.to_dict()
+    assert len(digests) == 3
+
+
+def test_the_data_as_read_is_not_given_for_an_older_manifest_changed_since(tree, tmp_path):
+    data = as_version_6(_run(tree, tmp_path / "out"))
+    manifest = RunManifest.from_dict(data)
+    manifest.recorded_data()["files"].clear()  # a copy: the manifest keeps its own
+    assert manifest.recorded_data() == data
+    with pytest.raises(ValueError, match="not one as read"):
+        replace(manifest, written_at="").recorded_data()

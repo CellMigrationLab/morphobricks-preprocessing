@@ -389,6 +389,13 @@ folder and settings from it: they must be given again, and the refusal says so. 
 preprocessing first instead, because running this version into the same folder would replace it;
 `run` refuses that folder (`RUN_FOLDER_VERSION`, §9.2).
 
+A reader that compares or hashes the manifest of a run it opened uses `RunManifest.recorded_data()`
+(the data in the version it was read in, for every version read) or `recorded_sha256()` (the SHA-256
+of that data as canonical JSON: sorted keys, compact, ASCII). For a version 8 manifest the data is
+what `to_dict()` gives, for a version 7 one what `to_dict()` gave in the releases that wrote version 7,
+and for versions 6 and 5 the data of the file. `to_dict()` is the writer's and refuses every version
+but 8. The SHA-256 of the file's bytes is `RunInputs.manifest_sha256`.
+
 "Always, may be null" means that the key is there in every manifest and its value may be null.
 
 | Key | Written | When it is null, or when it applies |
