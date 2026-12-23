@@ -244,7 +244,7 @@ def _difference(
     dimmest = dimmest_repeat(inputs, named)
     if len(named) == 1:
         where = f"; {dimmest} is the dimmest" if dimmest else ""
-        return f"{text} ({named[0].condition}{where})."
+        return f"{text} ({inputs.condition(named[0].condition)}{where})."
     if dimmest:
         text += f"; {dimmest} is the dimmest in each"
         if len(named) == compared:
@@ -261,7 +261,7 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
     found.sort(key=lambda c: (-(c.fold or 0), c.condition, c.channel, c.statistic))
     rows = [
         (
-            c.condition,
+            inputs.condition(c.condition),
             c.channel,
             measure_name(c.statistic),
             fold_text(c, intensity.settings.repeat_fold_limit),

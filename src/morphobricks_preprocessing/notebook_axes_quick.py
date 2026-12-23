@@ -73,11 +73,15 @@ class _QuickAxes:
         return None if edited else saved
 
     def _quick_mapping(self) -> AxisMapping | None:
-        """Return the roles to offer for one click, or None when the role boxes are needed."""
+        """Return the roles to offer for one click, or None when the role boxes are needed.
+
+        Keeps the recorded roles it looked at in ``_quick_saved``: they are compared with every
+        confirmed file on disk, once for each time the card is shown (#522).
+        """
         pre = self.preflight
         if pre is None or self.mapping is None or not self.role_dropdowns:
             return None
-        saved = self._saved_axes()
+        saved = self._quick_saved = self._saved_axes()
         covered: set[str] = set()
         if isinstance(saved, ConfirmedAxes):
             covered, saved = set(saved.files), saved.mapping
@@ -105,7 +109,7 @@ class _QuickAxes:
             return
         offer = None if self.confirmed_mapping is not None else self._quick_mapping()
         self._quick_offer = offer
-        if offer is not None and self._saved_axes() is not None:
+        if offer is not None and self._quick_saved is not None:
             self._quick_seeded = self.preflight  # the recorded roles go into the boxes once
         offered = offer is not None
         ui.set_visible(self.quick_card, offered)
@@ -151,7 +155,7 @@ class _QuickAxes:
         chosen = getattr(self, "_scan_roles", {})
         source = (
             "the roles the earlier run of this experiment recorded"
-            if self._saved_axes() is not None
+            if self._quick_saved is not None
             else "the roles you chose on the example image (Images), which every header agrees with"
             if offer.axes in chosen and chosen[offer.axes].roles == offer.roles
             else "the roles every image header names"

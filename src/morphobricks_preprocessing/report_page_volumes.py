@@ -27,6 +27,7 @@ from .report_page_data import calibrated, declared_channels_html
 from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
 from .report_page_model import Action, PageInputs
 from .report_page_sections import Section, counts_line
+from .report_page_size import size_cells
 from .report_page_volume_pictures import ISLAND, picture_data
 from .validation import plural
 
@@ -86,10 +87,10 @@ def stacks_section(inputs: PageInputs) -> Section | None:
         body += _note(" ".join(mixed_text(both)))
     body += _note(_next_tool(inputs))
     body += table_html(
-        ("Z-stack", "Z planes", "Z step", "Z step from", "time points", "channels", "planes read",
-         "pictures"),
+        ("Z-stack", "height × width (pixels)", "size of a pixel", "Z planes", "Z step",
+         "Z step from", "time points", "channels", "planes read", "pictures"),
         [_row(inputs, f) for f in stacks],
-        numeric=(1, 4, 6),
+        numeric=(3, 6, 8),
         where="run_manifest.json",
     )  # fmt: skip
     if inputs.stacks.parts:
@@ -127,7 +128,8 @@ def _row(inputs: PageInputs, entry: FileEntry) -> tuple:
     why = inputs.stacks.left_out.get(path, "")
     pictures = f"{shown} shown" if shown else why or inputs.stacks.note or "not shown"
     planes = entry.plane_count * channels
-    return (path, entry.z_count, step, source, entry.t_count, channels, planes, pictures)
+    return (path, *size_cells(entry), entry.z_count, step, source, entry.t_count, channels, planes,
+            pictures)  # fmt: skip
 
 
 def _next_tool(inputs: PageInputs) -> str:

@@ -86,6 +86,25 @@ def test_the_command_line_keeps_the_stacks_and_the_next_run_takes_the_choice_ove
     assert "What to do with Z-stacks has not been chosen" in capsys.readouterr().out
 
 
+def test_check_and_the_first_run_print_what_reading_the_stacks_takes(tree, capsys):
+    """The notebook's estimate, in the terminal (#824); not when the images are reused."""
+    root, out = tree
+    folders = [str(root), "--output", str(out)]
+    head = "What reading the Z-stacks will take"
+    assert main_described(["check", *folders, "--keep-z-stacks"]) == 0
+    checked = capsys.readouterr().out
+    assert main_described(["run", *folders, "--keep-z-stacks"]) == 0
+    first = capsys.readouterr().out
+    lines = checked[checked.index(head) :].splitlines()[:2]
+    assert lines[1].startswith("  - ") and "\n".join(lines) in first
+    cost = checked[checked.index(head) :].split("\n\n")[0]
+    assert cost.isascii(), cost
+    assert main_described(["run", *folders]) == 0
+    assert head not in capsys.readouterr().out
+    assert main_described(["run", *folders, "--mode", "full"]) == 0
+    assert head in capsys.readouterr().out
+
+
 def test_the_python_route_takes_the_choice_from_the_plan_or_the_mode(tree):
     root, out = tree
     assert not run_described(root, ZYX, output_folder=out).written  # described, not run

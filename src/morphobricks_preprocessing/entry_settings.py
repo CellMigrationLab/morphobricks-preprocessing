@@ -189,6 +189,9 @@ def _required(declared: SettingDeclaration, values: Mapping, inputs: object | No
     if declared.required in ("always", "never"):
         return declared.required == "always"
     when = declared.required["when"]
+    if "contains" in when:  # a list setting; one without a value contains nothing
+        value = values.get(when["setting"])
+        return isinstance(value, (list, tuple)) and when["contains"] in value
     if "setting" in when:
         return values.get(when["setting"]) == when["equals"]
     return inputs is not None and bool(folder_values(inputs, when["folder"]))

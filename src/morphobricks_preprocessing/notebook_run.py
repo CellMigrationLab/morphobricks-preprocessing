@@ -135,9 +135,11 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
                 *self._build_histogram_range(),
                 self.memory_gib,
                 ui.help_text(
-                    "The most working memory one plane may use. A larger plane is read in "
+                    "The most working memory one image plane may use. A larger plane is read in "
                     "blocks instead: the results are the same, but reading takes longer. Raise "
-                    "it only if the computer has enough memory."
+                    "it only if the computer has enough memory. Mask conversions and mask "
+                    "pictures are limited only when you change this value; one that needs more "
+                    "is then refused. At 1 GiB they are not limited."
                 ),
             ]
         )

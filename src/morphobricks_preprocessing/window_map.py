@@ -267,7 +267,8 @@ class WindowMap(Generic[R]):
         self._failed = False
         # A module-level generator holding no reference to the map: dropping the map's last
         # reference closes it at once (no cycle waiting for the collector), in that thread.
-        self._run = _ordered_results(plan, fn)
+        self._cancelled = threading.Event()
+        self._run = _ordered_results(plan, fn, self._cancelled)
 
     def __iter__(self) -> WindowMap[R]:
         """Return the map itself."""
@@ -289,9 +290,21 @@ class WindowMap(Generic[R]):
         """Cancel the windows not started, wait for the running ones; later results end.
 
         Called from another thread while the consumer is asking for a result, it is refused
-        (``ValueError``, as for any generator); the consumer's own thread may always close.
+        (``ValueError``, as for any generator): that thread calls :meth:`cancel`. The consumer's
+        own thread may always close.
         """
         self._run.close()
+
+    def cancel(self) -> None:
+        """Ask the map to stop, from any thread (a user interface's *Stop*); return at once (#350).
+
+        No window is started any more, those already waiting for a worker included. A window that
+        was started is finished; when the consumer is waiting for its result, that is still
+        delivered. Then the map ends as after its last window, its threads finished;
+        :meth:`summary` says ``finished=False``. A consumer that asks for nothing more still
+        closes the map.
+        """
+        self._cancelled.set()
 
     def summary(self) -> MapSummary:
         """Return the windows planned and delivered, and the workers recorded."""
@@ -310,12 +323,16 @@ class WindowMap(Generic[R]):
         self.close()
 
 
-def _ordered_results(plan: MapPlan, fn: Callable[[Bounds, np.ndarray], R]) -> Iterator[R]:
+def _ordered_results(
+    plan: MapPlan, fn: Callable[[Bounds, np.ndarray], R], cancelled: threading.Event
+) -> Iterator[R]:
     """Run the plan's windows in a bounded pool and yield their results in window order.
 
     A window is submitted only when the next result is asked, so at most ``max_in_flight``
     windows are submitted and not yet delivered; with the one the consumer still holds while
-    it asks, ``max_in_flight + 1`` (the plan counts it, ``held_bytes``). Closing (or
+    it asks, ``max_in_flight + 1`` (the plan counts it, ``held_bytes``). Once ``cancelled`` is
+    set, nothing more is submitted, a window submitted but not started is never started
+    (:data:`_NOT_STARTED`), and only a result already waited for is delivered. Closing (or
     dropping) the generator cancels the windows not started and waits for the running ones,
     except in one of the pool's own threads, which cannot wait for itself: there the pool is
     only told to stop.
@@ -329,15 +346,20 @@ def _ordered_results(plan: MapPlan, fn: Callable[[Bounds, np.ndarray], R]) -> It
     pending: deque[tuple[int, Future]] = deque()
     submitted = 0
     try:
-        while True:
+        while not cancelled.is_set():
             while submitted < len(windows) and len(pending) < plan.max_in_flight:
-                pending.append((submitted, pool.submit(_task, read, fn, windows[submitted])))
+                pending.append(
+                    (submitted, pool.submit(_task, cancelled, read, fn, windows[submitted]))
+                )
                 submitted += 1
             if not pending:
                 return
             index, future = pending.popleft()
-            yield _named(lambda bounds, f=future: f.result(), windows[index], index)
-            del future
+            result = _named(lambda bounds, f=future: f.result(), windows[index], index)
+            if result is _NOT_STARTED:
+                return
+            yield result
+            del future, result
     finally:
         for _, future in pending:
             future.cancel()
@@ -349,9 +371,15 @@ def _record_thread(own: set[int]) -> None:
     own.add(threading.get_ident())
 
 
-def _task(read: Callable[[Bounds], np.ndarray], fn: Callable, bounds: Bounds) -> object:
+_NOT_STARTED = object()
+"""What a window's task returns when the map was cancelled before a worker took the window."""
+
+
+def _task(
+    cancelled: threading.Event, read: Callable[[Bounds], np.ndarray], fn: Callable, bounds: Bounds
+) -> object:
     """Read one window and call the consumer's function on it (in a worker thread)."""
-    return fn(bounds, read(bounds))
+    return _NOT_STARTED if cancelled.is_set() else fn(bounds, read(bounds))
 
 
 def _pair(bounds: Bounds, window: np.ndarray) -> tuple[Bounds, np.ndarray]:

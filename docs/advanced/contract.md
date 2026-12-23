@@ -258,7 +258,7 @@ and as or inside a file or folder the brick writes or keeps in the output folder
 `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`, the description
 `morphobricks.toml`, `morphobricks.draft.json`, `morphobricks.records.jsonl`,
 `morphobricks_entry.json`, the lock, `.morphobricks-conversion.json`, the publication and
-staging folders `.publish` and `.staging` (§9.4), the notebook's folder of OME-Zarr copies
+staging folders `.publish` and `.staging` (§9.4), the mask step's records `.mask_scan` (§15.1), the notebook's folder of OME-Zarr copies
 `ome_zarr`: the one registry `log_target.PROTECTED_OUTPUTS`, issue #536), or with a name that
 begins `morphobricks.draft.unused-` or `projected_` and a projection method (`projected_max`,
 `projected_mean`, `projected_sum`: `log_target.PROTECTED_PREFIXES`, the unused drafts and the
@@ -484,7 +484,8 @@ should check their names against `channel_names` when it is not empty.
 ### 9.1 Reading a clean run (`RunInputs`)
 
 Bricks read a run's files only through `RunInputs.open(output_folder, experiment_root=None,
-masks_root=None, *, verify_content=None)` (`verify_content`: §21.1). It refuses, with a
+masks_root=None, *, verify_content=None, progress=None)` (`verify_content`: §21.1; `progress(phase,
+done, total, path)` is told what is checked and changes nothing). It refuses, with a
 `RunInputsError` (the folder states with their Spec ADR 0007 `RUN_FOLDER_*` code, §21.1), when it
 opens the run:
 
@@ -694,7 +695,10 @@ It gives:
   window)` the same way. The first error in window order is re-raised, its type unchanged, with a
   note naming the window, after the results before it; an error, `close()`, leaving its `with`
   block or dropping it cancels the windows not started and waits for the running ones, leaving
-  no thread; the reader is never closed by it. `summary()` gives a `MapSummary` (windows,
+  no thread; the reader is never closed by it. `WindowMap.cancel()` asks it to stop from any
+  thread (issue #350): no window is started any more, those waiting for a worker included, the
+  result being waited for is delivered when its window was started, then the map ends with
+  `finished` false. `summary()` gives a `MapSummary` (windows,
   delivered, finished, workers, max_in_flight) for the caller's record; workers never change a
   result and never enter an identity. Invalid `workers` or `max_in_flight` are refused, never
   adjusted; nothing falls back to processes or retries;
@@ -800,7 +804,7 @@ It gives:
   lets such a file be read. The file is opened once, and a mask that changed while it was read is
   refused (`RUN_FOLDER_STALE`). `read_mask` still needs `z`
   for a mask of several Z planes;
-- `read_objects(selection, mask_id, t, z)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
+- `read_objects(selection, mask_id, t, z, *, memory_limit=)` (Spec ADR 0005 BM2, BM6; contract version 3 below):
   the one helper that reads a resolved selection's `(mask_id, "objects")` use as a new `int32`
   array of the plane's shape, applying the recorded conversion, whole planes only (no window
   argument). An `instances` mask without a conversion gives its stored labels, checked by
@@ -834,7 +838,9 @@ It gives:
   `int32` one 8 bytes per pixel, the stored plane and the copy returned), counting the decoded
   plane only: a compressed file's encoded pieces held while they are decoded (up to the plane's
   compressed size, up to `stored_bytes` for a mask that does not compress), an OME-Zarr chunk
-  that also holds other planes and a few kilobytes of header are not counted. Without a
+  that also holds other planes and a few kilobytes of header are not counted. They are in
+  `read_bytes`, an upper bound of what reading the plane holds before the result is made;
+  `peak_bytes`, the larger of the two, is what a given `memory_limit` is compared with (#359). Without a
   conversion `conversion_bytes` is 0. With `connected_components` it is
   `masks.binary.labelling_bytes(shape, stored_dtype)`, an upper bound for every plane of that
   shape and type of what `label_binary` allocates beside its input and its result: the larger of
@@ -843,11 +849,23 @@ It gives:
   most one provisional label per 2 × 2 block plus one line, counted three times for its
   doublings; its two line buffers; and the `int64` labels of a plane that could hold more
   components than the `int32` limit). A region read's estimate stays `mask_window_plan`'s, from the stored type;
-- `mask_types()` and `read_mask(fov, type, z=None, t=None)`: the recorded pairing only, read
+- `mask_types()` and `read_mask(fov, type, z=None, t=None, *, memory_limit=)`: the recorded pairing only, read
   as stored through the recorded `axes` and `roles` by preprocessing's reader with
   `check_labels`; a mask changed since the run is refused; a mask entry recorded `shared: true`
   (a 2-D mask shared by every plane, no longer supported) is refused at `open` with a re-run
-  hint, never trusted;
+  hint, never trusted. `mask_read_memory(fov, type)` gives what one such read may hold, from the
+  header only;
+- **masks read whole (issues #359, #671; owner decision of 23 December 2026).** `read_mask`,
+  `read_objects`, the mask conversions (`binary_to_instances`, `classes_to_binary`,
+  `convert-mask`) and the notebook's mask pictures hold a whole plane. When the user gives a
+  `memory_limit` (`--memory-limit`; in the notebook, a memory limit other than its default), each
+  is refused with `MaskMemoryError` before any pixel is read when it could hold more. Without one
+  (None, the default), no mask is refused for its size, also inside the other bricks, and only the
+  rule below applies, at 1 GiB. A default limit may come later, when every brick can pass its own.
+  Counted from the header, as an upper bound: 4 times what the plane is decoded
+  from (`READ_FACTOR`), the header, and what is made of the plane (`peak_bytes`;
+  `masks.whole.conversion_memory`). A region over it is read with `read_mask_window`. The
+  library functions `masks.read_mask` and `read_mask_file` keep the rule below;
 - **masks that keep several planes together (issue #71; owner decision of 15 December 2026).** A
   mask saved one plane per page, or of one plane, is read by its page, with no limit. One plane of
   a mask that keeps several in one TIFF page or OME-Zarr chunk (a volumetric page; a Fiji stack
@@ -861,8 +879,7 @@ It gives:
   columns that are not the page's), which is read whole only when 4 times the bytes it decodes
   (`masks.parts.READ_FACTOR`) fit. The limit is that of image planes, 1 GiB, for `read_mask`,
   `read_objects`, `read_mask_file`, the mask conversions and the notebook's mask pictures
-  (`masks.read_mask(..., memory_limit=)` takes another, and the conversions their own
-  `memory_limit`), and the mask step's own in the mask step, which warns of a mask these reads will
+  (each but `read_mask_file` takes another `memory_limit`), and the mask step's own in the mask step, which warns of a mask these reads will
   refuse (`mask_over_read_limit`, looked for only when its limit is above 1 GiB);
 - **a mask that is not the file its header described is refused, never read as another plane (PR
   #712).** An uncompressed ImageJ or OME-TIFF stack without its end opens as one 2-D image. Every
@@ -1039,7 +1056,8 @@ A `RunInputs` is picklable, so worker processes can use it.
 `morphobricks_preprocessing.testing.make_clean_run(folder, ...)` writes a tiny experiment of
 named-axis OME-TIFFs (optionally with masks), publishes its description
 (`testing.clean_description`: conditions `ctrl` and `drug`, one repeat `rep1`, channels `ch1`..,
-one `instances` mask per mask type; `design=True` makes `ctrl` the reference of `drug`), and
+one `instances` mask per mask type, or the representation given with
+`mask_types={type: representation}`; `design=True` makes `ctrl` the reference of `drug`), and
 runs preprocessing and, with masks, the mask step: a described run, for the bricks' tests.
 `make_clean_run(folder, description=<bytes, text or Description>)` (also `testing.make_described_run`)
 writes instead the tree a published experiment description declares (`image_count` tiny images per
@@ -1526,6 +1544,22 @@ report is written whole, by one rename, only after every image is scanned), and 
 `mask_relationships.json` is left as it was. With `verify_content` (`prepare_mask_step(...,
 verify_content=True)`, CLI `masks --verify-content`; by default the recorded run's setting)
 each mask's content SHA-256 is also taken before and after its scan and must not change.
+
+**Resuming (issue #164).** As soon as an image's masks are read, and have not changed meanwhile,
+their counts are kept as one JSON record in `.mask_scan` in the output folder
+(`run.mask_records`). A later mask step reads only the images without a usable record: one whose
+masks (type, file, axes, shape, pixel type, fingerprint, and content SHA-256 under
+`verify_content`), masks folder, thresholds and package versions are all those it names, and whose
+own SHA-256 is right. So a changed mask makes only its image read again, and a file changed with its
+size and time kept is found only with `verify_content`, as for images (§9.4). The report is made
+from the same counts, kept or just read, and has the same bytes either way. Records are never a
+result: `mask_relationships.json` alone says that the step finished. They are kept after it, removed
+once a finished step no longer has their image, and may be deleted at any time. The step on
+another masks folder than the recorded one keeps none. The command line and the notebook's card say
+how many images were not read again ("6 of 8 images unchanged, counts reused";
+`MaskStepResult.reused`). The strict binary check above still reads
+every `binary` mask.
+
 A mask plane of no pixels (a height or width of 0) stops the scan with a `ValueError` naming
 the mask (`mask_without_pixels`, #568): it has no labels, and would otherwise count
 as an image of its mask type and as a plane of at most one label in its kind. A TIFF mask page
@@ -1622,9 +1656,10 @@ keyword-only `memory_limit`; None (their default) reads every plane whole, unpla
 
 What the limit bounds: each plane's reads and the working memory of its scan, on either route.
 It does not bound what the step keeps across planes and images for its summary: the pieces of
-every label of every plane of every mask (8 bytes per label per plane, from `_add_plane`), held
-until the end and about three times that while their medians are taken (`_summary`), nor the
-counts kept per pair of masks (a few integers). A time-lapse of many planes of distinct labels
+every label of every plane of an image's masks (8 bytes per label per plane, `sum_planes`), held
+until that image is counted, and about three times that for every image of one mask type while its
+median is taken (`_summary`); nor the counts kept per image and per pair of masks (a few
+integers). A time-lapse of many planes of distinct labels
 can therefore exceed the limit by that much (100 planes of 4096 labels: about 10 MiB); this is
 not planned.
 
@@ -1724,8 +1759,8 @@ are read raises an error.
 ### 15.2 Mask conversion helpers (Spec ADR 0005 BM12)
 
 A mask is converted only on purpose, into **new** mask files; the source is never changed.
-`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=1 GiB)` and
-`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=1 GiB)` (module `mask_conversion`; the
+`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=None)` and
+`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=None)` (module `mask_conversion`; the
 command `convert-mask` and the notebook card **Convert a mask** call them) take the opened run,
 a position and a declared mask ID, never paths, and return a `MaskConversionResult`
 (`operation`, `image`, `mask_id`, `source_path`, `representation` to declare each output with,
@@ -2175,15 +2210,17 @@ needs from this brick. They make no decision for the tool and guess nothing.
 | `write_mask(masks_root, mask_type, fov, labels, inputs, *, overwrite=False)` | Checks the labels first, then writes: 2D, the image's Y and X (header only), an integer or boolean type (floating point is refused even when whole), values from 0 to 2,147,483,647. Writes `int32` with zlib compression and the axes named `YX`, to a temporary file moved into place, so a reader never sees half a mask. A mask that the run's pairing finds for this image and type (any case, either layout, any extension, or a label image inside an OME-Zarr image) is refused, naming it, unless `overwrite=True`; then only the file at `mask_path` is replaced, and a twin elsewhere is still refused. Without `overwrite` the name is first claimed with an exclusive create (`O_CREAT | O_EXCL`, which fails if anything is there) and the finished file is then moved over that empty placeholder, so two writers never replace each other's mask and no hard links are needed (a Google Drive mount has none); a failed move removes the placeholder (only while empty), and a process killed in between leaves an empty file that the next write refuses as an existing mask. The masks folder may not be inside the experiment or the output folder, nor hold either (the folder rules of §15; a masks folder inside the run's output folder is a `SegmentationError`). Images with more than one Z plane are refused. **Time-lapses (T > 1, #744):** `labels` is one such label plane per time point, in order (a `(T, Y, X)` array or any iterable of planes; fewer or more planes than the image's time points are refused). They are written one plane at a time, each checked as above, into one `int32` zlib-compressed TIFF with one page per time point and the axes named `TYX` (BigTIFF when the uncompressed stack would pass 4 GiB), so the mask step reads them without `mask_axes`; at most one plane is held in memory. The temporary file is finished before the type's write lock is taken, then published under the lock as above. Labels are not linked across time points: each plane is segmented on its own, and the same number at two time points does not mean the same object. |
 
 `<masks>/<type>/segmentation_record.json` (`SegmentationRecord`, `SegmentationBatch`,
-`write_record`, `read_record`, `mask_sha256`, `record_version` 1) is provenance only and an
+`write_record`, `read_record`, `mask_sha256`, `record_version` 2; version 1, without `purpose`, is
+still read) is provenance only and an
 **append-only history of batches**, so a second batch (another model, other parameters) never
 erases how the first batch's masks were made. A batch holds `batch_id` (unique in the file),
 `tool` and `tool_version`, `model` (`name`, `file` or null, `sha256`), `parameters` (a JSON
-object), `channel_ids`, `device` (`cuda`, `cpu` or `mps`, always stated), `run_folder`,
+object), `channel_ids`, `purpose` (`cells` or `nuclei`, the output chosen, or null when it was not
+stated; one of the producer record's words, never read from the type's name), `device` (`cuda`, `cpu` or `mps`, always stated), `run_folder`,
 `run_manifest_sha256` (of the manifest the run was read from, `RunInputs.manifest_sha256`; a job given another is refused), and `images`: one entry per image (its path relative to the experiment,
 once per batch), `status` `written`, `skipped` or `failed`, a `message` (required for
 `failed`) and `mask_sha256`, the SHA-256 of the file written (required for `written`, null
-otherwise). The Cellpose batch writes the `message` of a time-lapse's `written` entry as its number of time points and that its labels are independent per time point, not linked across time points (no new key: `record_version` stays 1). `new_batch_id()` makes a batch ID that is unique (the UTC start time and 8 random hex characters, so two batches started in the same second differ); an ID chosen by the caller must be unique too, since a repeated one is refused only when the record is written, after the masks. `write_record` holds an exclusive lock file (`.segmentation_record.lock`, beside the record, created with `O_CREAT | O_EXCL` and removed at the end only while it still names this writer; the run's own lock, `lock_file.exclusive_lock`) while it reads, changes and rewrites the record, and refuses at once, naming the holder, when another writer holds it (it never waits; delete the file only when no writer is running). `write_record` adds a batch; the same `batch_id` again (a batch written as it
+otherwise). The Cellpose batch writes the `message` of a time-lapse's `written` entry as its number of time points and that its labels are independent per time point, not linked across time points (no key of its own). `new_batch_id()` makes a batch ID that is unique (the UTC start time and 8 random hex characters, so two batches started in the same second differ); an ID chosen by the caller must be unique too, since a repeated one is refused only when the record is written, after the masks. `write_record` holds an exclusive lock file (`.segmentation_record.lock`, beside the record, created with `O_CREAT | O_EXCL` and removed at the end only while it still names this writer; the run's own lock, `lock_file.exclusive_lock`) while it reads, changes and rewrites the record, and refuses at once, naming the holder, when another writer holds it (it never waits; delete the file only when no writer is running). `write_record` adds a batch; the same `batch_id` again (a batch written as it
 progresses) is accepted only if everything but the images is equal and no earlier entry is
 dropped or changed, otherwise it is refused and the file is left as it was.
 `SegmentationRecord.latest(image)` gives the newest written entry of an image. The record is
@@ -2619,7 +2656,9 @@ name `ENTRY_MASK_OTHER_RULE`, for which preprocessing has no constructor.
 
 **21.3 Settings** (`entry_settings`, `entry_declaration`). A brick declares its settings in its
 ADR 0011 `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<key>` (`type`,
-`allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`); the
+`allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`;
+`required` is `"always"`, `"never"` or `{"when": ...}` another setting `equals` a value or, for a
+list setting, `contains` it); the
 key sets are equal, closed-list keys excepted. A value reaches an entry run only from the settings
 file (`given`), an earlier output (`record`), the Spec's closed list (`spec_default`:
 `execution_route`, `scoring_unit`, `fov_subset`, `keep_border_objects = false`,
