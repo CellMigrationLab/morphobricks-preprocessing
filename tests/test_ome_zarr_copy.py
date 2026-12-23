@@ -18,7 +18,7 @@ import tifffile
 
 pytest.importorskip("zarr")
 
-from morphobricks_preprocessing.axes import prefill_mapping  # noqa: E402
+from morphobricks_preprocessing.axes import AxisMapping, prefill_mapping  # noqa: E402
 from morphobricks_preprocessing.axis_review import review_axes  # noqa: E402
 from morphobricks_preprocessing.conversion import convert_experiment  # noqa: E402
 from morphobricks_preprocessing.conversion_record import (  # noqa: E402
@@ -287,3 +287,25 @@ def test_the_omero_channels_have_what_ome_ngff_0_4_requires(tmp_path):
     top = float(np.finfo(np.float64).max)
     for channel in attrs["omero"]["channels"]:
         assert channel["window"] == {"min": -top, "max": top, "start": -top, "end": top}
+
+
+@pytest.mark.parametrize("dtype", [np.int64, np.uint64])
+@pytest.mark.parametrize("order", ["<", ">"])
+def test_64_bit_integers_are_copied_to_ome_zarr_as_they_are(tmp_path, dtype, order):
+    """OME-TIFF cannot hold them, OME-Zarr can: every value is kept, extremes too (#450)."""
+    info = np.iinfo(dtype)
+    data = np.arange(2 * 16 * 20, dtype=dtype).reshape(2, 16, 20) + dtype(2**53)
+    data[0, 0, :2] = info.min, info.max
+    path = tmp_path / "exp/ctrl/rep1/a.tif"
+    path.parent.mkdir(parents=True)
+    tifffile.imwrite(path, data.astype(data.dtype.newbyteorder(order)), photometric="minisblack",
+                     byteorder=order, metadata=None)  # fmt: skip
+    mapping = AxisMapping("IYX", ("T", "Y", "X"))
+    dest = tmp_path / "copies"
+    result = convert_experiment(tmp_path / "exp", mapping, dest, store="ome-zarr")
+    assert result.written and not [i for i in result.issues if i.is_error], result.issues
+    meta, copy = read_copy(dest, "ctrl/rep1/a.ome.zarr")
+    assert meta.axes == "TYX" and copy.dtype == dtype
+    assert np.array_equal(copy, data)
+    tiff = convert_experiment(tmp_path / "exp", mapping, tmp_path / "tiff")
+    assert [i.code for i in tiff.issues if i.is_error] == ["cannot_convert_pixel_type"]

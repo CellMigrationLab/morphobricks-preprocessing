@@ -109,7 +109,13 @@ def display_panel(pixels: np.ndarray, limits: tuple[float, float] | None = None)
     low, high = (float(v) for v in np.percentile(values, [LOW_PERCENTILE, HIGH_PERCENTILE]))
     if limits is not None and limits[0] < limits[1]:
         low, high = limits
+        with np.errstate(over="ignore"):
+            if np.float32(low) == np.float32(high):  # a view of _close_values: its contrast
+                wide = np.where(finite, pixels, low).astype(np.float64)
     elif low == high and float(values.min()) == float(values.max()):
+        source = pixels[finite]
+        if source.min() != source.max():  # different values that float32 cannot tell apart (#427)
+            return _with_missing(_close_values(pixels, finite, missing), finite)
         grey = np.full(pixels.shape, FLAT_GREY, np.uint8)
         note = f"flat: every finite value is {_number(low)}"
         return _with_missing(Panel(grey, FLAT, None, None, missing, note), finite)
@@ -120,6 +126,29 @@ def display_panel(pixels: np.ndarray, limits: tuple[float, float] | None = None)
     return _with_missing(
         Panel(np.rint(scaled).astype(np.uint8), NORMAL, low, high, missing, ""), finite
     )
+
+
+def _close_values(pixels: np.ndarray, finite: np.ndarray, missing: int) -> Panel:
+    """Return the panel of a plane whose different values are one value in float32 (#427).
+
+    The contrast is computed from each value's difference to the lowest one, taken in the
+    plane's own type (integers exactly; floats halved first, so that no difference overflows).
+    """
+    lowest = pixels[finite].min()
+    if pixels.dtype.kind == "f":
+        step = 2.0
+        half = np.where(finite, pixels, lowest).astype(np.float64) / 2
+        above = half - float(lowest) / 2
+    else:
+        step = 1.0
+        above = (pixels.astype(np.uint64) - lowest.astype(np.uint64)).astype(np.float64)
+    low, high = (float(v) for v in np.percentile(above[finite], [LOW_PERCENTILE, HIGH_PERCENTILE]))
+    if low == high:  # most values equal, a few others: the full range, as display_panel
+        low, high = 0.0, float(above.max())
+    grey = np.rint(np.clip((above - low) / (high - low), 0.0, 1.0) * 255.0).astype(np.uint8)
+    shown = (float(lowest) + low * step, float(lowest) + high * step)
+    note = "the values differ by less than a 32-bit float can hold; the contrast shows them"
+    return Panel(grey, NORMAL, *shown, missing, note)
 
 
 def _with_missing(panel: Panel, finite: np.ndarray) -> Panel:
