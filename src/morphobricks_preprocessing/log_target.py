@@ -25,8 +25,9 @@ files and output names of a command and words the refusal for ``--log``.
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import TextIO
 
 from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FILENAME
 
@@ -52,7 +53,7 @@ from .run.lock import LOCK_FILENAME
 from .run.recorded import recorded_masks_folder, usable
 from .run.reuse import read_previous
 from .run.staging import STAGING_FOLDER
-from .write_target import output_parts, write_target_refusal
+from .write_target import CHANGED_MEANWHILE, open_checked, output_parts, write_target_refusal
 
 PROTECTED_OUTPUTS = frozenset(
     {
@@ -191,6 +192,18 @@ def run_log_refusal(
             f"directly in the output folder {Path(output).resolve()}, for example run.log there",
         )
     return log_refusal(log, folders, output)
+
+
+def open_log(
+    log: str | os.PathLike, refusal: Callable[[], str | None]
+) -> tuple[TextIO | None, str | None]:
+    """Open the log to append to it, or return the message why it was not opened.
+
+    ``refusal`` is the command's check (:func:`run_log_refusal`), asked before the log is
+    opened and again before anything is written (:func:`.write_target.open_checked`, #151).
+    """
+    stream, why = open_checked(log, refusal)
+    return stream, _refused(log, why) if why == CHANGED_MEANWHILE else why
 
 
 def _at_top(log: str | os.PathLike, output: str | os.PathLike) -> bool:

@@ -128,6 +128,11 @@ Read it as a description, not a verdict:
   warning `different_frame_intervals`; the run goes on. Some images with a time and some without
   is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
   the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
+- For Z-stacks, "The data" lists the Z step of each image and where it is from, or says that none
+  is recorded. Where an OME-TIFF gives the height of each plane (`PositionZ`), it says whether the
+  planes are evenly spaced (every distance within 5 % of the mean) and whether the Z step agrees
+  with them. Images or conditions whose Z steps differ by more than 1 % are the warning
+  `different_z_steps`; the run goes on.
 - "Uneven light and fixed shadows" (and "Light" in `discovery_report.txt`): from 30 images per biological repeat and channel, it
   says whether the same place of every image is darker: a fixed shadow (dirt in the light path)
   or uneven light (corners more than 20 % darker than the centre). It says how strong, in which

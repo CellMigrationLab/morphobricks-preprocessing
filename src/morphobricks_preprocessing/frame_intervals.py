@@ -28,13 +28,13 @@ is also compared with a stated step, and a difference beyond 1 % is a line of th
 
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .axes import AxisMapping, file_axis_lengths
 from .frame_times import SECONDS
+from .step_groups import ImageStep, StepWords, even_steps, range_text, same_step, step_warnings
 from .validation import ValidationIssue, plural, warning
 
 if TYPE_CHECKING:
@@ -52,12 +52,6 @@ FIELD = "frame_intervals"
 """The key of the report's data; left out when no image is read with a T role."""
 
 MEAN_SOURCE = "OME Plane DeltaT (mean)"
-
-ACTION = (
-    "No action needed if the images were acquired at different rates on purpose: compare "
-    "speeds and other rates in time units, not per frame. Otherwise check the acquisition "
-    "settings or the metadata of these images."
-)
 
 
 @dataclass(frozen=True)
@@ -80,9 +74,7 @@ class ImageInterval:
         """True when every ``DeltaT`` step is within 5 % of the mean step; None without them."""
         if self.delta_t is None:
             return None
-        low, mean, high = self.delta_t
-        limit = REGULARITY_TOLERANCE * mean
-        return low > 0 and mean - low <= limit and high - mean <= limit
+        return even_steps(self.delta_t, REGULARITY_TOLERANCE)
 
     @property
     def step_agrees(self) -> bool | None:
@@ -111,7 +103,7 @@ class ImageInterval:
 
 def same_time(a: float, b: float) -> bool:
     """Return True when two times differ by at most :data:`FRAME_INTERVAL_TOLERANCE`."""
-    return abs(a - b) <= FRAME_INTERVAL_TOLERANCE * max(a, b)
+    return same_step(a, b, FRAME_INTERVAL_TOLERANCE)
 
 
 def image_intervals(
@@ -153,29 +145,12 @@ def _interval(meta: TiffMetadata, labels: tuple[str, str, str], frames: int) -> 
 
 def interval_warnings(intervals: Iterable[ImageInterval]) -> list[ValidationIssue]:
     """Return the ``different_frame_intervals`` warnings: within, then between, conditions."""
-    by_condition = defaultdict(list)
-    for image in intervals:
-        if image.frames > 1 and image.seconds is not None:
-            by_condition[image.labels[0]].append(image)
-    found, agreed = [], {}
-    for condition, images in sorted(by_condition.items()):
-        groups = _groups(images)
-        if len(groups) == 1:
-            agreed[condition] = images
-            continue
-        parts = "; ".join(_group_text(group, folders=True) for group in groups)
-        found.append(
-            warning(
-                CODE,
-                f"The time between frames differs between the images of "
-                f"{_condition_name(condition)}: {parts}{_within()}",
-                sorted(image.path for group in groups[1:] for image in group),
-                ACTION,
-            )
-        )
-    found.extend(_between(agreed))
-    found.extend(_missing(intervals))
-    return found
+    steps = [
+        ImageStep(i.path, i.labels, i.seconds)
+        for i in intervals
+        if i.frames > 1 and i.seconds is not None
+    ]
+    return [*step_warnings(steps, WORDS), *_missing(intervals)]
 
 
 def _missing(intervals: Iterable[ImageInterval]) -> list[ValidationIssue]:
@@ -198,77 +173,6 @@ def _missing(intervals: Iterable[ImageInterval]) -> list[ValidationIssue]:
     ]
 
 
-def _condition_name(condition: str) -> str:
-    """Return ``"the condition a"``, or the experiment folder for an empty label."""
-    return f"the condition {condition}" if condition else "the experiment folder"
-
-
-def _between(agreed: Mapping[str, Sequence[ImageInterval]]) -> list[ValidationIssue]:
-    """Warn when conditions whose images agree have different times between frames."""
-    if len(agreed) < 2:
-        return []
-    mean = {c: sum(i.seconds for i in images) / len(images) for c, images in agreed.items()}
-    order = sorted(agreed, key=lambda c: (mean[c], c))
-    groups: list[list[str]] = []
-    for condition in order:
-        if groups and same_time(mean[groups[-1][0]], mean[condition]):
-            groups[-1].append(condition)
-        else:
-            groups.append([condition])
-    if len(groups) == 1:
-        return []
-    groups.sort(key=lambda group: (-len(group), mean[group[0]]))
-    parts = "; ".join(
-        f"{_time_text([mean[c] for c in group])} in {_names(group, 'condition')}"
-        for group in groups
-    )
-    return [
-        warning(
-            CODE,
-            f"The time between frames differs between conditions: {parts}{_within()}",
-            sorted(i.path for group in groups[1:] for c in group for i in agreed[c]),
-            ACTION,
-        )
-    ]
-
-
-def _within() -> str:
-    """Return the end of a warning: the tolerance and why it matters."""
-    return (
-        f" (times within {FRAME_INTERVAL_TOLERANCE:.0%} of each other count as the same). "
-        "Anything measured per frame, such as a speed or a rate, then means something different "
-        "in these images."
-    )
-
-
-def _groups(images: Sequence[ImageInterval]) -> list[list[ImageInterval]]:
-    """Group images by time between frames, the largest group first (then the shortest time).
-
-    Sorted by time, an image joins the group whose shortest time it is the same as.
-    """
-    groups: list[list[ImageInterval]] = []
-    for image in sorted(images, key=lambda i: (i.seconds, i.path)):
-        if groups and same_time(groups[-1][0].seconds, image.seconds):
-            groups[-1].append(image)
-        else:
-            groups.append([image])
-    return sorted(groups, key=lambda group: (-len(group), group[0].seconds))
-
-
-def _group_text(group: Sequence[ImageInterval], *, folders: bool = False) -> str:
-    """Return a group's time and image count, with its folders below the condition."""
-    text = f"{_time_text([i.seconds for i in group])} ({plural(len(group), 'image')}"
-    if folders:
-        names = sorted({"/".join(filter(None, image.labels[1:])) for image in group} - {""})
-        text += f" in {', '.join(names)}" if names else ""
-    return text + ")"
-
-
-def _names(names: Sequence[str], noun: str) -> str:
-    """Return ``"the condition a"`` or ``"the conditions a, b"``."""
-    return f"the {noun}{'' if len(names) == 1 else 's'} {', '.join(names)}"
-
-
 def time_text(seconds: float) -> str:
     """Return a time in its most readable unit, to four significant figures."""
     for limit, factor, unit in ((1, 1e-3, "ms"), (120, 1, "s"), (7200, 60, "min")):
@@ -277,10 +181,23 @@ def time_text(seconds: float) -> str:
     return f"{seconds / 3600:.4g} h"
 
 
-def _time_text(values: Sequence[float]) -> str:
-    """Return one time, or the range of a group's times."""
-    low, high = min(values), max(values)
-    return time_text(low) if low == high else f"{time_text(low)} to {time_text(high)}"
+WORDS = StepWords(
+    code=CODE,
+    name="time between frames",
+    tolerance=FRAME_INTERVAL_TOLERANCE,
+    text=time_text,
+    ending=(
+        f" (times within {FRAME_INTERVAL_TOLERANCE:.0%} of each other count as the same). "
+        "Anything measured per frame, such as a speed or a rate, then means something different "
+        "in these images."
+    ),
+    action=(
+        "No action needed if the images were acquired at different rates on purpose: compare "
+        "speeds and other rates in time units, not per frame. Otherwise check the acquisition "
+        "settings or the metadata of these images."
+    ),
+)
+"""How the warnings name and compare the time between frames (:mod:`.step_groups`)."""
 
 
 def interval_data(pre: Preflight, mappings: Mapping[str, AxisMapping]) -> dict | None:
@@ -335,7 +252,7 @@ def interval_lines(data: Mapping) -> list[str]:
         " recorded"
     )
     if timed:
-        line += f" ({_time_text([e['seconds'] for e in timed])})"
+        line += f" ({range_text([e['seconds'] for e in timed], time_text)})"
     if len(images) > len(series):
         line += f"; {plural(len(images) - len(series), 'single-frame image')}"
     line += (

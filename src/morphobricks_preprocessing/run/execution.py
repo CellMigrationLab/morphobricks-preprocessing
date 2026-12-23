@@ -82,7 +82,7 @@ def read_execution(folder: Path) -> dict[str, Any] | None:
     """
     path = Path(folder) / EXECUTION_FILENAME
     manifest = Path(folder) / MANIFEST_FILENAME
-    if not path.exists() or not manifest.exists():
+    if not path.is_file() or not manifest.is_file():
         return None
     record = json.loads(path.read_text(encoding="utf-8"))
     return record if record.get("manifest_sha256") == file_sha256(manifest) else None

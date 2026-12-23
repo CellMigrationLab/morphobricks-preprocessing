@@ -40,7 +40,7 @@ from __future__ import annotations
 import hashlib
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from morphobricks_normalization.records import PlaneRecord
@@ -233,6 +233,9 @@ class RunInputs(
         The SHA-256 of the exact ``run_manifest.json`` bytes ``manifest`` was parsed from, taken
         when opened (never the file's later): a brick names the run it read by it and refuses a
         run published again since (review ar, B2). None only in a ``RunInputs`` built by hand.
+    content_verified
+        Whether opening the run compared every image's content SHA-256 with the run's. A caller
+        that fits right after may then leave it out (:func:`.scaling_fit.fit_scaling`, #615).
     """
 
     output_folder: Path
@@ -242,6 +245,7 @@ class RunInputs(
     _records: tuple[PlaneRecord, ...]  # internal: histograms() gives them (ADR 0010 VC6)
     manifest_sha256: str | None = field(default=None, compare=False)
     _only: str | None = None  # the one image a copy of for_image() holds the rows of
+    content_verified: bool = field(default=False, compare=False)
 
     @classmethod
     def open(
@@ -491,7 +495,8 @@ def open_checked(
     if inputs is None:
         raise run_folder_busy(output)
     inputs._check_files(checking, memo, verify_content)
-    return inputs
+    verified = verifying(inputs.manifest, inputs.output_folder, verify_content)
+    return replace(inputs, content_verified=verified)
 
 
 def _manifest(output: Path) -> tuple[RunManifest, str]:
