@@ -2700,26 +2700,33 @@ one folder pair in several groups `repeat_group_conflict` (the run manifest as `
 is read.
 
 **Scaling fit** (`fit_scaling`, `scaling_fit`). On an opened run, with normalization's
-`NormalizationSettings` (scope `biological_repeat` or `fov`), the channel IDs and optionally the
-FOV keys to fit: normalization's `scope_groups`, then `fit` per group, nothing else computes a
-value. From the run's plane histograms (default; each image fingerprinted again and content-hashed
-when the run verified content, `RUN_FOLDER_STALE` otherwise; exactly one row per plane with each
+`NormalizationSettings` (scope `biological_repeat`, `fov` or `plane`), the channel IDs and optionally
+the FOV keys and the names of the groups to fit (`groups`; the planes that make a group stay the
+same, and only theirs are read, #615): normalization's `scope_groups`, then `fit` per group,
+nothing else computes a value. From the run's plane histograms (default; each image fingerprinted
+again and content-hashed when the run verified content, `RUN_FOLDER_STALE` when it changed; a caller
+that has just opened the run may leave the hashing out with `check_content=False`, which has no
+effect when `RunInputs.open` did not hash the images itself (`content_verified` is False), and then
+an image changed after opening with its size and time kept is not found; exactly one row per plane with each
 fitted channel at the run's C index, `FIT_HISTOGRAM_MISSING`; normalization's default bin count
 and, unless exact, the min-max range, `FIT_HISTOGRAM_BINNING`) or from the images
 (`source="images"`, each plane read once with `read_plane` and histogrammed by normalization).
-A group with no finite pixel or no spread is `FIT_GROUP_UNDEFINED`. A fitted channel a FOV lacks
+A group with no finite pixel or no spread is `FIT_GROUP_UNDEFINED`. With
+`partial_channels="planes_with_channel"` a channel is fitted from the planes that have it, its
+`n_fovs` and `n_planes` count those, a group without it has no entry for it, and a channel no image
+has is a `ValueError`. By default a fitted channel a FOV lacks
 is refused before normalization runs: from the table as `FIT_HISTOGRAM_MISSING` ("no histogram
 of this channel"), from the images as an uncoded `ValueError`; normalization's
 `A_SCOPE_INCOMPLETE` (`ChannelScopeIncompleteError`) is passed on unchanged if normalization
 raises it. Another scope or source, no channel, a channel twice, or an unknown or repeated FOV
-key is a `ValueError`. `ScalingFit.by_repeat_name(clip)` and
-`by_fov(clip)` give the plain-data `scaling` providers read (per channel `method`, `offset`,
+key or group is a `ValueError`. `ScalingFit.by_repeat_name(clip)`, `by_fov(clip)` and
+`by_plane(clip)` give the plain-data `scaling` providers read (per channel `method`, `offset`,
 `scale`, `clip`, `n_fovs` for a repeat, `n_planes`); one repeat folder name in two groups is
 `FIT_REPEAT_NAME_AMBIGUOUS`. `ScalingFit.record()` holds `fit` (`repeat_scaling`), `settings`
 (normalization's `to_settings()["common"]`), `inputs` (the channels), `n_fovs`, `n_planes`,
-`histogram_source`, `plane_histograms` (table route) and `repeat_groups` (`biological_repeat`
-scope); it holds no `scope_digest`. Normalization's warnings are in `ScalingFit.issues`, never
-dropped. Two differences from Spec ADR 0012's record (#665): ADR 0012 names `settings` as
+`histogram_source`, `plane_histograms` (table route), `repeat_groups` (`biological_repeat`
+scope) and `groups` (only when some were asked for); it holds no `scope_digest`. Normalization's warnings about the groups are in `ScalingFit.issues`,
+those of one group's fit in its `parameters.issues`. Two differences from Spec ADR 0012's record (#665): ADR 0012 names `settings` as
 `NormalizationSettings.to_dict()`, which normalization v0.10.0 removed; `to_settings()["common"]`
 is what MorphoFeature's own scaling record and CellPatcher's `normalization_settings` write and
 what MorphoEmbed's record is compared with, so it is kept. ADR 0012 also lists "the

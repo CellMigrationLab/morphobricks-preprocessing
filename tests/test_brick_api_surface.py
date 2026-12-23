@@ -143,6 +143,7 @@ FIELDS = {
         ("_records", "tuple[PlaneRecord, ...]"),  # internal since ADR 0010 VC6: histograms()
         ("manifest_sha256", "str | None"),  # review ar, B2: additive, defaults to None
         ("_only", "str | None"),  # internal: the one image of a for_image() copy
+        ("content_verified", "bool"),  # #615: additive, defaults to False
     ],
     Fov: [
         ("key", "tuple[str, str, str, str]"),
