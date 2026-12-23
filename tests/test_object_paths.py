@@ -137,7 +137,8 @@ def test_lengths_are_compared_without_a_tolerance():
     # A length found first can be a last bit longer than one found later: the least is kept.
     lengths = _same_bits(np.ones((40, 40), dtype=bool), _at((40, 40), (0, 0)))
     steps = [math.sqrt(2.0)] * 20 + [1.0] * 19
-    orders = {sum(steps), sum(reversed(steps))}
+    # Added one by one: from Python 3.12, sum() corrects the rounding this test is about.
+    orders = {float(np.add.accumulate(order)[-1]) for order in (steps, steps[::-1])}
     assert len(orders) == 2  # the order of the steps does change the last bits
     assert lengths[20, 39] <= min(orders)
 
