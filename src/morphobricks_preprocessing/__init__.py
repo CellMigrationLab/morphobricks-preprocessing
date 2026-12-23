@@ -182,6 +182,7 @@ from .metadata import (
     named_axes,
     series_axes_from_metadata,
 )
+from .object_edges import edge_distances, edge_squared_distances
 from .object_paths import path_lengths
 from .physical_sizes import (
     PIXEL_SIZE_TOLERANCE,
@@ -592,4 +593,5 @@ __all__ += [  # the entry kit (.cross_brick_names), two namespaces, and what bri
     "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
     "resolver_part", "run_folder_part", "source_part", "EntryRecordError", "entry_identity",
     "fov_calibration", "project_stack", "MEMORY_FIGURES", "process_memory", "path_lengths",
+    "edge_distances", "edge_squared_distances",
 ]  # fmt: skip

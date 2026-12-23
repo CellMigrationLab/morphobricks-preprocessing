@@ -91,6 +91,16 @@ home = "morphobricks_preprocessing.object_paths"
 what = "shortest 8-connected path length inside each object, from its starting pixels"
 
 [[math]]
+name = "edge_squared_distances"
+home = "morphobricks_preprocessing.object_edges"
+what = "distance of each object pixel to its object's edge, squared in pixels or physical, and the border rule"
+
+[[math]]
+name = "row_pass"
+home = "morphobricks_preprocessing.squared_transform"
+what = "exact squared Euclidean distance transform in whole numbers"
+
+[[math]]
 name = "to_micrometers"
 home = "morphobricks_preprocessing.length_units"
 what = "length units: conversion to micrometres"
