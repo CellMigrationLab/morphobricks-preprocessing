@@ -25,11 +25,12 @@ from __future__ import annotations
 
 import html
 import traceback
+from functools import partial
 
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .notebook_description import _updated, _with_ids
+from .notebook_description import _with_design
 from .notebook_description_view import pill
 from .notebook_render import blocked_line
 from .notebook_values import natural_key
@@ -162,12 +163,9 @@ class _DesignStep:
             return False
         self._names_refusal = self._draft_note = self._design_problem = ""
         wanted = self._wanted_ids()
-        answers = _with_ids(self.draft_answers, wanted)
-        if len(self.draft.conditions) > 1:
-            for condition in sorted(self.draft.conditions):
-                if self._chosen_reference(condition) is None:
-                    answers = _updated(answers, "conditions", condition, reference="")
-        if not self._adopt_ids(wanted, answers):
+        conditions = sorted(self.draft.conditions) if len(self.draft.conditions) > 1 else []
+        unset = [name for name in conditions if self._chosen_reference(name) is None]
+        if not self._adopt_ids(wanted, partial(_with_design, ids=wanted, no_reference=unset)):
             self._design_problem = self._names_refusal
             self.design_edit.selected_index = 0
             self._refresh_design_step()
