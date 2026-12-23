@@ -1,10 +1,8 @@
 """Describe every mask type and how the masks relate to each other (contract §15).
 
-The contract is ``docs/advanced/contract.md``.
-
-The optional mask step: it reads the masks found by :func:`.masks.find_masks`, one image at a
-time, and summarises each mask type and every ordered pair of types over the whole
-experiment, with the evidence (counts) behind each conclusion:
+The contract is ``docs/advanced/contract.md``. The optional mask step: it reads the masks found by
+:func:`.masks.find_masks`, one image at a time, and summarises each mask type and every ordered
+pair of types over the whole experiment, with the evidence (counts) behind each conclusion:
 
 - **Kind of mask:** ``instances`` (each label is one object, in at most two pieces: a median
   over all objects), ``grouped`` (each label is spread over more than two pieces, as in a
@@ -70,7 +68,14 @@ from .mask_pieces import piece_counts as piece_counts  # moved there (issue #69)
 from .mask_scan_windows import WHOLE_PLANE, ImageReads, PlaneSums, plan_reads, windowed_masks
 from .masks import MaskFile, MaskInventory, check_labels, read_mask
 from .planes import DEFAULT_MEMORY_LIMIT
-from .whole_objects import ImageObjects, PlaneObjects, VolumeLabels, image_objects
+from .whole_objects import (
+    ImageObjects,
+    ImagePartners,
+    PlaneObjects,
+    VolumeLabels,
+    image_objects,
+    image_partners,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -172,9 +177,9 @@ class MaskReport:
         Every ordered pair of types seen together in at least one image, sorted.
     thresholds
         The thresholds the kinds and relations were decided with.
-    objects
-        Per image and mask type, the objects and those the image border cuts
-        (:mod:`.whole_objects`); for the report page, not in :meth:`to_dict`.
+    objects, partners
+        Per image and mask type, the objects and those the image border cuts; per pair of
+        types, those without a partner (:mod:`.whole_objects`). Not in :meth:`to_dict`.
     """
 
     images: int
@@ -182,6 +187,7 @@ class MaskReport:
     pairs: tuple[PairRelation, ...] = ()
     thresholds: Mapping[str, float] = field(default_factory=lambda: DEFAULT_THRESHOLDS)
     objects: tuple[ImageObjects, ...] = ()
+    partners: tuple[ImagePartners, ...] = ()
 
     @property
     def relationships(self) -> tuple[PairRelation, ...]:
@@ -388,6 +394,7 @@ def scan_masks(
     seen: dict[str, int] = dict.fromkeys(inventory.types, 0)
     totals: dict[tuple[str, str], dict[str, int]] = {}
     objects: list[ImageObjects] = []
+    partners: list[ImagePartners] = []
     for done, image in enumerate(images):
         if progress is not None:
             progress(done, len(images), image)
@@ -403,15 +410,18 @@ def scan_masks(
         for name in found_masks:
             seen[name] += 1
         counted: list[Mapping[str, PlaneObjects]] = []
+        paired: list[Mapping[tuple[str, str], Mapping[str, int]]] = []
         volume = VolumeLabels(counts_of["T"]) if counts_of["Z"] > 1 else None
         plan = None if plans is None else plans[image]
         for plane in _image_planes(inventory, root, image, plan, limits):
             _add_plane(plane, pieces, single, totals)
             counted.append(plane.objects)
+            paired.append(plane.pairs)
             if volume is not None:
                 volume.add({name: labels for name, (labels, _) in plane.pieces.items()})
         check_scanned(found_masks.values(), inventory.folder, root, before, verify_content)
         objects += image_objects(image, counted, volume)
+        partners += image_partners(image, paired)
     if progress is not None:
         progress(len(images), len(images), "")
     types = {
@@ -424,6 +434,7 @@ def scan_masks(
         pairs=_relations(types, totals, limits),
         thresholds=limits,
         objects=tuple(objects),
+        partners=tuple(partners),
     )
 
 

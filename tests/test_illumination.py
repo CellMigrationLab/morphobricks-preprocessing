@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -31,7 +32,13 @@ from morphobricks_preprocessing.illumination_text import (
 from morphobricks_preprocessing.preview_render import png_pixels
 from morphobricks_preprocessing.report_kit import esc
 from morphobricks_preprocessing.report_page import render_page
-from morphobricks_preprocessing.report_page_illumination import NO_ROOM, illumination_overview
+from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_illumination import (
+    NO_ROOM,
+    illumination_overview,
+    light_card,
+    light_text,
+)
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import resume
 from morphobricks_preprocessing.run.modes import RunMode
@@ -262,6 +269,10 @@ def report(out):
     return json.loads((out / REPORT_FILENAME).read_text(encoding="utf-8"))
 
 
+def with_page(out, root):
+    return recorded_page_inputs(out, root, ((), (None, "")))
+
+
 def card(out, root):
     inputs = recorded_page_inputs(out, root, ((), (None, "")))
     return illumination_overview(inputs)[2]
@@ -383,6 +394,28 @@ def test_blocks_and_workers_change_no_value(ran, tmp_path, workers):
     assert report(tmp_path / "out")[FIELD] == report(out)[FIELD]
 
 
+def test_the_finding_is_a_card_near_the_top_and_in_both_summaries(ran, monkeypatch):
+    root, out, _ = ran
+    inputs = with_page(out, root)
+    page = render_page(inputs, ())
+    title = "A fixed shadow: a cell looks dimmer at some places of the image"
+    todo = page[page.index('id="todo"') : page.index('id="checked"')]
+    assert title in todo
+    checked = page[page.index('id="checked"') : page.index('id="action-1"')]
+    assert "A fixed shadow in 1 repeat, which changes the intensities measured per cell" in checked
+    line = page[page.index("In one line:") : page.index('id="todo"')]
+    assert "a fixed shadow in 1 repeat" in line
+    (found,) = light_card(inputs)
+    assert found.kind == "check" and "repeat r1" in found.found
+    assert "An intensity measured per cell then depends on where the cell lies." in found.found
+    assert "flat-field" in " ".join(found.steps)
+    assert next(a for a in actions(inputs, ()) if a.kind == "check") == found
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1000)
+    tiny = render_page(inputs, ())
+    ids = set(re.findall(r'id="([^"]+)"', tiny))
+    assert title in tiny and set(re.findall(r'href="#([^"]+)"', tiny)) <= ids
+
+
 def test_a_stopped_report_with_the_key_is_refused_as_without_it(ran, tmp_path):
     """The one reader of the report for the bricks ignores a key it does not know."""
     _, out, _ = ran
@@ -408,3 +441,5 @@ def test_nothing_found_is_said_only_for_what_was_assessed():
     assert set(WHY) == light.REASONS
     assert esc(NOTHING) not in illumination_overview(few)[2]
     assert "fewer than 30 images" in illumination_overview(few)[2]
+    assert light_card(clean) == light_card(few) == []
+    assert light_text(clean) == NOTHING and "fewer than 30 images" in light_text(few)

@@ -1,28 +1,32 @@
 """The report page's part on uneven light and fixed shadows (:mod:`.illumination`).
 
 :func:`illumination_overview` is one card with, per biological repeat that has a finding, the
-observation and the picture of the pattern; then what was assessed, in a table. It reads the
-run's own report only, so the page the mask step writes again shows the same card. Pure.
+observation and the picture of the pattern; then what was assessed, in a table.
+:func:`light_card` puts a finding among the first things to look at, :func:`light_text` and
+:func:`light_short` say it in "What was checked" and in the line of the first card. All read the
+run's own report only, so the page the mask step writes again shows the same. Pure.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
-from .illumination import FIELD
+from .illumination import ASSESSED, FIELD, flagged
 from .illumination_text import (
     LIMITS,
     MEANING,
     NOT_IN_RUN,
     NOTHING,
-    WHAT_TO_DO,
     not_assessed,
     observations,
     weak_limits,
+    what_to_do,
 )
 from .report_kit import esc, table_html
-from .report_page_model import PageInputs
+from .report_page_design import named
+from .report_page_model import Action, PageInputs
+from .validation import plural
 
 KEY, TITLE = "light", "Uneven light and fixed shadows"
 INTRO = (
@@ -55,6 +59,81 @@ def without_light_pictures(inputs: PageInputs) -> PageInputs:
     return replace(inputs, run_report={**inputs.run_report, FIELD: {**light, "groups": groups}})
 
 
+def _found(light: Mapping) -> tuple[list[Mapping], list[Mapping]]:
+    """Return the repeats and channels with uneven light, and those with a fixed shadow."""
+    entries = [entry for entry in light["groups"] if flagged(entry)]
+    return [e for e in entries if e["uneven"]], [e for e in entries if e["shadow"]]
+
+
+def _what(light: Mapping) -> str:
+    """Return what was found, in a few words; empty without a finding."""
+    names = zip(("uneven light", "a fixed shadow"), _found(light), strict=True)
+    return " and ".join(name for name, entries in names if entries)
+
+
+def _repeats(entries: Sequence[Mapping]) -> list[str]:
+    return sorted({entry["repeat_group"] for entry in entries})
+
+
+def light_card(inputs: PageInputs) -> list[Action]:
+    """Return the card on uneven light and fixed shadows; none without a finding."""
+    light = _light(inputs)
+    if light is None or not (what := _what(light)):
+        return []
+    uneven, shadows = _found(light)
+    text = ""
+    if uneven:
+        worst = min(uneven, key=lambda entry: entry["darkest_corner"])
+        text += (
+            f"The corners are darker than the centre in repeat {named(_repeats(uneven))}: down to "
+            f"{worst['darkest_corner']:.2f} times the centre ({worst['channel']}). "
+        )
+    if shadows:
+        worst = max(shadows, key=lambda entry: entry["shadow_depth"])
+        text += (
+            f"One area is always darker in repeat {named(_repeats(shadows))}: up to "
+            f"{100 * worst['shadow_depth']:.0f} % darker than its surroundings "
+            f"({worst['channel']}). "
+        )
+    text += f"{MEANING[0]} An intensity measured per cell then depends on where the cell lies."
+    return [
+        Action(
+            "check",
+            f"{what.capitalize()}: a cell looks dimmer at some places of the image",
+            text,
+            what_to_do(" of the pattern (link below)"),
+            f'<p><a href="#{KEY}">Go to the pictures and the values</a></p>',
+        )
+    ]
+
+
+def light_short(inputs: PageInputs) -> str:
+    """Return the finding in a few words, for one line; empty without one."""
+    light = _light(inputs)
+    what = "" if light is None else _what(light)
+    if not what:
+        return ""
+    count = plural(len(_repeats([e for found in _found(light) for e in found])), "repeat")
+    return f"{what} in {count}, which changes the intensities measured per cell"
+
+
+def light_text(inputs: PageInputs) -> str:
+    """Return what was found or not in the light, and how much of the run was assessed."""
+    light = _light(inputs)
+    if light is None:
+        return NOT_IN_RUN
+    entries = light["groups"]
+    done = sum(entry["status"] == ASSESSED for entry in entries)
+    if not done:
+        return " ".join(not_assessed(light)) or NOT_IN_RUN
+    part = "" if done == len(entries) else (
+        f"Assessed in {done} of {len(entries)} channels only, counted per repeat. "
+    )  # fmt: skip
+    if not (short := light_short(inputs)):
+        return part + NOTHING
+    return f"{part}{short[0].upper()}{short[1:]}: see the card on it."
+
+
 def illumination_overview(inputs: PageInputs) -> tuple[str, str, str]:
     """Return ``(key, title, markup)`` of the card, as the page's other overview cards."""
     light = _light(inputs)
@@ -80,8 +159,7 @@ def _body(light: Mapping) -> str:
         body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences)
     if found:
         body += "".join(f"<p>{esc(sentence)}</p>" for sentence in MEANING)
-        body += "<p><strong>What to do</strong></p><ol>"
-        body += "".join(f"<li>{esc(step)}</li>" for step in WHAT_TO_DO) + "</ol>"
+        body += _note("What to do is in the card on it, among the first of this page.")
     elif any("shadow" in entry for entry in light["groups"]):
         body += _note(NOTHING)
     body += "".join(_note(line) for line in (*weak_limits(light), *not_assessed(light)))
@@ -121,5 +199,8 @@ __all__ = [
     "TITLE",
     "has_light_pictures",
     "illumination_overview",
+    "light_card",
+    "light_short",
+    "light_text",
     "without_light_pictures",
 ]
