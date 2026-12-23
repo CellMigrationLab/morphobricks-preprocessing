@@ -78,8 +78,8 @@ EVERY_REPEAT = (
     "Every repeat has a shadow. Where the pictures show the same one, it changes the repeats "
     "alike; where they differ, a difference between repeats can come from the light."
 )
-WHAT_TO_DO = (
-    "Look at the picture in report.html, then at a few images, to see whether the pattern is real.",
+_WHAT_TO_DO = (
+    "Look at the picture{where}, then at a few images, to see whether the pattern is real.",
     "Only if the pattern is the light, not your sample: clean the light path (camera window, "
     "filters, objective) before the next acquisition, and for these images use a flat-field "
     "correction made for this repeat and channel, from blank images or from all its images (for "
@@ -88,6 +88,11 @@ WHAT_TO_DO = (
     "Until then, compare intensities between conditions inside one repeat, with the same "
     "positions imaged in each.",
 )
+
+
+def what_to_do(where: str) -> tuple[str, ...]:
+    """Return the steps after a finding; ``where`` says where its picture is."""
+    return (_WHAT_TO_DO[0].format(where=where), *_WHAT_TO_DO[1:])
 
 
 @dataclass(frozen=True)
@@ -200,7 +205,7 @@ def light_lines(data: Mapping) -> list[str]:
         lines.extend(f"    {sentence}" for sentence in observation.sentences)
     if told:
         lines.extend(f"  {sentence}" for sentence in MEANING)
-        lines.extend(f"  To do: {step}" for step in WHAT_TO_DO)
+        lines.extend(f"  To do: {step}" for step in what_to_do(" in report.html"))
     elif assessed:
         lines.append(f"  {NOTHING}")
     if assessed:
@@ -214,7 +219,7 @@ __all__ = [
     "NOTHING",
     "NOT_IN_RUN",
     "Observation",
-    "WHAT_TO_DO",
+    "what_to_do",
     "WHY",
     "light_lines",
     "not_assessed",

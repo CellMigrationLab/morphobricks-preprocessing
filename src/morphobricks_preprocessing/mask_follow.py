@@ -33,6 +33,8 @@ In the public JUMP set, 82 % of the nucleus, nucleolus and mitochondria masks pu
 stay below it, and none of the right ones does (design ``html-report.md`` section 7)."""
 LEVELS = 65_536
 """Steps between the lowest and the highest value of an image when its values are ranked."""
+WITHIN = 4096
+"""Source pixels compared on each side of the middle of a larger plane at most."""
 LEAST = 50
 """Reduced pixels inside, and outside, at least: with fewer, nothing is compared."""
 
@@ -188,6 +190,7 @@ __all__ = [
     "LEAST",
     "LEVELS",
     "NONE",
+    "WITHIN",
     "Follows",
     "ImageFollow",
     "Separation",

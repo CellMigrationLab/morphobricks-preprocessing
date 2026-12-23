@@ -212,7 +212,8 @@ class TagGrid(_GridSummary):
         if self.same_channels.value:
             self.matrix.trust_headers()
         else:
-            self.matrix.take_back()  # the strict page's draft: a header pre-tag needs its click
+            taken = self.matrix.take_back()  # the strict page's: a header pre-tag needs a click
+            self.message = "" if taken else self._not_saved()
         self.matrix.sync_statement()
         self.matrix.keep_tick()  # a tick the draft cannot record yet survives a reopen
         self.refresh()
@@ -234,12 +235,16 @@ class TagGrid(_GridSummary):
         tags, cells = self.held_out(tags, cells) if then is None else (tags, cells)
         ok = save_change(self.store, tagged(self.layouts, tags, cells, then))
         ok and then is not None and self.by_repeat.adopt()  # before anything else can stop
-        self.message = "" if ok else ui.status("error", "Not saved.", [self.store.refusal()])
+        self.message = "" if ok else self._not_saved()
         ok and self.matrix.sync_statement(cells)  # the user's clicked cells (ADR 0006)
         ok and then is None and self.by_repeat.unsaved and self.by_repeat.persist()  # a retry
         self.refresh()
         self._on_change()
         return ok
+
+    def _not_saved(self) -> str:
+        """Return the line said when an answer of the grid was refused, with the reason."""
+        return ui.status("error", "Not saved.", [self.store.refusal()])
 
     def held_out(self, tags: Mapping, cells: Sequence) -> tuple[dict, list]:
         """Return ``tags`` and ``cells`` without fast mode's standing refused units' tags."""
@@ -337,7 +342,7 @@ class TagGrid(_GridSummary):
                 cells += [(layout.key, index) for index in proposed]
         tags, cells = self.held_out(tags, cells)  # fast mode: never a refused unit's header
         ok = save_change(self.store, tagged(self.layouts, tags, cells))
-        self.message = "" if ok else ui.status("error", "Not saved.", [self.store.refusal()])
+        self.message = "" if ok else self._not_saved()
         if ok and rgb:
             self.types.confirm_header(rgb)
         ok and self.matrix.sync_statement(cells)
