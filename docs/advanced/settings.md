@@ -55,12 +55,17 @@ or *execution* (how the run works; the results are the same).
 |---|---|---|---|---|
 | `workers` | `"auto"` | images | Images read at once, each in its own thread. `auto` uses as many as the processors and `max_ram` allow. Without a `max_ram` you give (or `0`), it reads small images one at a time, because several at once are slower: those of fewer than 4 million pixel values (all planes and channels; three channels of 1024 × 1024 are 3.1 million). A whole number of at least 1 fixes it. Lower it on a shared machine. | execution |
 | `max_ram` | unset: half the memory available when the run starts | bytes | With `workers = "auto"`, the memory the run may use; `0` means no cap. Unset, the run reads one image at a time when the available memory cannot be read or cannot hold the largest image (`default_cap_read_serially`); a cap you give refuses such an image instead (`image_over_max_ram`). | execution |
-| `memory_limit` | `1073741824` (1 GiB) | bytes | The most working memory one plane may use; a larger plane is read in blocks with the same results. Lower it on a machine with little memory. It does not limit the whole process ([below](#what-the-memory-limit-covers)). | execution |
+| `memory_limit` | `1073741824` (1 GiB) | bytes | The most working memory one plane, so one worker, may use; a larger plane is read in blocks with the same results. Lower it on a machine with little memory. It does not limit the whole process ([below](#what-the-memory-limit-covers)). | execution |
 
 #### What the memory limit covers
 
-`memory_limit` (`--memory-limit`), also for masks, limits the working memory: the arrays and records
-being computed. It is not a limit on the memory of the whole process that your system shows. Python
+`memory_limit` (`--memory-limit`) limits the working memory of one worker: the arrays and records
+being computed. With several `workers`, each may use the whole limit: divide the memory you have by
+the number of workers, or use `workers = "auto"` with `max_ram`. The mask step and the tissue masks
+have a `--memory-limit` of their own, for the masks of one image at a time. Reading a whole mask in
+Python (`read_mask`, `read_objects`) is not held to any limit yet.
+
+It is not a limit on the memory of the whole process that your system shows. Python
 and its libraries need about 300 MiB more, and memory that was freed can stay with the process for a
 while: a tissue mask of a whole slide with a limit of 1 GiB used about 1.12 GiB in all. On a machine
 or cluster job with a fixed amount of memory, set the limit a few hundred MiB lower than that

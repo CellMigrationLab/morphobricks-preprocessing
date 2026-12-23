@@ -5,5 +5,5 @@
 - `segmentation_record.json` records the masks' `purpose` (`cells` or `nuclei`, the output chosen
   for Cellpose; null when it was not stated). It is version 2; version 1 is still read, and an
   earlier release refuses version 2 (#666).
-- The settings page says that `memory_limit` limits the working memory, not the whole process
-  (#678).
+- The settings page says that `memory_limit` limits the working memory of one worker, not the
+  whole process, and what to set with several workers (#678).
