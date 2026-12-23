@@ -167,7 +167,7 @@ def mask_evidence(
         panel = strip.panels[channel or 0]
         z = strip.z if "Z" in first.axes else None
         t = strip.t if "T" in first.axes else None
-        plane = _read_bound(first, masks.folder, root, (z, t), options.memory_limit)
+        plane = _read_bound(first, masks.folder, root, (z, t), options.mask_limit)
         values = int(np.unique(plane).size)
         labels = labels_thumbnail(plane, panel.plane).pixels
     except READ_ERRORS as exc:
@@ -197,14 +197,15 @@ def _read_bound(
     folder: Path | None,
     root: Path,
     where: tuple[int | None, int | None],
-    memory_limit: int,
+    memory_limit: int | None,
 ) -> np.ndarray:
     """Read the mask plane only as the revision whose header was read; refuse another.
 
     A mask bound by the check (:attr:`.masks.MaskFile.bound`) must still have that fingerprint;
     one found without binding must keep one fingerprint across the read. The whole plane is needed
-    for the exact number of values, so one over ``memory_limit`` is refused before any pixel is
-    read, never sampled (#671): the evidence then says why it has no picture.
+    for the exact number of values, so one over ``memory_limit``, the one the user set (None: none
+    set), is refused before any pixel is read, never sampled (#671): the evidence then says why it
+    has no picture.
 
     Raises
     ------

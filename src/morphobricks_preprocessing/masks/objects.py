@@ -72,7 +72,7 @@ class ObjectsReadPlan:
 
     @property
     def peak_bytes(self) -> int:
-        """The most ``read_objects`` holds at once: what its ``memory_limit`` is compared with."""
+        """The most ``read_objects`` holds at once, compared with a ``memory_limit`` given to it."""
         return max(self.read_bytes, self.memory_estimate)
 
 

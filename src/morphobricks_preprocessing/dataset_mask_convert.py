@@ -22,7 +22,6 @@ from pathlib import Path
 
 from .dataset_scan import path_list
 from .mask_conversion import MaskConversionResult, images_with_mask
-from .planes import DEFAULT_MEMORY_LIMIT
 from .run_inputs import RunInputs
 
 NO_FILES = "mask_files_not_recorded"
@@ -82,9 +81,9 @@ def convert_masks(
     before_each
         ``before_each(so_far)`` before each image (the command line prints each line as done).
     memory_limit
-        The most memory, in bytes, read beside a plane of a mask that keeps its depth slices or
-        time points together (:func:`.masks.read.read_mask`); more is refused. None is
-        1 GiB.
+        The most memory, in bytes, the conversion of one image may hold; one that needs more is
+        refused before it is read. None: no mask is refused for its size, except one that keeps
+        more than 1 GiB of depth slices or time points together (:func:`.masks.read.read_mask`).
 
     Raises
     ------
@@ -120,7 +119,7 @@ def convert_masks(
         images=tuple(chosen),
     )
     written: list[MaskConversionResult] = []
-    limit = {"memory_limit": DEFAULT_MEMORY_LIMIT if memory_limit is None else memory_limit}
+    limit = {"memory_limit": memory_limit}
     for image in chosen:
         if before_each is not None:
             before_each(MaskConversion(**base, written=tuple(written)))

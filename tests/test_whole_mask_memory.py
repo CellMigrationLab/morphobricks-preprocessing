@@ -1,4 +1,4 @@
-"""A mask read whole is refused, from its header, when it could pass the limit (#359, #671)."""
+"""A mask read whole is refused, from its header, over a limit the user gives (#359, #671)."""
 
 from __future__ import annotations
 
@@ -12,10 +12,12 @@ import tifffile
 import morphobricks_preprocessing.masks.read as read_module
 from conversion_tree import APART, CLASSES, run_with, tree
 from morphobricks_preprocessing import MaskRequest, Request
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.mask_evidence import _read_bound
 from morphobricks_preprocessing.masks import FOLDER, MaskFile
 from morphobricks_preprocessing.masks.parts import MaskMemoryError
 from morphobricks_preprocessing.masks.read import open_mask
+from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook
 from morphobricks_preprocessing.planes import PlaneMemoryError
 
 SIDE = 8 * 64
@@ -149,6 +151,52 @@ def stop(*_):
     raise Accepted
 
 
+@pytest.fixture
+def large(monkeypatch):
+    """Every mask counts as one far above 1 GiB, the default of every other memory limit."""
+    monkeypatch.setattr(read_module.OpenMask, "read_work", lambda self: 2**40)
+
+
+def test_a_large_mask_opens_unless_a_limit_is_given(tmp_path, large):
+    """Owner decision of 23 December 2026: without a limit, no mask is refused for its size."""
+    classes = np.tile(CLASSES, (4, 4))
+    run, image, _ = run_with(tmp_path, np.tile(APART, (4, 4)), extra={"Classes": classes})
+    assert run.mask_read_memory(image, "tumor_region") > 2**30
+    request = Request((), (MaskRequest("TumorRegion", binary_mask_policy="connected_components"),))
+    (selection,) = run.resolve_request(request).require()
+    calls = [
+        lambda **limit: run.read_mask(image, "tumor_region", **limit),
+        lambda **limit: run.read_objects(selection, "TumorRegion", 0, 0, **limit),
+        lambda **limit: run.binary_to_instances(
+            image, "TumorRegion", output_mask_id="Objects", **limit
+        ),
+        lambda **limit: run.classes_to_binary(image, "Classes", output_prefix="Class", **limit),
+    ]
+    for call in calls:
+        with pytest.raises(MaskMemoryError, match=r"over the limit of .*no pixel was read"):
+            call(memory_limit=2**30)
+        call()
+    np.testing.assert_array_equal(calls[0](), np.tile(APART, (4, 4)))
+    assert calls[1]().max() == 32
+
+
+def test_convert_mask_refuses_a_large_mask_only_with_a_memory_limit(tmp_path, large, capsys):
+    run, _, _ = run_with(tmp_path)
+    command = ["convert-mask", "--output", str(run.output_folder), "--mask", "TumorRegion"]
+    command += ["--to-instances", "Objects"]
+    assert main([*command, "--memory-limit", "1GiB"]) == 1
+    assert "over the limit of 1" in capsys.readouterr().out
+    assert main(command) == 0
+
+
+def test_the_notebook_limits_a_mask_only_when_its_memory_limit_was_changed():
+    nb = PreprocessingNotebook()
+    assert nb._memory_limit() == 2**30 and nb._memory_limit_set() is None
+    assert nb.mask_conversion._memory_limit() is None
+    nb.memory_gib.value = 0.5
+    assert nb._memory_limit_set() == nb.mask_conversion._memory_limit() == 2**29
+
+
 def test_the_evidence_of_a_mask_over_the_limit_is_refused_unread(tmp_path, reads):
     """Its exact number of values needs the whole plane: none is shown, never a sampled one."""
     path = tmp_path / "a.tif"
@@ -158,3 +206,4 @@ def test_the_evidence_of_a_mask_over_the_limit_is_refused_unread(tmp_path, reads
         _read_bound(mask, tmp_path, tmp_path, (None, None), 2 * 900 * 900)
     assert not reads
     assert _read_bound(mask, tmp_path, tmp_path, (None, None), 2**30).all()
+    assert _read_bound(mask, tmp_path, tmp_path, (None, None), None).all()

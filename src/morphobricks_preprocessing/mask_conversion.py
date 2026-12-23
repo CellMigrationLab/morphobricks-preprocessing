@@ -69,8 +69,7 @@ from .masks import FOLDER, MaskFile
 from .masks.binary import CONNECTIVITY, label_binary
 from .masks.labels import LARGEST_LABEL
 from .masks.read import read_mask_planes
-from .masks.whole import refuse_conversion_over
-from .planes import DEFAULT_MEMORY_LIMIT
+from .masks.whole import limit_beside, refuse_conversion_over
 from .run_inputs_error import MaskUncheckedError
 from .run_inputs_request import unchecked_refusal
 from .segmentation_record import WRITE_LOCK_FILENAME, hold_lock
@@ -293,7 +292,7 @@ class ConversionInputs:
         mask_id: str,
         *,
         output_mask_id: str,
-        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+        memory_limit: int | None = None,
     ) -> MaskConversionResult:
         """Write the 8-connected objects of a ``binary`` mask as a new ``instances`` mask.
 
@@ -307,7 +306,8 @@ class ConversionInputs:
         output_mask_id
             The new mask ID (experiment-v1 section 3.2), and its mask-type folder.
         memory_limit
-            The most memory the conversion may hold, in bytes, counted from the header.
+            The most memory the conversion may hold, in bytes, counted from the header. Without
+            one (None) no mask is refused for its size.
 
         Returns
         -------
@@ -350,7 +350,7 @@ class ConversionInputs:
         mask_id: str,
         *,
         output_prefix: str,
-        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+        memory_limit: int | None = None,
     ) -> MaskConversionResult:
         """Write one ``uint8`` binary mask per class value of a 2-D class label image.
 
@@ -456,11 +456,11 @@ class ConversionInputs:
 
     # Reading, records and publication ------------------------------------------------------
 
-    def _read_source(self, source: _Source, memory_limit: int, *, objects: bool) -> np.ndarray:
-        """Read every plane of the source, refusing one over the limit or changed meanwhile."""
+    def _read_source(self, source: _Source, limit: int | None, *, objects: bool) -> np.ndarray:
+        """Read every plane of the source; refuse one over a given limit or changed."""
         mask, folder, root = source.mask, source.folder, self.experiment_root
-        refuse_conversion_over(memory_limit, mask, folder, root, objects=objects)
-        pixels = read_mask_planes(mask, folder, root, memory_limit)
+        refuse_conversion_over(limit, mask, folder, root, objects=objects)
+        pixels = read_mask_planes(mask, folder, root, limit_beside(limit))
         if current_fingerprint(self.masks_root / mask.path) != source.fingerprint:
             raise MaskChangedError([mask.path])
         return pixels

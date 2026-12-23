@@ -833,7 +833,7 @@ It gives:
   compressed size, up to `stored_bytes` for a mask that does not compress), an OME-Zarr chunk
   that also holds other planes and a few kilobytes of header are not counted. They are in
   `read_bytes`, an upper bound of what reading the plane holds before the result is made;
-  `peak_bytes`, the larger of the two, is what `memory_limit` is compared with (#359). Without a
+  `peak_bytes`, the larger of the two, is what a given `memory_limit` is compared with (#359). Without a
   conversion `conversion_bytes` is 0. With `connected_components` it is
   `masks.binary.labelling_bytes(shape, stored_dtype)`, an upper bound for every plane of that
   shape and type of what `label_binary` allocates beside its input and its result: the larger of
@@ -850,9 +850,12 @@ It gives:
   header only;
 - **masks read whole (issues #359, #671; owner decision of 23 December 2026).** `read_mask`,
   `read_objects`, the mask conversions (`binary_to_instances`, `classes_to_binary`,
-  `convert-mask`) and the notebook's mask pictures hold a whole plane, so each is refused with
-  `MaskMemoryError` before any pixel is read when it could hold more than `memory_limit` (1 GiB
-  unless given). Counted from the header, as an upper bound: 4 times what the plane is decoded
+  `convert-mask`) and the notebook's mask pictures hold a whole plane. When the user gives a
+  `memory_limit` (`--memory-limit`; in the notebook, a memory limit other than its default), each
+  is refused with `MaskMemoryError` before any pixel is read when it could hold more. Without one
+  (None, the default), no mask is refused for its size, also inside the other bricks, and only the
+  rule below applies, at 1 GiB. A default limit may come later, when every brick can pass its own.
+  Counted from the header, as an upper bound: 4 times what the plane is decoded
   from (`READ_FACTOR`), the header, and what is made of the plane (`peak_bytes`;
   `masks.whole.conversion_memory`). A region over it is read with `read_mask_window`. The
   library functions `masks.read_mask` and `read_mask_file` keep the rule below;
@@ -869,8 +872,7 @@ It gives:
   columns that are not the page's), which is read whole only when 4 times the bytes it decodes
   (`masks.parts.READ_FACTOR`) fit. The limit is that of image planes, 1 GiB, for `read_mask`,
   `read_objects`, `read_mask_file`, the mask conversions and the notebook's mask pictures
-  (`masks.read_mask(..., memory_limit=)` takes another, and the conversions their own
-  `memory_limit`), and the mask step's own in the mask step, which warns of a mask these reads will
+  (each but `read_mask_file` takes another `memory_limit`), and the mask step's own in the mask step, which warns of a mask these reads will
   refuse (`mask_over_read_limit`, looked for only when its limit is above 1 GiB);
 - **a mask that is not the file its header described is refused, never read as another plane (PR
   #712).** An uncompressed ImageJ or OME-TIFF stack without its end opens as one 2-D image. Every
@@ -1731,8 +1733,8 @@ are read raises an error.
 ### 15.2 Mask conversion helpers (Spec ADR 0005 BM12)
 
 A mask is converted only on purpose, into **new** mask files; the source is never changed.
-`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=1 GiB)` and
-`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=1 GiB)` (module `mask_conversion`; the
+`RunInputs.binary_to_instances(fov, mask_id, *, output_mask_id, memory_limit=None)` and
+`RunInputs.classes_to_binary(fov, mask_id, *, output_prefix, memory_limit=None)` (module `mask_conversion`; the
 command `convert-mask` and the notebook card **Convert a mask** call them) take the opened run,
 a position and a declared mask ID, never paths, and return a `MaskConversionResult`
 (`operation`, `image`, `mask_id`, `source_path`, `representation` to declare each output with,

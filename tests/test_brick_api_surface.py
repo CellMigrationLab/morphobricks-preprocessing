@@ -70,7 +70,7 @@ RUN_INPUTS_METHODS = {
     "mask_types": "(self) -> 'tuple[str, ...]'",
     "read_mask": (
         "(self, fov: 'Fov | str', mask_type: 'str', z: 'int | None' = None, "
-        "t: 'int | None' = None, *, memory_limit: 'int' = 1073741824) -> 'np.ndarray'"
+        "t: 'int | None' = None, *, memory_limit: 'int | None' = None) -> 'np.ndarray'"
     ),
     "mask_read_memory": "(self, fov: 'Fov | str', mask_type: 'str') -> 'int'",  # #359
     "read_mask_window": (
@@ -122,16 +122,16 @@ RUN_INPUTS_METHODS = {
     ),
     "read_objects": (
         "(self, selection: 'FovSelection', mask_id: 'str', t: 'int', z: 'int', *, "
-        "memory_limit: 'int' = 1073741824) -> 'np.ndarray'"
+        "memory_limit: 'int | None' = None) -> 'np.ndarray'"
     ),
     "objects_read_plan": "(self, selection: 'FovSelection', mask_id: 'str') -> 'ObjectsReadPlan'",
     "binary_to_instances": (
         "(self, fov: 'Fov | str', mask_id: 'str', *, output_mask_id: 'str', "
-        "memory_limit: 'int' = 1073741824) -> 'MaskConversionResult'"
+        "memory_limit: 'int | None' = None) -> 'MaskConversionResult'"
     ),
     "classes_to_binary": (
         "(self, fov: 'Fov | str', mask_id: 'str', *, output_prefix: 'str', "
-        "memory_limit: 'int' = 1073741824) -> 'MaskConversionResult'"
+        "memory_limit: 'int | None' = None) -> 'MaskConversionResult'"
     ),
 }
 RUN_INPUTS_PROPERTIES = {"files", "projection"}

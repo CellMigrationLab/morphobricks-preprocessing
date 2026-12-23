@@ -30,7 +30,7 @@ from .masks.header import _mask_header
 from .masks.layout import _yx
 from .masks.objects import ObjectsReadPlan, objects_read_plan
 from .masks.read import OpenMask, open_mask
-from .masks.whole import open_within, read_plane_within, whole_plane_memory
+from .masks.whole import limit_beside, open_within, read_plane_within, whole_plane_memory
 from .masks.window import mask_window_plan, read_mask_window
 from .plane_errors import PlaneMemoryError
 from .planes import DEFAULT_MEMORY_LIMIT, format_bytes
@@ -78,17 +78,18 @@ class MaskInputs:
         z: int | None = None,
         t: int | None = None,
         *,
-        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+        memory_limit: int | None = None,
     ) -> np.ndarray:
         """Read one mask plane by the recorded pairing, checking its labels.
 
         ``memory_limit`` is the most memory the read may hold, in bytes, the plane included.
+        Without one (None) no mask is refused for its size.
 
         Raises
         ------
         PlaneMemoryError
-            When the read could hold more than ``memory_limit``, counted from the header (up to 4
-            times the plane); no pixel is read then (#359).
+            When the read could hold more than the ``memory_limit`` given, counted from the header
+            (up to 4 times the plane); no pixel is read then (#359).
         TypeError
             If ``z`` or ``t`` is neither None nor a whole number.
         IndexError
@@ -110,7 +111,7 @@ class MaskInputs:
         t: int,
         z: int,
         *,
-        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+        memory_limit: int | None = None,
     ) -> np.ndarray:
         """Read one plane of a selection's ``objects`` use as int32 object labels.
 
@@ -137,6 +138,7 @@ class MaskInputs:
             The plane's zero-based coordinates (0 for an axis the image lacks).
         memory_limit
             The most memory the read may hold, in bytes: what :meth:`objects_read_plan` counts.
+            Without one (None) no mask is refused for its size.
 
         Returns
         -------
@@ -152,7 +154,8 @@ class MaskInputs:
             representation (a programming error: the resolver never gives one); a label
             outside 0 to the int32 limit (``check_labels``).
         PlaneMemoryError
-            When the read could hold more than ``memory_limit``; no pixel is read then (#359).
+            When the read could hold more than the ``memory_limit`` given; no pixel is read
+            then (#359).
         MaskContradictsRepresentationError
             ``R_MASK_CONTRADICTS_REPRESENTATION`` from ``label_binary``.
         TypeError, IndexError, RunInputsError, MaskUncheckedError
@@ -169,7 +172,7 @@ class MaskInputs:
         with open_within(
             mask, folder, self.experiment_root, memory_limit, held=held, advice=_OBJECTS_ADVICE
         ) as opened:
-            pixels = opened.read({"Z": z, "T": t}, memory_limit)
+            pixels = opened.read({"Z": z, "T": t}, limit_beside(memory_limit))
         if use.conversion == CONNECTED_COMPONENTS:
             return label_binary(pixels, name=mask.path)
         check_labels(pixels, f"the mask {mask.path}")
@@ -252,7 +255,7 @@ class MaskInputs:
         4 bytes per pixel whatever the stored type (a ``uint8`` mask: 5 times its stored size in
         all), plus, for ``connected_components``, an upper bound of the labeller's own working
         memory (:func:`.masks.binary.labelling_bytes`). ``peak_bytes`` counts the decoding too,
-        and is what ``memory_limit`` is compared with; see
+        and is what a given ``memory_limit`` is compared with; see
         :class:`.masks.objects.ObjectsReadPlan`. The region-read estimate,
         :meth:`mask_window_plan`, is the stored type's. No pixel is read and no digest
         computed; the selection and the mask are refused as :meth:`read_objects` refuses them.
@@ -271,8 +274,9 @@ class MaskInputs:
     def mask_read_memory(self, fov: Fov | str, mask_type: str) -> int:
         """Return the most one :meth:`read_mask` plane may hold, in bytes, from the header only.
 
-        What its ``memory_limit`` is compared with: an upper bound that counts the plane, all it
-        is decoded from and the file's header (issue #359). Refused as :meth:`read_mask`.
+        What a ``memory_limit`` given to it is compared with: an upper bound that counts the
+        plane, all it is decoded from and the file's header (issue #359). Refused as
+        :meth:`read_mask`.
         """
         mask, folder = self._recorded_mask(fov, mask_type, None, None)
         return whole_plane_memory(mask, folder, self.experiment_root)
