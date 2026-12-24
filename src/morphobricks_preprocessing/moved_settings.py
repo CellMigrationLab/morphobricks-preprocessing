@@ -20,6 +20,7 @@ from pathlib import Path
 from . import _brick_settings as brick_settings
 from .entry_errors import InvalidSetting, entry_setting_invalid
 from .entry_record import ENTRY_FILENAME
+from .shell_words import by_hand_text, quote_word
 
 ENTRY = "entry"
 
@@ -81,7 +82,7 @@ class MovedSettings:
             return InvalidSetting(old, "it is not a setting", fix)
         table, name = new.split(".", 1)
         if command_line:
-            fix = f"Write --set '{new}={_toml(value)}'."
+            fix = _write_set(new, value)
         elif isinstance(value, list) and value and all(isinstance(v, Mapping) for v in value):
             fix = f"Write each [[{old}]] table as [[{new}]]."
         else:
@@ -126,6 +127,19 @@ def _written(source: object) -> tuple[Mapping, str]:
         return brick_settings._read(source), output
     except (OSError, ValueError):  # fallback: the reader that follows says why
         return {}, output
+
+
+def _write_set(name: str, value: object) -> str:
+    """Return the advice to write ``--set NAME=VALUE``, quoted for this system's shell.
+
+    No quoting keeps a double quote as it is in both Windows shells, so there each text is a TOML
+    literal string (``'parquet'``) when it can be one: ``--set "entry.format='parquet'"``.
+    """
+    text = _toml(value)
+    if os.name == "nt" and "'" not in text and "\\" not in text:  # no escape: the same text
+        text = text.replace('"', "'")
+    word = f"{name}={text}"
+    return f"Write --set {quote_word(word)} instead.{by_hand_text(word)}"
 
 
 def _toml(value: object) -> str:

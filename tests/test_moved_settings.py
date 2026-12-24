@@ -55,12 +55,35 @@ def test_the_command_line_gets_the_set_to_write():
     old = {"run": {"masks": [{"mask_id": "Cells", "keep": True}], "seed": 3}}
     assert _lines(old, command_line=True) == [
         "run.masks: masks is now entry.masks. Write --set 'entry.masks="
-        '[{mask_id = "Cells", keep = true}]\'.',
-        "run.seed: seed is now entry.seed. Write --set 'entry.seed=3'.",
+        '[{mask_id = "Cells", keep = true}]\' instead.',
+        "run.seed: seed is now entry.seed. Write --set entry.seed=3 instead.",
     ]
     with pytest.raises(EntryError, match="ENTRY_SETTING_INVALID: run.seed") as refused:
         MOVED.refuse(old, command_line=True)
     assert refused.value.subjects == ("run.masks", "run.seed")
+
+
+@pytest.mark.parametrize(
+    ("value", "advice"),
+    [
+        ("parquet", "\"entry.seed='parquet'\""),  # the prompt keeps single quotes in the word
+        (["DNA", "my dye"], "\"entry.seed=['DNA', 'my dye']\""),
+        (2, "entry.seed=2"),
+    ],
+)
+def test_the_set_to_write_is_quoted_for_a_windows_shell(monkeypatch, value, advice):
+    with monkeypatch.context() as patch:
+        patch.setattr("os.name", "nt")
+        (line,) = _lines({"run": {"seed": value}}, command_line=True)
+    assert line.endswith(f"Write --set {advice} instead.")
+    assert tomllib.loads(advice.strip('"').split(".", 1)[1])["seed"] == value
+
+
+def test_a_value_no_windows_quoting_keeps_is_given_apart(monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr("os.name", "nt")
+        lines = _lines({"run": {"seed": "it's"}}, command_line=True)
+    assert lines[1].endswith('entry.seed="it\'s"')
 
 
 @pytest.mark.parametrize("name", ["used.toml", "used.json"])
