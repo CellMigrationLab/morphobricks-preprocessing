@@ -13,7 +13,7 @@ from scipy import ndimage
 import morphobricks_preprocessing.mask_scan_windows as bands
 import morphobricks_preprocessing.tissue_cores as tissue_cores
 from conversion_tree import independent_digest, lines, run_with, tree
-from morphobricks_preprocessing import RunInputs, __version__
+from morphobricks_preprocessing import MaskRequest, Request, RunInputs, __version__
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.core_pieces import CorePieces
 from morphobricks_preprocessing.dataset_mask_convert import convert_masks
@@ -222,7 +222,9 @@ def test_the_report_shows_the_numbers_and_asks_to_check_them(tmp_path, calibrate
     number(run, image)
     declared = (("Cores", "Cores", "instances"),)
     again, _, _ = run_with(tmp_path / "second", sheet(), masks=masks, declared=declared)
-    np.testing.assert_array_equal(again.read_objects(image, "Cores", t=0, z=0), expected(sheet()))
+    (selected,) = again.resolve_request(Request((), (MaskRequest("Cores"),))).require()
+    objects = again.read_objects(selected, "Cores", t=0, z=0)  # as every brick reads them
+    np.testing.assert_array_equal(objects, expected(sheet()))
     page = (again.output_folder / "report.html").read_text(encoding="utf-8")
     assert "Please check the number of cores: 5 in 1 image" in page
     card = page[page.index("Please check the number of cores") :]

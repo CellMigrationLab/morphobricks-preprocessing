@@ -238,28 +238,12 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 a tissue microarray. This step gives each piece its own number, so that you can compare results
 per core. It writes a new mask; your tissue mask is only read and does not change.
 
-<details>
-<summary><strong>Python — Number the cores of a tissue mask</strong></summary>
-
-```python
-from morphobricks_preprocessing import workflow as wf
-
-out = "my_experiment_MorphoBricks_Preprocessing"
-made = wf.convert_masks(out, "Tissue", to_cores="TissueCores")
-for result in made.written:
-    print(result.image, result.note)  # how many cores: please check it
-```
-
-</details>
-
-<details>
-<summary><strong>CLI — Number the cores of a tissue mask</strong></summary>
-
 ```bash
 morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Preprocessing --mask Tissue --to-cores TissueCores
 ```
 
-</details>
+In Python: `workflow.convert_masks(out, "Tissue", to_cores="TissueCores")`. Both say how many cores
+were numbered in each image.
 
 Then declare `TissueCores` as `instances`, run preprocessing and the mask step again, as for any
 converted mask. The report then shows the slide with the numbers, and the number of cores in each

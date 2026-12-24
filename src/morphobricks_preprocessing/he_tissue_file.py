@@ -49,7 +49,7 @@ def rows_per_strip(width: int) -> int:
 
 
 def _strips(
-    shape: tuple[int, int], bands: Iterable[np.ndarray], dtype: np.dtype
+    shape: tuple[int, int], bands: Iterable[np.ndarray], dtype: type[np.integer] = np.uint8
 ) -> Iterator[bytes]:
     """Yield the compressed strips of the mask given by row bands, top to bottom.
 
@@ -66,7 +66,8 @@ def _strips(
     for band in bands:
         if band.ndim != 2 or band.shape[1] != width or band.dtype != dtype:
             raise ValueError(
-                f"a band of the mask is {band.dtype} {band.shape}, not {dtype} (n, {width})"
+                f"a band of the mask is {band.dtype} {band.shape}, not {np.dtype(dtype)} "
+                f"(n, {width})"
             )
         received += len(band)
         if received > height:  # checked before anything of the extra rows is written
@@ -99,7 +100,7 @@ def write_mask(
     height, width = (int(n) for n in shape)
     tifffile.imwrite(
         path,
-        _strips((height, width), bands, np.dtype(dtype)),
+        _strips((height, width), bands, dtype),
         shape=(height, width),
         dtype=dtype,
         photometric="minisblack",

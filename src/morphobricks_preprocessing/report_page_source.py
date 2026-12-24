@@ -182,8 +182,7 @@ def mask_page(
     """
     recorded = (manifest.masks or {}).get("files", []) if manifest.masks else []
     declared = description.masks if description is not None else {}
-    path = output / REPRESENTATION_FILENAME
-    record = file_sha256(path) if path.is_file() and not path.is_symlink() else None
+    record = _file_sha256(output / REPRESENTATION_FILENAME)
     table = read_checked(output)
     refused = {p: i for i in (refusals or ()) for p in i.paths}
     trusted = trusted_folder(manifest, masks_root, experiment_root)
@@ -227,11 +226,9 @@ def mask_page(
                     if changed
                     else "the check on record is of an earlier file or declaration"
                 )
-            place = (mask_id, entry["path"], entry["image"])
-            files.append(MaskFileState(*place, state, message, changed))
+            found = MaskFileState(mask_id, entry["path"], entry["image"], state, message, changed)
+            files.append(found)
     report, note = relationships
-    found = output / MASK_REPORT_FILENAME
-    shown = report is not None and found.is_file() and not found.is_symlink()
     return MaskPage(
         declared=tuple(
             (mask_id, m.source_type, m.representation) for mask_id, m in sorted(declared.items())
@@ -241,9 +238,16 @@ def mask_page(
         written_by_mask_step=refusals is not None,
         relationships=report,
         relationships_note="" if report is not None else note,
-        relationships_sha256=file_sha256(found) if shown else None,
+        relationships_sha256=(
+            None if report is None else _file_sha256(output / MASK_REPORT_FILENAME)
+        ),
         cores=recorded_cores(masks_root or (manifest.masks or {}).get("folder"), declared),
     )
+
+
+def _file_sha256(path: Path) -> str | None:
+    """Return the SHA-256 of a plain file; None for a missing one or a link."""
+    return file_sha256(path) if path.is_file() and not path.is_symlink() else None
 
 
 def _unchanged(manifest: object, entry: Mapping, roots: tuple = (None, None)) -> bool:
