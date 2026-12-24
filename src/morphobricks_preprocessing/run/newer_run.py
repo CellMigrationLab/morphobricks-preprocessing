@@ -25,7 +25,7 @@ from pathlib import Path
 
 from ..discovery import default_output_folder
 from ..manifest import MANIFEST_FILENAME
-from ..manifest_versions import MANIFEST_VERSION, READ_VERSIONS_TEXT, is_later
+from ..manifest_versions import MANIFEST_VERSION, is_later
 from ..required_description import is_published
 from ..run_folder_errors import VERSION, run_folder_version_newer
 from ..validation import ValidationIssue, error
@@ -72,9 +72,7 @@ def newer_run_issues(output: Path, installed: str | None = None) -> list[Validat
     if not is_later(found, MANIFEST_VERSION):
         return []
     manifest = Path(output) / MANIFEST_FILENAME
-    refusal = run_folder_version_newer(
-        manifest, "run manifest", found, READ_VERSIONS_TEXT, installed
-    )
+    refusal = run_folder_version_newer(manifest, "run manifest", found, MANIFEST_VERSION, installed)
     return [error(refusal.code, str(refusal), [manifest.as_posix()])]
 
 

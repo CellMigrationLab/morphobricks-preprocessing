@@ -19,10 +19,9 @@ run that keeps their rows still reports them. For projected copies it records th
 
 from __future__ import annotations
 
-import copy
 import json
 import os
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
@@ -42,7 +41,6 @@ from .ignored_masks import MANIFEST_KEY as IGNORED_KEY
 from .ignored_masks import recorded_ignored
 from .image_qc_record import KEY as IMAGE_QC_KEY
 from .image_qc_record import recorded_image_qc
-from .intensity_defaults import defaulted_limits
 from .lab_links import KEY as LAB_LINKS_KEY
 from .lab_links import recorded_lab_links
 from .manifest_checks import recorded_checks
@@ -73,18 +71,15 @@ from .manifest_files import (
 from .manifest_files import (
     file_entry_with as file_entry_with,  # re-exported (moved)
 )
+from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
 from .manifest_versions import (
-    CLOSED_VERSIONS,
     RERUN,
     UnsupportedVersionError,
     check_mask_content,
+    check_recorded_version,
     check_version,
-    recorded_or_current,
-    recorded_version,
     table_digests,
 )
-from .manifest_versions import MANIFEST_VERSION as MANIFEST_VERSION
-from .manifest_versions import READ_VERSIONS_TEXT as READ_VERSIONS_TEXT
 from .manifest_volume import check_run_record
 from .narrow_ranges import NarrowRange
 from .projection_run import KEY as PROJECTION_KEY
@@ -200,26 +195,24 @@ class RunManifest:
         (key left out) if none.
     image_qc
         The image QC table written with the run (:mod:`.image_qc_record`: file, SHA-256,
-        metric version and settings). Null in version 7 when every image is a volume; None in
-        an older manifest without the key.
+        metric version and settings). Null when every image is a volume.
     ignored_masks
         The mask types the run skipped and the SHA-256 of ``ignored_masks.toml``
         (:mod:`.ignored_masks`, v0.10.1); None (key left out) when the run skipped none.
     consumer_check
         The consumer check (Spec ADR 0009, :mod:`.consumer_record`): the checked form when the
         run was checked for a consumer, else ``{"consumer": None, "available": [...]}``.
-        Required in versions 8 and 7; None only in a version 6 or 5 manifest read back.
     checks, statistics_artifacts, z_handling
         The recorded warnings (:mod:`.manifest_checks`), whether the tables were computed, and
         whether Z-stacks were kept or projected (:mod:`.manifest_volume`): Spec ADR 0010 VC5,
-        VC1, VZ32. Required in versions 8 and 7, derived from the entries; None before it.
+        VC1, VZ32. Derived from the entries.
     small_copies
-        Reserved for the report's small pictures: required in versions 8 and 7, null.
+        Reserved for the report's small pictures: null.
     schema_version
         Version of the histogram table format, as text: ``"6"``.
     manifest_version
         Version of the manifest format (:mod:`.manifest_versions`): ``"8"``, the only one
-        written; ``"7"`` and ``"6"`` are read too, any other is refused.
+        written and read.
     """
 
     experiment_root: str
@@ -252,9 +245,6 @@ class RunManifest:
     small_copies: None = None
     schema_version: str = str(SCHEMA_VERSION)
     manifest_version: str = MANIFEST_VERSION
-    intensity_defaulted: tuple[str, ...] = field(default=(), compare=False)  # read only, fo F2
-    # A version 6 or 5 manifest's data as read (recorded_data); dataclasses.replace drops it.
-    _older_data: dict | None = field(default=None, init=False, repr=False, compare=False)
 
     @property
     def leaves(self) -> dict[str, tuple[str, str, str]]:
@@ -281,26 +271,14 @@ class RunManifest:
             would refuse it.
         """
         self._check_written()
-        return self._data()
-
-    def recorded_data(self) -> dict:
-        """Return the manifest's data in the version it was read in, to compare or hash a run's.
-
-        Version 8: as :meth:`to_dict`; version 7: as ``to_dict`` in the releases that wrote it;
-        version 6: the file's data (ValueError when the manifest was not read, or changed).
-        """
-        if self.manifest_version in CLOSED_VERSIONS:
-            return self._data()
-        if self._older_data is None:
-            raise ValueError(f"this version {self.manifest_version} manifest is not one as read")
-        return copy.deepcopy(self._older_data)
+        return self.recorded_data()
 
     def recorded_sha256(self) -> str:
         """Return the SHA-256 of :meth:`recorded_data` as canonical JSON, not of the file."""
         return canonical_sha256(self.recorded_data())
 
-    def _data(self) -> dict:
-        """Return the manifest's data in its own version, unchecked."""
+    def recorded_data(self) -> dict:
+        """Return the manifest's data, unchecked, to compare or hash a run's."""
         data = {
             "manifest_version": self.manifest_version,
             "schema_version": self.schema_version,
@@ -369,26 +347,20 @@ class RunManifest:
             [(f.relative_path, f.content_sha256) for f in self.files],
             self.experiment_description is not None,
         )
-        check_mask_content(self.masks, self.manifest_version, self.settings.verify_content)
+        check_mask_content(self.masks, self.settings.verify_content)
 
     def _agreeing(self) -> RunManifest:
-        """Return the manifest, refusing a closed one whose images contradict its record."""
-        if self.manifest_version not in CLOSED_VERSIONS:
-            return self
+        """Return the manifest, refusing one whose images contradict its record."""
         tables = (self.histogram_table_sha256, self.histogram_table_content_sha256, self.image_qc)
         recorded = (self.statistics_artifacts, self.z_handling)
         check_run_record(self.files, recorded, self.projection, tables)
         return self
 
     def _as_recorded(self, data: dict) -> RunManifest:
-        """Return the manifest read from ``data``, refusing a closed one that is not closed."""
-        if self.manifest_version in CLOSED_VERSIONS:
-            if problem := closed_problem(data, self._agreeing()._data()):
-                raise ManifestFormatError(problem)
-        read = replace(self, intensity_defaulted=defaulted_limits(data.get("intensity_checks")))
-        if self.manifest_version not in CLOSED_VERSIONS:
-            object.__setattr__(read, "_older_data", copy.deepcopy(data))
-        return read
+        """Return the manifest read from ``data``, refusing one that is not closed."""
+        if problem := closed_problem(data, self._agreeing().recorded_data()):
+            raise ManifestFormatError(problem)
+        return self
 
     @classmethod
     def from_dict(cls, data: dict) -> RunManifest:
@@ -400,8 +372,7 @@ class RunManifest:
             If the data is not a manifest of this version.
         """
         try:
-            version = recorded_version(data)
-            of_version_7 = _version_7_fields(data, version)
+            check_recorded_version(data)
             settings = data["settings"]
             mapping = data["axis_mapping"]
             return cls(
@@ -416,8 +387,8 @@ class RunManifest:
                     verify_content=recorded_flag(settings["verify_content"], "verify_content"),
                 ),
                 mapping=AxisMapping(str(mapping["axes"]), tuple(mapping["roles"])),
-                files=tuple(file_from_data(f, version) for f in data["files"]),
-                **table_digests(data, version),
+                files=tuple(file_from_data(f) for f in data["files"]),
+                **table_digests(data),
                 versions={str(k): str(v) for k, v in data.get("versions", {}).items()},
                 written_at=str(data.get("written_at", "")),
                 experiment_design_sha256=optional_text(data.get("experiment_design_sha256")),
@@ -444,9 +415,9 @@ class RunManifest:
                 projection=recorded_projection(data.get(PROJECTION_KEY)),
                 lab_links=recorded_lab_links(data.get(LAB_LINKS_KEY)),
                 ignored_masks=recorded_ignored(data.get(IGNORED_KEY)),
-                **of_version_7,
+                **_spec_fields(data),
                 schema_version=str(data["schema_version"]),
-                manifest_version=str(version),
+                manifest_version=str(data["manifest_version"]),
             )._as_recorded(data)
         except ManifestFormatError:
             raise
@@ -455,7 +426,7 @@ class RunManifest:
         except KeyError as exc:  # a key every current manifest writes: never defaulted (PP-05)
             raise ManifestFormatError(
                 f"The manifest is incomplete: it has no {exc.args[0]!r}, which every version "
-                f"{recorded_or_current(data)} manifest records. {RERUN}"
+                f"{MANIFEST_VERSION} manifest records. {RERUN}"
             ) from exc
         except (TypeError, ValueError, AttributeError) as exc:
             raise _malformed(exc) from exc
@@ -467,25 +438,13 @@ def _malformed(exc: Exception) -> ManifestFormatError:
     return ManifestFormatError(f"The manifest is incomplete or malformed: {said}. {RERUN}")
 
 
-VERSION_7_KEYS = (CONSUMER_KEY, "checks", "statistics_artifacts", "z_handling", "small_copies")
-"""The keys version 7 requires and version 6 never holds (Spec ADR 0009, ADR 0010)."""
+SPEC_KEYS = (CONSUMER_KEY, "checks", "statistics_artifacts", "z_handling", "small_copies")
+"""The keys of Spec ADR 0009 and ADR 0010, all required."""
 
 
-def _version_7_fields(data: dict, version: str) -> dict[str, object]:
-    """Return :data:`VERSION_7_KEYS` and ``image_qc``: read strictly, never dropped or added.
-
-    Version 7 requires ``image_qc`` too (null without a table); an older manifest may lack it.
-    """
-    if version not in CLOSED_VERSIONS:
-        stray = [key for key in VERSION_7_KEYS if key in data]
-        if stray:
-            raise ManifestFormatError(
-                f"The manifest says version {version} but holds {', '.join(stray)}, which a "
-                f"version {version} manifest never records: it is a manifest of another version. "
-                f"{RERUN}"
-            )
-        return {IMAGE_QC_KEY: recorded_image_qc(data.get(IMAGE_QC_KEY))}
-    found = {key: data[key] for key in VERSION_7_KEYS}  # missing: KeyError, incomplete
+def _spec_fields(data: dict) -> dict[str, object]:
+    """Return :data:`SPEC_KEYS` and ``image_qc`` (null without a table), read strictly."""
+    found = {key: data[key] for key in SPEC_KEYS}  # missing: KeyError, incomplete
     try:
         found[CONSUMER_KEY] = recorded_consumer_check(found[CONSUMER_KEY])
     except ConsumerRecordError as exc:
@@ -571,7 +530,7 @@ def parse_manifest(raw: bytes, path: str | os.PathLike) -> RunManifest:
         raise ManifestFormatError(f"{path} is not a valid manifest: {exc}") from exc
     if not isinstance(data, dict):
         raise ManifestFormatError(f"{path} is not a valid manifest.")
-    if repeated and data.get("manifest_version") in CLOSED_VERSIONS:  # closed (ADR 0010 VC15)
+    if repeated and data.get("manifest_version") == MANIFEST_VERSION:  # closed (ADR 0010 VC15)
         raise ManifestFormatError(
             f"The run manifest holds the key {repeated[0]} twice in one object: the file was "
             f"changed. {RERUN}"
@@ -579,7 +538,7 @@ def parse_manifest(raw: bytes, path: str | os.PathLike) -> RunManifest:
     try:
         return RunManifest.from_dict(data)
     except ManifestVersionError as exc:  # Spec ADR 0007 A14: the readers' message, for the path
-        refusal = run_folder_version(path, "run manifest", exc.found, READ_VERSIONS_TEXT)
+        refusal = run_folder_version(path, "run manifest", exc.found, MANIFEST_VERSION)
         raise ManifestVersionError(str(refusal), exc.found) from exc
 
 

@@ -5,7 +5,7 @@ named). The v0.5.6 mask step allowed "at most two distinct values over the file"
 holding {3} at one time point and {7} at another was recorded ``checked``, and the per-plane read
 guard ``label_binary`` passes it too. The mask step now writes ``"value_rule": "BM11"`` in each
 ``binary`` record of ``mask_representation.json``; a ``binary`` record without it is
-``A_MASK_UNCHECKED`` before any read, with a message naming the fix. ``instances`` records are
+``A_MASK_UNCHECKED`` before any read, naming the fix. ``instances`` records are
 unchanged.
 """
 
@@ -25,7 +25,7 @@ from morphobricks_preprocessing.mask_representation import (
     VALUE_RULE,
     read_checked,
 )
-from morphobricks_preprocessing.mask_rules import refuse_binary_values, stale_check_message
+from morphobricks_preprocessing.mask_rules import refuse_binary_values, unchecked_message
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run_inputs_request import unchecked_refusal
 from test_spec_binary_masks import APART, BAD, NUCLEI, _blobs, _objects, _resolve, _status, _v08
@@ -53,7 +53,7 @@ def _old_check(monkeypatch, tmp_path, pixels, *, t=1, rule=None):
 
 def _assert_stale(out, path, monkeypatch):
     """The resolver and every read refuse the file, before any read, naming the fix."""
-    expected = unchecked_refusal("TumorRegion", [path], 1, stale=True)
+    expected = unchecked_refusal("TumorRegion", [path], 1)
     with monkeypatch.context() as patch:
         patch.setattr(mask_reads, "label_binary", lambda *a, **k: pytest.fail("read"))
         reads = []
@@ -63,10 +63,6 @@ def _assert_stale(out, path, monkeypatch):
         assert [(r.code, r.subject, r.message, r.files) for r in resolved.refusals] == [
             ("A_MASK_UNCHECKED", "TumorRegion", expected.message, (path,))
         ]
-        assert "older than the binary value rule (Spec ADR 0005 BM11" in expected.message
-        assert expected.message.endswith(
-            "Run the masks step again on this output folder (A_MASK_UNCHECKED)."
-        )
         with pytest.raises(MaskUncheckedError) as raised:
             resolved.require()
         assert raised.value.code == "A_MASK_UNCHECKED"
@@ -75,7 +71,7 @@ def _assert_stale(out, path, monkeypatch):
         assert inputs.mask_check_status("TumorRegion", image) == "not yet checked"
         with pytest.raises(MaskUncheckedError) as raised:
             inputs.read_mask(image, "tumor_region", z=0, t=0)
-        assert str(raised.value) == stale_check_message("TumorRegion", f"({path})")
+        assert str(raised.value) == unchecked_message("TumorRegion", f"({path})")
         with pytest.raises(MaskUncheckedError) as raised:
             inputs.binary_to_instances(image, "TumorRegion", output_mask_id="TumorObjects")
         assert str(raised.value) == expected.message
@@ -100,7 +96,7 @@ def test_a_binary_check_older_than_bm11_with_values_split_over_planes_is_refused
     assert _status(out, path) == "not yet checked"
     _, resolved = _resolve(out, _objects())
     assert [r.message for r in resolved.refusals] == [
-        unchecked_refusal("TumorRegion", [path], 1).message  # now the ordinary message
+        unchecked_refusal("TumorRegion", [path], 1).message
     ]
 
 
@@ -128,24 +124,3 @@ def test_the_masks_step_names_the_value_rule_in_binary_records_only(tmp_path):
     assert tumor[VALUE_RULE] == BINARY_VALUE_RULE == "BM11"
     assert list(nuclei) == ["source_type", "representation", "files"]  # unchanged
     assert _status(out, f"tumor_region/{image}") == "checked"
-
-
-def test_the_contract_names_the_stale_message_each_reader_gives():
-    """Contract §15 quotes the scope each reader puts in the stale message, as the code does.
-
-    The conversion helpers give the resolver's refusal for their one file (Spec ADR 0005 BM12:
-    ``A_MASK_UNCHECKED``, the resolver's refusal for that file), ``for 1 of 1 files``; only
-    ``read_mask``, ``read_mask_window`` and ``read_objects`` give ``({path})``.
-    """
-    from pathlib import Path
-
-    text = " ".join(
-        (Path(__file__).parents[1] / "docs" / "advanced" / "contract.md")
-        .read_text(encoding="utf-8")
-        .split()
-    )
-    helper = unchecked_refusal("TumorRegion", ["tumor_region/a.tif"], 1, stale=True).message
-    assert helper == stale_check_message("TumorRegion", "for 1 of 1 files")
-    assert "the conversion helpers give the same sentence for one file, `({path})`" not in text
-    assert "the conversion helpers give the resolver's sentence for their one file" in text
-    assert "`read_mask`, `read_mask_window` and `read_objects` give the same sentence" in text

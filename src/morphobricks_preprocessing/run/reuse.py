@@ -295,8 +295,6 @@ def _load_previous_qc(
     with the reason.
     """
     entry, path = manifest.image_qc, output / IMAGE_QC_FILENAME
-    if entry is None:
-        return {}, "the earlier run has no image QC table (image_qc.csv)"
     if not same_metrics(entry):
         return {}, "the image QC metrics changed since the earlier run"
     if not path.exists() or file_sha256(path) != entry["sha256"]:

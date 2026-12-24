@@ -40,11 +40,10 @@ from .manifest_checks import compute_checks
 from .mask_representation import (
     CHECKED,
     file_status,
-    predates_value_rule,
     read_checked,
     trusted_folder,
 )
-from .mask_rules import stale_check_message, unchecked_message
+from .mask_rules import unchecked_message
 from .run_folder_errors import run_folder_stale
 from .run_inputs_error import (
     ChannelCoverageMismatchError,
@@ -182,9 +181,8 @@ def check_channel_coverage(manifest: RunManifest, description: Description) -> N
 def check_recorded_checks(manifest: RunManifest, description: Description) -> None:
     """Refuse recorded ``checks`` that are not the ones the entries give (Spec ADR 0010 VC5).
 
-    A version 7 manifest records the warnings derived from its image entries and the published
-    description; any difference is refused before anything is served, never repaired. An older
-    manifest has none.
+    They are the warnings derived from its image entries and the published description; any
+    difference is refused before anything is served, never repaired.
 
     Raises
     ------
@@ -193,8 +191,6 @@ def check_recorded_checks(manifest: RunManifest, description: Description) -> No
     RunInputsError
         When an image's folders name no unit of the description.
     """
-    if manifest.checks is None:
-        return
     try:
         expected = compute_checks(checked_images(description, manifest.files))
     except LookupError as exc:
@@ -404,8 +400,7 @@ class SemanticInputs:
     def require_checked(self, recorded: Mapping, mask_type: str) -> None:
         """Refuse a mask file the mask step has not checked (``A_MASK_UNCHECKED``).
 
-        Only a mask type the description declares is refused. A ``binary`` mask whose check
-        predates the value rule BM11 is refused with the message that says so.
+        Only a mask type the description declares is refused.
         """
         description = self.description()
         table = read_checked(self.output_folder)
@@ -414,9 +409,5 @@ class SemanticInputs:
                 continue
             folder = self._trusted_folder()
             state = file_status(table, mask_id, mask_type, mask.representation, recorded, folder)
-            if state != CHECKED and predates_value_rule(
-                table, mask_id, mask_type, mask.representation
-            ):
-                raise MaskUncheckedError(stale_check_message(mask_id, f"({recorded['path']})"))
             if state != CHECKED:
                 raise MaskUncheckedError(unchecked_message(mask_id, f"({recorded['path']})"))

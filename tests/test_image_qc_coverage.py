@@ -14,7 +14,6 @@ from morphobricks_preprocessing.run import pipeline
 from morphobricks_preprocessing.run.generation import PUBLISH_FOLDER
 from morphobricks_preprocessing.run_folder_errors import RunFolderError
 from morphobricks_preprocessing.run_inputs_error import RunInputsError
-from older_manifests import as_version_6
 from volume_tree import manifest_data, stack, write_manifest_data, write_ome
 
 A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
@@ -93,12 +92,6 @@ def test_the_table_of_an_unfinished_publication_is_found(qc_run):
     (qc_run / PUBLISH_FOLDER).mkdir()
     (qc_run / "image_qc.csv").rename(qc_run / PUBLISH_FOLDER / "image_qc.csv")
     RunInputs.open(qc_run)
-
-
-def test_an_older_run_opens_whatever_its_table_is(qc_run):
-    write_manifest_data(qc_run, as_version_6(manifest_data(qc_run)))
-    (qc_run / "image_qc.csv").unlink()
-    assert len(RunInputs.open(qc_run).fovs()) == 2
 
 
 def test_a_row_of_a_volume_has_no_place(qc_run):

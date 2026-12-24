@@ -27,17 +27,16 @@ from .manifest_fields import (
     recorded_raw_names,
     recorded_roles,
 )
-from .manifest_versions import CLOSED_VERSIONS, CONTENT_KEY, MANIFEST_VERSION
+from .manifest_versions import CONTENT_KEY
 from .manifest_volume import (
     VOLUME,
-    Acquisition,
     acquisition,
     check_entry_sizes,
     manifest_sizes_from_data,
     manifest_sizes_to_data,
     size_view,
 )
-from .recorded_sizes import RecordedSize, sizes_from_data
+from .recorded_sizes import RecordedSize
 
 AXES_FROM = ("header", "confirmed")
 """Where a file's roles come from (:attr:`FileEntry.axes_from`)."""
@@ -64,8 +63,7 @@ class FileEntry:
     singleton_roles
         Roles of the experiment mapping the file lacks, read as length 1.
     plane_count
-        The image's XYC planes, ``t_count × z_count`` (Spec ADR 0010 VC2). In a version 6 or 5
-        manifest: its rows in the table (the same number, as those runs hold no volume).
+        The image's XYC planes, ``t_count × z_count`` (Spec ADR 0010 VC2).
     channel_names
         Channel names from metadata; empty when not given.
     significant_bits
@@ -117,8 +115,8 @@ class FileEntry:
         ``"plane"`` or ``"volume"``; ``"computed"`` or ``"not_computed_volume"``; the image's
         rows in the histogram table.
 
-    The last seven are version 7's (Spec ADR 0010 VC2, VC3; :meth:`with_acquisition`), required
-    and checked against each other when written and read; None in an entry of an older manifest.
+    The last seven (Spec ADR 0010 VC2, VC3; :meth:`with_acquisition`) are required and checked
+    against each other when written and read; None only before the entry is complete.
     """
 
     relative_path: str
@@ -150,13 +148,11 @@ class FileEntry:
 
     @property
     def rows_expected(self) -> int:
-        """The rows the image has in the histogram table (``plane_count`` before version 7)."""
+        """The rows the image has in the histogram table (``plane_count`` until it is complete)."""
         return self.plane_count if self.statistics_rows is None else self.statistics_rows
 
     def sizes_by_role(self) -> dict[str, RecordedSize]:
-        """Return the sizes as the manifest records them (VC4); a version 6 entry as written."""
-        if self.image_kind is None:
-            return {size.role: size for size in self.pixel_sizes}
+        """Return the sizes as the manifest records them (VC4)."""
         return size_view(self.pixel_sizes, self.image_kind == VOLUME)
 
     def with_acquisition(self) -> FileEntry:
@@ -287,25 +283,22 @@ def file_dict(entry: FileEntry) -> dict:
     return data
 
 
-def file_from_data(data: dict, version: str = MANIFEST_VERSION) -> FileEntry:
+def file_from_data(data: dict) -> FileEntry:
     """Read a file entry; every key the writer always writes is required, none defaulted.
 
     The roles, their source (``axes_from``), the pixel sizes and the ``position_id`` (the one
     the entry's name gives, round-2 audit A-m5) are required. Only ``inventory_sha256``,
     ``content_sha256`` and ``raw_channel_names`` may be absent: the writer leaves them out when
-    they do not apply. Version 7's sizes are required and checked against ``shape`` and
-    ``roles`` (Spec ADR 0010 VC3, VC4); an older version's entry has none of them, and nothing is
-    added to it.
+    they do not apply. The sizes are checked against ``shape`` and ``roles`` (Spec ADR 0010 VC3,
+    VC4).
     """
     bits, path = data["significant_bits"], str(data["relative_path"])
     if data.get("roles") is None or data.get("axes_from") not in AXES_FROM:
         raise ValueError(f"the entry of {path!r} has no roles or axes_from")
     roles = recorded_roles(data["roles"], str(data["axes"]))
     channel_ids = recorded_channel_ids(data.get(CHANNEL_IDS_KEY), path)
-    found = None
-    if version in CLOSED_VERSIONS:
-        found = acquisition(data["shape"], roles)
-        check_entry_sizes(path, data, found, channel_ids)
+    found = acquisition(data["shape"], roles)
+    check_entry_sizes(path, data, found, channel_ids)
     return FileEntry(
         relative_path=path,
         size=int(data["size"]),
@@ -328,16 +321,7 @@ def file_from_data(data: dict, version: str = MANIFEST_VERSION) -> FileEntry:
         content_sha256=optional_text(data.get(CONTENT_KEY)),
         raw_channel_names=recorded_raw_names(data.get(RAW_NAMES_KEY), path),
         channel_ids=channel_ids,
-        **_sizes(data, roles, found),
+        shape=found.shape,
+        pixel_sizes=manifest_sizes_from_data(data["pixel_sizes"], found.volume, roles),
+        **found.fields(),
     )
-
-
-def _sizes(
-    data: dict, roles: tuple[str | None, ...], found: Acquisition | None
-) -> dict[str, object]:
-    """Return an entry's sizes as its version records them; ``found`` is None before version 7."""
-    if found is None:
-        sizes = sizes_from_data(data["pixel_sizes"])
-        return {"plane_count": int(data["plane_count"]), "pixel_sizes": sizes}
-    sizes = manifest_sizes_from_data(data["pixel_sizes"], found.volume, roles)
-    return {"shape": found.shape, "pixel_sizes": sizes, **found.fields()}

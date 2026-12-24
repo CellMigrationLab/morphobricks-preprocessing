@@ -40,7 +40,7 @@ from .lock_file import LockHeldError, exclusive_lock
 from .name_issues import is_nfc
 
 RECORD_VERSION = 2
-"""The version of the record this module writes; it also reads version 1, without ``purpose``."""
+"""The version of the record this module writes, the only one read."""
 RECORD_FILENAME = "segmentation_record.json"
 """The record's name, directly inside the mask type's folder."""
 RECORD_LOCK_FILENAME = ".segmentation_record.lock"
@@ -264,10 +264,10 @@ def _check(data: object) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise SegmentationError("The segmentation record is not a JSON object.")
     version = data.get("record_version")
-    if version not in (1, RECORD_VERSION) or isinstance(version, bool):
+    if version != RECORD_VERSION:
         raise SegmentationError(
-            f"The segmentation record has version {version!r}; this release reads versions "
-            f"1 to {RECORD_VERSION} only. Segment again with this release, or use the release "
+            f"The segmentation record has version {version!r}; this release reads version "
+            f"{RECORD_VERSION} only. Segment again with this release, or use the release "
             "that wrote it."
         )
     _keys(data, _KEYS, "the record")
@@ -275,17 +275,17 @@ def _check(data: object) -> dict[str, Any]:
     if not isinstance(data["batches"], (list, tuple)):
         raise SegmentationError("batches must be a list.")
     for batch in data["batches"]:
-        _batch(batch, version)
+        _batch(batch)
     ids = [b["batch_id"] for b in data["batches"]]
     if len(set(ids)) != len(ids):
         raise SegmentationError("The record names a batch ID twice.")
     return data
 
 
-def _batch(data: object, version: int = RECORD_VERSION) -> dict[str, Any]:
-    """Return ``data`` if it is a valid batch of a record of ``version``, else refuse."""
-    data = _keys(data, _BATCH_KEYS - ({"purpose"} if version == 1 else set()), "a batch")
-    if data.get("purpose") not in (None, *PURPOSES):
+def _batch(data: object) -> dict[str, Any]:
+    """Return ``data`` if it is a valid batch, else refuse."""
+    data = _keys(data, _BATCH_KEYS, "a batch")
+    if data["purpose"] not in (None, *PURPOSES):
         raise SegmentationError(
             f"purpose must be one of {', '.join(PURPOSES)} or null, not {data['purpose']!r}."
         )

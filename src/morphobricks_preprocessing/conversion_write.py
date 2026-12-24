@@ -66,11 +66,6 @@ logger = logging.getLogger(__name__)
 WORK_FOLDER = ".mbconv"
 """The conversion's work folder in the copy tree ("MorphoBricks conversion"); a hidden name,
 never read as an image, kept short as it lengthens every copy's path while it is written."""
-LEGACY_WORK_FOLDER = ".morphobricks-conversion.partial"
-"""The work folder's name before issue #482: never made, but a leftover is recovered (or
-refused) as one of :data:`WORK_FOLDER`."""
-WORK_FOLDERS = (WORK_FOLDER, LEGACY_WORK_FOLDER)
-"""Every name a conversion's work folder has had."""
 OWNER_FILENAME = "owner.json"
 """The owner file of a work folder, written before any copy: it proves the folder is one."""
 OWNER_KIND = "morphobricks-preprocessing conversion work folder"
@@ -254,16 +249,8 @@ def _placed_entry(item: PlannedCopy, target: Path, content: str | None) -> CopyE
     return entry
 
 
-def leftover_work_folders(dest: Path) -> list[WorkFolder]:
-    """Return the work folders in the copy tree under any of :data:`WORK_FOLDERS`."""
-    found = (work_folder_state(dest, name) for name in WORK_FOLDERS)
-    return [work for work in found if work is not None]
-
-
-def work_folder_state(dest: Path, name: str = WORK_FOLDER) -> WorkFolder | None:
+def work_folder_state(dest: Path) -> WorkFolder | None:
     """Return the copy tree's work folder, and whether a conversion that is gone made it.
-
-    ``name`` is one of :data:`WORK_FOLDERS`.
 
     Returns
     -------
@@ -281,7 +268,7 @@ def work_folder_state(dest: Path, name: str = WORK_FOLDER) -> WorkFolder | None:
         truncated owner file (a kill between making the folder and writing that file,
         issue #482). Anything else is :data:`UNOWNED`: it is never removed.
     """
-    work = dest / name
+    work = dest / WORK_FOLDER
     if not os.path.lexists(work):
         return None
     if _unfinished(work):
@@ -343,7 +330,7 @@ def remove_leftover(found: WorkFolder | None) -> ValidationIssue | None:
     """
     if found is None or found.state not in (OWNED, UNFINISHED):
         return None
-    again = work_folder_state(found.path.parent, found.path.name)
+    again = work_folder_state(found.path.parent)
     if again is None or again.state != found.state:
         return None
     try:

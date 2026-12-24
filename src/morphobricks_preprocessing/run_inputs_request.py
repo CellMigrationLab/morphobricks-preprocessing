@@ -58,7 +58,7 @@ from .mask_requests import LABELLER_CONNECTIVITY as LABELLER_CONNECTIVITY
 from .mask_requests import conversion_record as conversion_record
 from .mask_requests import mask_ids as mask_ids
 from .mask_requests import mask_uses as mask_uses
-from .mask_rules import refuse_not_instances, stale_check_message, unchecked_message
+from .mask_rules import refuse_not_instances, unchecked_message
 from .run_inputs_error import RunInputsError
 from .run_inputs_refusals import FovNotInRunError as FovNotInRunError  # re-exported
 from .run_inputs_refusals import Refusal
@@ -505,10 +505,8 @@ def mask_conversion(
     return None
 
 
-def unchecked_refusal(
-    mask_id: str, unchecked: Iterable[str], total: int, *, stale: bool = False
-) -> Refusal | None:
-    """Return ``A_MASK_UNCHECKED`` naming the files not read (``stale``: before BM11), or None."""
+def unchecked_refusal(mask_id: str, unchecked: Iterable[str], total: int) -> Refusal | None:
+    """Return ``A_MASK_UNCHECKED`` naming the files not read, or None."""
     files = tuple(sorted(unchecked))
     if not files:
         return None
@@ -516,7 +514,7 @@ def unchecked_refusal(
     return Refusal(
         "A_MASK_UNCHECKED",
         mask_id,
-        stale_check_message(mask_id, scope) if stale else unchecked_message(mask_id, scope),
+        unchecked_message(mask_id, scope),
         files,
     )
 

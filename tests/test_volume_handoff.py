@@ -31,9 +31,8 @@ from morphobricks_preprocessing.plane_errors import PlaneMemoryError
 from morphobricks_preprocessing.run_folder_errors import RunFolderError
 from morphobricks_preprocessing.run_inputs_statistics import refuse_volume_statistics
 from morphobricks_preprocessing.window_memory import header_bytes
-from older_manifests import as_version_6
 from volume_run import as_volumes, only
-from volume_tree import manifest_data, stack, write_manifest_data, write_ome
+from volume_tree import stack, write_ome
 
 VOLUME, PLANES, OTHER = "ctrl/rep1/v.ome.tif", "ctrl/rep1/p.ome.tif", "drug/rep1/q.ome.tif"
 KEY = ("ctrl", "rep1", "single", "v")
@@ -207,20 +206,8 @@ def test_vc6_the_qc_table_is_checked_when_it_is_read(tmp_path):
         run.image_qc([PLANES])
 
 
-def test_vc6_the_qc_rows_of_a_version_6_run_are_checked_when_asked_for(tmp_path):
-    from morphobricks_preprocessing._io import file_sha256
-
-    out = make(tmp_path)
-    table = out / "image_qc.csv"
-    kept = [line for line in table.read_text("utf-8").splitlines(True) if OTHER not in line]
-    table.write_text("".join(kept), "utf-8")
-    data = as_version_6(manifest_data(out))
-    data["image_qc"]["sha256"] = file_sha256(table)
-    write_manifest_data(out, data)
-    run = RunInputs.open(out)
-    assert len(run.image_qc([PLANES])) == 2
-    with pytest.raises(RunInputsError, match=f"has no row for channel .* of {OTHER}"):
-        run.image_qc()
+def test_vc6_a_run_that_records_no_qc_table_says_so(tmp_path):
+    run = RunInputs.open(make(tmp_path))
     none = replace(run, manifest=replace(run.manifest, image_qc=None))
     with pytest.raises(RunInputsError, match="records no image QC table"):
         none.image_qc()
