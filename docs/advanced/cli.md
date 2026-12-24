@@ -1044,7 +1044,7 @@ morphobricks-preprocessing tissue-mask --output my_experiment_MorphoBricks_Prepr
 | `--to NEW_ID` | A new, unused mask ID, such as `HETissue` (required) | |
 | `--image PATH` | Create a mask only for this image, relative to the experiment folder (repeatable); other images receive no mask | every image of a unit declared rgb |
 | `--masks FOLDER` | Only when the run has no masks folder: the new, empty masks folder to create and record | `<experiment>_masks` beside the experiment folder |
-| `--rule RULE` | `he_tissue_v3` (all tissue), `he_tissue_v2` (the tissue between the nuclei, for fibre measurements) or `he_tissue_v1` (`he_tissue_v2` with the white fixed at 255). Areas of different rules are not comparable | `he_tissue_v3` |
+| `--rule RULE` | `he_tissue_v3` (every kind of tissue; it kept 98.7 % of the tissue outlined on the cores used for development), `he_tissue_v2` (the tissue between the nuclei, for fibre measurements) or `he_tissue_v1` (`he_tissue_v2` with the white fixed at 255). Areas of different rules are not comparable | `he_tissue_v3` |
 | `--route ROUTE` | `auto` (the whole image at once when it fits the memory budget, else by tiles), `whole_plane` or `tiled`; both write the same mask, and neither switches by itself after a refusal | `auto` |
 | `--memory-limit SIZE` | The working-memory budget of each mask, for example `4GiB` (read as `run --memory-limit` reads it); a route that cannot be made to fit is refused, starting with the value to type | `1GiB` |
 | `--workers N` | Threads computing the tiles of the tiled route. Each needs about 700 MiB more of `--memory-limit`; when it does not hold them all, fewer are used and the command says so. The masks do not depend on it | `1` |

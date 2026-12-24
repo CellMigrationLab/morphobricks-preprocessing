@@ -178,9 +178,9 @@ def generate_tissue_masks(
         The new, unused mask ID (for example ``"HETissue"``); register it ``binary`` after
         inspecting the masks.
     rule
-        ``"he_tissue_v3"`` (all tissue: only empty space is left out), ``"he_tissue_v2"`` (the
-        tissue between the nuclei, for fibre measurements: nuclei and red blood cells are left
-        out too) or ``"he_tissue_v1"`` (v2 with the white fixed at 255); all provisional. Areas
+        ``"he_tissue_v3"`` (every kind of tissue: only empty space is meant to be left out),
+        ``"he_tissue_v2"`` (the tissue between the nuclei, for fibre measurements:
+        nuclei and red blood cells are left out too) or ``"he_tissue_v1"`` (v2 with the white fixed at 255); all provisional. Areas
         of different rules are not comparable. The default is the command line's and the
         notebook's (ADR 0014 S4: one default on every route); the rule used is recorded.
     images

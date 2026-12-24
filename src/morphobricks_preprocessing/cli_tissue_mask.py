@@ -63,9 +63,11 @@ def add_tissue_mask_parser(commands: argparse._SubParsersAction) -> argparse.Arg
         "(provisional rule; needs the he-mask extra)",
         description="""\
 Create a binary region mask for each selected 8-bit RGB H&E image in a
-completed preprocessing run. A provisional fixed rule keeps all tissue and
-leaves out empty glass. (For fibre measurements, --rule he_tissue_v2 also leaves
-out nuclei and red blood cells.) Inspect the masks before you use them.
+completed preprocessing run. A provisional fixed rule aims to keep every
+kind of tissue and to leave out empty glass; it kept 98.7 % of the tissue
+outlined on the cores used for development. (For fibre measurements,
+--rule he_tissue_v2 also leaves out nuclei and red blood cells.) Inspect the
+masks before you use them.
 
 The step is optional: without it, no tissue mask is used, and you can use a mask
 of your own instead.
@@ -112,7 +114,8 @@ the next commands to run.""",
     tissue.add_argument(
         "--rule",
         default=DEFAULT_RULE,
-        help=f"the fixed rule (default {DEFAULT_RULE}: all tissue, only empty space left out; "
+        help=f"the fixed rule (default {DEFAULT_RULE}: every kind of tissue, only empty space "
+        "meant to be left out; "
         "he_tissue_v2: the tissue between the nuclei, for fibre measurements; he_tissue_v1: "
         "he_tissue_v2 with the white fixed at 255; all provisional)",
     )

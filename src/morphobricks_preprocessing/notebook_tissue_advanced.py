@@ -101,9 +101,10 @@ class AdvancedControls:
             label(RULE),
             self.rule,
             ui.help_text(
-                "What the mask keeps. <b>he_tissue_v3</b> (the default): all tissue, only empty "
-                "space left out. <b>he_tissue_v2</b>: the tissue between the nuclei, for fibre "
-                "measurements; it leaves out nuclei and red blood cells too, so it does not give "
+                "What the mask keeps. <b>he_tissue_v3</b> (the default): every kind of "
+                "tissue; only empty space is meant to be left out. It kept 98.7 % of the tissue "
+                "outlined on the cores used for development. <b>he_tissue_v2</b>: the tissue "
+                "between the nuclei, for fibre measurements; it leaves out nuclei and red blood cells too, so it does not give "
                 "the tissue area. <b>he_tissue_v1</b>: the same with pure white as the glass. "
                 "Never compare tissue areas of different rules."
             ),
