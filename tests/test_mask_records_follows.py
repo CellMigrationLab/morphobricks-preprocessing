@@ -102,7 +102,10 @@ def test_nothing_is_kept_or_used_when_content_is_not_checked(made, compared):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows records no change time")
-def test_nothing_is_kept_of_a_mask_changed_between_the_scan_and_the_page(made, monkeypatch):
+@pytest.mark.parametrize("anew", [True, False])
+def test_a_mask_changed_between_the_scan_and_the_page_is_read_and_not_kept(
+    made, monkeypatch, compared, anew
+):
     preprocess(made)
     page(made)
     path, refresh = made / "masks" / "Nuclei" / PATHS[1], mask_step.refresh_page
@@ -113,8 +116,10 @@ def test_nothing_is_kept_of_a_mask_changed_between_the_scan_and_the_page(made, m
 
     with monkeypatch.context() as patch:
         patch.setattr(mask_step, "refresh_page", changed)
-        page(made, anew=True)
-    assert len(kept(made)) == len(PATHS) - 1
+        compared.clear()
+        page(made, anew=anew)
+    assert set(compared) == set(PATHS if anew else PATHS[1:2])
+    assert len(kept(made)) == len(PATHS) - anew
     rewrite(path)  # as it was
     assert page(made) == page(made, anew=True)
 

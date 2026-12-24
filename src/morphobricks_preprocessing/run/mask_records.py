@@ -86,10 +86,10 @@ class MaskRecords:
                 path.unlink(missing_ok=True)
 
     def follow_key(self, reader: _Reader, shot: Shot, own: Mapping[str, str]) -> list | None:
-        """Return all that a page's numbers of one image depend on; None without its content."""
+        """Return all that a page's numbers of one image depend on; None to read it anew."""
         entry, places = reader.entries[shot.path], [(shot.path, m.path) for m in shot.masks]
         contents = [self.contents.get(place) for place in places]
-        if None in (entry.content_sha256, *contents):
+        if None in (entry.content_sha256, *contents) or self._moved(shot.path):
             return None
         masks = [reader.recorded_masks.get(place, (None, None))[1] for place in places]
         read = [str(reader.root), reader.recorded_folder, reader.memory_limit, own, asdict(shot)]
@@ -108,11 +108,8 @@ class MaskRecords:
         return _read(_path(self._folder, image, FOLLOWS), key, FOLLOWS, made)
 
     def add_follows(self, image: str, key: list, found: Sequence[ImageFollow]) -> None:
-        """Keep what the masks of an image just read follow, until :meth:`write_follows`.
-
-        Not when a mask's change time moved since the scan (Windows and OME-Zarr give none).
-        """
-        if any(self._time(mask) != time for mask, time in self._times.get(image, {}).items()):
+        """Keep what the masks of an image just read follow, until :meth:`write_follows`."""
+        if self._moved(image):
             return
         channels = [[[c, *astuple(s)] for c, s in f.channels.items()] for f in found]
         data = [[f.mask_id, f.covered, c] for f, c in zip(found, channels, strict=True)]
@@ -125,6 +122,10 @@ class MaskRecords:
 
     def _time(self, mask: str) -> Identity | None:
         return file_identity(Path(self._masks.folder or "") / mask)
+
+    def _moved(self, image: str) -> bool:
+        """Whether a mask's change time moved since the scan (Windows, OME-Zarr: not recorded)."""
+        return any(self._time(mask) != time for mask, time in self._times.get(image, {}).items())
 
     def _key(self, image: str, masks: Mapping[str, tuple]) -> dict:
         """Return everything the image's counts depend on, as JSON data."""
