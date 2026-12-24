@@ -393,8 +393,11 @@ def image_map(
     here = {c: every & set(intensity.flagged_images(c)) for c in channels}
     whole = every.difference(*here.values())  # named by no channel's check, such as lost tissue
     for c in channels:
-        framed, where = here[c] | whole, f" in {esc(c)}" if channels[1:] else ""
-        some = f"{where}: {plural(len(framed), 'image')}"
+        framed, own = here[c] | whole, here[c] or not whole  # lost tissue is of no channel
+        some = f" in {esc(c)}" if channels[1:] and own else ""
+        some += f": {plural(len(here[c] if own else whole), 'image')}"
+        if own and whole:
+            some += f", and {plural(len(whole), 'image')} as a whole"
         if len(framed) < len(every):
             some += f" of the {len(every)} in the table at the top"
         drawn = _one_map(inputs, intensity, (c, measured.get(c, MEDIAN)), framed)

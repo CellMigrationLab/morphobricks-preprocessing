@@ -118,6 +118,27 @@ def test_kept_stacks_say_that_their_brightness_was_not_compared(inputs):
     assert unmeasured(replace(kept, manifest=replace(kept.manifest, files=one))) == ""
 
 
+@pytest.mark.parametrize(
+    ("stacks", "said"),
+    [
+        (1, "1 of 5 images is a Z-stack and was left out when brightness and background were"),
+        (2, "2 of 5 images are Z-stacks and were left out when brightness and background were"),
+    ],
+)
+def test_stacks_beside_plane_images_are_said_to_be_left_out(inputs, stacks, said):
+    first = inputs.manifest.files[0]
+    kinds = [VOLUME] * stacks + [first.image_kind] * (5 - stacks)
+    files = tuple(
+        replace(first, relative_path=f"{c}/r/{i}.tif", labels=(c, "r", "s"), image_kind=kind)
+        for i, (c, kind) in enumerate(zip("abaab", kinds, strict=True))
+    )
+    page = replace(inputs, manifest=replace(inputs.manifest, files=files))
+    assert unmeasured(page).startswith(said) and "not compared between" not in unmeasured(page)
+    line = one_line(page, [])
+    assert "brightness of the Z-stacks not compared" in line
+    assert "brightness not compared between" not in line
+
+
 def test_a_stack_with_one_time_point_is_not_called_the_first():
     label = "Slice 3 of 5, first time point, channel DNA: the middle slice."
     assert timeless(label) == "Slice 3 of 5, channel DNA: the middle slice."
@@ -201,15 +222,27 @@ def test_the_table_of_warnings_gives_the_same_advice_on_pairing_as_the_card(inpu
 def test_the_one_line_holds_what_the_cards_say_and_points_to_them(inputs):
     page = with_findings(inputs, intensity(DIM_DAY))
     line = one_line(page)
-    assert "DNA is the dimmest in day2" in line
+    assert "day2 is the dimmest repeat in DNA" in line
     assert f"; {len(actions(page, ()))} things to look at in all, listed below." in line
     said = Action("check", "Long title", "", (), short="30 % of the Cells have no Nuclei inside")
     line = one_line(inputs, [said])
     assert "30 % of the Cells have no Nuclei inside" in line and "1 thing to look at" in line
-    first, *others = inputs.manifest.files
-    sizes = (replace(first, shape=(2, 32, 32), labels=("other", *first.labels[1:])), *others)
-    page = replace(inputs, manifest=replace(inputs.manifest, files=sizes))
-    assert "the conditions were imaged differently (image size)" in one_line(page)
+
+
+def test_the_one_line_names_a_size_only_when_it_is_a_setting(inputs):
+    first = inputs.manifest.files[0]
+
+    def line(**sides):
+        files = tuple(
+            replace(first, relative_path=f"{c}/r/{i}.tif", labels=(c, "r", "s"), shape=(2, n, n))
+            for c, sizes in sides.items()
+            for i, n in enumerate(sizes)
+        )
+        return one_line(replace(inputs, manifest=replace(inputs.manifest, files=files)), [])
+
+    assert "; image size differs between the conditions" in line(a=(64, 64), b=(32, 32))
+    assert "image size" not in line(a=(64, 60), b=(32, 30))  # cores or crops, each its own
+    assert "image size" not in line(a=(64,), b=(32,))  # one slide each
     assert in_text("Z step") == "Z step" and in_text("Image size") == "image size"
 
 

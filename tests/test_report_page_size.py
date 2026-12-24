@@ -194,7 +194,10 @@ def test_without_any_pixel_size_the_one_card_speaks_of_pixels(inputs):
 def test_the_same_pixels_without_a_size_only_ask_for_it(inputs):
     found = only(sized(inputs, (64, 64, None), (64, 64, None)))
     assert found.title == f"{GIVE}2 of 2 images have none"
-    assert found.found == "Without it, nothing in these images can be measured in micrometres."
+    assert found.found == (
+        "Without it, nothing in these images can be measured in micrometres. "
+        "The magnification could still differ between the images."
+    )
     assert (len(found.steps), found.body) == (3, "")
 
 

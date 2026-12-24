@@ -68,6 +68,8 @@ _SETTINGS: tuple[tuple[str, Callable[[Sequence[FileEntry]], dict[str, str]]], ..
     ("Time points", lambda files: {f.relative_path: str(f.t_count) for f in files}),
 )
 """Each setting's value by image, as text; an image without a known value is left out."""
+_EXTENTS = ("Image size", "Slices", "Time points")
+"""How much an image holds: a setting only where the images of a condition share it."""
 
 
 def _by_condition(inputs: PageInputs) -> dict[str, list[FileEntry]]:
@@ -87,12 +89,15 @@ def in_text(setting: str) -> str:
     return setting if setting.startswith("Z ") else setting.lower()
 
 
-def settings_apart(inputs: PageInputs) -> dict[str, str]:
+def settings_apart(inputs: PageInputs, *, shared: bool = False) -> dict[str, str]:
     """Return the settings with no value in common between two conditions, and their values.
 
     No limit is needed: a setting counts when no image of one condition shares its value with
     any image of another. Such a difference cannot be told from the effect of the condition. An
     unknown value is no difference: only recorded values are compared.
+
+    With ``shared``, an extent (:data:`_EXTENTS`) counts only when each condition has two images
+    or more and one value: slides, cores and crops have a size of their own, which is no setting.
     """
     conditions, found = _by_condition(inputs), {}
     for name, read in _SETTINGS:
@@ -103,6 +108,10 @@ def settings_apart(inputs: PageInputs) -> dict[str, str]:
         }
         values = {c: v for c, v in values.items() if v}
         sets = list(values.values())
+        if shared and name in _EXTENTS:
+            several = all(len(conditions[c]) > 1 and len(v) == 1 for c, v in values.items())
+            if not several:
+                continue
         if any(not a & b for i, a in enumerate(sets) for b in sets[i + 1 :]):
             each = [f"{inputs.condition(c)} {_few(v)}" for c, v in values.items()]
             found[name] = named(each)
@@ -128,12 +137,24 @@ def setting_facts(inputs: PageInputs) -> list[str]:
     ]
 
 
+def planes_compared(inputs: PageInputs) -> bool:
+    """Return True when the brightness of plane images of two conditions or more was read."""
+    planes = {f.labels[0] for f in inputs.manifest.files if f.image_kind != VOLUME}
+    return inputs.findings.intensity is not None and len(planes) > 1
+
+
 def unmeasured(inputs: PageInputs) -> str:
-    """Return that the brightness of kept Z-stacks was not compared between the conditions."""
+    """Return that kept Z-stacks were not compared, or left out where plane images were."""
     files = inputs.manifest.files
     stacks = sum(f.image_kind == VOLUME for f in files)
     if not stacks or len({f.labels[0] for f in files}) < 2:
         return ""
+    if planes_compared(inputs):
+        left = "is a Z-stack and was" if stacks == 1 else "are Z-stacks and were"
+        return (
+            f"{stacks} of {len(files)} images {left} left out when brightness and background were "
+            "compared."
+        )
     these = "the images are" if stacks == len(files) else f"{stacks} of {len(files)} images are"
     return (
         f"Brightness and background were not compared between the conditions: {these} Z-stacks. To "
@@ -311,6 +332,7 @@ __all__ = [
     "backgrounds",
     "condition_names",
     "imaging_table",
+    "planes_compared",
     "setting_facts",
     "settings_apart",
     "unmeasured",
