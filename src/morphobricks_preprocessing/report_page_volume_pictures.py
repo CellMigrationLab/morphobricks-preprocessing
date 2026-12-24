@@ -82,6 +82,14 @@ def _order(files: Iterable[FileEntry]) -> list[FileEntry]:
     return leading + [f for f in stacks if f not in leading]
 
 
+def timeless(label: str) -> str:
+    """Return the caption of a picture without its time point: of an image that has only one.
+
+    Such an image can be a later time point of a recording saved as one file for each.
+    """
+    return label.replace(", first time point", "").replace(" at the first time point", "")
+
+
 def _share(ordered: list[FileEntry], first: int, found: Mapping, room: int) -> int:
     """Return the bytes one picture may take, so that as many Z-stacks as possible have theirs.
 
@@ -121,7 +129,8 @@ def run_pictures(
             png, note = fitted(item.png, each)
             channel = entry.channel_ids[item.channel]
             masks = _drawn(volume.evidence, item, path, paths)
-            label = scrub(" ".join(filter(None, (item.label, note))), inputs.roots)
+            text = item.label if entry.t_count > 1 else timeless(item.label)
+            label = scrub(" ".join(filter(None, (text, note))), inputs.roots)
             key = f"stack-{number}-{item.channel}-{item.kind}"
             shown = (TITLES[item.kind], label, masks, item.limits)
             made.append((StackPicture(key, path, channel, *shown), png))

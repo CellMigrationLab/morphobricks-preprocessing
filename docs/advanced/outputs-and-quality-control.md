@@ -44,6 +44,9 @@ require a new preprocessing run. See
 | `run_execution.json` | How the images were read (images at once, memory cap). | No |
 | `calibration.csv`, `ignored_masks.toml` | Your calibration statements and skipped mask types, if any. | Through the manifest |
 
+Names such as `01` are text. Excel and a plain `pandas.read_csv` turn them into 1: read these columns
+as text, e.g. `dtype={"condition": str, "biological_repeat": str, "technical_repeat": str, "position_id": str}`.
+
 Each file is described in [every output file in detail](#every-output-file-in-detail); the
 formats are in the [contract](contract.md).
 
@@ -90,19 +93,35 @@ Read it as a description, not a verdict:
   and outlines of another image that match by chance are not found, so look at the pictures too.
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
 - "Image quality not checked" at the top means that an empty list says nothing about the images:
-  Z-stacks kept in 3-D have no such check, and a movie is judged as a whole, so a bad time point
-  or a drift over time is not seen. Look at some of them yourself.
+  Z-stacks kept in 3-D have no such check, and each movie is judged as a whole, and over time
+  only its brightness is checked: a blurred or shifted time point is not seen. Look at some of them yourself.
 - The first card names the settings (image size, pixel size, Z step, slices, time points) that no
   image of one condition shares with any image of another. Such a difference can look like an
-  effect of the condition. "Conditions" lists these settings and the brightness of each condition.
+  effect of the condition. Image size, slices and time points are named only when all images of a
+  condition (two or more) have the same: slides, cores and crops do not. "Conditions" lists these settings and the brightness of each condition.
   It is a description: no limit is set and no test is made.
 - A card names each channel whose **background** (darkest pixels) is at least 1.5 times brighter in
   one condition than in another, and brighter in every one of its images. Look up the exposure, the
   lamp or laser power and the gain. If they differ, do not compare brightness between these
   conditions.
 - For **films**, a card shows the first, the middle and the last time point of up to 6 films (up to
-  12 with more conditions) and the brightness at every time point. Nothing is judged: play each
-  film from start to end.
+  12 with more conditions), from as many conditions and repeats as possible, and the brightness at
+  every time point; the other films are named. It says how much the brightest pixels change. A slow
+  change can be a dye still entering the cells, bleaching or the biology: do not compare brightness
+  between time points until you know. Play each film from start to end.
+- **A time point much darker than the one before and after** has a "Please check" card: its brightest
+  pixels are below 85 % of both neighbours, and the drop is at least 5 times the usual step of the
+  film. Every film of 9 time points or more is judged, shown or not. Not found: two dark time points
+  in a row, a dark first or last one, blur. The limits are provisional, and nothing is left out.
+- **A film that grows brighter or fades throughout** has a "Please check" card from 2-fold, between its
+  first and its last three time points, when the brightness goes the same way through the film. The
+  images cannot say whether a dye was still entering, the signal bleached or the biology changed.
+- **Brightness cut off below the highest value of the files**: a 10-, 12- or 14-bit camera writes at most
+  1,023, 4,095 or 16,383 into a 16-bit file. An image whose highest value is exactly one of these, with
+  many pixels at it, has a "Please check" card. Images kept as Z-stacks are not looked at. Provisional.
+- The time points of one recording belong together: they are neither repeats nor separate images.
+- Every fold includes the camera's offset and the background, so the true fold above the background
+  is usually larger.
 - Images whose names differ only in a time point (`embryo1_t001`, `embryo1_t051`; three or more
   in one folder) are time points of one recording. Those far from the others of their repeat are
   a note, not images that may be faulty: a sample changes with time. The run still records the
@@ -136,7 +155,8 @@ Read it as a description, not a verdict:
 - "Uneven light and fixed shadows" (and "Light" in `discovery_report.txt`): from 30 images per biological repeat and channel, it
   says whether the same place of every image is darker: a fixed shadow (dirt in the light path)
   or uneven light (corners more than 20 % darker than the centre). It says how strong, in which
-  channel, and what to do. When each repeat is one plate, such a shadow and the repeat cannot be
+  channel, and what to do: clean the light path for a shadow; for dark corners, have the alignment
+  and the field stop checked, as cleaning does not cure them. When each repeat is one plate, such a shadow and the repeat cannot be
   told apart. It is an observation: no image is corrected or left out, and the run goes on. With
   too few images, colour images or kept Z-stacks it says "not assessed" and why. Pixel values
   are used as stored: a camera offset makes a shadow look weaker and can hide it. After a run that

@@ -14,6 +14,7 @@ from types import MappingProxyType
 import numpy as np
 import tifffile
 
+from ..plane_errors import MASK_DAMAGED, not_the_file
 from ..tiff_incomplete import lost_end
 from ..zarr_input import (
     NgffError,
@@ -89,7 +90,20 @@ _HEADER_ERRORS = (
 
 
 class MaskDamagedError(ValueError):
-    """Raised for a TIFF mask whose header is damaged or whose end is missing; names the mask."""
+    """Raised for a mask file that is damaged or incomplete (``MASK_DAMAGED``); names the mask."""
+
+    code = MASK_DAMAGED
+
+
+def unreadable_mask(message: str, exc: Exception) -> ValueError:
+    """Return the error, saying ``message``, of a mask whose pixels raised ``exc`` when read.
+
+    A :class:`MaskDamagedError`, or a plain ``ValueError`` when the file is not known to be
+    damaged: too little memory, a missing package, a read the system refused, or an error with
+    its own code (a codec whose memory is not measured).
+    """
+    known = not_the_file(exc) or getattr(exc, "code", None) not in (None, MASK_DAMAGED)
+    return (ValueError if known else MaskDamagedError)(message)
 
 
 @contextmanager

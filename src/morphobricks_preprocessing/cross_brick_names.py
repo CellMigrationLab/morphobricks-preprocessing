@@ -36,6 +36,7 @@ from .entry_record import (
     write_entry_record,
 )
 from .entry_settings import PLACEHOLDER
+from .plane_errors import MASK_DAMAGED, image_at_fault
 from .run_inputs_request import BINARY_MASK_POLICIES
 
 __all__ = [
@@ -65,4 +66,6 @@ __all__ = [
     "run_folder_part",
     "source_part",
     "EntryRecordError",
+    "MASK_DAMAGED",
+    "image_at_fault",
 ]

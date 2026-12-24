@@ -41,6 +41,7 @@ from .header import (
     open_labels,
     open_tiff,
     refuse_lossy,
+    unreadable_mask,
 )
 from .labels import check_labels
 from .layout import (
@@ -423,7 +424,7 @@ def _check_stored(pages: Iterable[tifffile.TiffPage | tifffile.TiffFrame | None]
 
 @contextmanager
 def _naming(mask: MaskFile) -> Iterator[None]:
-    """Turn what a missing or damaged page raises into a ``ValueError`` with what to do.
+    """Turn what a missing or damaged page raises into a ``MaskDamagedError`` with what to do.
 
     It names the mask, and says to copy or save it again unless the error does: ``tifffile``'s and
     the codecs' own errors, which change with their versions, do not.
@@ -435,7 +436,8 @@ def _naming(mask: MaskFile) -> Iterator[None]:
     ) as exc:  # fmt: skip
         said = str(exc).rstrip(".") or type(exc).__name__
         advice = "" if _ADVICE.search(said) else ". Copy or save it again"
-        raise ValueError(f"the mask {mask.path} cannot be read: {said}{advice}") from exc
+        said = f"the mask {mask.path} cannot be read: {said}{advice}"
+        raise unreadable_mask(said, exc) from exc
 
 
 def _read_zarr_plane(

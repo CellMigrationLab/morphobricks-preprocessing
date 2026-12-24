@@ -142,7 +142,8 @@ def test_the_imaging_table_gives_each_conditions_middle_brightness():
     def one(condition, value):
         return Fake(condition=condition, channels=("dna",), median=(value,), p_high=(2 * value,))
 
-    found = Fake(summaries=[one("a", 100.0), one("a", 300.0), one("b", 10.0)])
+    values = [one("a", 100.0), one("a", 300.0), one("b", 10.0)]
+    found = Fake(summaries=values, tissue=False)
     table = imaging_table(_inputs([_file("a/1.tif"), _file("b/1.tif")], found), {"a": "ctrl"})
     assert "ctrl" in table and "200" in table and "10" in table
     assert imaging_table(_inputs([_file("a/1.tif")], found), {}) == ""

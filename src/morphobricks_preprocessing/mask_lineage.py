@@ -398,6 +398,7 @@ def publish_file(
     relative: str,
     write: Callable[[Path], None],
     finish: Callable[[Path], Mapping[str, object]],
+    recheck: Callable[[], None] | None = None,
 ) -> Mapping[str, object]:
     """Publish one output file written by ``write`` and the line ``finish`` returns for it.
 
@@ -405,6 +406,8 @@ def publish_file(
     fills a synced temporary file in the target folder and ``finish`` re-reads it, checks it
     and returns its lineage record (raising ``ValueError`` when it is not as written); (2) the
     line; (3) the rename. A failure raised in any step leaves nothing published.
+    Writing the file can take minutes, so the lineage is read only for (2), right after
+    ``recheck``, which raises to refuse the publication for what was written meanwhile.
 
     Returns
     -------
@@ -414,11 +417,13 @@ def publish_file(
     target = masks_root / relative
     lineage = masks_root / relative.split("/", 1)[0] / LINEAGE_FILENAME
     created = _make_folders(target.parent, masks_root)
-    previous = lineage.read_text(encoding="utf-8") if lineage.is_file() else None
     temporary = None
     try:
         temporary = _write_temporary(target, write)  # (1)
         record = finish(temporary)
+        if recheck is not None:
+            recheck()
+        previous = lineage.read_text(encoding="utf-8") if lineage.is_file() else None
         _write_lines(lineage, (previous or "") + line_text(record))  # (2)
         try:
             if target.exists():

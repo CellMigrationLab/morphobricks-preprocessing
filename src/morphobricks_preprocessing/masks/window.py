@@ -51,7 +51,7 @@ from ..windows import (
     _zarr_source,
     check_level,
 )
-from .header import first_series, open_labels, refuse_lossy
+from .header import first_series, open_labels, refuse_lossy, unreadable_mask
 from .labels import check_labels
 from .layout import _stated, _stated_axes, _tiff_axes, _wanted_plane, _yx, check_recorded
 from .model import _YX, FOLDER, PLANE_AXES, MaskFile
@@ -108,10 +108,16 @@ def read_mask_window(
     """
     check_level(level)
     wanted = _wanted_plane(mask, z, t)
-    with _mask_source(mask, masks_folder, experiment_root, memory_limit) as (source, mapping, path):
-        # An axis the mask lacks has no coordinate (``_wanted_plane`` allowed only None or 0).
-        z, t = (wanted[r] if mapping.index_of(r) is not None else None for r in ("Z", "T"))
-        window = _read_source(source, mapping, path, bounds, (0,), z, t, memory_limit)[0]
+    where = (mask, masks_folder, experiment_root)
+    try:
+        with _mask_source(*where, memory_limit) as (source, mapping, path):
+            # An axis the mask lacks has no coordinate (``_wanted_plane`` allowed only None or 0).
+            z, t = (wanted[r] if mapping.index_of(r) is not None else None for r in ("Z", "T"))
+            window = _read_source(source, mapping, path, bounds, (0,), z, t, memory_limit)[0]
+    except (WindowError, MaskReadError):
+        raise
+    except PlaneReadError as exc:  # a damaged TIFF mask
+        raise MaskReadError(str(exc)) from exc
     check_labels(window, f"the mask {mask.path}")
     return window
 
@@ -203,7 +209,7 @@ class MaskWindows:
         except WindowError:
             raise
         except PlaneReadError as exc:  # a damaged part: as a plane read whole says it
-            raise ValueError(str(exc)) from exc
+            raise unreadable_mask(str(exc), exc) from exc
 
 
 @contextmanager
@@ -263,7 +269,17 @@ def _mask_source(
 
 
 class MaskReadError(PlaneReadError, ValueError):
-    """A part of an OME-Zarr mask cannot be read, usually because it is damaged."""
+    """A part of a mask cannot be read by window, usually because it is damaged.
+
+    Its ``code`` is ``MASK_DAMAGED``, or None when the file is not known to be damaged
+    (:func:`.header.unreadable_mask`).
+    """
+
+    @property
+    def code(self) -> str | None:
+        """Return the code that :func:`.header.unreadable_mask` gives the error it came from."""
+        cause = self.__cause__
+        return None if cause is None else getattr(unreadable_mask("", cause), "code", None)
 
 
 def _naming_mask(read: Callable[..., None], mask: MaskFile) -> Callable[..., None]:

@@ -198,7 +198,8 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
                 "have one?",
                 "If not, find the right mask file or segment the image again, then run "
                 "preprocessing and the mask step again. Do not measure with this mask.",
-                "If they lie on the cells but many cells have none, count no cells in this image.",
+                "If they lie on the cells but many cells have none, correct the segmentation "
+                "before you count or measure.",
                 "If the outlines are right, for example where the stain is absent or failed, keep "
                 "the mask.",
             ),

@@ -381,7 +381,8 @@ rule to it, and names the `--rule` that continues it and a free ID.
   pictures, delete its whole folder. A picture you edit under its own name is replaced when its
   mask is written again: keep edits elsewhere.
 - **One `tissue-mask` at a time per mask ID.** Two commands writing the same mask ID at once can
-  lose lines of `mask_lineage.jsonl`, and a mask without its line cannot be used: the command then
+  lose pictures of each other's masks and, if they save a mask in the same instant, a line of
+  `mask_lineage.jsonl`. A mask without its line cannot be used: the command then
   stops with an error after its last image, which names the masks and says what to do. Run them one
   after the other, or give each its own `--to`.
 - **Do not add files while it runs.** The experiment and masks folders are listed once, before the

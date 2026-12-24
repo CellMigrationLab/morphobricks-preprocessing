@@ -189,7 +189,11 @@ def size_text(inputs: PageInputs) -> str:
     if sizes.size_differs or sizes.pixels_differ:
         return f"{text} The area they show differs or may differ: see the card on their size."
     one = sizes.known[0]
-    return f"{text} One pixel is {_pixel(one.size)}, so each shows {_by(one.field)} µm."
+    return f"{text} One pixel is {_pixel(one.size)}, so {_each(sizes)} {_by(one.field)} µm."
+
+
+def _each(sizes: _Sizes) -> str:
+    return "it shows" if len(sizes.images) == 1 else "each shows"
 
 
 def _stacks_text(files: Sequence[FileEntry]) -> str:
@@ -203,7 +207,7 @@ def _stacks_text(files: Sequence[FileEntry]) -> str:
     elif sizes.size_differs or sizes.pixels_differ:
         text += " The area they show differs or may differ: the table under Z-stacks lists each."
     else:
-        text += f" One pixel is {_pixel(one.size)}, so each shows {_by(one.field)} µm."
+        text += f" One pixel is {_pixel(one.size)}, so {_each(sizes)} {_by(one.field)} µm."
     steps = [z_micrometres(f) for f in files]
     known = [step for step in steps if step is not None]
     if not known:
@@ -324,7 +328,11 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
         "Run preprocessing again. No pixel value changes.",
     )
     if sizes is None or not (sizes.pixels_differ or sizes.known):
-        return Action("check", title, found, steps, sections=("data",))
+        stacked = _measured(inputs.manifest.files, stacks=True)
+        same = stacked is not None and not stacked.pixels_differ and not stacked.known
+        if len(inputs.manifest.files) > 1:
+            found += " The magnification could still differ between the images."
+        return Action("check", title, found, steps, sections=("data",), compare=not same)
     if sizes.pixels_differ:
         title += ", and the images differ in size"
         low, high = _ends(sizes.images, "count")
@@ -368,11 +376,15 @@ def _ends(images: Sequence[_Image], of: str) -> tuple[_Image, _Image]:
 
 
 def _pixels(images: Sequence[_Image]) -> str:
-    low, high = _ends(images, "count")
-    if low.pixels == high.pixels:
+    heights, widths = zip(*(i.pixels for i in images), strict=True)
+    if len({*heights}) == len({*widths}) == 1:
         who = "The image has" if len(images) == 1 else "Every image has"
-        return f"{who} {_by(low.pixels)} pixels (height × width)"
-    return f"The images have from {_by(low.pixels)} to {_by(high.pixels)} pixels (height × width)"
+        return f"{who} {_by(images[0].pixels)} pixels (height × width)"
+    (high, wide) = (
+        f"{min(sides)} to {max(sides)}" if min(sides) < max(sides) else f"{sides[0]}"
+        for sides in (heights, widths)
+    )
+    return f"The images are {high} pixels high and {wide} pixels wide"
 
 
 def _number(value: float) -> str:

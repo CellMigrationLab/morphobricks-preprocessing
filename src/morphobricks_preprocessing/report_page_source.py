@@ -352,7 +352,7 @@ def _in_parts(output: Path, experiment_root: Path | None) -> tuple[object, _Rows
     try:
         groups = None
         if scan.pools is not None:
-            groups = replace(pooled_groups(scan.pools), times=scan.times)
+            groups = replace(pooled_groups(scan.pools), times=scan.times, limits=scan.limits)
     except Exception as exc:  # the whole read's pooling says it, where it says it
         raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
     return inputs, _Rows(scan.identities, lambda _: scan.intensity, lambda: groups)

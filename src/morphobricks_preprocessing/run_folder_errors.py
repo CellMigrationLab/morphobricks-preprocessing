@@ -90,6 +90,9 @@ _NOTHING = "Nothing was read or written."
 _NOT_READ = "The file(s) named were not read."
 """The closing sentence of a refusal raised after ``RunInputs.open`` returned, while a brick reads
 the run (Spec ADR 0007, "A refusal at read time"): other files may have been read by then."""
+_NOT_USED = "Do not use results computed from the file(s) named."
+"""The same for :meth:`.run_inputs.RunInputs.refuse_changed_content`, which a brick calls once it
+has read everything: the files named were read by then, and what was computed is not valid."""
 _LISTED = 10
 """How many paths a message names before ", and k more"."""
 
@@ -284,6 +287,7 @@ def run_folder_stale(
     reason: str | Mapping[str, str],
     *,
     at_read: bool = False,
+    at_end: bool = False,
     note: str = "",
 ) -> RunFolderError:
     """Return ``RUN_FOLDER_STALE``: files the run recorded changed, were added or are gone.
@@ -301,6 +305,9 @@ def run_folder_stale(
         True when raised after ``RunInputs.open`` returned, as a file is read: the text then ends
         "The file(s) named were not read." instead of "Nothing was read or written." (Spec ADR
         0007, "A refusal at read time"); the code, paths and reasons are the same.
+    at_end
+        True when raised by :meth:`.run_inputs.RunInputs.refuse_changed_content`, after the files
+        were read: the text then ends "Do not use results computed from the file(s) named."
     note
         A sentence more about the files, at the end.
     """
@@ -313,13 +320,14 @@ def run_folder_stale(
         if set(reasons) != set(paths):
             raise ValueError("the reasons must name exactly the files of paths")
     reason = strongest_reason(reasons.values())
+    closing = _NOT_USED if at_end else _NOT_READ if at_read else _NOTHING
     return RunFolderError(
         STALE,
         f"{STALE}: {len(paths)} file(s) the run recorded changed or are gone since the run: "
         f"{_listed(list(paths))}. First find out why: preprocessing again accepts the files as "
         "they are now and replaces this run. If the change was not intended, put the original "
         "files back. If it was, run preprocessing again (and the mask step when a mask "
-        f"changed). {_NOT_READ if at_read else _NOTHING}{note and f' {note}'}",
+        f"changed). {closing}{note and f' {note}'}",
         paths,
         reason,
         reasons,

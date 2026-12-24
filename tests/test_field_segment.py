@@ -15,11 +15,12 @@ import pytest
 import tifffile
 
 from cellpose_stub import install
+from morphobricks_preprocessing import field_segment
 from morphobricks_preprocessing import workflow as wf
 from morphobricks_preprocessing.field_files import FieldRefused
 from morphobricks_preprocessing.field_segment import FieldSegmenter, recorded_way
 from morphobricks_preprocessing.segmentation_cellpose import Settings
-from morphobricks_preprocessing.segmentation_record import read_record, record_path
+from morphobricks_preprocessing.segmentation_record import mask_sha256, read_record, record_path
 from test_dataset_field import NEW, _experiment, _files, _image, _register
 from test_field_masks import _mask, _whole
 from test_segmentation_cellpose_real import ASKED, _weights
@@ -248,6 +249,31 @@ def test_masks_made_in_two_ways_are_refused(tmp_path, stub):
     assert "2 ways" in refused.message
     (masks / "Cells" / one[0]).unlink()  # the only mask made the other way
     assert recorded_way(masks, "Cells").choice == CELLS
+
+
+@pytest.mark.parametrize("left", [0, 1, 5])
+def test_the_settings_of_masks_all_replaced_since_are_refused(tmp_path, stub, left):
+    """One mask as recorded is enough: the others may be corrected by hand."""
+    _, _, masks = _segmented(tmp_path, CELLS)
+    found = sorted((masks / "Cells").rglob("*.tif"))
+    assert len(found) == 6
+    for path in found[: len(found) - left]:
+        tifffile.imwrite(path, np.ones_like(tifffile.imread(path)), photometric="minisblack")
+    if left:
+        assert recorded_way(masks, "Cells").choice == CELLS
+        return
+    refused = _refused(lambda: recorded_way(masks, "Cells"), "masks_not_recorded")
+    assert "replaced or changed since" in refused.message and "overwrite" in refused.action
+
+
+def test_no_more_masks_are_hashed_than_needed(tmp_path, stub, monkeypatch):
+    _, _, masks = _segmented(tmp_path, CELLS)
+    hashed = []
+    monkeypatch.setattr(
+        field_segment, "mask_sha256", lambda path: hashed.append(path) or mask_sha256(path)
+    )
+    assert recorded_way(masks, "Cells").choice == CELLS
+    assert len(hashed) == 1
 
 
 def test_masks_without_a_record_are_refused(tmp_path, stub):

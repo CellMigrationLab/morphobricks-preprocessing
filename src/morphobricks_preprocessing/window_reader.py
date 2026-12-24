@@ -140,6 +140,8 @@ def cache_plan(
 class WindowReaderClosedError(WindowError):
     """A window was asked of a window reader after it was closed."""
 
+    of_the_image = False
+
 
 class WindowReader:
     """Read windows of one image, sharing a bounded cache of decoded pieces between them.

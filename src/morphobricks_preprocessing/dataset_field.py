@@ -258,10 +258,11 @@ def _roles(
     return roles
 
 
-def _check_fit(source: _Source, image: str, mapping: AxisMapping) -> None:
+def _check_fit(source: _Source, wanted: _Wanted, mapping: AxisMapping) -> None:
     """Refuse an image that the run of the whole experiment would refuse."""
+    image, masks = wanted.image, [path for paths in wanted.masks.values() for path in paths]
     issues = experiment_issues(
-        source.root, source.output, source.recorded, source.described, image, mapping
+        source.root, source.output, source.recorded, source.described, image, mapping, masks
     )
     if issues is None:
         raise FieldRefused(
@@ -325,7 +326,7 @@ def _run(source: _Source, wanted: _Wanted, folder: Path) -> RunResult:
     review = plan.axis_review
     mapping = None if review is None else review.file_mappings.get(image)
     if mapping is not None:  # else the run refuses its axes, below
-        _check_fit(source, image, mapping)
+        _check_fit(source, wanted, mapping)
         if not wanted.allow_zero_planes:
             _check_saved(
                 images / image, image, mapping, next(iter(answers.units.values())).channels

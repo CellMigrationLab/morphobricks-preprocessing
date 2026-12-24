@@ -373,7 +373,7 @@ The mask goes to the experiment's masks folder and its record; register the imag
 
 | Code | Meaning |
 |---|---|
-| `masks_not_recorded`, `masks_not_from_cellpose` | How the first masks were made is not recorded, or another program made them: save the new masks yourself. |
+| `masks_not_recorded`, `masks_not_from_cellpose` | How the first masks were made is not recorded, or another program made them: save the new masks yourself. `masks_not_recorded` also means that every mask was replaced or changed since its settings were recorded. Save the masks of new images yourself; or segment the images again with overwrite, which replaces the masks there now, hand corrections included (keep a copy). Correcting some masks by hand is fine. |
 | `masks_made_differently` | The masks there were made in more than one way: segment every image again in one. |
 | `segmentation_not_available` | Cellpose, its model or the recorded device is not here. |
 | `segmentation_differs` | The model file, a version or a setting is not the recorded one. |

@@ -83,13 +83,19 @@ LEVEL = 0
 class WindowBoundsError(WindowError, ValueError):
     """The bounds are not whole numbers, empty, or not inside the plane."""
 
+    of_the_image = False
+
 
 class WindowLevelError(WindowError, ValueError):
     """A resolution level other than the full-resolution level 0 was asked."""
 
+    of_the_image = False
+
 
 class WindowChannelError(WindowError, ValueError):
     """The channels are not distinct C indices of the image, or none was asked."""
+
+    of_the_image = False
 
 
 class WindowMemoryError(WindowError, PlaneMemoryError):
@@ -98,6 +104,8 @@ class WindowMemoryError(WindowError, PlaneMemoryError):
 
 class WindowSourceChangedError(WindowError):
     """The image changed (or went missing) since a window reader was opened on it."""
+
+    of_the_image = False
 
 
 @dataclass(frozen=True)

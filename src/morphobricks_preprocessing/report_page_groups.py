@@ -21,6 +21,7 @@ from morphobricks_normalization.fitting import ChannelScopeIncompleteError
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.summaries import ImageSummary, image_summaries
 
+from .camera_limit import CameraLimits
 from .intensity import cumulative_share, repeat_distributions
 from .report import group_summaries, pooled_summary
 from .report_page_model import Curve, RepeatGroups
@@ -109,15 +110,21 @@ def time_summaries(planes: Sequence[PlaneRecord]) -> tuple[ImageSummary, ...]:
 def with_times(
     groups: RepeatGroups, records: Sequence[PlaneRecord], paths: Collection[str]
 ) -> RepeatGroups:
-    """Return ``groups`` with the summary of each time point of the films ``paths``."""
+    """Return ``groups`` with what single planes say of an image, from the rows of every one.
+
+    The summary of each time point of the films ``paths``, and the images cut off at a camera's
+    limit (:mod:`.camera_limit`).
+    """
     planes: dict[str, list[PlaneRecord]] = {path: [] for path in sorted(paths)}
+    limits = CameraLimits()
     for record in records:
+        limits.add(record)
         if record.source_relative_path in planes:
             planes[record.source_relative_path].append(record)
     times: Mapping[str, tuple[ImageSummary, ...]] = {
         path: time_summaries(found) for path, found in planes.items() if found
     }
-    return replace(groups, times=times)
+    return replace(groups, times=times, limits=limits.found())
 
 
 def _curve(condition: str, repeat: str, pooled: object) -> Curve:
