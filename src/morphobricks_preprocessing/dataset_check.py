@@ -46,6 +46,7 @@ from .image_consistency import ARRANGED_DIFFERENTLY
 from .image_type import ImageTypeReview, review_image_type
 from .manifest import RunManifest
 from .mask_checks import mask_issues
+from .over_limit_advice import ADVISED, ConvertCommand, with_advice
 from .physical_check import undeclared_mask_types
 from .planes import DEFAULT_MEMORY_LIMIT, check_planes
 from .required_description import description_required_issue, is_published
@@ -285,7 +286,9 @@ def _mask_planes(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
     return [i for i in mask_issues(pre.masks, pre.metadata, review) if i not in said]
 
 
-def _planes_over_memory(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
+def _planes_over_memory(
+    pre: Preflight, review: AxisReview, output: Path, missing_as_singleton: bool
+) -> list[ValidationIssue]:
     """Return, as warnings, the planes the run refuses at its default memory limit.
 
     Warnings, since the run may be given a higher limit (``--memory-limit``). Images the axis
@@ -299,12 +302,11 @@ def _planes_over_memory(pre: Preflight, review: AxisReview) -> list[ValidationIs
     }
     skip = {*review.axis_error_files, *small}
     mappings = {path: m for path, m in review.file_mappings.items() if path not in skip}
-    codes = ("plane_over_memory_limit", "compression_not_bounded")
-    return [
-        warning(i.code, i.message, i.paths, i.action)
-        for i in check_planes(pre.discovery.root, mappings)
-        if i.code in codes
-    ]
+    root, roles = pre.discovery.root, review.mapping.roles_string
+    command = ConvertCommand(root, roles, output, pre.excluded, missing_as_singleton)
+    found = [i for i in check_planes(root, mappings) if i.code in ADVISED]
+    advised = with_advice(found, root, mappings, command, DEFAULT_MEMORY_LIMIT)
+    return [warning(i.code, i.message, i.paths, i.action) for i in advised]
 
 
 def check_findings(
@@ -355,7 +357,7 @@ def check_findings(
             *z_step_warnings(pre, review.file_mappings),  # #750
             *mixed_kinds(pre, review),
             *_mask_planes(pre, review),
-            *_planes_over_memory(pre, review),
+            *_planes_over_memory(pre, review, output, missing_as_singleton),
         )
         kind = review_image_type(pre.metadata, review, declared=published_image_type(output))
     if write:

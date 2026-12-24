@@ -6,14 +6,17 @@ guards itself, on every route and before any read (Spec ADR 0009, *The consumer'
 guards*): it passes its declared ``volume_support``, ``mixed_volume_support`` and
 ``requires_calibration``, and a run breaking them is refused with every offending image. The
 rules are the early check's own (:func:`.consumer_rules.offences`), read from the recorded
-sizes and calibration; no pixel is read.
+sizes and calibration; no pixel is read. :meth:`ConsumerInputs.check_consumer_file` takes the
+values from the file the brick ships, so that the brick repeats neither them nor the reading.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from importlib import resources
+from typing import TYPE_CHECKING, Self
 
+from .consumer_manifest import FILENAME, read_manifest_bytes
 from .consumer_rules import DIMENSIONS_NOT_ALLOWED, ImageFacts, offence_lines, offences
 from .manifest_versions import CLOSED_VERSIONS
 from .recorded_sizes import PIXELS
@@ -146,6 +149,32 @@ class ConsumerInputs:
                 "leave those images out, project the stacks or state the pixel sizes in "
                 f"calibration.csv, and run preprocessing again ({DIMENSIONS_NOT_ALLOWED})."
             )
+
+    def check_consumer_file(self, package: str) -> Self:
+        """Return this run, or refuse it when it breaks the package's own consumer manifest.
+
+        :meth:`check_consumer` with the consumer's ID and rules read from the
+        ``morphobricks_consumer.toml`` beside the ``__init__.py`` of ``package`` (its import name).
+
+        Raises
+        ------
+        ValueError
+            For a file that is no valid consumer manifest, naming its errors.
+        ConsumerDimensionsNotAllowedError, RunInputsError
+            As :meth:`check_consumer`.
+        """
+        reading = read_manifest_bytes(resources.files(package).joinpath(FILENAME).read_bytes())
+        if reading.manifest is None:
+            errors = "; ".join(issue.text() for issue in reading.errors)
+            raise ValueError(f"{FILENAME} of {package} is not valid: {errors}")
+        rules = reading.manifest.dimensions
+        self.check_consumer(
+            reading.manifest.consumer,
+            volume_support=rules["volume_support"],
+            mixed_volume_support=rules["mixed_volume_support"],
+            requires_calibration=rules["requires_calibration"],
+        )
+        return self
 
     def _facts(self, fov: object) -> tuple[dict[str, object], ...]:
         """Return an image's recorded calibration as :func:`.consumer_rules.offences` reads it."""

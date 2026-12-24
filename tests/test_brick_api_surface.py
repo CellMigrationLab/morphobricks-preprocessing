@@ -120,6 +120,8 @@ RUN_INPUTS_METHODS = {
         "(self, consumer: 'str', *, volume_support: 'str', mixed_volume_support: 'bool', "
         "requires_calibration: 'Sequence[str]') -> 'None'"
     ),
+    # Owner, 24 December 2026: the same guard, its values read from the brick's own file.
+    "check_consumer_file": "(self, package: 'str') -> 'Self'",
     # Owner, 24 December 2026: a brick's last check before it publishes.
     "refuse_changed_content": "(self, *, progress: 'Checking | None' = None) -> 'None'",
     "read_objects": (

@@ -412,7 +412,7 @@ def test_check_planes_reports_planes_over_the_limit(tmp_path):
     assert found.code == "plane_over_memory_limit"
     assert found.severity is Severity.ERROR
     assert found.paths == ("c/big.tif",)
-    assert "MiB" in found.message and "not even in blocks" in found.message
+    assert found.message.endswith("needed), because it was saved compressed in one piece.")
     assert "memory limit" in found.action and "tiled" in found.action
     # The per-file mappings work as well as the review.
     assert check_planes(tmp_path, dict(review.file_mappings), memory_limit=small) == [found]

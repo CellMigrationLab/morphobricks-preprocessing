@@ -58,14 +58,15 @@ from morphobricks_normalization.histogram import (
 from morphobricks_normalization.ranges import HistogramSettings
 
 from .axes import PLANE_ROLES, AxisMapping, AxisReview
-from .codec_bounds import FIX, READ, refusal_text, unbounded
+from .codec_bounds import refusal_text, unbounded
 from .plane_binning import Binning
 from .plane_blocks import Block, BlockReader
 from .plane_errors import CompressionNotBoundedError, PlaneMemoryError, PlaneReadError
+from .plane_issues import _blocks_issue, _codec_issue, _over_issue, format_bytes
 from .plane_memory import block_memory, read_only_memory, whole_page_memory
 from .tiff_pieces import _Blocking, _largest_piece, _read_tiff_box, _tiff_blocking, page_array
 from .tiff_runs import has_series, page_to_read
-from .validation import ValidationIssue, error, plural, warning
+from .validation import ValidationIssue, error, plural
 from .window_memory import zarr_read_work
 from .zarr_input import (
     NgffError,
@@ -538,6 +539,7 @@ def check_planes(
     memory_limit: int = DEFAULT_MEMORY_LIMIT,
     bin_count: int | None = None,
     histogram_settings: HistogramSettings | None = None,
+    measure: bool = True,
 ) -> list[ValidationIssue]:
     """Check from the headers that every file can be read plane by plane.
 
@@ -554,6 +556,8 @@ def check_planes(
     histogram_settings
         Histogram range of the run, for the memory estimate, which always
         includes the range check; the minimum to maximum if None.
+    measure
+        As :func:`plane_layout`: False for planes only read (a conversion).
 
     Returns
     -------
@@ -579,6 +583,7 @@ def check_planes(
                 bin_count=bin_count,
                 memory_limit=memory_limit,
                 histogram_settings=histogram_settings,
+                measure=measure,
             )
         except PlaneReadError:
             logger.debug("Cannot read %s plane by plane", rel, exc_info=True)
@@ -595,20 +600,7 @@ def check_planes(
     if refused:
         issues.append(_codec_issue(refused, memory_limit))
     if blocked:
-        largest = max(layout.memory_estimate for _, layout in blocked)
-        issues.append(
-            warning(
-                "planes_read_in_blocks",
-                f"The planes of {plural(len(blocked), 'image')} are too large to measure whole "
-                f"within the limit of {format_bytes(memory_limit)}: one channel and its histogram "
-                f"would need up to {format_bytes(largest)}, so blocks are read (exactly the same "
-                "histograms). Reading all channels without a histogram needs another amount.",
-                [rel for rel, _ in blocked],
-                "Nothing needs to be done. To read the planes whole, which is faster, raise "
-                f"the memory limit to {format_bytes(largest)} or more if this computer has "
-                "enough memory.",
-            )
-        )
+        issues.append(_blocks_issue(blocked, memory_limit, measure))
     if unsupported:
         issues.append(
             error(
@@ -621,49 +613,6 @@ def check_planes(
             )
         )
     return issues
-
-
-def _over_issue(over: list[tuple[str, PlaneLayout]], memory_limit: int) -> ValidationIssue:
-    """Return the error naming images whose planes cannot be read within the limit at all."""
-    largest = max(layout.min_memory_estimate for _, layout in over)
-    return error(
-        "plane_over_memory_limit",
-        f"{plural(len(over), 'image')} cannot be read within the memory limit of "
-        f"{format_bytes(memory_limit)}, not even in blocks: the smallest part of a "
-        f"plane that can be read on its own needs up to {format_bytes(largest)}. A "
-        "plane stored compressed in one piece has to be decoded whole.",
-        [rel for rel, _ in over],
-        "Raise the memory limit if this computer has enough memory, or save the "
-        "images again as tiled or uncompressed TIFF files or as OME-Zarr with smaller "
-        "chunks.",
-    )
-
-
-def _codec_issue(refused: list[tuple[str, PlaneLayout]], memory_limit: int) -> ValidationIssue:
-    """Return the error naming images over the limit whose codec has no measured bound."""
-    codecs = sorted({layout.unbounded_codec for _, layout in refused})
-    return error(
-        "compression_not_bounded",
-        f"The planes of {plural(len(refused), 'image')} are too large to read whole within "
-        f"the memory limit of {format_bytes(memory_limit)}, and they are stored with "
-        f"{', '.join(codecs)}, whose decoding memory has not been measured, so they are not "
-        f"read in blocks. {READ}.",
-        [rel for rel, _ in refused],
-        f"{FIX} Or raise the memory limit so that their planes are read whole, if this "
-        "computer has enough memory.",
-    )
-
-
-def format_bytes(n: int) -> str:
-    """Return a size such as ``"1.5 GiB"`` for messages."""
-    if n < 1024:
-        return f"{n:,} bytes"
-    size = n / 1024
-    for unit in ("KiB", "MiB"):
-        if size < 1024:
-            return f"{size:.1f} {unit}"
-        size /= 1024
-    return f"{size:.1f} GiB"
 
 
 def _open(path: str | os.PathLike) -> tifffile.TiffFile:

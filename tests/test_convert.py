@@ -279,8 +279,9 @@ def test_planes_over_the_memory_limit_are_read_and_written_in_blocks(tmp_path, m
         source, data, ome=True, photometric="minisblack", rowsperstrip=4,
         metadata={"axes": "TYX"},
     )  # fmt: skip
-    limit = plane_layout(source, TYX_SWAPPED, memory_limit=1).block_memory_estimate
-    assert limit < plane_layout(source, TYX_SWAPPED).memory_estimate
+    limit = plane_layout(source, TYX_SWAPPED, memory_limit=1, measure=False)
+    limit = limit.block_memory_estimate
+    assert limit < plane_layout(source, TYX_SWAPPED, measure=False).memory_estimate
     reads = []
     original = tiff_pieces._read_segment
     monkeypatch.setattr(tiff_pieces, "_read_segment", lambda *a: reads.append(a[1]) or original(*a))
@@ -433,7 +434,8 @@ def test_planes_that_cannot_be_read_within_the_memory_limit_stop_it_before_writi
         tmp_path / "exp" / "b.tif", compressed, ome=True, photometric="minisblack",
         compression="zlib", rowsperstrip=64, metadata={"axes": "TYX"},
     )  # fmt: skip
-    limit = plane_layout(tmp_path / "exp" / "a.tif", TYX_SWAPPED).memory_estimate
+    a = plane_layout(tmp_path / "exp" / "a.tif", TYX_SWAPPED, measure=False)
+    limit = a.memory_estimate
     result = convert(tmp_path, TYX_SWAPPED, memory_limit=limit)
     assert not result.written
     assert [i.code for i in result.issues if i.is_error] == ["plane_over_memory_limit"]

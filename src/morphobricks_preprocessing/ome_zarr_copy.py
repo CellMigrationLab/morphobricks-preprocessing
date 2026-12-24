@@ -287,7 +287,7 @@ def write_named_zarr(
     dtype
         The pixel type the inspected header gives; a plane of another type is refused.
     memory_limit
-        Working-memory limit per plane, as the run's.
+        Working-memory limit per plane, which is only read (``measure=False``).
 
     Raises
     ------
@@ -302,7 +302,7 @@ def write_named_zarr(
     array = _lay_out(Path(target), layout, dtype, layout.description)
     chunks = chunk_shape(layout.shape)[-2:]
     roles = [role.lower() for role in layout.axes[:-2]]
-    for plane in iter_planes(source, mapping, memory_limit=memory_limit):
+    for plane in iter_planes(source, mapping, memory_limit=memory_limit, measure=False):
         position = tuple(int(plane.coordinates[role]) for role in roles)
         files = _PlaneChunks(array, position, chunks, dtype)
         try:
@@ -310,6 +310,7 @@ def write_named_zarr(
                 files.write(block.y, block.x, _little(block.pixels, dtype))
         finally:
             files.close()
+        del block, plane  # let go before the next one is read, as its plan counts
 
 
 def write_projected_zarr(
