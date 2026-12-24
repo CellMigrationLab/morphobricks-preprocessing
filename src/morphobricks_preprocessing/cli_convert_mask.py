@@ -62,8 +62,15 @@ def add_convert_mask_parser(commands: argparse._SubParsersAction) -> argparse.Ar
     target.add_argument(
         "--to-cores",
         metavar="NEW_ID",
-        help="number the separate pieces of a tissue mask, of at least 0.05 mm², as the instances "
-        "mask NEW_ID (needs a pixel size; please check the number of cores)",
+        help="number the separate pieces of a tissue mask as the instances mask NEW_ID ("
+        "needs a pixel size; please check the number of cores)",
+    )
+    convert.add_argument(
+        "--smallest-core-mm2",
+        type=float,
+        metavar="AREA",
+        help="with --to-cores: the smallest area of a core in mm²; smaller pieces get no number "
+        "(default: 0.05)",
     )
     convert.add_argument(
         "--image",
@@ -79,13 +86,15 @@ def add_convert_mask_parser(commands: argparse._SubParsersAction) -> argparse.Ar
         metavar="SIZE",
         help="the most memory a conversion may use, e.g. 4GiB. A mask is converted whole; one that "
         "needs more is refused before it is read (default: only a mask that keeps its depth slices "
-        "or time points together is limited, to 1GiB)",
+        "or time points together is limited, to 1GiB). With --to-cores the mask is read in parts "
+        "within this limit (default: 1GiB)",
     )
     return convert
 
 
 def convert_mask_command(args: argparse.Namespace) -> int:
     """Convert the mask of each image (:func:`.convert_masks`); print each line as it is done."""
+    cores, area = args.to_cores, args.smallest_core_mm2
     shown = [0]  # the image lines printed
 
     def show(so_far: MaskConversion) -> None:
@@ -99,7 +108,7 @@ def convert_mask_command(args: argparse.Namespace) -> int:
             args.mask,
             to_instances=args.to_instances,
             to_classes=args.to_classes,
-            to_cores=args.to_cores,
+            to_cores=cores if area is None else (cores, area),
             images=tuple(args.image) or None,
             before_each=show,
             memory_limit=args.memory_limit,

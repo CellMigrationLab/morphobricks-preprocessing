@@ -70,7 +70,7 @@ def convert_masks(
     *,
     to_instances: str | None = None,
     to_classes: str | None = None,
-    to_cores: str | None = None,
+    to_cores: str | tuple[str, float] | None = None,
     images: Iterable[str] | None = None,
     before_each: Callable[[MaskConversion], None] | None = None,
     memory_limit: int | None = None,
@@ -89,7 +89,7 @@ def convert_masks(
         The prefix of the binary masks ``<prefix>_class<value>`` made from a class image.
     to_cores
         The new mask ID of the numbered cores made from a tissue mask: its separate pieces of at
-        least 0.05 mm² (``RunInputs.tissue_to_cores`` takes another limit).
+        least 0.05 mm². ``(new mask ID, area)`` sets another smallest area, in mm².
     images
         Image paths relative to the experiment folder; None: every image with a file of the
         mask. An empty list is refused.
@@ -135,6 +135,8 @@ def convert_masks(
     )
     written: list[MaskConversionResult] = []
     limit = {"memory_limit": memory_limit}
+    cores = (to_cores,) if isinstance(to_cores, str) else to_cores or ()
+    core_options = dict(zip(("output_mask_id", "smallest_core_mm2"), cores, strict=False))
     for image in chosen:
         if before_each is not None:
             before_each(MaskConversion(**base, written=tuple(written)))
@@ -144,7 +146,7 @@ def convert_masks(
                     image, mask_id, output_mask_id=to_instances, **limit
                 )
             elif to_cores is not None:
-                result = run.tissue_to_cores(image, mask_id, output_mask_id=to_cores, **limit)
+                result = run.tissue_to_cores(image, mask_id, **core_options, **limit)
             else:
                 result = run.classes_to_binary(image, mask_id, output_prefix=to_classes, **limit)
         except ValueError as exc:  # every refusal of the helpers (RunInputsError included)

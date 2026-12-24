@@ -343,6 +343,23 @@ def _not_shown(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
     return text
 
 
+def _look_for(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[str]:
+    """Return what to look for in the pictures: cells, tissue or numbered cores."""
+    cores = {m.mask_id for m in shots} & set(inputs.masks.cores)
+    others = [m for m in shots if m.mask_id not in cores]
+    found = []
+    if any(not m.shot.masks[0].region for m in others):
+        found.append("Look for cells that are merged, split, missed or drawn on the background.")
+    if any(m.shot.masks[0].region for m in others) and (cores or not found):
+        found.append("Look for tissue that is left out, and for background that is taken in.")
+    if cores:
+        found.append(
+            f"In {named(sorted(cores))}, look for dirt with a number, two cores with one number, "
+            "and one core with two numbers."
+        )
+    return found
+
+
 def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
     """Return the masks' cards: images they do not follow, their states, then the outlines."""
     shots = mask_shots(inputs, outliers)
@@ -381,9 +398,7 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
             "Whether a mask file can be used is checked; whether its outlines fit the image is "
             "for you to see. The page names an image only when most masks of its kind are right.",
             (
-                "Look for cells that are merged, split, missed or drawn on the background."
-                if any(not m.shot.masks[0].region for m in shots)
-                else "Look for tissue that is left out, and for background that is taken in.",
+                *_look_for(inputs, shots),
                 "Compare the conditions: an error in one condition only looks like an effect "
                 "of that condition. Correct the segmentation before measuring."
                 if len({f.labels[0] for f in inputs.manifest.files}) > 1

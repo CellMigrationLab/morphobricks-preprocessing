@@ -81,7 +81,8 @@ def core_cards(inputs: PageInputs) -> list[Action]:
                 "touch share one, and a core in several large parts gets several.",
                 (
                     "Compare the number of cores in the table with the slide.",
-                    "If dirt has a number, leave that number out of your results.",
+                    "If dirt has a number, leave that number out of your results, or number the "
+                    "cores again, as a new mask, with a larger limit.",
                     "If cores share a number, or one has several, correct the mask by hand, then "
                     "run preprocessing and the mask step again.",
                 ),

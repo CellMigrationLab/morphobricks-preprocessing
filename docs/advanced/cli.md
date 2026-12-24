@@ -996,9 +996,10 @@ morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Prep
 | `--mask ID` | The declared mask ID of the source (required) | |
 | `--to-instances NEW_ID` | Write the 8-connected objects of a binary mask as the instances mask NEW_ID | one of the three is required |
 | `--to-classes PREFIX` | Write one binary mask `PREFIX_class<value>` per class value of a class image | one of the three is required |
-| `--to-cores NEW_ID` | Number the separate pieces of a tissue mask, of at least 0.05 mm², as the instances mask NEW_ID | one of the three is required |
+| `--to-cores NEW_ID` | Number the separate pieces of a tissue mask as the instances mask NEW_ID | one of the three is required |
+| `--smallest-core-mm2 AREA` | With `--to-cores`: the smallest area of a core, in mm². Smaller pieces get no number | `0.05` |
 | `--image PATH` | Convert only this image, relative to the experiment folder (repeatable) | every image with a file of the mask |
-| `--memory-limit SIZE` | The most memory a conversion may use, such as `4GiB`. A mask is converted whole; one that needs more is refused before it is read | no limit on the size of a mask; one that keeps its depth slices or time points together is refused when opening a plane needs more than `1GiB` |
+| `--memory-limit SIZE` | The most memory a conversion may use, such as `4GiB`. A mask is converted whole, and one that needs more is refused before it is read; with `--to-cores` it is read in parts within the limit | no limit on the size of a mask; one that keeps its depth slices or time points together is refused when opening a plane needs more than `1GiB`. With `--to-cores`: `1GiB` |
 
 - `--to-instances` takes a mask declared `binary`, with one depth slice (each time point is
   labelled on its own).
@@ -1162,7 +1163,7 @@ Every command uses the same statuses:
 |---|---|
 | 0 | Completed. Warnings, intensity and channel warnings included, never change it |
 | 1 | Refused or stopped: an error was reported (no published description, a locked folder, an invalid statement, a blocking image or mask problem). The message says what was and was not written |
-| 2 | The command line could not be read: an unknown option, a missing required option, an invalid value such as `--memory-limit 1.5`, or options that cannot be combined (`--exclude` with `--no-exclude`, `--z-range` without `--project`) |
+| 2 | The command line could not be read: an unknown option, a missing required option, an invalid value such as `--memory-limit 1.5`, or options that cannot be combined (`--exclude` with `--no-exclude`, `--z-range` without `--project`, `--smallest-core-mm2` without `--to-cores`) |
 
 Read the command's final message before proceeding. The meaning of each code it prints is in
 [Every message code](user_guide.md#reference-g-every-message-code), and common fixes are on

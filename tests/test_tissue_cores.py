@@ -229,9 +229,27 @@ def test_the_report_shows_the_numbers_and_asks_to_check_them(tmp_path, calibrate
     assert "Please check the number of cores: 5 in 1 image" in page
     card = page[page.index("Please check the number of cores") :]
     picture = card[: card.index("</figure>")]
+    assert "In Cores, look for dirt with a number, two cores with one number" in page
+    assert "Look for tissue that is left out" in page
     assert [f">{n}</span>" in picture for n in (1, 2, 3, 4, 5, 6)] == [True] * 5 + [False]
 
 
 def test_a_run_without_cores_has_no_card_on_them(tmp_path):
     run, _, _ = run_with(tmp_path)
     assert "number of cores" not in (run.output_folder / "report.html").read_text(encoding="utf-8")
+
+
+def test_the_smallest_area_can_be_set_from_the_command(tmp_path, calibrated, capsys):
+    run, image, masks = run_with(tmp_path, sheet())
+    args = ["convert-mask", "--output", str(run.output_folder), "--mask", "TumorRegion"]
+    assert main([*args, "--to-cores", "Cores", "--smallest-core-mm2", "0.2"]) == 0
+    written = tifffile.imread(masks / f"Cores/{image}")
+    np.testing.assert_array_equal(written, expected(sheet(), 80))
+    assert json.loads(lines(masks, "Cores"))["smallest_area_mm2"] == 0.2
+    before = tree(masks)
+    assert convert_masks(run, "TumorRegion", to_cores=("Cores", 0.2)).complete  # the same call
+    with pytest.raises(SystemExit) as stopped:
+        main([*args, "--to-instances", "Objects", "--smallest-core-mm2", "0.2"])
+    assert stopped.value.code == 2
+    assert "--smallest-core-mm2 needs --to-cores" in capsys.readouterr().err
+    assert tree(masks) == before
