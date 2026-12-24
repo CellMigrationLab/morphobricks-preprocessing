@@ -94,31 +94,6 @@ PHASES: tuple[Phase, ...] = (*STRUCTURE_PHASES, (4, check_identity), (5, check_s
 """Every document phase after decoding, in order, as (number, check)."""
 
 
-def _read(data: bytes, phases: tuple[Phase, ...], *, warn: bool) -> DescriptionReport:
-    """Decode the bytes, run the phases in order and stop at the first that has errors."""
-    if not isinstance(data, bytes):
-        raise TypeError("the reader is given the raw bytes of the file, not decoded text")
-    digest = hashlib.sha256(data).hexdigest()
-    doc, issues = decode(data)
-    if doc is None:
-        return DescriptionReport(digest, 1, tuple(issues.items), (), None)
-    for phase, check in phases:
-        issues = check(doc)
-        if issues:
-            return DescriptionReport(digest, phase, tuple(issues.items), (), doc)
-    warnings = tuple(check_warnings(doc).items) if warn else ()
-    return DescriptionReport(digest, phases[-1][0], (), warnings, doc)
-
-
-def read_structure(data: bytes) -> DescriptionReport:
-    """Run phases 1 to 3 on the raw bytes of a file and report the first failing phase.
-
-    This is the structural reading only: a file it accepts is not yet a validated
-    description (identities and semantics are phases 4 and 5, see ``read_description_bytes``).
-    """
-    return _read(data, STRUCTURE_PHASES, warn=False)
-
-
 def read_description_bytes(data: bytes) -> DescriptionReport:
     """Validate the raw bytes of ``morphobricks.toml``: phases 1 to 5, then the warnings.
 
@@ -127,4 +102,14 @@ def read_description_bytes(data: bytes) -> DescriptionReport:
     read but the bytes: the physical checks against the folder, the publication checks
     against the published file and the symbolic-link refusal are not the reader's.
     """
-    return _read(data, PHASES, warn=True)
+    if not isinstance(data, bytes):
+        raise TypeError("the reader is given the raw bytes of the file, not decoded text")
+    digest = hashlib.sha256(data).hexdigest()
+    doc, issues = decode(data)
+    if doc is None:
+        return DescriptionReport(digest, 1, tuple(issues.items), (), None)
+    for phase, check in PHASES:
+        issues = check(doc)
+        if issues:
+            return DescriptionReport(digest, phase, tuple(issues.items), (), doc)
+    return DescriptionReport(digest, PHASES[-1][0], (), tuple(check_warnings(doc).items), doc)
