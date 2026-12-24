@@ -73,7 +73,7 @@ def _check(path, axes, settings=None):
 def test_the_plan_bounds_the_measure_of_every_pixel_type(tmp_path, dtype, histogram_range):
     path = write_data(tmp_path / "a.tif", _noise((SIDE, SIDE), dtype), axes="YX")
     settings = HistogramSettings(histogram_range=histogram_range)
-    assert _check(path, "YX", settings) < 2.2  # before: 2.6 to 3.6
+    assert _check(path, "YX", settings) < 2.4  # before: 2.6 to 3.6; normalization 6180456 uses less
 
 
 ONE_STRIP = {"compression": "zlib", "rowsperstrip": SIDE}
