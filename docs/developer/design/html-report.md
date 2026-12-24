@@ -151,6 +151,16 @@ size of the images (section 3b) when images differ.
   those on something alike in all images (`Action.compare`): unnamed axes, extra mask files, a pixel
   size or Z step that every image lacks.
 - **Folds.** The camera's offset and the background are in every fold: said where a fold stands.
+- **Checks of single images** (`report_page_image_checks`; limits in `image_check_limits`, all
+  provisional, owner decision of 24 December 2026). Only recorded values are read: the pixels at 0 from the histograms (`zero_cut`), copies from the manifest's
+  `content_sha256`. Each is a "Please check" card, and "What was checked" has a line for each, also
+  when it found nothing or could not judge. No table, warning code or exit code depends on them.
+  - *Cut off at 0*: 1 % of the pixels at 0, and the next value held by at least 1 % as many. It names
+    the public tubhiswt film (49 % at 0) and seven second-harmonic tissue cores (11 to 81 %), where
+    part of the zeros is the empty space around the tissue; no other public set has more than 0.01 %.
+  - *The same image twice* is the first "Please check" card; copies in several conditions, then in
+    several repeats, come first and are in its title.
+  - *Focus* is not judged: every rule tried named sharp images of sparse fields too.
 - **Uneven light and fixed shadows.** A finding of `run/light_step.py` is a "Please check" card
   among the first, a sentence in "What was checked" (also when nothing was found or nothing could
   be assessed) and part of the one line of the first card. The pictures stay in the overview card.

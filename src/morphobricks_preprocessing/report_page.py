@@ -29,6 +29,7 @@ from .report_page_illumination import (
     light_text,
     without_light_pictures,
 )
+from .report_page_image_checks import image_checks_html
 from .report_page_listed import smaller_text
 from .report_page_model import LEFT_OUT, Action, PageInputs
 from .report_page_more import (
@@ -123,6 +124,7 @@ def _checked_card(
     if smaller := smaller_text(inputs.findings.smaller):
         body += f"<p><strong>Small differences between images:</strong> {esc(smaller)}</p>"
     body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
+    body += image_checks_html(inputs)
     body += (
         "<p><strong>Not judged in any image:</strong> focus, debris, and bleed-through of one "
         "stain into another channel.</p>"

@@ -25,6 +25,7 @@ from .camera_limit import CameraLimits
 from .intensity import cumulative_share, repeat_distributions
 from .report import group_summaries, pooled_summary
 from .report_page_model import Curve, RepeatGroups
+from .zero_cut import ZeroCuts
 
 if TYPE_CHECKING:
     from .histogram_pools import RepeatPools
@@ -112,19 +113,20 @@ def with_times(
 ) -> RepeatGroups:
     """Return ``groups`` with what single planes say of an image, from the rows of every one.
 
-    The summary of each time point of the films ``paths``, and the images cut off at a camera's
-    limit (:mod:`.camera_limit`).
+    The summary of each time point of the films ``paths``, the images cut off at a camera's
+    limit (:mod:`.camera_limit`) and those with many pixels at 0 (:mod:`.zero_cut`).
     """
     planes: dict[str, list[PlaneRecord]] = {path: [] for path in sorted(paths)}
-    limits = CameraLimits()
+    limits, zeros = CameraLimits(), ZeroCuts()
     for record in records:
         limits.add(record)
+        zeros.add(record)
         if record.source_relative_path in planes:
             planes[record.source_relative_path].append(record)
     times: Mapping[str, tuple[ImageSummary, ...]] = {
         path: time_summaries(found) for path, found in planes.items() if found
     }
-    return replace(groups, times=times, limits=limits.found())
+    return replace(groups, times=times, limits=limits.found(), zeros=zeros.found())
 
 
 def _curve(condition: str, repeat: str, pooled: object) -> Curve:

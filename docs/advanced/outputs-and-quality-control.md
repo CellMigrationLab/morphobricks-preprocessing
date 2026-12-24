@@ -119,6 +119,12 @@ Read it as a description, not a verdict:
 - **Brightness cut off below the highest value of the files**: a 10-, 12- or 14-bit camera writes at most
   1,023, 4,095 or 16,383 into a 16-bit file. An image whose highest value is exactly one of these, with
   many pixels at it, has a "Please check" card. Images kept as Z-stacks are not looked at. Provisional.
+- **Weak signal cut off at 0**: a card names images with 1 % or more of their pixels at exactly 0 and many
+  just above it, and asks whether a part is empty, or was masked or stitched. Zeros with almost nothing just above
+  them look filled in by a program: they are counted under "What was checked" and have no card. Provisional.
+- **The same image twice**: a card names files that hold exactly the same bytes, first those in
+  different conditions or repeats. An image saved again by
+  another program is not found.
 - The time points of one recording belong together: they are neither repeats nor separate images.
 - Every fold includes the camera's offset and the background, so the true fold above the background
   is usually larger.
@@ -157,8 +163,10 @@ Read it as a description, not a verdict:
   or uneven light (corners more than 20 % darker than the centre). It says how strong, in which
   channel, and what to do: clean the light path for a shadow; for dark corners, have the alignment
   and the field stop checked, as cleaning does not cure them. When each repeat is one plate, such a shadow and the repeat cannot be
-  told apart. It is an observation: no image is corrected or left out, and the run goes on. With
-  too few images, colour images or kept Z-stacks it says "not assessed" and why. Pixel values
+  told apart. It is an observation: no image is corrected or left out, and the run goes on. With 10 to 29
+  images it only looks for strong uneven light (a corner more than 30 % darker than the centre,
+  provisional) and says that shadows were not judged. When the corners look over 75 % darker there, it says
+  that the light cannot be told from the sample. With fewer than 10 images, colour images or kept Z-stacks it says "not assessed" and why. Pixel values
   are used as stored: a camera offset makes a shadow look weaker and can hide it. After a run that
   read only some of a repeat's images again, use `--mode full` to assess that repeat.
 - For the mask of a Z-stack, "Objects" and the first table give the different labels in the whole

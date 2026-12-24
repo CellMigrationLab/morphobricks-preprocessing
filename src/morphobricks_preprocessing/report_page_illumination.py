@@ -17,8 +17,9 @@ from .illumination_text import (
     LIMITS,
     MEANING,
     NOT_IN_RUN,
-    NOTHING,
+    few_images,
     not_assessed,
+    nothing,
     observations,
     weak_limits,
     what_to_do,
@@ -103,6 +104,8 @@ def light_card(inputs: PageInputs) -> list[Action]:
             f"({worst['channel']}). "
         )
     text += f"{MEANING[0]} An intensity measured per cell then depends on where the cell lies."
+    if any(entry["shadow"] is None for entry in uneven):
+        text = " ".join([text, *few_images(light)])
     return [
         Action(
             "check",
@@ -134,7 +137,7 @@ def light_text(inputs: PageInputs) -> str:
         f"Assessed in {done} of {len(entries)} channels only, counted per repeat. "
     )  # fmt: skip
     if not (short := light_short(inputs)):
-        return part + NOTHING
+        return " ".join([part + nothing(light), *few_images(light)])
     return f"{part}{short[0].upper()}{short[1:]}: see the card on it."
 
 
@@ -165,8 +168,9 @@ def _body(light: Mapping) -> str:
         body += "".join(f"<p>{esc(sentence)}</p>" for sentence in MEANING)
         body += _note("What to do is in the card on it, among the first of this page.")
     elif any("shadow" in entry for entry in light["groups"]):
-        body += _note(NOTHING)
-    body += "".join(_note(line) for line in (*weak_limits(light), *not_assessed(light)))
+        body += _note(nothing(light))
+    notes = (*few_images(light), *weak_limits(light), *not_assessed(light))
+    body += "".join(_note(line) for line in notes)
     rows = [_row(entry) for entry in light["groups"] if "shadow" in entry]
     if rows:
         body += "".join(_note(sentence) for sentence in LIMITS)
@@ -178,7 +182,7 @@ def _body(light: Mapping) -> str:
 
 def _row(entry: Mapping) -> tuple[object, ...]:
     """Return one assessed repeat and channel as a row of the table."""
-    shadow = ("none", "-")
+    shadow = ("not judged" if entry["shadow"] is None else "none", "-")
     if entry["shadow"]:
         shadow = (f"{100 * entry['shadow_depth']:.0f} %", f"{100 * entry['shadow_area']:.1f} %")
     corner = f"{entry['darkest_corner']:.2f}"
