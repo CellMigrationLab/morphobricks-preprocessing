@@ -120,6 +120,8 @@ RUN_INPUTS_METHODS = {
         "(self, consumer: 'str', *, volume_support: 'str', mixed_volume_support: 'bool', "
         "requires_calibration: 'Sequence[str]') -> 'None'"
     ),
+    # Owner, 24 December 2026: a brick's last check before it publishes.
+    "refuse_changed_content": "(self, *, progress: 'Checking | None' = None) -> 'None'",
     "read_objects": (
         "(self, selection: 'FovSelection', mask_id: 'str', t: 'int', z: 'int', *, "
         "memory_limit: 'int | None' = None) -> 'np.ndarray'"

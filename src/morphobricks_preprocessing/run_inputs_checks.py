@@ -9,7 +9,9 @@ moved from :mod:`.run_inputs`).
 Whether an open verifies content is :func:`verifying` (``RunInputs.open(..., verify_content=)``);
 an image whose fingerprint differs is refused by :func:`refuse_stale_images`, which, when the
 open verifies content, hashes those images alone to tell a touched one from a changed one
-(owner, 1 December 2026).
+(owner, 1 December 2026). Such an open also hashes every mask (:func:`refuse_rewritten_masks`),
+and :func:`refuse_changed_since_opened` compares images and masks again when a brick has finished
+reading (owner, 24 December 2026).
 """
 
 from __future__ import annotations
@@ -36,15 +38,17 @@ from .image_qc import QC_VERSION
 from .image_qc_table import ImageQcFormatError, QcRow, coverage_problem, read_image_qc
 from .manifest import FileEntry, RunManifest, file_sha256
 from .manifest_versions import CLOSED_VERSIONS, CONTENT_KEY, is_later
+from .open_checks import RELATIVE, Checking, counted
 from .run.generation import published_path
 from .run_folder_errors import (
     run_folder_content_not_recorded,
     run_folder_moved,
     run_folder_stale,
     run_folder_version,
+    strongest_reason,
 )
 from .run_inputs_error import RunInputsError
-from .source_content import changed_reason, stale_reasons
+from .source_content import changed_reason, current_content, stale_reasons
 
 if TYPE_CHECKING:
     from .run_inputs import RunInputs
@@ -235,6 +239,58 @@ def refuse_stale_masks(
         path = where(mask) if verify else None
         reasons[mask["path"]] = changed_reason(mask.get(CONTENT_KEY), path)
     raise run_folder_stale(sorted(reasons), reasons)
+
+
+def refuse_rewritten_masks(
+    recorded: Sequence[Mapping], where: Callable[[Mapping], Path | None], memo: ContentMemo | None
+) -> None:
+    """Refuse masks whose content SHA-256 is not the run's, their fingerprint being the run's.
+
+    As for images (owner, 24 December 2026). A mask of a run made before manifest version 8
+    recorded no content: it is not hashed, and not refused.
+    """
+    kept = [mask for mask in recorded if CONTENT_KEY in mask]
+    changed = [m["path"] for m in kept if _other_content(m[CONTENT_KEY], where(m), memo)]
+    if changed:
+        raise run_folder_stale(sorted(changed), "content")
+
+
+def _other_content(recorded: str, path: Path | None, memo: ContentMemo | None = None) -> bool:
+    """Return whether a file's content SHA-256 now is not the recorded one, or cannot be taken."""
+    return path is None or current_content(path, memo) != recorded
+
+
+def refuse_changed_since_opened(inputs: RunInputs, checking: Checking) -> None:
+    """Refuse every image and mask that is not as the run recorded it, all named together.
+
+    What :meth:`.run_inputs.RunInputs.refuse_changed_content` does. No SHA-256 is reused.
+    """
+    verify, found = inputs.manifest.settings.verify_content, []
+    for entry in counted(checking, "contents" if verify else "images", inputs.files, RELATIVE):
+        path = inputs.experiment_root / entry.relative_path
+        reason = _reason_now(
+            inputs._unchanged(entry), entry.content_sha256 if verify else None, path
+        )
+        found.append((entry.relative_path, reason))
+    masks = (inputs.manifest.masks or {}).get("files", ())
+    for mask in counted(checking, "masks", masks, lambda m: m["path"]):
+        sha = mask.get(CONTENT_KEY) if verify else None
+        reason = _reason_now(inputs._mask_unchanged(mask), sha, inputs._mask_path(mask))
+        found.append((mask["path"], reason))
+    why = defaultdict(list)  # an image and a mask may have the same relative path
+    for path, reason in found:
+        if reason is not None:
+            why[path].append(reason)
+    if why:
+        reasons = {path: strongest_reason(why[path]) for path in sorted(why)}
+        raise run_folder_stale(list(reasons), reasons, at_end=True)
+
+
+def _reason_now(unchanged: bool, recorded: str | None, path: Path | None) -> str | None:
+    """Return why a file is stale, None when it is not (``unchanged``: by its fingerprint)."""
+    if not unchanged:
+        return changed_reason(recorded, path)
+    return "content" if recorded is not None and _other_content(recorded, path) else None
 
 
 def check_table_version(output: Path, manifest: RunManifest) -> None:
