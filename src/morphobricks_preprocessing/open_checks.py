@@ -23,7 +23,8 @@ Checking = Callable[[str, int, int, str], None]
 OPEN_PHASES = ("run", "images", "contents", "masks", "unrecorded")
 """In order: the manifest, table and description; each image's fingerprint (size and
 modification time); each image's content SHA-256 (``verify_content`` runs only: every image
-read whole); each mask's fingerprint; the folders listed for files added since the run."""
+read whole); each mask's fingerprint (a ``verify_content`` run's masks are then read whole too,
+without a phase of their own); the folders listed for files added since the run."""
 
 RELATIVE = attrgetter("relative_path")
 """The relative path of an image's manifest entry, as a progress line shows it."""
