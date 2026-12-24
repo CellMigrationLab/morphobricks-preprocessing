@@ -40,10 +40,11 @@ from .plane_errors import PlaneReadError
 from .tiff_runs import (
     check_tables,
     opened,
+    page_to_read,
     piece_count,
-    refuse_other_layout,
     series_in_one_run,
     stored_in_one_run,
+    stored_page,
     strip_rows,
     with_own_header,
 )
@@ -165,7 +166,8 @@ def _largest_piece(series: tifffile.TiffPageSeries) -> int:
     plan that holds for any plane is sized from the largest piece of all of them. A page
     missing from the file counts as its keyframe (reading it is refused).
     """
-    return max(_largest(series.keyframe if page is None else page) for page in series.pages)
+    pages = (stored_page(series, index) for index in range(len(series.pages)))
+    return max(_largest(series.keyframe if page is None else page) for page in pages)
 
 
 def _largest(page: tifffile.TiffPage | tifffile.TiffFrame) -> int:
@@ -536,11 +538,8 @@ def series_array(series: tifffile.TiffPageSeries, path: str | os.PathLike) -> np
                 "it and save it again, for example as OME-TIFF."
             )
     pixels = np.empty((len(series.pages), *series.keyframe.shape), series.dtype)
-    for number, page in enumerate(series.pages):
-        if page is None:
-            raise PlaneReadError(f"Page {number} of {path} is missing from the file.")
-        refuse_other_layout(page, series.keyframe, path)
-        pixels[number] = page_array(page, path)
+    for number in range(len(series.pages)):
+        pixels[number] = page_array(page_to_read(series, number, path), path)
     return pixels.reshape(series.shape)
 
 

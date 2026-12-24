@@ -183,8 +183,9 @@ of `tifffile`, because its decoder does not say how many rows it found. An image
 read plane by plane at all (or, with content verification, hashed) is named with its cause alone
 (`<image>: <cause>`). The message names at most 20 failed planes per image, in that order,
 followed by `and <N> more in <image>` and "The run report lists every failed plane." (owner
-decision of 17 November 2026); the run report lists every one under `unreadable_planes` (image:
-every failed plane, the same for any number of workers). The issue's
+decision of 17 November 2026), and says once per image what to do about pages missing from its
+file; the run report lists every one under `unreadable_planes` (image: every failed plane, the same
+for any number of workers). The issue's
 `paths` are the images.
 
 **Volumes (Z-stacks the user chose to keep, §2).** A volume has no rows: instead, every plane `(t, z, c)` of it is read

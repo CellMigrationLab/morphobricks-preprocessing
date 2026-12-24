@@ -28,7 +28,14 @@ from .planes import (
     _tiff_blocking,
 )
 from .tiff_pieces import _box_pieces, _read_tiff_box
-from .tiff_runs import NOT_STORED, page_to_read, piece_count, refuse_other_layout, stores_nothing
+from .tiff_runs import (
+    NOT_STORED,
+    page_to_read,
+    piece_count,
+    refuse_other_layout,
+    stored_page,
+    stores_nothing,
+)
 from .window_source import Bounds, Cached, WindowCompressionError, WindowLayoutError, _Source
 
 
@@ -93,7 +100,7 @@ def _tiff_source(
         largest = 0
         for channels in groups:
             index, where = page_of(position, channels)
-            page = series.pages[index]
+            page = stored_page(series, index)
             if page is None:
                 continue  # reading it is refused
             refuse_other_layout(page, series.keyframe, path, pieces=True)
