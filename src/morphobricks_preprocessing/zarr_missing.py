@@ -137,13 +137,6 @@ def left_out(images: Iterable[ImageChunks]) -> tuple[MissingChunks, ...]:
     return tuple(image.left_out for image in images if image.left_out is not None)
 
 
-def check_missing_chunks(
-    experiment_root: str | os.PathLike, review: AxisReview | Mapping[str, AxisMapping]
-) -> list[ValidationIssue]:
-    """Return the warnings, ``missing_zarr_chunks``, of :func:`image_chunks`."""
-    return chunk_warnings(image_chunks(experiment_root, review))
-
-
 def label_counts(root: Path, paths: Iterable[str]) -> Iterator[tuple[str, ChunkCount]]:
     """Yield each label image (``<image>/labels/<name>``) with missing chunks, and its count.
 
@@ -355,7 +348,6 @@ __all__ = [
     "CODE",
     "ChunkCount",
     "ImageChunks",
-    "check_missing_chunks",
     "chunk_warnings",
     "count_missing",
     "image_chunks",

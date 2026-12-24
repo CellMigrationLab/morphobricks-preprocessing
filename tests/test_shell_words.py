@@ -169,7 +169,9 @@ _RECORD = "import json, sys; print(json.dumps(sys.argv[1:]))"
 
 
 @pytest.mark.skipif(os.name != "nt", reason="native cmd.exe and PowerShell")
-@pytest.mark.parametrize("word", [*EXPANDED, r"C:\Users\Jane Doe\exp", "a,b", "@args"])
+@pytest.mark.parametrize(
+    "word", [*EXPANDED, r"C:\Users\Jane Doe\exp", "C:\\my folder\\", "a,b", "a&b", "@args"]
+)
 def test_native_windows_shells_receive_the_word_or_no_folder(tmp_path, monkeypatch, word):
     """Each Windows shell, as installed, given the printed word: the argv the program records."""
     import base64
