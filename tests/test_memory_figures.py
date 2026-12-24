@@ -129,3 +129,22 @@ def test_the_figure_is_one_of_the_two_and_has_no_default(figure):
         process_memory(figure)
     with pytest.raises(TypeError):
         process_memory()
+
+
+@pytest.mark.parametrize(
+    ("version", "membership", "folder", "field"),
+    [
+        ("v2", "0::/\n", ".", "inactive_file"),
+        ("v1", "5:memory:/\n", "memory", "total_inactive_file"),
+    ],
+)
+def test_the_reclaimable_disk_cache_is_not_counted_as_used(
+    tmp_path, version, membership, folder, field
+):
+    # A container that has read its images: the usage is almost the limit, mostly cache.
+    files = _machine(tmp_path, membership, a=(version, folder, GIB, GIB - 1024))
+    (files["cgroup"] / folder / "memory.stat").write_text(
+        f"anon 5\n{field} {GIB // 2}\n", encoding="ascii"
+    )
+    assert process_memory("available", **files) == GIB // 2 + 1024
+    assert process_memory("total", **files) == GIB

@@ -13,7 +13,7 @@ import pytest
 import tifffile
 
 from described_tree import main_described, run_described
-from morphobricks_preprocessing import RunInputs, source_content
+from morphobricks_preprocessing import RunInputs, content_memo, source_content
 from morphobricks_preprocessing.axes import prefill_mapping
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.manifest import read_manifest
@@ -220,7 +220,9 @@ def test_the_comparison_reads_no_mask_whole_again(tree, monkeypatch):
     assert step.ready and hashed == []
     describe_masks(step)
     masks = [name for name in hashed if name == "a.tif"]
-    assert len(masks) <= 3  # the scan's two of the mask and the page's one of the image
+    # The scan's two of the mask and the page's one of the image; without reuse (Windows,
+    # :mod:`.content_memo`) each check of the press reads them again.
+    assert len(masks) <= (3 if content_memo.REUSE else 6)
 
 
 def test_the_progress_tells_each_file(tree):
