@@ -129,9 +129,9 @@ def _lossless_header(side):
 def ljpeg_bypass_piece(side, tile):
     """Return a JPEG piece whose libjpeg frame is ``tile`` ² but whose LJPEG frame is ``side`` ².
 
-    The F1 stream of #357's second review. Walked as libjpeg walks it (``jpeg_stream``): SOI,
+    The F1 stream of #357's second review. Read as libjpeg reads it: SOI,
     a fill byte, an APP0 of length 0xFFFF and zero APP1 segments, a DHT, a SOF0 of ``tile`` ²
-    and EOI, so ``check_jpeg_piece`` accepts it; libjpeg then refuses the DHT ("Bogus Huffman
+    and EOI; libjpeg refuses the DHT ("Bogus Huffman
     table definition"). liblj92 (``imagecodecs.ljpeg_decode``, the fallback of tifffile 2026.11
     and of imagecodecs' ``jpeg_decode`` before 2026.11) reads ``FF FF`` as a marker of length
     0xE0FF, lands inside the APP0 payload on a hidden SOF3 of ``side`` ² and decodes the zero

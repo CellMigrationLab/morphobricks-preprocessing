@@ -735,9 +735,9 @@ It gives:
   pixel is read, naming it (`codec_bounds.decoder_unmeasured`).
   Their estimates count the C library's memory, which `tracemalloc` does not see (LZW's code
   table; libjpeg's state, rows and a progressive piece's coefficients), checked against the peak
-  resident memory of the read (`tests/test_codec_memory.py`); a JPEG piece whose stream declares
-  more pixels than its piece, or whose markers libjpeg could read otherwise, is refused before
-  it is decoded, by every read (`jpeg_stream`; a JPEG page is decoded piece by piece). A TIFF
+  resident memory of the read (`tests/test_codec_memory.py`); a JPEG piece that decodes
+  to more pixels than its piece, or to other than 8-bit ones, is refused by every read
+  (`jpeg_piece`; a JPEG page is decoded piece by piece); the estimate does not cover it. A TIFF
   stored with any other compression or predictor (old-style JPEG, PackBits,
   Zstandard, WebP, JPEG 2000, JPEG XL, PNG, LERC, the floating-point predictor, ...) is refused
   there from its header, before any pixel is read: `CompressionNotBoundedError` (code
@@ -3048,7 +3048,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Determinism / byte identity (`written_at`, workers) | ADR 0004 EW9 | §9, §9.4 | `test_run_workers_bytes.py`, `test_run_workers.py`, `test_run_workers_max_ram.py`, `test_default_workers.py`, `test_output_permissions.py` (POSIX); Review: performance figures | `run/outputs.py`, `run/workers.py`, `run/pipeline.py`, `_io.py` |
 | Staging, restart & publication | ADR 0007 | §9.4 | `test_resume.py`, `test_publication.py` (POSIX), `test_publication_removes.py`, `test_spec_publication.py`, `test_design_publication.py`; Review: the Windows row | `run/staging.py`, `run/resume.py`, `run/reuse.py`, `run/generation.py`, `run/publish.py` |
 | Modes, recorded inputs & lock | — | §9.2 | `test_modes_lock_report.py`, `test_masks_recorded_inputs.py`, `test_stale_lock_calibrate.py`, `test_segmentation_write_lock.py`, `test_mask_conversion_lock.py`, `test_cli_exit_status.py` | `run/modes.py`, `run/recorded.py`, `run/lock.py`, `lock_file.py` |
-| RunInputs reading & pinned surface (open, reads, windows, codecs, resolver) | ADR 0002; ADR 0004; ADR 0005 | §9.1 | `test_run_inputs.py`, `test_run_inputs_window.py`, `test_run_inputs_manifest_sha256.py`, `test_codec_memory.py`, `test_codec_bounds.py`, `test_jpeg_no_fallback.py`, `test_window_memory.py`, `test_spec_resolve_request.py`, `test_brick_api_surface.py`; Review: the contract's prose list of the surface | `run_inputs*.py`, `windows.py`, `window_reader.py`, `codec_bounds.py`, `jpeg_stream.py`, `__init__.py` |
+| RunInputs reading & pinned surface (open, reads, windows, codecs, resolver) | ADR 0002; ADR 0004; ADR 0005 | §9.1 | `test_run_inputs.py`, `test_run_inputs_window.py`, `test_run_inputs_manifest_sha256.py`, `test_codec_memory.py`, `test_codec_bounds.py`, `test_jpeg_no_fallback.py`, `test_window_memory.py`, `test_spec_resolve_request.py`, `test_brick_api_surface.py`; Review: the contract's prose list of the surface | `run_inputs*.py`, `windows.py`, `window_reader.py`, `codec_bounds.py`, `jpeg_piece.py`, `__init__.py` |
 | Stopped run | ADR 0007 | §9.1 | `test_run_inputs_stopped.py`, `test_stopped_run_text.py` | `run_inputs_stopped.py` |
 | Report page | — | §9.5 | `test_report_page.py` (incl. plotly asset SHA-256), `test_report_page_content.py` | `report_page*.py`, `report_kit*.py`, `run/report_step.py` |
 | Folder consistency (balance, channels, sizes) | — | §11 | `test_dataset.py`, `test_run.py`, `test_role_sizes.py`, `test_metadata.py`; gate G6 (`UNBALANCED_IMAGES_LOW/HIGH`); Review: the panel list against `CONSISTENCY_CODES` | `dataset.py`, `size_checks.py`, `metadata.py`, `notebook_folder.py` |
