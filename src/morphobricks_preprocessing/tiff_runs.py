@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import itertools
+import logging
 import math
 import operator
 from collections.abc import Iterable, Iterator, Sequence
@@ -23,6 +24,8 @@ from .plane_errors import PlaneReadError
 
 if TYPE_CHECKING:
     import os
+
+logger = logging.getLogger(__name__)
 
 
 def stored_in_one_run(page: tifffile.TiffPage | tifffile.TiffFrame) -> bool:
@@ -155,6 +158,24 @@ def has_series(tif: tifffile.TiffFile, path: str | os.PathLike) -> bool:
         ) from exc
 
 
+def stored_page(
+    series: tifffile.TiffPageSeries, index: int
+) -> tifffile.TiffPage | tifffile.TiffFrame | None:
+    """Return the header of page ``index`` of a series, or None if the file does not hold it.
+
+    The first page can announce more pages than a file cut short still holds: tifffile looks for
+    a page's header only when the page is asked for, and fails then (#910). None too for a page
+    that OME metadata lists and no file holds. :func:`page_to_read` refuses both.
+    """
+    try:
+        return series.pages[index]
+    except (OSError, MemoryError):  # not the content of the file
+        raise
+    except Exception:  # tifffile's own errors change with its versions
+        logger.debug("Page %d of a TIFF series cannot be found", index, exc_info=True)
+        return None
+
+
 def page_to_read(
     series: tifffile.TiffPageSeries, index: int, path: str | os.PathLike, *, pieces: bool = False
 ) -> tifffile.TiffPage | tifffile.TiffFrame:
@@ -165,9 +186,13 @@ def page_to_read(
     PlaneReadError
         If the page is missing, or as :func:`refuse_other_layout`.
     """
-    page = series.pages[index]
+    page = stored_page(series, index)
     if page is None:
-        raise PlaneReadError(f"Page {index} of {path} is missing from the file.")
+        raise PlaneReadError(
+            f"Page {index} of {path} is missing from the file. The file is damaged or incomplete: "
+            "copy it again from the original, or open it in the program that wrote it and save it "
+            "again."
+        )
     refuse_other_layout(page, series.keyframe, path, pieces=pieces)
     return page
 
