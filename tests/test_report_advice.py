@@ -45,16 +45,11 @@ def test_planes_and_stacks_have_their_own_columns():
 
 
 @pytest.mark.parametrize(
-    ("code", "paths", "kind"),
-    [
-        ("non_tiff_file", ["README.md", "make.py"], "know"),
-        ("non_tiff_file", ["README.md", "slide.NDPI"], "check"),
-        ("empty_folder", ["old"], "know"),
-        ("anything_else", ["a.tif"], "check"),
-    ],
+    ("code", "kind"),
+    [("non_tiff_file", "know"), ("empty_folder", "know"), ("anything_else", "check")],
 )
-def test_harmless_files_are_to_know_and_possible_images_to_check(code, paths, kind):
-    found, title = _importance(code, [{"paths": paths}])
+def test_harmless_files_are_to_know_and_any_other_warning_to_check(code, kind):
+    found, title = _importance(code)
     assert found == kind and "tiff" not in title.lower()
 
 

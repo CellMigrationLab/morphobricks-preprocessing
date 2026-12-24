@@ -19,19 +19,24 @@ from morphobricks_normalization.issues import (
     SATURATED_IMAGE,
 )
 
+from .axis_check import AXES_NOT_NAMED
 from .channel_identity_text import finding_issues
 from .description_rules import SINGLE
 from .image_type import RGB
 from .intensity import CHECK_TITLES, SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
 from .report_kit import chip, esc, row_html, table_html
 from .report_page_design import (
-    channel_gaps,
+    PAIR,
+    UNPAIRED,
+    control_card,
+    gaps_by_channel,
     messages_html,
     named,
     picture_html,
     repeats_by_condition,
     sort_issues,
 )
+from .report_page_film_checks import odd_card, steady_card
 from .report_page_films import unseen_films
 from .report_page_findings import (
     AT_LEAST,
@@ -59,8 +64,9 @@ from .report_page_repeats import (
     limit_text,
     measure_name,
     measures_note,
+    offset_note,
 )
-from .report_page_saturation import saturation_card
+from .report_page_saturation import camera_card, saturation_card
 from .report_page_sections import Section
 from .report_page_shots import (
     PAIRS,
@@ -73,6 +79,7 @@ from .report_page_shots import (
 from .report_page_size import size_card, told_codes
 from .report_page_summary import names_card
 from .report_page_svg import number, ranked_bars, ratio_text, repeat_strip
+from .report_page_unread import LEFT_OUT_FILES, unread_card
 from .report_page_volumes import stacks_cards
 from .validation import plural
 
@@ -113,6 +120,7 @@ def _shift_action(
     found = (
         f"{shift.repeat} is the dimmest repeat in each of the {count} conditions compared. The "
         f"brightest repeat is {size} brighter ({measure_name(shift.statistic)})."
+        f"{offset_note(intensity)}"
     )
     identity = inputs.findings.identity
     same = [f for f in identity.findings if explained_by(f, [shift], inputs)] if identity else []
@@ -127,8 +135,8 @@ def _shift_action(
     steps = (
         f"Look up how {shift.channel} was stained and imaged in each repeat: staining batch, "
         "exposure, laser or lamp power.",
-        "If that differed: for this channel, compare conditions within each repeat, not across "
-        "repeats.",
+        "If that differed: for this channel, compare the conditions inside each repeat, then see "
+        "whether the difference between them is the same in every repeat.",
         "If it did not differ, the samples themselves may differ. Keep the images and note the "
         "difference.",
     )
@@ -151,8 +159,9 @@ def _shift_action(
     if count < len({s.condition for s in intensity.summaries}):
         title += " compared"
     return Action(
-        "check", title, found, steps, body, ("repeats", "identity" if same else "repeats")
-    )
+        "check", title, found, steps, body, ("repeats", "identity" if same else "repeats"),
+        f"{shift.repeat} is the dimmest repeat in {shift.channel}",
+    )  # fmt: skip
 
 
 def _other_repeats(
@@ -180,7 +189,7 @@ def _other_repeats(
             "check",
             f"Repeats {'also ' if shifts else ''}differ in {more}",
             f"{plural(len(others), 'difference')} of {limit_text(limit)}-fold or more between "
-            "the repeats of the same condition."
+            f"the repeats of the same condition.{offset_note(intensity)}"
             + (
                 MORE_CELLS
                 if _more_cells_brighter(inputs) and any(c.statistic == MEDIAN for c in others)
@@ -194,6 +203,7 @@ def _other_repeats(
             ),
             "<ul>" + "".join(f"<li>{esc(i)}</li>" for i in items) + "</ul>",
             ("repeats",),
+            f"repeats {'also ' if shifts else ''}differ in {more}",
         )
     ]
 
@@ -291,10 +301,10 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
     steps = (
         f"{look}: out of focus, debris, an empty field, another exposure, or only more or less "
         "stained material?",
-        "If an image is faulty, leave it out: list it under “Exclude images” on the notebook's "
-        "first page, or add --exclude IMAGE to the describe, check and run commands. Then run "
-        "preprocessing again.",
-        "If the difference is real, for example few cells, keep the image.",
+        "If an image is faulty, leave it out and run preprocessing again. In the notebook: list "
+        "it under “Exclude images” on the first page. On the command line: whoever runs the "
+        "program adds --exclude IMAGE to the describe, check and run commands.",
+        "If the difference is real, for example little stained material, keep the image.",
     )
     return Action("check", title, text, steps, body, ("images",))
 
@@ -332,33 +342,30 @@ def _identity_actions(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list
 
 def _channels(inputs: PageInputs, codes: set[str]) -> list[Action]:
     """Return the card of the channels that some repeats lack."""
-    gaps = channel_gaps(inputs, repeats_by_condition(inputs))
+    gaps = gaps_by_channel(inputs, repeats_by_condition(inputs))
     if not gaps:
         return []
+    channels = list(dict.fromkeys(channel for channel, _ in gaps))
+    title = f"{named(channels)} {'is' if len(channels) == 1 else 'are'} not in every repeat"
     return [
         Action(
             "check" if MISSING_CHANNEL in codes else "know",
-            "A channel is not in every repeat"
-            if len(gaps) == 1
-            else "Channels not in every repeat",
-            " ".join(gaps),
+            title,
+            " ".join(text for _, text in gaps),
             (
                 "If it was imaged there, check that the files were exported with all channels.",
                 "If it was not, use this channel only where it exists.",
             ),
             sections=("data",),
+            short=title,
         )
     ]
 
 
-UNPAIRED = "repeat_missing_conditions"
 _TITLES = {"mask_outside_type_folder": "Extra files in the masks folder were left out"}
 """Titles that say what was found, for codes whose own words do not."""
-IMAGE_ENDINGS = tuple(
-    ".bif .bmp .czi .dv .gif .h5 .ims .jp2 .jpeg .jpg .lif .lsm .mrxs .nd2 .ndpi .oib .oif .png "
-    ".scn .stk .svs .tif .tiff .vsi .zvi".split()
-)
-"""Endings of files that are probably images: left out of a run, they are worth a check."""
+ALIKE = (AXES_NOT_NAMED, "mask_outside_type_folder")
+"""Warnings that cannot look like a difference between conditions: what was read is right."""
 
 
 def _recorded_issues(inputs: PageInputs) -> list[dict[str, object]]:
@@ -402,32 +409,27 @@ def _title(code: str) -> str:
     return CHECK_TITLES.get(code) or _TITLES.get(code) or code.replace("_", " ").capitalize()
 
 
-def _importance(code: str, issues: Sequence[Mapping]) -> tuple[str, str]:
-    """Return a warning's kind and title: files beside the images usually need no action."""
+def _importance(code: str) -> tuple[str, str]:
+    """Return a warning's kind and title: files beside the images usually need no action.
+
+    Those that may be images have their own card (:func:`.report_page_unread.unread_card`).
+    """
     if code == "empty_folder":
         return "know", "Folders without images were left out"
-    if code != "non_tiff_file":
-        return "check", _title(code)
-    paths = [str(p).lower() for i in issues for p in i["paths"]]
-    if any(p.endswith(IMAGE_ENDINGS) for p in paths):
-        return "check", "Image files in a format that is not read were left out"
-    return "know", "Files that are not images were left out"
+    if code == LEFT_OUT_FILES:
+        return "know", "Files that are not images were left out"
+    return "check", _title(code)
 
 
 def _unpaired(inputs: PageInputs) -> tuple[str, str, str]:
     """Return the kind, title and advice for repeats that are not in every condition."""
     found = repeats_by_condition(inputs).values()
-    pair = (
-        "If the same animal, culture or day has another folder name in another condition (similar "
-        "names do not show that), pair the folders on the notebook's Replicates page and save the "
-        "description again."
-    )
     if found and sum(map(len, found)) == len(set().union(*found)):
         title = "Each biological repeat is in one condition only"
         said = "Nothing is missing when each animal, embryo or patient belongs to one group. "
-        return "know", title, said + pair
+        return "know", title, said + PAIR
     title = "Some biological repeats are not in every condition"
-    return "check", title, "No action is needed if a repeat was not made for a condition. " + pair
+    return "check", title, "No action is needed if a repeat was not made for a condition. " + PAIR
 
 
 def _tissue_html(inputs: PageInputs) -> str:
@@ -436,7 +438,12 @@ def _tissue_html(inputs: PageInputs) -> str:
         picture_html(inputs.pictures.get(shot.key), what, "in colour", what == "this image")
         for what, shot in tissue_shots(inputs, inputs.findings.intensity)
     )
-    return f'<div class="pictures">{shown}</div>' if shown else ""
+    note = (
+        "The share of tissue is measured on the image itself, not on a tissue mask, so the two "
+        "can differ."
+    )
+    shown = f'<div class="pictures">{shown}</div>' if shown else ""
+    return f'{shown}<p class="note">{note}</p>'
 
 
 def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
@@ -450,7 +457,7 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
         errors = sum(i["severity"] == "error" for i in issues)
         steps = list(dict.fromkeys(str(i["action"]) for i in issues if i["action"]))
         one = len(steps) == 1
-        kind, title = _importance(code, issues)
+        kind, title = _importance(code)
         title = ONE_TITLE.get(code, title) if len(issues) == 1 else title
         if code == UNPAIRED:
             kind, title, advice = _unpaired(inputs)
@@ -462,13 +469,14 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
             Action(
                 "problem" if errors else kind,
                 title,
-                f"{said} of this kind ({code}).",
+                f"{said} of this kind.",
                 (scrub(steps[0], inputs.roots),)
                 if one
                 else ("Read the messages below, and what each asks for.",),
                 messages_html([_said(i, with_action=not one) for i in issues], inputs.roots)
-                + pictures,
+                + f'{pictures}<p class="note">In the tables: {esc(code)}.</p>',
                 ("data", "images", "identity"),
+                compare=code not in ALIKE,
             )
         )
     return cards
@@ -486,7 +494,8 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     outlines = objects_card(inputs)
     # What makes numbers per image or intensities per cell wrong comes first of its kind.
     found = [a for a in outlines if a.kind == "check"]
-    found += background_card(inputs) + light_card(inputs)
+    found += odd_card(inputs) + background_card(inputs) + light_card(inputs)
+    found += steady_card(inputs)
     found += alone_card(inputs) + empty_times_card(inputs)
     handled: set[str] = set()
     shifts: list[SharedShift] = []
@@ -507,13 +516,16 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     if saturated := saturation_card(inputs):
         found += saturated
         handled |= {SATURATED_IMAGE, SATURATED_SIGNAL}
-    found += size_card(inputs)
+    if unread := unread_card(inputs):
+        found += unread
+        handled.add(LEFT_OUT_FILES)
+    found += camera_card(inputs) + size_card(inputs)
     stacks, stack_codes = stacks_cards(inputs)
     found += stacks
     handled |= told_codes(inputs) | stack_codes
     gaps = _channels(inputs, codes)
     handled |= {MISSING_CHANNEL} if gaps else set()
-    found += _general(inputs, handled) + gaps + names_card(inputs)
+    found += _general(inputs, handled) + gaps + control_card(inputs) + names_card(inputs)
     found += [a for a in outlines if a.kind != "check"]
     found += mask_cards(inputs, {i.path for i in images})
     answered = {key for a in found for key in a.sections}
@@ -542,10 +554,12 @@ def action_card(action: Action, index: int, total: int) -> str:
 def todo_card(found: Sequence[Action], linked: bool = True, gap: str = "") -> str:
     """Return the page's first card: the actions, each linking to its card when it is there.
 
-    ``gap`` says what had no quality check (:func:`.report_page_front.quality_gap`): it is said
-    before the actions, so that a short or empty list is not read as "all is well".
+    ``gap`` says what had no quality check (:func:`.report_page_front.quality_gap`): the title
+    names it and it is said apart from the actions, which alone are counted, so that a short or
+    empty list is not read as "all is well".
     """
     said = f"<p>{chip('none')} {esc(gap)}</p>" if gap else ""
+    apart = ", and what was not checked" if gap else ""
     if not found:
         return (
             f'<section class="card" id="todo"><h2>Before you analyse</h2>{said}<p>'
@@ -563,8 +577,8 @@ def todo_card(found: Sequence[Action], linked: bool = True, gap: str = "") -> st
     )
     count = plural(len(found), "thing")
     return (
-        f'<section class="card" id="todo"><h2>Before you analyse: {count} to look at</h2>'
-        f"{said}{rows}</section>"
+        f'<section class="card" id="todo"><h2>Before you analyse: {count} to look at{apart}</h2>'
+        f"{rows}{said}</section>"
     )
 
 

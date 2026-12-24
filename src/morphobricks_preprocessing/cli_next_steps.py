@@ -13,7 +13,7 @@ import argparse
 
 from .dataset_check import AxisAnswer
 from .dataset_describe import CHANNEL_ORDER_DIFFERS, AxisMapping, DatasetDescription
-from .printed_commands import axes_option, by_hand_lines, quote_word
+from .printed_commands import axes_option, by_hand_lines, option_text, quote_word
 from .z_stack_service import copy_folders, cost_text, why_no_copies
 
 NO_AXES = "No next command can be given yet: no one --axes fits all these images."
@@ -104,8 +104,8 @@ def next_steps(
     The experiment folder is the one given; ``--output`` and ``--exclude`` are kept when given.
     Z-stacks have both answers instead (:func:`_z_stack_steps`).
     """
-    options = f" --output {quote_word(args.output)}" if args.output else ""
-    options += "".join(f" --exclude {quote_word(path)}" for path in excluded)
+    options = f" {option_text('--output', args.output)}" if args.output else ""
+    options += "".join(f" {option_text('--exclude', path)}" for path in excluded)
     options += " --missing-as-singleton" if args.missing_as_singleton else ""
     experiment = quote_word(args.experiment)
     if result.has_z_stacks:

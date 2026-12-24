@@ -501,7 +501,7 @@ def check_metadata(
                 f"{plural(len(unreadable), 'image')} could not be opened as TIFF files. "
                 "They may be damaged, incomplete or not really TIFF files.",
                 unreadable,
-                "Export the images again from the acquisition software, or remove them "
+                "Copy the images again from the originals or export them again, or remove them "
                 "from the experiment folder.",
             )
         )

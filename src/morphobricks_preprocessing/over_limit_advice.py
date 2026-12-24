@@ -24,6 +24,7 @@ from typing import TypedDict, Unpack
 from morphobricks_normalization.ranges import HistogramSettings
 
 from .axes import AxisMapping
+from .discovery import default_output_folder
 from .memory_figures import process_memory
 from .planes import DEFAULT_MEMORY_LIMIT, format_bytes, plane_layout
 from .shell_words import axes_option, by_hand_text, quote_word
@@ -63,14 +64,14 @@ class ConvertCommand:
     axes
         The confirmed roles, as ``--axes`` takes them.
     output
-        The run's output folder, or None for the default one.
+        The run's output folder; named only when it is not the default one.
     exclude, missing_as_singleton
         The run's exclusions and its answer on missing dimensions.
     """
 
     root: Path
     axes: str
-    output: Path | None = None
+    output: Path
     exclude: Sequence[str] = ()
     missing_as_singleton: bool = False
 
@@ -86,11 +87,12 @@ class ConvertCommand:
         ]
         if need > DEFAULT_MEMORY_LIMIT:
             words.append(f"--memory-limit {_limit_for(need)[0]}")
-        if self.output is not None:
+        usual = bool(self.root.name) and self.output == default_output_folder(self.root)
+        if not usual:
             words.append(f"--output {quote_word(str(self.output))}")
         words += [f"--exclude {quote_word(path)}" for path in self.exclude]
         words += ["--missing-as-singleton"] if self.missing_as_singleton else []
-        given = "" if self.output is None else str(self.output)
+        given = "" if usual else str(self.output)
         return " ".join(words) + by_hand_text(str(self.root), str(copies), given, *self.exclude)
 
 
@@ -240,6 +242,7 @@ def _convert_once(command: ConvertCommand, reading: int, memory_limit: int) -> s
 
 
 __all__ = [
+    "ADVISED",
     "ConvertCommand",
     "MEMORY_SETTING",
     "conversion_need",

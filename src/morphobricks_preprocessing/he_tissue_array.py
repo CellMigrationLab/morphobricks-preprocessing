@@ -174,9 +174,9 @@ def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = DEFAULT_RULE) -> Tissue
         A plain ``numpy.ndarray`` of pixel type ``uint8`` and shape ``(Y, X, 3)``, the last axis
         R, G, B. Nothing is converted and no axis is guessed.
     rule
-        The rule ID: ``"he_tissue_v3"`` (the default: all tissue), ``"he_tissue_v2"`` (the
-        tissue between the nuclei, for fibre measurements) or ``"he_tissue_v1"`` (v2 with the
-        white fixed at 255).
+        The rule ID: ``"he_tissue_v3"`` (the default: every kind of tissue),
+        ``"he_tissue_v2"`` (the tissue between the nuclei, for fibre measurements)
+        or ``"he_tissue_v1"`` (v2 with the white fixed at 255).
 
     Returns
     -------

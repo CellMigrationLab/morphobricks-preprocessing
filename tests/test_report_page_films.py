@@ -101,7 +101,8 @@ def test_the_card_judges_nothing_and_says_what_to_look_for(inputs):
     assert [a.title for a in actions(inputs, ())] == before
     key, title, intro, body = films_overview(inputs)
     assert (key, title) == ("films", "Films: first, middle and last time point")
-    assert "dark, blurred, shifted or empty" in intro and "nothing was checked over time" in intro
+    assert "dark, blurred, shifted or empty" in intro
+    assert "only the brightness was checked over time" in intro
     assert f"time point {TIMES}" in body
     page = render_page(inputs, ())
     assert 'id="films"' in page and 'href="#films"' in page
@@ -136,11 +137,46 @@ def test_one_film_of_each_condition_comes_first_and_the_others_are_counted(input
     assert [film.condition for film in shown[:3]] == ["c00", "c01", "c02"]
     assert len(shown) == FILMS
     page = planned(page)
-    assert "6 of 12 films are shown." in films_overview(page)[2]
+    assert "6 of 12 films are shown" in films_overview(page)[2]
     wide = with_files(inputs, *((f"c{c:02}/rep1/a.tif", 3) for c in range(15)))
     assert len(shown_films(wide.manifest.files)) == CONDITIONS
-    intro = films_overview(planned(wide))[2]
-    assert "12 of 15 films are shown. None of: c12, c13, c14." in intro
+    _, _, intro, body = films_overview(planned(wide))
+    assert "12 of 15 films are shown" in intro and "Not shown: 3 films" in body
+    assert all(f"<li>c{c}/rep1/a.tif</li>" in body for c in (12, 13, 14))
+
+
+def test_every_condition_and_technical_repeat_has_a_film_where_there_is_room(inputs):
+    names = [f"{c}/{t}/{i}.tif" for c in "AB" for t in ("P1", "P2", "P3") for i in range(5)]
+    page = with_files(inputs, *((p, 3) for p in names))
+    files = tuple(
+        replace(f, labels=(f.labels[0], "rep1", f.relative_path.split("/")[1]))
+        for f in page.manifest.files
+    )
+    shown = shown_films(files)
+    assert [film.name for film in shown] == [f"{c}/P{t}/0.tif" for t in (1, 2, 3) for c in "AB"]
+    listed = {"A/P2/3.tif"}  # a repeat's film with a listed time point stands for the repeat
+    assert "A/P2/3.tif" in [film.name for film in shown_films(files, listed)]
+    assert "A/P2/0.tif" not in [film.name for film in shown_films(files, listed)]
+
+
+def growing(inputs, highs, full=None):
+    """One recording whose brightest pixels are ``highs``, a file for each time point."""
+    names = [f"a/day1/E1_t{t}.tif" for t in range(1, len(highs) + 1)]
+    found = intensity({"a": {"day1": [(5, high) for high in highs]}})
+    summaries = tuple(
+        replace(s, source_relative_path=p) for s, p in zip(found.summaries, names, strict=True)
+    )
+    page = with_files(inputs, *((p, 1) for p in names))
+    return films_overview(with_findings(page, replace(found, summaries=summaries)))[-1]
+
+
+def test_a_film_says_how_much_its_brightest_pixels_change_and_calls_nothing_usual(inputs):
+    body = growing(inputs, [250, 500, 90, 1000])
+    assert "DNA, brightest pixels: 250 at time point 1 and 1,000 at time point 4 (4×)." in body
+    assert "Lowest 90 (time point 3), highest 1,000 (time point 4)." in body
+    assert "usual" not in body and "Do not compare brightness between time points" in body
+    for highs in ([0, 5, 900], [3, 4, 9], [250, 500, 65535]):  # no ratio that says something
+        assert "at time point 3. Lowest" in growing(inputs, highs)
 
 
 def recordings(inputs, count, odd):

@@ -336,19 +336,20 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
     ids = inputs.manifest.files[0].channel_ids
     assert f"in the order of the file (as Fiji shows them): 1 {ids[0]}, 2 {ids[1]}" in card
     rows = re.findall(r"<tr>(.*?)</tr>", card.split("<tbody>")[1])
+    unchecked = "missing outlines not checked: Nuclei"
     assert [re.findall(r"<td[^>]*>(.*?)</td>", r) for r in rows] == [
-        ["ctrl", "2", "2", "12", "0", "missing outlines not checked: Nuclei"],
+        ["ctrl", "2", "2", "12", "0", unchecked],
         [
             "drug",
             "2",
             "2",
             "12",
             "0",
-            "the outlines of Nuclei may be wrong in 1 image; missing outlines not checked: Nuclei",
+            f"the outlines of Nuclei may be wrong in 1 image; {unchecked}",
         ],
     ]
-    alone = "no image flagged (too few images to compare them with each other); "
-    assert f"{alone}1 image whose outlines may not match" in card
+    alone = "no image flagged (too few images to compare them with each other)"
+    assert "; 1 image whose outlines may not match; " in card and alone in card
     assert "the order can differ" in card and "alphabetical" not in card
     assert text(run[2]).index("The experiment") < text(run[2]).index("What was checked")
     assert "Run the mask step to see the number of cells per image" in run[1]
@@ -443,9 +444,9 @@ def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
     assert "0.04 %" in shown and "The other 1 of 2 image channels have none" in shown
     none = saturation_html(with_findings(inputs, found))
     line = saturation_line(with_findings(inputs, found))
-    for said in (line, none, shown):  # clipped at 4,095 in 16-bit files is not seen here
+    for said in (line, none, shown):  # a camera's limit is looked for, others are not seen
         assert "12-bit camera at 4,095" in said and "no saturation" not in said
-        assert "This page cannot see" in said and "not seen here" not in said
+        assert "piled up at 1,023, 4,095 and 16,383, and" in said
     assert "None of the 2 image channels has one" in none
     every = tuple(replace(s, saturated_fraction=(0.0004,)) for s in found.summaries)
     every = saturation_html(with_findings(inputs, replace(found, summaries=every)))

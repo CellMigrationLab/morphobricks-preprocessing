@@ -530,40 +530,38 @@ def _publish(
     )
 
 
-def _final_content_check(
-    run: RunState, rows: Rows, settings: RunSettings
-) -> Callable[[], None] | None:
-    """Return a run's last check before its commit, or None when there is nothing to check.
+def _final_content_check(run: RunState, rows: Rows, settings: RunSettings) -> Callable[[], None]:
+    """Return a run's last check before its commit, once its generation and report are staged.
 
-    Every run fingerprints each mask once more after its generation is staged, right before
-    the manifest is replaced (:func:`.generation.staged_generation`; issue #198): a mask
-    changed since the check in :func:`_publish` stops the run with
-    ``mask_changed_during_run``, also when ``verify_content`` is off.
+    It runs right before the manifest is replaced (:func:`.generation.staged_generation`):
+    every mask, then every image, must still have its fingerprint (issue #198), also when
+    ``verify_content`` is off. Writing the report page can take minutes after the checks in
+    :func:`_publish`.
 
     A ``verify_content`` run also hashes every recorded image (:func:`content_changed`, the
-    OME-Zarr store digest for a store) and every mask (``mask_changed_during_run``, issue
-    #160): one rewritten since its last check, even with its size and time set back, stops
-    the run with ``source_changed_during_run``, and the earlier generation is intact. It
-    reads every analysed image and mask whole once more.
+    OME-Zarr store digest for a store) and every mask (issue #160): one rewritten since its
+    last check, even with its size and time set back, stops the run. It reads every analysed
+    image and mask whole once more; the images' fingerprints are compared after that.
+    A changed image is ``source_changed_during_run``, a changed mask
+    ``mask_changed_during_run``, and the earlier generation is intact.
     """
     root, masks = run.pre.discovery.root, run.pre.masks
-    if masks is None and not settings.verify_content:
-        return None
 
     def check() -> None:
         """Raise when an image's or mask's fingerprint or content is not the one taken earlier."""
-        if masks is not None:
-            changed = changed_masks(masks, root)
+        changed = [] if masks is None else changed_masks(masks, root)
+        if changed:
+            raise SourcesChangedError(changed, masks=True)
+        if settings.verify_content:
+            changed = content_changed(rows.entries.values(), root)
             if changed:
-                raise SourcesChangedError(changed, masks=True)
-        if not settings.verify_content:
-            return
-        changed = content_changed(rows.entries.values(), root)
+                raise SourcesChangedError(discard_rows(run.output, changed), "content")
+            changed = [] if masks is None else content_changed_masks(masks, root, run.mask_content)
+            if changed:
+                raise SourcesChangedError(changed, "content", masks=True)
+        changed = changed_since(rows.entries, root)
         if changed:
-            raise SourcesChangedError(discard_rows(run.output, changed), "content")
-        changed = [] if masks is None else content_changed_masks(masks, root, run.mask_content)
-        if changed:
-            raise SourcesChangedError(changed, "content", masks=True)
+            raise SourcesChangedError(changed)
 
     return check
 

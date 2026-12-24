@@ -113,10 +113,7 @@ def test_both_pictures_are_shown_with_their_labels_and_nearest_masked_plane(two_
     _, page = two_stacks
     shown = text(page[page.index('id="stack-pictures"') : page.index('id="details"')])
     assert page.count(IMAGE) == 4 and shown.count("grey range ") == 4
-    assert (
-        "Slice 4 of 5, first time point, channel ch1: the slice nearest the middle (slice 3)"
-        in shown
-    )
+    assert "Slice 4 of 5, channel ch1: the slice nearest the middle (slice 3)" in shown
     assert shown.count("not a result, not used by any step") == 2
     assert "Masks are drawn in colour on the plane, not on the maximum projection" in shown
     assert "See whether the masks follow the Z-stacks" in text(page)
@@ -149,7 +146,7 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
 def test_a_z_step_that_is_not_known_is_asked_for_in_plain_words(tmp_path):
     _, page = page_of(tmp_path, {A: stack((3, 16, 16)), B: stack((3, 16, 16))}, sizes=NO_Z)
     told = text(page)
-    assert "Before you analyse: 2 things to look at" in told  # and the channel's name
+    assert "Before you analyse: 3 things to look at" in told  # and the channel's name, the control
     assert "Give the Z step: 2 of 2 Z-stacks have none" in told
     assert f"{A} 16 × 16 0.1 µm 3 not known - 1 1 3" in section(page, "stacks")
     assert "Z step missing for 2 Z-stacks" in told
@@ -165,7 +162,7 @@ def test_a_z_step_missing_for_some_stacks_has_one_card(tmp_path):
     page = (out / "report.html").read_text(encoding="utf-8")
     told = text(page)
     assert "Give the Z step: 1 of 2 Z-stacks has none" in told, codes
-    assert "Before you analyse: 2 things to look at" in told  # and the channel's name
+    assert "Before you analyse: 3 things to look at" in told  # and the channel's name, the control
 
 
 def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
@@ -230,6 +227,7 @@ def entry(path, condition="ctrl"):
         labels=(condition, "r", "s"),
         channel_ids=("DNA",),
         pixel_sizes=(),
+        t_count=1,
     )
 
 

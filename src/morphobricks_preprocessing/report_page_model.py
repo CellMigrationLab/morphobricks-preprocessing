@@ -23,6 +23,7 @@ from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 from morphobricks_normalization.summaries import ImageSummary
 
+from .camera_limit import CameraLimit
 from .channel_identity_model import ChannelIdentityReport
 from .description import Description
 from .image_qc_table import QcRow
@@ -206,6 +207,8 @@ class Action:
 
     ``found`` says what was found, ``steps`` what to do, in order (plain text), ``body`` is
     markup (plots, pictures, lists) and ``sections`` the page's sections it answers for.
+    ``short`` is the finding in a few words, for the one line of the first card; ``compare`` is
+    False for what cannot look like a difference between conditions.
     """
 
     kind: str
@@ -214,6 +217,8 @@ class Action:
     steps: tuple[str, ...]
     body: str = ""
     sections: tuple[str, ...] = ()
+    short: str = ""
+    compare: bool = True
 
 
 @dataclass(frozen=True)
@@ -232,14 +237,16 @@ class RepeatGroups:
 
     ``summaries`` are :class:`.report.GroupSummary` at the biological-repeat level; ``curves``
     the thinned cumulative distribution of each repeat, by channel ID. ``note`` says why
-    either is empty. ``times`` is, by path, the image summary of each time point of the films
-    the page shows (:mod:`.report_page_films`), in their order.
+    either is empty. ``times`` is, by path, the image summary of each time point of the
+    films (:mod:`.report_page_films`), in their order. ``limits`` are the images cut off at a
+    camera's highest value (:mod:`.camera_limit`).
     """
 
     summaries: tuple = ()
     curves: Mapping[str, tuple[Curve, ...]] = field(default_factory=dict)
     note: str = "No pooled values: the page was built without the histogram rows."
     times: Mapping[str, tuple[ImageSummary, ...]] = field(default_factory=dict)
+    limits: tuple[CameraLimit, ...] = ()
 
 
 @dataclass(frozen=True)

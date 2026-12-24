@@ -20,7 +20,6 @@ from ..axis_review import review_axes
 from ..content_memo import ContentMemo
 from ..dataset import check_dataset
 from ..design import DesignTable, design_issues, reconcile_design
-from ..discovery import default_output_folder
 from ..discovery_report import RunOutcome
 from ..fingerprint import unchanged_confirmation
 from ..frame_intervals import image_intervals, interval_warnings
@@ -180,11 +179,10 @@ def _plane_issues(
 ) -> list[ValidationIssue]:
     """Return the plane checks' issues, naming the conversion that makes large images fit."""
     root = pre.discovery.root
-    usual = bool(root.name) and output == default_output_folder(root)
     command = ConvertCommand(
         root,
         confirmation_of(inputs.mapping)[0].roles_string,
-        None if usual else output,
+        output,
         pre.excluded,
         inputs.missing_as_singleton,
     )

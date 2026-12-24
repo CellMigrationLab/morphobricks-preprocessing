@@ -18,6 +18,7 @@ from morphobricks_preprocessing import (
     AxisMapping,
     check_planes,
     convert_experiment,
+    default_output_folder,
     plane_layout,
 )
 from morphobricks_preprocessing.cli import main
@@ -135,7 +136,7 @@ def advised(experiment, command, need, free, monkeypatch):
 
 @pytest.mark.parametrize("free", [None, 8 * GIB])
 def test_the_limit_is_rounded_up_to_whole_gib(experiment, free, monkeypatch):
-    command = advice.ConvertCommand(experiment, "YX")
+    command = advice.ConvertCommand(experiment, "YX", experiment / "out")
     text = advised(experiment, command, int(1.3 * GIB), free, monkeypatch)
     assert "--memory-limit 2GiB" in text and "Memory limit (GiB) to 2;" in text
     assert ("needs 1.3 GiB of free memory" in text) == (free is None)
@@ -143,14 +144,16 @@ def test_the_limit_is_rounded_up_to_whole_gib(experiment, free, monkeypatch):
 
 
 def test_a_computer_with_too_little_free_memory_is_told_so(experiment, monkeypatch):
-    command = advice.ConvertCommand(experiment, "YX")
+    command = advice.ConvertCommand(experiment, "YX", experiment / "out")
     text = advised(experiment, command, int(5.2 * GIB), 3 * GIB, monkeypatch)
     assert text.startswith("This computer has 3.0 GiB of memory free now, too little for the 5.2")
     assert "at least 6 GiB free" in text and "tiled TIFF" in text
 
 
 def test_the_command_keeps_the_options_of_the_run(tmp_path):
-    command = advice.ConvertCommand(tmp_path / "e", "-YX", None, ("c/a b.tif",), True)
+    command = advice.ConvertCommand(
+        tmp_path / "e", "-YX", default_output_folder(tmp_path / "e"), ("c/a b.tif",), True
+    )
     words = shlex.split(command.text(GIB))
     assert "--memory-limit" not in words and "--axes=-YX" in words and "--output" not in words
     assert words[-3:] == ["--exclude", "c/a b.tif", "--missing-as-singleton"]

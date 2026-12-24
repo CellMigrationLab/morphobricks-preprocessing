@@ -84,9 +84,18 @@ def placeholder_refusal(argv: Sequence[str]) -> str | None:
     return None
 
 
+def option_text(option: str, word: str) -> str:
+    """Return ``option`` and its value, quoted, so that the command line reads them back.
+
+    A value that starts with ``-`` (a condition folder named ``-dox``) would be read as another
+    option, so it is joined to its own: ``--exclude=-dox/r1/a.tif``.
+    """
+    return f"{option}{'=' if word.startswith('-') else ' '}{quote_word(word)}"
+
+
 def axes_option(roles: str) -> str:
     """Return ``--axes ROLES`` so that the command line reads it: ``--axes=-YX`` for ``-YX``."""
-    return f"--axes={roles}" if roles.startswith("-") else f"--axes {roles}"
+    return option_text("--axes", roles)
 
 
 def quote_word(word: str) -> str:

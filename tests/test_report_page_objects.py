@@ -153,11 +153,11 @@ def test_every_mask_has_a_line_with_its_usual_number(inputs):
         "one: whole outlines in the middle image: 1 (if you expected more, check that each object "
         "has its own label). 1 image without a checked mask not counted",
         "some: whole outlines in the middle image: ctrl about 5, drug 12 (single images: 4 to "
-        "12); the image border cuts 12 % of the outlines. 1 image without a checked mask not "
-        "counted",
+        "12); in the middle image the border cuts 12 % of them. 1 image without a checked mask "
+        "not counted",
         "none: whole outlines in the middle image: 0",
-        "half: whole outlines in the middle image: about 11 (single images: 10 to 13); the image "
-        "border cuts 38 % of the outlines. 2 images without a checked mask not counted",
+        "half: whole outlines in the middle image: about 11 (single images: 10 to 13); in the "
+        "middle image the border cuts 38 % of them. 2 images without a checked mask not counted",
     ]
 
 
@@ -166,7 +166,7 @@ def test_every_mask_has_a_line_with_its_usual_number(inputs):
 )
 def test_a_share_is_0_or_100_percent_only_when_exact(inputs, cut, said):
     (line,) = objects_lines(counted(inputs, {"worms": [(1000 - cut, cut)]}))
-    assert line.endswith(f"the image border cuts {said} of the outlines")
+    assert line.endswith(f"in the middle image the border cuts {said} of them")
 
 
 def test_masks_without_separate_objects_are_not_checked(inputs):

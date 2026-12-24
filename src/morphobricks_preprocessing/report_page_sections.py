@@ -36,13 +36,16 @@ from .report_page_data import (
     step_tables_html,
 )
 from .report_page_design import (
+    NOT_DESCRIBED,
     design_text,
+    pairing_advice,
     pixel_size_text,
     projection_headline,
     repeat_count,
     repeats_question,
     sort_issues,
     technical_repeats,
+    undescribed_repeats,
 )
 from .report_page_front import in_named_series, quality_gap, time_point_advice
 from .report_page_listed import listed_issues, smaller_text
@@ -52,6 +55,7 @@ from .report_page_pooled import pooled_panel
 from .report_page_repeats import (
     HIGH,
     MEDIAN,
+    TISSUE_ONLY,
     assessed,
     comparisons_table,
     differences_html,
@@ -61,6 +65,7 @@ from .report_page_repeats import (
     measures_note,
     named_repeats,
     outlier_groups,
+    pixels_of,
 )
 from .report_page_saturation import saturation_html
 from .report_page_size import data_facts, size_note
@@ -204,7 +209,7 @@ def data_section(inputs: PageInputs) -> Section:
             ("conditions", len({f.labels[0] for f in files})),
             (
                 "biological repeats",
-                "not described" if repeats is None or repeats_question(inputs) else repeats,
+                NOT_DESCRIBED if repeats is None or undescribed_repeats(inputs) else repeats,
             ),
             ("technical repeats, all conditions", technical_repeats(files)),
             ("images", len(files)),
@@ -259,7 +264,8 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
         return body, chips, f"{found}the run's own warnings are not available.{unsized}"
     issues, notes = sort_issues(report.get("issues", []))
     smaller = inputs.findings.smaller
-    issues = time_point_advice(listed_issues(issues, smaller), in_named_series(inputs))
+    issues = pairing_advice(listed_issues(issues, smaller))
+    issues = time_point_advice(issues, in_named_series(inputs))
     errors = sum(1 for i in issues if i.get("severity") == "error")
     body = "<h3>The run's warnings</h3>" + (
         _report_issues(issues, inputs.roots)
@@ -288,7 +294,7 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     gap = quality_gap(inputs)
     if issues:
         headline += " Each warning is in a card above"
-        headline += "." if smaller else "; nothing else was found."
+        headline += "." if smaller or gap else "; nothing else was found."
     # Without a check of the images, no green: "no warnings" would be read as "good images".
     chips = findings_chips(len(issues) - errors + missing, errors, "partial" if gap else "full")
     return body, chips, headline + unsized
@@ -401,11 +407,12 @@ def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
         "Each repeat's value is the mean of its images' values, for the middle brightness and for "
         "the brightest pixels (for a stain that covers less than half of an image). "
         f"{measures_note(intensity)} Flagged from {limit}-fold "
-        "(the limit set; default 1.5). The values include the camera's offset and the background."
+        "(the limit set; default 1.5)."
     )
     body += seen.table
-    if asked := repeats_question(inputs):
-        body += _note("Not compared: nobody described the repeats. See the question at the top.")
+    if asked := undescribed_repeats(inputs):
+        see = " See the question at the top." if repeats_question(inputs) else ""
+        body += _note(f"Not compared: nobody described the repeats.{see}")
     elif few:
         names = ", ".join(sorted(c for c, _ in few))
         body += _note(f"Not compared, with one biological repeat: {names}.")
@@ -446,7 +453,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
             named = named_repeats(intensity, channel, statistic)
             if statistic == MEDIAN or named:
                 figure = (f"repeats-{index}" + ("" if statistic == MEDIAN else "-high"), statistic)
-                name = measure_name(statistic)
+                name = pixels_of(measure_name(statistic), intensity, TISSUE_ONLY)
                 body += _repeat_figure(inputs, figures, figure, (channel, name), (boxes, named))
         rows = [
             (
@@ -467,7 +474,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
                 "condition",
                 "biological repeat",
                 "image",
-                measure_name(MEDIAN),
+                pixels_of(measure_name(MEDIAN), intensity, TISSUE_ONLY),
                 measure_name(HIGH),
                 "warnings",
             ),
@@ -506,7 +513,7 @@ def _repeat_figure(
     ]
     drawn, total, left_out = figures.add(figure_id, f"{name}, {channel}", clusters)
     caption = (
-        f"One point per image: its {name} intensity in {channel} over all its planes. Images "
+        f"One point per image: its {name} in {channel} over all its planes. Images "
         "circled are flagged; ⚠ marks the dimmest and the brightest repeat of a "
         "condition where the difference is flagged. "
     )
