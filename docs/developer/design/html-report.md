@@ -119,7 +119,9 @@ size of the images (section 3b) when images differ.
   from the geometric mean of its neighbours, as a logarithm: images taken far apart in time differ
   much from one to the next, and are not named for it. From 9 time points (`LEAST_ODD`): in a shorter
   film the fault itself sets the usual step. The limits come from the films at hand, which held one
-  fault only.
+  fault only. *Steady change*: the middle of the last three time points over that of the first three,
+  2-fold (`STEADY_FOLD`) or more either way, with a rank correlation with time of 0.85 (`SAME_WAY`) or
+  more. The size alone would name a recording that only goes up and down; the cause is never named.
 - **Names.** `PageInputs.condition` shows a condition by its described name in every graph, table,
   card and caption, unless another condition has the same name; the first table gives the folder too.
 - **Z-stacks.** The first card and the table under "Z-stacks" give the height, the width, the size

@@ -109,6 +109,9 @@ Read it as a description, not a verdict:
   pixels are below 85 % of both neighbours, and the drop is at least 5 times the usual step of the
   film. Every film of 9 time points or more is judged, shown or not. Not found: two dark time points
   in a row, a dark first or last one, blur. The limits are provisional, and nothing is left out.
+- **A film that grows brighter or fades throughout** has a "Please check" card from 2-fold, between its
+  first and its last three time points, when the brightness goes the same way through the film. The
+  images cannot say whether a dye was still entering, the signal bleached or the biology changed.
 - The time points of one recording belong together: they are neither repeats nor separate images.
 - Every fold includes the camera's offset and the background, so the true fold above the background
   is usually larger.

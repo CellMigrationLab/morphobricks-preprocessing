@@ -12,6 +12,8 @@ from morphobricks_preprocessing.report_page_film_checks import (
     NOT_SEEN,
     odd_card,
     odd_places,
+    steady_card,
+    steady_fold,
     usual_step,
 )
 from morphobricks_preprocessing.report_page_films import FILMS
@@ -110,3 +112,38 @@ def test_a_recording_saved_as_one_file_per_time_point_is_judged(inputs):
     )
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
     assert odd_card(with_findings(page, replace(found, summaries=summaries)))
+
+
+def power(base, count=10):
+    """``count`` values, each ``base`` times the one before."""
+    return [1000 * base**i for i in range(count)]
+
+
+def test_a_change_is_steady_from_two_fold_and_the_same_way():
+    assert steady_fold(power(1.1)) is None  # 1.95-fold between the middles of its ends
+    assert steady_fold(power(1.11)) == pytest.approx(1.11**7)
+    assert steady_fold(power(1 / 1.11)) == pytest.approx(1.11**-7)
+    assert steady_fold([100, 100, 100, 900, 50, 800, 60, 700, 300, 300, 300]) is None
+    assert steady_fold(power(3, 5)) is None and steady_fold(power(3, 6)) is not None
+    assert steady_fold([0, 0, 0, 1, 2, 3]) is None and steady_fold([5] * 10) is None
+
+
+def test_the_card_names_the_films_that_change_and_not_the_cause(inputs):
+    page = movies(inputs, power(1.2), power(1 / 1.2), EVEN)
+    (found,) = steady_card(page)
+    assert found.kind == "check"
+    assert found.title.startswith("2 of 3 films grow steadily brighter or dimmer, 2-fold or more")
+    assert "film0.tif" in found.body and "film1.tif" in found.body and "film2" not in found.body
+    assert ">3.6×</td>" in found.body and "provisional" in found.body
+    for cause in ("dye still entering", "bleaching", "biology", "cannot say which"):
+        assert cause in found.found
+    assert found.title in [a.title for a in actions(page, ())]
+    assert found.short in experiment_card(page, [found])
+    assert not steady_card(movies(inputs, EVEN))
+    assert not odd_card(page)  # a steady change holds no odd time point
+
+
+def test_a_change_up_to_the_highest_value_is_a_lowest_estimate(inputs):
+    (found,) = steady_card(movies(inputs, [*power(1.5, 9), 65535, 65535, 65535]))
+    assert ">at least " in found.body
+    assert not steady_card(movies(inputs, [1, 1, 1, 2, 3, 4, 5, 6]))  # a few grey levels

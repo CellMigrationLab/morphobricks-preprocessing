@@ -1,12 +1,14 @@
-"""What the report page asks to check in a film: one time point much darker than its neighbours.
+"""What the report page asks to check in a film: an odd time point, and a steady change.
 
 Only the brightest pixels of each time point are read, of numbers the run recorded
 (:mod:`.report_page_films`), one channel at a time. Provisional limits (owner decision of
 24 December 2026, tried on the films at hand, which held one fault only). Something to look at,
 never a verdict: no warning code, table, exit code or exclusion depends on it.
 
-Not covered, and said on the card: two dark time points in a row, the first and the last one, blur,
-and films of fewer than :data:`LEAST_ODD` time points. Pure: no file is read.
+:func:`odd_card` names one time point much darker than both neighbours, :func:`steady_card` the
+films that grow brighter or fade throughout. Not covered, and said on the card: two dark time
+points in a row, the first and the last one, blur, and films of fewer than :data:`LEAST_ODD` time
+points. Pure: no file is read.
 """
 
 from __future__ import annotations
@@ -14,14 +16,16 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from statistics import median
+from statistics import correlation, median
+
+from scipy.stats import rankdata
 
 from .report_kit import table_html
-from .report_page_films import Film, films, summaries_of
-from .report_page_findings import near_zero, recorded_value
+from .report_page_films import SLOW_CHANGE, Film, films, summaries_of
+from .report_page_findings import near_zero, recorded_value, unbound_fold
 from .report_page_model import Action, PageInputs
 from .report_page_repeats import HIGH
-from .report_page_svg import number
+from .report_page_svg import number, times
 from .validation import plural
 
 DARKER = 0.85
@@ -31,6 +35,12 @@ USUAL_STEPS = 5.0
 LEAST_ODD = 9
 """Time points from which a film is judged: in a shorter one, the odd time point and its two
 neighbours are so many of the steps that the usual step is that of the fault itself."""
+STEADY_FOLD = 2.0
+"""A film changes when its last time points are this many times brighter, or dimmer."""
+SAME_WAY = 0.85
+"""And when its brightness follows time this closely (rank correlation, either sign)."""
+ENDS = 3
+"""Time points at each end whose middle value is compared; a film needs twice as many."""
 
 
 @dataclass(frozen=True)
@@ -146,14 +156,79 @@ def odd_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
+def steady_fold(values: Sequence[float]) -> float | None:
+    """Return the last values over the first where the change is steady; else None.
+
+    The middle of the last :data:`ENDS` over that of the first, when :data:`STEADY_FOLD`-fold or
+    more either way and the values go the same way through the film (:data:`SAME_WAY`).
+    """
+    if len(values) < 2 * ENDS:
+        return None
+    first, last = median(values[:ENDS]), median(values[-ENDS:])
+    if min(first, last) <= 0 or max(first / last, last / first) < STEADY_FOLD:
+        return None
+    ranks = [float(r) for r in rankdata(values)]
+    follows = correlation(range(len(values)), ranks)  # not constant: the ends differ
+    return last / first if abs(follows) >= SAME_WAY else None
+
+
+def steady_card(inputs: PageInputs) -> list[Action]:
+    """Return the card on the films whose brightness grows or fades throughout; none without."""
+    every, rows, names, ways = set(), [], set(), set()
+    for film, channel, values, summaries in _brightest(inputs):
+        every.add(film.name)
+        fold = steady_fold(values)
+        first, last = median(values[:ENDS]), median(values[-ENDS:])
+        if fold is None or near_zero(summaries[0], first, last):
+            continue
+        saturated = unbound_fold(summaries[0], first, summaries[-1], last) is None
+        size = ("at least " if saturated else "") + times(max(fold, 1 / fold))
+        way = "brighter" if fold > 1 else "dimmer"
+        ways.add(way)
+        rows.append((film.name, channel, number(first), number(last), way, size))
+        names.add(film.name)
+    if not rows:
+        return []
+    way = " or ".join(sorted(ways))
+    title = f"{len(names)} of {plural(len(every), 'film')} grow{'s' if len(names) == 1 else ''} "
+    title += f"steadily {way}, {STEADY_FOLD:g}-fold or more"
+    headers = ("film", "channel", "first time points", "last time points", "change", "how much")
+    return [
+        Action(
+            "check",
+            title,
+            f"{SLOW_CHANGE} The images cannot say which it is.",
+            (
+                "Look up when the dye was added, and whether the light or the exposure was changed "
+                "during the film.",
+                "Compare conditions at the same time point only, and shapes or positions rather "
+                "than brightness over time.",
+                "If a dye was still entering, let it settle before the first image next time.",
+            ),
+            table_html(headers, rows, numeric=(2, 3, 5))
+            + f'<p class="note">The middle value of the brightest pixels in the first {ENDS} and '
+            f"the last {ENDS} time points, the camera's offset and the background included. "
+            f"Named from {STEADY_FOLD:g}-fold, when the brightness goes the same way through the "
+            f"film (rank correlation with time of {SAME_WAY:g} or more). These limits are "
+            "provisional.</p>",
+            ("images",),
+            f"{len(names)} of {plural(len(every), 'film')} steadily {way} over time",
+        )
+    ]
+
+
 __all__ = [
     "DARKER",
     "LEAST_ODD",
     "NOT_SEEN",
+    "SAME_WAY",
+    "STEADY_FOLD",
     "USUAL_STEPS",
     "OddPoint",
     "odd_card",
     "odd_places",
     "odd_points",
+    "steady_card",
+    "steady_fold",
     "usual_step",
 ]
