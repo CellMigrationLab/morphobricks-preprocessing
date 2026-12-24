@@ -21,12 +21,12 @@ from .discovery_report import REPORT_TEXT_FILENAME
 from .manifest import MANIFEST_FILENAME
 from .notebook_options import _PLAN_PATHS, IMAGE_TYPE_NAMES
 from .notebook_render import change_lines
-from .over_limit_advice import notebook_advice
 from .planes import PlaneLayout, format_bytes
 from .run import FULL
 from .run.planned import (
     earlier_run,
     memory_plan,
+    notebook_advice,
     plane_layouts,
     planned_changes,
     reread_text,
