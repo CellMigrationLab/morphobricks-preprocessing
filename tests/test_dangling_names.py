@@ -10,6 +10,14 @@ import pytest
 from morphobricks_preprocessing import entry_record
 from morphobricks_preprocessing._io import new_name
 from morphobricks_preprocessing.lock_file import LockHeldError, exclusive_lock
+from morphobricks_preprocessing.run.staging import STAGING_FOLDER
+from morphobricks_preprocessing.run.volume_staging import (
+    VOLUMES_FOLDER,
+    StagedPicture,
+    StagedVolume,
+    load_staged_volumes,
+    stage_volume,
+)
 from morphobricks_preprocessing.segmentation_handoff import _publish
 from morphobricks_preprocessing.segmentation_record import SegmentationError
 
@@ -60,3 +68,24 @@ def test_a_mask_does_not_claim_a_dangling_link(link, tmp_path):
     with pytest.raises(SegmentationError, match="nothing was replaced"):
         _publish(finished, path, False, "The mask")
     assert path.is_symlink()
+
+
+@pytest.mark.parametrize("before", [None, b"kept"], ids=["dangling", "existing"])
+def test_a_staged_picture_replaces_a_link_and_not_its_target(tmp_path, before):
+    """A leftover of an interrupted run is replaced, so a link there is too, not refused."""
+    picture = StagedPicture("xy", 0, "DNA", b"picture", None)
+    volume = StagedVolume("a.ome.tif", {}, {}, (picture,), None)
+    stage_volume(tmp_path, volume)
+    (path,) = (tmp_path / STAGING_FOLDER / VOLUMES_FOLDER).glob("*.png")
+    outside = tmp_path / "outside"
+    path.unlink()
+    if before is not None:
+        outside.write_bytes(before)
+    try:
+        path.symlink_to(outside)
+    except OSError:
+        pytest.skip("symbolic links cannot be made here")
+    stage_volume(tmp_path, volume)
+    assert not path.is_symlink() and path.read_bytes() == b"picture"
+    assert (outside.read_bytes() if outside.exists() else None) == before
+    assert load_staged_volumes(tmp_path) == ({"a.ome.tif": volume}, {})

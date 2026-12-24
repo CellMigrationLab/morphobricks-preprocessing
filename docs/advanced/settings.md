@@ -63,7 +63,9 @@ or *execution* (how the run works; the results are the same).
 being computed. With several `workers`, each may use the whole limit: divide the memory you have by
 the number of workers, or use `workers = "auto"` with `max_ram`. The mask step and the tissue masks
 have a `--memory-limit` of their own, for the masks of one image at a time. Reading a whole mask in
-Python (`read_mask`, `read_objects`) is not held to any limit yet.
+Python (`read_mask`, `read_objects`) is held to a limit only when you give one (`memory_limit=`);
+without one, a mask is not refused for its size, except one that keeps its depth slices or time
+points together and needs more than 1 GiB to open one plane.
 
 It is not a limit on the memory of the whole process that your system shows. Python
 and its libraries need about 300 MiB more, and memory that was freed can stay with the process for a

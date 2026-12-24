@@ -3,7 +3,7 @@
 Channel IDs are the table's own (schema version 5 names channels by canonical ID); replicate IDs
 come from the published description the run recorded (its SHA-256 is in the manifest); a file
 edited since keeps the folder labels. The widgets are driven headless; plots are read from the
-figures they draw.
+page's figures.
 """
 
 import html
@@ -25,18 +25,10 @@ from volume_tree import calibrate_all
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
-from morphobricks_preprocessing import notebook_mask_step, notebook_plots  # noqa: E402
+from morphobricks_preprocessing import notebook_mask_step  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 
 FOLDERS = ["ctrl/rep1", "ctrl/rep2", "drug/rep1", "drug/day2"]  # day2 is replicate rep2
-
-
-@pytest.fixture
-def figures(monkeypatch):
-    """Collect every figure the plots draw (instead of its PNG bytes)."""
-    drawn = []
-    monkeypatch.setattr(notebook_plots, "_png", lambda figure: drawn.append(figure) or b"\x89PNG")
-    return drawn
 
 
 def described(tmp_path, *, tissue=False, calibrated=False):
@@ -60,16 +52,6 @@ def described(tmp_path, *, tissue=False, calibrated=False):
         nb.mask_card.questions["tissue"].choice.value = "binary"
     assert nb.save_experiment()
     return nb, out
-
-
-def texts(figure):
-    """Return the tick labels, titles and legend entries of every axes of ``figure``."""
-    found = [figure._suptitle.get_text()] if figure._suptitle else []
-    for axes in figure.axes:
-        found += [t.get_text() for t in axes.get_xticklabels()] + [axes.get_title()]
-        legend = axes.get_legend()
-        found += [t.get_text() for t in legend.get_texts()] if legend else []
-    return found
 
 
 # --- 1. channel IDs on the report page's tabs ------------------------------------------------

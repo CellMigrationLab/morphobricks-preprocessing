@@ -112,6 +112,19 @@ def test_the_settings_are_saved_once(card, tmp_path):
     assert "exists" in found.save_status.value
 
 
+def test_the_settings_are_not_saved_through_a_dangling_link(card, tmp_path):
+    found, _, _ = card
+    found.open_button.click()
+    path, outside = tmp_path / "settings.toml", tmp_path / "outside.toml"
+    try:
+        path.symlink_to(outside)
+    except OSError:  # Windows: only with administrator rights or in developer mode
+        pytest.skip("symbolic links cannot be made here")
+    found.save_path.value = str(path)
+    assert found.save() is None and "exists" in found.save_status.value
+    assert path.is_symlink() and not outside.exists()
+
+
 def test_the_card_builds(tmp_path):
     declaration = read_declaration("demo", DEFAULTS, DECLARED)
     assert entry_card(declaration, lambda *a: None).children
