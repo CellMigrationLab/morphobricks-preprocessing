@@ -228,12 +228,33 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
     return f'<div class="pairs">{"".join(pairs)}</div>'
 
 
-def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> Action:
-    """Return the card of the images far from the others of their repeat."""
-    shown = min(PAIRS, len(found))
+def _images_text(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> str:
+    """Return how many images stand out, and how many of them by 2-fold or more."""
     strong = sum(f.twofold is True for f in found)
     unsure = sum(f.twofold is None for f in found)
     without = sum(f.ratio is None for f in found)
+    text = (
+        f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
+        f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
+        f"({LISTED_FOLD:g}-fold or more, and outside the usual spread of these). "
+        f"{'In none' if not strong else f'In {strong}'} of them the difference is "
+        f"{'certainly ' if unsure else ''}2-fold or more."
+    )
+    if unsure:
+        text += f" In {unsure} it can be: a value is the highest the files can hold."
+    if without:
+        text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
+    if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):
+        text += (
+            " The middle brightness is that of the whole image: an image with more cells or "
+            "fibres is brighter even when each is stained the same."
+        )
+    return text
+
+
+def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> Action:
+    """Return the card of the images far from the others of their repeat."""
+    shown = min(PAIRS, len(found))
     rows = [
         (
             i + 1,
@@ -262,22 +283,7 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         if len(found) > shown
         else f"Look at {plural(len(found), 'image')} that {'stands' if shown == 1 else 'stand'} out"
     )
-    text = (
-        f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
-        f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
-        f"({LISTED_FOLD:g}-fold or more, and outside the usual spread of these). "
-        f"{'In none' if not strong else f'In {strong}'} of them the difference is "
-        f"{'certainly ' if unsure else ''}2-fold or more."
-    )
-    if unsure:
-        text += f" In {unsure} it can be: a value is the highest the files can hold."
-    if without:
-        text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
-    if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):
-        text += (
-            " The middle brightness is that of the whole image: an image with more cells or "
-            "fibres is brighter even when each is stained the same."
-        )
+    text = _images_text(inputs, intensity, found)
     pairs = [p for key, p in inputs.pictures.items() if key.startswith("image-")]
     look = "Compare the pairs below"
     if pairs and not any(p.png for p in pairs):
