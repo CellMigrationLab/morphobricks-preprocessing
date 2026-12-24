@@ -10,6 +10,7 @@ import pytest
 from morphobricks_preprocessing import content_memo, source_content
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.axes import AxisMapping
+from morphobricks_preprocessing.run import mask_step
 from morphobricks_preprocessing.run.mask_records import _FOLLOW_VERSION, RECORDS_FOLDER
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run.modes import RunMode
@@ -98,6 +99,24 @@ def test_nothing_is_kept_or_used_when_content_is_not_checked(made, compared):
     compared.clear()
     assert page(made, verify=False) == page(made, verify=False, anew=True)
     assert len(compared) == 2 * len(PATHS) and not kept(made)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows records no change time")
+def test_nothing_is_kept_of_a_mask_changed_between_the_scan_and_the_page(made, monkeypatch):
+    preprocess(made)
+    page(made)
+    path, refresh = made / "masks" / "Nuclei" / PATHS[1], mask_step.refresh_page
+
+    def changed(*args):
+        rewrite(path)
+        return refresh(*args)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mask_step, "refresh_page", changed)
+        page(made, anew=True)
+    assert len(kept(made)) == len(PATHS) - 1
+    rewrite(path)  # as it was
+    assert page(made) == page(made, anew=True)
 
 
 def test_an_edited_record_is_read_again(made, compared):

@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from .._io import write_text_atomic
+from ..content_memo import Identity, file_identity
 from ..mask_follow import ImageFollow, Separation
 from ..mask_image_sums import SUMS_VERSION, ImageSums
 from ..masks import MaskInventory
@@ -60,6 +61,7 @@ class MaskRecords:
         self._used: set[str] = set()
         self.contents: dict[tuple[str, str], str | None] = {}
         """The SHA-256 of each mask as just read, by image and path (:meth:`find` adds them)."""
+        self._times: dict[str, dict[str, Identity | None]] = {}
         self._follows: list[tuple[str, list, list]] = []
         self.reused = 0  # the images whose kept sums were used
 
@@ -68,6 +70,7 @@ class MaskRecords:
         path = _path(self._folder, image)
         self._used |= {path.name, _path(self._folder, image, FOLLOWS).name}
         self.contents |= {(image, mask): content for mask, (_, content) in masks.items()}
+        self._times[image] = {mask: self._time(mask) for mask in masks}
         sums = _read(path, self._key(image, masks), "sums", partial(ImageSums.from_dict, image))
         self.reused += sums is not None
         return sums
@@ -105,7 +108,12 @@ class MaskRecords:
         return _read(_path(self._folder, image, FOLLOWS), key, FOLLOWS, made)
 
     def add_follows(self, image: str, key: list, found: Sequence[ImageFollow]) -> None:
-        """Keep what the masks of an image just read follow, until :meth:`write_follows`."""
+        """Keep what the masks of an image just read follow, until :meth:`write_follows`.
+
+        Not when a mask's change time moved since the scan (Windows and OME-Zarr give none).
+        """
+        if any(self._time(mask) != time for mask, time in self._times.get(image, {}).items()):
+            return
         channels = [[[c, *astuple(s)] for c, s in f.channels.items()] for f in found]
         data = [[f.mask_id, f.covered, c] for f, c in zip(found, channels, strict=True)]
         self._follows.append((image, key, data))
@@ -114,6 +122,9 @@ class MaskRecords:
         """Write what a page added: that of a run once published, its files checked last."""
         for image, key, data in self._follows:
             _write(_path(self._folder, image, FOLLOWS), key, FOLLOWS, data)
+
+    def _time(self, mask: str) -> Identity | None:
+        return file_identity(Path(self._masks.folder or "") / mask)
 
     def _key(self, image: str, masks: Mapping[str, tuple]) -> dict:
         """Return everything the image's counts depend on, as JSON data."""
