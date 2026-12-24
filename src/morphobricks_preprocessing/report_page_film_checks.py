@@ -18,8 +18,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from statistics import correlation, median
 
-from scipy.stats import rankdata
+import numpy as np
 
+from .mask_follow import ranked
 from .report_kit import table_html
 from .report_page_films import SLOW_CHANGE, Film, films, summaries_of
 from .report_page_findings import near_zero, recorded_value, unbound_fold
@@ -167,7 +168,7 @@ def steady_fold(values: Sequence[float]) -> float | None:
     first, last = median(values[:ENDS]), median(values[-ENDS:])
     if min(first, last) <= 0 or max(first / last, last / first) < STEADY_FOLD:
         return None
-    ranks = [float(r) for r in rankdata(values)]
+    ranks = ranked(np.asarray(values)).tolist()
     follows = correlation(range(len(values)), ranks)  # not constant: the ends differ
     return last / first if abs(follows) >= SAME_WAY else None
 
