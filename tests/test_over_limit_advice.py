@@ -1,7 +1,8 @@
 """The way out for a plane over the memory limit works as it is written.
 
 A plane compressed in one piece is refused at a small limit; the refusal names a ``convert``
-command, and that command, typed as printed, gives a copy that runs at the same small limit.
+command, and that command, typed as printed, gives a copy that runs at the same small limit. The
+conversion only reads the planes, so it needs less than the run: its peak stays under its plan.
 """
 
 import shlex
@@ -30,22 +31,27 @@ GIB = 2**30
 YX = AxisMapping("YX", ("Y", "X"))
 SIDE = 1536  # more than one chunk of a copy along each side
 LIMIT = 48 * MIB
-CODE = "plane_over_memory_limit"
+CODES = {"zlib": "plane_over_memory_limit", "zstd": "compression_not_bounded"}
+
+
+def one_strip(tmp_path, compression):
+    """One 16-bit image compressed in one strip, in a folder whose name needs quoting."""
+    root = tmp_path / "my images"
+    data = np.random.default_rng(0).integers(0, 4000, (SIDE, SIDE), dtype=np.uint16)
+    path = root / "ctrl/rep1/a.tif"
+    write_data(path, data, axes="YX", compression=compression, rowsperstrip=SIDE)
+    return root
 
 
 @pytest.fixture
 def experiment(tmp_path):
-    """One 16-bit image compressed in one strip, in a folder whose name needs quoting."""
-    root = tmp_path / "my images"
-    data = np.random.default_rng(0).integers(0, 4000, (SIDE, SIDE), dtype=np.uint16)
-    write_data(root / "ctrl/rep1/a.tif", data, axes="YX", compression="zlib", rowsperstrip=SIDE)
-    return root
+    return one_strip(tmp_path, "zlib")
 
 
-def refusal(result):
+def refusal(result, code="plane_over_memory_limit"):
     """Return the one error of a run or conversion refused for its large planes."""
     (found,) = [issue for issue in result.issues if issue.is_error]
-    assert found.code == CODE and not result.written
+    assert found.code == code and not result.written
     return found
 
 
@@ -60,19 +66,21 @@ def histograms(result):
     return [(h.pixel_min, h.pixel_max, h.counts.tolist()) for h in found]
 
 
+@pytest.mark.parametrize("compression", sorted(CODES))
 def test_the_command_a_refused_run_names_gives_a_copy_that_runs_at_the_same_limit(
-    experiment, tmp_path, capsys
+    compression, tmp_path, capsys
 ):
-    found = refusal(
-        run_described(experiment, YX, output_folder=tmp_path / "out", memory_limit=LIMIT)
-    )
+    experiment = one_strip(tmp_path, compression)
+    refused = run_described(experiment, YX, output_folder=tmp_path / "out", memory_limit=LIMIT)
+    found = refusal(refused, CODES[compression])
     words = command_in(found.action)
     copies = tmp_path / "my images_zarr"
     assert words[:3] == ["morphobricks-preprocessing", "convert", str(experiment)]
     assert words[words.index("--to") + 1] == str(copies)
     assert words[words.index("--output") + 1] == str(tmp_path / "out")
-    need = plane_layout(experiment / "ctrl/rep1/a.tif", YX).memory_estimate
-    assert need <= parse_size(words[words.index("--memory-limit") + 1]) < need + MIB
+    assert "--memory-limit" not in words  # the default is enough
+    assert "set Memory limit" not in found.action  # and so is the notebook's own limit
+    assert ("do not read this compression" in found.action) == (compression == "zstd")
 
     assert main(words[1:]) == 0, capsys.readouterr()
     (store,) = copies.glob("ctrl/rep1/*.zarr")
@@ -83,18 +91,32 @@ def test_the_command_a_refused_run_names_gives_a_copy_that_runs_at_the_same_limi
     assert histograms(copied) == histograms(whole)
 
 
+@pytest.mark.parametrize("compression", sorted(CODES))
 def test_a_refused_conversion_names_a_limit_that_works_and_does_not_advise_converting(
-    experiment, tmp_path
+    compression, tmp_path
 ):
-    found = refusal(
-        convert_experiment(experiment, YX, tmp_path / "copy", store="ome-zarr", memory_limit=LIMIT)
-    )
+    experiment = one_strip(tmp_path, compression)
+
+    def convert(limit):
+        copy = tmp_path / "copy"
+        return convert_experiment(experiment, YX, copy, store="ome-zarr", memory_limit=limit)
+
+    found = refusal(convert(10 * MIB), CODES[compression])
     assert "convert" not in found.action.lower()
-    limit = parse_size(found.action.partition("--memory-limit ")[2].split()[0])
-    again = convert_experiment(
-        experiment, YX, tmp_path / "copy", store="ome-zarr", memory_limit=limit
-    )
-    assert again.written
+    assert convert(parse_size(found.action.partition("--memory-limit ")[2].split()[0])).written
+
+
+def test_a_plane_of_6144_x_6144_converts_at_the_default_limit_and_a_run_still_refuses_it(tmp_path):
+    # Blank pixels: the header alone decides. Measured with noise: 1341 MiB planned and 363 used
+    # by the run; 288 planned and 180 used by the conversion.
+    path = tmp_path / "exp/ctrl/rep1/a.tif"
+    data = np.zeros((6144, 6144), np.uint16)
+    write_data(path, data, axes="YX", compression="zlib", rowsperstrip=6144)
+    assert not plane_layout(path, YX).fits
+    assert plane_layout(path, YX, measure=False).memory_estimate < 300 * MIB
+    issues = check_planes(tmp_path / "exp", {"ctrl/rep1/a.tif": YX})
+    assert [issue.code for issue in issues] == ["plane_over_memory_limit"]
+    assert not check_planes(tmp_path / "exp", {"ctrl/rep1/a.tif": YX}, measure=False)
 
 
 def advised(experiment, command, need, free, monkeypatch):
@@ -107,7 +129,7 @@ def advised(experiment, command, need, free, monkeypatch):
     monkeypatch.setattr(advice, "process_memory", lambda _figure: free)
     mappings = {"ctrl/rep1/a.tif": YX}
     issues = check_planes(experiment, mappings, memory_limit=LIMIT)
-    (found,) = advice.with_advice(issues, experiment, mappings, command)
+    (found,) = advice.with_advice(issues, experiment, mappings, command, LIMIT)
     return found.action
 
 
@@ -129,8 +151,8 @@ def test_a_computer_with_too_little_free_memory_is_told_so(experiment, monkeypat
 
 def test_the_command_keeps_the_options_of_the_run(tmp_path):
     command = advice.ConvertCommand(tmp_path / "e", "-YX", None, ("c/a b.tif",), True)
-    words = shlex.split(command.text("2GiB"))
-    assert "--axes=-YX" in words and "--output" not in words
+    words = shlex.split(command.text(GIB))
+    assert "--memory-limit" not in words and "--axes=-YX" in words and "--output" not in words
     assert words[-3:] == ["--exclude", "c/a b.tif", "--missing-as-singleton"]
 
 
@@ -143,11 +165,13 @@ def test_images_that_are_ome_zarr_already_are_not_told_to_convert(tmp_path):
     result = run_described(tmp_path / "exp", YX, memory_limit=MIB)
     action = refusal(result).action
     assert "convert" not in action and "smaller chunks" in action
-    assert "convert" not in advice.notebook_advice(GIB, True)
+    assert "convert" not in advice.notebook_advice(GIB, MIB, True)
 
 
 def test_the_notebook_advice_names_the_notebook_s_own_boxes_and_buttons():
-    text = advice.notebook_advice(int(1.3 * GIB), False)
+    text = advice.notebook_advice(int(1.3 * GIB), GIB, False)
     assert OPTION_LABEL.partition(" (")[0] in text
     assert WRITE_LABEL.strip().partition(" and ")[0] in text
     assert "--memory-limit" not in text and RUN_DEFAULTS["memory_limit"] == GIB
+    assert "Memory limit (GiB) to 2;" in text
+    assert "Memory limit" not in advice.notebook_advice(GIB, GIB, False)  # it is enough

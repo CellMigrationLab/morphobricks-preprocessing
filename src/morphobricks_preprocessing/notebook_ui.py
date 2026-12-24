@@ -203,6 +203,7 @@ class PreprocessingNotebook(
         self._show_output = True
         self._show_design = True
         self._layouts_cache: tuple[tuple, dict[str, PlaneLayout]] | None = None
+        self._over_need_cache: tuple | None = None  # (preflight, key, bytes a copy needs)
         self._init_prefill()
         self._build_restore()
         self._build_check_save()

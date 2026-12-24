@@ -25,7 +25,8 @@ from morphobricks_normalization.ranges import HistogramSettings
 from ..axes import AxisMapping
 from ..calibration import CalibrationReview
 from ..manifest import MANIFEST_FILENAME, RunManifest
-from ..over_limit_advice import notebook_advice as notebook_advice  # for the notebook (G8)
+from ..over_limit_advice import conversion_need as conversion_need  # for the notebook (G8)
+from ..over_limit_advice import notebook_advice as notebook_advice
 from ..planes import PlaneLayout, PlaneReadError, plane_layout
 from ..versions import recompute_reason, versions_known
 from ..versions import restart_text as restart_text  # for the notebook (G8)

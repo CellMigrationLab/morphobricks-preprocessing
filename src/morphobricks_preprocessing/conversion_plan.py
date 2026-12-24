@@ -81,8 +81,8 @@ def plan_conversion(
     changed meanwhile stops the conversion). The axis errors do not stop the conversion:
     they are what it corrects. Any other error does, and nothing is planned: so does an
     image to convert of a pixel type OME-TIFF cannot hold, or whose planes cannot be read
-    within the memory limit, not even in blocks (checked as the run checks them, before
-    anything is written).
+    within the memory limit, not even in blocks (a copy only reads them: less memory than a
+    run, which also measures them), before anything is written.
 
     Parameters
     ----------
@@ -180,8 +180,8 @@ def _plan(
         issues += _not_in_ome_tiff(to_convert, headers)
     if not has_errors(issues):  # the planes read in blocks, and those over the limit
         fitted = {rel: review.file_mappings[rel] for rel in to_convert}
-        found = check_planes(root, fitted, memory_limit=memory_limit)
-        issues += with_advice(found, root, fitted, None)  # here only a higher limit helps
+        found = check_planes(root, fitted, memory_limit=memory_limit, measure=False)
+        issues += with_advice(found, root, fitted, None, memory_limit)
     if has_errors(issues):
         return (), issues
     planned = []

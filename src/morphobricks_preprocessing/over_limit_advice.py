@@ -1,32 +1,36 @@
-"""What to do about images whose planes do not fit the memory limit (``plane_over_memory_limit``).
+"""What to do about images whose planes do not fit the memory limit of a run.
 
-A plane stored compressed in one piece is decoded whole, so the way out is one conversion to
-OME-Zarr with a limit high enough for that one decode: the copy is stored in chunks of 1024 x
-1024 pixels (:data:`.ome_zarr_copy.CHUNK_SIDE`) and is then read in pieces within the default
-limit, by this step and by every later one. A run with a higher limit also works, but each later
-program decodes the whole plane again. The texts name the command and the limit that work, and
-say so when this computer has too little free memory (:func:`.memory_figures.process_memory`).
+Two errors of :func:`.planes.check_planes`: ``plane_over_memory_limit`` (a plane stored compressed
+in one piece is decoded whole) and ``compression_not_bounded`` (a codec that is only read whole).
+For both, one conversion to OME-Zarr works: it only reads each plane, with less memory than a run,
+which also measures it, so the default limit is mostly enough. The copy is stored in chunks of
+1024 x 1024 pixels (:data:`.ome_zarr_copy.CHUNK_SIDE`) and is then read in pieces within the
+default limit, by this step and by every later one. A run with a higher limit also works, but each
+later program decodes the whole plane again. The texts name the command that works, with a limit
+only where the default one is too low, and say so when this computer has too little free memory
+(:func:`.memory_figures.process_memory`).
 
-:func:`.planes.check_planes` finds the images; :func:`with_advice` completes its error for a run
-or a check, and for a conversion, which is never told to convert.
+:func:`with_advice` completes the errors for a run or a check, and for a conversion, which is
+never told to convert.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-
-from morphobricks_normalization.ranges import HistogramSettings
+from typing import Any
 
 from .axes import AxisMapping
 from .memory_figures import process_memory
-from .planes import format_bytes, plane_layout
+from .planes import DEFAULT_MEMORY_LIMIT, format_bytes, plane_layout
 from .shell_words import axes_option, by_hand_text, quote_word
 from .validation import ValidationIssue
 from .zarr_input import is_zarr_store
 
-OVER_LIMIT = "plane_over_memory_limit"
+CODEC = "compression_not_bounded"
+ADVISED = frozenset({"plane_over_memory_limit", CODEC})
+"""The errors this module completes."""
 COPY_SUFFIX = "_zarr"
 """Added to the experiment folder's name for the folder of copies the command names."""
 MEMORY_SETTING = "Memory limit (GiB)"
@@ -34,6 +38,7 @@ MEMORY_SETTING = "Memory limit (GiB)"
 READ_IN_PIECES = (
     "The copies are read in pieces within the default limit, here and in every later program."
 )
+OTHER_TIFF = "Or export the images again as tiled TIFF files, uncompressed or with LZW or deflate."
 SMALLER_CHUNKS = "Or export the OME-Zarr images again with smaller chunks, such as 1024 x 1024."
 
 
@@ -59,14 +64,18 @@ class ConvertCommand:
     exclude: Sequence[str] = ()
     missing_as_singleton: bool = False
 
-    def text(self, limit: str) -> str:
-        """Return the command with ``--memory-limit limit``, each path quoted for the shell."""
+    def text(self, need: int) -> str:
+        """Return the command for planes of ``need`` bytes, each path quoted for the shell.
+
+        It names a memory limit only when the default one is too low.
+        """
         copies = self.root.with_name(self.root.name + COPY_SUFFIX)
         words = [
             f"morphobricks-preprocessing convert {quote_word(str(self.root))}",
             f"--to {quote_word(str(copies))} {axes_option(self.axes)} --store ome-zarr",
-            f"--memory-limit {limit}",
         ]
+        if need > DEFAULT_MEMORY_LIMIT:
+            words.append(f"--memory-limit {_limit_for(need)[0]}")
         if self.output is not None:
             words.append(f"--output {quote_word(str(self.output))}")
         words += [f"--exclude {quote_word(path)}" for path in self.exclude]
@@ -87,28 +96,58 @@ def _limit_for(need: int) -> tuple[str, str]:
     return f"{mib}MiB", f"{-(-mib * 100 // 1024) / 100:g}"
 
 
-def _in_the_notebook(need: int, chunked: bool) -> str:
-    """Return the notebook's settings and buttons: the limit, then the copy unless ``chunked``."""
-    box = (
+def _set_the_box(need: int) -> str:
+    """Return the notebook's settings that give a limit of ``need`` bytes."""
+    return (
         "untick Use the recommended settings under Settings and set "
         f"{MEMORY_SETTING} to {_limit_for(need)[1]}"
     )
-    if chunked:
-        return box
+
+
+def _copy_in_the_notebook(need: int, limit: int) -> str:
+    """Return the notebook's steps to the OME-Zarr copy; the box only when ``limit`` is too low."""
+    box = f"{_set_the_box(need)}; " if need > limit else ""
     return (
-        f"{box}; tick Also save a copy as OME-Zarr on the first screen; then click Write the "
-        "OME-Zarr copy under Axes"
+        f"In the notebook: {box}tick Also save a copy as OME-Zarr on the first screen, then "
+        "click Write the OME-Zarr copy under Axes."
     )
 
 
-def notebook_advice(need: int, chunked: bool) -> str:
-    """Return what to do in the notebook about images that need ``need`` bytes.
+def conversion_need(root: Path, mappings: Mapping[str, AxisMapping], images: Iterable[str]) -> int:
+    """Return the bytes a conversion of ``images`` needs, as it plans them (from the headers)."""
+    return _need(root, mappings, images, measure=False)
 
-    ``chunked`` is True when some of them are OME-Zarr already, which a conversion copies as
-    they are: only a higher limit, or an export with smaller chunks, then helps.
+
+def _need(
+    root: Path,
+    mappings: Mapping[str, AxisMapping],
+    images: Iterable[str],
+    **how: Any,  # noqa: ANN401 - plane_layout's own keywords
+) -> int:
+    """Return the most bytes the smallest part of a plane of ``images`` needs."""
+    return max(  # a limit of 1 byte: the smallest part that can be read is what counts
+        plane_layout(root / rel, mappings[rel], memory_limit=1, **how).min_memory_estimate
+        for rel in images
+    )
+
+
+def notebook_advice(need: int, limit: int, chunked: bool) -> str:
+    """Return what to do in the notebook about images over its memory limit.
+
+    Parameters
+    ----------
+    need
+        The bytes the conversion needs (:func:`conversion_need`), or the run when ``chunked``.
+    limit
+        The notebook's memory limit now, in bytes.
+    chunked
+        True when some of them are OME-Zarr already, which a conversion copies as they are:
+        only a higher limit, or an export with smaller chunks, then helps.
     """
-    steps = f"{_too_little_memory(need)}In the notebook: {_in_the_notebook(need, chunked)}."
-    return f"{steps} {SMALLER_CHUNKS if chunked else READ_IN_PIECES}"
+    short = _too_little_memory(need)
+    if chunked:
+        return f"{short}In the notebook: {_set_the_box(need)}. {SMALLER_CHUNKS}"
+    return f"{short}{_copy_in_the_notebook(need, limit)} {READ_IN_PIECES}"
 
 
 def _too_little_memory(need: int) -> str:
@@ -123,7 +162,7 @@ def _too_little_memory(need: int) -> str:
         return ""
     return (
         f"This computer has {format_bytes(free)} of memory free now, too little for the "
-        f"{format_bytes(need)} needed: a higher limit is not safe here. Close other programs, do "
+        f"{format_bytes(need)} needed. Close other programs, do "
         f"this on a computer with at least {-(-need // 2**30)} GiB free, or export the images "
         "again as tiled TIFF files. "
     )
@@ -134,63 +173,66 @@ def with_advice(
     root: Path,
     mappings: Mapping[str, AxisMapping],
     command: ConvertCommand | None,
-    bin_count: int | None = None,
-    histogram_settings: HistogramSettings | None = None,
+    memory_limit: int,
+    **run: Any,  # noqa: ANN401 - plane_layout's own keywords
 ) -> list[ValidationIssue]:
-    """Return ``issues`` with what to do about ``plane_over_memory_limit``.
+    """Return ``issues`` with what to do about the errors :data:`ADVISED`.
 
     Parameters
     ----------
     issues
         What :func:`.planes.check_planes` found.
-    root, mappings
-        The experiment folder and each image's mapping, as given to it.
+    root, mappings, memory_limit
+        As given to it.
     command
         The conversion to advise, or None inside a conversion: only the limit is then named.
-    bin_count, histogram_settings
-        The run's, as given to ``check_planes``.
+    run
+        The run's ``bin_count`` and ``histogram_settings``, as given to it.
     """
-
-    def advised(issue: ValidationIssue) -> ValidationIssue:
-        if issue.code != OVER_LIMIT:
-            return issue
-        need = 0  # enough for the run's bins and for the conversion, which plans with the default
-        for bins, settings in ((bin_count, histogram_settings), (None, None)):
-            for rel in issue.paths:
-                layout = plane_layout(  # a limit of 1 byte: the smallest part is what counts
-                    root / rel,
-                    mappings[rel],
-                    memory_limit=1,
-                    bin_count=bins,
-                    histogram_settings=settings,
-                )
-                need = max(need, layout.min_memory_estimate)
-        chunked = any(is_zarr_store(root / rel) for rel in issue.paths)
-        return replace(issue, action=_action(need, None if chunked else command, chunked))
-
-    return [advised(issue) for issue in issues]
-
-
-def _action(need: int, command: ConvertCommand | None, chunked: bool) -> str:
-    """Return what to do: convert once, or only raise the limit (a conversion, OME-Zarr images)."""
-    limit, box = _limit_for(need)
-    raised = f"--memory-limit {limit} (in the notebook: {MEMORY_SETTING} set to {box})"
-    short = _too_little_memory(need)
+    images = {rel for issue in issues if issue.code in ADVISED for rel in issue.paths}
+    if not images:
+        return list(issues)
+    reading = conversion_need(root, mappings, images)
     if command is None:
-        smaller = f" {SMALLER_CHUNKS}" if chunked else ""
-        return f"{short}Give a higher limit: {raised}.{smaller}"
+        action = _higher_limit(reading, OTHER_TIFF)
+    elif any(is_zarr_store(root / rel) for rel in images):
+        action = _higher_limit(_need(root, mappings, images, **run), SMALLER_CHUNKS)
+    else:
+        whole = _need(root, mappings, images, **run)
+        later = (
+            "later programs do not read this compression"
+            if any(issue.code == CODEC for issue in issues)
+            else "later programs then have to decode each whole plane again"
+        )
+        action = (
+            f"{_convert_once(command, reading, memory_limit)} run --memory-limit "
+            f"{_limit_for(whole)[0]} also reads the images as they are, but {later}."
+        )
+    return [replace(i, action=action) if i.code in ADVISED else i for i in issues]
+
+
+def _higher_limit(need: int, otherwise: str) -> str:
+    """Return the limit to give, where converting is no way out."""
+    limit, box = _limit_for(need)
     return (
-        f"{short}Convert the images once to OME-Zarr, then run on the copies with the "
-        f"commands it prints:\n    {command.text(limit)}\n"
-        f"In the notebook: {_in_the_notebook(need, False)}. {READ_IN_PIECES} "
-        f"run --memory-limit {limit} also reads the images as they are, but later programs then "
-        "have to decode each whole plane again."
+        f"{_too_little_memory(need)}Give a higher limit: --memory-limit {limit} (in the "
+        f"notebook: {MEMORY_SETTING} set to {box}). {otherwise}"
+    )
+
+
+def _convert_once(command: ConvertCommand, reading: int, memory_limit: int) -> str:
+    """Return the conversion to run once: the command, and the notebook's steps."""
+    return (
+        f"{_too_little_memory(reading)}Convert the images once to OME-Zarr, then run on the "
+        f"copies with the commands it prints:\n    {command.text(reading)}\n"
+        f"{_copy_in_the_notebook(reading, memory_limit)} {READ_IN_PIECES}"
     )
 
 
 __all__ = [
     "ConvertCommand",
     "MEMORY_SETTING",
+    "conversion_need",
     "notebook_advice",
     "with_advice",
 ]

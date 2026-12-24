@@ -188,14 +188,9 @@ def _plane_issues(
         pre.excluded,
         inputs.missing_as_singleton,
     )
-    found = check_planes(
-        root,
-        review,
-        memory_limit=memory_limit,
-        bin_count=bins,
-        histogram_settings=inputs.histogram_settings,
-    )
-    return with_advice(found, root, review.file_mappings, command, bins, inputs.histogram_settings)
+    how = {"bin_count": bins, "histogram_settings": inputs.histogram_settings}
+    found = check_planes(root, review, memory_limit=memory_limit, **how)
+    return with_advice(found, root, review.file_mappings, command, memory_limit, **how)
 
 
 def _bins(pre: Preflight, inputs: ResolvedInputs, issues: list[ValidationIssue]) -> int | None:
