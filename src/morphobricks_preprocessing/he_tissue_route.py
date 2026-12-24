@@ -38,7 +38,7 @@ from .he_tissue_mask import (
     published_result,
     whole_plane_mask,
 )
-from .he_tissue_reuse import BatchChecks, collision, differences
+from .he_tissue_reuse import BatchChecks, collision, differences, refuse_other_rule
 from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white
 from .he_tissue_run_facts import whole_plane_plan
 from .he_tissue_shown import shown_sums
@@ -321,7 +321,8 @@ def _tiled_mask(
 
     roll_back_pending(run.masks_root, relative)
     published(run, found, relative, staged,
-              lambda: publish_file(run.masks_root, relative, write, finish),
+              lambda: publish_file(run.masks_root, relative, write, finish,
+                                   lambda: refuse_other_rule(run, output["mask_id"], record)),
               ready.checks)  # fmt: skip
     return published_result(run, found.relative_path, relative, facts.glass)
 

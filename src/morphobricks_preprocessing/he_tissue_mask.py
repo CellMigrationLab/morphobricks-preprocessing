@@ -463,9 +463,10 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
     roll_back_pending(run.masks_root, relative)  # before staging: it removes staged leftovers
     staged = [stage(run, found, line, ready.inspection,
                     lambda: whole_plane_pictures(computed.preview))]  # fmt: skip
-    output = keep.astype(np.uint8)
+    output, mask_id = keep.astype(np.uint8), line["output"]["mask_id"]
     published(run, found, relative, staged,
-              lambda: publish_mask(run.masks_root, relative, output, line),
+              lambda: publish_mask(run.masks_root, relative, output, line,
+                                   lambda: refuse_other_rule(run, mask_id, ready.record)),
               ready.checks)  # fmt: skip
     return published_result(run, found.relative_path, relative, glass)
 
