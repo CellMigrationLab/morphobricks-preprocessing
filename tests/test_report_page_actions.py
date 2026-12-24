@@ -162,7 +162,9 @@ def test_the_card_does_not_deny_what_a_saturated_value_hides(inputs):
     others = [(100, v) for v in (34000, 34100, 34200, 34300, 34400)]
     found = with_findings(inputs, intensity({"A": {"day1": [*others, (100, 65535)]}}))
     text = card(found, "Look at 1 image that stands out").found
-    assert "In none of them the difference is certainly 2-fold or more. In 1 it can be" in text
+    assert (
+        "The difference is not certainly 2-fold or more. It can be: a value is the highest" in text
+    )
 
 
 def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):

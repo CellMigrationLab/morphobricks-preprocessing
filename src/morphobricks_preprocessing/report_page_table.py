@@ -32,7 +32,7 @@ from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.summaries import ImageSummary, image_summaries, summary_order
 
-from .camera_limit import CameraLimit, CameraLimits
+from .camera_limit import CameraLimits
 from .histogram_parts import PartsUnusable, content_sha256_in_parts, record_parts
 from .histogram_pools import RepeatPools
 from .image_qc_table import QcRow
@@ -47,7 +47,7 @@ from .run_inputs_checks import (
     other_channels,
     recorded_channels,
 )
-from .zero_cut import ZeroCut, ZeroCuts
+from .zero_cut import ZeroCuts
 
 
 @dataclass
@@ -62,20 +62,15 @@ class TableScan:
         The intensity checks with the settings given, or None when none were given.
     pools
         Each biological repeat's pixels per channel, or None when no settings were given.
-    times
-        The summary of each time point of the films, by path.
-    limits
-        The images cut off at a camera's limit.
-    zeros
-        The images with many pixels at 0.
+    others
+        What the page's groups hold besides the pools, by the name of their field
+        (:class:`.report_page_model.RepeatGroups`).
     """
 
     identities: list[tuple[str, ...]] = field(default_factory=list)
     intensity: IntensityReport | None = None
     pools: RepeatPools | None = None
-    times: dict[str, tuple[ImageSummary, ...]] = field(default_factory=dict)
-    limits: tuple[CameraLimit, ...] = ()
-    zeros: tuple[ZeroCut, ...] = ()
+    others: dict[str, object] = field(default_factory=dict)
 
 
 class _Images:
@@ -162,8 +157,12 @@ def scan_table(
     check_row_planes(planes, manifest)
     if settings is not None:
         scan.intensity = _intensity(images, settings)
-        scan.times = dict(sorted(images.times.items()))
-        scan.limits, scan.zeros = images.limits.found(), images.zeros.found()
+        scan.others = {
+            "times": dict(sorted(images.times.items())),
+            "limits": images.limits.found(),
+            "zeros": images.zeros.found(),
+            "highest": images.limits.highest(),
+        }
     return scan
 
 

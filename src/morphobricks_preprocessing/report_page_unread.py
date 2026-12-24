@@ -7,8 +7,10 @@ that is missing from the run: it has a card of its own. Pure: no file is read.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import PurePosixPath
 
+from .intensity import CHECK_TITLES
 from .report_page_design import messages_html
 from .report_page_model import Action, PageInputs
 from .validation import plural
@@ -51,4 +53,29 @@ def unread_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
-__all__ = ["IMAGE_ENDINGS", "LEFT_OUT_FILES", "unread_card"]
+_TITLES = {
+    "axes_not_named": "The files do not name their axes",
+    "different_sizes": "The images have different sizes",
+    "different_z_steps": "The distance between slices (Z step) differs",
+    "mask_outside_type_folder": "Extra files in the masks folder were left out",
+    "empty_folder": "Folders without images were left out",
+    LEFT_OUT_FILES: "Files that are not images were left out",
+}
+"""Titles that say what was found, for codes whose own words do not."""
+
+
+def importance(code: str, paths: Iterable[str]) -> tuple[str, str]:
+    """Return a warning's kind and title: files beside the images usually need no action.
+
+    Those that may be images have their own card (:func:`unread_card`); in the masks folder they
+    are worth a check, as they may be masks in the wrong place.
+    """
+    title = CHECK_TITLES.get(code) or _TITLES.get(code) or code.replace("_", " ").capitalize()
+    beside = code in ("empty_folder", LEFT_OUT_FILES) or (
+        code == "mask_outside_type_folder"
+        and not any(str(p).lower().endswith(IMAGE_ENDINGS) for p in paths)
+    )
+    return "know" if beside else "check", title
+
+
+__all__ = ["IMAGE_ENDINGS", "LEFT_OUT_FILES", "importance", "unread_card"]
