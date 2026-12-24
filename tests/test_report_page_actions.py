@@ -132,7 +132,7 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
     [
         ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31× the others (many of"),
         ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2× the others (this image is"),
-        ([64000, 64100, 64200, 64300, 65535], 20000, ">DNA brightest pixels: 0.31× the others<"),
+        ([64000, 64100, 64200, 64300, 65535], 20000, "><DNA brightest pixels: 0.31× the others</p"),
     ],
 )
 def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said):
