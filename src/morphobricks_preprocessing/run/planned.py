@@ -30,6 +30,7 @@ from ..over_limit_advice import notebook_advice as notebook_advice
 from ..planes import PlaneLayout, PlaneReadError, plane_layout
 from ..versions import recompute_reason, versions_known
 from ..versions import restart_text as restart_text  # for the notebook (G8)
+from .newer_run import older_run_issues as older_run_issues
 from .recorded import (
     GivenInputs,
     InputChange,

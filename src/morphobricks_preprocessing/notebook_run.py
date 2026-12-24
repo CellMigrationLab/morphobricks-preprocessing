@@ -380,10 +380,10 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         if self.run_button.icon == "play":  # not while it says that it is working
             self.run_button.description = f" {words}"
         self.run_lock.again = f"Then click {words} again."
-        self.run_blocker.value = blocked_line(
-            [f"still to do: {text[0].lower()}{text[1:]}" for text in missing[:1]]
-            + ([f"and {len(missing) - 1} more (see Before you run)"] if len(missing) > 1 else [])
-        )
+        blocked = [f"still to do: {text[0].lower()}{text[1:]}" for text in missing[:1]]
+        if len(missing) > 1:
+            blocked.append(f"and {len(missing) - 1} more (see Before you run)")
+        self.run_blocker.value = blocked_line(blocked) + self._older_run_note()
         self._fit_default_workers(review if folder_ok else None)
         self.plan.value = self._plan_html(review if folder_ok else None)
         self._refresh_plan_card()
