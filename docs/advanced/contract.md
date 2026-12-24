@@ -1565,7 +1565,10 @@ from the same counts, kept or just read, and has the same bytes either way. With
 the same rules and the image's own content, what the report page found each mask to follow (§9.5):
 the next page compares only the other images, and has the same bytes either way. Only while the
 change time of the image and of each mask (`st_ctime`) has not moved since before they were hashed;
-where there is none (Windows, OME-Zarr folders) nothing is kept or used. Records are never a
+where there is none (Windows, OME-Zarr folders) nothing is kept or used. Some USB, network and FUSE
+drives keep no true change time either, and the package cannot tell: there the numbers are kept, and
+a file rewritten between its hash and its comparison, with its size and modification time kept, is
+not noticed. Records are never a
 result: `mask_relationships.json` alone says that the step finished. They are kept after it, removed
 once a finished step no longer has their image, and may be deleted at any time. The step on
 another masks folder than the recorded one keeps none. The command line and the notebook's card say
