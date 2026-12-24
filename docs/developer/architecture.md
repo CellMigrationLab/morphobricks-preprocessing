@@ -388,5 +388,5 @@ what to look at before the analysis, then the sections in the design's reading o
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.
 
-`report` and `report_view` are the plain-language and formatted summaries the CLI and the notebook
-show; they read no image and write no file.
+`report` is the plain-language summary the CLI and the notebook show; it reads no image and
+writes no file.

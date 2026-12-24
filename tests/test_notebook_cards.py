@@ -234,7 +234,7 @@ def test_the_run_step_names_the_mode_and_the_input_changes(experiment):
     nb.mode.value = "restart"
     result = nb.run()
     assert result.written and "Mode: <b>restart</b>" in nb.run_status.value
-    assert "The run wrote its report" in nb.run_report.where.value
+    assert nb.report_link.widget.outputs and nb.run_report.where.value == ""  # the page
     nb.exclude.value = "ctrl/rep1/b.tif"
     nb._refresh_run_step()
     assert "Inputs that differ from those of the earlier run" in nb.plan.value

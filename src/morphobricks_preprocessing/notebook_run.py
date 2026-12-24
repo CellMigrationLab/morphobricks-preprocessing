@@ -488,7 +488,9 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         if result.written:
             self._recorded_after_run(result)  # bound to the generation it wrote (bw B2)
             self._refresh_mask_step(open_run=True)  # the press opens the run it wrote (bc B4)
-            self.report_link.show(result.output_folder, summary=warnings_summary(result))
+            page = self.report_link.show(result.output_folder, summary=warnings_summary(result))
+        if result.report_written and not (result.written and page):  # no page: the plain report
+            self.run_report.show(result.output_folder, "The run")
         self._show_log()
         if result.written:
             # A new table, even at the same path: its earlier statistics and answers go (#524).
@@ -505,12 +507,10 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             )
 
     def _show_run_result(self, result: RunResult) -> None:
-        """Show what the run wrote, or why it stopped, with its report."""
+        """Show what the run wrote, or why it stopped."""
         self.run_next.value = ""
         self.progress.bar_style = "success" if result.written else "danger"
         self.run_issues.value = issues_html(result.issues) if result.issues else ""
-        if result.report_written:
-            self.run_report.show(result.output_folder, "The run")
         if not result.written:
             self._show_stopped(result)
             return

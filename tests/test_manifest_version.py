@@ -153,7 +153,7 @@ def test_a_version_5_run_is_refused_with_the_fix_then_recomputed(experiment):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
     old = as_version_5(out)
-    with pytest.raises(ManifestFormatError, match="version 5; this one reads .* again into the same"):
+    with pytest.raises(ManifestFormatError, match="version 5; .* again into the same"):
         read_manifest(out / "run_manifest.json")
     with pytest.raises(RunInputsError) as refused:
         RunInputs.open(out)

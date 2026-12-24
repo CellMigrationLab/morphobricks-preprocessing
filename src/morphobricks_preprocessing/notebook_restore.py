@@ -332,8 +332,8 @@ class _RestoreEarlier:
             ],
             raw=True,
         )
-        self.run_report.show(output, "The earlier run")
-        self.report_link.show(output, "The earlier run's report page.")
+        if not self.report_link.show(output, "The earlier run's report page."):
+            self.run_report.show(output, "The earlier run")
         self.csv_file.value = str(table)
         self.run_next.value = ui.next_steps(*RUN_NEXT)
 

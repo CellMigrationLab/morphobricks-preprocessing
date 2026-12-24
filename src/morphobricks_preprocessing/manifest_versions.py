@@ -27,9 +27,10 @@ repeat, and content verification is ``settings.verify_content``, with every file
 
 A manifest of any other version (``"1"`` before v0.4.0, ``"2"`` and ``"3"`` of v0.4.0 and the
 undescribed runs of v0.5.0, ``"4"`` of v0.5.1, ``"5"`` of v0.5.2 to v0.9 with its
-``plane_histograms.csv`` (owner, 24 December 2026), or a later one) is refused with :class:`UnsupportedVersionError`, which names the fix: run preprocessing
-again. Nothing is converted. The writer writes version 8 only (:meth:`.manifest.RunManifest.to_dict`
-refuses any other), so a written manifest always reads back.
+``plane_histograms.csv`` (owner, 24 December 2026), or a later one) is refused with
+:class:`UnsupportedVersionError`, which names the fix: run preprocessing again. Nothing is
+converted. The writer writes version 8 only (:meth:`.manifest.RunManifest.to_dict` refuses any
+other), so a written manifest always reads back.
 """
 
 from __future__ import annotations

@@ -793,11 +793,9 @@ experiment/
   and so is one file reached by two paths, a link and its target or two hard links
   (`linked_twice`): it would count twice.
 - A mounted folder inside the experiment or masks folder (another disk, a network share such
-  as Colab's Drive, or a Linux bind mount of another folder) is a warning (`mounted_folder`)
-  naming it once: it is entered and its files are recorded as any other. So is a link onto a
-  mounted folder or onto a folder or file inside one. A mount point added after the run is
-  refused when the run is opened. The mask conversion helpers, which write into the masks
-  folder, refuse a link out of it or a mount point in it.
+  as Colab's Drive, or a Linux bind mount of another folder) is read as any other folder. The
+  tools that write into the masks folder (Cellpose, the mask conversion helpers) refuse a link
+  out of it or a mount point in it.
 - An image or mask that has other names (a hard link, perhaps outside the folder) is a
   warning (`hard_linked_file`): it can change through a name the run does not see.
 
@@ -1169,7 +1167,7 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    (separate channels or colour RGB) is shown too, from the headers, for information only:
    nothing is recorded there, it is confirmed on Channels. The viewer then
    shows the images as the check read them; the folders found, the check's
-   report (formatted: a summary, then tables with the details folded) and **Exclude images**
+   report (plain text) and **Exclude images**
    are collapsed below.
    If the check itself fails or is interrupted (for example Google Drive stopped answering),
    nothing of an earlier check stays shown as valid on any step: its labels, roles, offers,
@@ -1495,8 +1493,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    After the run: its result with the link **Open the report in a new tab** (`report.html`,
    which shows the intensity checks and plots), and collapsed panels for the **intensity
    check limits**, **Compare groups** (pooled statistics and a distribution plot per condition, repeat or
-   image, for the table this run wrote; it writes nothing) and the report (formatted, with the
-   plain text of `discovery_report.txt` folded last).
+   image, for the table this run wrote; it writes nothing). A run that stopped, and so made no
+   report page, shows its plain report instead (`discovery_report.txt`; every plane that could
+   not be read is listed in `discovery_report.json`).
 
 **Time-lapses and Z-stacks.** A time-lapse goes through the steps as it is: each time point
 is a plane of its own, and the viewer's **t** slider shows any of them. When images have
@@ -1616,10 +1615,10 @@ continues.
 | `E_FAST_LAYOUT_MISMATCH`, `E_FAST_MARKER_WITHOUT_LAYOUT` | Error | The description is refused by the reader: an acquisition marked `channels_from = "experiment"` lists other channels or another image type than `channel_layout` (`E_FAST_LAYOUT_MISMATCH`), or an acquisition has `channels_from` in a description without `channel_layout` (`E_FAST_MARKER_WITHOUT_LAYOUT`). In a description with `channel_layout` every acquisition must say `channels_from` (`E_MISSING_FIELD`). |
 | `description_unreadable` | Error | `morphobricks.toml` or `morphobricks.records.jsonl` cannot be read; a folder at either path is named as a folder, not a file (#673). A description the reader refuses is reported with its own code (`E_*`, `R_FILE_SYMLINK`) and table path. |
 | `unreadable_folder` | Error | A folder could not be opened. Check permissions. A later brick opening the run (`RunInputs.open`) raises `ExperimentFolderUnreadableError` with this code: images added to that folder since the run would be missed. |
-| `store_unreadable` | Error | A folder inside an OME-Zarr image could not be listed, so whether it holds links or mount points leading outside the selected folder is not known. Check the folder's permissions (and that the drive is connected), then check again. |
+| `store_unreadable` | Error | A folder inside an OME-Zarr image could not be listed, so whether it holds links leading outside the selected folder is not known. Check the folder's permissions (and that the drive is connected), then check again. |
 | `link_outside_folder` | Warning | A link in the experiment or masks folder leads outside it (the message names each link and its resolved target). It is followed (PP2, owner 20 December 2026): the files behind it are read, fingerprinted and recorded as any other, and the run's report keeps the line. A changed file is refused when the run is opened (`RUN_FOLDER_STALE`); a link the run's report does not record (added since the run) is refused when the run is opened, and the mask conversion and segmentation helpers refuse any such link in the masks folder, which they write into. |
 | `link_loop` | Error | A link leads back to a folder that holds it. Remove it. |
-| `mounted_folder` | Warning | A folder (or file) in the experiment or masks folder is a mount point: another disk or share (Colab's Drive), or a bind mount of another folder; or a link onto such a folder or onto a folder or file inside it. It is named once and entered (PP2, owner 20 December 2026): its files are read, fingerprinted and recorded as any other, and the run's report keeps the line. A mount point the run's report does not record is refused when the run is opened, and the mask conversion helpers refuse one in the masks folder. Where the system's mount table cannot be read (macOS, Windows), only a mount of another device is seen. |
+| `mounted_folder` | Error (writing masks) | A folder in the masks folder is a mount point: another disk or share (Colab's Drive), or a bind mount of another folder. The run reads it as any other folder; the tools that write into the masks folder (Cellpose, the mask conversion helpers) refuse it, as masks could be written outside the masks folder. Where the system's mount table cannot be read (macOS, Windows), only a mount of another device is seen. |
 | `hard_linked_file` | Warning | An image or mask has other names (hard links; the message gives the number), perhaps outside the folder, so it can change through a name the run does not see. It is read as usual. Replace the hard link with a copy if it may change. |
 | `linked_twice` | Error | One file is reached by two paths (a link and its target, two links, or two hard links), so it would count twice under two names; both are named. Keep one path to each file. |
 | `reserved_folder_name` | Error | A folder is named `single` in another case (`Single`), or a folder named `single` has other folders beside it. Rename it to `single` in lower case, or give it a name of its own. |

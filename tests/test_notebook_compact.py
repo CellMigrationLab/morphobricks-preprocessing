@@ -268,7 +268,7 @@ def test_compare_groups_appears_collapsed_after_a_run_for_that_run_s_table(exp):
     nb = _ran(exp)
     page = nb._stepper.pages[6]
     assert ui.is_visible(nb.compare_fold) and nb.compare_fold.selected_index is None
-    assert ui.is_visible(nb.checks_fold) and ui.is_visible(nb.run_report_fold)
+    assert ui.is_visible(nb.checks_fold) and not ui.is_visible(nb.run_report_fold)  # the page
     assert not ui.is_visible(
         nb.plan_fold
     )  # it plans a next run; shown again when a setting changes

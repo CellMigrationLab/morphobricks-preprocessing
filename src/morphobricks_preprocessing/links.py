@@ -1,8 +1,7 @@
 """Symbolic links in the experiment and masks folders (issue #81; owner, 2 November 2026).
 
-Links and mount points are followed and **reported** (owner, PP2 of 20 December 2026:
-preprocessing warns, the refusal comes from the downstream bricks); what would break the
-record's integrity is refused:
+Links are followed and **reported** (owner, PP2 of 20 December 2026: preprocessing warns, the
+refusal comes from the downstream bricks); what would break the record's integrity is refused:
 
 - a link whose real path leaves the folder walked (the experiment folder or the masks folder,
   itself resolved) is followed, and is the warning ``link_outside_folder`` naming each link and
@@ -15,19 +14,16 @@ record's integrity is refused:
 - two paths of one file (a link and its target, two links to it, or two hard links: the
   same device and inode) would count one image or mask twice under two names: the error
   ``linked_twice`` names both (hard links: owner, 2 November 2026);
-- a folder (or file) below the folder that is a mount point (another file system, or a
-  bind mount of another folder) brings in files from elsewhere without being a link: one
-  listed in ``/proc/self/mountinfo``, or on another device, is entered, and is the warning
-  ``mounted_folder`` naming it (:mod:`.mounts`; Colab's Drive mount is the common case). The
-  folder walked may itself be on any mount;
+- a mount point below the folder is read as any other folder, with no warning (owner,
+  24 December 2026); it is refused only in a folder that is written into (:func:`mount_issues`);
 - an image or mask whose link count is above 1 (``st_nlink``: it has other names, perhaps
   outside the folder, through which it can change) is the warning ``hard_linked_file``
   naming it and its count (owner, 3 November 2026). It is read and fingerprinted as any
   other file.
 
-Inside an OME-Zarr store, which discovery never enters as a folder level, every link and
-every mount point these rules find is held to the same rule (:meth:`LinkGuard.check_store`),
-since reading and copying the store follow its links.
+Inside an OME-Zarr store, which discovery never enters as a folder level, every link is held
+to the same rule (:meth:`LinkGuard.check_store`), since reading and copying the store follow
+its links.
 
 A link is what Python reports as one: a symbolic link (``os.DirEntry.is_symlink``) and, on
 Windows, also a directory junction (a mount-point reparse point), which Python 3.11 does
@@ -44,7 +40,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
 
-from .mounts import MountCheck
+from .mounts import mounts_below
 from .validation import Severity, ValidationIssue, agree, error, plural, warning
 
 logger = logging.getLogger(__name__)
@@ -57,10 +53,9 @@ HARD_LINKED = "hard_linked_file"
 STORE_UNREADABLE = "store_unreadable"
 """A folder inside an OME-Zarr store that cannot be listed, so its links are not known (#392)."""
 LINK_CODES = frozenset({LINK_OUTSIDE, LINK_LOOP, LINKED_TWICE, MOUNTED, STORE_UNREADABLE})
-"""The codes about links and mount points. ``link_outside_folder`` and ``mounted_folder`` are
-warnings (followed, PP2); the others are errors. The warning ``hard_linked_file`` is not one."""
-FOLLOWED_CODES = frozenset({LINK_OUTSIDE, MOUNTED})
-"""The warnings of links and mount points the walk followed (PP2)."""
+"""The codes about links, and the refusal of a mount point where masks are written.
+``link_outside_folder`` is a warning (followed, PP2); the others are errors. The warning
+``hard_linked_file`` is not one."""
 
 _JUNCTION = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", None)
 
@@ -200,13 +195,9 @@ class LinkGuard:
         # The real paths of the folders above each folder entered, the folder's own last.
         self._stacks: dict[Path, tuple[Path, ...]] = {root: (self.real_root,)}
         self._owners: dict[Path | tuple[int, int], str] = {}
-        self._mounts = MountCheck(self.real_root)
         self.outside: list[str] = []
         self.loops: list[str] = []
         self.twice: list[str] = []
-        self.mounted: list[str] = []
-        # real paths of the mount points entered, and of the linked files, which are named as links
-        self._mount_roots: set[Path] = set()
         self.hard_linked: list[str] = []
         self.unlisted: list[str] = []
         self.unreadable: list[str] = []
@@ -219,11 +210,10 @@ class LinkGuard:
         """Return the real path of an entry of ``folder``, or None when it is refused.
 
         ``folder`` is the root or a folder this guard let through. A folder let through can
-        be walked next. Refused: a link that loops. Followed and recorded for the warnings: a
-        link that leaves the root, and a mount point (PP2).
+        be walked next. Refused: a link that loops. Followed and recorded for the warning: a
+        link that leaves the root (PP2).
         """
         stack = self._stacks[folder]
-        outside = False  # a link that leaves the folder is named as a link, never as a mount too
         if not is_link(entry):
             target = stack[-1] / entry.name
         else:
@@ -234,13 +224,6 @@ class LinkGuard:
                 return None
             if not is_inside(target, self.real_root):
                 self.outside.append(shown)
-                outside = True
-                if not entry.is_dir():
-                    self._mount_roots.add(target)
-        if self._mounts.is_mount(target, entry) and not self._below_mount(stack):
-            if not outside:
-                self.mounted.append(self.relative(Path(entry.path)))
-            self._mount_roots.add(target)
         if entry.is_dir():
             self._stacks[Path(entry.path)] = (*stack, target)
         return target
@@ -251,10 +234,8 @@ class LinkGuard:
         A file is known by its device and inode (from the one ``stat`` this takes), so a
         hard link to an image already found is caught like a symbolic one; by its real
         path when it cannot be stat'ed (a broken link) or has no inode. A file with other
-        names (a link count above 1) is recorded for the warning ``hard_linked_file``, and
-        one on another device than the selected folder for ``mounted_folder``. An
-        OME-Zarr store (a folder) also has its links and mount points checked
-        (:meth:`check_store`).
+        names (a link count above 1) is recorded for the warning ``hard_linked_file``. An
+        OME-Zarr store (a folder) also has its links checked (:meth:`check_store`).
         """
         try:
             found = os.stat(path)
@@ -263,13 +244,6 @@ class LinkGuard:
         name = self.relative(path)
         if found is not None and stat.S_ISDIR(found.st_mode):
             self.check_store(path)
-        elif (
-            found is not None
-            and self._mounts.on_other_device(found)
-            and not self._below_mount(self._stacks.get(path.parent, ()))
-            and real not in self._mount_roots
-        ):
-            self.mounted.append(name)  # a file mounted on its own (review of rc5)
         elif found is not None and found.st_nlink > 1:
             self.hard_linked.append(f"{name} ({found.st_nlink} names)")
         key = (found.st_dev, found.st_ino) if found is not None and found.st_ino else real
@@ -277,10 +251,6 @@ class LinkGuard:
         if first != name:
             self.twice.append(f"{name} (the same file as {first})")
         return name
-
-    def _below_mount(self, stack: tuple[Path, ...]) -> bool:
-        """Return whether a folder of ``stack`` is a mount point already entered (named once)."""
-        return any(folder in self._mount_roots for folder in stack)
 
     def files(self, folder: Path, skip: Callable[[str], bool]) -> Iterator[tuple[Path, Path]]:
         """Yield ``(path, real path)`` of every file below ``folder``, sorted by path.
@@ -303,11 +273,10 @@ class LinkGuard:
                 yield Path(entry.path), real
 
     def check_store(self, store: Path) -> None:
-        """Hold every link and mount point inside an OME-Zarr store (let through) to the rule.
+        """Hold every link inside an OME-Zarr store (let through) to the rule.
 
         A store can hold millions of chunk files: only its folders and its links are
-        followed up, so a file costs no more than its listing (its files are looked up
-        among the mount points only when one is below the root). A folder of the store that
+        followed up, so a file costs no more than its listing. A folder of the store that
         cannot be listed is recorded for the error ``store_unreadable``.
         """
         pending = [store]
@@ -320,7 +289,7 @@ class LinkGuard:
                 self.unlisted.append(self.relative(folder))
                 continue
             for entry in entries:
-                if not (self._mounts.below or is_link(entry) or entry.is_dir()):
+                if not (is_link(entry) or entry.is_dir()):
                     continue  # a plain file: nothing to resolve
                 if self.real(entry, folder) is not None and entry.is_dir():
                     pending.append(Path(entry.path))
@@ -372,30 +341,11 @@ class LinkGuard:
                     STORE_UNREADABLE,
                     f"{plural(len(self.unlisted), 'folder')} inside OME-Zarr images in the "
                     f"{self.what} could not be listed, so whether "
-                    f"{agree(self.unlisted, 'it holds', 'they hold')} links or mount points "
+                    f"{agree(self.unlisted, 'it holds', 'they hold')} links "
                     "leading outside it is not known.",
                     self.unlisted,
                     "Check the permissions of these folders (and that the drive is connected), "
                     "then check again.",
-                )
-            )
-        return issues + self._mount_issues()
-
-    def _mount_issues(self) -> list[ValidationIssue]:
-        """Return the warnings about mount points and hard-linked files."""
-        issues = []
-        if self.mounted:
-            issues.append(
-                warning(
-                    MOUNTED,
-                    f"{plural(len(self.mounted), 'path')} in the {self.what} "
-                    f"{agree(self.mounted, 'is a mount point', 'are mount points')} (another "
-                    "file system, or a bind mount of another folder), so the files there "
-                    "come from outside the selected folder. Entered: they are read, "
-                    "fingerprinted and recorded as any other; a changed file is refused when "
-                    "the run is opened.",
-                    self.mounted,
-                    "Nothing to do if the mount stays connected while the run is used.",
                 )
             )
         if self.hard_linked:
@@ -414,38 +364,50 @@ class LinkGuard:
         return issues
 
 
+def mount_issues(folder: str | os.PathLike) -> list[ValidationIssue]:
+    """Return the refusal of the mount points below a folder that masks are written into."""
+    found = mounts_below(Path(folder))
+    if not found:
+        return []
+    message = (
+        f"{plural(len(found), 'folder')} in the masks folder {agree(found, 'is', 'are')} on "
+        "another disk or share, or a bind mount of another folder (a mount point), so masks "
+        "could be written outside the masks folder. Nothing was written."
+    )
+    return [error(MOUNTED, message, found, "Unmount it, or use a masks folder without one.")]
+
+
 def refuse_links(
     issues: list[ValidationIssue] | tuple[ValidationIssue, ...],
     *,
     followed: bool = False,
     recorded: frozenset[tuple[str, str]] | None = None,
 ) -> None:
-    """Raise :class:`LinkRefusedError` when the issues hold an error about links or mounts.
+    """Raise :class:`LinkRefusedError` when the issues hold an error about links.
 
     Parameters
     ----------
     issues
         Issues of a walk (discovery's, or the masks folder's).
     followed
-        Also refuse the warnings of links and mount points the walk followed
-        (:data:`FOLLOWED_CODES`): where a write could leave the folder through them (the mask
-        conversion helpers write into the masks folder, jf-B2).
+        Also refuse the links out that the walk followed: where a write could leave the folder
+        through them (the mask conversion helpers write into the masks folder, jf-B2).
     recorded
-        The links and mount points the run followed, ``(code, path line)``
-        (:func:`.run_inputs_stopped.followed_links`): the others of :data:`FOLLOWED_CODES`
-        were added since the run and are refused (jf-B2: integrity, not preference). None
+        The links out the run followed, ``(code, path line)``
+        (:func:`.run_inputs_stopped.followed_links`): the others were added since the run and
+        are refused (jf-B2: integrity, not preference). None
         refuses none of them unless ``followed``.
 
     Raises
     ------
     LinkRefusedError
-        Naming every refused link and mount point.
+        Naming every refused link.
     """
     found = [
         issue
         for issue in issues
         if issue.code in LINK_CODES
-        and (issue.severity == Severity.ERROR or (followed and issue.code in FOLLOWED_CODES))
+        and (issue.severity == Severity.ERROR or (followed and issue.code == LINK_OUTSIDE))
     ]
     if recorded is not None:
         found += [
@@ -456,7 +418,7 @@ def refuse_links(
                 paths=added,
             )
             for issue in issues
-            if issue.code in FOLLOWED_CODES and issue.severity != Severity.ERROR and not followed
+            if issue.code == LINK_OUTSIDE and issue.severity != Severity.ERROR and not followed
             if (added := tuple(p for p in issue.paths if (issue.code, p) not in recorded))
         ]
     if found:

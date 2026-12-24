@@ -21,7 +21,6 @@ from morphobricks_preprocessing.image_tree import ImageEntry, choices, entries_o
 from morphobricks_preprocessing.image_view import ViewRequest, read_view, view_lengths
 from morphobricks_preprocessing.metadata import inspect_image
 from morphobricks_preprocessing.preview import PreviewRefused
-from morphobricks_preprocessing.report_view import report_html
 
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
@@ -338,66 +337,15 @@ def test_the_tag_grid_and_the_folders_found_draw_no_picture_of_their_own(tmp_pat
 
 # --- the report, formatted -----------------------------------------------------------------------
 
-REPORT = {
-    "step": "run",
-    "status": "written",
-    "experiment_root": "/data/exp",
-    "output_folder": "/data/out",
-    "groups": [
-        {"condition": "ctrl", "biological_repeat": "r1", "technical_repeat": "single", "images": 2}
-    ],
-    "channels": 2,
-    "channel_names": ["DAPI", None],
-    "images": {
-        "ctrl/r1/a.tif": {
-            "axes": "CYX",
-            "roles": "CYX",
-            "axes_from": "header",
-            "pixel_sizes": {"X": {"value": 0.1, "unit": "micrometer", "source": "header"}},
-        }
-    },
-    "design": [{"condition": "ctrl", "biological_repeat": "r1", "repeat_group": "r1",
-                "confirmed": True, "control": False}],
-    "masks": {"types": {"nuclei": {"paired": 2, "images_without": []}}},
-    "mode": "restart",
-    "reused": [],
-    "recomputed": {"ctrl/r1/a.tif": "no earlier run"},
-    "replaced": {"discovery_report.txt": "replaced"},
-    "issues": [
-        {"code": "non_square_pixels", "severity": "warning", "message": "x" * 300,
-         "paths": ["ctrl/r1/a.tif"], "action": "State <both> sizes."}
-    ],
-}  # fmt: skip
 
-
-def test_the_report_is_headings_and_tables_with_the_details_folded():
-    page = report_html(REPORT, "plain <text>")
-    for heading in ("Folders", "Axes and pixel sizes", "Design", "Masks", "What the run did",
-                    "Checks", "Plain text"):  # fmt: skip
-        assert f">{heading}</div>" in page, heading
-    assert page.count("<table") >= 6 and "<pre" in page
-    text = _text(page)
-    assert "Found 2 images in 1 condition, 1 folder" in text and "Channels 2 (DAPI)" in text
-    assert "0 errors, 1 warning" in text and "1 of 1 repeat row confirmed" in text
-    assert "0.1 micrometer (header)" in text and "Y" in text
-    # A long message is folded behind its first words; nothing of it is lost; all is escaped.
-    assert "<b>warning · non square pixels</b>: " + "x" * 110 + "…</summary>" in page
-    assert (
-        "x" * 300 in page and "State &lt;both&gt; sizes." in page and "plain &lt;text&gt;" in page
-    )
-    assert page.count("<details") >= 7
-    assert report_html({}) != ""  # a report with nothing in it is still a page
-
-
-def test_the_notebook_shows_the_run_report_formatted_in_its_one_fold(exp):  # noqa: F811
+def test_the_notebook_shows_the_report_page_after_a_run(exp):  # noqa: F811
     nb = stepper(*exp)
     nb.quick_confirm.click()
     answer_all(nb)
+    assert "MorphoBricks preprocessing report: check" in nb.check_report.text.value  # plain
     assert nb.save_experiment() and nb.run().written
-    view = nb.run_report
-    assert view.box not in view.widget.children  # no fold inside the Run report fold
-    assert "mb-table" in view.text.value and ">Checks</div>" in view.text.value
-    assert "The report as plain text" in view.text.value
+    assert "report.html" in nb.report_link.widget.outputs[0]["data"]["text/html"]
+    assert nb.run_report.text.value == ""
 
 
 @pytest.mark.parametrize(

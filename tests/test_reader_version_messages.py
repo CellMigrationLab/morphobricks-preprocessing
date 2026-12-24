@@ -129,9 +129,7 @@ def test_a14_not_newer_by_file_kind(what, found, expected, template):
 
 def test_a_version_that_is_not_text_is_not_newer_and_shown_as_written():
     refusal = family.run_folder_version("/out/f", "run manifest", 8, "8 or 7 or 6")
-    assert str(refusal) == _spec(
-        MANIFEST_OR_REPORT, "/out/f", "run manifest", 8, "8 or 7 or 6"
-    )
+    assert str(refusal) == _spec(MANIFEST_OR_REPORT, "/out/f", "run manifest", 8, "8 or 7 or 6")
 
 
 def test_an_unknown_file_kind_is_refused():
