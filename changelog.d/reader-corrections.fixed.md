@@ -7,6 +7,6 @@
   - recordings with a listed time point are shown first in the card on films, those without room are
     named, and no table advises to remove such a time point;
   - each mask with missing outlines is named with its own conditions, and masks that may not match
-    are no longer called "Fit not checked";
+    are marked "Please check" too;
   - each map of images says how many of the flagged images are flagged in its channel.
 - A file in a format that is not read, such as an NDPI slide, is no longer called "not an image".
