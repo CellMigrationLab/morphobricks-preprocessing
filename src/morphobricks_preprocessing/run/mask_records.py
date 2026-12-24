@@ -44,7 +44,7 @@ RECORDS_FOLDER = ".mask_scan"
 FOLLOWS = "follows"
 """What the report page's records hold, and the end of their names."""
 _FOLLOW_VERSION = 1
-"""Raised by any change of the numbers the report page compares masks and channels by."""
+"""Raised by any change of how the report page compares masks and channels (held by a test)."""
 
 T = TypeVar("T")
 
@@ -60,7 +60,7 @@ class MaskRecords:
         self._used: set[str] = set()
         self.contents: dict[tuple[str, str], str | None] = {}
         """The SHA-256 of each mask as just read, by image and path (:meth:`find` adds them)."""
-        self._follows: list[tuple[str, dict, list]] = []
+        self._follows: list[tuple[str, list, list]] = []
         self.reused = 0  # the images whose kept sums were used
 
     def find(self, image: str, masks: Mapping[str, tuple]) -> ImageSums | None:
@@ -82,7 +82,7 @@ class MaskRecords:
             if path.name not in self._used:
                 path.unlink(missing_ok=True)
 
-    def follow_key(self, reader: _Reader, shot: Shot, own: Mapping[str, str]) -> dict | None:
+    def follow_key(self, reader: _Reader, shot: Shot, own: Mapping[str, str]) -> list | None:
         """Return all that a page's numbers of one image depend on; None without its content."""
         entry, places = reader.entries[shot.path], [(shot.path, m.path) for m in shot.masks]
         contents = [self.contents.get(place) for place in places]
@@ -93,7 +93,7 @@ class MaskRecords:
         versions = [_FOLLOW_VERSION, package_versions()]
         return json.loads(json.dumps([versions, read, asdict(entry), masks, contents]))
 
-    def find_follows(self, image: str, key: dict) -> list[ImageFollow] | None:
+    def find_follows(self, image: str, key: list) -> list[ImageFollow] | None:
         """Return what the masks of an image follow, as kept under ``key``, else None."""
 
         def made(kept: list) -> list[ImageFollow]:
@@ -104,7 +104,7 @@ class MaskRecords:
 
         return _read(_path(self._folder, image, FOLLOWS), key, FOLLOWS, made)
 
-    def add_follows(self, image: str, key: dict, found: Sequence[ImageFollow]) -> None:
+    def add_follows(self, image: str, key: list, found: Sequence[ImageFollow]) -> None:
         """Keep what the masks of an image just read follow, until :meth:`write_follows`."""
         channels = [[[c, *astuple(s)] for c, s in f.channels.items()] for f in found]
         data = [[f.mask_id, f.covered, c] for f, c in zip(found, channels, strict=True)]
@@ -148,7 +148,7 @@ def _path(folder: Path, image: str, part: str = "") -> Path:
     return folder / f"{name}{part and '.'}{part}.json"
 
 
-def _read(path: Path, key: Mapping, part: str, made: Callable[[Any], T]) -> T | None:
+def _read(path: Path, key: Mapping | Sequence, part: str, made: Callable[[Any], T]) -> T | None:
     """Return what ``made`` makes of a whole record of this ``key``, else None."""
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
@@ -162,7 +162,7 @@ def _read(path: Path, key: Mapping, part: str, made: Callable[[Any], T]) -> T | 
         return None
 
 
-def _write(path: Path, key: Mapping, part: str, value: object) -> None:
+def _write(path: Path, key: Mapping | Sequence, part: str, value: object) -> None:
     """Write one record; the step goes on when it cannot be written."""
     if not versions_known():
         return

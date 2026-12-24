@@ -4,16 +4,18 @@ import json
 import os
 import shutil
 
+import numpy as np
 import pytest
 
 from morphobricks_preprocessing import content_memo, source_content
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.axes import AxisMapping
-from morphobricks_preprocessing.run.mask_records import RECORDS_FOLDER
+from morphobricks_preprocessing.run.mask_records import _FOLLOW_VERSION, RECORDS_FOLDER
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run.pipeline import run_experiment
-from test_report_page_masks import PATHS, run  # noqa: F401 (the fixture: one described run)
+from test_report_page_masks import PATHS, SQUARE, run  # noqa: F401 (the fixture: one described run)
+from volume_tree import write_ome
 
 
 @pytest.fixture
@@ -123,3 +125,41 @@ def test_less_content_is_hashed_also_where_no_hash_is_reused(made, monkeypatch):
     with_kept = len(hashed)
     page(made, anew=True)
     assert with_kept == len(hashed) - with_kept - len(PATHS)  # one less for each image
+
+
+FOLLOWED = {
+    1: [
+        *(1 / 8,),  # the share of the plane inside the mask
+        *(6 / 7, 2236.5, 7975.5 / 7),  # first channel: separation, mean inside, mean outside
+        *(-6 / 7, 316.5, 9895.5 / 7),  # second channel
+    ],
+}
+"""By version of the kept numbers, those of :func:`made_up`, computed by hand: of 256 x 256 blocks
+of 2 x 2 pixels, 64 x 128 are inside. The 192 x 256 blocks left of the mask are all dimmer in the
+first channel, the 64 x 128 below it have the same values: 2 x (6 + 1/2) / 7 - 1 = 6/7."""
+
+
+def made_up():
+    """Return ``(image, labels)``: one channel brighter to the right, one to the left, one mask."""
+    across = np.repeat(np.arange(256), 2) * 10
+    image = np.stack([np.tile(across, (512, 1)), np.tile(across[::-1], (512, 1))])
+    image += np.tile([[0, 1], [2, 3]], (256, 256))  # a block's mean is 1.5 above its first pixel
+    labels = np.zeros((512, 512), np.uint16)
+    labels[:255, 383:511] = 1  # one pixel off the blocks: a block has its first pixel's label
+    return image.astype(np.uint16), labels
+
+
+def test_a_change_of_the_kept_numbers_raises_their_version(made):
+    image, labels = made_up()
+    write_ome(made / "exp" / PATHS[0], image, "CYX", **SQUARE)
+    write_ome(made / "masks" / "Nuclei" / PATHS[0], labels, "YX")
+    preprocess(made)
+    records = [json.loads(path.read_text(encoding="utf-8")) for path in kept(made)]
+    (found,) = [r["follows"] for r in records if PATHS[0] in json.dumps(r["key"])]
+    ((_, covered, channels),) = found
+    numbers = [covered, *(value for _, *values in channels for value in values)]
+    assert numbers == pytest.approx(FOLLOWED.get(_FOLLOW_VERSION), rel=1e-9), (
+        "The numbers the report page keeps have changed. Raise _FOLLOW_VERSION in "
+        "run/mask_records.py, or pages will use numbers kept by the earlier calculation, and add "
+        "the new numbers to FOLLOWED under the new version."
+    )
