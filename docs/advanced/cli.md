@@ -1138,10 +1138,10 @@ copies (`convert`), or named as one of the files the brick writes or keeps in th
 `calibration.csv`, `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`,
 the description `morphobricks.toml`, its draft `morphobricks.draft.json` and the unused drafts
 `morphobricks.draft.unused-N.json`, `morphobricks.records.jsonl`, `morphobricks_entry.json`, the
-lock, the notebook's copy folders `ome_zarr` and `projected_...`) is refused and nothing is written; so is a file that is a hard link. For `convert`, the
-output folder is the originals' (`--output`, or the default next to the experiment) and the masks
-folder is `--masks` or the one recorded there, as the conversion uses them. Any other name in the
-output folder is fine, for example `run.log`.
+lock, the notebook's copy folders `ome_zarr` and `projected_...`) is refused and nothing is written.
+For `convert`, the output folder is the originals' (`--output`, or the default next to the
+experiment) and the masks folder is `--masks` or the one recorded there, as the conversion uses
+them. Any other name in the output folder is fine, for example `run.log`.
 
 Commands printed for you. When a step prints the next command to run, each folder or name in it
 is quoted for the shell of your system: POSIX single quotes on Linux and macOS (bash, zsh); on
