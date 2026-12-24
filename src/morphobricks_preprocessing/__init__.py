@@ -182,6 +182,7 @@ from .metadata import (
     named_axes,
     series_axes_from_metadata,
 )
+from .object_edges import edge_distances
 from .object_paths import path_lengths
 from .physical_sizes import (
     PIXEL_SIZE_TOLERANCE,
@@ -586,8 +587,6 @@ __all__ = [
     "preprocess_dataset",
     "register_dataset",
     "scan_dataset",
-    "pixel_shapes",
-    "resolver_versions",
     "settings",
     "validate_dataset",
     "workflow",
@@ -597,4 +596,5 @@ __all__ += [  # the entry kit (.cross_brick_names), two namespaces, and what bri
     "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
     "resolver_part", "run_folder_part", "source_part", "EntryRecordError", "MASK_DAMAGED",
     "image_at_fault", "entry_identity", "fov_calibration", "project_stack", "MEMORY_FIGURES",
-    "process_memory", "path_lengths"]  # fmt: skip
+    "process_memory", "path_lengths", "edge_distances", "pixel_shapes", "resolver_versions",
+]  # fmt: skip

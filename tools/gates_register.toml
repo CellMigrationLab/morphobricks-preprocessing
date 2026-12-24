@@ -91,6 +91,11 @@ home = "morphobricks_preprocessing.object_paths"
 what = "shortest 8-connected path length inside each object, from its starting pixels"
 
 [[math]]
+name = "edge_distances"
+home = "morphobricks_preprocessing.object_edges"
+what = "distance of each object pixel to its object's edge, and whether the image border is one"
+
+[[math]]
 name = "to_micrometers"
 home = "morphobricks_preprocessing.length_units"
 what = "length units: conversion to micrometres"
