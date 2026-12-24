@@ -31,11 +31,13 @@ NOTE_CODES = frozenset(
     {"hard_linked_file", "near_square_pixels", "planes_read_in_blocks", "svs_baseline_only"}
 )
 """Run warnings the page shows as notes: they say how a file was read, and nothing is wrong."""
-CONTROL_WORDS = frozenset(
-    "control controls ctrl ctl dmso vehicle untreated unstimulated mock scramble scrambled wt "
-    "wildtype".split()
+CONTROL_WORD = re.compile(
+    r"(?:si|sh|sg)?(controls?|ctrl|ctl|dmso|vehicle|untreated|unstimulated|mock|scrambled?)\d*"
+    r"|(wt|wildtype)"
 )
-"""Whole words that make a condition's name look like the control (:func:`control_card`)."""
+"""A whole word that makes a condition's name look like the control (:func:`control_card`).
+
+Also siCtrl or DMSO1; not WT1, which is a gene."""
 NAMED_AT_MOST = 6
 """Conditions named in one sentence at most."""
 LISTED = 10
@@ -298,16 +300,16 @@ def named(names: Sequence[str]) -> str:
 
 
 def _like_a_control(names: Sequence[str]) -> list[str]:
-    """Return the names holding a whole word of :data:`CONTROL_WORDS` that not every name holds."""
+    """Return the names holding a :data:`CONTROL_WORD` that not every name holds."""
     words = [
-        set(re.split(r"[\W_]+", re.sub(r"wild[\W_]+type", "wildtype", name.casefold())))
-        for name in names
+        re.split(r"[\W_]+", re.sub(r"wild[\W_]+type", "wildtype", n.casefold())) for n in names
     ]
-    telling = CONTROL_WORDS - set.intersection(*words)
+    held = [{m[1] or m[2] for w in of if (m := CONTROL_WORD.fullmatch(w))} for of in words]
+    shared = set.intersection(*held)
     return [
         name
-        for name, held in zip(names, words, strict=True)
-        if held & telling and not held & {"positive", "pos"}
+        for name, of, found in zip(names, words, held, strict=True)
+        if found - shared and not {"positive", "pos"} & set(of)
     ]
 
 

@@ -447,6 +447,15 @@ def test_the_comparison_comes_before_every_section(inputs):
         (("WT_DMSO", "WT_drug"), "WT_DMSO"),  # a word in every name tells nothing
         (("mock", "vehicle"), "mock or vehicle"),
         (("train", "test"), None),
+        (("siCtrl", "siKRAS"), "siCtrl"),
+        (("shControl_2", "shTLN1"), "shControl_2"),
+        (("KO", "siScramble"), "siScramble"),
+        (("DMSO1", "drug1"), "DMSO1"),
+        (("DMSO1", "DMSO2"), None),
+        (("WT1", "siWT1"), None),  # a gene
+        (("shmocked", "siding"), None),
+        (("mockingbird", "Dmsogen"), None),
+        (("uncontrolled", "vehicles2go"), None),
         (("controlled", "positive control"), None),  # whole words; not what others are held against
     ],
 )

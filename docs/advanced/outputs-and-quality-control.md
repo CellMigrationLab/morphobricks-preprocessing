@@ -44,6 +44,9 @@ require a new preprocessing run. See
 | `run_execution.json` | How the images were read (images at once, memory cap). | No |
 | `calibration.csv`, `ignored_masks.toml` | Your calibration statements and skipped mask types, if any. | Through the manifest |
 
+Names such as `01` are text. Excel and a plain `pandas.read_csv` turn them into 1: read these columns
+as text, e.g. `dtype={"condition": str, "biological_repeat": str, "technical_repeat": str, "position_id": str}`.
+
 Each file is described in [every output file in detail](#every-output-file-in-detail); the
 formats are in the [contract](contract.md).
 
@@ -90,8 +93,8 @@ Read it as a description, not a verdict:
   and outlines of another image that match by chance are not found, so look at the pictures too.
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
 - "Image quality not checked" at the top means that an empty list says nothing about the images:
-  Z-stacks kept in 3-D have no such check, and a movie is judged as a whole, so a bad time point
-  or a drift over time is not seen. Look at some of them yourself.
+  Z-stacks kept in 3-D have no such check, and each movie is judged as a whole, and over time
+  only its brightness is checked: a blurred or shifted time point is not seen. Look at some of them yourself.
 - The first card names the settings (image size, pixel size, Z step, slices, time points) that no
   image of one condition shares with any image of another. Such a difference can look like an
   effect of the condition. Image size, slices and time points are named only when all images of a
