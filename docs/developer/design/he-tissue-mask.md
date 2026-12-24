@@ -1,7 +1,7 @@
 # Design: an opt-in H&E tissue mask helper
 
 > **Current status (December 2026).** Implemented as `tissue-mask`, `generate_tissue_masks` and
-> the notebook card. The default rule is `he_tissue_v3` (all tissue) since v0.12.0; `he_tissue_v2` and
+> the notebook card. The default rule is `he_tissue_v3` (every kind of tissue) since v0.12.0; `he_tissue_v2` and
 > `he_tissue_v1` (the tissue between the nuclei, for fibre measurements) stay available. The rules
 > are **provisional** and the validation requirements below are still open. How to use it is in
 > [Masks](../../advanced/masks.md#he-tissue-masks). The status lines below record the design
@@ -254,7 +254,7 @@ for such planes on a white-balanced scanner.
 `tests/data/make_he_core_crop.py` from the checked zip. v1 keeps 0 % of it, v2 35.0 %
 (`tests/test_he_tissue_v2.py`, also through a run with the header override).
 
-### `he_tissue_v3`: all tissue (v0.12.0)
+### `he_tissue_v3`: every kind of tissue (v0.12.0)
 
 **Why (owner, 22 December 2026).** Two independent readers of the v0.12.0 reports found that the
 mask called "tissue" leaves out the nuclei. Measured again on the seven Zenodo cores: v2 keeps 0.2

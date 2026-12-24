@@ -6,7 +6,8 @@ each with its pixel comparisons and its clean-up in order, the connectivity, the
 components combine, and its ``status``. :func:`tissue_components` computes a rule **from its
 record**, so the record written to the lineage is exactly what ran.
 
-``he_tissue_v3`` (status ``"provisional"``; the default since v0.12.0) keeps **all tissue**. A
+``he_tissue_v3`` (status ``"provisional"``; the default since v0.12.0) aims to keep **every
+kind of tissue**; it kept 98.7 % of the tissue outlined on the cores used for development. A
 pixel is tissue when its grey (R + G + B) is more than 3.5 % darker than the bare glass of its
 image: the brightness that most pixels share almost exactly (:mod:`.he_tissue_glass`). A record:
 the background is ``(R+G+B)/glass(R+G+B) >= 0.965``, opened by a disk of radius 2,

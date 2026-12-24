@@ -12,7 +12,15 @@ from described_tree import run_described
 from morphobricks_preprocessing import prefill_mapping, read_physical_sizes
 from morphobricks_preprocessing.frame_times import plane_spacing
 from morphobricks_preprocessing.run import RunMode
-from morphobricks_preprocessing.z_steps import CODE, FIELD, ImageZStep, z_step_lines, z_step_rows
+from morphobricks_preprocessing.step_groups import same_step
+from morphobricks_preprocessing.z_steps import (
+    CODE,
+    FIELD,
+    Z_STEP_TOLERANCE,
+    ImageZStep,
+    z_step_lines,
+    z_step_rows,
+)
 from volume_tree import stack
 
 
@@ -158,3 +166,24 @@ def test_missing_repeated_or_mixed_positions_are_not_used():
 def test_even_means_within_five_percent_of_the_mean(longest, even):
     image = ImageZStep("a", ("", "", ""), 9, None, None, (1.0, 1.0, longest))
     assert image.even is even
+
+
+@pytest.mark.parametrize(
+    ("heights", "steps", "even"),
+    [
+        (("0", "0.95", "2"), (0.95, 1.0, 1.05), True),
+        (("5012.2", "5012.39", "5012.6"), (0.19, 0.2, 0.21), True),  # 0.2 um, written to 0.01
+        (("5012.6", "5012.39", "5012.2"), (0.19, 0.2, 0.21), True),
+        (("5012.200", "5012.389", "5012.600"), (0.189, 0.2, 0.211), False),
+    ],
+)
+def test_exactly_five_percent_is_even_wherever_the_stage_is(heights, steps, even):
+    *found, unit = spacing(*heights)
+    assert found == pytest.approx(steps, abs=1e-11) and unit == "micrometer"
+    assert ImageZStep("a", ("", "", ""), 3, None, None, tuple(found), True).even is even
+
+
+def test_exactly_one_percent_is_the_same_step():
+    for a, b in ((0.99, 1), (0.198, 0.2), (0.297, 0.3), (0.495, 0.5)):
+        assert same_step(a, b, Z_STEP_TOLERANCE) and same_step(b, a, Z_STEP_TOLERANCE)
+    assert not same_step(0.9899, 1, Z_STEP_TOLERANCE)
