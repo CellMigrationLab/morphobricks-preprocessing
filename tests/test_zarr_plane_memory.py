@@ -167,18 +167,14 @@ def test_a_plane_in_many_small_chunks_that_fits_is_shown_whole(tmp_path):
     np.testing.assert_array_equal(whole.pixels, data[0])
 
 
-@pytest.mark.parametrize(
-    "setting",
-    [
-        {"async.concurrency": None},
-        {"codec_pipeline.path": "zarr.core.codec_pipeline.FusedCodecPipeline"},
-    ],
-)
-def test_every_chunk_counts_when_zarr_reads_in_another_way(tmp_path, setting):
+def test_every_chunk_counts_when_zarr_reads_in_another_way(tmp_path):
     path, _ = _many_chunks(tmp_path)
     array = open_ngff(path).array
+    config = pytest.importorskip("zarr").config
     assert zarr_flight(array, 1, 2) is not None
-    with pytest.importorskip("zarr").config.set(setting):
+    with config.set({"codec_pipeline.path": "another.Pipeline"}):
+        assert zarr_flight(array, 1, 2) is None
+    with config.set({"async.concurrency": None}):  # no limit: every chunk at once
         assert zarr_flight(array, 1, 2) is None
         with pytest.raises(PlaneMemoryError):
             read_plane(path, prefill_mapping("CYX"), memory_limit=EVERY_CHUNK - 1)

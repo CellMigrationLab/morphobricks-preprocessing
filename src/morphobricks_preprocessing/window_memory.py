@@ -228,9 +228,9 @@ def zarr_objects(pieces: int, piece_nbytes: int) -> int:
     pixels that do not compress, chunks of 56 x 56 bytes and up to 1,024 of them, the highest
     peak was 0.75 of the plan for a plane, 0.79 for a window and 0.96 for
     :func:`.plane_channels.read_xyc_plane`. ``tests/test_zarr_objects_memory.py`` checks this
-    point, so a zarr that holds all three buffers of every chunk at once is noticed. A plane's plan that
-    counts only the chunks decoded at once has no such room: :func:`_in_flight` counts the
-    objects of every chunk.
+    point, so a zarr that holds all three buffers of every chunk at once is noticed.
+    A plane's plan that counts only the chunks decoded at once has no such room:
+    :func:`_in_flight` counts the objects of every chunk.
     """
     return pieces * max(0, ZARR_CHUNK_BYTES - piece_nbytes)
 
@@ -274,7 +274,7 @@ def _in_flight(result_nbytes: int, held: int, piece_nbytes: int, flight: ZarrFli
     The chunks being decoded, zarr's objects for every chunk (:data:`ZARR_CHUNK_BYTES`: chunks
     that wait leave no buffer to hide them in), and for a sharded array the stored bytes, the
     output and the index of every shard in flight. The copy made once the read is over is never
-    held with them.
+    held with the chunks, but the objects may be, until Python collects them.
     """
     decoding = min(held, flight.decoding) * piece_nbytes
     if flight.fetched is None:
@@ -282,8 +282,8 @@ def _in_flight(result_nbytes: int, held: int, piece_nbytes: int, flight: ZarrFli
     else:
         fetched = min(held, flight.fetched) * piece_nbytes
         chunks = ZARR_DECODE_COPIES * decoding + fetched + min(result_nbytes, fetched)
-    held_chunks = held * ZARR_CHUNK_BYTES + chunks + flight.index_nbytes
-    return max(held_chunks, result_nbytes if flight.copied else 0)
+    copy = result_nbytes if flight.copied else 0
+    return held * ZARR_CHUNK_BYTES + max(chunks + flight.index_nbytes, copy)
 
 
 def zarr_read_work(
