@@ -36,7 +36,7 @@ from .conversion_record import RECORD_FILENAME, RECORD_VERSION
 from .image_qc import QC_VERSION
 from .image_qc_table import ImageQcFormatError, QcRow, coverage_problem, read_image_qc
 from .manifest import FileEntry, RunManifest, file_sha256
-from .manifest_versions import CLOSED_VERSIONS, CONTENT_KEY, is_later
+from .manifest_versions import CONTENT_KEY, is_later
 from .open_checks import RELATIVE, Checking, counted
 from .run.generation import published_path
 from .run_folder_errors import (
@@ -78,13 +78,12 @@ QC_NEWER = (
 def check_image_qc(inputs: Opened) -> Opened:
     """Return a run read, refused when its image QC table is gone, changed or incomplete.
 
-    Versions 8 and 7 only (Spec ADR 0010 VC3): missing rows are never read as images without a
-    problem (P90). An older run opens as before: its table is not looked at. A table of another
-    ``qc_version`` must be the file the run wrote, but its rows are not read: this version does
-    not know them, and an update must not make a good run unreadable.
+    Missing rows are never read as images without a problem (Spec ADR 0010 VC3, P90). A
+    table of another ``qc_version`` must be the file the run wrote, but its rows are not read:
+    this version does not know them, and an update must not make a good run unreadable.
     """
     manifest = inputs.manifest
-    if manifest.manifest_version in CLOSED_VERSIONS and manifest.image_qc is not None:
+    if manifest.image_qc is not None:
         if manifest.image_qc["qc_version"] == QC_VERSION:
             read_run_image_qc(inputs.output_folder, manifest, inputs._records)
         else:
@@ -231,7 +230,7 @@ def refuse_stale_masks(
     """Refuse masks whose fingerprint differs, with each one's reason, as for images (#609).
 
     With ``verify`` (the open verifies content) these masks, and only these, are hashed, when
-    the run recorded their content (manifest version 8).
+    the run recorded their content.
     """
     reasons = {}
     for mask in changed:
@@ -245,11 +244,10 @@ def refuse_rewritten_masks(
 ) -> None:
     """Refuse masks whose content SHA-256 is not the run's, their fingerprint being the run's.
 
-    As for images (owner, 24 December 2026). A mask of a run made before manifest version 8
-    recorded no content: it is not hashed, and not refused.
+    As for images (owner, 24 December 2026). The caller asks only when
+    the run verified content, so every mask records it.
     """
-    kept = [mask for mask in recorded if CONTENT_KEY in mask]
-    changed = [m["path"] for m in kept if _other_content(m[CONTENT_KEY], where(m), memo)]
+    changed = [m["path"] for m in recorded if _other_content(m[CONTENT_KEY], where(m), memo)]
     if changed:
         raise run_folder_stale(sorted(changed), "content")
 
@@ -368,11 +366,8 @@ def check_row_planes(rows: Iterable[tuple[str, int, int]], manifest: RunManifest
 def recorded_extent(entry: FileEntry) -> dict[str, int]:
     """Return ``z_count``, ``t_count`` and ``c_count`` as the manifest gives them (VC2).
 
-    Never read from histogram rows. A version 6 manifest does not record them: its run refused
-    every Z-stack, so each image has one slice, and its ``plane_count`` is its time points.
+    Never read from histogram rows.
     """
-    if entry.z_count is None:
-        return {"z_count": 1, "t_count": entry.plane_count, "c_count": len(entry.channel_ids)}
     return {"z_count": entry.z_count, "t_count": entry.t_count, "c_count": entry.c_count}
 
 

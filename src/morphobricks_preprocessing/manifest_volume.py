@@ -1,4 +1,4 @@
-"""What a version 7 run manifest records about planes and volumes (Spec ADR 0010, VC1-VC4).
+"""What a run manifest records about planes and volumes (Spec ADR 0010, VC1-VC4).
 
 An included image is a **volume** when its confirmed ``Z`` role has more than one slice; any
 other image is a **plane image** (a one-slice ``Z`` is a plane, ADR 0002 AR3). Every file entry
@@ -11,7 +11,7 @@ records, besides ``axes`` and ``roles``:
   ``"not_computed_volume"``: no histogram, normalization or QC metric of a volume, VZ2);
 - ``plane_count`` (the physical XYC planes, ``t_count × z_count``) and ``statistics_rows`` (its
   rows in the histogram table: ``t_count`` for a plane image, 0 for a volume);
-- ``pixel_sizes`` in the version 7 codec (VC4): the source ``unknown`` where nothing gives a
+- ``pixel_sizes`` in the manifest's codec (VC4): the source ``unknown`` where nothing gives a
   size, and the derived ``reason`` ``W_AXIS_UNCALIBRATED``. The conversion and projection records
   keep their own codec (:mod:`.recorded_sizes`), byte for byte.
 
@@ -37,7 +37,7 @@ VOLUME = "volume"
 COMPUTED = "computed"
 NOT_COMPUTED_VOLUME = "not_computed_volume"
 UNKNOWN = "unknown"
-"""The version 7 source of a size nothing gives (a ``null`` source is refused in version 7)."""
+"""The source of a size nothing gives (a ``null`` source is refused)."""
 AXIS_UNCALIBRATED = "W_AXIS_UNCALIBRATED"
 ARTIFACTS_COMPUTED = {"state": COMPUTED}
 ARTIFACTS_NOT_COMPUTED = {"state": "not_computed", "reason": "all_volumes"}
@@ -139,7 +139,7 @@ def check_entry_sizes(
         )
 
 
-# The calibration codec of version 7 (VC4) --------------------------------------------------
+# The calibration codec (VC4) ------------------------------------------------------------
 
 
 def size_reason(role: str, source: str | None, volume: bool) -> str | None:
@@ -153,7 +153,7 @@ def size_reason(role: str, source: str | None, volume: bool) -> str | None:
 
 
 def _check_size(item: Mapping, volume: bool, roles: Collection[str | None]) -> None:
-    """Refuse one version 7 size that is not exactly one row of VC4's matrix."""
+    """Refuse one size that is not exactly one row of VC4's matrix."""
     if sorted(item) != sorted(SIZE_KEYS):
         raise ValueError(f"the pixel size {item!r} does not hold exactly {', '.join(SIZE_KEYS)}")
     role, value, unit, source = item["role"], item["value"], item["unit"], item["source"]
@@ -182,7 +182,7 @@ def _check_size(item: Mapping, volume: bool, roles: Collection[str | None]) -> N
 def manifest_sizes_to_data(
     sizes: Iterable[RecordedSize], volume: bool, roles: Collection[str | None]
 ) -> list[dict]:
-    """Return an entry's sizes in the version 7 codec, refusing what the reader would refuse.
+    """Return an entry's sizes in the manifest's codec, refusing what the reader would refuse.
 
     The in-memory sizes keep the conversion record's form (a ``None`` source where nothing gives
     a size); the manifest writes ``unknown`` and the derived ``reason``.
@@ -211,7 +211,7 @@ def manifest_sizes_to_data(
 def manifest_sizes_from_data(
     data: object, volume: bool, roles: Collection[str | None]
 ) -> tuple[RecordedSize, ...]:
-    """Read an entry's version 7 sizes into the in-memory form (``unknown`` as a None source).
+    """Read an entry's sizes into the in-memory form (``unknown`` as a None source).
 
     Raises
     ------
@@ -236,7 +236,7 @@ def manifest_sizes_from_data(
 
 
 def size_view(sizes: Iterable[RecordedSize], volume: bool) -> dict[str, RecordedSize]:
-    """Return version 7 sizes by role as ``RunInputs.pixel_sizes`` gives them.
+    """Return recorded sizes by role as ``RunInputs.pixel_sizes`` gives them.
 
     ``unknown`` in place of None, with the ``reason``.
     """

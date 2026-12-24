@@ -523,9 +523,7 @@ nothing is changed or blocked, and the exit status does not change.
 The channel check's limits, `pair_tolerance` included, are recorded in `run_manifest.json`
 (`channel_identity`). They have no command-line option or notebook field. To apply others, call
 `check_channel_identity` with `ChannelIdentitySettings(pair_tolerance=...)` from
-`morphobricks_preprocessing.channel_identity` in Python, which recomputes nothing. A manifest
-whose limits lack `pair_tolerance` (written before it was recorded) is read with 0.5, the value
-that code used.
+`morphobricks_preprocessing.channel_identity` in Python, which recomputes nothing.
 
 Read these warnings as prompts to look, not as verdicts:
 
@@ -845,9 +843,8 @@ images; when nothing is added the record is left as it was. It never overwrites 
   folder below it that cannot be read (`copy_folder_unreadable`); convert into a new folder then.
 
 If it fails (`conversion_failed`, or `conversion_record_not_written` when its record cannot be
-written), the folder is left as it was. The copies are written in a hidden work folder, `.mbconv`
-(`.morphobricks-conversion.partial` in earlier versions, still recognised), and moved into place
-together.
+written), the folder is left as it was. The copies are written in a hidden work folder, `.mbconv`,
+and moved into place together.
 
 - If a conversion is killed while it writes the copies (the computer stopped, the Colab session
   ended), the next one removes that work folder, which the conversion marked as its own, and

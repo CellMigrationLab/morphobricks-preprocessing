@@ -32,8 +32,6 @@ _FLOATS = ("outlier_limit", "mad_floor", "min_log_difference", "swap_limit", "sw
 _FLOATS += ("partner_ratio",)
 _KEYS = ("outlier_limit", "min_reference", "mad_floor", "min_log_difference")
 _KEYS += ("swap_limit", "swap_ratio", "partner_ratio", "pair_tolerance")
-_UNTIL_PAIR_TOLERANCE = frozenset(_KEYS) - {"pair_tolerance"}
-"""The keys recorded before ``pair_tolerance`` was (owner decision of 24 November 2026)."""
 
 
 @dataclass(frozen=True)
@@ -123,26 +121,16 @@ class ChannelIdentitySettings:
     def from_dict(cls, data: Mapping[str, Any]) -> ChannelIdentitySettings:
         """Read limits written by :meth:`to_dict`; every key is required, none is defaulted.
 
-        One documented exception: limits recorded without ``pair_tolerance`` (written before
-        it was recorded, owner decision of 24 November 2026) are read with ``pair_tolerance``
-        0.5 (:data:`PAIR_TOLERANCE`), because earlier code used 0.5 as a constant. No released
-        version wrote such limits with a pair rule (the check is not in v0.8.0 or earlier, whose
-        manifests have no ``channel_identity`` at all), and none produced
-        ``ambiguous_channel_swap``: the rule is new with the tolerance, so the absent key means
-        only that no ambiguity rule was recorded. Every other key stays required.
-
         Raises
         ------
         ValueError
             For a missing or unknown key, or a value outside its range.
         """
         keys = set(data) if isinstance(data, Mapping) else None
-        if keys is None or keys not in (set(_KEYS), _UNTIL_PAIR_TOLERANCE):
+        if keys != set(_KEYS):
             found = sorted(data) if isinstance(data, Mapping) else data
             raise ValueError(f"Expected the channel identity limits {list(_KEYS)}; got {found!r}.")
-        values = {name: data[name] for name in _KEYS if name in data}
-        values.setdefault("pair_tolerance", PAIR_TOLERANCE)  # absent: the earlier constant
-        return cls(**values)
+        return cls(**data)
 
 
 def settings_entry(settings: ChannelIdentitySettings | None) -> dict[str, Any] | None:
@@ -151,7 +139,7 @@ def settings_entry(settings: ChannelIdentitySettings | None) -> dict[str, Any] |
 
 
 def recorded_settings(data: object) -> ChannelIdentitySettings | None:
-    """Return the limits a manifest records, or None when it records none (older manifests)."""
+    """Return the limits a manifest records, or None when it records none."""
     return None if data is None else ChannelIdentitySettings.from_dict(data)
 
 

@@ -160,13 +160,14 @@ def run_folder_not_a_run(path: str | Path) -> RunFolderError:
     )
 
 
-_GIVE_AGAIN = (
+GIVE_AGAIN = (
     " The experiment description (morphobricks.toml) is kept. Give everything else again: the "
     "axes, the excluded images, the masks folder and any setting you changed."
 )
+"""What a new run keeps of a run it cannot read, and what to give again."""
 _KEPT = {
-    "run manifest": _GIVE_AGAIN,
-    "run report": _GIVE_AGAIN,
+    "run manifest": GIVE_AGAIN,
+    "run report": GIVE_AGAIN,
     "histogram table": " The experiment description (morphobricks.toml) and the settings of the "
     "old run are kept.",
 }

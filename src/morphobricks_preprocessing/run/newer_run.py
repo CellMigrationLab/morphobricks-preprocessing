@@ -3,7 +3,8 @@
 Owner decisions of 16 and 17 December 2026 (Spec ADR 0007 A14, Q-A14, accepted 17 December):
 ``run``, its plan and the mask step refuse an output folder that holds a run made by a newer
 preprocessing, before anything is read or written, so that an older preprocessing never replaces
-a newer run. Same and older runs are taken as before.
+a newer run. A run of the same version is taken as before. One of an older version that is no
+longer read is replaced, with a warning (:func:`older_run_issues`).
 
 A run is **newer** when its ``manifest_version`` is a whole number, written as text, above the
 one this package writes (:func:`.manifest_versions.is_later`), as A14 defines it. The
@@ -25,10 +26,10 @@ from pathlib import Path
 
 from ..discovery import default_output_folder
 from ..manifest import MANIFEST_FILENAME
-from ..manifest_versions import MANIFEST_VERSION, READ_VERSIONS_TEXT, is_later
+from ..manifest_versions import MANIFEST_VERSION, is_later
 from ..required_description import is_published
-from ..run_folder_errors import VERSION, run_folder_version_newer
-from ..validation import ValidationIssue, error
+from ..run_folder_errors import GIVE_AGAIN, VERSION, run_folder_version_newer
+from ..validation import ValidationIssue, error, warning
 
 NEWER_RUN = VERSION
 """The code of an output folder whose run was made by a newer preprocessing:
@@ -72,9 +73,7 @@ def newer_run_issues(output: Path, installed: str | None = None) -> list[Validat
     if not is_later(found, MANIFEST_VERSION):
         return []
     manifest = Path(output) / MANIFEST_FILENAME
-    refusal = run_folder_version_newer(
-        manifest, "run manifest", found, READ_VERSIONS_TEXT, installed
-    )
+    refusal = run_folder_version_newer(manifest, "run manifest", found, MANIFEST_VERSION, installed)
     return [error(refusal.code, str(refusal), [manifest.as_posix()])]
 
 
@@ -95,6 +94,26 @@ class NewerRunRefused(ValueError):
     def __init__(self, issue: ValidationIssue) -> None:
         super().__init__(issue.message)
         self.issue = issue
+
+
+def older_run_issues(output: Path) -> list[ValidationIssue]:
+    """Warn that the run in ``output`` is of a version no longer read: nothing is taken from it."""
+    found = recorded_manifest_version(output)
+    if found is None or found == MANIFEST_VERSION or is_later(found, MANIFEST_VERSION):
+        return []
+    manifest = Path(output) / MANIFEST_FILENAME
+    shown = found if isinstance(found, str) else repr(found)
+    return [
+        warning(
+            VERSION,
+            f"{VERSION}: {manifest} was written by another preprocessing (run manifest version "
+            f"{shown}; this one reads {MANIFEST_VERSION}). The axes, excluded images, masks "
+            "folder and settings of that run are not taken over: an image it left out is analysed "
+            "unless you exclude it again.",
+            [manifest.as_posix()],
+            GIVE_AGAIN.strip(),
+        )
+    ]
 
 
 def refuse_newer_run(output: Path) -> None:

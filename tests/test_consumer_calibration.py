@@ -38,8 +38,7 @@ from morphobricks_preprocessing.recorded_sizes import RecordedSize
 from morphobricks_preprocessing.report import format_issues
 from morphobricks_preprocessing.run import pipeline
 from morphobricks_preprocessing.validation import error, warning
-from older_manifests import as_version_6
-from volume_tree import CALIBRATED, manifest_data, stack, write_manifest_data, write_ome
+from volume_tree import CALIBRATED, manifest_data, stack, write_ome
 
 A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
 YX = AxisMapping("YX", "YX")
@@ -319,15 +318,6 @@ def test_vc10_rules_no_manifest_could_declare_are_an_argument_error(tree, change
     with pytest.raises(ValueError, match="must|but") as found:
         guard(tree).check_consumer("toolx", **{**PLAIN, **change})
     assert not isinstance(found.value, RunInputsError)
-
-
-def test_an_older_run_is_never_read_as_calibrated_or_not(tree):
-    run(tree)
-    write_manifest_data(tree[1], as_version_6(manifest_data(tree[1])))
-    inputs = RunInputs.open(tree[1])
-    assert inputs.check_consumer("toolx", **PLAIN) is None
-    with pytest.raises(RunInputsError, match="Run preprocessing again"):
-        inputs.check_consumer("toolx", **{**PLAIN, "requires_calibration": ["x"]})
 
 
 def test_vz35_the_resolver_takes_whole_volumes_only_from_a_volumes_consumer():

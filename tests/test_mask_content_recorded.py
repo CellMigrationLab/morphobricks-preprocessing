@@ -2,7 +2,6 @@
 
 import json
 import os
-from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -11,14 +10,12 @@ import tifffile
 from described_tree import run_described
 from morphobricks_preprocessing import RunInputs, versions
 from morphobricks_preprocessing.axes import prefill_mapping
-from morphobricks_preprocessing.manifest import ManifestFormatError, RunManifest, read_manifest
+from morphobricks_preprocessing.manifest import ManifestFormatError, read_manifest
 from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION, check_mask_content
-from morphobricks_preprocessing.mask_scan import MASK_REPORT_FILENAME
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run_folder_errors import RunFolderError
 from morphobricks_preprocessing.source_content import source_content_sha256
 from morphobricks_preprocessing.versions import OLDEST_ROWS, ROW_PACKAGES
-from older_manifests import as_version_6, as_version_7
 
 YX = prefill_mapping("YX")
 
@@ -96,38 +93,19 @@ def test_a_mask_content_other_than_the_run_says_is_refused(tree, tmp_path, verif
     with pytest.raises(ManifestFormatError, match="content_sha256"):
         read_manifest(out / "run_manifest.json")
     with pytest.raises(ValueError, match="does not agree"):  # nor does the writer write it
-        check_mask_content(data["masks"], "8", verify)
-
-
-def test_a_version_7_run_opens_and_its_mask_report_is_kept(tree, tmp_path):
-    out = tmp_path / "out"
-    whole = _run(tree, out)
-    data = as_version_7(json.loads(json.dumps(whole)))
-    (out / "run_manifest.json").write_text(json.dumps(data, indent=2), "utf-8")
-    assert RunInputs.open(out).manifest.manifest_version == "7"
-    _touch(tree[1] / data["masks"]["files"][0]["path"])
-    with pytest.raises(RunFolderError) as raised:
-        RunInputs.open(out)
-    assert set(raised.value.reasons.values()) == {"fingerprint"}  # it recorded no content
-    again = _run(tree, out)
-    data = as_version_7(again)
-    (out / "run_manifest.json").write_text(json.dumps(data, indent=2), "utf-8")
-    (out / MASK_REPORT_FILENAME).write_text("{}", "utf-8")
-    assert _run(tree, out)["manifest_version"] == MANIFEST_VERSION
-    assert (out / MASK_REPORT_FILENAME).exists()  # the masks are the same
+        check_mask_content(data["masks"], verify)
 
 
 @pytest.mark.parametrize("verify", [True, False])
 @pytest.mark.parametrize(("release", "kept"), [("0.11.3", False), ("0.12.0", True)])
-def test_a_version_7_run_updated_in_place_records_the_masks_content(
+def test_a_run_updated_in_place_records_the_masks_content(
     tree, tmp_path, monkeypatch, release, kept, verify
 ):
     """Rows of v0.12.0 on are kept (#837), not those of v0.11.3; the masks are hashed anyway."""
     out, name = tmp_path / "out", ROW_PACKAGES[0]
     monkeypatch.setitem(versions.ROW_VALUES_SINCE, name, "0.12.0")
     monkeypatch.setitem(versions._LOADED, name, release)
-    data = as_version_7(_run(tree, out, verify=verify))
-    (out / "run_manifest.json").write_text(json.dumps(data, indent=2), "utf-8")
+    _run(tree, out, verify=verify)
     monkeypatch.setitem(versions._LOADED, name, "0.12.1")
     mode = RunMode(verify_content=verify)
     again = run_described(tree[0], YX, output_folder=out, masks_folder=tree[1], mode=mode)
@@ -141,41 +119,10 @@ def test_a_version_7_run_updated_in_place_records_the_masks_content(
     assert found == now and len(found) == 2  # with verify_content off, none is claimed
 
 
-def test_a_version_7_manifest_with_mask_content_is_refused(tree, tmp_path):
+def test_a_run_gives_its_data_and_digest_as_read(tree, tmp_path):
+    """For a tool that compares the manifest of a run it opened."""
     out = tmp_path / "out"
     data = _run(tree, out)
-    data["manifest_version"] = "7"
-    (out / "run_manifest.json").write_text(json.dumps(data), "utf-8")
-    with pytest.raises(ManifestFormatError, match="content_sha256"):
-        read_manifest(out / "run_manifest.json")
-
-
-def test_a_run_of_versions_8_7_and_6_gives_its_data_and_digest_as_read(tree, tmp_path):
-    """A tool that compares the manifest of a run it opened: to_dict takes only version 8."""
-    out = tmp_path / "out"
-    digests = set()
-    for older in (None, as_version_7, as_version_6):
-        data = _run(tree, out)
-        if older is not None:
-            older(data)
-            (out / "run_manifest.json").write_text(json.dumps(data), "utf-8")
-        opened = RunInputs.open(out).manifest
-        published = read_manifest(out / "run_manifest.json")
-        assert opened.recorded_data() == published.recorded_data() == data
-        assert opened.recorded_sha256() == published.recorded_sha256()
-        digests.add(opened.recorded_sha256())
-        if older is None:
-            assert opened.to_dict() == data
-        else:
-            with pytest.raises(ValueError, match="only a version 8 manifest"):
-                opened.to_dict()
-    assert len(digests) == 3
-
-
-def test_the_data_as_read_is_not_given_for_an_older_manifest_changed_since(tree, tmp_path):
-    data = as_version_6(_run(tree, tmp_path / "out"))
-    manifest = RunManifest.from_dict(data)
-    manifest.recorded_data()["files"].clear()  # a copy: the manifest keeps its own
-    assert manifest.recorded_data() == data
-    with pytest.raises(ValueError, match="not one as read"):
-        replace(manifest, written_at="").recorded_data()
+    opened, published = RunInputs.open(out).manifest, read_manifest(out / "run_manifest.json")
+    assert opened.recorded_data() == published.recorded_data() == opened.to_dict() == data
+    assert opened.recorded_sha256() == published.recorded_sha256()

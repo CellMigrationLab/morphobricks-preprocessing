@@ -429,7 +429,8 @@ show the same text. The run report names the versions. The runs after it reuse t
 run was made by a newer one: the run, its plan and the mask step stop before anything is read or
 written (`RUN_FOLDER_VERSION`), naming both run manifest versions. Update first (install the
 current release of the MorphoBricks tool you are using), or choose a new output folder. Newer
-means a later run manifest version only; a run of the same or an older version is used as before.
+means a later run manifest version only. An older run is not read either: say again which axes, exclusions,
+masks folder and settings to use, and every image is read again.
 
 ## Masks
 

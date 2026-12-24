@@ -214,16 +214,3 @@ root, masks, out = (Path(a) for a in sys.argv[2:5])
 result = run_described(root, prefill_mapping("TYX"), output_folder=out, masks_folder=masks)
 print(json.dumps(result.written))
 """
-
-
-def test_any_shared_mask_record_is_refused():
-    from morphobricks_preprocessing.mask_record import shared_mask_text
-
-    plain = {"path": "C/a.tif", "type": "C", "axes_from": "header"}
-    old = {"path": "C/b.tif", "type": "C", "shared": False, "axes_from": "header"}
-    assert shared_mask_text([plain, old]) is None
-    for how in ("stated", "header", "", None):
-        record = {"path": "N/a.tif", "type": "N", "shared": True, "axes_from": how}
-        text = shared_mask_text([plain, record])
-        assert text is not None and "N/a.tif" in text and "C/a.tif" not in text
-        assert "same time points (T)" in text

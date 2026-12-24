@@ -23,8 +23,7 @@ from morphobricks_preprocessing import (
 )
 from morphobricks_preprocessing.manifest import ManifestFormatError, read_manifest
 from morphobricks_preprocessing.run import outputs
-from morphobricks_preprocessing.run_inputs_checks import check_row_planes, recorded_extent
-from older_manifests import as_version_6
+from morphobricks_preprocessing.run_inputs_checks import check_row_planes
 from volume_tree import (
     CALIBRATED,
     entry,
@@ -213,33 +212,6 @@ def test_p89_a_run_never_publishes_rows_its_entries_do_not_expect(tmp_path, monk
     with pytest.raises(ValueError, match="2 histogram rows; its shape and roles give 3"):
         run_described(root, TYX, output_folder=out)
     assert not (out / "run_manifest.json").exists()
-
-
-def test_a_version_6_run_is_opened_with_the_sizes_its_version_gives(plane_run):
-    # Version 6 stays readable (Spec #125); it refused Z-stacks, so every image is one slice.
-    edited(plane_run, as_version_6)
-    inputs = RunInputs.open(plane_run)
-    found = {f.key[0]: (f.z_count, f.t_count, f.c_count) for f in inputs.fovs()}
-    assert found == {"ctrl": (1, 3, 1), "drug": (1, 2, 1)}
-    assert inputs.manifest.files[0].shape is None and inputs.manifest.checks is None
-    sizes = inputs.pixel_sizes(B)  # as written: nothing is added to it
-    assert (sizes["X"].source, sizes["X"].reason) == (None, None)
-
-
-@pytest.mark.parametrize("key", ["checks", "statistics_artifacts", "z_handling"])
-def test_a_version_6_manifest_never_holds_a_version_7_key(plane_run, key):
-    value = manifest_data(plane_run)[key]
-    edited(plane_run, lambda d: as_version_6(d).update({key: value}))
-    with pytest.raises(ManifestFormatError, match=f"version 6 but holds {key}"):
-        read_manifest(plane_run / "run_manifest.json")
-
-
-def test_a_version_6_run_counts_its_channels_by_their_ids(plane_run):
-    edited(plane_run, as_version_6)
-    edited(plane_run, lambda d: entry(d, B).update(channel_names=[]))  # none in the header
-    assert [f.c_count for f in RunInputs.open(plane_run).fovs()] == [1, 1]
-    two = replace(read_manifest(plane_run / "run_manifest.json").files[1], channel_ids=("a", "b"))
-    assert two.channel_names == () and recorded_extent(two)["c_count"] == 2
 
 
 def test_a_masks_line_keeps_a_null_source_for_an_unknown_size(tmp_path):

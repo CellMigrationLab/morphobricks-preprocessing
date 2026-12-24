@@ -178,8 +178,8 @@ def _kept_time(manifest: RunManifest, earlier: RunManifest | None) -> RunManifes
     changes nothing must leave its bytes as they were (cross-brick test F10). The report
     still records the rerun.
     """
-    if earlier is None or earlier.manifest_version != MANIFEST_VERSION:
-        return manifest  # an older manifest is read, never written again (owner decision 10)
+    if earlier is None:
+        return manifest
     same = replace(manifest, written_at=earlier.written_at)
     return same if same.to_dict() == earlier.to_dict() else manifest
 

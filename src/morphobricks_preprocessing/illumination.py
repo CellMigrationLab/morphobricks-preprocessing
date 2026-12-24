@@ -378,13 +378,12 @@ def _key(entry: Mapping) -> tuple:
 
 def _entries(earlier: Mapping | None) -> dict[tuple, dict]:
     """Return an earlier run's entries by group, only those this version would give too."""
-    if not isinstance(earlier, Mapping) or earlier.get("version") not in ("1", VERSION):
+    if not isinstance(earlier, Mapping) or earlier.get("version") != VERSION:
         return {}
-    least = MIN_IMAGES if earlier["version"] == "1" else 0  # the same in both from there
     if earlier.get("settings") != settings():
         return {}
     try:
-        return {_key(e): dict(e) for e in earlier["groups"] if e["images"] >= least}
+        return {_key(e): dict(e) for e in earlier["groups"]}
     except (KeyError, TypeError):
         return {}
 

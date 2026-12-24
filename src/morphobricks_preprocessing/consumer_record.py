@@ -41,7 +41,7 @@ from .consumer_manifest import (
 from .consumer_rules import ImageFacts
 
 KEY = "consumer_check"
-"""The run manifest's key (manifest version 7)."""
+"""The run manifest's key."""
 CHECKED_KEYS = (
     "consumer",
     "display_name",

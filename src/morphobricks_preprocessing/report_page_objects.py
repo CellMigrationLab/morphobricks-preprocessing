@@ -273,9 +273,7 @@ def _where(inputs: PageInputs, found: list[Counts]) -> str:
 
 
 def _pixels(entry: FileEntry) -> tuple[int, int] | None:
-    """Return an image's height and width; None when the manifest has none (before version 7)."""
-    if entry.shape is None or entry.roles is None:
-        return None
+    """Return an image's height and width; None without a Y or X role."""
     try:
         return role_size(entry.shape, entry.roles)
     except ValueError:  # no Y or X role

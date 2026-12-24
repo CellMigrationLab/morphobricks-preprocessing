@@ -53,6 +53,7 @@ from ..planes import (
 from ..projection_run import MASKS_WARNING, masks_issue, with_masks
 from ..validation import ValidationIssue, error, has_errors
 from .exclusions import exclusion_issues
+from .newer_run import older_run_issues
 from .recorded import normalise_relative_path
 
 logger = logging.getLogger(__name__)
@@ -256,9 +257,8 @@ def preflight(
         root, output, progress=lambda folder: report("folders", 0, 1, folder)
     )
     # Every run is described: a folder label that is not NFC cannot be a source folder.
-    discovery = replace(
-        discovery, issues=(*discovery.issues, *non_nfc_folders_issue(discovery.leaves))
-    )
+    more = (*non_nfc_folders_issue(discovery.leaves), *older_run_issues(output))
+    discovery = replace(discovery, issues=(*discovery.issues, *more))
     report("folders", 1, 1, "")
     excluded = tuple(sorted({normalise_relative_path(path) for path in exclude}))
     discovery = _without_excluded_masks(discovery, excluded)

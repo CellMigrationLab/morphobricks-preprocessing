@@ -1,4 +1,4 @@
-"""A version 8 or 7 run manifest is closed: nothing unknown, nothing missing (Spec ADR 0010 VC15).
+"""A run manifest is closed: nothing unknown, nothing missing (Spec ADR 0010 VC15).
 
 A published manifest version names one field set and is never extended, so a key this version
 does not write is refused instead of ignored, at every level. The rule is the writer's own: the
@@ -8,7 +8,7 @@ manifest read is written again in memory, and the first difference is the refusa
 after an update. A key written only when it applies (``masks``, ``projection``, ...) is
 then known when it is there and absent otherwise, never null. The entries the reader keeps as
 they are written (``masks``, the description's ``masks`` and ``records``) have their keys here.
-Version 6 is read as written (:mod:`.manifest_versions`). Pure: no I/O.
+Pure: no I/O.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from morphobricks_normalization.ranges import HistogramSettings, RangeCheck
 from .description_rules import REPRESENTATIONS
 from .image_qc import QC_VERSION, qc_settings
 from .inventory import INVENTORY_KEY
-from .manifest_versions import CONTENT_KEY, MANIFEST_VERSION, RERUN
+from .manifest_versions import CONTENT_KEY, RERUN
 from .records_file import check_records, encode_record
 
 _OWN_RANGE_KEYS = ("relative_path", "plane_id", "channel")
@@ -52,7 +52,7 @@ LIBRARY_KEYS = {
         "min_central_bins",
     ),
 }
-"""The keys version 7 has in the entries morphobricks-normalization writes: never the installed
+"""The keys a manifest has in the entries morphobricks-normalization writes: never the installed
 version's, so a run stays readable when that package gains a setting."""
 ROLES = frozenset("TZYX")
 MASKS = {"folder": (str, NoneType), "types": list, "files": list}
@@ -82,7 +82,7 @@ NEWER = (
 
 
 def normalization_misfit() -> str | None:
-    """Say why the installed normalization's manifest keys are not version 7's, or None.
+    """Say why the installed normalization's manifest keys are not the manifest's, or None.
 
     It names each key added or gone. A run made with such a package would be refused when it is
     opened, and leaving an added key out would hide a setting that shaped its numbers.
@@ -111,7 +111,7 @@ def recorded_small_copies(value: object) -> None:
 
 
 def closed_problem(recorded: Mapping, written: Mapping) -> str | None:
-    """Return why a version 8 or 7 manifest is not closed, with the fix, or None when it is.
+    """Return why a manifest is not closed, with the fix, or None when it is.
 
     Parameters
     ----------
@@ -148,7 +148,7 @@ def _as_run(recorded: Mapping, written: Mapping) -> dict:
 
 
 def _library(recorded: Mapping, written: Mapping, keys: tuple[str, ...]) -> dict:
-    """Return one entry of normalization's with version 7's keys and the run's own version."""
+    """Return one entry of normalization's with the manifest's keys and the run's own version."""
     found = {key: written[key] for key in keys if key in written}
     version = recorded.get("library_version")
     if type(version) is str and version:
@@ -214,8 +214,8 @@ def _kept(data: Mapping) -> Iterator[tuple[str, str, str]]:
         yield from _shape(masks, MASKS, "masks")
         if any(type(name) is not str for name in masks["types"]):
             yield "masks.types", _wrong(masks["types"], "not a list of names"), RERUN
-        # Version 8 (#609): each mask's content SHA-256, exactly when the run verified content.
-        hashed = data["settings"]["verify_content"] and data["manifest_version"] == MANIFEST_VERSION
+        # Each mask's content SHA-256, exactly when the run verified content (#609).
+        hashed = data["settings"]["verify_content"]
         keys = {**MASK_FILE, CONTENT_KEY: str} if hashed else MASK_FILE
         yield from _mask_files(masks["files"], keys, "masks.files")
     described = data["experiment_description"]

@@ -168,15 +168,6 @@ def test_a_very_dark_edge_is_not_told_from_the_sample_with_few_images():
     assert many["status"] == light.ASSESSED and many["uneven"]
 
 
-def test_an_earlier_version_gives_its_values_only_from_30_images():
-    many, few = group(VIGNETTE, images=30), group(VIGNETTE, images=12, repeat="r2")
-    earlier = {**illumination_data([*many, *few]), "version": "1"}
-    unread = [replace(image, light=None) for image in (*many, *few)]
-    kept, other = illumination_data(unread, earlier=earlier)["groups"]
-    assert kept == earlier["groups"][0] and kept["uneven"]
-    assert other["reason"] == light.REUSED
-
-
 def test_a_group_of_few_images_is_worded_without_a_word_on_shadows_found_or_not():
     many = group(FLAT, images=30, repeat="r2")
     for pattern in (FLAT, VIGNETTE):
@@ -402,26 +393,6 @@ def test_a_report_of_an_older_version_opens_and_says_not_assessed(tmp_path):
     assert entry["reason"] == light.REUSED
     full = run_described(root, output_folder=out, mode="full")
     assert full.written and report(out)[FIELD]["groups"][0]["shadow"]
-
-
-def test_a_report_of_version_1_opens_and_its_page_is_written_again_as_it_was_meant(tmp_path):
-    root, out = tmp_path / "exp", tmp_path / "out"
-    masks = write_masks(root, write_images(root, images=6))
-    assert run_described(root, YX, output_folder=out, masks_folder=masks).written
-    data = report(out)
-    (entry,) = data[FIELD]["groups"]
-    assert (data[FIELD]["version"], entry["status"], entry["shadow"]) == ("2", "assessed", None)
-    keep = ("repeat_group", "channel", "size", "images", "images_sha256")
-    old = {**{key: entry[key] for key in keep}, "status": "not_assessed", "reason": "few_images"}
-    data[FIELD] = {**data[FIELD], "version": "1", "groups": [old]}
-    (out / REPORT_FILENAME).write_text(json.dumps(data), encoding="utf-8")
-    RunInputs.open(out)
-    check_masks(out)
-    for shown in (card(out, root), (out / "report.html").read_text(encoding="utf-8")):
-        assert "fewer than 30 images: this run was made by an earlier version" in shown
-        assert "fewer than 10 images" not in shown and esc(NOTHING) not in shown
-    full = run_described(root, output_folder=out, mode="full")
-    assert full.written and report(out)[FIELD]["groups"] == [entry]
 
 
 def test_images_added_to_a_repeat_are_not_assessed_until_all_are_read(tmp_path):
