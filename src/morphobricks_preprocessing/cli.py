@@ -40,7 +40,6 @@ import functools
 import logging
 import sys
 from collections.abc import Callable, Sequence
-from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -67,7 +66,7 @@ from .cli_settings import add_settings_parser, settings_command
 from .cli_tissue_mask import add_tissue_mask_parser, tissue_mask_command
 from .dataset_check import AxisAnswer, DatasetCheck, validate_dataset
 from .discovery import OutputFolderNeeded, default_output_folder
-from .log_target import open_log, run_log_refusal
+from .log_target import run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
 from .printed_commands import (
@@ -527,12 +526,10 @@ def _log_refusal(args: argparse.Namespace) -> str | None:
 
 def _attach_log(args: argparse.Namespace) -> logging.Handler | Literal[False]:
     """Send the package's messages to ``--log``; False after printing why it is refused."""
-    stream, refusal = open_log(args.log, partial(_log_refusal, args))
-    if stream is None:
+    if (refusal := _log_refusal(args)) is not None:
         print(refusal)
         return False
-    handler = logging.FileHandler(args.log, encoding="utf-8", delay=True)
-    handler.stream = stream
+    handler = logging.FileHandler(args.log, encoding="utf-8")
     handler.setLevel(logging.DEBUG)
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logger = logging.getLogger("morphobricks_preprocessing")

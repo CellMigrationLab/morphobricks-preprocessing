@@ -272,14 +272,10 @@ by the run in it; issue #537). Paths are compared resolved and, for the folders 
 exist, by device and inode (another spelling of a folder on a file system that ignores case);
 a name in the output folder is also compared as written, so a protected name that is itself a
 link out of the output folder (directly or through other links) is refused as that name;
-output names ignore case; an existing file with a second name (a hard link) is refused. Any
-other name in the output folder is allowed. When the output folder holds a `run_manifest.json`
+output names ignore case. Any other name in the output folder is allowed. When the output folder holds a `run_manifest.json`
 that cannot be read (corrupt, another version, a folder), the experiment and masks folders it
 recorded are not known: only a log directly in the output folder is allowed then (no
-experiment or masks folder can be the output folder itself, §15). The log is opened so that it
-fails closed (#151): a log that did not exist is created exclusively, an existing one must be
-the same file once opened, and the rules above are checked again with the file open, before
-anything is written; a file or link that appeared in between is refused, with exit status 1.
+experiment or masks folder can be the output folder itself, §15).
 
 **Write-target rule for other bricks (owner, 3 November 2026).** That rule is public as
 `write_target_refusal(path, *, protected_folders, protected_files={}, output=None,
@@ -295,12 +291,11 @@ and inode of each existing folder above the path: "it is inside the {name} ({fol
 the folder `output` itself or a path that is, or is inside, one of its `output_names`
 (ignoring case, resolved and as written, so a protected name that is a link out of `output`
 is refused too: "it would write over the run's {name}"); an existing folder ("it is a
-folder"); a path whose folder does not exist ("its folder {folder} does not exist"); and an
-existing file with more than one name ("it is a file that has another name too (a hard
-link)"). Mapping keys name what is protected; None values are left out. It only reads the
+folder"); and a path whose folder does not exist ("its folder {folder} does not exist").
+Mapping keys name what is protected; None values are left out. An existing file with another
+name (a hard link) is not refused, unless it is one of `protected_files`. It only reads the
 file system (`stat`) and writes nothing; the caller writes right after, so what changes in
-between is not seen: a file or hard link created at the path, the path or a folder above it
-replaced by a link into a protected folder, or a protected folder created. A single string
+between is not seen: a file created at the path, the path or a folder above it replaced by a link into a protected folder, or a protected folder created. A single string
 as `output_names` is refused (`TypeError`), not compared letter by letter.
 
 In notebook step 1, message details start collapsed with orange warning and red error
