@@ -24,6 +24,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -156,6 +157,30 @@ def test_a_plane_in_many_small_chunks_counts_only_those_decoded_at_once(
         PEAKS.with_name("zarr_shard_peaks.py"), {"path": str(path), "axes": "CYX", "windows": []}
     )
     assert peak <= plan, (what, peak, plan)
+
+
+def test_the_plan_counts_what_zarr_keeps_for_each_of_thousands_of_chunks(tmp_path):
+    data = np.random.default_rng(693).integers(0, 2**16, (4096, 4096), dtype=np.uint16)
+    path = write_ngff(tmp_path / "a.zarr", data, "yx", version="0.5", chunks=(64, 64))
+    measured = _measured(path, "YX", 2**30, False)
+    assert measured["peak"] <= measured["plan"], measured
+    assert measured["sha256"] == hashlib.sha256(data.tobytes()).hexdigest()
+
+
+def test_the_plan_bounds_the_planes_of_a_stack_whose_chunks_lie_apart_in_a_shard(tmp_path):
+    """One Z slice decodes chunks that lie apart: none of those between them is fetched."""
+    noise = np.random.default_rng(693).integers(0, 2**16, (32, 1024, 1024), dtype=np.uint16)
+    path, mapping = tmp_path / "a.zarr", prefill_mapping("ZYX")
+    write_sharded_ngff(path, noise, "zyx", chunks=(4, 64, 64), shards=(32, 512, 512))
+    plan = plane_layout(path, mapping, measure=False).memory_estimate
+
+    def read():
+        planes = iter_planes(path, mapping, measure=False)
+        for z, plane in enumerate(islice(planes, 2)):  # every slice is read alike
+            assert plane.pixels[0, 0] == noise[z, 0, 0]
+
+    read()  # first-use state
+    assert _peak(read) <= plan
 
 
 def test_a_plane_in_many_small_chunks_that_fits_is_shown_whole(tmp_path):

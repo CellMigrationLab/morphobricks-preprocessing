@@ -381,7 +381,7 @@ def iter_planes(
     """
     binning = Binning(bin_count, histogram_settings, histogram=measure)
     if is_zarr_store(path):
-        image = _open_zarr(path)
+        image = without_coalescing(_open_zarr(path))  # fetch only the chunks decoded (#693)
         layout = _zarr_layout(image, mapping, path, binning, memory_limit)
         _check_limit(layout, path)
         for position in _positions(layout, mapping):
@@ -437,7 +437,7 @@ def iter_xyc_planes(
         If the file cannot be read plane by plane under ``mapping``.
     """
     if is_zarr_store(path):
-        image = _open_zarr(path)
+        image = without_coalescing(_open_zarr(path))  # fetch only the chunks decoded (#693)
         layout = _zarr_layout(
             image, mapping, path, Binning(bin_count, histogram_settings), memory_limit
         )
