@@ -367,7 +367,7 @@ def test_a_run_without_masks_and_one_of_one_image_say_so(inputs):
 
 def test_what_is_never_checked_is_said_in_the_open(run):
     shown = text(run[2])
-    assert "Not judged in any image: focus, debris, and bleed-through" in shown
+    assert "Not judged in any image: focus, debris, bleed-through" in shown and "stitching" in shown
     assert "Your images were read, not changed." in shown
 
 
@@ -444,7 +444,8 @@ def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
     assert "0.04 %" in shown and "The other 1 of 2 image channels have none" in shown
     none = saturation_html(with_findings(inputs, found))
     line = saturation_line(with_findings(inputs, found))
-    for said in (line, none, shown):  # a camera's limit is looked for, others are not seen
+    assert line.startswith("No saturated pixels found. Highest value: ch1 119, ch2 819 of")
+    for said in (none, shown):  # a camera's limit is looked for, others are not seen
         assert "12-bit camera at 4,095" in said and "no saturation" not in said
         assert "piled up at 1,023, 4,095 and 16,383, and" in said
     assert "None of the 2 image channels has one" in none

@@ -469,16 +469,16 @@ def test_the_finding_is_a_card_near_the_top_and_in_both_summaries(ran, monkeypat
     root, out, _ = ran
     inputs = with_page(out, root)
     page = render_page(inputs, ())
-    title = "A fixed shadow: a cell looks dimmer at some places of the image"
+    title = "A fixed shadow: the sample looks dimmer at some places of the image"
     todo = page[page.index('id="todo"') : page.index('id="checked"')]
     assert title in todo
     checked = page[page.index('id="checked"') : page.index('id="action-1"')]
-    assert "A fixed shadow in 1 repeat, which changes the intensities measured per cell" in checked
+    assert "A fixed shadow in 1 repeat, which changes the intensities you measure" in checked
     line = page[page.index("In one line:") : page.index('id="todo"')]
     assert "a fixed shadow in 1 repeat" in line
     (found,) = light_card(inputs)
     assert found.kind == "check" and "repeat r1" in found.found
-    assert "An intensity measured per cell then depends on where the cell lies." in found.found
+    assert "What lies at a dark place looks dimmer than it is" in found.found
     assert "flat-field" in " ".join(found.steps)
     assert next(a for a in actions(inputs, ()) if a.kind == "check") == found
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1000)

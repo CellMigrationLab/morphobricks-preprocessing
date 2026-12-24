@@ -97,14 +97,20 @@ size of the images (section 3b) when images differ.
 `report_page_front` and `report_page_imaging` use only what the run and the mask step recorded.
 
 - **No false all-clear.** `quality_gap` says at the top which images had no check of quality, in
-  grey; "The data" is then "Partly checked", never green.
+  grey, what was not checked in them, and for kept Z-stacks to read the page of their maximum
+  projection first; "The data" is then "Partly checked", never green. "Before you compare" never says
+  that nothing has to be solved: it says that the checks made found nothing, and lists what none of
+  them looked at (`not_looked_at`).
+- **Nothing described.** `PageInputs.condition` and `repeat` show the placeholder `single` as "all
+  images" and "not described", also in the recorded messages (`scrub`). The files keep `single`.
 - **Movies.** Time points and slices are in the first card. `named_series` finds recordings saved
   as one file per time point by their names; their outliers become one "Know this" card, without
   pairs of pictures, and are not in "images flagged". The recorded warnings do not change.
 - **Films** (`report_page_films`). A card shows the first, the middle and the last time point of up
   to 6 films (one of each condition first, up to 12 conditions, then one of each biological and
   technical repeat, the conditions taking turns; recordings with a time point that the "Know this"
-  card lists before the others), names the films not shown, and gives them in small pictures with one grey
+  card lists before the others; films with an odd time point before all, up to 12, at that time point and
+  the ones before and after it in place of the first, middle and last), names the films not shown, and gives them in small pictures with one grey
   range per film, and the middle brightness and the brightest pixels of every time point. For files
   per time point these are the recorded image summaries; for an image with several time points the
   same summary (normalization's `image_summaries`) of the histogram rows of each time point, the
@@ -119,7 +125,9 @@ size of the images (section 3b) when images differ.
   from the geometric mean of its neighbours, as a logarithm: images taken far apart in time differ
   much from one to the next, and are not named for it. From 9 time points (`LEAST_ODD`): in a shorter
   film the fault itself sets the usual step. The limits come from the films at hand, which held one
-  fault only. *Steady change*: the middle of the last three time points over that of the first three,
+  fault only. The card never clears the other time points: for projections it asks to go through the
+  slices of the original stacks. When more than half of the odd time points (two films or more) have one
+  number, it says so, with the repeat they share: that points to something done to all of them (the microscope, or adding a drug). *Steady change*: the middle of the last three time points over that of the first three,
   2-fold (`STEADY_FOLD`) or more either way, with a rank correlation with time of 0.85 (`SAME_WAY`) or
   more. The size alone would name a recording that only goes up and down; the cause is never named.
 - **A camera's limit** (`camera_limit`; same decision, provisional). A plane whose highest value is
@@ -128,7 +136,10 @@ size of the images (section 3b) when images differ.
   has a "Please check" card (`report_page_saturation.camera_card`). From the histogram rows, in memory
   only: whole-number pixels whose every value has its own bin. The same at 65,472, 65,520 and 65,532
   where every value of the plane is a multiple of 64, 16 or 4: the values of such a camera multiplied
-  to fill 16 bits.
+  to fill 16 bits. The first card says it, and gives the highest value of each channel otherwise
+  (`CameraLimits.highest`, from the same rows); "Images to check" has the table.
+- **The glass.** Colour images: the first card gives the level of the empty glass the tissue check
+  recorded (`glass_line`), as the pictures are stretched for display.
 - **Names.** `PageInputs.condition` shows a condition by its described name in every graph, table,
   card and caption, unless another condition has the same name; the first table gives the folder too.
 - **Z-stacks.** The first card and the table under "Z-stacks" give the height, the width, the size
@@ -143,7 +154,7 @@ size of the images (section 3b) when images differ.
   over 1 % (`NEGLIGIBLE`) of the bright range. The brightest pixels are given beside it. The same
   rule gives a "Please check" card (`background_card`) with the values, the limit and what to do. The
   brightness alone is only listed: it differs for biological reasons too. For kept Z-stacks the card
-  says that brightness and background were not compared (`unmeasured`) and how to check them.
+  says that brightness and background were not compared (`unmeasured`).
 - **In one line.** After what can be compared come the problems the cards below hold, in a few words
   each (`Action.short`), then the number of flagged images, what was not checked, and how many cards
   there are: the line never sounds better than the page.
@@ -163,7 +174,9 @@ size of the images (section 3b) when images differ.
   - *Focus* is not judged: every rule tried named sharp images of sparse fields too.
 - **Uneven light and fixed shadows.** A finding of `run/light_step.py` is a "Please check" card
   among the first, a sentence in "What was checked" (also when nothing was found or nothing could
-  be assessed) and part of the one line of the first card. The pictures stay in the overview card.
+  be assessed) and part of the one line of the first card. The pictures stay in the overview card. The
+  darker corners are named from the recorded picture (`picture_corners`), those under 0.80 of the centre;
+  a channel without a picture has "at least one corner". It speaks of the sample, not of cells.
 - **Small differences between images** (owner decision of 22 December 2026). The page and the
   notebook list an image that stands out when it is at least 1.5-fold (`LISTED_FOLD` in
   `report_page_listed`) brighter or dimmer than the others of its repeat, and an image without a
@@ -203,7 +216,7 @@ real runs and approved it. The page is now, in this order:
 | An image or slide scan that could not be read (`report_page_unread`) | A file of the warning `non_tiff_file` with the ending of an image | Its name, and how to convert it |
 | No control is marked (`control_card`) | None of the conditions is compared with another in the description, and the name of one or more holds a whole word such as DMSO, control, ctrl, vehicle, untreated, mock or WT (also siCtrl or DMSO1) that not all of them hold | Is this condition the control? |
 | Uneven light and fixed shadows | Section 3c | What it does to an intensity per cell, what to do, a link to the pictures |
-| Outlines without a partner, such as cells without a nucleus (`alone_card`) | From 20 % (`LARGE_SHARE`, a display limit) of the outlines of a condition, for a pair whose outlines hold one partner more often than several; else only the line under "Masks" | The share by condition; the 10 images with the largest share |
+| Outlines without a partner, such as cells without a nucleus (`alone_card`) | From 20 % (`LARGE_SHARE`, a display limit) of the outlines of a condition, for a pair whose outlines hold one partner more often than several; else only the line under "Masks" | The share by condition; the first image with both outlines; the 10 images with the largest share |
 | No outline at some time points (`empty_times_card`) | Movies, for a mask with outlines at other time points | The time points of each movie |
 | One repeat is the dimmest in every condition compared | Normalization's comparisons, all named, the same single dimmest repeat, two or more conditions. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One point per image; one condition in each repeat with one grey range |
 | Images that stand out | The image outlier warnings of 1.5-fold or more (section 3c), ranked by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio; two whole-number values below 10 grey levels give no ratio and are only counted) | Ranked bars; the first 6 beside a typical image, with the number of outlines in each; all in a folded table |

@@ -21,9 +21,8 @@ from morphobricks_normalization.issues import (
 
 from .axis_check import AXES_NOT_NAMED
 from .channel_identity_text import finding_issues
-from .description_rules import SINGLE
 from .image_type import RGB
-from .intensity import CHECK_TITLES, SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
+from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
 from .report_kit import chip, esc, row_html, table_html
 from .report_page_cores import core_cards
 from .report_page_depth import ends_card
@@ -38,7 +37,7 @@ from .report_page_design import (
     repeats_by_condition,
     sort_issues,
 )
-from .report_page_film_checks import odd_card, steady_card
+from .report_page_film_checks import dark_points, odd_card, steady_card
 from .report_page_films import unseen_films
 from .report_page_findings import (
     AT_LEAST,
@@ -58,7 +57,7 @@ from .report_page_image_checks import twice_card, zero_card
 from .report_page_imaging import background_card
 from .report_page_listed import LISTED_FOLD
 from .report_page_masks import mask_cards
-from .report_page_model import Action, PageInputs, Picture, scrub
+from .report_page_model import ALL_IMAGES, NO_REPEATS, Action, PageInputs, Picture, scrub
 from .report_page_objects import beside, object_counts, objects_card
 from .report_page_outlines import alone_card, empty_times_card
 from .report_page_repeats import (
@@ -82,7 +81,7 @@ from .report_page_shots import (
 from .report_page_size import size_card, told_codes
 from .report_page_summary import names_card
 from .report_page_svg import number, ranked_bars, ratio_text, repeat_strip
-from .report_page_unread import LEFT_OUT_FILES, unread_card
+from .report_page_unread import LEFT_OUT_FILES, importance, unread_card
 from .report_page_volumes import stacks_cards
 from .validation import plural
 
@@ -224,7 +223,7 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
         others = [c for c in item.channels if c != item.channel]
         s = item.summary
         names = (inputs.condition(s.condition), inputs.repeat(s.condition, s.biological_repeat))
-        where = ", ".join(n for n in names if n != SINGLE)
+        where = ", ".join(n for n in names if n not in (ALL_IMAGES, NO_REPEATS))
         text = f"{item.channel} {measure_name(item.statistic)}: {ratio}"
         text += f"; also {named(others)}" if others else ""
         same = [o.source_relative_path for o in same_repeat(intensity, s)]
@@ -241,6 +240,13 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
     return f'<div class="pairs">{"".join(pairs)}</div>'
 
 
+def _strongly(count: int, strong: int) -> str:
+    """Return in how many of ``count`` images the difference is large, as the start of a line."""
+    if count == 1:
+        return f"The difference is {'' if strong else 'not '}".rstrip()
+    return f"{f'In {strong}' if strong else 'In none'} of them the difference is"
+
+
 def _images_text(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> str:
     """Return how many images stand out, and how many of them by 2-fold or more."""
     strong = sum(f.twofold is True for f in found)
@@ -250,11 +256,11 @@ def _images_text(inputs: PageInputs, intensity: IntensityReport, found: list[Sta
         f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
         f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
         f"({LISTED_FOLD:g}-fold or more, and outside the usual spread of these). "
-        f"{'In none' if not strong else f'In {strong}'} of them the difference is "
-        f"{'certainly ' if unsure else ''}2-fold or more."
+        f"{_strongly(len(found), strong)} {'certainly ' if unsure else ''}2-fold or more."
     )
     if unsure:
-        text += f" In {unsure} it can be: a value is the highest the files can hold."
+        where = "It" if len(found) == 1 else f"In {unsure} it"
+        text += f" {where} can be: a value is the highest the files can hold."
     if without:
         text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
     if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):
@@ -365,8 +371,6 @@ def _channels(inputs: PageInputs, codes: set[str]) -> list[Action]:
     ]
 
 
-_TITLES = {"mask_outside_type_folder": "Extra files in the masks folder were left out"}
-"""Titles that say what was found, for codes whose own words do not."""
 ALIKE = (AXES_NOT_NAMED, "mask_outside_type_folder")
 """Warnings that cannot look like a difference between conditions: what was read is right."""
 
@@ -407,23 +411,6 @@ def _said(issue: Mapping, with_action: bool) -> str:
     return f"{text} {issue['action']}".rstrip() if with_action else text
 
 
-def _title(code: str) -> str:
-    """Return a warning's title in plain words."""
-    return CHECK_TITLES.get(code) or _TITLES.get(code) or code.replace("_", " ").capitalize()
-
-
-def _importance(code: str) -> tuple[str, str]:
-    """Return a warning's kind and title: files beside the images usually need no action.
-
-    Those that may be images have their own card (:func:`.report_page_unread.unread_card`).
-    """
-    if code == "empty_folder":
-        return "know", "Folders without images were left out"
-    if code == LEFT_OUT_FILES:
-        return "know", "Files that are not images were left out"
-    return "check", _title(code)
-
-
 def _unpaired(inputs: PageInputs) -> tuple[str, str, str]:
     """Return the kind, title and advice for repeats that are not in every condition."""
     found = repeats_by_condition(inputs).values()
@@ -460,7 +447,7 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
         errors = sum(i["severity"] == "error" for i in issues)
         steps = list(dict.fromkeys(str(i["action"]) for i in issues if i["action"]))
         one = len(steps) == 1
-        kind, title = _importance(code)
+        kind, title = importance(code, [p for i in issues for p in i["paths"]])
         title = ONE_TITLE.get(code, title) if len(issues) == 1 else title
         if code == UNPAIRED:
             kind, title, advice = _unpaired(inputs)
@@ -472,7 +459,7 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
             Action(
                 "problem" if errors else kind,
                 title,
-                f"{said} of this kind.",
+                f"{said} of this kind." if len(issues) > 1 else "",
                 (scrub(steps[0], inputs.roots),)
                 if one
                 else ("Read the messages below, and what each asks for.",),
@@ -507,7 +494,8 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
         shifts, images = shared_shifts(inputs, intensity), standing_out(intensity)
         found += [_shift_action(inputs, intensity, s, i) for i, s in enumerate(shifts)]
         moving = in_named_series(inputs)
-        listed, unseen = [i for i in images if i.path in moving], named(unseen_films(inputs))
+        listed = [i for i in images if i.path in moving]
+        unseen = named(unseen_films(inputs, dark_points(inputs)))
         found += series_card(listed, len(intensity.summaries), unseen)
         if images := [i for i in images if i.path not in moving]:
             found.append(_images_action(inputs, intensity, images))
@@ -533,7 +521,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     found += mask_cards(inputs, {i.path for i in images})
     answered = {key for a in found for key in a.sections}
     for s in sections:
-        # "The data" holds the run's warnings, and each of them has a card above.
+        # "The data" holds the run's warnings, and each of them has a card of its own.
         if s.key not in {*answered, "data"} and {"check", "problem"} & set(s.chips):
             kind = "problem" if "problem" in s.chips else "check"
             steps = (f"Open “{s.title}” under All the details.",)
@@ -547,9 +535,10 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
 def action_card(action: Action, index: int, total: int) -> str:
     """Return one action's card."""
     steps = "".join(f"<li>{esc(s)}</li>" for s in action.steps)
+    found = f"<p>{esc(action.found)}</p>" if action.found else ""
     return (
         f'<section class="card action" id="action-{index}"><p class="note">{chip(action.kind)} '
-        f"{index} of {total}</p><h2>{esc(action.title)}</h2><p>{esc(action.found)}</p>"
+        f"{index} of {total}</p><h2>{esc(action.title)}</h2>{found}"
         f'<div class="do"><h3>What to do</h3><ol>{steps}</ol></div>{action.body}</section>'
     )
 

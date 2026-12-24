@@ -7,14 +7,18 @@ as "not looked at". Pure: the shares are normalization's (:class:`ImageSummary`)
 
 from __future__ import annotations
 
+from statistics import median
+
+import numpy as np
 from morphobricks_normalization.issues import SATURATED_IMAGE
 
 from .camera_limit import BELOW, LEAST_PIXELS, PILE
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL
 from .report_kit import esc, table_html
+from .report_page_design import named
 from .report_page_model import Action, PageInputs
-from .signal_checks import FIELD
+from .signal_checks import FIELD, recorded_tissue
 from .validation import plural
 
 LISTED = 10
@@ -37,8 +41,7 @@ def _fewer_bits(inputs: PageInputs) -> str:
     return (
         "A camera with fewer bits than the files saturates below that value (a 12-bit camera at "
         "4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these "
-        f"values multiplied to fill 16 bits{kept}. Look at the highest value of each channel in "
-        "Fiji too."
+        f"values multiplied to fill 16 bits{kept}."
     )
 
 
@@ -72,6 +75,59 @@ def percent(share: float) -> str:
     return "less than 0.001 %" if share < 1e-5 else f"{100 * share:.2g} %"
 
 
+def _whole(value: float) -> str:
+    """Return a pixel value: whole numbers in full, others with 6 digits."""
+    return f"{value:,.0f}" if value == int(value) else f"{value:.6g}"
+
+
+def highest_line(inputs: PageInputs) -> str:
+    """Return the highest value of each channel in one sentence; empty when not known."""
+    found = inputs.groups.highest
+    if not found:
+        return ""
+    of = {s.dtype for s in inputs.findings.intensity.summaries} if inputs.findings.intensity else ()
+    most = [np.iinfo(d).max for d in of if np.dtype(d).kind in "iu"]
+    limit = f" of the {most[0]:,} the files can hold" if len(of) == len(most) == 1 else ""
+    return f"Highest value: {named([f'{h.channel} {_whole(h.value)}' for h in found])}{limit}."
+
+
+def _piled(inputs: PageInputs) -> str:
+    """Return at which values of a camera pixels pile up, and where; empty when at none."""
+    found = inputs.groups.limits
+    if not found:
+        return ""
+    values = " and ".join(f"{limit:,}" for limit in sorted({f.limit for f in found}))
+    return (
+        f"Pixels pile up at {values}, the highest value of a camera with fewer bits, in "
+        f"{plural(len({f.path for f in found}), 'image')} "
+        f"({named(sorted({f.channel for f in found}))}): see the card on it."
+    )
+
+
+def glass_line(inputs: PageInputs) -> str:
+    """Return the recorded level of the empty glass of a bright-field run; else empty."""
+    if inputs.manifest.image_type != RGB:
+        return ""
+    images = {f.relative_path: f.channel_ids for f in inputs.manifest.files}
+    known = recorded_tissue((inputs.run_report or {}).get(FIELD), images)
+    levels = {p: t.glass for p, t in known.items() if t.glass_found is True}
+    if not levels:
+        return ""
+    ids = [c for c in ("R", "G", "B") if all(c in g for g in levels.values())]
+    middle = ", ".join(f"{c} {median(g[c] for g in levels.values()):.0f}" for c in ids)
+    text = f"Level of the empty glass (255 is the highest value): {middle}"
+    if len(levels) > 1:
+        lowest = min(sorted(levels), key=lambda p: min(levels[p].values()))
+        name = lowest.rsplit("/", 1)[-1]
+        text += f" in the middle image, lowest {min(levels[lowest].values()):.0f} in {name}"
+    if (without := len(images) - len(levels)) > 0:
+        text += f"; not known in {plural(without, 'image')}"
+    return (
+        f"{text}. The pictures here are stretched for display, so glass looks white also where it "
+        "is darker."
+    )
+
+
 def saturation_line(inputs: PageInputs) -> str:
     """Return the most saturated image in one sentence; empty when no share is known."""
     found, unknown = _shares(inputs)
@@ -79,23 +135,27 @@ def saturation_line(inputs: PageInputs) -> str:
         return ""
     share, path, channel = found[0]
     if share == 0:
-        text = "No pixel is at the highest value the files can hold"
+        if piled := _piled(inputs):
+            return piled
+        text = "No saturated pixels found"
         if unknown:
             text += f", in the {len(found)} of {len(found) + unknown} image channels where this "
             text += "can be told"
-        return f"{text}. {_fewer_bits(inputs)}"
+        return f"{text}. {highest_line(inputs)}".rstrip()
     most = percent(share) if share < 1e-5 else f"at most {percent(share)}"
     text = (
         f"Saturated pixels: {most} of an image ({path.rsplit('/', 1)[-1]}, "
         f"{channel}{_all_times(inputs, path)})"
     )
     signal = [(s, key) for key, (_, s) in _of_signal(inputs).items() if s is not None]
+    piled = f" {_piled(inputs)}".rstrip()
     if not signal:
-        return f"{text}."
+        return f"{text}.{piled}"
     most, (image, name) = max(signal, key=lambda found: (found[0], found[1]))
     if (image, name) == (path, channel):
-        return f"{text}, {percent(most)} of its signal."
-    return f"{text}, and {percent(most)} of the signal ({image.rsplit('/', 1)[-1]}, {name})."
+        return f"{text}, {percent(most)} of its signal.{piled}"
+    where = f"{image.rsplit('/', 1)[-1]}, {name}"
+    return f"{text}, and {percent(most)} of the signal ({where}).{piled}"
 
 
 def _all_times(inputs: PageInputs, path: str) -> str:
@@ -115,9 +175,7 @@ def saturation_html(inputs: PageInputs) -> str:
         "the empty background included"
     )
     if inputs.manifest.image_type != RGB:
-        note += (
-            ". Where a stain covers little of the image, the share of the stain itself is larger"
-        )
+        note += ". Where a stain covers little of the image, its own share is larger"
     signal = _of_signal(inputs)
     note += (
         ": the share of the signal, the pixels above the image's own threshold (Otsu). It is not "
@@ -157,7 +215,18 @@ def saturation_html(inputs: PageInputs) -> str:
             total=len(rows),
             where="discovery_report.json" if signal else "plane_histograms.parquet",
         )
-    return body + f'<p class="note">{esc(note)}</p>'
+    return body + f'<p class="note">{esc(note)}</p>' + _highest_table(inputs)
+
+
+def _highest_table(inputs: PageInputs) -> str:
+    """Return the highest value of each channel, where it is and in how many pixels."""
+    if inputs.manifest.image_type == RGB or not inputs.groups.highest:
+        return ""
+    rows = [
+        (h.channel, _whole(h.value), h.path, "-" if h.pixels is None else f"{h.pixels:,}")
+        for h in inputs.groups.highest
+    ]
+    return table_html(("channel", "highest value", "image", "pixels at it"), rows, numeric=(1, 3))
 
 
 def saturation_card(inputs: PageInputs) -> list[Action]:
@@ -192,10 +261,10 @@ def saturation_card(inputs: PageInputs) -> list[Action]:
             "true brightness is lost. The signal is what is brighter than the image's own "
             "threshold; the empty background is left out.",
             (
-                "Do not compare how bright this stain is in these images. Shape and position can "
+                "Do not compare how bright this channel is in these images. Shape and position can "
                 "still be measured.",
-                "If you image again: lower the exposure or the laser power until no pixel is at "
-                "the highest value.",
+                "If you image again: lower the exposure, the laser power or the detector gain "
+                "until no pixel is at the highest value.",
             ),
             f"<ul>{items}</ul>",
             ("images",),
@@ -221,14 +290,15 @@ def camera_card(inputs: PageInputs) -> list[Action]:
             "check",
             f"Brightness may be cut off at {named} in {images}",
             f"The highest value there is exactly {named}, the highest a 10-, 12- or 14-bit camera "
-            "gives, and pixels pile up at it. Their true brightness is then lost, although the "
-            "files could hold higher values.",
+            "or detector gives, and pixels pile up at it. Their true brightness is then lost, "
+            "although the files could hold higher values.",
             (
-                "Look up how many bits the camera had: 1,023 is 10 bits, 4,095 is 12, 16,383 is "
-                "14 (65,472, 65,520 and 65,532 where the values were multiplied to fill 16 bits).",
-                "If it is the camera's limit, do not compare how bright this stain is in these "
-                "images. Shape and position can still be measured.",
-                "If you image again: lower the exposure or the laser power.",
+                "Look up how many bits the camera or detector had: 1,023 is 10 bits, 4,095 is 12, "
+                "16,383 is 14 (65,472, 65,520 and 65,532 where the values were multiplied to fill "
+                "16 bits).",
+                "If it is its limit, do not compare how bright this channel is in these images. "
+                "Shape and position can still be measured.",
+                "If you image again: lower the exposure, the laser power or the detector gain.",
             ),
             f'<ul>{items}</ul><p class="note">Named when the highest value of a plane is one of '
             f"these, with {LEAST_PIXELS} pixels or more at it and more than {PILE} times the mean "
@@ -248,4 +318,11 @@ def _signal_cells(found: tuple[float, float | None] | None) -> tuple[str, str]:
     return "not judged" if share is None else percent(share), percent(above)
 
 
-__all__ = ["camera_card", "saturation_card", "saturation_html", "saturation_line"]
+__all__ = [
+    "camera_card",
+    "glass_line",
+    "highest_line",
+    "saturation_card",
+    "saturation_html",
+    "saturation_line",
+]

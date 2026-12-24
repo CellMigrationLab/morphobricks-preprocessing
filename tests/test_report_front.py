@@ -40,9 +40,9 @@ def _file(path, z=1, t=1, shape=(8, 9), step=None, kind="plane"):
 NO_VALUES = Fake(summaries=())
 
 
-def _inputs(files, intensity=NO_VALUES, relationships=None, declared=()):
+def _inputs(files, intensity=NO_VALUES, relationships=None, declared=(), projection=None):
     return Fake(
-        manifest=Fake(files=files),
+        manifest=Fake(files=files, projection=projection),
         findings=Fake(intensity=intensity),
         qc_rows=(),
         run_report=None,
@@ -124,6 +124,8 @@ def test_movies_and_stacks_are_said_and_are_never_an_all_clear():
     assert quality_gap(stacks).startswith("Image quality not checked: these are Z-stacks")
     assert quality_gap(_inputs([_file("a/p.tif")])) == ""
     assert "not available" in quality_gap(_inputs([_file("a/p.tif")], intensity=None))
+    projected = _inputs([_file("a/p.tif")], projection={"images": [{"z_range": [0, 5]}]})
+    assert "a slice lost in a stack does not show" in quality_gap(projected)
     card = todo_card([], gap=quality_gap(stacks))
     assert "Not checked" in card and "No check flagged" not in card
     assert "No check flagged anything to look at" in todo_card([])

@@ -21,7 +21,7 @@ from morphobricks_preprocessing.mask_text import (
     mask_type_rows,
     stack_objects,
 )
-from morphobricks_preprocessing.report_page_actions import _importance
+from morphobricks_preprocessing.report_page_unread import importance
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects, VolumeLabels
 from test_mask_step_windows_route import _one_image
 
@@ -49,7 +49,7 @@ def test_planes_and_stacks_have_their_own_columns():
     [("non_tiff_file", "know"), ("empty_folder", "know"), ("anything_else", "check")],
 )
 def test_harmless_files_are_to_know_and_any_other_warning_to_check(code, kind):
-    found, title = _importance(code)
+    found, title = importance(code, ())
     assert found == kind and "tiff" not in title.lower()
 
 
