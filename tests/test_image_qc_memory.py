@@ -71,7 +71,7 @@ def test_a_block_over_the_band_height_adds_only_its_strips():
 
 def test_binning_adds_the_qc_term_to_the_histogram_memory_unless_the_plane_is_only_read():
     dtype = np.dtype(np.uint16)
-    histogram = estimate_histogram_memory(300 * 200, dtype, range_check=True)
+    histogram = estimate_histogram_memory(0, dtype, range_check=True) + 12 * 300 * 200
     assert Binning().memory(300, 200, dtype) == histogram + qc_memory(300, 200, False)
     seams = seam_memory(300, 200, 5000, 2)
     assert (
@@ -81,22 +81,25 @@ def test_binning_adds_the_qc_term_to_the_histogram_memory_unless_the_plane_is_on
     assert Binning(histogram=False).memory(300, 200, dtype) == 0
 
 
-@pytest.mark.parametrize("dtype", [np.uint16, np.float32])
+LIMIT = {np.uint16: 10_000_000, np.float32: 20_000_000}
+
+
+@pytest.mark.parametrize("dtype", LIMIT)
 def test_the_plane_and_block_estimates_include_the_qc_term(tmp_path, dtype, monkeypatch):
     path = tmp_path / "plane.tif"
     tifffile.imwrite(path, np.zeros((600, 800), dtype), photometric="minisblack")
     mapping = prefill_mapping("YX")
     floating = np.dtype(dtype).kind == "f"
-    with_qc = [plane_layout(path, mapping, memory_limit=limit) for limit in (2**30, 20_000_000)]
+    with_qc = [plane_layout(path, mapping, memory_limit=limit) for limit in (2**30, LIMIT[dtype])]
     monkeypatch.setattr(plane_binning, "qc_memory", lambda rows, cols, floating: 0)
     monkeypatch.setattr(plane_binning, "seam_memory", lambda rows, cols, plane, size: 0)
-    without = [plane_layout(path, mapping, memory_limit=limit) for limit in (2**30, 20_000_000)]
+    without = [plane_layout(path, mapping, memory_limit=limit) for limit in (2**30, LIMIT[dtype])]
     whole, blocks = with_qc
     assert not whole.in_blocks and blocks.in_blocks and blocks.block_shape is not None
     assert whole.memory_estimate - without[0].memory_estimate == qc_memory(600, 800, floating)
     # The QC term takes memory from the block: it is shorter than without the term, and fits.
     assert blocks.block_shape[0] < without[1].block_shape[0]
-    assert blocks.block_memory_estimate <= 20_000_000
+    assert blocks.block_memory_estimate <= LIMIT[dtype]
     rows, cols = blocks.block_shape
     with_seams = qc_memory(rows, cols, floating) + seam_memory(
         rows, cols, 800, blocks.dtype.itemsize

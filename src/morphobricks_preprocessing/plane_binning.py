@@ -18,6 +18,15 @@ from morphobricks_normalization.ranges import HistogramSettings
 from .image_qc import qc_memory
 from .image_qc_seams import seam_memory
 
+HISTOGRAM_BYTES = {1: 8, 2: 8, 4: 34, 8: 46}
+"""Peak bytes per pixel of :func:`histogram_with_range_check`'s arrays, by the pixel type's size.
+
+Measured with ``tracemalloc`` (normalization 0.12.1, both histogram ranges, values chosen to be
+costly; ``tests/test_histogram_memory.py``): at most 8.0 for 8 and 16 bits, 28.1 for 32-bit
+integers, 33.1 for float32 and 45.2 for 64 bits, beside the fixed tables. A signed or transposed
+plane is also copied, at most twice (:meth:`Binning.memory`). The normalization brick's own
+estimate counts 32 to 84."""
+
 
 @dataclass(frozen=True)
 class Binning:
@@ -56,18 +65,20 @@ class Binning:
         qc = qc_memory(rows, cols, dtype.kind == "f")
         if plane_cols is not None:
             qc += seam_memory(rows, cols, plane_cols, dtype.itemsize)
-        histogram = estimate_histogram_memory(
-            rows * cols, dtype, self.bin_count, settings=self.settings, range_check=True
-        )
-        return histogram + qc
+        # No pixel: only the tables. 8 and 16 bits always fill one of every value (the default).
+        bins = self.bin_count if dtype.itemsize > 2 else None
+        tables = estimate_histogram_memory(0, dtype, bins, settings=self.settings, range_check=True)
+        per_pixel = HISTOGRAM_BYTES[dtype.itemsize] + 2 * dtype.itemsize
+        return tables + per_pixel * rows * cols + qc
 
     def finished(self, dtype: np.dtype, channels: int) -> int:
         """Memory of the finished histograms of an XYC plane's channels.
 
-        The bin counts of every channel, kept until the plane's row is made.
+        Kept until the plane's row is made: for every channel, the bin counts and the three
+        arrays per bin the image QC made from them (limits and representatives), and one more
+        while they are made (measured).
         """
         if not self.histogram:
             return 0
-        return (
-            channels * 8 * (default_bin_count(dtype) if self.bin_count is None else self.bin_count)
-        )
+        bins = default_bin_count(dtype) if self.bin_count is None else self.bin_count
+        return channels * 5 * 8 * bins

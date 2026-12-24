@@ -124,7 +124,7 @@ The histogram range and its check (normalization contract §1.4):
 | Rule | Detail |
 |---|---|
 | Range | `HistogramSettings.histogram_range` of the normalization brick: `minmax` (default, each plane's minimum to maximum) or `robust` (bins between the plane's `robust_quantiles`, default 0.01 % and 99.99 %, the pixels outside counted as underflow and overflow). It applies to histograms that are not exact (float planes, and integer planes with more values than bins); exact 8- and 16-bit histograms are the same either way. One setting per run, recorded in the manifest (`settings.histogram`, §9); changing it, or any other `HistogramSettings` value, recomputes every row. |
-| Range check | Every plane is binned with the brick's `histogram_with_range_check`, which returns the histogram and its `RangeCheck` in the same passes over the pixels (whole or in blocks, with the same result). The memory estimate of a plane includes the check (`estimate_histogram_memory(..., settings, range_check=True)`). |
+| Range check | Every plane is binned with the brick's `histogram_with_range_check`, which returns the histogram and its `RangeCheck` in the same passes over the pixels (whole or in blocks, with the same result). The memory estimate of a plane includes the check: the measured peak per pixel of its arrays by pixel type (`plane_binning.HISTOGRAM_BYTES`; 10 bytes for `uint8`, 12 for `uint16`, 42 for 32-bit types) and the tables of `estimate_histogram_memory`. |
 | Warning | `narrow_histogram_range`, one per channel, from the brick's `range_check_issues`: in the named planes the central range (1st to 99.8th percentile) covers fewer than `min_central_bins` (100) bins. With the default range it says how many bins the robust range would give and suggests computing the statistics again with it. Only this brick reports it. The narrow planes are recorded in the manifest (`narrow_histogram_ranges`, §9), so a later run that keeps their rows reports them again without reading the images. |
 | Run and command line | `run_experiment(..., histogram_settings=...)`; `run --histogram-range minmax|robust` and `--robust-quantiles LOW HIGH`. The notebook offers the range in step 3's **Settings** (the recommended settings use `minmax`). |
 
@@ -208,7 +208,7 @@ table (`statistics_artifacts` `not_computed`, ADR 0010 VC1) and removes an earli
 
 | Rule | Detail |
 |---|---|
-| Reading | The channels of a plane are read and binned one at a time; only one channel's pixels are in memory, next to the finished histograms of the plane's other channels. The memory estimate of a plane includes those histograms' bin counts, and one decision, whole or in blocks, covers every channel of every plane of an image. |
+| Reading | The channels of a plane are read and binned one at a time; only one channel's pixels are in memory, next to the finished histograms of the plane's other channels. The memory estimate of a plane includes those histograms (five arrays per bin and channel), and one decision, whole or in blocks, covers every channel of every plane of an image. |
 | Histograms | Each channel's histogram, whole or in blocks, equals the independently computed reference histograms (science goldens, `tests/test_histogram_goldens.py`). |
 | Earlier versions | A table of any other schema version is never read or converted: its run is refused (§9, `RUN_FOLDER_VERSION`) and the next run recomputes every row. |
 
@@ -596,15 +596,16 @@ It gives:
   channel**. It is therefore another figure than the run's
   (`PlaneLayout.memory_estimate`, named by `planes_read_in_blocks`: one channel read and
   measured); the texts name them apart (for example, for the 30720 x 36864 x 3 `uint16` mosaic in
-  1024 x 1024 chunks, 38.0 GiB for the run, 14.8 GiB for `read_plane`): the `(C, Y, X)` result is allocated once and filled straight from
+  1024 x 1024 chunks, 14.8 GiB for the run, 8.6 GiB for `read_plane`): the `(C, Y, X)` result is allocated once and filled straight from
   the decoded pages, a page holding several channels (interleaved RGB, planar samples) is
   decoded once for all of them, and only one page is held at a time. Before any pixel is
   read, `read_plane` raises `PlaneMemoryError` when the bound of that whole read
   (`plane_channels.xyc_plane_memory`) is over the limit: for TIFF the result, the decoded
   page (each page read sized from its own byte counts), per decoding thread one encoded and two
   decoded strips or tiles (for JPEG two encoded and three decoded, and five decoded for
-  pixels not stored in whole bytes) and the codec's state, and the parsed header; for OME-Zarr the result, every chunk the plane
-  touches three times and the plane zarr returns. The bound depends on the machine: it counts
+  pixels not stored in whole bytes) and the codec's state, and the parsed header; for OME-Zarr the result, the plane
+  returned for one channel and three times the chunks decoded at once (five times when a large plane is read in
+  parts, *Codecs* below). The bound depends on the machine: it counts
   tifffile's decoding threads, which tifffile sets from the CPU count (or
   `TIFFFILE_NUM_THREADS`), so one plane can be accepted on one computer and refused at the same
   limit on another. The bound is measured (tracemalloc, and peak RSS on Linux) for deflate,
@@ -756,7 +757,10 @@ It gives:
   refused by codec. An OME-Zarr plane read without a histogram (`planes.read_plane`, whole or
   as a reduced preview read in blocks) is planned as a window read is (#569): each chunk it
   touches three times (stored, decompressed, decoded) and the result twice (a sharded array's
-  output per shard, or a copy to native byte order or to Y before X), and for a preview's block
+  output per shard, or a copy to native byte order or to Y before X). A plane of 64 MiB of decoded chunks or more
+  is read into the result 32 MiB of chunks at a time, or one larger chunk (`window_memory.zarr_batch`;
+  owner, 24 December 2026), with the same values; then only the chunks and pixels of one part count beside
+  the result, so a large plane needs about what a TIFF does. For a preview's block
   also the block before it, still held while the block is read. Such a read fetches only the
   chunks it decodes (zarr's merging of a shard's byte ranges across gaps is turned off for it,
   `zarr_input.without_coalescing`), and the plan adds what zarr reads hold whatever their

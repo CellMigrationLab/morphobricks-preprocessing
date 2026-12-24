@@ -141,7 +141,7 @@ comparability and declared masks. Nothing is guessed from names.
   reported (contract §8). Refusals of shared Spec rules have one constructor each
   (`mask_rules`, `run_folder_errors`, `entry_errors`).
 - **Headers.** `metadata` inspects TIFF headers without reading pixels (`inspect_image`,
-  `inspect_images`), with `zarr_input` for OME-Zarr (`zarr_damage` names a damaged one,
+  `inspect_images`), with `zarr_input` for OME-Zarr (`zarr_batches` reads a large plane a few chunks at a time, `zarr_damage` names a damaged one,
   `zarr_missing` counts its chunks with no file, #739), `frame_intervals` for the time between
   frames (`frame_times` reads OME `DeltaT`, #749), `tiff_axes` and `ome_header` for the axes
   and channel names the metadata states, `physical_sizes` for OME, ImageJ and OME-NGFF pixel

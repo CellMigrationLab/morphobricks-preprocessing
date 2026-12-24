@@ -25,7 +25,7 @@ from morphobricks_preprocessing.windows import read_window
 
 TYX = prefill_mapping("TYX")
 PLANES, SIDE = 5, 256
-IN_BLOCKS = 4_000_000  # bytes: a plane of these files is then read in blocks
+IN_BLOCKS = 5_600_000  # bytes: a plane of these files is then read in blocks
 KINDS = {
     "uncompressed": {},
     "strips": {"rowsperstrip": 32},

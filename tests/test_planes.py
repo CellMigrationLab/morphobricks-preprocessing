@@ -322,20 +322,20 @@ def test_memory_estimate_covers_page_plane_and_histogram(tmp_path):
     layout = plane_layout(path, prefill_mapping("ZYXS"))
     assert layout.page_shape == (60, 70, 3)
     assert layout.page_nbytes == 60 * 70 * 3
-    histogram = estimate_histogram_memory(60 * 70, np.dtype("uint8"))
+    histogram = 4 * 8 * 256 + 10 * 60 * 70  # four tables, and 10 bytes per pixel
     assert layout.channel_count == 3
-    finished = 3 * 8 * 256  # the finished bin counts of the plane's three channels, for its row
+    finished = 3 * 5 * 8 * 256  # the finished histograms of its three channels, for its row
     assert layout.memory_estimate - qc_memory(60, 70, False) == (
         layout.page_nbytes + layout.encoded_nbytes + 60 * 70 + histogram + finished
     )
 
 
 def test_memory_estimate_covers_every_channel_of_a_plane(tmp_path):
-    path = write_data(tmp_path / "a.tif", random_data((4, 400, 500), "uint16"), axes="CYX")
+    path = write_data(tmp_path / "a.tif", random_data((4, 1000, 1000), "uint16"), axes="CYX")
     channels = plane_layout(path, AxisMapping("CYX", "CYX"))
     times = plane_layout(path, AxisMapping("CYX", "TYX"))
     assert (channels.channel_count, times.channel_count) == (4, 1)
-    assert channels.memory_estimate - times.memory_estimate == 3 * 8 * 65_536
+    assert channels.memory_estimate - times.memory_estimate == 3 * 5 * 8 * 65_536
     # One decision for every channel: a limit between the two reads the channels in blocks.
     limit = times.memory_estimate
     assert plane_layout(path, AxisMapping("CYX", "CYX"), memory_limit=limit).in_blocks
@@ -395,8 +395,8 @@ def test_memory_estimate_depends_on_bin_count(tmp_path):
     mapping = prefill_mapping("YX")
     small = plane_layout(path, mapping, bin_count=2).memory_estimate
     large = plane_layout(path, mapping, bin_count=65_536).memory_estimate
-    # Temporary arrays of the histogram, and the finished counts of its one channel.
-    assert large - small == (4 * 8 + 8) * (65_536 - 2)
+    # Temporary arrays of the histogram, and the finished histogram of its one channel.
+    assert large - small == (4 * 8 + 5 * 8) * (65_536 - 2)
 
 
 def test_check_planes_reports_planes_over_the_limit(tmp_path):
