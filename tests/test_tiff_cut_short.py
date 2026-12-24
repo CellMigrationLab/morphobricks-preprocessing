@@ -15,7 +15,7 @@ import pytest
 import tifffile
 
 from described_tree import run_described
-from morphobricks_preprocessing import RunMode, prefill_mapping
+from morphobricks_preprocessing import RunMode, metadata, prefill_mapping
 from morphobricks_preprocessing.discovery_report import REPORT_FILENAME
 from morphobricks_preprocessing.plane_channels import read_xyc_plane, xyc_plane_memory
 from morphobricks_preprocessing.planes import PlaneReadError, iter_planes, plane_layout, read_plane
@@ -96,8 +96,15 @@ def test_the_memory_of_a_cut_stack_is_still_planned_and_its_blocks_refused(stack
             assert plane.in_blocks
 
 
+@pytest.fixture
+def cut_after_the_check(monkeypatch):
+    """Let cut stacks pass the header check, as one that loses its end after it does."""
+    monkeypatch.setattr(metadata, "refuse_cut_stack", lambda tif, series: None)
+
+
 @pytest.mark.parametrize("workers", [1, 2])
 @pytest.mark.parametrize("kind", ["uncompressed", "zlib"])
+@pytest.mark.usefixtures("cut_after_the_check")
 def test_a_run_names_the_cut_image_and_reads_the_others(tmp_path, kind, workers):
     """As any image that cannot be read: ``unreadable_planes``, no table, the others read."""
     root, out = tmp_path / "exp", tmp_path / "out"
@@ -118,6 +125,7 @@ def test_a_run_names_the_cut_image_and_reads_the_others(tmp_path, kind, workers)
     assert len(list((out / STAGING_FOLDER).glob("*.json"))) == 2  # kept for the next run
 
 
+@pytest.mark.usefixtures("cut_after_the_check")
 def test_a_run_says_once_per_image_to_copy_it_again(tmp_path):
     root, out = tmp_path / "exp", tmp_path / "out"
     images = ["ctrl/rep1/a.tif", "ctrl/rep1/b.tif"]

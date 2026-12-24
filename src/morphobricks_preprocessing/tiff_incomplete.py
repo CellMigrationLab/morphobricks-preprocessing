@@ -1,11 +1,12 @@
-"""Whether a TIFF stack that opens as one plane lost its end (masks #712, images #716).
+"""Whether a TIFF stack that opens with fewer planes lost its end (masks #712, images #716).
 
 An interrupted copy or download of an uncompressed ImageJ or OME-TIFF stack (or a full disk) can
 still open, as its first plane alone: a 2-D image like any other. Its header shows what is
 missing: the link to a next page that is not in the file, or the ImageJ count of several planes
-over more pixels than the one page holds. A complete 2-D image whose description was copied from
-a stack has neither. Not noticed: an ImageJ stack with one page for all planes that ends less than
-one row of pixels after its first plane.
+over more pixels than the one page holds. A complete 2-D image whose description was copied from a
+stack has neither. A stack of separate pages (OME-TIFF, or one without metadata) opens as well
+with the pages before the cut, as a shorter stack; the same link shows it. Not noticed: an ImageJ
+stack with one page for all planes that ends less than one row of pixels after its first plane.
 """
 
 from __future__ import annotations
@@ -26,23 +27,25 @@ def lost_end(tif: tifffile.TiffFile) -> bool:
 
 
 def refuse_cut_stack(tif: tifffile.TiffFile, series: tifffile.TiffPageSeries) -> None:
-    """Refuse an image that reads as one plane (Y, X and samples) but lost its end.
+    """Refuse an image whose end is missing, though it opens.
 
     :func:`.metadata.inspect_tiff` reports the file as unreadable then.
 
     Raises
     ------
     ValueError
-        If the series holds one plane and :func:`lost_end` says more should follow.
+        If a page's header is not all in the file (:func:`_header_cut`), or if the series holds
+        one plane (Y, X and samples) and :func:`lost_end` says more should follow.
     """
     axes, shape = str(series.axes), tuple(series.shape)
-    if any(n > 1 for a, n in zip(axes, shape, strict=True) if a not in "YXS"):
-        return
-    if lost_end(tif):
+    if all(n == 1 for a, n in zip(axes, shape, strict=True) if a not in "YXS"):
+        lost, why = lost_end(tif), "it opens as one plane, but its header says more follow"
+    else:
+        lost, why = _header_cut(tif), "the header of one of its pages is missing or cut"
+    if lost:
         raise ValueError(
-            "the file is incomplete: it opens as one plane, but its header says more follow and "
-            "the end of the file is missing (an interrupted copy or download, or a full disk). "
-            "Copy or save it again"
+            f"the file is incomplete: {why} and the end of the file is missing (an interrupted "
+            "copy or download, or a full disk). Copy or save it again"
         )
 
 
@@ -74,6 +77,30 @@ def _next_page_lost(tif: tifffile.TiffFile) -> bool:
     tif.filehandle.seek(tif.pages.next_page_offset)
     link = tif.filehandle.read(size)
     return len(link) < size or struct.unpack(tif.tiff.offsetformat, link)[0] != 0
+
+
+def _header_cut(tif: tifffile.TiffFile) -> bool:
+    """Return whether the file ends before the end of a page's header, or before its start.
+
+    Follows the links from page to page itself: tifffile takes the last bytes of a header that is
+    cut for the link, and reads a page, with wrong pixels, wherever that leads. A link back to an
+    earlier page ends the search: the file is damaged perhaps, but not cut.
+    """
+    layout, handle = tif.tiff, tif.filehandle
+    offset, seen = tif.pages.first.offset, {0}
+    while offset not in seen:
+        seen.add(offset)
+        handle.seek(offset)
+        count = handle.read(layout.tagnosize)
+        if len(count) < layout.tagnosize:
+            return True
+        entries = struct.unpack(layout.tagnoformat, count)[0] * layout.tagsize
+        handle.seek(offset + layout.tagnosize + entries)
+        link = handle.read(layout.offsetsize)
+        if len(link) < layout.offsetsize:
+            return True
+        (offset,) = struct.unpack(layout.offsetformat, link)
+    return False
 
 
 def _planes_lost(tif: tifffile.TiffFile) -> bool:

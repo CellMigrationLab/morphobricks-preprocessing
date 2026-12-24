@@ -900,7 +900,11 @@ It gives:
   and the mask step). Images get the same header check when their header is read (PR #795, issue
   #716): `inspect_tiff` reports a one-plane TIFF (Y, X and samples) whose header shows that more
   should follow as unreadable (`readable=False`; `unreadable_tiff` in `check` and `run`), never
-  as a 2-D image;
+  as a 2-D image. So is a stack with a page header that is missing or cut: a file cut exactly
+  between two pages opened as a shorter stack (OME-TIFF, or pages without metadata), and one cut
+  inside a header could give another plane's pixels. `check` and `run` therefore name most cut
+  stacks before any pixel is read; only pixels missing from a page whose header is there are found
+  when that page is read (`unreadable_planes`);
 - `z` and `t` are whole numbers (Python or NumPy integers; `read_mask` also takes None); any
   other value, such as a `plane_id`, is a `TypeError` naming the expected arguments. A `z` or
   `t` outside the image (`Fov.z_count`, `Fov.t_count`) is an `IndexError` for both reads.
