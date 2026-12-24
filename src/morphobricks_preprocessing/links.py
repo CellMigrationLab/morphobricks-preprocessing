@@ -348,20 +348,20 @@ class LinkGuard:
                     "then check again.",
                 )
             )
-        if self.hard_linked:
-            issues.append(
-                warning(
-                    HARD_LINKED,
-                    f"{plural(len(self.hard_linked), 'file')} in the {self.what} "
-                    f"{agree(self.hard_linked, 'has', 'have')} other names (hard links), "
-                    "perhaps outside it: the file can change through a name the run does not "
-                    "see. It is read and checked as any other file.",
-                    self.hard_linked,
-                    "Replace the hard link with a copy if the file may change through its "
-                    "other names.",
-                )
-            )
-        return issues
+        return issues + self._hard_link_issues()
+
+    def _hard_link_issues(self) -> list[ValidationIssue]:
+        """Return the warning about hard-linked files."""
+        if not self.hard_linked:
+            return []
+        message = (
+            f"{plural(len(self.hard_linked), 'file')} in the {self.what} "
+            f"{agree(self.hard_linked, 'has', 'have')} other names (hard links), "
+            "perhaps outside it: the file can change through a name the run does not "
+            "see. It is read and checked as any other file."
+        )
+        action = "Replace the hard link with a copy if the file may change through its other names."
+        return [warning(HARD_LINKED, message, self.hard_linked, action)]
 
 
 def mount_issues(folder: str | os.PathLike) -> list[ValidationIssue]:

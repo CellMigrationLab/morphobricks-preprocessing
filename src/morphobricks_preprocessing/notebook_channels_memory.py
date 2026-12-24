@@ -17,10 +17,7 @@ erasing a refusal or a confirmation. Memory now remembers the review it last too
 into the draft (:attr:`ReviewMemory.seen`); when the draft holds another one, memory takes the
 draft's again (:meth:`ReviewMemory.sync`) before anything reads the refusals or writes a review.
 
-External re-check av (24 November 2026): a row click that fills no unit writes its review alone
-(:meth:`.RepeatRows._save_review`); that write is marked seen only when memory takes it
-(:meth:`ReviewMemory.adopt`), never before, so an interruption in between is one :meth:`sync`
-sees. Another notebook's write is refused by the draft file's generation
+Another notebook's write is refused by the draft file's generation
 (:func:`.run.draft_file.save_draft`): memory is this notebook's, and is never written over a
 draft it did not read.
 """
@@ -65,8 +62,6 @@ class ReviewMemory:
     grid: TagGrid
     refused: dict[UnitKey, Refusal]
     override: OverrideEditor
-    pending: dict
-    edited: dict
     notice: str
     draft: object
     unsaved: bool
@@ -95,12 +90,7 @@ class ReviewMemory:
         """Write the whole tag review into the draft when it differs; False when refused.
 
         Only over the review memory saw (:attr:`seen`): a draft that holds another one is not
-        written, and memory takes it (:meth:`sync`). The write of a row click's review
-        (:attr:`staged`, :meth:`.RepeatRows._save_review`) leaves :attr:`seen` as it was: it
-        is acknowledged by :meth:`adopt`, together with memory taking the refusals (external
-        re-check av, 24 November 2026: acknowledged here, an interruption before :meth:`adopt`
-        left memory behind a draft :meth:`sync` took for the one memory saw, and the stale
-        memory was written over the refusals).
+        written, and memory takes it (:meth:`sync`).
         """
         if self.other_draft():
             return False  # memory is another draft's: never written into this one
@@ -109,9 +99,9 @@ class ReviewMemory:
         if self.saved(review):
             return True
         ok = self.grid.store.update(replace(self.grid.store.answers(), tag_review=review))
-        if ok and self.staged is None:
+        if ok:
             self.seen = self._saved_review()
-        return ok  # a row click's write is acknowledged only as memory takes it (adopt)
+        return ok
 
     def saved(self, review: TagReview | None = None) -> bool:
         """Return True when the draft holds ``review`` (memory's by default): else no publish."""
@@ -127,11 +117,11 @@ class ReviewMemory:
         Called by :meth:`.TagGrid.commit` right after a write that set the whole tag review,
         before any other write, redraw or *Check and save* refresh: the check reads the very
         write's confirmations, never the ones before it. That write held the whole review
-        (:attr:`unsaved`); after a row click it also held the click's refusals (:attr:`staged`),
+        (:attr:`unsaved`); after a Submit it also held its refusals (:attr:`staged`),
         taken here.
         """
         review, refused = self._saved_review(), self.refused
-        if self.staged is not None:  # a row click's refusals, saved by this very write
+        if self.staged is not None:  # a Submit's refusals, saved by this very write
             refused = self.staged
         confirmed = {k: v for k, v in review.confirmed.items() if k in refused}
         # memory takes the write first and acknowledges it last (:attr:`seen`): stopped in
@@ -145,7 +135,7 @@ class ReviewMemory:
         That happens only when a write that set the review succeeded and the kernel stopped
         before memory took it (:meth:`adopt`): memory is then behind the draft and is never a
         source of what is listed, held out or written. Nothing while memory is another draft's
-        (:meth:`restore` takes that one), before the first restore, or during a row click's
+        (:meth:`restore` takes that one), before the first restore, or during a Submit's
         write (:attr:`staged`, taken by :meth:`adopt`).
         """
         if self.seen is None or self.staged is not None or self.other_draft():
@@ -167,8 +157,7 @@ class ReviewMemory:
 
     def _forget(self) -> None:
         """Drop every refusal, confirmation and editor state: they belong to another draft."""
-        self.refused, self.pending, self.edited = {}, {}, {}
-        self.notice, self.unsaved = "", False
+        self.refused, self.notice, self.unsaved = {}, "", False
         self.seen = None
         self.override.confirmed = {}
         self.override.editing, self.override.drafts = None, {}
@@ -181,7 +170,7 @@ class ReviewMemory:
         """Return what is refused and confirmed now, as the draft file keeps it.
 
         ``confirmed`` and ``refusals`` replace the memory (the record a click is about to save
-        together with its tags, :meth:`.OverrideEditor._confirm` and :meth:`.RepeatRows.apply`).
+        together with its tags: :meth:`.OverrideEditor._confirm`, Submit).
         """
         refused = {
             key: RefusedUnit(
@@ -196,7 +185,7 @@ class ReviewMemory:
     def restore(self, layouts: Sequence[UnitLayout]) -> None:
         """Take the refusals and confirmations of the draft file (a notebook opened on it).
 
-        Run before the headers are trusted and the refusals reconciled
+        Run before the refusals are reconciled
         (:meth:`.RepeatRows.reconcile` brings each up to date with the layouts, as after any
         re-check). The memory of the same draft is kept while the draft holds the review memory
         last saw (memory is the draft's, or ahead of it after a refused write, retried later);

@@ -1,14 +1,13 @@
-"""The notebook's *Your channels* screen: step A (labels) and step B (tags) assembled.
+"""The notebook's channel step: the label list (step A) and the tags (step B) assembled.
 
-A thin layout over three self-contained pieces, each with its own saving and resuming, so a later
-layout can put them on separate steps without rewriting any logic:
+Three self-contained pieces, each with its own saving and resuming:
 
 - :class:`.notebook_channels_labels.LabelsCard` (step A, the label list),
-- :class:`.notebook_channels_grid.TagGrid` (step B, the tag grid),
-- :class:`.notebook_channels_type.ImageTypeColumn` (the per-unit image type, placed in the grid).
+- :class:`.notebook_channels_grid.TagGrid` (step B, the tags),
+- :class:`.notebook_channels_type.ImageTypeColumn` (the per-unit image type).
 
 They read and save the draft answers through :class:`_NotebookStore`, the notebook's own
-``_answer``. The screen needs the axis roles the user confirmed (the pictures are read only
+``_answer``. The cards need the axis roles the user confirmed (the pictures are read only
 through them, nothing is guessed from the shape of an image) and the checked folder's draft.
 """
 
@@ -29,14 +28,6 @@ from .notebook_channel_thumbs import Thumbnails
 from .notebook_channels_grid import TagGrid
 from .notebook_channels_labels import LabelsCard
 from .notebook_channels_type import ImageTypeColumn
-from .strict_draft import Change
-
-INTRO = (
-    "<b>What happens here:</b> first name what you stained (the labels), then say, for every "
-    "folder, which label each channel is, looking at its picture. Nothing is chosen for you: "
-    "names found in the image headers are offered only as suggestions, and each one needs your "
-    "click."
-)
 
 
 class _NotebookStore:
@@ -52,18 +43,6 @@ class _NotebookStore:
     def update(self, new: DraftAnswers) -> bool:
         """Save the answers as the description cards do; False when they are refused."""
         return self._nb._answer(new, rebuild=False)
-
-    def change(self, change: Change) -> bool:
-        """Save a user's change, to the draft and to fast mode's strict page's draft."""
-        return self._nb._answer(change(self._nb.draft_answers), rebuild=False, change=change)
-
-    def unattended(self, new: DraftAnswers) -> bool:
-        """Save answers made with no click: the strict page's draft does not take them."""
-        return self._nb._answer_unattended(new)
-
-    def restore_strict(self) -> bool:
-        """Save the strict page's draft back (fast mode unticked); False when refused."""
-        return self._nb._restore_strict()
 
     def refusal(self) -> str:
         """Return the reason the last answer was refused."""
@@ -89,7 +68,7 @@ class _NotebookStore:
 
 
 class _ChannelsStep:
-    """The *Your channels* screen of the notebook."""
+    """The channel step's cards."""
 
     def _build_channels_step(self) -> None:
         """Build the label card, the tag grid and the image-type column (hidden until needed)."""
@@ -100,27 +79,7 @@ class _ChannelsStep:
         self.channel_types = ImageTypeColumn(store, self._types_changed)
         self.channel_grid = TagGrid(store, self.channel_types, self._channels_changed)
         self.channel_labels = LabelsCard(store, self._channel_labels_changed)
-        self.channel_intro = ui.intro(INTRO)  # hidden while the stains are not applicable
         self.channels_waiting = widgets.HTML()
-        self.channels_box = widgets.VBox(
-            [
-                self.channels_waiting,
-                self.channel_labels.widget,
-                self.channel_grid.widget,
-                self.moves_box,
-                self.names_box,
-            ]
-        )
-
-    def channels_step(self, title: str | None = None, purpose: str | None = None) -> widgets.Widget:
-        """Return the channels screen: labels, then tags and image type per unit."""
-        return ui.page(
-            "Your channels" if title is None else title,
-            "Name what you stained, then tag every channel of every unit."
-            if purpose is None
-            else purpose,
-            [self.channel_intro, self.channels_box],
-        )
 
     # Opening and closing -----------------------------------------------------------------
 
@@ -129,7 +88,6 @@ class _ChannelsStep:
         self._channel_thumbs = None
         self.channel_labels.close()
         self.channel_grid.close()
-        ui.set_visible(self.channel_intro, True)
         self.channels_waiting.value = why
         self._refresh_masks_screen()
 
@@ -214,17 +172,14 @@ class _ChannelsStep:
         """
         na = self._stains_not_applicable
         self.channel_labels.set_not_applicable(na)
-        ui.set_visible(self.channel_intro, not na)  # it says to name the stains first
         if (self.channel_labels.confirmed or na) and self._channels_key is not None:
-            self.channel_grid.open(
-                self._channel_layouts, self.channel_labels.labels, self._channel_thumbs
-            )
+            self.channel_grid.open(self._channel_layouts, self.channel_labels.labels)
         else:
             self.channel_grid.close()
         self._refresh_masks_screen()
 
     def _types_changed(self) -> None:
-        """Redraw the grid after an image type (its rows hold the type cells).
+        """Redraw the grid after an image type.
 
         The statement follows the user's type answer (ADR 0006: its type is the lead's; every
         folder colour states R, G, B), once the grid is open on the units: the guided step

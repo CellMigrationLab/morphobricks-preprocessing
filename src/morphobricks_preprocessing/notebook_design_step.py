@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import html
 import traceback
-from functools import partial
 
 import ipywidgets as widgets
 
@@ -165,7 +164,9 @@ class _DesignStep:
         wanted = self._wanted_ids()
         conditions = sorted(self.draft.conditions) if len(self.draft.conditions) > 1 else []
         unset = [name for name in conditions if self._chosen_reference(name) is None]
-        if not self._adopt_ids(wanted, partial(_with_design, ids=wanted, no_reference=unset)):
+        if not self._adopt_ids(
+            wanted, _with_design(self.draft_answers, ids=wanted, no_reference=unset)
+        ):
             self._design_problem = self._names_refusal
             self.design_edit.selected_index = 0
             self._refresh_design_step()

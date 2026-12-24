@@ -62,15 +62,6 @@ NOTEBOOK_METHODS = {
         ("intro", KEYWORD, None),
         ("show_next", KEYWORD, True),
     ],
-    "channels_step": [
-        ("title", POSITIONAL, None),
-        ("purpose", POSITIONAL, None),
-    ],
-    "masks_step": [
-        ("title", POSITIONAL, None),
-        ("purpose", POSITIONAL, None),
-    ],
-    "check_save_step": [("title", POSITIONAL, None)],
     "save_experiment": [],
     "steps": [],
     "run_step": [],

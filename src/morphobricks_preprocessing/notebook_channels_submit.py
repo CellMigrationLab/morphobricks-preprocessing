@@ -5,9 +5,8 @@ change its form; Submit is the one action that saves, and it saves everything in
 write: the units' tags and their aliases, the tag review (the units it refused, the refusals it
 released) and the statement of the answer (``channel_layout``, or a strict file):
 
-- every row is checked as a click on *Tag this repeat folder* is
-  (:func:`.repeat_tags.repeat_fill`, the same rule and the same aliases snapshot of a unit
-  already refused): a unit whose header names contradict the row's tags is listed with the
+- every row is checked (:func:`.repeat_tags.repeat_fill`, against the aliases snapshot of a
+  unit already refused): a unit whose header names contradict the row's tags is listed with the
   contradiction and not filled, never reordered or guessed; a unit of one row is checked
   against its own header names only;
 - a unit whose own images disagree is in no row and is listed (:func:`.repeat_tags.
@@ -104,13 +103,13 @@ def submit(
     kept = {k: v for k, v in memory.override.confirmed.items() if k in staged}
     review = memory._review(kept, staged)
     matrix = grid.matrix
-    before = (bool(grid.same_channels.value), set(matrix.own), dict(matrix.templates))
-    matrix.set_tick(fast)
+    before = (grid.same_channels, set(matrix.own), dict(matrix.templates))
+    grid.same_channels = fast
     if fast and rows:
         matrix.own -= set(save)  # they follow the list again
-        groups, _ = matrix.groups()
-        if groups:
-            matrix.templates[groups[0][0].key] = tuple(rows[0][1])
+        group = matrix.group()
+        if group:
+            matrix.templates[group[0].key] = tuple(rows[0][1])
 
     def then(new: DraftAnswers) -> DraftAnswers:
         return matrix.stated(replace(new, tag_review=review), cells)
@@ -121,8 +120,7 @@ def submit(
     finally:
         memory.staged = None
     if not ok:  # nothing was written: the tick and the rows of the matrix are as before
-        matrix.set_tick(before[0])
-        matrix.own, matrix.templates = before[1], before[2]
+        grid.same_channels, matrix.own, matrix.templates = before
         grid.refresh()
     return ok
 

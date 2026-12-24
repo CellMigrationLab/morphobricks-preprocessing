@@ -27,9 +27,6 @@ from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa
 from morphobricks_preprocessing.validation import error, warning  # noqa: E402
 from test_notebook_axes_quick import stepper  # noqa: E402
 
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
-
 
 def _text(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
@@ -212,8 +209,6 @@ def test_after_the_check_the_viewer_stays_and_the_details_are_folded(exp):  # no
 
 def test_the_welcome_and_the_statistics_page_take_no_room(exp):  # noqa: F811
     nb = PreprocessingNotebook(str(exp[0]), output_folder=str(exp[2]))
-    alone = nb.results_step()  # without the stepper: the page other notebooks may show
-    assert "Calculate the statistics (optional)" in alone.children[1].children[0].value
     nb.steps()
     hidden = nb.results_step()
     assert hidden.children == () and hidden.layout.display == "none"
@@ -273,8 +268,7 @@ def test_compare_groups_appears_collapsed_after_a_run_for_that_run_s_table(exp):
         nb.plan_fold
     )  # it plans a next run; shown again when a setting changes
     assert _holds(page, nb.compare_fold) and _holds(nb.compare_fold, nb.statistics_button)
-    assert not _holds(page, nb.csv_card) and not _holds(page, nb.csv_file)  # no table to choose
-    assert not _holds(page, nb.stats_next)
+    assert not _holds(page, nb.csv_file)  # no table to choose
     assert nb.statistics.value == ""  # nothing is calculated before the click
     nb.statistics_button.click()
     assert (
@@ -285,15 +279,3 @@ def test_compare_groups_appears_collapsed_after_a_run_for_that_run_s_table(exp):
     before = nb.statistics.value
     nb.level.value = "biological_repeat"  # another grouping recalculates at once
     assert nb.statistics.value != before
-
-
-def test_compare_groups_gives_the_same_statistics_as_the_old_page(exp):  # noqa: F811
-    nb = _ran(exp)
-    nb.statistics_button.click()
-    root, masks, out = exp
-    old = PreprocessingNotebook(str(root), output_folder=str(out))
-    old.results_step()
-    old.csv_file.value = str(nb.result.csv_path)
-    old.statistics_button.click()
-    assert old.statistics.value == nb.statistics.value
-    assert old.distribution.value == nb.distribution.value

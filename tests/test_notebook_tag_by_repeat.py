@@ -1,10 +1,9 @@
-"""*Tag this repeat folder (all conditions)* (owner request of 20 November 2026).
+"""One row of tags for a repeat folder in every condition, and the units it refuses.
 
-One row of tags per repeat folder name and channel count; setting it saves the tags for every
-condition's units of that repeat (technical repeats included), each unit keeping its own list.
-Headers are checked per unit: a contradiction is listed and that unit is not filled. In fast
-mode (Spec ADR 0006) the units it fills are tagged on their own, the owner's way to describe
-repeats with an extra channel.
+*Same order within each biological repeat folder* opens one row per repeat folder name and
+channel count; Submit saves its tags for every condition's units of that repeat (technical
+repeats included). Headers are checked per unit: a contradiction is listed and that unit is not
+filled (:mod:`.repeat_tags`, :mod:`.notebook_channels_submit`).
 """
 
 from __future__ import annotations
@@ -56,6 +55,48 @@ def test_a_unit_whose_header_contradicts_the_row_is_listed_not_filled():
     assert [d.index for d in refused[("drug", "rep2", "t1")]] == [0, 1]
 
 
+def test_the_layout_leaves_out_colour_units_other_counts_and_units_tagged_on_their_own():
+    from morphobricks_preprocessing.channel_matrix import layout_group
+
+    colour, *rest = UNITS[:5]
+    layouts = [UnitLayout(colour, "a.tif", 3, (None,) * 3, True), *(_layout(k) for k in rest[:3])]
+    layouts.append(_layout(rest[3], 4))
+    assert [u.key for u in layout_group(layouts, set())] == rest[:3]  # the first unit's count
+    assert [u.key for u in layout_group(layouts, {rest[0]})] == rest[1:3]  # answered colour
+    assert [u.key for u in layout_group(layouts, set(), {rest[1]})] == [rest[0], rest[2]]
+
+
+@pytest.mark.parametrize(
+    ("swapped", "said"),
+    [
+        (["Actin", "Hoechst", "Ch3"], ("C0", "C1")),  # the first unit's names in another order
+        (["PHASE", "Actin", "Ch3"], ("C0",)),  # a name equal to another label
+        (["Hoechst", "Phalloidin", "Ch3"], ("C1",)),  # another name
+    ],
+)
+def test_submit_lists_a_header_that_contradicts_the_whole_dataset_s_row(tmp_path, swapped, said):
+    odd = ("ctrl", "rep2", "t1")
+    names = lambda k: swapped if k == odd else ["Hoechst", "Actin", "Ch3"]  # noqa: E731
+    nb = opened(*_experiment(tmp_path, names=names))
+    set_labels(nb, list(TAGS))
+    assert tag_whole(nb, TAGS)
+    grid = nb.channel_grid
+    units = nb.draft_answers.units
+    assert not any(units[odd].channels) and not grid.complete  # never filled
+    assert all(units[k].channels == TAGS for k in UNITS if k != odd)
+    listed = grid.by_repeat.listed()
+    assert list(listed) == [odd]
+    shown = repr(grid.widget)
+    assert all(f"{c}: header ‘" in shown for c in said)
+    own = ("ACTIN", "DNA", "PHASE")  # nothing reordered for the user: their tags
+    grid.by_repeat.override.buttons[odd].click()
+    for index, tag in enumerate(own):
+        grid.by_repeat.override.cells[(odd, index)].value = tag
+    assert grid.by_repeat.override.confirm()
+    assert nb.draft_answers.units[odd].channels == own
+    assert grid.complete and not grid.by_repeat.listed()
+
+
 def test_d_a_row_shows_saved_tags_only_when_every_unit_holds_them():
     from dataclasses import replace
 
@@ -85,15 +126,16 @@ def test_4_one_folder_name_paired_into_different_repeats_is_a_collision():
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import answer, set_row, set_types, tag_unit, tag_whole  # noqa: E402
 from test_notebook_channels import set_labels  # noqa: E402
 from test_notebook_check_save import answer_all, opened  # noqa: E402
 
 
-def _experiment(tmp_path, extra=False, names=None):
-    """Write the 2 x 2 x 2 design; with ``extra`` rep2 has a fourth channel in every condition."""
+def _experiment(tmp_path, extra=(), names=None):
+    """Write the 2 x 2 x 2 design; rep2 has a fourth channel in the conditions ``extra``."""
     root, masks = tmp_path / "exp", tmp_path / "masks"
     for i, key in enumerate(UNITS):
-        four = extra and key[1] == "rep2"
+        four = key[0] in extra and key[1] == "rep2"
         kinds = KINDS4 if four else KINDS4[:3]
         named = None if names is None else names(key)
         write_channels(root.joinpath(*key, "a.tif"), named, kinds, seed=i + 1)
@@ -101,78 +143,33 @@ def _experiment(tmp_path, extra=False, names=None):
     return root, masks, tmp_path / "out"
 
 
-def _set_row(nb, key, tags):
-    rows = nb.channel_grid.by_repeat
-    for drop, tag in zip(rows.drops[key], tags, strict=True):
-        drop.value = tag
-    rows.buttons[key].click()
-
-
-def test_b_strict_mode_one_row_fills_every_condition_of_the_repeat(tmp_path, statement_off):
+def test_b_strict_mode_one_row_fills_every_condition_of_the_repeat(tmp_path):
     root, masks, out = _experiment(tmp_path)
     nb = opened(root, masks, out)
     set_labels(nb, list(TAGS))
-    rows = nb.channel_grid.by_repeat
-    assert set(rows.buttons) == {("rep1", 3), ("rep2", 3)}  # every repeat, unticked
-    _set_row(nb, ("rep2", 3), TAGS)
+    set_row(nb, ("rep2", 3), TAGS)
     units = nb.draft_answers.units
     assert {k for k, u in units.items() if u.channels == TAGS} == {
         k for k in UNITS if k[1] == "rep2"
     }
-    assert not any(units.get(k) for k in UNITS if k[1] == "rep1")  # another repeat: untouched
+    assert not any(
+        units[k].channels != (None,) * 3 for k in UNITS if k[1] == "rep1"
+    )  # another repeat: untouched
     assert all(u.channels_from is None for u in units.values())  # strict: no marker
 
 
-def test_a_owner_case_one_repeat_with_an_extra_channel_one_row_one_action_publishes(tmp_path):
-    root, masks, out = _experiment(tmp_path, extra=True)
+def test_a_owner_case_one_repeat_with_an_extra_channel_publishes(tmp_path):
+    root, masks, out = _experiment(tmp_path, extra=("ctrl", "drug"))
     nb = opened(root, masks, out)
     set_labels(nb, list(EXTRA))
-    grid = nb.channel_grid
-    assert grid.same_channels.value  # fast mode
-    for index, tag in enumerate(TAGS):  # the layout's row: rep1, 3 channels
-        grid.matrix.template_cells[(("ctrl", "rep1", "t1"), index)].value = tag
-    assert set(grid.by_repeat.buttons) == {("rep2", 4)}  # only the repeat outside the layout
-    _set_row(nb, ("rep2", 4), EXTRA)  # one row, one action, for ctrl and drug
+    assert set_row(nb, ("rep1", 3), TAGS)
+    assert set_row(nb, ("rep2", 4), EXTRA)  # one row, one action, for ctrl and drug
     answer_all(nb)
     units = nb.draft_answers.units
-    rep2 = [k for k in UNITS if k[1] == "rep2"]
-    assert all(units[k].channels == EXTRA and units[k].channels_from == "unit" for k in rep2)
-    assert all(units[k].channels_from == "experiment" for k in UNITS if k[1] == "rep1")
+    assert all(units[k].channels == (EXTRA if k[1] == "rep2" else TAGS) for k in UNITS)
     assert nb.save_experiment()
     published = description_from_bytes((out / DESCRIPTION_FILENAME).read_bytes())
-    assert published.channel_layout.channels == TAGS
-    reopened = opened(root, masks, out)  # (d) the row shows what every rep2 unit holds
-    rows = reopened.channel_grid.by_repeat
-    assert [d.value for d in rows.drops[("rep2", 4)]] == list(EXTRA)
-    assert "every unit already holds these tags" in repr(rows.box.children)
-
-
-def test_a_fast_mode_a_contradicting_unit_is_listed_and_never_filled(tmp_path):
-    def names(key):
-        if key == ("drug", "rep2", "t1"):
-            return ["Actin", "Hoechst", "Ch3", "X"]
-        return ["Hoechst", "Actin", "Ch3", "X"] if key[1] == "rep2" else None
-
-    root, masks, out = _experiment(tmp_path, extra=True, names=names)
-    nb = opened(root, masks, out)
-    set_labels(nb, list(EXTRA))
-    _set_row(nb, ("rep2", 4), EXTRA)
-    units = nb.draft_answers.units
-    assert units.get(("drug", "rep2", "t1")) is None or not any(
-        units[("drug", "rep2", "t1")].channels
-    )
-    assert units[("ctrl", "rep2", "t1")].channels == EXTRA
-    shown = nb.channel_grid.by_repeat.message
-    assert "drug / rep2 / t1" in shown and "not filled" in shown
-
-
-def test_a_row_with_an_untagged_channel_saves_nothing(tmp_path, statement_off):
-    root, masks, out = _experiment(tmp_path)
-    nb = opened(root, masks, out)
-    set_labels(nb, list(TAGS))
-    _set_row(nb, ("rep1", 3), ("DNA", None, "PHASE"))
-    assert not nb.draft_answers.units
-    assert "Tag every channel of the row" in nb.channel_grid.by_repeat.message
+    assert published.channel_layout is None  # strict: each unit keeps its own list
 
 
 def _contradicting(key):
@@ -184,18 +181,19 @@ def _contradicting(key):
     )
 
 
-def test_1_5_the_list_is_the_current_state_and_publishing_waits_for_it(tmp_path, statement_off):
+def test_1_5_the_list_is_the_current_state_and_publishing_waits_for_it(tmp_path):
     root, masks, out = _experiment(tmp_path, names=_contradicting)
     nb = opened(root, masks, out)
     set_labels(nb, list(TAGS))
     rows = nb.channel_grid.by_repeat
-    _set_row(nb, ("rep2", 3), TAGS)
+    set_row(nb, ("rep2", 3), TAGS)
     odd = ("drug", "rep2", "t1")
     assert list(rows.listed()) == [odd] and "not filled" in rows.message
     nb.channel_grid.refresh()  # shown again on every redraw while it holds
     assert "drug / rep2 / t1" in rows.message
-    for index, tag in enumerate(("ACTIN", "DNA", "PHASE")):  # the user tags it by hand
-        nb.channel_grid.cells[(odd, index)].value = tag
+    set_row(nb, ("rep1", 3), TAGS)  # another row: never a release
+    assert list(rows.listed()) == [odd]
+    _override(nb, odd, ("ACTIN", "DNA", "PHASE"))  # the user confirms its own tags
     assert not rows.listed()
     nb.channel_grid.refresh()
     assert "not filled" not in rows.message  # no stale contradiction
@@ -203,77 +201,47 @@ def test_1_5_the_list_is_the_current_state_and_publishing_waits_for_it(tmp_path,
     assert nb.save_experiment()
 
 
-def test_1_5_publishing_is_refused_while_a_unit_is_listed(tmp_path, statement_off):
-    root, masks, out = _experiment(tmp_path, names=_contradicting)
-    nb = opened(root, masks, out)
-    set_labels(nb, list(EXTRA))
+def test_1_5_publishing_is_refused_while_a_unit_is_listed(tmp_path):
     odd = ("drug", "rep2", "t1")
-    for index, tag in enumerate(("EXTRA", "DNA", "PHASE")):  # tagged by hand against its header
-        nb.channel_grid.cells[(odd, index)].value = tag
-    answer_all(nb)
+    names = lambda k: ["P", "Q", "Ch3"] if k == odd else ["X", "Y", "Ch3"]  # noqa: E731
+    root, masks, out = _experiment(tmp_path, names=names)
+    nb = opened(root, masks, out)
+    set_labels(nb, list(TAGS))
+    own = ("ACTIN", "DNA", "PHASE")
+    assert tag_unit(nb, odd, own)  # a row of its own, before the row below
+    set_row(nb, ("rep1", 3), TAGS)
+    set_row(nb, ("rep2", 3), TAGS)  # the row contradicts the unit's header: listed
     rows = nb.channel_grid.by_repeat
-    _set_row(nb, ("rep2", 3), TAGS)  # the row contradicts the unit's header: listed
     assert list(rows.listed()) == [odd]
+    assert nb.draft_answers.units[odd].channels == own  # as it was
+    answer_all(nb)
     nb._refresh_check_save()
     assert nb.save_button.disabled and not nb.save_experiment()
     assert "row did not fill: see Channels" in nb.save_blocker.value
     assert not (out / DESCRIPTION_FILENAME).exists()
 
 
-def test_2_a_refused_save_moves_no_unit_under_tagged_on_their_own(tmp_path, monkeypatch):
-    root, masks, out = _experiment(tmp_path, extra=True)
-    nb = opened(root, masks, out)
-    set_labels(nb, list(EXTRA))
-    grid = nb.channel_grid
-    monkeypatch.setattr(type(grid), "commit", lambda self, tags, cells, then=None: False)
-    _set_row(nb, ("rep2", 4), EXTRA)
-    assert not grid.matrix.own  # nothing saved, nothing switched
-
-
-def test_3_fast_mode_a_row_offers_only_the_units_outside_the_layout(tmp_path):
-    def channels(key):
-        return 4 if key in (("ctrl", "rep2", "t2"), ("drug", "rep2", "t2")) else 3
-
-    root, masks = tmp_path / "exp", tmp_path / "masks"
-    for i, key in enumerate(UNITS):
-        kinds = KINDS4[: channels(key)]
-        write_channels(root.joinpath(*key, "a.tif"), None, kinds, seed=i + 1)
-        write_masks(masks, {"/".join(key) + "/a.tif": i + 1}, {"Nuclei": "labels"})
-    nb = opened(root, masks, tmp_path / "out")
-    set_labels(nb, list(EXTRA))
-    grid = nb.channel_grid
-    for index, tag in enumerate(TAGS):
-        grid.matrix.template_cells[(("ctrl", "rep1", "t1"), index)].value = tag
-    rows = grid.by_repeat
-    assert set(rows.buttons) == {("rep2", 4)}  # (rep2, 3) fits the layout: no row
-    _set_row(nb, ("rep2", 4), EXTRA)
-    units = nb.draft_answers.units
-    assert {k for k, u in units.items() if u.channels == EXTRA} == {
-        ("ctrl", "rep2", "t2"),
-        ("drug", "rep2", "t2"),
-    }
-    assert units[("ctrl", "rep2", "t1")].channels == TAGS  # fits the layout: untouched
-
-
+@pytest.mark.parametrize("drug_rep2", [3, 4])  # 4: no row holds both conditions
 def test_4_a_folder_name_paired_into_different_repeats_flags_its_row_and_fills_nothing(
-    tmp_path, statement_off
+    tmp_path, drug_rep2
 ):
     from dataclasses import replace
 
-    root, masks, out = _experiment(tmp_path)
+    root, masks, out = _experiment(tmp_path, extra=("drug",) if drug_rep2 == 4 else ())
     nb = opened(root, masks, out)
-    set_labels(nb, list(TAGS))
+    set_labels(nb, list(EXTRA))
+    set_types(nb)
     assert nb._answer(replace(nb.draft_answers, pairing={("drug", "rep2"): "repX"}))
     nb.channel_grid.refresh()
-    rows = nb.channel_grid.by_repeat
-    assert rows.buttons[("rep2", 3)].disabled
-    assert "ctrl → rep2, drug → repX" in repr(rows.box.children)
-    for drop, tag in zip(rows.drops[("rep2", 3)], TAGS, strict=True):
-        drop.value = tag
-    assert not rows.apply(
-        ("rep2", 3), tuple(u for u in nb.channel_grid.layouts if u.key[1] == "rep2")
-    )
-    assert not any(u.channels for u in nb.draft_answers.units.values())
+    guide = nb.channel_grid.guide
+    answer(nb, "repeat")
+    assert ("repeat", "rep2", drug_rep2) in guide.drops
+    for drops in guide.drops.values():
+        for drop, tag in zip(drops, EXTRA, strict=False):
+            drop.value = tag
+    assert not guide.submit()
+    assert "ctrl → rep2, drug → repX" in guide.message.value
+    assert not any(any(u.channels) for u in nb.draft_answers.units.values())
 
 
 def _listed_unit(tmp_path):
@@ -281,33 +249,31 @@ def _listed_unit(tmp_path):
     root, masks, out = _experiment(tmp_path, names=_contradicting)
     nb = opened(root, masks, out)
     set_labels(nb, list(EXTRA))  # one more label, to change a tag without a duplicate
-    _set_row(nb, ("rep2", 3), TAGS)
+    set_row(nb, ("rep2", 3), TAGS)
     odd = ("drug", "rep2", "t1")
     assert list(nb.channel_grid.by_repeat.listed()) == [odd]
     return nb, odd
 
 
-def _tag(nb, unit, tags):
+def _override(nb, unit, tags):
+    """Confirm a listed unit with its own tags, in its editor."""
+    editor = nb.channel_grid.by_repeat.override
+    editor.buttons[unit].click()
     for index, tag in enumerate(tags):
-        nb.channel_grid.cells[(unit, index)].value = tag
+        editor.cells[(unit, index)].value = tag
+    editor.confirm_button.click()
 
 
-def test_5_a_listed_unit_leaves_the_list_when_its_tags_are_changed_and_restored(
-    tmp_path, statement_off
-):
+def test_5_a_listed_unit_leaves_the_list_when_a_row_of_its_own_fits_its_header(tmp_path):
     nb, odd = _listed_unit(tmp_path)
     rows = nb.channel_grid.by_repeat
-    _tag(nb, odd, ("ACTIN", "DNA", "PHASE"))  # the header's own order: answered
-    assert not rows.listed()
-    _tag(nb, odd, ("EXTRA", "DNA", "PHASE"))  # changed to what the header contradicts: listed
-    assert list(rows.listed()) == [odd]
-    _tag(nb, odd, ("ACTIN", "DNA", "PHASE"))  # restored: the current answer fits the header
+    tag_unit(nb, odd, ("ACTIN", "DNA", "PHASE"))  # the header's own order: answered
     assert not rows.listed()
     nb.channel_grid.refresh()
     assert "not filled" not in rows.message
 
 
-def test_5_a_change_of_the_image_type_alone_keeps_the_unit_listed(tmp_path, statement_off):
+def test_5_a_change_of_the_image_type_alone_keeps_the_unit_listed(tmp_path):
     from dataclasses import replace
 
     nb, odd = _listed_unit(tmp_path)
@@ -320,22 +286,18 @@ def test_5_a_change_of_the_image_type_alone_keeps_the_unit_listed(tmp_path, stat
     assert list(rows.listed()) == [odd]  # its tags did not change: still not answered
 
 
-def test_5_a_unit_tagged_to_its_header_before_the_click_is_listed_until_a_hand_edit_of_it(
-    tmp_path, statement_off
-):
+def test_5_a_unit_tagged_to_its_header_before_the_click_is_listed_until_an_action_on_it(tmp_path):
     root, masks, out = _experiment(tmp_path, names=_contradicting)
     nb = opened(root, masks, out)
     set_labels(nb, list(EXTRA))
     odd = ("drug", "rep2", "t1")
-    _tag(nb, odd, ("ACTIN", "DNA", "PHASE"))  # the header's own order, before any click
-    _set_row(nb, ("rep2", 3), TAGS)  # the row contradicts the header, but the unit fits it
+    tag_unit(nb, odd, ("ACTIN", "DNA", "PHASE"))  # the header's own order, before any click
+    set_row(nb, ("rep2", 3), TAGS)  # the row contradicts the header, but the unit fits it
     rows = nb.channel_grid.by_repeat
     # refused by the click: a tag saved before it is no action on the refusal (review am)
-    assert list(rows.listed()) == [odd] and odd in rows.standing()
-    _tag(nb, odd, ("EXTRA", "DNA", "PHASE"))
-    assert list(rows.listed()) == [odd]
-    _tag(nb, odd, ("ACTIN", "DNA", "PHASE"))
-    assert not rows.listed()
+    assert odd in rows.listed()
+    tag_unit(nb, odd, ("ACTIN", "DNA", "PHASE"))
+    assert odd not in rows.listed()
 
 
 # --- #366: mixed units, collisions across counts, refusals after a failed save ------------------
@@ -396,14 +358,14 @@ def _mixed_experiment(tmp_path):
     return root, masks, out
 
 
-def test_b3_a_row_does_not_fill_a_unit_with_conflicting_headers_or_counts(tmp_path, statement_off):
+def test_b3_a_row_does_not_fill_a_unit_with_conflicting_headers_or_counts(tmp_path):
     root, masks, out = _mixed_experiment(tmp_path)
     nb = opened(root, masks, out)
     set_labels(nb, list(TAGS))
-    _set_row(nb, ("rep2", 3), TAGS)
+    set_row(nb, ("rep2", 3), TAGS)
     units = nb.draft_answers.units
     mixed = [("ctrl", "rep2", "t1"), ("drug", "rep2", "t1")]
-    assert not any(units.get(k) and units[k].channels for k in mixed)
+    assert not any(any(units[k].channels) for k in mixed)
     assert units[("ctrl", "rep2", "t2")].channels == TAGS  # a uniform unit is filled
     rows = nb.channel_grid.by_repeat
     assert set(rows.listed()) == set(mixed)
@@ -411,143 +373,34 @@ def test_b3_a_row_does_not_fill_a_unit_with_conflicting_headers_or_counts(tmp_pa
     assert "ctrl / rep2 / t1" in shown and "drug / rep2 / t1" in shown
     assert "its images do not all have one header" in shown  # the matrix's own reason
     assert "corrected or separated" in shown
-    drawn = repr(rows.box.children)  # before any click it already says what it will not fill
-    assert "2 unit(s) with disagreeing images will not be filled" in drawn
-    assert "2 unit(s) eligible for this row" in drawn
+    assert "in no row: their images disagree" in repr(nb.channel_grid.guide.rows_box.children)
     nb.channel_grid.refresh()
     assert set(rows.listed()) == set(mixed)  # still listed on every redraw
 
 
-def _counts(ctrl_rep2, drug_rep2):
-    def counts(key):
-        if key[1] != "rep2":
-            return 3
-        return ctrl_rep2 if key[0] == "ctrl" else drug_rep2
-
-    return counts
-
-
-def _write_counts(tmp_path, counts, names=None):
-    root, masks = tmp_path / "exp", tmp_path / "masks"
-    for i, key in enumerate(UNITS):
-        named = None if names is None else names(key)
-        write_channels(root.joinpath(*key, "a.tif"), named, KINDS4[: counts(key)], seed=i + 1)
-        write_masks(masks, {"/".join(key) + "/a.tif": i + 1}, {"Nuclei": "labels"})
-    return root, masks, tmp_path / "out"
-
-
-def _pair_drug_rep2(nb):
-    from dataclasses import replace
-
-    assert nb._answer(replace(nb.draft_answers, pairing={("drug", "rep2"): "repX"}))
-    nb.channel_grid.refresh()
-
-
-def test_b4_a_collision_is_found_when_the_conditions_have_other_channel_counts(
-    tmp_path, statement_off
-):
-    root, masks, out = _write_counts(tmp_path, _counts(3, 4))
-    nb = opened(root, masks, out)
-    set_labels(nb, list(EXTRA))
-    _pair_drug_rep2(nb)
-    rows = nb.channel_grid.by_repeat
-    assert {k for k in rows.buttons if k[0] == "rep2"} == {("rep2", 3), ("rep2", 4)}
-    assert rows.buttons[("rep2", 3)].disabled and rows.buttons[("rep2", 4)].disabled
-    text = repr(rows.box.children)
-    assert text.count("ctrl → rep2, drug → repX") == 2
-    for key, tags in ((("rep2", 3), TAGS), (("rep2", 4), EXTRA)):  # apply() re-checks
-        group = rows._offered()[key]
-        for drop, tag in zip(rows.drops[key], tags, strict=True):
-            drop.value = tag
-        assert not rows.apply(key, group)
-    assert not any(u.channels for u in nb.draft_answers.units.values())
-
-
-def test_b4_a_collision_is_found_in_fast_mode_when_filtering_hides_a_unit(tmp_path):
-    def names(key):
-        return ["Actin", "Hoechst", "Ch3"] if key[:2] == ("drug", "rep2") else None
-
-    root, masks, out = _write_counts(tmp_path, _counts(3, 3), names)
-    nb = opened(root, masks, out)
-    set_labels(nb, list(EXTRA))
-    grid = nb.channel_grid
-    for index, tag in enumerate(TAGS):
-        grid.matrix.template_cells[(("ctrl", "rep1", "t1"), index)].value = tag
-    _pair_drug_rep2(nb)
-    rows = grid.by_repeat
-    offered = rows._offered()
-    assert grid.same_channels.value and offered  # fast mode: some rep2 unit is offered
-    assert {u.key[0] for g in offered.values() for u in g if u.key[1] == "rep2"} != {
-        "ctrl",
-        "drug",
-    }  # the filter hides one condition's units: the row alone sees one condition
-    for key in offered:
-        if key[0] == "rep2":
-            assert rows.buttons[key].disabled
-            assert "ctrl → rep2, drug → repX" in repr(rows.box.children)
-            assert not rows.apply(key, offered[key])
-    assert not nb.draft_answers.units.get(("drug", "rep2", "t1"))
-
-
+@pytest.mark.parametrize("how", ["stopped", "refused"])
 def test_b5_a_failed_corrective_save_keeps_the_unit_listed_and_check_save_refusing(
-    tmp_path, statement_off, monkeypatch
+    tmp_path, monkeypatch, how
 ):
-    def names(key):
-        return ["ACTIN", "DNA", "PHASE"] if key == ("drug", "rep2", "t1") else None
-
-    root, masks, out = _experiment(tmp_path, names=names)
-    nb = opened(root, masks, out)
-    set_labels(nb, list(EXTRA))
-    odd = ("drug", "rep2", "t1")
-    grid = nb.channel_grid
-    layout = next(u for u in grid.layouts if u.key == odd)
-    grid.tag_like([layout], ("EXTRA", "DNA", "PHASE"))  # tagged by hand, against its header
-    answer_all(nb)
-    rows = grid.by_repeat
-    _set_row(nb, ("rep2", 3), TAGS)  # the row contradicts the unit's header: refused
-    answer_all(nb)  # whatever the row left unconfirmed
-    assert list(rows.listed()) == [odd]
-    group = rows._offered()[("rep2", 3)]
-    for drop, tag in zip(rows.drops[("rep2", 3)], ("ACTIN", "DNA", "PHASE"), strict=True):
-        drop.value = tag  # a corrective row that fits the header
+    nb, odd = _listed_unit(tmp_path)
+    out, grid, rows = tmp_path / "out", nb.channel_grid, nb.channel_grid.by_repeat
+    own = ("ACTIN", "DNA", "PHASE")  # a corrective row that fits the header
 
     def failing(self, tags, cells, then=None):
-        raise RuntimeError("the save failed")
+        if how == "stopped":
+            raise RuntimeError("the save failed")
+        return False
 
     monkeypatch.setattr(type(grid), "commit", failing)
-    with pytest.raises(RuntimeError):
-        rows.apply(("rep2", 3), group)
+    if how == "stopped":
+        with pytest.raises(RuntimeError):
+            tag_unit(nb, odd, own)
+    else:
+        assert not tag_unit(nb, odd, own)
     monkeypatch.undo()
     assert list(rows.listed()) == [odd]  # nothing was saved: the contradiction is still there
     nb._refresh_check_save()
     assert nb.save_button.disabled and not nb.save_experiment()
-    assert "row did not fill: see Channels" in nb.save_blocker.value
     assert not (out / DESCRIPTION_FILENAME).exists()
-    assert rows.apply(("rep2", 3), group)  # the same corrective save, now succeeding
+    assert tag_unit(nb, odd, own)  # the same corrective save, now succeeding
     assert not rows.listed()
-
-
-def test_b5_a_corrective_save_the_grid_refuses_keeps_the_unit_listed(
-    tmp_path, statement_off, monkeypatch
-):
-    def names(key):
-        return ["ACTIN", "DNA", "PHASE"] if key == ("drug", "rep2", "t1") else None
-
-    root, masks, out = _experiment(tmp_path, names=names)
-    nb = opened(root, masks, out)
-    set_labels(nb, list(EXTRA))
-    odd = ("drug", "rep2", "t1")
-    grid = nb.channel_grid
-    grid.tag_like([next(u for u in grid.layouts if u.key == odd)], ("EXTRA", "DNA", "PHASE"))
-    answer_all(nb)
-    rows = grid.by_repeat
-    _set_row(nb, ("rep2", 3), TAGS)
-    group = rows._offered()[("rep2", 3)]
-    for drop, tag in zip(rows.drops[("rep2", 3)], ("ACTIN", "DNA", "PHASE"), strict=True):
-        drop.value = tag
-    monkeypatch.setattr(type(grid), "commit", lambda self, tags, cells, then=None: False)
-    assert not rows.apply(("rep2", 3), group)
-    assert list(rows.listed()) == [odd]
-
-
-# --- the refusals after a folder re-check (#372) ----------------------------------------------

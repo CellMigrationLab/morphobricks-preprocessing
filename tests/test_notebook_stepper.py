@@ -24,9 +24,6 @@ from morphobricks_preprocessing.notebook_stepper import (  # noqa: E402
 )
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
-
 ORDER = ["Images", "Axes", "Channels", "Masks", "Design", "Check and save", "Run"]
 """What the files hold first (images, axes, channels, masks), what it means after (design)."""
 AXES, CHANNELS, MASKS, DESIGN, SAVE, RUN = range(1, 7)
@@ -69,7 +66,7 @@ def snapshot(nb):
         "names": {key: box.value for key, box in nb.name_inputs.items()},
         "references": {key: box.value for key, box in nb.reference_boxes.items()},
         "types": {key: radio.value for key, radio in nb.channel_types.radios.items()},
-        "tags": {key: drop.value for key, drop in nb.channel_grid.cells.items()},
+        "tags": nb.channel_grid.guide.values(),
         "same_way": {key: toggle.value for key, toggle in nb.same_way.items()},
         "mask": nb.mask_card.questions["Nuclei"].choice.value,
         "pairing": [row.children[2].value for row in nb.pairing_grid.children[1:]],
@@ -199,8 +196,10 @@ def test_the_image_type_is_asked_on_channels_and_the_grid_has_no_type_column(exp
     assert "Not finished: 4 image type(s)" in nb.type_rows.status.value
     key = next(iter(nb.channel_types.radios))
     nb.channel_types.radios[key].value = "channels"
+    assert key not in nb.draft_answers.units  # chosen, not validated: nothing is saved
+    nb.type_line.apply.click()
     assert nb.draft_answers.units[key].image_type == "channels"
-    assert "Not finished: 3 image type(s)" in nb.type_rows.status.value
+    assert "Not finished" not in nb.type_rows.status.value
     assert nb.channel_types.radios[key].value == "channels"  # rebuilt from the answer
 
 

@@ -466,8 +466,8 @@ class _RestoreEarlier:
         if not self._restoring:
             self._restored_from = None
 
-    def _save_answers(self, answers: object, *, rebuild: bool = True) -> bool:
-        saved = super()._save_answers(answers, rebuild=rebuild)
+    def _answer(self, answers: object, *, rebuild: bool = True) -> bool:
+        saved = super()._answer(answers, rebuild=rebuild)
         self._acted()
         return saved
 

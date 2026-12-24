@@ -95,7 +95,7 @@ def _colour(png):
 
 
 def test_every_colour_folder_is_one_colour_picture_in_the_viewer_and_on_image_type(rgb_nb):
-    assert not list(_images(rgb_nb.channel_grid.blocks))  # the grid names channels, undrawn
+    assert not list(_images(rgb_nb.channel_grid.widget))  # the step names channels, undrawn
     viewer = rgb_nb.channels_viewer
     shown = list(_images(viewer.tiles))
     assert len(shown) == 1 and viewer.view.colour  # one picture, not three grey planes

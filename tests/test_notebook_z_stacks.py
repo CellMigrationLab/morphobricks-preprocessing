@@ -33,7 +33,6 @@ from test_notebook_projection import _text, write_stacks  # noqa: E402
 from volume_tree import write_ome  # noqa: E402
 from zarr_tree import write_ngff  # noqa: E402
 
-pytestmark = pytest.mark.usefixtures("legacy_grid")
 SHAPE = (5, 3, 16, 16)
 PLANES = 5 * 3 * len(FOLDERS)
 

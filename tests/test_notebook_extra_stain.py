@@ -15,6 +15,7 @@ from test_notebook_check_save import FOLDERS, KINDS, answer_all, opened
 
 pytest.importorskip("ipywidgets")
 
+from guide_driver import tag_rest  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_results import REFUSE, SUBSET  # noqa: E402
 
@@ -35,11 +36,7 @@ def extra_stain_notebook(tmp_path):
     for row, text in zip(card.rows, LABELS, strict=True):
         row.id_box.value = text
     card.confirm.button.click()
-    for (_key, index), cell in list(nb.channel_grid.cells.items()):
-        if cell.value is None:
-            cell.value = LABELS[index]
-    for layout in nb.channel_grid.layouts:
-        nb.channel_types.radios[layout.key].value = "channels"
+    tag_rest(nb, LABELS)
     answer_all(nb)
     assert nb.save_experiment()
     return nb, out

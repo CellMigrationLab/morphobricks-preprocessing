@@ -1242,8 +1242,7 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
      imaging unit…**.
 3. **Channels.** First the **image type**: what the channel dimension holds, *separate
    stains or markers* or *colour (RGB)*. It is proposed from the image headers (only when
-   they all agree) and recorded when you click **Validate** (the pages of the Python
-   interface call it **Use for all folders** and save each folder's choice at once): choosing,
+   they all agree) and recorded when you click **Validate**: choosing,
    in the box or for a folder under **Set per folder…**, only changes the form, with no save
    and no redraw; **Validate** checks every folder has a type and saves every folder's type
    (and the RGB header override box below) in one write of the draft, then the channel step
@@ -1326,34 +1325,10 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    one `channel_layout`). The image type is asked before the rows; when every folder is colour
    there is nothing to tag.
 
-   The pages of the Python interface (`channels_step()`, not the shipped notebook) keep the
-   per-unit grid, which saves at each choice. **Fast mode** is its default: **Every imaging unit has the same
-   channels in the same order** is ticked, your declared assumption (never a guess). A folder
-   whose image header names every channel with one of your labels, exactly as written (or with
-   a header name already saved for that label), is tagged from its header with no click. Tag the
-   row *Tags of every imaging unit* once, looking at the first imaging unit (the first tagged
-   unit): the tags fill every unit without header names, one row per unit (grouped by condition
-   / biological repeat, then technical repeat) and one column per C index. Then go on, or change
-   any cell of any unit: that unit is marked *edited*, the others *same as the first tagged
-   unit*. What is saved is exactly what tagging each unit by hand saves. A contradiction is
-   refused, never filled: a unit with another number of channels, or whose header names are in
-   another order or are other names, stops the step, which lists every such unit with the fix,
-   **Tag this unit on its own** (or all refused units at once); nothing is reordered or guessed.
-   **Add another layout** tags several units with one other number of channels with a row of
-   their own. Colour (RGB) folders keep their own path. On a reopen, a new unit without header
-   names is shown filled and saved only by **Tag the new units like the first tagged unit**.
-   **Tag this repeat folder (all conditions)**: one row of tags per biological-repeat folder
-   name (and channel count). Set the row once (for example the four channels of `rep2`, whose
-   acquisitions have an extra channel) and click the button: every condition's acquisitions in
-   that folder, technical repeats included, take these tags, each keeping its own list. An
-   acquisition with another number of channels is in its own row; one whose header names
-   contradict the row is listed and not filled, and the description is not saved while it is
-   listed (tag it on its own). An acquisition whose own images disagree (other header names or
-   another number of channels) is never filled either: it is listed, and its images must be
-   corrected or separated. The rows go by folder name, since the channels are tagged
-   before the pairing: if you pair the `rep2` folders of different conditions with different
-   biological repeats, every row of that folder (whatever its channel count) says so and
-   fills nothing; tag those conditions on their own.
+   The rows of a repeat folder go by folder name, since the channels are tagged before the
+   pairing: if you pair the `rep2` folders of different conditions with different biological
+   repeats, every row of that folder says so and fills nothing; tag those conditions with *Tag
+   every imaging unit*.
    From a listed acquisition, **Override this unit (start from the row's tags)** opens that
    acquisition's tags with the row's tags filled in. Under each channel the header name is
    shown, and an orange box marks where it disagrees, so you change only what is different.
@@ -1361,7 +1336,7 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    tags** (every channel tagged, each label once). If the acquisition's own header or its
    tags change later, it is listed again.
    A listed acquisition is counted only when you confirm *that* acquisition (**Confirm these
-   tags**, **Confirm the same tags**, or its own folder tagged on the grid). Confirming one
+   tags**, **Confirm the same tags**, or a row of its own). Confirming one
    acquisition never counts another, and fast mode does not tag a listed acquisition from the
    header names saved by confirming another: it stays listed with the same contradiction and
    the same orange boxes. When a listed acquisition has the same header names, at every
@@ -1369,14 +1344,10 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    *tags*" and offers **Confirm the same tags**; when several listed acquisitions have them it
    also offers **Confirm all N like it**. Nothing is counted until you click; the buttons save
    exactly as **Confirm these tags** does (all N or none).
-   Tagging a listed acquisition by hand on the grid (every channel, fitting its header) is
-   saved as your confirmation of it, so it counts and can be offered as the source of **Confirm
-   the same tags**. With the statement unticked, a tag chosen for a block of folders is your
-   confirmation of every listed acquisition in that block: the block names them under its
-   dropdowns ("A tag chosen here also confirms the refused unit(s) ..."), also when its folder
-   list is folded; take an acquisition out of the block first to leave it listed. Tags that fit
-   only because you confirmed *another* acquisition with the same header names, or because the
-   header changed, never count it. If you rename or remove a label after an acquisition was listed, its
+   A row of its own (*Tag every imaging unit*) that fits its header is saved as your
+   confirmation of it, so it counts and can be offered as the source of **Confirm the same
+   tags**. Tags that fit only because you confirmed *another* acquisition with the same header
+   names, or because the header changed, never count it. If you rename or remove a label after an acquisition was listed, its
    override opens with that channel left blank: choose a label that still exists. What is
    listed and what you confirmed is saved with your answers: after you close and reopen the
    notebook, a listed acquisition is still listed, and still not counted, until you confirm it.
@@ -1390,25 +1361,11 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    are; press **Scan the folders** in step 1 to read them, then give your change again.
    In fast mode this holds also when you correct the acquisition's image header so that it fits
    its row: it is not tagged from its header but stays listed ("a refused unit is never tagged
-   from its header, even one that fits now; confirm its tags") until you confirm it. In fast
-   mode a listed acquisition you have not confirmed also keeps its tags when you edit a
-   layout's row of tags, fill new acquisitions like the first, tag several acquisitions with one
-   dropdown, or use **Tag like the saved group** or a header pre-tag: only an action on it alone
-   (its override, a one-click confirmation, or its own dropdowns) changes them. An
-   acquisition you set to colour (RGB) keeps its listing for later: it is not listed while it is
-   colour, and is listed again if you set it back to channels.
-   In fast mode a row offers only the acquisitions that do not fit the layout, and those it
-   fills are tagged on their own (checked as in the strict mode); unticked, a row is offered
-   for every repeat folder. On a reopen, a row shows the tags every acquisition of its folder
-   already holds (only a convenience: what is saved is per acquisition).
-   Untick the statement for the strict per-unit page, exactly as before (the units fast mode
-   tagged from their headers with no click are untagged again: their header is a proposal to
-   confirm, as before; your own tags stay): folders with identical
-   headers are tagged together; the list of those folders, where one can be tagged on its own,
-   is one click away. Ticking it on a published strict description before the first unit is
-   tagged is kept while this notebook is open, also when the folder is checked again; a notebook
-   opened again shows the published mode until that unit is tagged. On a saved experiment whose images were
-   re-exported with their channels in another order, tag that folder again in the new order:
+   from its header, even one that fits now; confirm its tags") until you confirm it. Only an
+   action on it alone (its override, a one-click confirmation, or a row of its own) changes its
+   tags. An acquisition you set to colour (RGB) keeps its listing for later: it is not listed
+   while it is colour, and is listed again if you set it back to channels.
+   On a saved experiment whose images were re-exported with their channels in another order, tag that folder again in the new order:
    each saved channel that moved is listed (*DNA: ctrl/rep1 channel 1 → channel 2*) with
    **Yes, these are the new positions**. Only that click records the change (experiment-v1
    §4.6, one re-confirmation per channel, written when you save); without it the save is

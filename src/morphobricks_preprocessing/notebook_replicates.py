@@ -1,9 +1,8 @@
-"""The replicate boxes of *Check and save*: folders, pictures, channels and "same way?".
+"""The replicate boxes of *Check and save*: folders, channels and "same way?".
 
-One box per replicate (biological repeat): its folders with a picture of each folder's first
-image, the channels, what an acquisition lacks, and the replicate's own comparability question
-(the N35 answer, :data:`.notebook_check_view.SAME_WAY`). Moved out of
-:mod:`.notebook_check_save` (code rules: 600 lines a module).
+One box per replicate (biological repeat): its folders, the channels, what an acquisition lacks,
+and the replicate's own comparability question (the N35 answer,
+:data:`.notebook_check_view.SAME_WAY`).
 
 Every answer anywhere in the notebook refreshes *Check and save*, so the boxes are rebuilt only
 when something they show changed (owner, 12 November 2026: *Looks right: confirm the design*
@@ -42,16 +41,16 @@ def _enlarge(detail: widgets.VBox, title: str, found: TilePictures | Thumb) -> N
 def _same(before: tuple, now: tuple) -> bool:
     """Return True when two states of the replicate boxes are the same.
 
-    The pictures and the folders' layouts are compared by identity, the rest by value.
+    The folders' layouts are compared by identity, the rest by value.
     """
-    return before[0] is now[0] and before[1] is now[1] and before[2:] == now[2:]
+    return before[0] is now[0] and before[1:] == now[1:]
 
 
 class _ReplicateBoxes:
     """One box per replicate on *Check and save*, rebuilt only when what it shows changed."""
 
     def _show_replicates(self, applied: object, answers: object, labels: list[str]) -> None:
-        """One box per replicate: folders, pictures, channels, and its own question."""
+        """One box per replicate: folders, channels, and its own question."""
         boxes, toggles = [], {}
         units, counts = self._reopen_units(), self._channel_counts()
         state = self._published()
@@ -77,13 +76,6 @@ class _ReplicateBoxes:
             )
             boxes.append((box, row_status(units, keys, settled)))
         self.same_way = toggles
-        shown = (
-            self._channel_thumbs,
-            [[(m.condition, m.source_repeat) for m in v.members] for v in views],
-        )
-        if shown != getattr(self, "_replicates_shown", None):  # other folders or pictures (#252)
-            self.replicates_detail.children = []  # an Enlarge of the boxes before is closed
-        self._replicates_shown = shown
         if not hasattr(self, "_replicate_fold"):
             self._replicate_fold = RowFold("replicate")
         self.replicates_box.children = self._replicate_fold.arrange(boxes)
@@ -117,7 +109,7 @@ class _ReplicateBoxes:
     def _replicate_box(
         self, view: object, labels: list[str], counts: object
     ) -> tuple[ui.ConfirmToggle, widgets.VBox]:
-        """Return one replicate's "same way?" question and its box (folders, pictures)."""
+        """Return one replicate's "same way?" question and its box (its folders)."""
         toggle = ui.ConfirmToggle(
             SAME_WAY,
             SAME_WAY_HELP,
@@ -127,15 +119,7 @@ class _ReplicateBoxes:
         )
         toggle.set(view.confirmed_on is not None, notify=False)
         toggle.observe(lambda value, label=view.label: self._same_way(label, value))
-        members = [
-            widgets.HBox(
-                [
-                    self._member_picture((m.condition, m.source_repeat), self.replicates_detail),
-                    widgets.HTML(member_html(m, labels, counts)),
-                ]
-            )
-            for m in view.members
-        ]
+        members = [widgets.HTML(member_html(m, labels, counts)) for m in view.members]
         body = [widgets.HTML(replicate_title(view)), *members, widgets.HTML(missing_html(view))]
         box = widgets.VBox(
             [*body, toggle.widget],
@@ -151,9 +135,7 @@ class _ReplicateBoxes:
         """Return everything the replicate boxes show, to tell whether they must be rebuilt."""
         layouts = self._channel_layouts
         return (
-            self._channel_thumbs,
             layouts,
-            self._cards_show_pictures(),
             tuple(self.channel_types.shown(u) for u in layouts or ()),
             views,
             tuple(labels),
