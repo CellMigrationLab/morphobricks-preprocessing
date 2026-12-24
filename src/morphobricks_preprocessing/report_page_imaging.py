@@ -89,15 +89,15 @@ def in_text(setting: str) -> str:
     return setting if setting.startswith("Z ") else setting.lower()
 
 
-def settings_apart(inputs: PageInputs, *, shared: bool = False) -> dict[str, str]:
+def settings_apart(inputs: PageInputs) -> dict[str, str]:
     """Return the settings with no value in common between two conditions, and their values.
 
     No limit is needed: a setting counts when no image of one condition shares its value with
     any image of another. Such a difference cannot be told from the effect of the condition. An
     unknown value is no difference: only recorded values are compared.
 
-    With ``shared``, an extent (:data:`_EXTENTS`) counts only when each condition has two images
-    or more and one value: slides, cores and crops have a size of their own, which is no setting.
+    An extent (:data:`_EXTENTS`) counts only when each condition has two images or more and one
+    value: slides, cores and crops have a size of their own, which is no setting.
     """
     conditions, found = _by_condition(inputs), {}
     for name, read in _SETTINGS:
@@ -108,7 +108,7 @@ def settings_apart(inputs: PageInputs, *, shared: bool = False) -> dict[str, str
         }
         values = {c: v for c, v in values.items() if v}
         sets = list(values.values())
-        if shared and name in _EXTENTS:
+        if name in _EXTENTS:
             several = all(len(conditions[c]) > 1 and len(v) == 1 for c, v in values.items())
             if not several:
                 continue

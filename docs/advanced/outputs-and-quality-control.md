@@ -94,7 +94,8 @@ Read it as a description, not a verdict:
   or a drift over time is not seen. Look at some of them yourself.
 - The first card names the settings (image size, pixel size, Z step, slices, time points) that no
   image of one condition shares with any image of another. Such a difference can look like an
-  effect of the condition. "Conditions" lists these settings and the brightness of each condition.
+  effect of the condition. Image size, slices and time points are named only when all images of a
+  condition (two or more) have the same: slides, cores and crops do not. "Conditions" lists these settings and the brightness of each condition.
   It is a description: no limit is set and no test is made.
 - A card names each channel whose **background** (darkest pixels) is at least 1.5 times brighter in
   one condition than in another, and brighter in every one of its images. Look up the exposure, the

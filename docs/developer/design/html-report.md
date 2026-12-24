@@ -119,7 +119,8 @@ size of the images (section 3b) when images differ.
 - **Masks.** Outlines cut by the border (of all, not of the middle image), images or time points
   without an outline, and objects without a partner are in the first card.
 - **Imaging by condition.** A setting is named when two conditions share no value of it: this needs
-  no limit. The background (the recorded low percentile) of a channel is named when all images of
+  no limit. Image size, slices and time points count only when each condition has two images or more
+  and one value: slides, cores and crops each have a size of their own. The background (the recorded low percentile) of a channel is named when all images of
   one condition are above all those of another and the middle ones differ `LISTED_FOLD` or more, in
   conditions of `min_images` images or more. The lower value must not be below 0, and the difference
   over 1 % (`NEGLIGIBLE`) of the bright range. The brightest pixels are given beside it. The same
