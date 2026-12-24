@@ -23,10 +23,10 @@ SHOWN = 500
 
 
 GLASS = (
-    "These are colour images: the bare, white glass is at the highest value in all three colours, "
-    "which says nothing about the stains. Where one colour has a larger share than the others, the "
-    "rest is not white: it can be a strong stain whose colour is cut off. No image is flagged for "
-    "either."
+    "These are colour images. The bare, white glass can be at the highest value, then in all three "
+    "colours, which says nothing about the stains. Where one colour has a larger share than the "
+    "others, the rest is not white: it can be a strong stain whose colour is cut off. No image is "
+    "flagged for either."
 )
 FEWER_BITS = (
     "This page cannot see a camera with fewer bits than the files, which saturates below that "
