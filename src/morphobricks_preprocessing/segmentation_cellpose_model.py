@@ -43,12 +43,7 @@ from pathlib import Path
 from types import ModuleType
 
 from . import segmentation_cellpose_runtime as runtime
-from .segmentation_cellpose_guard import (
-    no_cellpose_downloads,
-    private_copy,
-    unchanged,
-    weight_devices,
-)
+from ._io import file_sha256
 from .segmentation_cellpose_weights import (
     WEIGHTS_REPOSITORY,
     WEIGHTS_REVISION,
@@ -478,6 +473,24 @@ def _construct(models: ModuleType, request: str, device: str) -> object:
         ) from exc
 
 
+def _weight_devices(loaded: object) -> tuple[int, set[str]]:
+    """Return how many tensors (parameters and buffers) the network holds, and their devices."""
+    net = getattr(loaded, "net", None)
+    tensors = []
+    for listing in ("parameters", "buffers"):
+        method = getattr(net, listing, None)
+        if not callable(method):
+            raise SegmentationError(
+                "The loaded model's network does not list its weights; refused."
+            )
+        tensors.extend(method())
+    if not tensors:
+        raise SegmentationError(
+            "The loaded model's network holds no weights, so the device cannot be checked; refused."
+        )
+    return len(tensors), {str(t.device.type) for t in tensors}
+
+
 def _verify(loaded: object, expected: Path, device: str, choice: ModelChoice) -> None:
     """Refuse a model that is not the file or device asked for."""
     got = os.fspath(getattr(loaded, "pretrained_model", ""))
@@ -486,7 +499,7 @@ def _verify(loaded: object, expected: Path, device: str, choice: ModelChoice) ->
             f"Cellpose loaded {got or 'an unknown file'} instead of {expected} for {choice.name}: "
             "it substituted another model. Nothing was segmented."
         )
-    count, found = weight_devices(loaded)
+    count, found = _weight_devices(loaded)
     if found != {device}:
         raise SegmentationError(
             f"The device {device} was asked for but weights of the model sit on "
@@ -512,15 +525,11 @@ def load_model(
 ) -> LoadedModel:
     """Load a Cellpose model, verified to be the weights file and device asked for.
 
-    The model and device are validated; Cellpose's version is checked; a built-in model's
-    weights are downloaded if missing and checked against their pinned SHA-256
-    (:func:`.segmentation_cellpose_weights.fetch_weights`); a DINOv3 model needs the pinned
-    DINOv3; the loaded Cellpose, torch and DINOv3 must be the installed ones
-    (:mod:`.segmentation_cellpose_runtime`). Cellpose then loads a private copy of the file,
-    hashed as it is made, while it may fetch nothing itself
-    (:mod:`.segmentation_cellpose_guard`), and the model is **verified** (the file it reports is
-    that copy; every parameter and buffer sits on the stated device type). Choosing the model
-    and calling this is the consent to download its weights only (#574).
+    The model, device and installed Cellpose, torch and DINOv3 are checked; a built-in model's
+    weights are downloaded if missing and must have their pinned SHA-256
+    (:func:`.segmentation_cellpose_weights.fetch_weights`). The loaded model is **verified**: the
+    file it reports is the one asked for and did not change since it was hashed; every parameter
+    and buffer sits on the device type. Calling this is the consent to download its weights (#574).
 
     Parameters
     ----------
@@ -550,20 +559,21 @@ def load_model(
     commit = check_dinov3(models, choice.name) if dino else None
     if choice.path is not None:
         expected, weights = choice.path, None
-        identity = _identity(expected)
+        try:
+            identity, sha256 = file_identity(expected), file_sha256(expected)
+        except OSError as exc:
+            raise SegmentationError(
+                f"The model file {expected} could not be read ({type(exc).__name__}: {exc}). "
+                "Nothing was loaded."
+            ) from exc
     else:
         weights = fetch_weights(choice.name, os.fspath(models.MODEL_DIR), progress)
-        expected, identity = weights.path, weights.identity
-    if identity is None or _identity(expected) != identity:  # gone, or changed since
+        expected, identity, sha256 = weights.path, weights.identity, weights.sha256
+    if _identity(expected) != identity:  # gone, or changed since: Cellpose would fetch another
         raise changed_refusal(expected)
-    # Cellpose loads a private copy hashed as it is made, and may fetch nothing itself (B6).
-    with private_copy(expected, identity, None if weights is None else weights.sha256) as copy:
-        with no_cellpose_downloads(choice.name):
-            loaded = _construct(models, os.fspath(copy.path), device)
-        _verify(loaded, copy.path, device, choice)
-        unchanged(copy)
-    sha256 = copy.sha256
-    if _identity(expected) != identity:  # the file recorded is no longer the one copied
+    loaded = _construct(models, os.fspath(expected), device)
+    _verify(loaded, expected, device, choice)
+    if _identity(expected) != identity:  # gone, or no longer the file hashed
         raise changed_refusal(expected)
     backbone = getattr(loaded, "backbone", None)
     if not isinstance(backbone, str):
