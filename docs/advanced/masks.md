@@ -248,7 +248,7 @@ filling. A pixel more than 3.5 % darker than that glass is tissue: nuclei, dense
 
 | Rule | Keeps | Use it for |
 |---|---|---|
-| `he_tissue_v3` (the default since v0.12.0) | All tissue; leaves out empty glass, lumens and fat holes of 800 pixels or more, and specks under 200 pixels | Tissue area, anything measured per tissue area, choosing where to look |
+| `he_tissue_v3` (the default since v0.12.0) | Every kind of tissue, nuclei included; leaves out empty glass, lumens and fat holes of 800 pixels or more, and specks under 200 pixels | Tissue area, anything measured per tissue area, choosing where to look |
 | `he_tissue_v2` (the default before) | Only the tissue **between** the nuclei: leaves out nuclei and red blood cells as well | Fibre measurements, for example in fiberfeatures, where nuclei would be measured as fibres |
 | `he_tissue_v1` | As `he_tissue_v2`, with the glass taken as pure white (255) | Repeating old runs; it keeps nothing when the glass is grey |
 

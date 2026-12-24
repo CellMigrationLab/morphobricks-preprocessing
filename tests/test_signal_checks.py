@@ -137,6 +137,19 @@ def test_a_few_bright_specks_are_not_judged():
     assert named(report, "saturated_signal") == []
 
 
+@pytest.mark.parametrize("bright", [11, 13, 300, 1100, 4999])
+def test_a_signal_that_is_all_saturated_is_judged_whatever_the_rounding(bright):
+    report, data = checked({"a.tif": [stain(bright, bright, background=0)]})
+    assert data["saturation"]["images"][0]["saturated_signal_fraction"] == 1.0
+    assert named(report, "saturated_signal") == ["a.tif"]
+
+
+@pytest.mark.parametrize(("saturated", "warned"), [(100, []), (101, ["a.tif"])])
+def test_exactly_the_limit_is_not_above_it(saturated, warned):
+    report, _ = checked({"a.tif": [stain(2000, saturated, background=0)]})  # 100 of 2000: 5 %
+    assert named(report, "saturated_signal") == warned
+
+
 def test_an_image_of_one_value_and_decimal_numbers_are_not_judged():
     full = np.full((SIDE, SIDE), 255, np.uint8)  # all saturated: no threshold, no signal
     report, data = checked({"a.tif": [full]})
