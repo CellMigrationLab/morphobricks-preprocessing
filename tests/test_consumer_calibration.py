@@ -6,6 +6,7 @@ VZ30, VZ35). Each test names the rows it covers.
 
 from __future__ import annotations
 
+import importlib
 import json
 from dataclasses import replace
 from types import SimpleNamespace
@@ -394,6 +395,7 @@ def package(tmp_path, monkeypatch):
         folder.mkdir(parents=True)
         (folder / "__init__.py").write_text("")
         (folder / "morphobricks_consumer.toml").write_text(text, encoding="utf-8")
+        importlib.invalidate_caches()  # the folder is new since the last import
         return name
 
     return write
