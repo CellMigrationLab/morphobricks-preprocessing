@@ -167,8 +167,10 @@ Read it as a description, not a verdict:
   or uneven light (corners more than 20 % darker than the centre). It says how strong, in which
   channel, and what to do: clean the light path for a shadow; for dark corners, have the alignment
   and the field stop checked, as cleaning does not cure them. When each repeat is one plate, such a shadow and the repeat cannot be
-  told apart. It is an observation: no image is corrected or left out, and the run goes on. With
-  too few images, colour images or kept Z-stacks it says "not assessed" and why. Pixel values
+  told apart. It is an observation: no image is corrected or left out, and the run goes on. With 10 to 29
+  images it only looks for strong uneven light (a corner more than 30 % darker than the centre,
+  provisional) and says that shadows were not judged. When the corners look over 75 % darker there, it says
+  that the light cannot be told from the sample. With fewer than 10 images, colour images or kept Z-stacks it says "not assessed" and why. Pixel values
   are used as stored: a camera offset makes a shadow look weaker and can hide it. After a run that
   read only some of a repeat's images again, use `--mode full` to assess that repeat.
 - For the mask of a Z-stack, "Objects" and the first table give the different labels in the whole

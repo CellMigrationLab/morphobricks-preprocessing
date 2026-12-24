@@ -22,13 +22,17 @@ from morphobricks_preprocessing.discovery_report import REPORT_FILENAME, REPORT_
 from morphobricks_preprocessing.illumination import FIELD, LightImage, TileMeans, illumination_data
 from morphobricks_preprocessing.illumination_text import (
     EVERY_REPEAT,
+    FEW_IMAGES,
     LIMITS,
     NOT_IN_RUN,
     NOTHING,
+    NOTHING_SOME,
     ONE_REPEAT,
     WHY,
+    light_lines,
     observations,
 )
+from morphobricks_preprocessing.image_check_limits import LIGHT_FEWEST
 from morphobricks_preprocessing.preview_render import png_pixels
 from morphobricks_preprocessing.report_kit import esc
 from morphobricks_preprocessing.report_page import render_page
@@ -133,10 +137,57 @@ def test_the_picture_shows_the_shadow_where_it_is():
     assert shown[row, col] < 0.75 < 0.9 < shown[64 - row, 64 - col]
 
 
-def test_few_images_are_not_assessed_however_dark_the_shadow():
-    found = only(group(SHADOW, images=light.MIN_IMAGES - 1))
+def test_under_ten_images_nothing_is_judged_however_dark_the_corners():
+    found = only(group(VIGNETTE, images=LIGHT_FEWEST - 1))
     assert (found["status"], found["reason"]) == (light.NOT_ASSESSED, light.FEW)
-    assert "shadow" not in found and "picture" not in found
+    assert "uneven" not in found and "picture" not in found
+
+
+@pytest.mark.parametrize("images", [LIGHT_FEWEST, light.MIN_IMAGES - 1])
+def test_with_ten_to_29_images_only_uneven_light_is_judged(images):
+    for pattern, uneven in ((FLAT, False), (SHADOW, False), (VIGNETTE, True)):
+        found = only(group(pattern, images=images))
+        assert (found["status"], found["uneven"]) == (light.ASSESSED, uneven)
+        assert found["shadow"] is found["shadow_area"] is found["shadow_depth"] is None
+        assert ("picture" in found) == uneven
+
+
+def test_corners_between_the_two_limits_are_named_only_from_30_images():
+    slight = 1 - 0.145 * (X**2 + Y**2)
+    few, many = (only(group(slight, images=n)) for n in (light.MIN_IMAGES - 1, light.MIN_IMAGES))
+    assert 0.7 < few["darkest_corner"] < 0.8 and 0.7 < many["darkest_corner"] < 0.8
+    assert not few["uneven"] and few["shadow"] is None
+    assert many["uneven"] and many["shadow"] is False
+
+
+def test_a_very_dark_edge_is_not_told_from_the_sample_with_few_images():
+    """A sample that always lies in the middle; from 30 images the rule is as it was."""
+    middle = np.exp(-1.2 * (X**2 + Y**2))
+    few, many = (only(group(middle, images=n)) for n in (20, light.MIN_IMAGES))
+    assert (few["status"], few["reason"]) == (light.NOT_ASSESSED, light.SAME_SCENE)
+    assert many["status"] == light.ASSESSED and many["uneven"]
+
+
+def test_an_earlier_version_gives_its_values_only_from_30_images():
+    many, few = group(VIGNETTE, images=30), group(VIGNETTE, images=12, repeat="r2")
+    earlier = {**illumination_data([*many, *few]), "version": "1"}
+    unread = [replace(image, light=None) for image in (*many, *few)]
+    kept, other = illumination_data(unread, earlier=earlier)["groups"]
+    assert kept == earlier["groups"][0] and kept["uneven"]
+    assert other["reason"] == light.REUSED
+
+
+def test_a_group_of_few_images_is_worded_without_a_word_on_shadows_found_or_not():
+    many = group(FLAT, images=30, repeat="r2")
+    for pattern in (FLAT, VIGNETTE):
+        data = illumination_data([*group(pattern, images=12), *many])
+        page = SimpleNamespace(run_report={FIELD: data})
+        shown, lines = illumination_overview(page)[2], "\n".join(light_lines({FIELD: data}))
+        assert esc(FEW_IMAGES) in shown and FEW_IMAGES in lines
+        assert "not judged" in shown and NOTHING not in lines and esc(NOTHING) not in shown
+        assert (NOTHING_SOME in lines) == (pattern is FLAT)
+    (action,) = light_card(page)
+    assert FEW_IMAGES in action.found and "always darker" not in action.found
 
 
 def test_a_time_lapse_is_one_image_so_its_still_cells_are_no_shadow():
@@ -353,6 +404,26 @@ def test_a_report_of_an_older_version_opens_and_says_not_assessed(tmp_path):
     assert full.written and report(out)[FIELD]["groups"][0]["shadow"]
 
 
+def test_a_report_of_version_1_opens_and_its_page_is_written_again_as_it_was_meant(tmp_path):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    masks = write_masks(root, write_images(root, images=6))
+    assert run_described(root, YX, output_folder=out, masks_folder=masks).written
+    data = report(out)
+    (entry,) = data[FIELD]["groups"]
+    assert (data[FIELD]["version"], entry["status"], entry["shadow"]) == ("2", "assessed", None)
+    keep = ("repeat_group", "channel", "size", "images", "images_sha256")
+    old = {**{key: entry[key] for key in keep}, "status": "not_assessed", "reason": "few_images"}
+    data[FIELD] = {**data[FIELD], "version": "1", "groups": [old]}
+    (out / REPORT_FILENAME).write_text(json.dumps(data), encoding="utf-8")
+    RunInputs.open(out)
+    check_masks(out)
+    for shown in (card(out, root), (out / "report.html").read_text(encoding="utf-8")):
+        assert "fewer than 30 images: this run was made by an earlier version" in shown
+        assert "fewer than 10 images" not in shown and esc(NOTHING) not in shown
+    full = run_described(root, output_folder=out, mode="full")
+    assert full.written and report(out)[FIELD]["groups"] == [entry]
+
+
 def test_images_added_to_a_repeat_are_not_assessed_until_all_are_read(tmp_path):
     root, out = tmp_path / "exp", tmp_path / "out"
     write_images(root)
@@ -440,6 +511,6 @@ def test_nothing_found_is_said_only_for_what_was_assessed():
     assert esc(LIMITS[0]) in illumination_overview(clean)[2]
     assert set(WHY) == light.REASONS
     assert esc(NOTHING) not in illumination_overview(few)[2]
-    assert "fewer than 30 images" in illumination_overview(few)[2]
+    assert "fewer than 10 images" in illumination_overview(few)[2]
     assert light_card(clean) == light_card(few) == []
-    assert light_text(clean) == NOTHING and "fewer than 30 images" in light_text(few)
+    assert light_text(clean) == NOTHING and "fewer than 10 images" in light_text(few)

@@ -17,9 +17,10 @@ many images, shows the light and not the cells. The measure, per biological repe
    images), the limit is :data:`NOISE_FACTOR` times their disagreement (``shadow_limit``).
 
 A finding must be there in all the images and in each half of them (every second image). Under
-:data:`MIN_IMAGES` images nothing is said: with fewer, cells that happen to lie together look
-like a shadow (measured, ``docs/developer/design/illumination-check.md``). An observation only:
-it corrects nothing, excludes nothing and changes no other output.
+:data:`MIN_IMAGES` images nothing is said of shadows: with fewer, cells that happen to lie
+together look like one (measured, ``docs/developer/design/illumination-check.md``). Uneven light
+is judged from :data:`.image_check_limits.LIGHT_FEWEST` images, with a stricter limit. An
+observation only: it corrects nothing, excludes nothing and changes no other output.
 
 The idea is that of CellProfiler's illumination functions over all images and of BaSiC (Peng
 et al. 2017), without their correction image.
@@ -35,16 +36,21 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import ndimage
 
+from .image_check_limits import LIGHT_CANNOT_TELL, LIGHT_CORNER, LIGHT_FEWEST
 from .preview_render import png_bytes
 
-VERSION = "1"
-"""The definition of the measure; changed whenever a value could change."""
+VERSION = "2"
+"""The definition of the measure; changed whenever a value could change.
+
+Version 2 judges groups of 10 to 29 images (:mod:`.image_check_limits`); from 30 images its values
+are those of version 1."""
 FIELD = "illumination"
 """The key of ``discovery_report.json``."""
 GRID = 64
 MIN_SIDE = 2 * GRID
 """An image side under this many pixels is not reduced (tiles of under 2 pixels)."""
 MIN_IMAGES = 30
+"""Images from which shadows are judged, and uneven light by :data:`CORNER_LIMIT`."""
 DEGREE = 4
 SHADOW_DEPTH = 0.10
 SHADOW_AREA = 0.005
@@ -233,8 +239,10 @@ def measure(grids: np.ndarray) -> tuple[dict, np.ndarray | None]:
     Parameters
     ----------
     grids
-        The reduced images, ``(images, GRID, GRID)``, in the order of their paths.
+        The reduced images, ``(images, GRID, GRID)``, in the order of their paths. Under
+        :data:`MIN_IMAGES` of them ``shadow`` is None: not judged.
     """
+    few = len(grids) < MIN_IMAGES
     parts = [
         np.median(part.astype(np.float32), axis=0) for part in (grids, grids[::2], grids[1::2])
     ]
@@ -252,11 +260,13 @@ def measure(grids: np.ndarray) -> tuple[dict, np.ndarray | None]:
     if bright.mean() > FIXED_BRIGHT_AREA:
         return {"status": NOT_ASSESSED, "reason": SAME_SCENE}, None
     corners = [_corner(smooth) for smooth, _ in found]
-    shadow = bool(dark.mean() >= SHADOW_AREA)
+    if few and corners[0] < LIGHT_CANNOT_TELL:
+        return {"status": NOT_ASSESSED, "reason": SAME_SCENE}, None
+    shadow = None if few else bool(dark.mean() >= SHADOW_AREA)
     values = {
         "status": ASSESSED,
         "darkest_corner": round(corners[0], 3),
-        "uneven": max(corners) < CORNER_LIMIT,
+        "uneven": max(corners) < (LIGHT_CORNER if few else CORNER_LIMIT),
         "shadow": shadow,
         "shadow_limit": round(1 - float(np.exp(-edge)), 3),
         "shadow_area": round(float(dark.mean()), 4) if shadow else None,
@@ -308,7 +318,7 @@ def illumination_data(
             "images_sha256": _digest(members),
         }
         why = COLOUR if colour else VOLUME if volume else SMALL if min(size) < MIN_SIDE else None
-        if why is None and len(members) < MIN_IMAGES:
+        if why is None and len(members) < LIGHT_FEWEST:
             why = FEW
         if why is not None:
             entries.append({**entry, "status": NOT_ASSESSED, "reason": why})
@@ -320,7 +330,7 @@ def illumination_data(
         grids = [image.light.get(channel) for image in members]
         grids = [grid for grid in grids if grid is not None]
         entry["images_used"] = len(grids)
-        if len(grids) < MIN_IMAGES:
+        if len(grids) < (MIN_IMAGES if len(members) >= MIN_IMAGES else LIGHT_FEWEST):
             entries.append({**entry, "status": NOT_ASSESSED, "reason": NO_VALUES})
             continue
         values, pattern = measure(np.stack(grids))
@@ -367,13 +377,14 @@ def _key(entry: Mapping) -> tuple:
 
 
 def _entries(earlier: Mapping | None) -> dict[tuple, dict]:
-    """Return an earlier run's entries by group, only of this version's definition."""
-    if not isinstance(earlier, Mapping) or earlier.get("version") != VERSION:
+    """Return an earlier run's entries by group, only those this version would give too."""
+    if not isinstance(earlier, Mapping) or earlier.get("version") not in ("1", VERSION):
         return {}
+    least = MIN_IMAGES if earlier["version"] == "1" else 0  # the same in both from there
     if earlier.get("settings") != settings():
         return {}
     try:
-        return {_key(entry): dict(entry) for entry in earlier["groups"]}
+        return {_key(e): dict(e) for e in earlier["groups"] if e["images"] >= least}
     except (KeyError, TypeError):
         return {}
 

@@ -2,7 +2,8 @@
 
 > **Current status (December 2026).** Implemented: `illumination.py` (the measure),
 > `illumination_text.py` (the sentences), `run/light_step.py` (its place in a run) and
-> `report_page_illumination.py` (the card of the report page). Definition version 1.
+> `report_page_illumination.py` (the card of the report page). Definition version 2: since 24 December 2026 groups of 10 to 29
+> images are judged for uneven light (section 4); from 30 images its values are those of version 1.
 
 Asked by the owner on 22 December 2026, after a microscopist's audit of the reports: in two of
 the three plates of the public JUMP set a fixed dark area lies at the same place in every image,
@@ -31,7 +32,7 @@ out the correction image.
 | --- | --- | --- |
 | What is a group? | Biological repeat (as the description declares it), channel and image size | The run knows no plate or date of its own. When the repeat is the plate, the report says that shadow and repeat cannot be told apart. |
 | Median or low percentile? | Median | It needs fewer images and is steadier; a low percentile mostly shows the camera's background where cells are sparse. |
-| How few images? | 30 | See the false alarms below. |
+| How few images? | 30; for uneven light alone 10, with a stricter limit | See the false alarms below, and section 4. |
 | Time-lapse | One image: the median of its frames | The same cells at the same place in every frame are not a shadow. |
 | One position saved as many images | Not assessed when bright fixed structure covers over 2 % of the image | The light cannot be told from the sample. |
 | Colour images, kept Z-stacks, images under 128 pixels | Not assessed, with the reason | A brightfield image is bright where empty; a kept Z-stack has no histogram pass; the tiles get too small. |
@@ -102,3 +103,29 @@ assessed", and a border added to the images is reported as a shadow. Where
 cells are few on an even background and the light is even, the pattern holds nothing: "not
 assessed", not "nothing found". The 0.80 for uneven light is a convention; the limits rest on one
 real set with shadows.
+
+## 4. Uneven light with 10 to 29 images (24 December 2026)
+
+Many experiments have fewer than 30 images per repeat. Corners are a large part of the image, so
+uneven light shows with fewer images than a shadow does. Owner decision of 24 December 2026; the
+limits are provisional and stand in `image_check_limits.py`.
+
+- **Uneven** when the darkest corner is under 0.70 of the centre, in all the images and in both halves.
+- **Shadows are not judged**: `shadow`, `shadow_area` and `shadow_depth` are null, and every text says so.
+- **Under 0.25** the group is not assessed (`same_scene`): a sample that always lies in the middle, such
+  as a round tissue core, looks like that. From 30 images this rule does not hold, as before.
+- An earlier run's values are taken over from a version 1 report only for groups of 30 images or
+  more. A smaller group says "not read again", with `--mode full` as the way to have it judged.
+
+Measured on public images, with random draws of 10, 15, 20 and 29 images:
+
+| Images | Named uneven |
+| --- | --- |
+| JUMP Target2, three plates, five channels (corners really 0.42 to 0.53) | all 3,600 draws |
+| ECM experiment, all 17 images | named (0.59); there is no blank image to tell whether it is the light or the sample |
+| The same set made even | none at 0.70; 3 % of the draws of 10 at 0.80 |
+| Tissue fields of the whole slides CMU-1 and Hamamatsu-2, each colour as a channel | none of 720 draws |
+| BBBC050 embryos, 11 time points saved as images | none: three of 14 embryos are large enough, all "cannot tell" |
+
+The whole slides and the embryos were not used to choose the limits. No other set of fluorescence
+images with several channels was at hand, so the limit rests on one set with really dark corners.
