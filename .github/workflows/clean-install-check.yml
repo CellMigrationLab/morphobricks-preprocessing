@@ -1,6 +1,7 @@
 # TEMPORARY, not to be merged: does a new lab member's clean installation work on Windows and macOS?
 # Started only by a push to claude/clean-install-check. Reads the public repositories, writes nothing
-# to them. Made-up images only.
+# to them. Made-up images only. The first run (the version of this file one commit earlier) did the
+# whole check and the suite; this one looks again at what that run found on Windows.
 name: Clean-install check (temporary)
 
 on:
@@ -11,24 +12,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: clean-install-check
+  group: clean-install-check-second
   cancel-in-progress: true
 
 jobs:
-  analysis:
-    name: ${{ matrix.os }}, Python ${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+  second:
+    name: second look, Windows, Python ${{ matrix.python }}
+    runs-on: windows-latest
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {os: windows-latest, python: "3.11"}
-          - {os: windows-latest, python: "3.14"}
-          - {os: macos-latest, python: "3.11"}
-          - {os: macos-latest, python: "3.14"}
-          # An Intel Mac: some packages no longer publish files for it.
-          - {os: macos-15-intel, python: "3.13"}
+        python: ["3.11", "3.13", "3.14"]
     defaults:
       run:
         shell: bash
@@ -38,7 +33,6 @@ jobs:
           python-version: ${{ matrix.python }}
       # A lab laptop has Windows' limit of 260 characters; GitHub's machines have it switched off.
       - name: The path limit of an ordinary Windows computer
-        if: runner.os == 'Windows'
         shell: pwsh
         run: Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled 0
       - name: Write the check
@@ -358,6 +352,7 @@ jobs:
           import ctypes, signal, subprocess, sys, time
           signal.signal(signal.SIGINT, lambda *a: None)
           log = open(sys.argv[1], "wb")
+          ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False)  # undo an inherited 'ignore Ctrl+C'
           child = subprocess.Popen(sys.argv[2:], stdout=log, stderr=subprocess.STDOUT)
           end = time.time() + 120
           while time.time() < end and b"[4/" not in open(sys.argv[1], "rb").read():
@@ -513,65 +508,96 @@ jobs:
                           PATH=path, VIRTUAL_ENV=str(WORK / "envs" / env), PYTHONIOENCODING="utf-8")
 
 
+          # ---------------------------------------------------------------- 6. second look at what the first run found
+
+          STAMPS = r"""
+          import os, sys, time
+          from pathlib import Path
+          print(sys.version, sys.getwindowsversion())
+          def show(label, s):
+              print(f"  {label:22} dev={s.st_dev} ino={s.st_ino} size={s.st_size} mtime={s.st_mtime_ns} ctime={s.st_ctime_ns}")
+          for given in sys.argv[1:]:
+              for path in (Path(given), Path(given).resolve()):
+                  print(path)
+                  show("os.stat(path)", os.stat(path))
+                  with open(path, "rb") as f:
+                      show("os.fstat(open file)", os.fstat(f.fileno()))
+                      f.read()
+                      show("os.fstat after read", os.fstat(f.fileno()))
+                  show("os.stat(path) after", os.stat(path))
+          """
+
+
+          def second():
+              env = "all-main"
+              for other in ("pp-rel", "all-rel"):
+                  ENVS.pop(other)
+              install()
+              code = example("MorphoCoverage", "usage.md", "first-analysis")
+              mc = tool(env, "morphocoverage")
+              probe = WORK / "stamps.py"
+              probe.write_text(STAMPS, encoding="utf-8")
+              # The same tables: just written; edited once since; copied; with a wait.
+              for label in ("just written", "edited since", "copied"):
+                  root = WORK / f"tables {label}"
+                  images(env, root)
+                  if label == "edited since":
+                      time.sleep(3)
+                      for name in ("features.csv", "fovs.csv"):
+                          with open(root / name, "a", encoding="utf-8") as sink:
+                              sink.write("")
+                          (root / name).write_bytes((root / name).read_bytes())
+                  if label == "copied":
+                      for name in ("features.csv", "fovs.csv"):
+                          shutil.copy2(root / name, root / ("copy " + name))
+                          os.replace(root / ("copy " + name), root / name)
+                  (root / "example.py").write_text(code, encoding="utf-8")
+                  if WIN:
+                      run(f"{label}: file stamps", [py(env), probe, "features.csv", "fovs.csv"], root, tail=30)
+                  run(f"{label}: morphocoverage check", [mc, "check", "features.csv", "--settings", "settings.toml"], root, tail=1)
+                  run(f"{label}: morphocoverage example", [py(env), "example.py"], root, tail=5, PYTHONIOENCODING="utf-8")
+              # The images fit Windows' 260 characters; do the results?
+              if WIN:
+                  for limit in (200, 225, 245):
+                      name = "x" * 20
+                      root = WORK
+                      tail = len("/my_masks/Cells/treated/repeat_01/field_01.tif")
+                      while len(str(root)) + tail + 22 < limit:
+                          root = root / name
+                      pad = limit - len(str(root)) - tail - 1
+                      root = root / ("y" * max(pad, 1))
+                      images(env, root)
+                      print(f"  longest image path {max(len(str(p)) for p in root.rglob('*'))} characters")
+                      for step, command in commands(env, root):
+                          run(f"paths of {limit}: {step}", command, root, tail=5)
+                      outputs(f"paths of {limit}", root / OUT)
+              # Ctrl+C in a real console.
+              base = WORK / "stop"
+              images(env, base, fields=6, side=1200)
+              pp = published(env, base)
+              log = base / "stopped.log"
+              full = [str(pp), "run", "my_experiment", "--mode", "full", "--workers", "1"]
+              if WIN:
+                  helper = WORK / "ctrl_c.py"
+                  helper.write_text(CTRL_C, encoding="utf-8")
+                  subprocess.run([str(py(env)), str(helper), str(log), *full], cwd=base, env=clean_env(PYTHONUNBUFFERED="1"),
+                                 creationflags=subprocess.CREATE_NEW_CONSOLE, timeout=300)
+                  text = log.read_bytes().decode("utf-8", "replace")
+                  print("  Ctrl+C: last words: " + text.strip()[-900:].encode("ascii", "backslashreplace").decode())
+                  result("Ctrl+C: stopped before the end", "Preprocessing completed" not in text)
+                  print("    left: " + ", ".join(sorted(p.name for p in (base / OUT).iterdir())))
+                  run("Ctrl+C: run again", [pp, "run", "my_experiment"], base, want=None, tail=8)
+
+
           # A background job may start with Ctrl+C ignored, which its children inherit: undone here.
           signal.signal(signal.SIGINT, signal.default_int_handler)
           WORK.mkdir(parents=True, exist_ok=True)
-          {"install": install, "guide": guide, "paths": paths, "locks": locks, "notebooks": notebooks}[PART]()
+          {"install": install, "guide": guide, "paths": paths, "locks": locks, "notebooks": notebooks, "second": second}[PART]()
           print(f"SUMMARY | {PART} | {len(FAULTS)} faults | {FAULTS}".encode("ascii", "backslashreplace").decode())
           if os.environ.get("GITHUB_STEP_SUMMARY"):
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as page:
                   page.write(f"- **{PART}**: {len(FAULTS)} faults {FAULTS}\n")
           sys.exit(bool(FAULTS))
           END_OF_CHECK
-      - name: 1. Install as the guides say
-        run: python check/driver.py install work
-      - name: 2. The guides' first analysis
-        if: ${{ !cancelled() }}
-        run: python check/driver.py guide work
-      - name: 3. Folder names and places
-        if: ${{ !cancelled() }}
-        run: python check/driver.py paths work
-      - name: 4. Locks, publishing, several workers, interrupted runs
-        if: ${{ !cancelled() }}
-        run: python check/driver.py locks work
-      - name: 5. The notebooks in a fresh environment
-        if: ${{ !cancelled() }}
-        run: python check/driver.py notebooks notebooks
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: pages-${{ matrix.os }}-${{ matrix.python }}
-          path: |
-            work/shots
-            work/guide-all-main/*/report.html
-          retention-days: 14
-
-  # The whole suite once, in parts. CI ran it on Python 3.11 and 3.13 on 23 December 2026; this is 3.14.
-  suite:
-    name: suite ${{ matrix.os }} part ${{ matrix.part }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-        part: [1, 2, 3, 4, 5]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-      - run: python -m pip install -e ".[dev,notebook,zarr,he-mask]"
-      - name: Test files of this part
-        shell: bash
-        run: |
-          cat > "$RUNNER_TEMP/part.py" <<'END_OF_PART'
-          import sys
-          from pathlib import Path
-          part, parts = int(sys.argv[1]), int(sys.argv[2])
-          files = sorted(Path("tests").glob("test_*.py"), key=lambda p: (-p.stat().st_size, p.name))
-          print(*[p.as_posix() for p in files[part - 1 :: parts]])
-          END_OF_PART
-          python -m pytest -q -ra $(python "$RUNNER_TEMP/part.py" ${{ matrix.part }} 5 | tr -d '\r')
+      - name: Second look
+        run: python check/driver.py second work
