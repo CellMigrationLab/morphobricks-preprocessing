@@ -255,7 +255,11 @@ def test_a_conflict_at_the_recheck_is_a_conflict(tmp_path):
 
 def test_a_search_incomplete_at_the_recheck_is_invalid_for_that_reason_only(tmp_path):
     _, request, state, pin = _pinned(tmp_path)
-    ((code, message),) = _again(request, pin, state, [b"not text"])
+    broken = tmp_path / "site/other-1.dist-info"
+    broken.mkdir(parents=True)
+    (broken / "METADATA").write_text("Name: other\nVersion: 1\n")
+    (broken / "entry_points.txt").write_bytes(b"\xff\xfe")  # not text: it cannot be read
+    ((code, message),) = _again(request, pin, state, [str(tmp_path / "site")])
     assert code == "R_CONSUMER_MANIFEST_INVALID"
     assert message.count("E_CONSUMER_CHANGED_SINCE_CHECK") == 1
     assert "no longer validates" in message and "candidate completeness unknown" in message

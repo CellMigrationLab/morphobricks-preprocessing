@@ -42,9 +42,7 @@ PLANES = 5 * 3 * len(FOLDERS)
 def installed(monkeypatch):
     """List only the tools a test installs, whatever this computer has: the roots searched."""
     roots, real = [], z_stack_service.discover
-    monkeypatch.setattr(
-        z_stack_service, "discover", lambda b: real(b, path_entries=list(roots), meta_path=[])
-    )
+    monkeypatch.setattr(z_stack_service, "discover", lambda b: real(b, path_entries=list(roots)))
     return roots
 
 
