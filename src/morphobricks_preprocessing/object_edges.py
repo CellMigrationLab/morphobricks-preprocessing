@@ -24,13 +24,15 @@ _SCATTERED = 16  # a box this many times its object's pixels is measured piece b
 def _measure(
     result: np.ndarray, numbers: np.ndarray, sizes: tuple[float, float], *, split: bool = True
 ) -> None:
-    """Write into ``result`` the distances of every object of ``numbers`` (1, 2, ...).
+    """Write into ``result`` the distances of every object of ``numbers`` (above 0).
 
     Each object is measured in its own box, one pixel wider where the image goes on. A mostly
     empty box is measured one 8-connected piece at a time, so memory does not follow the distance
     between the pieces. The values are the same: the outside pixel nearest to a piece touches it.
     """
     for number, box in enumerate(ndimage.find_objects(numbers), start=1):
+        if box is None:  # a number no object has
+            continue
         wide = tuple(slice(max(side.start - 1, 0), side.stop + 1) for side in box)
         inside = numbers[wide] == number
         if split and inside.size > _SCATTERED * np.count_nonzero(inside):
@@ -79,8 +81,10 @@ def edge_distances(
     sizes = checked_spacing(spacing)
     mask = checked_labels(objects, "objects")
     ring = int(border_is_edge)  # background around the image, when its border is an edge
-    labels = np.unique(mask)
-    numbers = np.pad(np.searchsorted(labels, mask) + int(labels[0] != 0), ring)
+    if int(mask.max()) > mask.size:  # numbered 1, 2, ..., or the search below would list them all
+        labels = np.unique(mask)
+        mask = np.searchsorted(labels, mask) + int(labels[0] != 0)
+    numbers = np.pad(mask.astype(np.int64, copy=False), ring)
     result = np.zeros(numbers.shape)
     _measure(result, numbers, sizes)
     return result[ring : ring + mask.shape[0], ring : ring + mask.shape[1]].copy()

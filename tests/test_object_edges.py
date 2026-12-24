@@ -143,6 +143,16 @@ def test_measuring_piece_by_piece_does_not_change_a_value(monkeypatch):
     assert _all() == before
 
 
+@pytest.mark.parametrize("labels", [(1, 2, 3), (2, 7, 30), (5, 2**20, 2**31 - 1)])
+def test_the_numbers_of_the_objects_do_not_matter(labels):
+    """In order, with gaps, or far above the number of pixels: these are numbered again first."""
+    mask = np.zeros((6, 9), dtype=np.int32)
+    mask[1:5, 0:3], mask[0:6, 3:5], mask[2:4, 6:9] = labels
+    expected = edge_distances(np.searchsorted([0, *labels], mask), (1, 2), border_is_edge=False)
+    np.testing.assert_array_equal(edge_distances(mask, (1, 2), border_is_edge=False), expected)
+    np.testing.assert_array_equal(expected, _scipy(mask, (1, 2), False))
+
+
 def test_a_scattered_object_is_never_measured_in_its_empty_box(monkeypatch):
     """The transform takes about 40 bytes per pixel of its box: the memory of a far piece."""
     boxes, real = [], ndimage.distance_transform_edt
