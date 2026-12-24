@@ -79,6 +79,8 @@ class Scan:
         except (TypeError, ValueError) as exc:
             raise UnsafeFile(f"malformed RECORD of {owner.text}: {exc}") from exc
         if len(rows) != 1:
+            # Python 3.12 and later leave a missing file out of `files`: say that it is missing.
+            os.lstat(path)
             raise UnsafeFile(
                 f"{path} is listed {len(rows)} times, not once, in the RECORD of {owner.text}"
             )
