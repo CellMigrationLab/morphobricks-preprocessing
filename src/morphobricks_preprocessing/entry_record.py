@@ -7,16 +7,15 @@ for every brick that depends on preprocessing (ADR 0007 J2-0; MorphoFeature's ``
 key is to use the same code identity):
 
 - :func:`brick_identity`: the brick's code identity, at least as strong as MorphoFeature's
-  ``brick_cache`` key: the SHA-256 of the brick's installed ``RECORD`` and its Git commit,
-  **every installed file of the brick hashed** against ``RECORD`` on each run
+  ``brick_cache`` key: the SHA-256 of the brick's installed ``RECORD`` and its Git commit
   (:func:`.code_identity.code_identity`); the Python version and the machine; every library the
   brick may compute with (its requirements, directly or through another, the names a caller
   adds, every installed ``nvidia-*``), each by name, version, Git commit and the SHA-256 of its
-  ``RECORD`` (no per-file hashing of libraries; an absent one recorded absent); the thread
+  ``RECORD`` (no installed file is hashed again; an absent one recorded absent); the thread
   setting (recorded, not in the identity: RE7, owner decision 3); and the caller's
   provider-manifest and model-weight SHA-256. An editable install of
-  the brick or of such a library, a brick or library without ``RECORD`` or a brick file that
-  differs from its ``RECORD`` makes the identity ``uncertain`` with the reason.
+  the brick or of such a library, a brick or library without ``RECORD`` or a brick
+  replaced while Python runs makes the identity ``uncertain`` with the reason.
 - :func:`build_record`: the record of one output: ``entry_version`` (1), ``brick``,
   ``run_folder`` (``RunInputs``: the manifest's SHA-256, the description's SHA-256 and section
   digests, the histogram table's digest), ``source`` (each image and mask the request reads: its

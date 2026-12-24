@@ -2,17 +2,16 @@
 
 At least as strong as MorphoFeature's ``brick_cache`` key (its ``implementation_identity``,
 ``library_identity`` and ``thread_identity``): the brick's installed ``RECORD`` digest and Git
-commit, with **every installed file of the brick hashed** against ``RECORD`` on each run
-(:func:`.code_identity.code_identity`, owner decision of 19 November 2026); the Python version
+commit (:func:`.code_identity.code_identity`); the Python version
 and the machine; every library the brick may compute with (each requirement of its
 distribution, directly or through another, whatever its extra or marker, except the installers
 :data:`INSTALL_TOOLS`; the names a caller adds, such as MorphoFeature's ``RESULT_LIBRARIES``;
 every installed ``nvidia-*``), each by name,
-version, Git commit and the SHA-256 of its ``RECORD``, with **no per-file hashing of
-libraries**; the thread setting (recorded in the ``brick`` part but left out of the record's
+version, Git commit and the SHA-256 of its ``RECORD``; no installed file is hashed again (owner,
+24 December 2026); the thread setting (recorded in the ``brick`` part but left out of the record's
 identity digest: ADR 0007 RE7, owner decision 3 of 1 December 2026); a provider manifest's
 and the model weights' SHA-256. An editable install of the brick or of a library, a brick or
-library without ``RECORD``, or a brick file that differs from its ``RECORD`` makes the identity
+library without ``RECORD``, or a brick replaced while Python runs makes the identity
 ``uncertain`` (never reused).
 
 The installers ``pip``, ``setuptools`` and ``wheel`` are not followed as requirements (v0.10.1):
@@ -28,15 +27,13 @@ The package exports this module as the namespace ``morphobricks_preprocessing.en
 
 from __future__ import annotations
 
-import hashlib
-import json
 import os
 import platform
 import re
 from collections.abc import Iterable, Mapping
 from importlib import metadata
 
-from .code_identity import code_identity
+from .code_identity import code_identity, library_identity
 from .lineage_schema import EDITABLE_INSTALL, RECORD_MISSING
 
 __all__ = [
@@ -131,43 +128,6 @@ def result_libraries(distribution: str, libraries: Iterable[str] = ()) -> tuple[
     cuda = {name for name in installed if name.startswith(CUDA_PREFIX)}
     named = {_normalized(name) for name in libraries}
     return tuple(sorted((_requirements(distribution) | named | cuda) - {_normalized(distribution)}))
-
-
-def _direct_url(dist: metadata.Distribution) -> dict:
-    """Return PEP 610 ``direct_url.json`` as a dict, or an empty one."""
-    try:
-        found = json.loads(dist.read_text("direct_url.json") or "{}")
-    except ValueError:
-        return {}
-    return found if isinstance(found, dict) else {}
-
-
-def library_identity(name: str) -> dict[str, object]:
-    """Return one library's identity: version, Git commit and ``RECORD`` SHA-256, no file hashed.
-
-    ``{"absent": true}`` when it is not installed; ``uncertain`` names why when it is editable
-    (:data:`EDITABLE_INSTALL`) or has no ``RECORD`` (:data:`RECORD_MISSING`).
-    """
-    try:
-        dist = metadata.distribution(name)
-    except metadata.PackageNotFoundError:
-        return {"absent": True}
-    direct = _direct_url(dist)
-    commit = (direct.get("vcs_info") or {}).get("commit_id")
-    try:
-        record = dist.read_text("RECORD")
-    except OSError:
-        record = None
-    found: dict[str, object] = {
-        "version": dist.version,
-        "vcs_commit": commit if isinstance(commit, str) else None,
-        "record_sha256": None if not record else hashlib.sha256(record.encode()).hexdigest(),
-    }
-    if (direct.get("dir_info") or {}).get("editable") is True:
-        found["uncertain"] = EDITABLE_INSTALL
-    elif not record:
-        found["uncertain"] = RECORD_MISSING
-    return found
 
 
 def uncertain_library(brick: Mapping[str, object]) -> tuple[str, str | None, str] | None:

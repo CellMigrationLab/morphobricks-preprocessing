@@ -60,7 +60,7 @@ import numpy as np
 import scipy
 from morphobricks_normalization import stain
 
-from .code_identity import loaded_identity
+from .code_identity import code_identity
 from .he_tissue_compute import PRESET, PRESET_VERSION, SOURCE_AXES, colour_maths
 from .he_tissue_file import check_written, publish_mask
 from .he_tissue_glass import GlassFound, Warned, glass_share, plane_white
@@ -278,7 +278,9 @@ def code_identities() -> Mapping[str, Mapping[str, object]]:
 
     It is called after every module the helper uses is imported (this module's imports).
     """
-    return MappingProxyType({key: loaded_identity(name) for key, name in DISTRIBUTIONS.items()})
+    return MappingProxyType(
+        {key: MappingProxyType(code_identity(name)) for key, name in DISTRIBUTIONS.items()}
+    )
 
 
 def current_rule(rule: str) -> dict:

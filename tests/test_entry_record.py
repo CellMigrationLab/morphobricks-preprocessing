@@ -400,16 +400,13 @@ def test_a_record_on_a_feature_output_has_an_empty_histogram_part(run, tmp_path)
         entry.check_entry_record(path)
 
 
-def test_the_brick_identity_hashes_the_brick_and_names_an_editable_install(tmp_path, monkeypatch):
+def test_the_brick_identity_names_its_code_and_libraries(tmp_path, monkeypatch):
     install(tmp_path / "site")
     monkeypatch.syspath_prepend(str(tmp_path / "site"))
     identity = entry.brick_identity("fakepkg", "fake", libraries=["numpy", "not-installed-lib"])
     assert identity["uncertain"] is None and identity["code"]["verified"] is True
     assert identity["libraries"]["not-installed-lib"] == {"absent": True}
     assert len(identity["libraries"]["numpy"]["record_sha256"]) == 64
-    (tmp_path / "site" / "fakepkg" / "mod.py").write_bytes(b"Y = 3\n")  # RECORD unchanged
-    changed = entry.brick_identity("fakepkg", "fake")
-    assert changed["uncertain"] == "fakepkg: hash differs: fakepkg/mod.py"
 
 
 def test_this_checkouts_editable_install_is_uncertain():
