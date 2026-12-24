@@ -33,7 +33,7 @@ from .report_page_mask_shots import (
     mask_shots,
 )
 from .report_page_model import NO_LONGER, REFUSED, Action, PageInputs
-from .report_page_more import mask_content_lines
+from .report_page_more import empty_object_lines, mask_content_lines
 from .report_page_objects import DEPTH, object_counts
 from .report_page_svg import number
 from .validation import plural
@@ -168,7 +168,9 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
     if not found:
         return []
     paths = sorted({i.path for i in found})
-    masks = sorted({i.mask_id for i in found})
+    masks = sorted({mask for mask, _ in in_doubt(inputs)})
+    compared = max(len(inputs.follows.of(i.mask_id)) for i in found)
+    others = "the other image" if compared == 2 else "at least half of the other images"
     where = paths[0].rsplit("/", 1)[-1] if len(paths) == 1 else plural(len(paths), "image")
     lines = [
         _astray_line(inputs, i, {f.path for f in found if f.mask_id == i.mask_id}) for i in found
@@ -187,7 +189,7 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
             "observe",
             f"The outlines of {named(masks)} may not match the image in {where}",
             f"In {'this image' if len(paths) == 1 else 'these images'}, no channel is clearly "
-            "brighter or dimmer inside the outlines than outside. In most other images one is. "
+            f"brighter or dimmer inside the outlines than outside. In {others} one is. "
             "This is expected where the stain is absent, such as in a negative control or a "
             "knock-out. Otherwise the mask file may belong to another image, or be shifted or "
             f"turned; or most cells may have no outline.{_other_masks(inputs, found)}",
@@ -241,9 +243,7 @@ def mask_facts(inputs: PageInputs) -> list[str]:
                 f"{name}: no outline in {empty:,} of "
                 f"{plural(len(numbers), 'time point' if movie else 'image')}."
             )
-    return found + [
-        f"{line}." for line in mask_content_lines(inputs.masks) if " without any " in line
-    ]
+    return found + [f"{line}." for line in empty_object_lines(inputs.masks)]
 
 
 def _share(n: int, of: int) -> str:

@@ -27,7 +27,13 @@ from .mask_text import (
     per_plane_note,
 )
 from .report_kit import esc, table_html, tabs_html
-from .report_page_design import comparison_text, design_text, left_out_note
+from .report_page_design import (
+    comparison_text,
+    design_text,
+    left_out_note,
+    shown_repeats,
+    technical_repeats,
+)
 from .report_page_imaging import condition_names, imaging_table
 from .report_page_model import (
     CHECKED,
@@ -201,11 +207,11 @@ def masks_section(inputs: PageInputs) -> Section:
     unchecked = states.get(NOT_CHECKED, 0) + stale
     checked = states.get(CHECKED, 0)
     coverage = "none" if not checked and not refused else "partial" if unchecked else "full"
-    # Never green: the files' format is what was checked, not whether they fit the images.
-    chips = (
-        ("format",) if coverage == "full" and not refused else findings_chips(0, refused, coverage)
-    )
     astray = len({i.path for i in inputs.follows.astray()})
+    # Never green: the files' format is what was checked, not whether they fit the images.
+    chips = findings_chips(astray, refused, coverage)
+    if coverage == "full" and not refused:
+        chips = ("check", "format") if astray else ("format",)
     headline = _checked_headline(len(masks.files), checked, refused, unchecked, astray)
     empty = mask_content_lines(masks)
     headline += f". {empty[0]}" if empty else ""
@@ -251,8 +257,13 @@ def _checked_headline(files: int, checked: int, refused: int, unchecked: int, as
     parts = [f"{checked} of {plural(files, 'file')} can be opened and hold what was declared"]
     parts += [f"{refused} refused"] if refused else []
     parts += [f"{unchecked} not checked yet"] if unchecked else []
-    text = ", ".join(parts) + "; whether the outlines fit the images was not checked"
-    return text + (f", but in {plural(astray, 'image')} they may not match" if astray else "")
+    text = ", ".join(parts)
+    if astray:
+        return text + (
+            f"; in {plural(astray, 'image')} the outlines may not match. Only your eyes can tell "
+            "whether outlines fit"
+        )
+    return text + "; whether the outlines fit the images was not checked"
 
 
 def _completeness(masks: MaskPage, images: set[str]) -> str:
@@ -298,8 +309,22 @@ def mask_content_lines(masks: MaskPage) -> list[str]:
     From the suggested relationships' own counts; no share is judged. A child outside every
     parent is said too, after the parents.
     """
+    return [line for lines in _content_lines(masks) for line in lines]
+
+
+def empty_object_lines(masks: MaskPage) -> list[str]:
+    """Return the lines of :func:`mask_content_lines` on objects that hold none of another.
+
+    With the children that lie across the parents' borders: they are in no parent's count, so a
+    parent without a child is not always an empty one.
+    """
+    return _content_lines(masks)[0]
+
+
+def _content_lines(masks: MaskPage) -> tuple[list[str], list[str]]:
+    """Return the lines on parents without a child, and on children outside every parent."""
     if masks.relationships is None:
-        return []
+        return [], []
     ids = {source: mask_id for mask_id, source, _ in masks.declared}
     empty, outside, deep = [], [], counted_per_plane(masks.relationships)
     for pair in masks.relationships.relationships:
@@ -313,14 +338,17 @@ def mask_content_lines(masks: MaskPage) -> list[str]:
         )
         if none:
             text = (
-                f"{parent} without any {child}: {none:,} of {parents:,} ({_share(none, parents)})"
+                f"{parent} with no {child} inside: {none:,} of {parents:,} "
+                f"({_share(none, parents)}){_in_planes(deep, pair)}"
             )
-            empty.append((-none / parents, text + _in_planes(deep, pair)))
+            if across := e["split_between_parents"] + e["ambiguous_parent"]:
+                text += f"; {child} that cross the border of {parent}, counted in none: {across:,}"
+            empty.append((-none / parents, text))
         if e["outside_parents"]:
             n, of = e["outside_parents"], e["children"]
             text = f"{child} outside every {parent}: {n:,} of {of:,} ({_share(n, of)})"
             outside.append((-n / of, text + _in_planes(deep, pair)))
-    return [text for _, text in sorted(empty)] + [text for _, text in sorted(outside)]
+    return [text for _, text in sorted(empty)], [text for _, text in sorted(outside)]
 
 
 def _in_planes(deep: Sequence[str], pair: PairRelation) -> str:
@@ -389,7 +417,7 @@ _UNIT = (
 def conditions_section(inputs: PageInputs, figures: object) -> Section:
     """Return "Conditions": a descriptive overview, the unit of each count named."""
     files = inputs.manifest.files
-    reference, names = {}, condition_names(inputs)
+    reference, names, repeats = {}, condition_names(inputs), shown_repeats(inputs)
     if inputs.description is not None:
         described = inputs.description.conditions
         for condition in described.values():
@@ -406,8 +434,8 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
             (
                 names.get(condition, condition),
                 reference.get(condition, ""),
-                len({f.labels[1] for f in mine}),
-                len({(f.labels[1], f.labels[2]) for f in mine}),
+                repeats[condition],
+                technical_repeats(mine),
                 len(mine),
                 sum(f.plane_count for f in mine),
                 ", ".join(sorted({c for f in mine for c in f.channel_ids})),
