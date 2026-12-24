@@ -99,7 +99,7 @@ def _planes(inputs: PageInputs) -> list[FileEntry]:
     return sorted(planes, key=lambda e: e.relative_path)
 
 
-def _drawn(inputs: PageInputs, mask_id: str, path: str) -> DrawnMask:
+def drawn_mask(inputs: PageInputs, mask_id: str, path: str) -> DrawnMask:
     """Return a mask as it is drawn on one image: its file, kind and colour."""
     masks = drawn_masks(inputs)
     kinds = {m: kind for m, _, kind in inputs.masks.declared}
@@ -140,6 +140,18 @@ def in_doubt(inputs: PageInputs) -> dict[tuple[str, str], str]:
             if (mask, path) in files and not fits:
                 found.setdefault((mask, path), DOUBTED)
     return found
+
+
+def number_places(labels: np.ndarray) -> tuple[tuple[int, float, float], ...]:
+    """Return ``(number, x, y)`` of each label drawn: its pixel nearest its middle, as shares."""
+    rows, columns = np.nonzero(labels)
+    numbers, found = labels[rows, columns], []
+    for number in np.unique(numbers):
+        y, x = (at[numbers == number] for at in (rows, columns))
+        near = int(np.argmin((y - y.mean()) ** 2 + (x - x.mean()) ** 2))
+        place = (x[near] + 0.5) / labels.shape[1], (y[near] + 0.5) / labels.shape[0]
+        found.append((int(number), *map(float, place)))
+    return tuple(found)
 
 
 def _examples(
@@ -227,7 +239,7 @@ def mask_shots(inputs: PageInputs, named: set[str]) -> list[MaskShot]:
     found = []
     for (mask, path), why in chosen.items():
         drawn, (shown, _) = (
-            _drawn(inputs, mask, path),
+            drawn_mask(inputs, mask, path),
             mask_channel(inputs, mask, entries[path]),
         )
         shot = Shot(f"mask-{len(found)}", path, shown, "", (drawn,), not drawn.region, side=side)

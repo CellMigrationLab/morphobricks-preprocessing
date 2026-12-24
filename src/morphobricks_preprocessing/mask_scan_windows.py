@@ -29,6 +29,7 @@ label :mod:`.mask_scan` keeps across planes and images for its summary (contract
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
@@ -199,6 +200,24 @@ def plan_image(
     whole = whole_plane_estimate(masks, decoded=decoded)
     if whole <= memory_limit:
         return ImageReads(WHOLE_PLANE, 0, whole, memory_limit)
+    return plan_bands(image, masks, folder, root, memory_limit, whole)
+
+
+def plan_bands(
+    image: str,
+    masks: Mapping[str, MaskFile],
+    folder: Path | None,
+    root: Path,
+    memory_limit: int,
+    whole: float = math.inf,
+) -> ImageReads:
+    """Return the windowed route's plan, whatever the masks' size; ``whole`` as measured there.
+
+    Raises
+    ------
+    MaskStepMemoryRefused
+        As :func:`plan_image`.
+    """
     with _opened(image, masks, folder, root, memory_limit) as windows:
         width = _width(image, masks)
         height = _yx(next(iter(masks.values())).axes, next(iter(masks.values())).shape)[0]

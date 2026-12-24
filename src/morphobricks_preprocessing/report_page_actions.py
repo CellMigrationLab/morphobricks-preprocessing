@@ -25,6 +25,7 @@ from .description_rules import SINGLE
 from .image_type import RGB
 from .intensity import CHECK_TITLES, SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
 from .report_kit import chip, esc, row_html, table_html
+from .report_page_cores import core_cards
 from .report_page_depth import ends_card
 from .report_page_design import (
     PAIR,
@@ -498,7 +499,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     found = twice_card(inputs) + [a for a in outlines if a.kind == "check"]
     found += odd_card(inputs) + background_card(inputs) + light_card(inputs)
     found += steady_card(inputs)
-    found += alone_card(inputs) + empty_times_card(inputs)
+    found += alone_card(inputs) + empty_times_card(inputs) + core_cards(inputs)
     handled: set[str] = set()
     shifts: list[SharedShift] = []
     images: list[StandOut] = []

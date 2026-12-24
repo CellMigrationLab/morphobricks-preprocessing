@@ -14,12 +14,14 @@ import numpy as np
 
 from .description_identity import Identities, nfc
 from .description_report import Issues
+from .lineage_schema import CORES_OPERATION
 
 if TYPE_CHECKING:
     from .description import Mask
 
 BINARY_TO_INSTANCES = "binary_to_instances"
 CLASSES_TO_BINARY = "classes_to_binary"
+TISSUE_TO_CORES = CORES_OPERATION
 
 
 def class_mask(pixels: np.ndarray, value: int) -> np.ndarray:
@@ -35,6 +37,11 @@ def _check_representation(operation: str, mask_id: str, path: str, declared: Mas
             f"{mask_id!r} ({path}) is declared {representation}; binary_to_instances converts "
             "a mask declared binary (an instances mask holds objects already, and a "
             "parent_labels mask is never split into objects)"
+        )
+    if operation == TISSUE_TO_CORES and representation != "binary":
+        raise ValueError(
+            f"{mask_id!r} ({path}) is declared {representation}; cores are numbered in a tissue "
+            "mask declared binary"
         )
     if operation == CLASSES_TO_BINARY and representation == "binary":
         raise ValueError(

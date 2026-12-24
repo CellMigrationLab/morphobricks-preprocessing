@@ -44,7 +44,7 @@ from .masks.labels import check_labels
 from .masks.window import open_mask_windows
 from .planes import plane_layout, read_plane
 from .preview_render import png_bytes
-from .report_page_mask_shots import edge_window, follow_shots
+from .report_page_mask_shots import edge_window, follow_shots, number_places
 from .report_page_model import LEFT_OUT, DrawnMask, PageInputs, Picture, Shot, scrub
 from .report_page_size import pixel_micrometres
 from .source_content import current_content
@@ -370,8 +370,8 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
         notes.append("small objects can be missing in this reduced picture")
     note = "; ".join(filter(None, notes))
     low, high = made.limits or (None, None)
-    png = png_bytes(made.pixels)
-    return Picture(shot, png, low, high, read.plane, note=note, across=read.across)
+    at = number_places(read.labels[0]) if shot.numbered else ()
+    return Picture(shot, png_bytes(made.pixels), low, high, read.plane, "", note, read.across, at)
 
 
 def _fitted(
