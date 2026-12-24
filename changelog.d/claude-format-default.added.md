@@ -1,0 +1,1 @@
+- A brick may declare two more defaults of the Spec's closed list (`SPEC_DEFAULTS`): `format = "parquet"` for the tables it writes (ADR 0007 A15; owner, 23 December 2026) and `design = "paired"` (ADR 0017 UD2). Preprocessing itself writes the same files as before. The shared gates are taken again from the Spec (54068f7).

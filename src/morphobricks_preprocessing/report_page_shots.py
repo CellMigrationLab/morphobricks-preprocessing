@@ -28,7 +28,7 @@ from .report_page_findings import (
     shared_shifts,
     standing_out,
 )
-from .report_page_front import in_named_series
+from .report_page_front import in_named_series, listed_time_points
 from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import PageInputs, Shot
 from .signal_checks import FIELD
@@ -176,7 +176,8 @@ def channel_shots(inputs: PageInputs, named: set[str]) -> list[Shot]:
 def film_shots(inputs: PageInputs) -> list[Shot]:
     """Return the first, the middle and the last time point of the films the page shows."""
     entries, found = {e.relative_path: e for e in inputs.manifest.files}, []
-    for index, film in enumerate(shown_films(inputs.manifest.files)):
+    shown = shown_films(inputs.manifest.files, listed_time_points(inputs))
+    for index, film in enumerate(shown):
         channels = _field_channel(inputs, entries[film.points[0][0]])
         for place, (path, t) in enumerate(film.points[i] for i in film.shown):
             key, group = film_key(index, place), f"film-{index}"

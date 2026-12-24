@@ -29,6 +29,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .._brick_settings import write_atomic
 from .._io import write_text_atomic
 from ..manifest import file_sha256
 from ..volume_check import CHECK_VERSION, VolumeCheck
@@ -113,7 +114,7 @@ def stage_volume(output: Path, volume: StagedVolume) -> None:
     pictures = []
     for index, picture in enumerate(volume.pictures):
         path = folder / f"{stem}.{index}.png"
-        path.write_bytes(picture.png)
+        write_atomic(path, picture.png)  # replaces a leftover, or a link, never its target
         pictures.append(
             {
                 "kind": picture.kind,

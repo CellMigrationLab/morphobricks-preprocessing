@@ -29,6 +29,7 @@ from ..manifest_volume import VOLUME
 from ..mask_checks import mask_issues
 from ..planes import check_planes
 from ..source_content import with_content
+from ..tiff_runs import CUT_SHORT
 from ..validation import ValidationIssue, error, has_errors, plural
 from ..versions import older_rows
 from ..window_chunks import check_window_chunks
@@ -395,8 +396,14 @@ of 17 November 2026); the run report lists every one (``unreadable_planes`` of t
 
 
 def _image_failures(rel: str, texts: tuple[str, ...]) -> list[str]:
-    """Return the first :data:`FAILURES_SHOWN` failures of one image, then how many more."""
+    """Return the first :data:`FAILURES_SHOWN` failures of one image, then how many more.
+
+    What to do about a file cut short is said once, after the last page named missing.
+    """
     shown = list(texts[:FAILURES_SHOWN])
+    cut = [i for i, text in enumerate(shown) if text.endswith(CUT_SHORT)]
+    for i in cut[:-1]:
+        shown[i] = shown[i].removesuffix(CUT_SHORT).removesuffix(".")
     if len(texts) > FAILURES_SHOWN:
         shown.append(f"and {len(texts) - FAILURES_SHOWN} more in {rel}")
     return shown

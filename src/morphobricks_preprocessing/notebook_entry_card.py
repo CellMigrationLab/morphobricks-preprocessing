@@ -248,7 +248,7 @@ class EntryCard:
     def save(self) -> Path | None:
         """Write the card's settings as a settings file; never replace an existing one."""
         path = Path(ui.clean_path(self.save_path.value) or "settings.toml")
-        if path.exists():
+        if path.exists() or path.is_symlink():  # a dangling link too: never written through
             self.save_status.value = ui.status("warn", f"{path} exists: give another file name.")
             return None
         path.write_text(brick_settings.dumps(self.settings()), encoding="utf-8", newline="\n")

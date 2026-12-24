@@ -19,6 +19,8 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ._io import new_name
+
 
 @dataclass(frozen=True)
 class LockHolder:
@@ -108,7 +110,7 @@ def exclusive_lock(path: Path) -> Iterator[LockHolder]:
         uuid.uuid4().hex,
     )
     try:
-        handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        handle = os.open(new_name(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
     except FileExistsError:
         raise LockHeldError(path, read_holder(path) or LockHolder("", 0)) from None
     try:

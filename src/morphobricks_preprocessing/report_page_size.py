@@ -20,6 +20,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from .image_type import RGB
 from .length_units import to_micrometers
 from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
@@ -369,7 +370,8 @@ def _ends(images: Sequence[_Image], of: str) -> tuple[_Image, _Image]:
 def _pixels(images: Sequence[_Image]) -> str:
     low, high = _ends(images, "count")
     if low.pixels == high.pixels:
-        return f"Every image has {_by(low.pixels)} pixels (height × width)"
+        who = "The image has" if len(images) == 1 else "Every image has"
+        return f"{who} {_by(low.pixels)} pixels (height × width)"
     return f"The images have from {_by(low.pixels)} to {_by(high.pixels)} pixels (height × width)"
 
 
@@ -428,13 +430,21 @@ def _table(inputs: PageInputs, sizes: _Sizes) -> str:
     return f"<details><summary>{esc(f'All {len(rows)} sizes')}</summary>{table}</details>"
 
 
+def _image_type(inputs: PageInputs) -> str:
+    """Return what the images' channels are; never the kind of light, which is not recorded."""
+    if inputs.manifest.image_type == RGB:
+        return "colour (RGB)"
+    several = any(len(f.channel_ids) > 1 for f in inputs.manifest.files)
+    return "separate channels" if several else "one channel per image"
+
+
 def data_facts(inputs: PageInputs) -> list[tuple[str, str]]:
     """Return the rows of what the run recorded about its images as a whole."""
     m = inputs.manifest
     files = m.files
     return [
         ("Pixel type", m.dtype or "mixed"),
-        ("Image type", m.image_type or "fluorescence channels (no RGB declared)"),
+        ("Image type", _image_type(inputs)),
         (
             "Z projection",
             projection_text(inputs)

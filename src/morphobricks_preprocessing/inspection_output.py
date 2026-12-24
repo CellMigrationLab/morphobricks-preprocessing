@@ -27,7 +27,6 @@ run measured, reduced by :mod:`.inspection_render` (never re-read or recomputed 
 
 from __future__ import annotations
 
-import errno
 import json
 import os
 import struct
@@ -40,6 +39,7 @@ from uuid import UUID, uuid5
 import numpy as np
 import tifffile
 
+from ._io import new_name
 from .entry_declaration import EntryDeclaration
 from .entry_record import canonical_json
 from .inspection_inventory import (
@@ -181,16 +181,6 @@ def _plain(value: object, what: str) -> object:
         raise InspectionError(f"{what} is not plain JSON data: {exc}") from exc
 
 
-def _new_name(path: Path) -> Path:
-    """Return ``path``, refusing a name that exists, a dangling link too.
-
-    An exclusive open refuses it on POSIX; Windows creates the target of a dangling link.
-    """
-    if os.path.lexists(path):
-        raise FileExistsError(errno.EEXIST, "File exists", str(path))
-    return path
-
-
 class InspectionWriter:
     """Writes one output's inspection folder from what its run measured (ADR 0015 I1).
 
@@ -305,7 +295,7 @@ class InspectionWriter:
         """Write one new file (never over another, nor through a link) and keep its entry."""
         if relative in self._files:
             raise InspectionError(f"inspection file {relative} was given twice")
-        path = _new_name(self._folder(relative) / relative.rsplit("/", 1)[-1])
+        path = new_name(self._folder(relative) / relative.rsplit("/", 1)[-1])
         with open(path, "xb") as handle:  # refuses any existing name, a dangling link too
             if array is None:
                 handle.write(data)
@@ -430,7 +420,7 @@ class InspectionWriter:
         """
         if not self.enabled:
             return ()
-        path = _new_name(self._folder(FILE) / FILE)
+        path = new_name(self._folder(FILE) / FILE)
         with open(path, "x", encoding="utf-8", newline="\n") as handle:
             handle.write(canonical_json(self.record()) + "\n")
         check_inspection(self.folder, self._declaration, self._values, image_keys, self._inputs)

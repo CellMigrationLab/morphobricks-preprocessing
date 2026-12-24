@@ -257,12 +257,6 @@ def intensity_findings_html(report: IntensityReport, labels: RunLabels = NO_LABE
     return table + ui.status("info", "What to do", actions, raw=True)
 
 
-def _png(figure: Figure) -> bytes:
-    buffer = io.BytesIO()
-    figure.savefig(buffer, format="png", dpi=100)
-    return buffer.getvalue()
-
-
 def plane_png(plane: Plane, size: float = 4.2) -> bytes:
     """Render a plane as a PNG image for the preview."""
     pixels = plane.pixels

@@ -23,14 +23,22 @@ from morphobricks_preprocessing.channel_identity_model import (
     Unit,
 )
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
+from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_findings import shared_shifts, standing_out
+from morphobricks_preprocessing.report_page_findings import (
+    AT_LEAST,
+    AT_MOST,
+    StandOut,
+    shared_shifts,
+    standing_out,
+)
 from morphobricks_preprocessing.report_page_model import (
     PageInputs,
     Picture,
 )
+from morphobricks_preprocessing.report_page_repeats import HIGH
 from morphobricks_preprocessing.report_page_sections import Section
 from morphobricks_preprocessing.report_page_shots import (
     pair_shots,
@@ -116,6 +124,52 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
     assert {r.path for r in ranked} == flagged  # the check decides who is named, nothing else
     shown = card(with_findings(inputs, found), "Look at 3 images that stand out")
     assert "3 of 13 images are far from the others of the same repeat" in shown.found
+    assert "1.5-fold or more, and outside the usual spread of these" in shown.found
+
+
+@pytest.mark.parametrize(
+    ("others", "value", "said"),
+    [
+        ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31× the others (many of"),
+        ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2× the others (this image is"),
+        ([64000, 64100, 64200, 64300, 65535], 20000, "><DNA brightest pixels: 0.31× the others</p"),
+    ],
+)
+def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said):
+    found = intensity({"A": {"day1": [(100, v) for v in (*others, value)]}})
+    (item,) = [i for i in standing_out(found) if i.value == value]
+    shown = page_actions._pairs_html(inputs, found, [item])
+    assert said in shown.replace("<br>", "><")
+    colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
+    shown = page_actions._pairs_html(colour, found, [item])
+    assert "saturated" not in shown  # the highest value is usually the white glass there
+
+
+@pytest.mark.parametrize(
+    ("ratio", "bound", "said"),
+    [
+        (1.9, "", False), (2.0, "", True), (0.5, "", True), (1.9, AT_LEAST, None),
+        (3.2, AT_LEAST, True), (0.6, AT_MOST, None), (0.4, AT_MOST, True), (1.8, AT_MOST, None),
+    ],
+)  # fmt: skip
+def test_a_saturated_value_leaves_open_whether_a_difference_is_twofold(ratio, bound, said):
+    summary = intensity({"A": {"day1": [(100, 900)]}}).summaries[0]
+    item = StandOut(summary, "DNA", HIGH, 10_000 * ratio, 10_000, ("DNA",), bound)
+    assert item.twofold is said
+
+
+def test_the_card_does_not_deny_what_a_saturated_value_hides(inputs):
+    others = [(100, v) for v in (34000, 34100, 34200, 34300, 34400)]
+    found = with_findings(inputs, intensity({"A": {"day1": [*others, (100, 65535)]}}))
+    text = card(found, "Look at 1 image that stands out").found
+    assert "In none of them the difference is certainly 2-fold or more. In 1 it can be" in text
+
+
+def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):
+    found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
+    body = card(with_findings(inputs, found), "Look at 1 image that stands out").body
+    assert "strongest first</summary>" not in body and "18× the others" in body
+    assert "<strong>A/day1/10.tif</strong>" in body  # the path --exclude needs
 
 
 def test_a_typical_image_is_never_one_that_is_named(inputs):
@@ -253,6 +307,7 @@ def test_ratios_are_written_without_powers_of_ten():
     assert [svg.times(r) for r in (325.4, 17.3, 2.5, 1.004, 0.23, None)] == [
         "325×", "17×", "2.5×", "1.00×", "0.23×", "no ratio: a value is 0 or below",
     ]  # fmt: skip
+    assert [svg.times(r) for r in (1.99, 2.0, 0.503, 0.5)] == ["1.99×", "2×", "0.503×", "0.5×"]
     assert svg.times(1.03) == "1.03×" and svg.times(float("inf")) == "∞×"
 
 
@@ -285,6 +340,15 @@ def test_the_map_frames_the_images_the_table_counts_in_every_channel(inputs):
     assert "flagged: 1 image, as in the table at the top" in drawn
     marks = re.findall(r'<rect class="d3 named"[^>]*data-tip="(\d+)\.tif', drawn)
     assert marks == ["02", "02"]  # once in each channel's map
+
+
+def test_the_map_says_how_many_images_are_flagged_in_its_own_channel(inputs):
+    found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}}, ("DNA", "RNA"))
+    found = replace(found, issues=tuple(i for i in found.issues if i.channel == "DNA"))
+    drawn = svg.image_map(inputs, found, {}, None, {"A/day1/10.tif"})
+    assert "at the top; 1 of them in DNA<" in drawn and "at the top; 0 of them in RNA<" in drawn
+    whole = svg.image_map(inputs, replace(found, issues=()), {}, None, {"A/day1/10.tif"})
+    assert "of them in" not in whole  # an image flagged in no channel, such as one without tissue
 
 
 def test_values_of_a_few_grey_levels_have_no_colour_on_the_map(inputs):

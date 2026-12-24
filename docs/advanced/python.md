@@ -206,13 +206,14 @@ after an upgrade.
 ### Validating
 
 `validate_dataset(experiment, output_folder=None, *, exclude=None, masks_folder=None,
-mask_axes=None, missing_as_singleton=None, write_report=True)` is the command `check`. It returns
-`check.ok`, `check.issues`, `check.suggested_axes` (a suggestion only),
+mask_axes=None, missing_as_singleton=None, keep_z_stacks=None, write_report=True, axes=None)` is the
+command `check`. Give `axes` as you will give them to the run, and the images are judged with these
+roles. It returns `check.ok`, `check.issues`, `check.suggested_axes` (your `axes`, else a suggestion only),
 `check.image_type.suggested` and `check.report`. With `write_report=False` it writes nothing.
 
 ### Planning
 
-`plan_preprocessing` takes the same inputs plus `axes`, reads the headers only, and says where
+`plan_preprocessing` takes the same inputs, reads the headers only, and says where
 each input comes from:
 
 - `plan.axes_source` is `"given"`, `"recorded"` (from the previous run) or `"headers"` (every

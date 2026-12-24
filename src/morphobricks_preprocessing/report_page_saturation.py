@@ -23,12 +23,14 @@ SHOWN = 500
 
 
 GLASS = (
-    "These are colour images: their pixels at the highest value are the bare, white glass. That "
-    "says nothing about the stains, and no image is flagged for it."
+    "These are colour images: bare, white glass can be at the highest value in all three colours, "
+    "which says nothing about the stains. Where one colour has a larger share than the others, "
+    "some pixels are at it in some colours only: tinted glass, or a strong stain whose colour is "
+    "cut off. No image is flagged for either."
 )
 FEWER_BITS = (
-    "A camera with fewer bits than the files saturates below that value (a 12-bit camera at "
-    "4,095), which is not seen here."
+    "This page cannot see a camera with fewer bits than the files, which saturates below that "
+    "value (a 12-bit camera at 4,095): look at the highest value of each channel in Fiji."
 )
 """Said wherever the page speaks of the highest value a file can hold."""
 
@@ -77,7 +79,7 @@ def saturation_line(inputs: PageInputs) -> str:
         return f"{text}. {FEWER_BITS}"
     text = (
         f"Saturated pixels: at most {percent(share)} of an image ({path.rsplit('/', 1)[-1]}, "
-        f"{channel})"
+        f"{channel}{_all_times(inputs, path)})"
     )
     signal = [(s, key) for key, (_, s) in _of_signal(inputs).items() if s is not None]
     if not signal:
@@ -86,6 +88,12 @@ def saturation_line(inputs: PageInputs) -> str:
     if (image, name) == (path, channel):
         return f"{text}, {percent(most)} of its signal."
     return f"{text}, and {percent(most)} of the signal ({image.rsplit('/', 1)[-1]}, {name})."
+
+
+def _all_times(inputs: PageInputs, path: str) -> str:
+    """Return that a movie's share is of all its time points; empty for any other image."""
+    times = next((f.t_count for f in inputs.manifest.files if f.relative_path == path), 1)
+    return f"; its {times} time points together, one alone can have more" if times > 1 else ""
 
 
 def saturation_html(inputs: PageInputs) -> str:
@@ -110,7 +118,9 @@ def saturation_html(inputs: PageInputs) -> str:
         else ". "
     )
     note += (
-        f"The other {len(found) - len(some):,} of {len(found):,} image channels have none."
+        "Every image channel measured has some."
+        if len(some) == len(found)
+        else f"The other {len(found) - len(some):,} of {len(found):,} image channels have none."
         if some
         else f"None of the {len(found):,} image channels has one."
     )

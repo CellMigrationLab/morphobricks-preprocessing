@@ -154,6 +154,25 @@ def add_keep_z_stacks(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def add_axes(parser: argparse.ArgumentParser, otherwise: str) -> None:
+    """Add ``--axes``, which ``check`` and ``run`` take alike (issue #914).
+
+    Parameters
+    ----------
+    parser
+        The ``check`` or ``run`` command's parser.
+    otherwise
+        What the command does without it, the end of the help.
+    """
+    parser.add_argument(
+        "--axes",
+        metavar="ROLES",
+        help="roles of the stored dimensions, in their stored order: Y and X are image height "
+        "and width, C is channel, Z is depth, T is time, - an unused length-1 dimension (for "
+        f"example CYX). {otherwise}",
+    )
+
+
 def add_run_arguments(run: argparse.ArgumentParser) -> None:
     """Add the options of ``run`` after the shared ones.
 
@@ -170,13 +189,10 @@ def add_run_arguments(run: argparse.ArgumentParser) -> None:
 
 def _run_inputs(run: argparse.ArgumentParser) -> None:
     """Add the inputs of ``run``; each one left out is the earlier run's (design v0.4 §1)."""
-    run.add_argument(
-        "--axes",
-        metavar="ROLES",
-        help="roles of the stored dimensions, in their stored order: Y and X are image height "
-        "and width, C is channel, Z is depth, T is time, - an unused length-1 dimension (for "
-        "example CYX). 'check' prints the suggested value. Needed for the first run unless "
-        "every image names its axes, and again for plain stacks that are new or changed",
+    add_axes(
+        run,
+        "'check' prints the suggested value. Needed for the first run unless every image names "
+        "its axes, and again for plain stacks that are new or changed",
     )
     run.add_argument(
         "--image-type",

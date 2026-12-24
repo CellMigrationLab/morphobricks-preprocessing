@@ -13,6 +13,7 @@ Windows, where files have no such modes, nothing is changed.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import os
 import shutil
@@ -49,6 +50,18 @@ def write_text_atomic(
     if parents:
         path.parent.mkdir(parents=True, exist_ok=True)
     return write_atomic(path, text, sync=sync)
+
+
+def new_name(path: Path) -> Path:
+    """Return ``path``, refusing a name that exists, a dangling link too.
+
+    Called in every exclusive create (``open(new_name(path), "x")``) in a folder others can
+    write to: POSIX refuses the link itself there, but Windows follows a dangling link and
+    creates its target, outside the folder.
+    """
+    if os.path.lexists(path):
+        raise FileExistsError(errno.EEXIST, "File exists", str(path))
+    return path
 
 
 def new_file_mode() -> int:

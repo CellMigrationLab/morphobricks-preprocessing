@@ -63,7 +63,7 @@ from .planes import (
     format_bytes,
 )
 from .tiff_pieces import _largest
-from .tiff_runs import stored_in_one_run
+from .tiff_runs import stored_in_one_run, stored_page
 from .zarr_input import NgffImage, is_zarr_store, without_coalescing
 
 OPEN_BYTES = 2 * window_memory.MIB
@@ -202,7 +202,7 @@ def _page(series: tifffile.TiffPageSeries, index: int) -> tifffile.TiffPage | ti
     A page's pieces can compress very differently from the first page's (a blank plane next
     to a noisy one), and ``tifffile`` reads the page it decodes with its own byte counts.
     """
-    page = series.pages[index]
+    page = stored_page(series, index)
     return series.keyframe if page is None else page
 
 

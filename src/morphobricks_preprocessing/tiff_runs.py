@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import contextlib
 import itertools
+import logging
 import math
 import operator
+import struct
 from collections.abc import Iterable, Iterator, Sequence
 from typing import TYPE_CHECKING
 
@@ -23,6 +25,8 @@ from .plane_errors import PlaneReadError
 
 if TYPE_CHECKING:
     import os
+
+logger = logging.getLogger(__name__)
 
 
 def stored_in_one_run(page: tifffile.TiffPage | tifffile.TiffFrame) -> bool:
@@ -113,8 +117,9 @@ def refuse_other_layout(
 ) -> None:
     """Refuse a page whose own header describes other pixels than the image's first page.
 
-    Only a page in another file of an image stored over several files has a header of its own
-    here; read with the first page's layout, it would fail without a reason, or with ``pieces``
+    A page in another file of an image stored over several files has a header of its own, and so
+    has a page of a stack that tifffile looks for only when it is read, as in a damaged file;
+    read with the first page's layout, it would fail without a reason, or with ``pieces``
     (read in windows or blocks) be cut into strips or tiles of the wrong size.
 
     Raises
@@ -126,12 +131,14 @@ def refuse_other_layout(
     if own is keyframe or _layout(own, pieces) == _layout(keyframe, pieces):
         return
     rows, columns = int(own.shaped[2]), int(own.shaped[3])
+    where, damaged = "its header", "The file may be damaged"
+    if own.parent is not keyframe.parent:
+        where = "it is stored in another file of the image, whose header"
+        damaged = "One of the files may be damaged, or not of this image"
     raise PlaneReadError(
-        f"A page of {path} cannot be read: it is stored in another file of the image, whose "
-        f"header gives it {rows} x {columns} pixels of type {own.dtype}, stored "
-        f"{'in tiles' if own.is_tiled else 'in strips'}, unlike the image's first page. One of "
-        "the files may be damaged, or not of this image. Open the image in the program that "
-        "wrote it and save it again."
+        f"A page of {path} cannot be read: {where} gives it {rows} x {columns} pixels of type "
+        f"{own.dtype}, stored {'in tiles' if own.is_tiled else 'in strips'}, unlike the image's "
+        f"first page. {damaged}. Open the image in the program that wrote it and save it again."
     )
 
 
@@ -155,6 +162,45 @@ def has_series(tif: tifffile.TiffFile, path: str | os.PathLike) -> bool:
         ) from exc
 
 
+CUT_SHORT = (
+    " The file is damaged or incomplete: copy it again from the original, or open it in the "
+    "program that wrote it and save it again."
+)
+"""What to do about a page missing from the file; a run's message says it once per image."""
+
+
+def _find_page(
+    series: tifffile.TiffPageSeries, index: int
+) -> tuple[tifffile.TiffPage | tifffile.TiffFrame | None, str]:
+    """Return page ``index`` of a series, or None and why its header cannot be used.
+
+    The first page can announce more pages than a file cut short still holds: tifffile looks for
+    a page's header only when the page is asked for, and fails then (#910). Only the errors of a
+    header that is lost or not like the first page's are caught: any other is a fault of a
+    program, or of the disk, and says nothing of the file.
+    """
+    missing = f"is missing from the file.{CUT_SHORT}"
+    try:
+        return series.pages[index], missing  # None: OME metadata lists it and no file holds it
+    except (IndexError, struct.error, tifffile.TiffFileError):
+        logger.debug("Page %d of a TIFF series cannot be found", index, exc_info=True)
+        return None, missing
+    except RuntimeError as exc:
+        if "incompatible keyframe" not in str(exc):
+            raise
+        return None, (
+            "is stored differently from the first page. Open the file in the program that wrote "
+            "it and save it again, with every page of one size and stored in the same way."
+        )
+
+
+def stored_page(
+    series: tifffile.TiffPageSeries, index: int
+) -> tifffile.TiffPage | tifffile.TiffFrame | None:
+    """Return the header of a page to plan its read, or None if :func:`page_to_read` refuses it."""
+    return _find_page(series, index)[0]
+
+
 def page_to_read(
     series: tifffile.TiffPageSeries, index: int, path: str | os.PathLike, *, pieces: bool = False
 ) -> tifffile.TiffPage | tifffile.TiffFrame:
@@ -163,11 +209,12 @@ def page_to_read(
     Raises
     ------
     PlaneReadError
-        If the page is missing, or as :func:`refuse_other_layout`.
+        If the page is missing or its header is not like the first one's, or as
+        :func:`refuse_other_layout`.
     """
-    page = series.pages[index]
+    page, why = _find_page(series, index)
     if page is None:
-        raise PlaneReadError(f"Page {index} of {path} is missing from the file.")
+        raise PlaneReadError(f"Page {index} of {path} {why}")
     refuse_other_layout(page, series.keyframe, path, pieces=pieces)
     return page
 

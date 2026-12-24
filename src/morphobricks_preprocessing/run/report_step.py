@@ -58,6 +58,7 @@ from ..report_page_source import (
 from ..report_page_volume_pictures import kept_pictures, run_pictures
 from ..validation import ValidationIssue
 from .generation import MOVED_IN_ORDER, PUBLISH_FOLDER
+from .mask_records import MaskRecords
 from .phases import OUTLINES, PICTURES
 from .state import RunState
 from .volume_staging import StagedVolume
@@ -98,6 +99,7 @@ def _with_pictures(
     root: Path,
     masks: MaskInventory | None,
     roots: Sequence[str],
+    kept: MaskRecords | None,
     *,
     verify: bool,
     checking: Checking | None = None,
@@ -106,8 +108,9 @@ def _with_pictures(
     """Return ``inputs`` with the pictures its page shows, read from the images and masks.
 
     First each mask is compared with the channels of its images, in up to ``compared`` images,
-    which says where it is drawn.
+    which says where it is drawn. Its numbers are ``kept`` only where the run checks content.
     """
+    kept = kept if inputs.manifest.settings.verify_content else None
     memo = ContentMemo()  # one page: an unchanged image is hashed once for both
     told, comparing = (
         {
@@ -118,7 +121,7 @@ def _with_pictures(
         for phase in (PICTURES, OUTLINES)
     )
     inputs = replace(
-        inputs, follows=read_follows(inputs, root, masks, images=compared, **comparing)
+        inputs, follows=read_follows(inputs, root, masks, images=compared, kept=kept, **comparing)
     )
     pictures = read_pictures(inputs, plan(inputs), root, masks, roots, **told)
     return replace(inputs, pictures=pictures)
@@ -133,8 +136,8 @@ def write_run_page(
     removes: Sequence[str] = (),
     records: Sequence[object] = (),
     volumes: Mapping[str, StagedVolume] | None = None,
-) -> Path:
-    """Write the page of the generation staged in ``staged``; return its path.
+) -> MaskRecords:
+    """Write the page of the generation staged in ``staged``; return what to keep once published.
 
     ``report`` is the run's report as data, with the manifest's SHA-256; ``checks`` the
     intensity and channel identity reports the manifest records; ``qc`` the QC rows;
@@ -146,7 +149,7 @@ def write_run_page(
     masks_folder = None if pre.masks is None or pre.masks.folder is None else pre.masks.folder
     roots = [str(root), str(run.output), str(staged)]
     roots += [str(masks_folder)] if masks_folder else []
-    target = staged / REPORT_HTML_FILENAME
+    target, kept = staged / REPORT_HTML_FILENAME, MaskRecords(run.output, root, pre.masks, {})
     manifest_path = staged / MANIFEST_FILENAME
     try:
         described = None if run.description is None else run.description.description
@@ -156,6 +159,8 @@ def write_run_page(
         states = mask_page(
             manifest, described, run.output, masks_root=masks_folder, experiment_root=root
         )
+        files = (manifest.masks or {}).get("files", ())
+        kept.contents = {(f.get("image"), f["path"]): f.get("content_sha256") for f in files}
         findings = Findings(RUN, checks[0], checks[1])
         # verify_content: no content check here, the run's last check before its commit
         # (pipeline._final_content_check) hashes every image after this page is staged.
@@ -167,6 +172,7 @@ def write_run_page(
             root,
             pre.masks,
             roots,
+            kept,
             verify=False,
             checking=run.checking,
             compared=RUN_IMAGES,
@@ -178,7 +184,8 @@ def write_run_page(
         problem = scrub(f"The report page could not be built ({type(exc).__name__}: {exc}).", roots)
         sha256 = report.get("manifest_sha256")
         page = failure_page(sha256 if isinstance(sha256, str) else None, problem)
-    return write_text_atomic(target, page)
+    write_text_atomic(target, page)
+    return kept
 
 
 def refresh_page(
@@ -186,11 +193,13 @@ def refresh_page(
     experiment_root: Path,
     found: tuple[MaskInventory, Sequence[ValidationIssue], MaskReport],
     checking: Checking | None = None,
+    kept: MaskRecords | None = None,
 ) -> Path | None:
     """Write the page again after the mask step (the caller holds the output folder's lock).
 
     ``found`` is the inventory the step read, its refusals and its report; ``checking`` is told
-    each picture (:data:`.phases.OUTLINES`, :data:`.phases.PICTURES`). Returns the page,
+    each picture (:data:`.phases.OUTLINES`, :data:`.phases.PICTURES`), ``kept`` the records
+    of the run's own masks. Returns the page,
     or None when there is no completed run or the page could not be built (logged).
     """
     if not (output / MANIFEST_FILENAME).is_file() or (output / PUBLISH_FOLDER).exists():
@@ -211,8 +220,10 @@ def refresh_page(
         )
         verify = bool(manifest.settings.verify_content)
         page_in = _with_pictures(
-            page_in, experiment_root, inventory, roots, verify=verify, checking=checking
+            page_in, experiment_root, inventory, roots, kept, verify=verify, checking=checking
         )
+        if kept is not None:
+            kept.write_follows()
         page_in = kept_pictures(page_in, _published_page(output))
         page = render_page(page_in, _outputs(output))
     except ReportSourceError as exc:

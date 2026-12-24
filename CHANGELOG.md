@@ -6,6 +6,13 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## v0.12.0a1 (2026-12-24)
+
+Alpha of v0.12.0, for testing with the other bricks. It holds every change listed one by one in
+[`changelog.d/`](changelog.d/); v0.12.0 lists them here. The notebooks and the installation
+pages keep pointing to v0.11.3, the current release. Rows computed by this alpha are computed
+again by v0.12.0.
+
 ## v0.11.3 (2026-12-21)
 
 Patch release: a run moved or copied together with its masks keeps its mask checks (v0.11.2

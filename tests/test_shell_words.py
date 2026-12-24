@@ -20,6 +20,7 @@ from morphobricks_preprocessing.cli import check_status
 from morphobricks_preprocessing.cli_run import completed_text
 from morphobricks_preprocessing.required_description import fix_text
 from morphobricks_preprocessing.shell_words import quote_word
+from shell_split import crt_split
 
 WINDOWS = {
     r"C:\data\exp": r"C:\data\exp",  # bare: no Windows shell treats these specially
@@ -81,33 +82,6 @@ SHELL_SPECIAL = set('%!$`"\u201c\u201d\u201e') - {'"'}
 _ENV = {"USERNAME": "jane", "TAG": "2", "HOME": r"C:\Users\jane", "x": "1"}
 
 
-def _crt_split(line: str) -> list[str]:
-    """Split a command line as the Microsoft C runtime does (the inverse of list2cmdline)."""
-    words, word, quoted, backslashes, started = [], [], False, 0, False
-    for char in line:
-        if char == "\\":
-            backslashes += 1
-            continue
-        if char == '"':
-            word.append("\\" * (backslashes // 2))
-            if backslashes % 2:
-                word.append('"')
-            else:
-                quoted, started = not quoted, True
-        elif char in " \t" and not quoted:
-            word.append("\\" * backslashes)
-            if word != [""] * len(word) or started:
-                words.append("".join(word))
-            word, started = [], False
-        else:
-            word.append("\\" * backslashes + char)
-        backslashes = 0
-    word.append("\\" * backslashes)
-    if "".join(word) or started:
-        words.append("".join(word))
-    return words
-
-
 def _cmd(line: str, delayed: bool) -> str:
     """Expand a line as cmd.exe does: %VAR% (inside double quotes too), !VAR! when delayed."""
     import re
@@ -136,7 +110,7 @@ def _powershell(line: str) -> str:
 def test_on_windows_a_pasted_word_is_the_word_or_names_no_folder(windows, word, shell):
     """The printed word, pasted, is the word itself or no legal Windows path, never another."""
     printed = quote_word(word)
-    (received,) = _crt_split(shell(printed))
+    (received,) = crt_split(shell(printed))
     assert received == word or "<" in received  # "<" is in no Windows file or folder name
     assert not SHELL_SPECIAL & set(printed)  # nothing any shell expands is pasted
 
@@ -195,7 +169,9 @@ _RECORD = "import json, sys; print(json.dumps(sys.argv[1:]))"
 
 
 @pytest.mark.skipif(os.name != "nt", reason="native cmd.exe and PowerShell")
-@pytest.mark.parametrize("word", [*EXPANDED, r"C:\Users\Jane Doe\exp", "a,b", "@args"])
+@pytest.mark.parametrize(
+    "word", [*EXPANDED, r"C:\Users\Jane Doe\exp", "C:\\my folder\\", "a,b", "a&b", "@args"]
+)
 def test_native_windows_shells_receive_the_word_or_no_folder(tmp_path, monkeypatch, word):
     """Each Windows shell, as installed, given the printed word: the argv the program records."""
     import base64

@@ -23,6 +23,7 @@ from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.inspection_display import box_grid, read_labels, read_labels_on
 from morphobricks_preprocessing.report_kit_style import CSS
+from morphobricks_preprocessing.report_page import _checked_card
 from morphobricks_preprocessing.report_page_design import picture_html, repeats_question
 from morphobricks_preprocessing.report_page_mask_shots import (
     CONDITIONS,
@@ -32,8 +33,9 @@ from morphobricks_preprocessing.report_page_mask_shots import (
     mask_shots,
 )
 from morphobricks_preprocessing.report_page_masks import astray_card, mask_cards
-from morphobricks_preprocessing.report_page_model import Picture, Shot
+from morphobricks_preprocessing.report_page_model import CHECKED, NOT_CHECKED, Picture, Shot
 from morphobricks_preprocessing.report_page_saturation import (
+    GLASS,
     percent,
     saturation_html,
     saturation_line,
@@ -147,7 +149,39 @@ def test_the_wrong_mask_card_says_no_more_than_was_measured(inputs):
     assert not any("other masks" in step for step in card.steps)  # this run has one mask
     assert "do not match" not in card.title + card.found + text(experiment_card(inputs))
     said = more._checked_headline(4, 4, 0, 0, 1)
-    assert said.endswith("but in 1 image they may not match")
+    assert "in 1 image the outlines may not match" in said and "was not checked" not in said
+
+
+def test_an_image_in_doubt_keeps_the_row_that_says_fit_was_not_checked(inputs):
+    files = tuple(replace(f, state="checked") for f in inputs.masks.files)
+    page = replace(inputs, masks=replace(inputs.masks, files=files))
+    section = more.masks_section(page)
+    assert section.chips == ("check", "format")
+    row = _checked_card(page, [section], [])  # the other masks were not checked for their fit
+    assert "Not checked, or only in part" in row and "Fit not checked" in row
+    assert "in 1 image the outlines may not match" in row
+    fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
+    fine = replace(page, follows=replace(inputs.follows, found=fits))
+    assert more.masks_section(fine).chips == ("format",)
+
+
+def test_partly_checked_masks_keep_both_statements(inputs):
+    files = tuple(
+        replace(f, state=CHECKED if i else NOT_CHECKED) for i, f in enumerate(inputs.masks.files)
+    )
+    page = replace(inputs, masks=replace(inputs.masks, files=files))
+    section = more.masks_section(page)
+    assert section.chips == ("check", "partial")
+    row = _checked_card(page, [section], [])
+    assert "1 not checked yet" in row and "in 1 image the outlines may not match" in row
+
+
+def test_with_two_images_the_card_speaks_of_the_other_one(inputs):
+    (card,) = astray_card(inputs, [])
+    assert "In at least half of the other images one is." in card.found
+    two = tuple(i for i in inputs.follows.found if i.path in (WRONG, PATHS[0]))
+    (card,) = astray_card(replace(inputs, follows=replace(inputs.follows, found=two)), [])
+    assert "In the other image one is." in card.found
 
 
 def test_the_other_masks_of_a_named_image_are_to_be_checked_too(inputs):
@@ -156,6 +190,7 @@ def test_the_other_masks_of_a_named_image_are_to_be_checked_too(inputs):
     masks = replace(inputs.masks, declared=declared, files=(*inputs.masks.files, *files))
     (card,) = astray_card(replace(inputs, masks=masks), [])
     assert "Doubt also Cells there" in card.found
+    assert card.title.startswith("The outlines of Cells, Nuclei may not match")
 
 
 def test_most_images_are_read_in_the_channel_of_their_mask_only(run, inputs, monkeypatch):
@@ -312,9 +347,27 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
             "the outlines of Nuclei may be wrong in 1 image; missing outlines not checked: Nuclei",
         ],
     ]
-    assert "no image flagged; 1 image whose outlines may not match" in card
+    alone = "no image flagged (too few images to compare them with each other); "
+    assert f"{alone}1 image whose outlines may not match" in card
+    assert "the order can differ" in card and "alphabetical" not in card
     assert text(run[2]).index("The experiment") < text(run[2]).index("What was checked")
     assert "Run the mask step to see the number of cells per image" in run[1]
+
+
+def test_a_run_without_masks_and_one_of_one_image_say_so(inputs):
+    assert "No mask is recorded" not in experiment_card(inputs)
+    none = replace(inputs.masks, files=(), relationships=None)
+    one = replace(inputs.manifest, files=inputs.manifest.files[:1])
+    shown = experiment_card(replace(inputs, masks=none, manifest=one))
+    assert (
+        "No mask is recorded in this run." in shown and "1 image. The image has 128 × 128" in shown
+    )
+
+
+def test_what_is_never_checked_is_said_in_the_open(run):
+    shown = text(run[2])
+    assert "Not judged in any image: focus, debris, and bleed-through" in shown
+    assert "Your images were read, not changed." in shown
 
 
 def test_conditions_that_differ_never_share_one_number(inputs):
@@ -392,8 +445,33 @@ def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
     line = saturation_line(with_findings(inputs, found))
     for said in (line, none, shown):  # clipped at 4,095 in 16-bit files is not seen here
         assert "12-bit camera at 4,095" in said and "no saturation" not in said
+        assert "This page cannot see" in said and "not seen here" not in said
     assert "None of the 2 image channels has one" in none
+    every = tuple(replace(s, saturated_fraction=(0.0004,)) for s in found.summaries)
+    every = saturation_html(with_findings(inputs, replace(found, summaries=every)))
+    assert "Every image channel measured has some." in every and "The other 0" not in every
     assert [percent(s) for s in (0, 1e-9, 0.01)] == ["0 %", "less than 0.001 %", "1 %"]
+
+
+def test_the_saturated_share_of_a_movie_is_said_to_be_of_all_its_time_points(inputs):
+    found = intensity({"A": {"day1": [(100, 900)]}})
+    summary = replace(found.summaries[0], saturated_fraction=(0.0004,))
+    page = with_findings(inputs, replace(found, summaries=(summary,)))
+    entry = replace(inputs.manifest.files[0], relative_path=summary.source_relative_path)
+    page = replace(page, manifest=replace(inputs.manifest, files=(entry,)))
+    assert "time points" not in saturation_line(page)
+    page = replace(page, manifest=replace(inputs.manifest, files=(replace(entry, t_count=43),)))
+    assert "its 43 time points together, one alone can have more" in saturation_line(page)
+
+
+def test_a_colour_that_is_full_alone_is_not_called_glass(inputs):
+    found = intensity({"A": {"day1": [(100, 255)]}}, ("B", "G", "R"))
+    summary = replace(found.summaries[0], saturated_fraction=(0.0, 0.0, 0.0013))
+    page = with_findings(inputs, replace(found, summaries=(summary,)))
+    page = replace(page, manifest=replace(inputs.manifest, image_type=RGB))
+    assert GLASS in saturation_html(page) and "in all three colours" in GLASS
+    assert GLASS not in saturation_html(with_findings(page, found))  # nothing is saturated
+    assert GLASS not in saturation_html(replace(page, manifest=inputs.manifest))
 
 
 @pytest.mark.parametrize(
@@ -419,7 +497,7 @@ def test_a_picture_names_its_channels_and_its_grey_range():
     colour = picture_html(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a")
     assert "red: DNA · green: ACTIN · blue: ER" in colour and "grey range" not in colour
     slide = picture_html(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a")
-    assert '">colour image</span>' in slide
+    assert '">colour image</span>' in slide and "each colour stretched for display" in slide
     absent = picture_html(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a")
     assert 'class="channel"' not in absent and "no scale bar" not in absent
 

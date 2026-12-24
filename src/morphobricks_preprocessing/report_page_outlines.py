@@ -170,8 +170,15 @@ def _whole_planes(inputs: PageInputs) -> dict[str, str]:
 
 def missing_title(inputs: PageInputs, found: Sequence[Missing]) -> str:
     """Return the title of the card on ``found``."""
-    masks = " and ".join(m.mask for m in found)
-    return f"Many {masks} may have no outline in {_named_conditions(inputs, found)}"
+    groups: dict[tuple[str, ...], list[Missing]] = {}
+    for m in found:  # each mask with its own conditions: another mask can be fine there
+        groups.setdefault(m.conditions, []).append(m)
+    first, *others = (
+        (" and ".join(m.mask for m in those), _named_conditions(inputs, those))
+        for those in groups.values()
+    )
+    title = f"Many {first[0]} may have no outline in {first[1]}"
+    return title + "".join(f", and many {masks} in {where}" for masks, where in others)
 
 
 def missing_text(inputs: PageInputs, found: Sequence[Missing]) -> str:
@@ -236,6 +243,8 @@ def missing_steps(inputs: PageInputs, found: Sequence[Missing]) -> tuple[str, ..
         "Look too at the conditions without a warning whose value is higher than the others': "
         "fewer missed cells stay under the limit.",
         "If cells were missed, correct the segmentation before you count or measure.",
+        "If only cells at the image border have none, they may have been left out on purpose: keep "
+        "the masks, and remember that the number per image is without them.",
         "If every cell has its outline, something else is bright (debris, haze, another "
         "structure): keep the masks.",
     )
@@ -316,10 +325,10 @@ def _alone(
     table = table_html(headers, rows, numeric=(2, 3, 4))
     return Action(
         "check",
-        f"{outer} without any {inner}: {alone:,} of {every:,} outlines ({percent(share)})",
+        f"{outer} with no {inner} inside: {alone:,} of {every:,} outlines ({percent(share)})",
         f"By condition: {each}. Such outlines can be small pieces left by the segmentation, or "
-        f"objects whose {inner} outline was missed. They are counted in the {outer} per image at "
-        "the top, and measured like the others.",
+        f"objects whose {inner} outline was missed or crosses their border. They are "
+        f"counted in the {outer} per image at the top, and measured like the others.",
         (
             "Open the first images of the table with both masks: small pieces, or real cells?",
             "If they are small pieces, remove them or segment again, then run preprocessing and "

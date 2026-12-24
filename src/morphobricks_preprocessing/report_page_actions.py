@@ -32,7 +32,10 @@ from .report_page_design import (
     repeats_by_condition,
     sort_issues,
 )
+from .report_page_films import unseen_films
 from .report_page_findings import (
+    AT_LEAST,
+    AT_MOST,
     UNLIKE_OTHERS,
     SharedShift,
     StandOut,
@@ -74,12 +77,14 @@ from .report_page_volumes import stacks_cards
 from .validation import plural
 
 MORE_CELLS = (
-    " The middle brightness is that of whole images, so a repeat with more cells per image is "
-    "brighter even when each cell is stained the same."
+    " The middle brightness is that of whole images, so a repeat with more cells or fibres per "
+    "image is brighter even when each is stained the same."
 )
 ONE_TITLE = {TISSUE_MOSTLY_LOST: "1 image with much less tissue than the others"}
 """The title of a check's card when it names one image, where it differs."""
 MISSING_CHANNEL = "channel_missing_from_repeats"
+SATURATED = {AT_MOST: "many of them are saturated", AT_LEAST: "this image is saturated"}
+"""Why a ratio is only a limit."""
 NAMED = 20
 """Images or folders named after one message at most."""
 
@@ -196,9 +201,13 @@ def _other_repeats(
 def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[StandOut]) -> str:
     """Return the first :data:`PAIRS` images, each beside a typical one of its repeat."""
     outliers, pairs, counts = {f.path for f in found}, [], object_counts(inputs)[0]
+    alone = len(found) == 1  # no list below gives its folder, which --exclude needs
     for index, item in enumerate(found[:PAIRS]):
+        shown_name = item.path if alone else item.path.rsplit("/", 1)[-1]
         this, typical = pair_shots(intensity, item, outliers, index)
         ratio = ratio_text(item) + ("" if item.ratio is None else " the others")
+        if item.bound and item.ratio and inputs.manifest.image_type != RGB:  # there: white glass
+            ratio += f" ({SATURATED[item.bound]})"
         others = [c for c in item.channels if c != item.channel]
         s = item.summary
         names = (inputs.condition(s.condition), inputs.repeat(s.condition, s.biological_repeat))
@@ -212,18 +221,40 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
             shown = inputs.pictures.get(typical.key)
             pictures += picture_html(shown, "a typical one", item.channel)
         pairs.append(
-            f'<div class="pair"><p><strong>{esc(item.path.rsplit("/", 1)[-1])}</strong><br>'
+            f'<div class="pair"><p><strong>{esc(shown_name)}</strong><br>'
             f"{'<br>'.join(esc(line) for line in (where, text, count) if line)}</p><div class="
             f'"pictures two">{pictures}</div></div>'
         )
     return f'<div class="pairs">{"".join(pairs)}</div>'
 
 
+def _images_text(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> str:
+    """Return how many images stand out, and how many of them by 2-fold or more."""
+    strong = sum(f.twofold is True for f in found)
+    unsure = sum(f.twofold is None for f in found)
+    without = sum(f.ratio is None for f in found)
+    text = (
+        f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
+        f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
+        f"({LISTED_FOLD:g}-fold or more, and outside the usual spread of these). "
+        f"{'In none' if not strong else f'In {strong}'} of them the difference is "
+        f"{'certainly ' if unsure else ''}2-fold or more."
+    )
+    if unsure:
+        text += f" In {unsure} it can be: a value is the highest the files can hold."
+    if without:
+        text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
+    if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):
+        text += (
+            " The middle brightness is that of the whole image: an image with more cells or "
+            "fibres is brighter even when each is stained the same."
+        )
+    return text
+
+
 def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> Action:
     """Return the card of the images far from the others of their repeat."""
     shown = min(PAIRS, len(found))
-    strong = sum(f.ratio is not None and f.change >= 1 for f in found)
-    without = sum(f.ratio is None for f in found)
     rows = [
         (
             i + 1,
@@ -241,34 +272,25 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         f"{ranked_bars(inputs, intensity, found, shown)}{_pairs_html(inputs, intensity, found)}"
         '<p class="figure-legend">The two images of a pair have one grey range. '
         f"{esc(measures_note(intensity))}</p>"
-        f"<details><summary>All {plural(len(found), 'image')}, the strongest first</summary>"
-        f"{table}</details>"
     )
+    if len(found) > 1:
+        body += (
+            f"<details><summary>All {len(found)} images, the strongest first</summary>"
+            f"{table}</details>"
+        )
     title = (
         f"Look at {shown} images first, of {len(found)} that stand out"
         if len(found) > shown
         else f"Look at {plural(len(found), 'image')} that {'stands' if shown == 1 else 'stand'} out"
     )
-    text = (
-        f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
-        f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
-        f"({LISTED_FOLD:g}-fold or more). "
-        f"{'In none' if not strong else f'In {strong}'} of them the difference is 2-fold or more."
-    )
-    if without:
-        text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
-    if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):
-        text += (
-            " The middle brightness is that of the whole image: an image with more cells is "
-            "brighter even when each cell is stained the same."
-        )
+    text = _images_text(inputs, intensity, found)
     pairs = [p for key, p in inputs.pictures.items() if key.startswith("image-")]
     look = "Compare the pairs below"
     if pairs and not any(p.png for p in pairs):
         look = "Open these images and a few others of their repeat (no picture could be shown)"
     steps = (
-        f"{look}: out of focus, debris, an empty field, another exposure, or only more or fewer "
-        "cells?",
+        f"{look}: out of focus, debris, an empty field, another exposure, or only more or less "
+        "stained material?",
         "If an image is faulty, leave it out: list it under “Exclude images” on the notebook's "
         "first page, or add --exclude IMAGE to the describe, check and run commands. Then run "
         "preprocessing again.",
@@ -396,8 +418,9 @@ def _unpaired(inputs: PageInputs) -> tuple[str, str, str]:
     """Return the kind, title and advice for repeats that are not in every condition."""
     found = repeats_by_condition(inputs).values()
     pair = (
-        "If the same repeat has another folder name in another condition, pair the folders on the "
-        "notebook's Replicates page and save the description again."
+        "If the same animal, culture or day has another folder name in another condition (similar "
+        "names do not show that), pair the folders on the notebook's Replicates page and save the "
+        "description again."
     )
     if found and sum(map(len, found)) == len(set().union(*found)):
         title = "Each biological repeat is in one condition only"
@@ -472,7 +495,8 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
         shifts, images = shared_shifts(inputs, intensity), standing_out(intensity)
         found += [_shift_action(inputs, intensity, s, i) for i, s in enumerate(shifts)]
         moving = in_named_series(inputs)
-        found += series_card([i for i in images if i.path in moving], len(intensity.summaries))
+        listed, unseen = [i for i in images if i.path in moving], named(unseen_films(inputs))
+        found += series_card(listed, len(intensity.summaries), unseen)
         if images := [i for i in images if i.path not in moving]:
             found.append(_images_action(inputs, intensity, images))
         found += _other_repeats(inputs, intensity, shifts)
