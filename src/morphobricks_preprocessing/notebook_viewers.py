@@ -226,7 +226,7 @@ class _Viewers:
         """Return, per channel, the image's own header name and the tag of its folder."""
         tags: tuple = ()
         if layout is not None and layout.usable and self.channel_grid.layouts:
-            tags = self.channel_grid.effective(layout)[0]
+            tags = self.channel_grid.shown_tags(layout)
         labels = list(self.channel_labels.labels)
         count = max(len(header.channel_names), len(tags))
         captions = []

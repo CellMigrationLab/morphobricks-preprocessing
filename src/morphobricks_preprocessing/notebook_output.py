@@ -5,14 +5,13 @@ lock while they write (design v0.4 §1). When another holder has it, the step sh
 :class:`_LockCard`: who holds it (computer, process ID, start time) and a button that
 removes the lock of a stopped run with the same rule as ``--remove-stale-lock``
 (:func:`.run.lock.remove_stale_lock`): only on that click, never the lock of a process
-still running on this computer. :class:`_ReportView` shows the report a check or a run
-wrote (``discovery_report.txt``), with where it is.
+still running on this computer. :class:`_ReportView` shows the plain report of a check, or of
+a run that made no report page (``discovery_report.txt``), with where it is.
 """
 
 from __future__ import annotations
 
 import html
-import json
 import logging
 from pathlib import Path
 
@@ -23,7 +22,6 @@ from .check_record import write_check_record
 from .dataset_check import check_findings
 from .discovery import default_output_folder
 from .discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
-from .report_view import report_html
 from .run import (
     LockHolder,
     NewerRunRefused,
@@ -161,7 +159,7 @@ class _LockCard:
 
 
 class _ReportView:
-    """Where the report of the last check or run is, and its text, folded."""
+    """Where the plain report of the last check or run is, and its text, folded."""
 
     def __init__(self) -> None:
         """Build the view, empty."""
@@ -188,12 +186,7 @@ class _ReportView:
             ],
             raw=True,
         )
-        try:
-            data = json.loads((output / REPORT_FILENAME).read_text(encoding="utf-8"))
-            self.text.value = report_html(data, text)
-        except (OSError, ValueError, AttributeError, TypeError):
-            # The data file cannot be read as written: the plain text, as before.
-            self.text.value = f"<pre style='white-space:pre-wrap'>{html.escape(text)}</pre>"
+        self.text.value = f"<pre style='white-space:pre-wrap'>{html.escape(text)}</pre>"
         self.box.selected_index = None
         ui.set_visible(self.box, True)
 

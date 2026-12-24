@@ -332,8 +332,8 @@ class _RestoreEarlier:
             ],
             raw=True,
         )
-        self.run_report.show(output, "The earlier run")
-        self.report_link.show(output, "The earlier run's report page.")
+        if not self.report_link.show(output, "The earlier run's report page."):
+            self.run_report.show(output, "The earlier run")
         self.csv_file.value = str(table)
         self.run_next.value = ui.next_steps(*RUN_NEXT)
 
@@ -466,8 +466,8 @@ class _RestoreEarlier:
         if not self._restoring:
             self._restored_from = None
 
-    def _save_answers(self, answers: object, *, rebuild: bool = True) -> bool:
-        saved = super()._save_answers(answers, rebuild=rebuild)
+    def _answer(self, answers: object, *, rebuild: bool = True) -> bool:
+        saved = super()._answer(answers, rebuild=rebuild)
         self._acted()
         return saved
 

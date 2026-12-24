@@ -74,6 +74,7 @@ pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
 import test_notebook_channel_step_acceptance as step  # noqa: E402
+from guide_driver import set_types  # noqa: E402
 from morphobricks_preprocessing.description_file import DRAFT_FILENAME  # noqa: E402
 from morphobricks_preprocessing.notebook_channels_guide import SAME_QUESTION  # noqa: E402
 from morphobricks_preprocessing.notebook_channels_view import save_change  # noqa: E402
@@ -166,18 +167,15 @@ def test_step_by_step_all_folders_back_from_colour_take_one_submit(tmp_path):
     assert nb.save_experiment()
 
 
-def test_pages_a_refused_folder_back_from_colour_after_a_restart_is_not_tagged(
-    tmp_path, statement_off
-):
-    nb, _, rows = _strict(tmp_path, statement_off)  # GONE and OTHER refused by their row
+def test_pages_a_refused_folder_back_from_colour_after_a_restart_is_not_tagged(tmp_path):
+    nb, _, rows = _strict(tmp_path)  # GONE and OTHER refused by their row
     _confirm(nb, rows, GONE, "override", None)
-    nb.channel_grid.types.radios[OTHER].value = "rgb"
+    set_types(nb, {OTHER: "rgb"})
     answer_all(nb)
     out = tmp_path / "out"
     assert nb.save_experiment() and not (out / DRAFT_FILENAME).exists()
     nb = opened_pages(tmp_path / "exp", tmp_path / "masks", out)
-    nb.channel_grid.types.radios[OTHER].value = "channels"
-    nb.channel_grid.same_channels.value = True  # fast mode: headers are read with no click
+    set_types(nb, {OTHER: "channels"})
     # before: tagged from the names saved for GONE
     assert not any(nb.draft_answers.units[OTHER].channels)
     rows = nb.channel_grid.by_repeat

@@ -17,10 +17,7 @@ guess:
   or separated (:func:`repeat_apart`);
 - each unit's header names are checked against the row (:func:`.channel_matrix.differences`,
   the first unit of the row being the reference for names that say no label): a unit whose
-  header contradicts it is listed with the contradiction, and not filled;
-- in fast mode (Spec ADR 0006) setting the row is the user's action for every unit it fills:
-  they are tagged on their own (``channels_from = "unit"``), which is how an experiment whose
-  repeats have an extra channel is described (owner decision: strict tagging for them).
+  header contradicts it is listed with the contradiction, and not filled.
 
 Nothing here reads a file or a widget.
 """
@@ -182,7 +179,7 @@ def repeat_shown(answers: DraftAnswers, group: Sequence[UnitLayout]) -> tuple[st
 def repeat_members(layouts: Sequence[UnitLayout], repeat: str) -> tuple[UnitLayout, ...]:
     """Return every unit whose biological-repeat folder is ``repeat``, whatever its channel count.
 
-    The full membership of the folder name: no grouping by channel count, no fast-mode filtering,
+    The full membership of the folder name: no grouping by channel count,
     colour and untaggable units included. A pairing collision is decided from this, never from
     the units one row happens to show.
     """

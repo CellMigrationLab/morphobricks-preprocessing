@@ -1,39 +1,20 @@
-"""Mount points below the experiment and masks folders (owner decision, 3 November 2026).
+"""Mount points below a folder that is written into: a copy tree, the masks folder.
 
-A mount point below the folder the user selected brings in the files of another place:
-another file system, or (a Linux bind mount) another folder of the same file system. To
-the walk it is an ordinary folder, not a link, so the rule of :mod:`.links` ("nothing
-outside the selected folder is read") would not see it. A folder (or file) below the
-experiment folder or the masks folder that these rules find to be a mount point is entered
-and named once in the warning ``mounted_folder`` (PP2, owner 20 December 2026;
-:class:`.links.LinkGuard`). The selected folder itself may be on any mount.
+A write must never leave the folder the user chose, so a mount point below it (another file
+system, or a bind mount of another folder) is refused there. When images and masks are only
+read, a mounted folder is read as any other (owner, 24 December 2026: no warning).
 
-A path below the selected folder is a mount point (:class:`MountCheck`) when
+A path below the folder is a mount point (:class:`MountCheck`) when
 
 - it is listed as one in ``/proc/self/mountinfo`` (Linux): this is the only way to see a
   bind mount of the same file system, whose device and inode look like any folder's
   (:func:`os.path.ismount` reports False for it); or
-- it is a folder, or an image or mask file, whose device (``st_dev``) is not the selected
-  folder's: another file system (on Windows, another volume), or a Btrfs subvolume, which
-  is refused too.
+- it is a folder whose device (``st_dev``) is not the selected folder's: another file system
+  (on Windows, another volume), or a Btrfs subvolume.
 
-A link whose real path is a mount point below the selected folder, or a folder or file
-inside one, is refused the same way (#558): the walk never enters a mount point, so only a
-link can reach a path inside it.
-
-What is not seen: a mount made after the walk started (the table is read once per walk);
-and where ``/proc/self/mountinfo`` cannot be read (macOS, BSD, Windows, a Linux without
-``/proc``), a mount of the same device (a BSD ``nullfs`` mount) and a single file mounted
-from the same device; inside an OME-Zarr store, a file is held to the mount table only, as
-its files are not stat'ed. macOS ``bindfs`` (FUSE) and Windows mounted folders have
-another device. On Windows a mounted folder is also a mount-point reparse point, which
-:func:`.links.is_link` treats as a link.
-
-Refused although not mounted: on an overlay file system (``overlayfs``, as in many
-containers) whose layers are on different file systems and that is mounted with
-``xino=off``, files (not folders) may report another device (``st_dev``) than the selected
-folder, and are then named in the warning ``mounted_folder``. Copy the experiment to an ordinary
-folder, or mount the overlay with ``xino=on`` (or ``auto``).
+What is not seen: a mount made after the table was read; and where ``/proc/self/mountinfo``
+cannot be read (macOS, BSD, Windows, a Linux without ``/proc``), a mount of the same device (a
+BSD ``nullfs`` mount) and a single file mounted on its own.
 """
 
 from __future__ import annotations
@@ -162,21 +143,16 @@ class MountCheck:
             self.device is not None and stat.S_ISDIR(found.st_mode) and found.st_dev != self.device
         )
 
-    def on_other_device(self, found: os.stat_result) -> bool:
-        """Return True when a file's ``stat`` (taken by its walk) is on another device.
 
-        The device rule of :meth:`is_mount` for files, which the walk stats once
-        anyway (:meth:`.links.LinkGuard.claim`): a file mounted on its own from another
-        file system or volume. A file inside an OME-Zarr store is not stat'ed, so it
-        is seen only through the mount table.
-
-        Parameters
-        ----------
-        found
-            The file's :func:`os.stat` (links followed).
-
-        Returns
-        -------
-        bool
-        """
-        return self.device is not None and found.st_dev != self.device
+def mounts_below(folder: Path) -> list[str]:
+    """Return the mount points below ``folder``, relative to it, sorted; hidden ones left out."""
+    root = Path(os.path.realpath(folder))
+    check = MountCheck(root)
+    found = set(check.below)
+    for path, names, _ in os.walk(root):
+        paths = [Path(path, name) for name in names if not name.startswith(".")]
+        mounted = {p for p in paths if check.is_mounted_folder(p, os.lstat(p))}
+        found |= mounted
+        names[:] = [p.name for p in paths if p not in mounted]
+    shown = [path.relative_to(root) for path in found]
+    return sorted(p.as_posix() for p in shown if not any(n.startswith(".") for n in p.parts))

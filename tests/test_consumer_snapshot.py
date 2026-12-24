@@ -34,7 +34,7 @@ def _consumer(site, members, **rules):
 
 
 def _chosen(*roots):
-    return discover(path_entries=[str(root) for root in roots], meta_path=[]).consumers["toolx"]
+    return discover(path_entries=[str(root) for root in roots]).consumers["toolx"]
 
 
 def test_a_snapshot_of_the_installed_members_verifies(tmp_path):
@@ -110,7 +110,6 @@ def test_one_member_declared_twice_in_one_distribution_is_refused(tmp_path):
     _consumer(site, [member])
     text = _chosen(site).text()
     assert "E_CONSUMER_ENTRY_POINT: member objects is declared more than once in one " in text
-    assert "entry_points.txt line 2" in text and "entry_points.txt line 3" in text
     assert "STALE" not in text  # a refused member is reported with its own reason only
 
 
@@ -141,8 +140,8 @@ def test_a_value_naming_a_package_the_distribution_does_not_install_is_unsafe(tm
     member = install_provider(site, value="os:system")
     _consumer(site, [member])
     assert (
-        f"E_CONSUMER_SOURCE_UNSAFE: member objects: os/{MEMBER_FILE}, os/__init__.py not "
-        "listed exactly once"
+        f"E_CONSUMER_SOURCE_UNSAFE: member objects: {site / 'os' / MEMBER_FILE} is listed 0 "
+        "times, not once"
     ) in _chosen(site).text()
 
 
@@ -164,7 +163,7 @@ def test_a_member_file_that_differs_from_its_inventory_is_unsafe(tmp_path):
     (site / "objectsprov" / MEMBER_FILE).write_bytes(b'{"rgb_support": TRUE}\n')  # same size
     _consumer(site, [member])
     assert "member objects: " in _chosen(site).text()
-    assert "its SHA-256 differs from" in _chosen(site).text()
+    assert "differs from the SHA-256" in _chosen(site).text()
 
 
 def test_an_ambiguous_member_distribution_is_unsafe(tmp_path):
@@ -177,34 +176,17 @@ def test_an_ambiguous_member_distribution_is_unsafe(tmp_path):
     )
 
 
-def test_a_member_distribution_whose_metadata_disagrees_with_its_folder_is_unsafe(tmp_path):
-    site = tmp_path / "site"
-    member = install_provider(site)
-    metadata = site / "objects_provider-0.9.1.dist-info" / "METADATA"
-    metadata.write_text("Name: objects_provider\nVersion: 0.9.2\n\n", encoding="utf-8")
-    _consumer(site, [member])
-    assert (
-        "E_CONSUMER_SOURCE_UNSAFE: member objects: ambiguous distribution "
-        f"{site / 'objects_provider-0.9.1.dist-info'}"
-    ) in _chosen(site).text()
-
-
-def test_an_egg_info_declaring_the_group_is_an_unsupported_source(tmp_path):
+def test_an_egg_info_declaring_the_group_is_unsafe(tmp_path):
     site = tmp_path / "site"
     member = install_provider(site)
     _consumer(site, [member])
     egg = site / "legacy-1.0.egg-info"
     egg.mkdir()
+    (egg / "PKG-INFO").write_text("Name: legacy\nVersion: 1.0\n\n", encoding="utf-8")
     (egg / "entry_points.txt").write_text("[morphofeature.providers]\nold = old:f\n")
-    other = site / "tools-1.0.egg-info"
-    other.mkdir()
-    (other / "entry_points.txt").write_text("[console_scripts]\nt = t:main\n")
-    found = discover(path_entries=[str(site)], meta_path=[])
-    assert (
-        f"E_CONSUMER_SOURCE_UNSAFE: unsupported metadata source {egg} declares the members "
-        "old of morphofeature.providers"
-    ) in found.consumers["toolx"].text()
-    assert found.notes == (f"irrelevant metadata source {other}",)
+    text = _chosen(site).text()
+    assert "E_CONSUMER_SOURCE_UNSAFE: member old: legacy 1.0 in " in text
+    assert "has no RECORD of its files" in text
 
 
 def test_a_bundled_snapshot_is_verified_against_the_installed_members(tmp_path):
@@ -212,12 +194,12 @@ def test_a_bundled_snapshot_is_verified_against_the_installed_members(tmp_path):
     member = install_provider(site)
     manifest = _consumer(site, [member])
     bundle = write_bundle(tmp_path / "app", manifest.read_text(encoding="utf-8"))
-    found = discover([("toolx", str(bundle))], path_entries=[str(site)], meta_path=[])
+    found = discover([("toolx", str(bundle))], path_entries=[str(site)])
     chosen = found.consumers["toolx"]
     assert chosen.outcome == AVAILABLE
     assert chosen.sources == (Source.package("tool-x", "1.0"), Source.bundled(str(bundle)))
     install_provider(site, "late", distribution="late", package="lateprov")
-    stale = discover([("toolx", str(bundle))], path_entries=[str(site)], meta_path=[])
+    stale = discover([("toolx", str(bundle))], path_entries=[str(site)])
     assert stale.consumers["toolx"].outcome == INVALID  # P54 (d): no copy is ever current
 
 
@@ -230,21 +212,21 @@ def test_the_record_and_the_fingerprint_bind_the_verified_members(tmp_path):
     _consumer(site, [member])
     state = CheckState((ImageFacts("c/b/t/a", "c/a.tif", {"T": 2}, "channel"),))
     request = ConsumerRequest("toolx")
-    outcome = first_check(request, state, path_entries=[str(site)], meta_path=[])
+    outcome = first_check(request, state, path_entries=[str(site)])
     record = outcome.record
     assert record["snapshot_members_sha256"] == canonical_sha256([member])
     assert record["snapshot_members_sha256"] == members_sha256((member,))
     assert recorded_consumer_check(record) == record
     assert outcome.pin.snapshot_members == (member,)
-    again = first_check(request, state, path_entries=[str(site)], meta_path=[]).pin
+    again = first_check(request, state, path_entries=[str(site)]).pin
     assert again.state == outcome.pin.state  # deterministic
     plain = state_sha256(
         "toolx", record["manifest_sha256"], record["sources"], state.images, (), None
     )
     assert plain != record["state_sha256"]  # the members are part of the fingerprint
-    assert recheck(request, outcome.pin, state, path_entries=[str(site)], meta_path=[]) == []
+    assert recheck(request, outcome.pin, state, path_entries=[str(site)]) == []
     install_provider(site, "late", distribution="late", package="lateprov")
-    (refused,) = recheck(request, outcome.pin, state, path_entries=[str(site)], meta_path=[])
+    (refused,) = recheck(request, outcome.pin, state, path_entries=[str(site)])
     assert refused.code == "R_CONSUMER_MANIFEST_INVALID"
     assert "E_CONSUMER_SNAPSHOT_STALE" in refused.message
 

@@ -25,9 +25,6 @@ from morphobricks_preprocessing.notebook_design_step import (  # noqa: E402
 )
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
-
 CONDITIONS, REPEATS, TECHNICAL, FOVS = 4, 4, 2, 2
 BUDGET = 2.0
 """Seconds for the click on 64 images; it took about 1.5 s here before the fix, 0.15 s after.
@@ -72,6 +69,7 @@ def _count(monkeypatch, owner, name):
 def test_the_click_saves_once_refreshes_once_and_keeps_the_unchanged_rows(sized, monkeypatch):
     nb = sized
     cls = type(nb)
+    nb.type_rows.refresh()  # built with the type the headers propose, chosen since
     answers = _count(monkeypatch, cls, "_answer")
     refreshes = _count(monkeypatch, cls, "_refresh_description")
     type_rows = _count(monkeypatch, ImageTypeRows, "_build_rows")

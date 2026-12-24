@@ -198,7 +198,6 @@ def ran(tmp_path):
     return ran_app(tmp_path)
 
 
-@pytest.mark.usefixtures("legacy_grid")
 def test_another_output_folder_clears_the_result_shown(tmp_path):
     nb = ran(tmp_path)
     assert nb.result is not None and nb.result.written
@@ -206,7 +205,6 @@ def test_another_output_folder_clears_the_result_shown(tmp_path):
     assert nb.result is None and not nb._run_state().done
 
 
-@pytest.mark.usefixtures("legacy_grid")
 def test_a_run_that_raises_leaves_no_earlier_result(tmp_path, monkeypatch):
     nb = ran(tmp_path)
     assert nb.result is not None

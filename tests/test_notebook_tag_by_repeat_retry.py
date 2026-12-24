@@ -20,10 +20,8 @@ from test_notebook_tag_by_repeat_lapses import _confirmed_on, _writes  # noqa: E
 from test_notebook_tag_by_repeat_oneclick import GONE, OTHER, _confirm, _strict  # noqa: E402
 
 
-def test_a_confirmation_after_a_refused_review_write_stays_in_the_draft(
-    tmp_path, statement_off, monkeypatch
-):
-    nb, _, rows = _strict(tmp_path, statement_off)
+def test_a_confirmation_after_a_refused_review_write_stays_in_the_draft(tmp_path, monkeypatch):
+    nb, _, rows = _strict(tmp_path)
     out = tmp_path / "out"
     _confirm(nb, rows, GONE, "override", None)
     rows.unsaved = True  # an earlier write of the review was refused

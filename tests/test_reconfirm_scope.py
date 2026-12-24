@@ -25,9 +25,6 @@ from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from test_notebook_axes_quick import stepper  # noqa: E402
 from test_notebook_prerelease import _tag, _text  # noqa: E402
 
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
-
 GONE = "drug/rep2"
 NO_NAMES = object()
 """The rewritten header states no channel name at all (not one empty name)."""
@@ -38,7 +35,7 @@ def _reopened(exp, unique, now):  # noqa: F811
     write_channels(exp[0] / "ctrl/rep1/a.tif", [unique, "Actin", "Ch3"], KINDS, seed=1)
     first = stepper(*exp)
     first.quick_confirm.click()
-    answer_all(first)
+    answer_all(first, each=True)
     assert first.save_experiment()
     assert first.draft_answers.channels["DNA"].header_names == ("DAPI", unique)
     names = None if now is NO_NAMES else [now, "Actin", "Ch3"]
@@ -99,9 +96,6 @@ def test_a_removal_does_not_accept_a_header_name_lost_in_a_folder_still_there(ex
     assert nb._published().description.channels["DNA"].header_names == published
 
 
-@pytest.mark.usefixtures(
-    "statement_off"
-)  # strict mode: saving beside the run's refusal (10 November)
 def test_without_the_tag_change_the_removal_saves(exp):  # noqa: F811
     # The way out the reason names: DNA keeps its saved names, so only the removal changes it
     # (the run then stops on the header itself, R_HEADER_CONTRADICTION, as without a removal).
@@ -118,7 +112,7 @@ def _removed_held_hoechst(exp):  # noqa: F811
     write_channels(exp[0] / GONE / "a.tif", ["Hoechst", "Actin", "Ch3"], KINDS, seed=4)
     first = stepper(*exp)
     first.quick_confirm.click()
-    answer_all(first)
+    answer_all(first, each=True)
     assert first.save_experiment()
     shutil.rmtree(exp[0] / GONE)
     shutil.rmtree(exp[1] / "Nuclei" / GONE)

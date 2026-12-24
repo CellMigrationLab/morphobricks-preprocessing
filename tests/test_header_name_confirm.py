@@ -22,12 +22,10 @@ from test_notebook_check_save import FOLDERS, KINDS, answer_all, exp  # noqa: F4
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import tag_by_hand  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from test_notebook_axes_quick import stepper  # noqa: E402
 from test_notebook_prerelease import _tag, _text  # noqa: E402
-
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
 
 GONE = "drug/rep2"
 
@@ -39,7 +37,7 @@ def _saved(exp, names=None):  # noqa: F811
         write_channels(exp[0] / folder / "a.tif", given, KINDS, seed=seed)
     first = stepper(*exp)
     first.quick_confirm.click()
-    answer_all(first)
+    answer_all(first, each=True)  # each header for itself: names may differ between folders
     assert first.save_experiment(), _text(first.save_status.value)
     return first
 
@@ -140,10 +138,7 @@ def test_a_click_covers_only_the_change_shown_when_it_was_clicked(exp):  # noqa:
     # Another tagging after the click (DNA and PHASE swapped in ctrl/rep1) gives DNA other
     # names: another change, asked again, and Save waits for it.
     key = ("ctrl", "rep1", "single")
-    for index in (0, 2):
-        nb.channel_grid.cells[(key, index)].value = None
-    nb.channel_grid.cells[(key, 0)].value = "PHASE"
-    nb.channel_grid.cells[(key, 2)].value = "DNA"
+    assert tag_by_hand(nb, key, ("PHASE", "ACTIN", "DNA"))
     shown = _text(nb.names_list.value)
     assert "DNA: header names “DAPI”, “Hoechst” → “Ch3”, “DAPI”" in shown
     assert not nb.names_confirm.value
@@ -192,10 +187,7 @@ def test_the_line_beside_save_names_the_changes_waiting_while_an_answer_is_missi
     write_channels(exp[0] / "ctrl/rep1/a.tif", ["Actin", "Nuc", "Ch3"], KINDS, seed=1)
     nb = _reopen(exp)
     key = ("ctrl", "rep1", "single")
-    for index in (0, 1):
-        nb.channel_grid.cells[(key, index)].value = None
-    nb.channel_grid.cells[(key, 0)].value = "ACTIN"
-    nb.channel_grid.cells[(key, 1)].value = "DNA"
+    assert tag_by_hand(nb, key, ("ACTIN", "DNA", "PHASE"))
     assert ui.is_visible(nb.moves_box) and ui.is_visible(nb.names_box)
     blocker = _text(nb.save_blocker.value)
     assert nb.save_button.disabled

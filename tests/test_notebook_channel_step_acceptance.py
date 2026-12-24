@@ -501,7 +501,7 @@ def test_10_image_type_choices_write_nothing_and_redraw_nothing_until_validate(
     assert len(radios) == len(UNITS)
     before = draft(exp[2])
     calls = {"rows": 0, "line": 0, "saves": 0}
-    rows_refresh, line_refresh, save = nb.type_rows.refresh, line.refresh, nb._save_answers
+    rows_refresh, line_refresh, save = nb.type_rows.refresh, line.refresh, nb._answer
 
     def count(name, function):
         def counted(*args, **kwargs):
@@ -512,7 +512,7 @@ def test_10_image_type_choices_write_nothing_and_redraw_nothing_until_validate(
 
     monkeypatch.setattr(nb.type_rows, "refresh", count("rows", rows_refresh))
     monkeypatch.setattr(line, "refresh", count("line", line_refresh))
-    monkeypatch.setattr(nb, "_save_answers", count("saves", save))
+    monkeypatch.setattr(nb, "_answer", count("saves", save))
     widgets_before = dict(radios)
     line.choice.value = "channels"  # the box: every folder without its own choice follows
     assert all(r.value == "channels" for r in radios.values())

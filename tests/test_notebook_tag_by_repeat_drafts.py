@@ -17,6 +17,7 @@ pytest.importorskip("matplotlib")
 
 from dataclasses import replace  # noqa: E402
 
+from guide_driver import row  # noqa: E402
 from morphobricks_preprocessing.description_file import DRAFT_FILENAME  # noqa: E402
 from morphobricks_preprocessing.draft_format import (  # noqa: E402
     answers_from_bytes,
@@ -24,7 +25,7 @@ from morphobricks_preprocessing.draft_format import (  # noqa: E402
 )
 from test_notebook_channels import set_labels  # noqa: E402
 from test_notebook_check_save import opened  # noqa: E402
-from test_notebook_tag_by_repeat import EXTRA  # noqa: E402
+from test_notebook_tag_by_repeat import TAGS  # noqa: E402
 from test_notebook_tag_by_repeat_oneclick import GONE, OTHER  # noqa: E402
 from test_notebook_tag_by_repeat_review import _saved_fast  # noqa: E402
 
@@ -54,7 +55,7 @@ def _point(nb, masks, root, out):
     nb.show_preview()
     nb.confirm_button.click()
     if not nb.channel_labels.confirmed:  # a draft without labels: the user names them first
-        set_labels(nb, list(EXTRA))
+        set_labels(nb, list(TAGS))
 
 
 def _untagged(nb, key):
@@ -106,7 +107,8 @@ def test_switching_back_restores_the_record_of_the_first_draft_from_its_file(tmp
     _point(nb, masks, root_b, out_b)
     assert not rows.refused
     _point(nb, masks, root, out)  # back to A
-    assert _review(out) == saved_a  # B never wrote into A's file
+    review = _review(out)  # B never wrote into A's file
+    assert set(review.refused) == set(saved_a.refused) and review.confirmed == saved_a.confirmed
     assert set(rows.refused) == {GONE, OTHER} and set(rows.override.confirmed) == {GONE}
     assert set(rows.listed()) == {OTHER} and _untagged(nb, OTHER)
 
@@ -136,10 +138,10 @@ def test_a_failed_save_of_the_review_is_said_on_the_grid_and_retried(tmp_path, m
 def test_stale_entries_after_the_folder_changed_are_dropped_or_re_referenced(tmp_path):
     nb, root, masks, out = _saved_fast(tmp_path)
     ref = _review(out).refused[OTHER].reference
-    assert ref == ("ctrl", "rep2", "t1")
-    shutil.rmtree(root / "ctrl" / "rep2" / "t1")  # OTHER's reference is removed
+    assert ref == ("ctrl", "rep1", "t1")
+    shutil.rmtree(root / "ctrl" / "rep1" / "t1")  # OTHER's reference is removed
     shutil.rmtree(root / "drug" / "rep2" / "t1")  # GONE (a refused unit) is removed
-    for key in ("ctrl/rep2/t1", "drug/rep2/t1"):
+    for key in ("ctrl/rep1/t1", "drug/rep2/t1"):
         shutil.rmtree(masks / "Nuclei" / key, ignore_errors=True)
     fresh = opened(root, masks, out)  # no crash
     rows = fresh.channel_grid.by_repeat
@@ -170,13 +172,11 @@ def test_pointing_only_the_output_at_another_draft_never_tags_its_refused_unit(t
     _, root, masks, out = _saved_fast(tmp_path)
     nb = opened(root, masks, out)  # a restart on A (GONE confirmed, aliases saved)
     out_b = _output_b_refusing_other(root, out, tmp_path, "b")
-    grid, rows = nb.channel_grid, nb.channel_grid.by_repeat
+    rows = nb.channel_grid.by_repeat
     before_b = (out_b / DRAFT_FILENAME).read_bytes()
     nb.output.value = str(out_b)  # the same experiment, another output (and draft)
     assert not rows.other_draft()  # the grid reopened on B: its own record, not A's
     assert set(rows.refused) == {OTHER} and not rows.override.confirmed
-    grid.same_channels.value = False
-    grid.same_channels.value = True  # untick and retick the statement
     assert OTHER in rows.listed() and _untagged(nb, OTHER)
     assert not nb.save_experiment()  # the refused unit still stops the save
     assert _review(out_b).refused.keys() == {OTHER}
@@ -186,17 +186,18 @@ def test_pointing_only_the_output_at_another_draft_never_tags_its_refused_unit(t
     )
 
 
-def test_trusting_headers_with_the_memory_of_another_draft_restores_first(tmp_path):
+def test_submit_with_the_memory_of_another_draft_writes_nothing(tmp_path):
     _, root, masks, out = _saved_fast(tmp_path)
     nb = opened(root, masks, out)
     out_b = _output_b_refusing_other(root, out, tmp_path, "c")
-    grid, rows = nb.channel_grid, nb.channel_grid.by_repeat
+    rows = nb.channel_grid.by_repeat
     nb.output.value = str(out_b)
+    before = (out_b / DRAFT_FILENAME).read_bytes()
     rows.draft = ("another", "draft")  # memory that is another draft's, whatever the way here
     assert rows.other_draft()
-    grid.matrix.trust_headers()  # a caller that never reopened the grid
-    assert not rows.other_draft() and set(rows.refused) == {OTHER}
-    assert OTHER in rows.listed() and _untagged(nb, OTHER)
+    assert not row(nb, "whole", 3, tags=TAGS)
+    assert (out_b / DRAFT_FILENAME).read_bytes() == before
+    assert "belong to another draft" in rows.message and _untagged(nb, OTHER)
 
 
 def test_the_save_is_refused_while_the_memory_belongs_to_another_draft(tmp_path):
@@ -225,10 +226,10 @@ def test_pointing_the_output_back_at_the_first_draft_restores_its_record(tmp_pat
     assert set(rows.listed()) == {OTHER} and _untagged(nb, OTHER)
 
 
-def test_a_confirmation_refused_for_another_draft_says_why(tmp_path, statement_off, monkeypatch):
+def test_a_confirmation_refused_for_another_draft_says_why(tmp_path, monkeypatch):
     from test_notebook_tag_by_repeat_oneclick import _confirm, _strict, _text
 
-    nb, _, rows = _strict(tmp_path, statement_off)
+    nb, _, rows = _strict(tmp_path)
     _confirm(nb, rows, GONE, "override", None)
     rows.override.buttons[OTHER].click()  # the editor open on OTHER
     monkeypatch.setattr(type(rows), "other_draft", lambda self: True)

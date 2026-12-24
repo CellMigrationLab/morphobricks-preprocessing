@@ -25,11 +25,9 @@ from __future__ import annotations
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .channel_answers import synced, with_override
 from .channel_labels import UnitLayout
-from .draft_answers import DraftAnswers
 from .notebook_channels_type import ImageTypeColumn
-from .notebook_channels_view import save_change, unit_name
+from .notebook_channels_view import unit_name
 from .notebook_render import blocked_line
 from .validation import plural
 
@@ -59,8 +57,7 @@ class RgbOverrideOffer:
         )
         self.blocker = widgets.HTML()
         self.partial = widgets.HTML()
-        self.message = widgets.HTML()
-        self.widget = widgets.VBox([self.text, self.box, self.blocker, self.partial, self.message])
+        self.widget = widgets.VBox([self.text, self.box, self.blocker, self.partial])
         self.box.observe(lambda change: self._clicked(change["new"]), names="value")
         ui.set_visible(self.widget, False)
 
@@ -69,13 +66,8 @@ class RgbOverrideOffer:
         return [u for u in self.types.layouts if u.usable and u.three_samples]
 
     def colour(self) -> list[UnitLayout]:
-        """Return the offered folders the user answered colour (RGB): the box applies to them.
-
-        With the image-type form (the stepper), the ones the form says colour.
-        """
-        if self.types.form is not None:
-            return [u for u in self.offered() if self.types.chosen(u) == "rgb"]
-        return [u for u in self.offered() if self.types.saved(u.key) == "rgb"]
+        """Return the offered folders the form says are colour (RGB): the box applies to them."""
+        return [u for u in self.offered() if self.types.chosen(u) == "rgb"]
 
     def recorded(self) -> list[UnitLayout]:
         """Return the folders the box applies to that have the override recorded."""
@@ -126,30 +118,10 @@ class RgbOverrideOffer:
         )
 
     def _clicked(self, value: bool) -> None:
-        """Record or take back the override of the colour folders; say a refusal."""
-        if self._building:
-            return
-        if self.types.form is not None:  # the form: recorded by Validate, with the types
+        """Note the tick: Validate records it, with the types."""
+        if not self._building:
             self.pending = value
             self.types.on_form()
-            return
-        store, colour, layouts = self.types.store, self.colour(), self.types.layouts
-
-        def change(answers: DraftAnswers) -> DraftAnswers:
-            for layout in colour:
-                answers = with_override(answers, layout, value)
-            return synced(answers, layouts)
-
-        try:
-            ok = save_change(store, change)
-        except ValueError as exc:
-            self.message.value = ui.status("error", "Nothing was changed.", [str(exc)])
-        else:
-            if ok:
-                self.message.value = ""
-            else:
-                self.message.value = ui.status("error", "Not saved.", [store.refusal()])
-        self.types._on_change()
 
 
 __all__ = ["CHOOSE_COLOUR", "EXPLAIN", "LABEL", "RgbOverrideOffer"]

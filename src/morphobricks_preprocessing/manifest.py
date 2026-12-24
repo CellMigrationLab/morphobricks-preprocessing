@@ -153,13 +153,11 @@ class RunManifest:
     histogram_table_sha256
         SHA-256 of the bytes of the histogram table written with this manifest
         (``plane_histograms.parquet``): its integrity, so a table changed or replaced
-        afterwards is detected. In a version 5 manifest, its ``csv_sha256`` (of
-        ``plane_histograms.csv``). None, as the next one, when every image is a volume: no
-        table is written (Spec ADR 0010 VC1).
+        afterwards is detected. None, as the next one, when every image is a volume: no table is
+        written (Spec ADR 0010 VC1).
     histogram_table_content_sha256
         The table's content digest (Spec ADR 0008 PQ6): its identity, the same whatever
         ``pyarrow`` version or platform wrote the bytes; what consumers record as provenance.
-        None only in a version 5 manifest, which has none.
     versions
         Versions of this package, NumPy, tifffile and Python.
     written_at
@@ -218,11 +216,10 @@ class RunManifest:
     small_copies
         Reserved for the report's small pictures: required in versions 8 and 7, null.
     schema_version
-        Version of the histogram table format, as text: ``"6"`` (``"5"`` in a version 5
-        manifest).
+        Version of the histogram table format, as text: ``"6"``.
     manifest_version
         Version of the manifest format (:mod:`.manifest_versions`): ``"8"``, the only one
-        written; ``"7"``, ``"6"`` and ``"5"`` are read too, any other is refused.
+        written; ``"7"`` and ``"6"`` are read too, any other is refused.
     """
 
     experiment_root: str
@@ -290,7 +287,7 @@ class RunManifest:
         """Return the manifest's data in the version it was read in, to compare or hash a run's.
 
         Version 8: as :meth:`to_dict`; version 7: as ``to_dict`` in the releases that wrote it;
-        versions 6 and 5: the file's data (ValueError when the manifest was not read, or changed).
+        version 6: the file's data (ValueError when the manifest was not read, or changed).
         """
         if self.manifest_version in CLOSED_VERSIONS:
             return self._data()
@@ -471,7 +468,7 @@ def _malformed(exc: Exception) -> ManifestFormatError:
 
 
 VERSION_7_KEYS = (CONSUMER_KEY, "checks", "statistics_artifacts", "z_handling", "small_copies")
-"""The keys version 7 requires and versions 6 and 5 never hold (Spec ADR 0009, ADR 0010)."""
+"""The keys version 7 requires and version 6 never holds (Spec ADR 0009, ADR 0010)."""
 
 
 def _version_7_fields(data: dict, version: str) -> dict[str, object]:

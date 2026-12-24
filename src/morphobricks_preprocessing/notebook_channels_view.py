@@ -8,13 +8,12 @@ cell, a label used in only some units) and is not in the palette.
 from __future__ import annotations
 
 import html
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Protocol
 
 import ipywidgets as widgets
 
 from .draft_answers import DraftAnswers
-from .strict_draft import Change
 
 PALETTE = (
     "#1D4ED8",
@@ -40,12 +39,6 @@ class AnswerStore(Protocol):
     Each card reads its own slice from :meth:`answers` and saves a user's change with
     :func:`save_change` (the change as a function of the answers); they know nothing of each
     other, so a later layout can put them on separate steps.
-
-    The notebook's store also keeps the strict page's draft of fast mode
-    (:mod:`.strict_draft`): it has ``change(change)`` (a user's change, applied to the draft and
-    to the strict page's draft), ``unattended(new)`` (a save with no click, the draft only) and
-    ``restore_strict()`` (the statement unticked: the strict page's draft written back). A store
-    without them (an in-memory one) has no strict page apart: :meth:`update` saves.
     """
 
     def answers(self) -> DraftAnswers:
@@ -65,15 +58,13 @@ class AnswerStore(Protocol):
         ...
 
 
-def save_change(store: AnswerStore, change: Change) -> bool:
+def save_change(store: AnswerStore, change: Callable[[DraftAnswers], DraftAnswers]) -> bool:
     """Save a user's change of the answers; False when it is refused.
 
-    The store's ``change`` applies it to the draft and to the strict page's draft; a store
-    without one saves ``change(answers)``. ``ValueError`` from the change is the caller's.
+    ``ValueError`` from the change is the caller's.
     """
     before = store.answers().units
-    apply = getattr(store, "change", None)
-    ok = bool(apply(change)) if apply is not None else store.update(change(store.answers()))
+    ok = store.update(change(store.answers()))
     if ok:
         note_user_units(store, before, store.answers().units)
     return ok
@@ -96,8 +87,7 @@ def note_user_units(store: AnswerStore, before: Mapping, after: Mapping) -> None
     Fast mode (Spec ADR 0006, section 10): only the user's action makes a unit ``unit``
     (:func:`.fast_statement.with_statement`), and every per-unit answer is such an action for
     what it changed: a tag (also a label list that untags it), an image type, the RGB header
-    override, *Use for all folders*. A save with no click (:func:`save_unattended`) is never
-    noted.
+    override, *Validate*. The statement's own save is never noted.
     """
     noted = getattr(store, USER_UNITS, None)
     if noted is None:
@@ -113,18 +103,6 @@ def note_user_units(store: AnswerStore, before: Mapping, after: Mapping) -> None
 def user_units(store: AnswerStore, what: str) -> frozenset:
     """Return the units whose ``tags`` or ``type`` a user's save changed this session."""
     return frozenset(k for k, names in getattr(store, USER_UNITS, {}).items() if what in names)
-
-
-def save_unattended(store: AnswerStore, new: DraftAnswers) -> bool:
-    """Save answers made with no click (fast mode's trusted headers): the draft only."""
-    apply = getattr(store, "unattended", None)
-    return bool(apply(new)) if apply is not None else store.update(new)
-
-
-def restore_strict(store: AnswerStore) -> bool:
-    """Write the strict page's draft back (the statement unticked); False if refused."""
-    apply = getattr(store, "restore_strict", None)
-    return bool(apply()) if apply is not None else True
 
 
 def colour(label: str, labels: Sequence[str]) -> str:
@@ -207,9 +185,7 @@ __all__ = [
     "columns",
     "partial_text",
     "quoted",
-    "restore_strict",
     "rgb_chip",
     "save_change",
-    "save_unattended",
     "unit_name",
 ]

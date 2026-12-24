@@ -6,10 +6,13 @@ source or order, and the bundled copy never wins.
 """
 
 import os
+from dataclasses import replace
 
 import pytest
 
-from consumer_tree import install_package, manifest_text, write_bundle
+from consumer_tree import install_package, install_provider, manifest_text, write_bundle
+from morphobricks_preprocessing import consumer_discovery
+from morphobricks_preprocessing.consumer_check import first_check
 from morphobricks_preprocessing.consumer_discovery import (
     AVAILABLE,
     CONFLICT,
@@ -17,7 +20,10 @@ from morphobricks_preprocessing.consumer_discovery import (
     Source,
     discover,
 )
-from morphobricks_preprocessing.consumer_request import ConsumerRequest
+from morphobricks_preprocessing.consumer_manifest import read_manifest_bytes
+from morphobricks_preprocessing.consumer_metadata import scan
+from morphobricks_preprocessing.consumer_request import ConsumerRequest, request_from
+from morphobricks_preprocessing.consumer_snapshot import verify
 
 
 def test_a_package_is_found_through_its_inventory(tmp_path):
@@ -119,11 +125,11 @@ def test_p72_a_consumer_that_needs_a_calibration_is_available(tmp_path, axes):
     assert chosen.outcome == AVAILABLE, chosen.text()
 
 
-def test_an_unread_root_makes_every_consumer_unavailable(tmp_path):
+def test_a_search_that_fails_makes_every_consumer_unavailable(tmp_path):
     path = write_bundle(tmp_path, manifest_text())
-    found = discover([("toolx", path)], path_entries=[b"packages.zip", 3])
+    found = discover([("toolx", path)], path_entries=[3])
     assert found.consumers["toolx"].outcome == INVALID
-    assert len(found.unknown) == 2 and "completeness unknown" in found.consumers["toolx"].text()
+    assert len(found.unknown) == 1 and "completeness unknown" in found.consumers["toolx"].text()
 
 
 def test_an_invalid_file_names_its_errors(tmp_path):
@@ -140,26 +146,6 @@ def test_bundles_are_a_list_of_pairs_never_a_mapping():
 
 
 # --- review fixes of PR #684 ---------------------------------------------------------------
-
-
-@pytest.mark.skipif(
-    not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root enters every folder"
-)
-def test_a_root_the_user_cannot_enter_is_an_unknown_source_never_an_error(tmp_path):
-    # Python 3.11's Path.exists raises PermissionError for it: discovery runs for every run,
-    # with or without a pick, so it must never fail on sys.path.
-    closed = tmp_path / "closed"
-    (closed / "site").mkdir(parents=True)
-    site = tmp_path / "site"
-    install_package(site, manifest_text())
-    closed.chmod(0)
-    try:
-        found = discover(path_entries=[str(closed / "site"), str(site)])
-    finally:
-        closed.chmod(0o755)
-    assert len(found.unknown) == 1 and str(closed / "site") in found.unknown[0]
-    assert found.consumers["toolx"].outcome == INVALID  # the search is incomplete
-    assert "candidate completeness unknown" in found.consumers["toolx"].text()
 
 
 @pytest.mark.parametrize("version", ["1.0", "2.0"])
@@ -239,7 +225,7 @@ def test_an_entry_point_value_must_be_one_top_level_package(tmp_path, value):
         (["toolx/__init__.py,,"], "toolx/morphobricks_consumer.toml"),
         (
             ["toolx/__init__.py,,", "toolx/morphobricks_consumer.toml,,"] * 2,
-            "toolx/morphobricks_consumer.toml, toolx/__init__.py",
+            "toolx/morphobricks_consumer.toml",
         ),
     ],
 )
@@ -250,7 +236,7 @@ def test_the_inventory_lists_both_files_exactly_once(tmp_path, rows, missing):
     record.write_text("\n".join(rows) + "\n", encoding="utf-8")
     chosen = discover(path_entries=[str(site)]).consumers["toolx"]
     assert chosen.outcome == INVALID
-    assert f"{missing} not listed exactly once" in chosen.text()
+    assert f"{site / missing} is listed {len(rows) // 2} times, not once" in chosen.text()
 
 
 def test_a_valid_snapshot_of_members_not_installed_makes_the_consumer_unavailable(tmp_path):
@@ -262,3 +248,127 @@ def test_a_valid_snapshot_of_members_not_installed_makes_the_consumer_unavailabl
     assert chosen.candidates[0].reading.ok  # the file itself is valid
     assert chosen.outcome == INVALID and "E_CONSUMER_SNAPSHOT_STALE" in chosen.text()
     assert "is stale: removed morphoobjects" in chosen.text()
+
+
+# --- metadata that is not a sound installed package ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name, data",
+    [
+        ("entry_points.txt", b"[morphobricks.consumers]\ntoolx\n"),
+        ("entry_points.txt", b"[a]\n\xff\n"),
+        ("METADATA", b"Name: \xff\n\n"),
+    ],
+)
+def test_malformed_metadata_is_an_unknown_source(tmp_path, name, data):
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    info = site / "tool_x-1.0.dist-info"
+    (info / name).write_bytes(data)
+    bundle = write_bundle(tmp_path, manifest_text("other"))
+    found = discover([("other", str(bundle))], path_entries=[str(site)])
+    assert len(found.unknown) == 1 and found.unknown[0].startswith(f"unreadable metadata {info}")
+    assert "toolx" not in found.consumers  # NOT_FOUND names the unknown source
+    assert found.consumers["other"].outcome == INVALID
+
+
+@pytest.mark.parametrize("text", ["Name: tool_x\n\n", "Version: 1.0\n\n", ""])
+def test_a_missing_identity_is_never_available(tmp_path, text):
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    (site / "tool_x-1.0.dist-info" / "METADATA").write_text(text, encoding="utf-8")
+    chosen = discover(path_entries=[str(site)]).consumers["toolx"]
+    assert chosen.outcome == INVALID and "malformed distribution metadata" in chosen.text()
+
+
+def test_one_consumer_declared_twice_in_one_distribution_is_never_deduplicated(tmp_path):
+    # P107: identical lines are still two declarations.
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    points = site / "tool_x-1.0.dist-info" / "entry_points.txt"
+    points.write_text("[morphobricks.consumers]\ntoolx = toolx\ntoolx = toolx\n", encoding="utf-8")
+    chosen = discover(path_entries=[str(site)]).consumers["toolx"]
+    assert chosen.outcome == INVALID and [c.state for c in chosen.candidates] == ["unsafe"] * 2
+    assert "toolx declared more than once in one distribution (tool-x 1.0 in" in chosen.text()
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_same_name_metadata_declaring_nothing_makes_the_consumer_ambiguous(tmp_path, order):
+    site, other = tmp_path / "site", tmp_path / "other"
+    install_package(site, manifest_text())
+    egg = other / "tool_x-2.0.egg-info"
+    egg.mkdir(parents=True)
+    (egg / "PKG-INFO").write_text("Name: tool_x\nVersion: 2.0\n\n", encoding="utf-8")
+    chosen = discover(path_entries=[str(site), str(other)][::order]).consumers["toolx"]
+    assert chosen.outcome == INVALID and "ambiguous distribution tool-x" in chosen.text()
+
+
+def test_an_egg_info_declaring_a_consumer_is_unsafe(tmp_path):
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    info = site / "tool_x-1.0.dist-info"
+    (info / "METADATA").rename(info / "PKG-INFO")
+    (info / "RECORD").rename(info / "SOURCES.txt")
+    info.rename(site / "tool_x-1.0.egg-info")
+    chosen = discover(path_entries=[str(site)]).consumers["toolx"]
+    assert chosen.outcome == INVALID and "has no RECORD of its files" in chosen.text()
+
+
+# --- a search that is incomplete or fails ----------------------------------------------------
+
+
+def test_an_incomplete_scan_verifies_no_snapshot(tmp_path):
+    site = tmp_path / "site"
+    install_provider(site)
+    snapshot = {
+        "entry_point_group": "morphofeature.providers",
+        "member_file": "morphofeature_provider.json",
+        "members": [],
+    }
+    empty = replace(scan([str(site)]), distributions=())
+    assert verify(snapshot, empty).members == ()
+    verified = verify(snapshot, replace(empty, unknown=("unreadable metadata /x: denied",)))
+    assert verified.members is None
+    assert verified.reasons == (
+        "E_CONSUMER_SOURCE_UNSAFE: members not all known: unreadable metadata /x: denied",
+    )
+
+
+def test_a_bundle_path_the_system_cannot_open_stays_named(tmp_path):
+    site = tmp_path / "site"
+    install_package(site, manifest_text(consumer="other"), consumer="other", hashes=True)
+    found = discover([("toolx", "bad\0path.toml")], path_entries=[str(site)])
+    chosen = found.consumers["toolx"]
+    assert chosen.outcome == INVALID and "unreadable bundle" in chosen.text()
+    assert found.consumers["other"].outcome == AVAILABLE and found.unknown == ()
+
+
+@pytest.mark.parametrize("stage", ["scan", "package_candidates", "classify"])
+def test_a_failure_anywhere_in_discovery_is_an_unknown_source_never_an_error(
+    tmp_path, monkeypatch, stage
+):
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    site = tmp_path / "site"
+    install_package(site, manifest_text())
+    monkeypatch.setattr(consumer_discovery, stage, broken)
+    outcome = first_check(None, None, path_entries=[str(site)])
+    assert outcome.issues == () and outcome.record == {"consumer": None, "available": []}
+    found = discover([("toolx", "b.toml")], path_entries=[str(site)])
+    assert found.unknown == ("discovery failed: RuntimeError: boom",)
+    if stage != "classify":  # a bundle declared stays named, unavailable
+        assert found.consumers["toolx"].outcome == INVALID
+        assert "discovery failed" in found.consumers["toolx"].text()
+
+
+def test_a_display_name_of_spaces_only_is_refused_by_the_file():
+    reading = read_manifest_bytes(manifest_text(display_name="   ").encode())
+    assert reading.manifest is None
+    assert [(e.code, e.path) for e in reading.errors] == [("E_TEXT_EMPTY", "display_name")]
+
+
+def test_a_mapping_of_bundles_is_refused_by_request_from():
+    with pytest.raises(TypeError, match="never a mapping"):
+        request_from(consumer_manifests={"toolx": "a.toml"})

@@ -59,6 +59,7 @@ from ..report_page_volume_pictures import kept_pictures, run_pictures
 from ..validation import ValidationIssue
 from .generation import MOVED_IN_ORDER, PUBLISH_FOLDER
 from .mask_records import MaskRecords
+from .newer_run import older_run_issues
 from .phases import OUTLINES, PICTURES
 from .state import RunState
 from .volume_staging import StagedVolume
@@ -200,9 +201,12 @@ def refresh_page(
     ``found`` is the inventory the step read, its refusals and its report; ``checking`` is told
     each picture (:data:`.phases.OUTLINES`, :data:`.phases.PICTURES`), ``kept`` the records
     of the run's own masks. Returns the page,
-    or None when there is no completed run or the page could not be built (logged).
+    or None when there is no completed run, the run is of a version no longer read, or the page
+    could not be built (logged).
     """
     if not (output / MANIFEST_FILENAME).is_file() or (output / PUBLISH_FOLDER).exists():
+        return None
+    if older_run_issues(output):  # its page cannot be made: the step has warned
         return None
     inventory, refusals, report = found
     output, experiment_root = Path(output).resolve(), Path(experiment_root).resolve()

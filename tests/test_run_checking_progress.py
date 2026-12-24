@@ -234,7 +234,6 @@ def test_a_ticking_wait_redraws_its_elapsed_time_and_stops_with_its_block():
 # --- the notebook's Run ---------------------------------------------------------------------------
 
 
-@pytest.mark.usefixtures("legacy_grid")  # the per-unit grid (the guided step has its own)
 def test_the_notebook_run_shows_each_header_it_checks_again(exp):  # noqa: F811
     pytest.importorskip("ipywidgets")
     pytest.importorskip("matplotlib")

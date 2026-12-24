@@ -40,8 +40,6 @@ from morphobricks_preprocessing.run_inputs import (  # noqa: E402
     open_checked,
 )
 
-pytestmark = pytest.mark.usefixtures("legacy_grid")
-
 
 def count_whole_reads(monkeypatch, root, seen=None):
     """Count, per image of ``root``, the whole reads for a content SHA-256 (``file_sha256``).

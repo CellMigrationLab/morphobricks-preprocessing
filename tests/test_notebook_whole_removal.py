@@ -115,6 +115,7 @@ def test_a_condition_renamed_on_disk_publishes_and_keeps_the_old_id(exp):  # noq
     shutil.move(masks / "Nuclei" / "drug", masks / "Nuclei" / "drugB")
     nb = opened(root, masks, out)
     answer_all(nb)  # drugB is compared with ctrl, like drug was
+    nb.design_confirm.click()
     (row,) = nb.removals_box.children
     assert "Every folder of drug is gone" in row.children[0].value
     assert nb.save_button.disabled

@@ -9,10 +9,11 @@ import numpy as np
 import pytest
 import tifffile
 
-from channel_images import write_channels, write_masks
+from channel_images import write_channels, write_masks, write_rgb
 from morphobricks_preprocessing.description_file import DRAFT_FILENAME
 from morphobricks_preprocessing.draft_format import answers_from_bytes
 from morphobricks_preprocessing.mask_answers import mask_kinds
+from test_notebook_check_save import decode
 
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
@@ -37,8 +38,8 @@ def experiment(tmp_path, kinds=None):
 
 def open_masks(root, masks, out, *, confirm_axes=True):
     nb = PreprocessingNotebook(str(root), output_folder=str(out))
-    for step in (nb.welcome, nb.folder_step, nb.axis_step, nb.channels_step, nb.masks_step):
-        step()
+    nb.welcome()
+    nb.steps()
     nb.masks_folder.value = str(masks)
     nb.check_button.click()
     if confirm_axes:
@@ -158,8 +159,7 @@ def test_the_screen_waits_for_the_axis_roles_and_hides_without_masks(tmp_path, o
     assert not ui.is_visible(nb.mask_card.widget)
     assert "Waiting for the axis roles" in nb.masks_waiting.value
     plain = PreprocessingNotebook(str(root), output_folder=str(tmp_path / "o2"))
-    for step in (plain.folder_step, plain.axis_step, plain.masks_step):
-        step()
+    plain.steps()
     plain.check_button.click()
     assert not ui.is_visible(plain.mask_card.widget)
     assert "No masks" in plain.masks_waiting.value
@@ -212,3 +212,21 @@ def test_grouped_labels_are_offered_in_plain_words_and_never_preselected(tmp_pat
     assert saved(out).masks["mito"].representation == "parent_labels"
     assert "each group outlined in its own colour" in mito.facts.value
     assert mask_kinds(saved(out))["mito"] == "grouped labels"  # what the saved draft declares
+
+
+def test_the_mask_evidence_of_an_rgb_folder_is_drawn_in_colour(tmp_path):
+    root, masks, out = tmp_path / "exp", tmp_path / "masks", tmp_path / "out"
+    for i, folder in enumerate(FOLDERS):
+        write_rgb(root / folder / "a.tif", seed=i + 1)
+        write_masks(masks, {f"{folder}/a.tif": i + 1}, {"Nuclei": "labels"})
+    nb = open_masks(root, masks, out)
+    card = nb.channel_labels
+    card.rows[0].id_box.value = "DNA"
+    card.confirm.button.click()
+    question = nb.mask_card.questions["Nuclei"]
+    image = decode(bytes(question.pictures.children[0].value))
+    assert image.shape[2] == 3 and (image[..., 0] != image[..., 2]).any()  # colour, not grey
+    assert "in colour" in question.facts.value
+    question.choice.value = "instances"
+    overlay = decode(bytes(question.pictures.children[1].value))
+    assert overlay.shape == image.shape

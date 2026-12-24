@@ -33,7 +33,6 @@ from test_notebook_projection import _text, write_stacks  # noqa: E402
 from volume_tree import write_ome  # noqa: E402
 from zarr_tree import write_ngff  # noqa: E402
 
-pytestmark = pytest.mark.usefixtures("legacy_grid")
 SHAPE = (5, 3, 16, 16)
 PLANES = 5 * 3 * len(FOLDERS)
 
@@ -42,9 +41,7 @@ PLANES = 5 * 3 * len(FOLDERS)
 def installed(monkeypatch):
     """List only the tools a test installs, whatever this computer has: the roots searched."""
     roots, real = [], z_stack_service.discover
-    monkeypatch.setattr(
-        z_stack_service, "discover", lambda b: real(b, path_entries=list(roots), meta_path=[])
-    )
+    monkeypatch.setattr(z_stack_service, "discover", lambda b: real(b, path_entries=list(roots)))
     return roots
 
 

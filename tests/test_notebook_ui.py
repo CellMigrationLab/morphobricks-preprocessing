@@ -59,7 +59,7 @@ def confirmed(experiment, **kwargs):
 
 def test_pages_build_without_a_folder():
     nb = PreprocessingNotebook()
-    for step in (nb.welcome, nb.folder_step, nb.axis_step, nb.run_step, nb.results_step):
+    for step in (nb.welcome, nb.folder_step, nb.axis_step, nb.run_step):
         assert step().children
     assert nb.run_button.disabled
     assert "Still to do: check the experiment folder" in nb.readiness.value
@@ -819,11 +819,8 @@ def test_full_run_and_statistics(experiment, tmp_path):
     assert "plane_histograms.parquet" in nb.stats_status.value
     assert ui.is_visible(nb.distribution_card)
     assert bytes(nb.distribution.value).startswith(b"\x89PNG")
-    assert "What next?" in nb.stats_next.value
-    assert "Review the group statistics" in nb.stats_next.value
     nb.percentiles.value = "invalid"
     nb.statistics_button.click()
-    assert nb.stats_next.value == ""
 
 
 def test_run_with_errors_shows_what_to_do(experiment, monkeypatch):
@@ -880,7 +877,6 @@ def test_statistics_stay_busy_until_finished_and_recover_on_failure(
             assert nb.statistics_button.description.strip() == "Calculating…"
             assert nb.statistics_button.icon == "spinner"
             assert "mb-wait" in nb.stats_status.value  # the wait line with its bar
-            assert nb.stats_next.value == ""
             assert "calculated." not in nb.stats_status.value
             stages.append(stage)
             nb.show_statistics()  # a second request must not start another calculation
@@ -901,7 +897,6 @@ def test_statistics_stay_busy_until_finished_and_recover_on_failure(
         assert "mb-error" in nb.stats_status.value
         assert not ui.is_visible(nb.statistics_card)
         assert not ui.is_visible(nb.distribution_card)
-        assert nb.stats_next.value == ""
         if failure == "read":
             assert "The table cannot be read" in nb.stats_status.value
         else:
@@ -911,7 +906,6 @@ def test_statistics_stay_busy_until_finished_and_recover_on_failure(
         assert "Statistics of 2 conditions calculated" in nb.stats_status.value
         assert ui.is_visible(nb.statistics_card)
         assert ui.is_visible(nb.distribution_card)
-        assert "What next?" in nb.stats_next.value
 
 
 def test_statistics_by_level_and_percentiles(experiment):
@@ -954,34 +948,16 @@ def test_statistics_need_a_table_and_valid_percentiles(experiment):
     assert "percentiles cannot be read" in nb.stats_status.value
 
 
-def test_statistics_of_another_table(experiment, monkeypatch):
+def test_statistics_of_another_table(experiment):
     table = confirmed(experiment).run().csv_path
     later = PreprocessingNotebook()
     assert later.csv_file.value == ""  # no table calculated in this session
-    monkeypatch.setattr(ui, "ask_open_file", lambda initial, filetypes: str(table))
-    later.csv_browse.click()
-    assert later.csv_file.value == str(table)
+    later.csv_file.value = str(table)
     later.statistics_button.click()
     assert "<td>drug</td>" in later.statistics.value
     # Choosing another table clears the results of the previous one.
     later.csv_file.value = str(table) + "x"
     assert later.statistics.value == "" and not ui.is_visible(later.statistics_card)
-    assert later.stats_next.value == ""
-    monkeypatch.setattr(ui, "ask_open_file", lambda initial, filetypes: None)
-    later.csv_browse.click()
-    assert "file dialog could not be opened" in later.stats_status.value
-    assert "right-click the file" in later.stats_status.value
-
-
-def test_step_4_is_optional_and_keeps_its_controls_in_the_group_card():
-    nb = PreprocessingNotebook()
-    page = nb.results_step()
-    root = page.children[1]
-    assert "Calculate the statistics (optional)" in root.children[0].value
-    assert "This step is optional" in root.children[2].value
-    assert nb.statistics_button in nb.results_card.children
-    assert nb.stats_status in nb.results_card.children
-    assert nb.statistics_button.description.strip() == "Calculate statistics"
 
 
 # Rendering helpers -------------------------------------------------------------------------

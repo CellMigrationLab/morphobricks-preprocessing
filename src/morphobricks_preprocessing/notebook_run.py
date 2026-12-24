@@ -380,10 +380,10 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         if self.run_button.icon == "play":  # not while it says that it is working
             self.run_button.description = f" {words}"
         self.run_lock.again = f"Then click {words} again."
-        self.run_blocker.value = blocked_line(
-            [f"still to do: {text[0].lower()}{text[1:]}" for text in missing[:1]]
-            + ([f"and {len(missing) - 1} more (see Before you run)"] if len(missing) > 1 else [])
-        )
+        blocked = [f"still to do: {text[0].lower()}{text[1:]}" for text in missing[:1]]
+        if len(missing) > 1:
+            blocked.append(f"and {len(missing) - 1} more (see Before you run)")
+        self.run_blocker.value = blocked_line(blocked) + self._older_run_note()
         self._fit_default_workers(review if folder_ok else None)
         self.plan.value = self._plan_html(review if folder_ok else None)
         self._refresh_plan_card()
@@ -488,7 +488,9 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
         if result.written:
             self._recorded_after_run(result)  # bound to the generation it wrote (bw B2)
             self._refresh_mask_step(open_run=True)  # the press opens the run it wrote (bc B4)
-            self.report_link.show(result.output_folder, summary=warnings_summary(result))
+            page = self.report_link.show(result.output_folder, summary=warnings_summary(result))
+        if result.report_written and not (result.written and page):  # no page: the plain report
+            self.run_report.show(result.output_folder, "The run")
         self._show_log()
         if result.written:
             # A new table, even at the same path: its earlier statistics and answers go (#524).
@@ -505,12 +507,10 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
             )
 
     def _show_run_result(self, result: RunResult) -> None:
-        """Show what the run wrote, or why it stopped, with its report."""
+        """Show what the run wrote, or why it stopped."""
         self.run_next.value = ""
         self.progress.bar_style = "success" if result.written else "danger"
         self.run_issues.value = issues_html(result.issues) if result.issues else ""
-        if result.report_written:
-            self.run_report.show(result.output_folder, "The run")
         if not result.written:
             self._show_stopped(result)
             return

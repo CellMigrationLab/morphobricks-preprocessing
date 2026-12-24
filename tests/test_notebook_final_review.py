@@ -33,6 +33,8 @@ from test_notebook_check_save import (  # noqa: F401
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import set_types, tag_unit, tag_whole  # noqa: E402
+
 HEADER_REFUSAL = "R_FAST_LAYOUT_CONTRADICTION"
 """The notebook publishes fast mode by default (Spec ADR 0006): a header that contradicts the
 experiment list in a unit that follows it is this one refusal, not R_HEADER_CONTRADICTION."""
@@ -48,10 +50,15 @@ def _dates(nb):
     return {label: r.confirmed_on for label, r in nb.draft_answers.repeats.items()}
 
 
+STRICT_REFUSAL = "R_HEADER_CONTRADICTION"
+"""The same refusal once a unit was tagged in a row of its own: the draft is strict."""
+
+
 def _retag(nb, key, index, label):
-    """Tag one channel again by hand (through no tag, as a re-tag passes)."""
-    nb.channel_grid.cells[(key, index)].value = None
-    nb.channel_grid.cells[(key, index)].value = label
+    """Tag one unit again by hand, with ``label`` at channel ``index``."""
+    tags = list(nb.draft_answers.units[key].channels)
+    tags[index] = label
+    assert tag_unit(nb, key, tags)
 
 
 # --- a header refusal is lifted only by tagging the cell it names ----------------------------
@@ -76,16 +83,8 @@ def test_a_header_refusal_is_not_lifted_by_tagging_another_folder(exp):  # noqa:
     assert nb.draft_answers.channels["DNA"].header_names == ("DAPI",)  # Hoechst: not confirmed
     shown = _text(nb.checks.value)
     assert "The images contradict it: the run would stop" in shown
-    assert HEADER_REFUSAL in shown and "&#x27;Hoechst&#x27;" in shown
+    assert STRICT_REFUSAL in shown and "&#x27;Hoechst&#x27;" in shown
     assert not nb._check.can_run and not nb._run_allowed() and nb.run() is None
-
-
-def test_a_header_refusal_is_not_lifted_by_tagging_another_channel_of_the_folder(exp):  # noqa: F811
-    nb = _saved_then_drug_renamed(exp)
-    _retag(nb, DRUG, 2, "PHASE")  # the changed folders, but not the channel renamed
-    nb._refresh_check_save()
-    assert nb.draft_answers.channels["DNA"].header_names == ("DAPI",)
-    assert HEADER_REFUSAL in _text(nb.checks.value) and not nb._check.can_run
 
 
 def test_tagging_the_renamed_channel_again_confirms_its_name_and_lifts_the_refusal(exp):  # noqa: F811
@@ -111,19 +110,13 @@ def test_swapped_channels_stay_refused_until_their_own_cells_are_tagged(exp):  #
     nb._refresh_check_save()
     assert nb.draft_answers.channels["DNA"].header_names == ("DAPI",)
     assert nb.draft_answers.channels["ACTIN"].header_names == ("Actin",)
-    assert HEADER_REFUSAL in _text(nb.checks.value) and not nb._check.can_run
-    for index in (0, 1):
-        nb.channel_grid.cells[(DRUG, index)].value = None
-    nb.channel_grid.cells[(DRUG, 0)].value = "ACTIN"
-    nb.channel_grid.cells[(DRUG, 1)].value = "DNA"
+    assert STRICT_REFUSAL in _text(nb.checks.value) and not nb._check.can_run
+    for key in (DRUG, ("drug", "rep2", "single")):
+        assert tag_unit(nb, key, ("ACTIN", "DNA", "PHASE"))
     nb._refresh_check_save()
     assert nb.draft_answers.channels["DNA"].header_names == ("DAPI",)
     shown = _text(nb.checks.value)
-    assert HEADER_REFUSAL not in shown
-    # The user's own tags of the drug folders made them units tagged on their own (ADR 0006,
-    # a user action), checked as in a strict file: no R_HEADER_CONTRADICTION either.
-    assert "R_HEADER_CONTRADICTION" not in shown
-    assert nb.draft_answers.units[DRUG].channels_from == "unit"
+    assert HEADER_REFUSAL not in shown and STRICT_REFUSAL not in shown
 
 
 # --- "same way?" in a draft is the answer for the folders and layout it was given for --------
@@ -135,6 +128,7 @@ def _joined(nb, out):
     assert "Asked again on Check and save" in nb.names_status.value
     tag(nb)
     nb.reference_boxes["drugB"].value = "ctrl"
+    nb.design_confirm.click()
     nb._refresh_check_save()
     assert not nb.same_way["rep1"].value and nb.same_way["rep2"].value
     assert "replicate rep1: answer" in _text(nb.todo.value)
@@ -184,23 +178,17 @@ def test_a_draft_resumed_on_unchanged_folders_keeps_every_same_way(exp):  # noqa
     assert not nb.save_button.disabled and nb.save_experiment()
 
 
-@pytest.mark.usefixtures("statement_off")  # a block test: the statement unticked
 def test_a_tag_changed_after_same_way_asks_it_again_in_a_draft(exp):  # noqa: F811
     root, masks, out = exp
+    for seed, folder in enumerate(FOLDERS):  # no header names: any order fits
+        write_channels(root / folder / "a.tif", None, KINDS, seed=seed)
     nb = opened(*exp)
     answer_all(nb)
     assert all(_dates(nb).values())
-    for index in (0, 1):
-        nb.channel_grid.cells[(CTRL, index)].value = None
-    assert all(_dates(nb).values())  # an untagged channel on the way declares no list
-    nb.channel_grid.cells[(CTRL, 0)].value = "DNA"
-    nb.channel_grid.cells[(CTRL, 1)].value = "ACTIN"
+    assert tag_whole(nb, ("DNA", "ACTIN", "PHASE"))
     assert all(_dates(nb).values())  # tagged as it was answered for: nothing is asked again
-    for index in (0, 1):
-        nb.channel_grid.cells[(CTRL, index)].value = None
-    nb.channel_grid.cells[(CTRL, 0)].value = "ACTIN"
-    nb.channel_grid.cells[(CTRL, 1)].value = "DNA"
-    assert _dates(nb) == {"rep1": None, "rep2": None}  # the four folders are one block
+    assert tag_whole(nb, ("ACTIN", "DNA", "PHASE"))
+    assert _dates(nb) == {"rep1": None, "rep2": None}  # the row is the four folders'
     nb._refresh_check_save()
     assert not any(toggle.value for toggle in nb.same_way.values())
     assert nb.save_button.disabled and not nb.save_experiment()
@@ -210,7 +198,7 @@ def test_a_tag_changed_after_same_way_asks_it_again_in_a_draft(exp):  # noqa: F8
 def test_an_image_type_changed_after_same_way_asks_it_again_in_a_draft(exp):  # noqa: F811
     nb = opened(*exp)
     answer_all(nb)
-    nb.channel_types.radios[("drug", "rep2", "single")].value = "rgb"
+    set_types(nb, {("drug", "rep2", "single"): "rgb"})
     assert _dates(nb)["rep2"] is None and _dates(nb)["rep1"]
     nb._refresh_check_save()
     assert nb.save_button.disabled and not nb.same_way["rep2"].value

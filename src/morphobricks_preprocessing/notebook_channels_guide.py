@@ -1,7 +1,6 @@
 """*Tag channels*, guided (owner design of 25 November 2026): a question, a few rows, Submit.
 
-The shipped notebook's channel step (the stepper turns it on, :attr:`.TagGrid.guided`). It
-replaces the per-unit grid, where every dropdown change saved and redrew the page:
+The notebook's channel step, where a dropdown change neither saves nor redraws the page:
 
 1. **Is the channel order the same for the whole dataset?** (*Yes* / *No*), said with the
    channel counts found when the images do not all have the same number of channels.
@@ -74,7 +73,7 @@ UNITS_LISTED = 6
 
 
 class ChannelGuide:
-    """The guided channel step, drawn in the tag grid's card while the grid is guided."""
+    """The guided channel step, drawn in the tag grid's card."""
 
     def __init__(self, grid: TagGrid) -> None:
         self.grid = grid
@@ -154,7 +153,7 @@ class ChannelGuide:
         """Return what the user chose here and has not submitted (None when nothing).
 
         An answer or a row nobody submitted has no effect on anything; it is only in this form
-        (owner decision D59 of 15 December 2026, as the tick of fast mode in #688).
+        (owner decision D59 of 15 December 2026).
         """
         if self.owner is None or self.pre_answered:
             return None
@@ -168,7 +167,7 @@ class ChannelGuide:
         a label that is gone) is dropped, and the card says so; nothing is saved.
         """
         grid = self.grid
-        if kept is None or kept[0] != grid.matrix.tick_of(grid.store.answers()):
+        if kept is None or kept[0] != grid.matrix.owner(grid.store.answers()):
             return
         _, same, narrow, pending = kept
         units = grid.store.answers().units
@@ -217,7 +216,7 @@ class ChannelGuide:
             return
         self.message.value = ""
         self._changed_from_draft()
-        self.owner = self.grid.matrix.tick_of(self.grid.store.answers())
+        self.owner = self.grid.matrix.owner(self.grid.store.answers())
         self.render()
 
     def _changed_from_draft(self) -> None:
@@ -375,7 +374,7 @@ class ChannelGuide:
         """Note one dropdown of a row in the form; no draft write, no redraw of the page."""
         drops = self.drops.get(key, [])
         self.pending[key] = [d.value for d in drops]
-        self.owner = self.grid.matrix.tick_of(self.grid.store.answers())
+        self.owner = self.grid.matrix.owner(self.grid.store.answers())
         self._changed_from_draft()
         if key in self.notes:
             self.notes[key].value = self._note(self.pending[key], FROM_CHOICE)
