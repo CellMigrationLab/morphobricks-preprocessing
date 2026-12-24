@@ -89,6 +89,11 @@ class Counts:
         return [path for path in self.few if self.objects[path] >= FEW]
 
     @property
+    def uncut(self) -> bool:
+        """True when there are outlines and the image border cuts none, in any image."""
+        return self.cut_share is not None and self.objects == self.whole
+
+    @property
     def cut_share(self) -> float | None:
         """The share of objects the border cuts in the typical image that has an object."""
         shares = [1 - self.whole[p] / n for p, n in self.objects.items() if n]
@@ -169,13 +174,8 @@ def objects_lines(inputs: PageInputs) -> list[str]:
             text += f" (single images: {count_text(low)} to {count_text(high)})"
         if median(c.objects.values()) == 1:  # perhaps a binary mask saved as one label
             text += " (if you expected more, check that each object has its own label)"
-        if c.cut_share is not None:
-            text += (
-                ". No outline touches the image border in any image: cells at the border may "
-                "have been removed before this run"
-                if c.objects == c.whole
-                else f"; the image border cuts {_percent(c.cut_share)} of the outlines"
-            )
+        if c.cut_share is not None and not c.uncut:
+            text += f"; the image border cuts {_percent(c.cut_share)} of the outlines"
         if left := total - len(c.whole):
             text += f". {plural(left, 'image')} without a checked mask not counted"
         lines.append(text)

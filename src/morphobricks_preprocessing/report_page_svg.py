@@ -58,7 +58,7 @@ def ratio_text(item: StandOut) -> str:
     """Return how an image compares with the others of its repeat, for a label."""
     if item.near_zero:
         return f"{number(item.value)} against {number(item.reference)}, both close to zero"
-    return times(item.ratio)
+    return f"{item.bound} {times(item.ratio)}" if item.bound and item.ratio else times(item.ratio)
 
 
 def times(ratio: float | None) -> str:

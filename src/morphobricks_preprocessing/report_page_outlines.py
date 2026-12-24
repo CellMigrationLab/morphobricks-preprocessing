@@ -244,7 +244,7 @@ def missing_steps(inputs: PageInputs, found: Sequence[Missing]) -> tuple[str, ..
         "fewer missed cells stay under the limit.",
         "If cells were missed, correct the segmentation before you count or measure.",
         "If every cell has its outline, something else is bright (debris, haze, another "
-        "structure): keep the masks.",
+        "structure, or cells left out at the image border): keep the masks.",
     )
 
 

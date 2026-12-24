@@ -243,6 +243,11 @@ def mask_facts(inputs: PageInputs) -> list[str]:
                 f"{name}: no outline in {empty:,} of "
                 f"{plural(len(numbers), 'time point' if movie else 'image')}."
             )
+    if uncut := [c.name for c in counted if c.uncut]:
+        found.append(
+            f"{named(uncut)}: no outline touches the image border in any image. Cells at the "
+            "border may have been removed before this run."
+        )
     return found + [f"{line}." for line in empty_object_lines(inputs.masks)]
 
 

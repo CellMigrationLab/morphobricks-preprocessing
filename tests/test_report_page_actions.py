@@ -119,6 +119,27 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
     assert "1.5-fold or more, and outside the usual spread of these" in shown.found
 
 
+@pytest.mark.parametrize(
+    ("others", "value", "said"),
+    [
+        ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31× the others (many of"),
+        ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2× the others (this image is"),
+        ([64000, 64100, 64200, 64300, 65535], 20000, ">DNA brightest pixels: 0.31× the others<"),
+    ],
+)
+def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said):
+    found = intensity({"A": {"day1": [(100, v) for v in (*others, value)]}})
+    (item,) = [i for i in standing_out(found) if i.value == value]
+    shown = page_actions._pairs_html(inputs, found, [item])
+    assert said in shown.replace("<br>", "><")
+
+
+def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):
+    found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
+    body = card(with_findings(inputs, found), "Look at 1 image that stands out").body
+    assert "strongest first</summary>" not in body and "18× the others" in body
+
+
 def test_a_typical_image_is_never_one_that_is_named(inputs):
     found = intensity(ODD)
     ranked = standing_out(found)

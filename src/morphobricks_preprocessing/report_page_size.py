@@ -370,7 +370,8 @@ def _ends(images: Sequence[_Image], of: str) -> tuple[_Image, _Image]:
 def _pixels(images: Sequence[_Image]) -> str:
     low, high = _ends(images, "count")
     if low.pixels == high.pixels:
-        return f"Every image has {_by(low.pixels)} pixels (height × width)"
+        who = "The image has" if len(images) == 1 else "Every image has"
+        return f"{who} {_by(low.pixels)} pixels (height × width)"
     return f"The images have from {_by(low.pixels)} to {_by(high.pixels)} pixels (height × width)"
 
 

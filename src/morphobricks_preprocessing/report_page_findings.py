@@ -102,12 +102,18 @@ def other_differences(
     ]
 
 
+AT_MOST, AT_LEAST = "at most", "at least"
+"""What a ratio is when the other images, or the image itself, are saturated."""
+
+
 @dataclass(frozen=True)
 class StandOut:
     """One image named by the image check: its largest named difference from its repeat.
 
     ``statistic`` is a measurement the check named it in and ``reference`` the median of the
-    other images' values; ``channels`` is every channel the check named it in.
+    other images' values; ``channels`` is every channel the check named it in. ``bound`` is what
+    the ratio is when one side is cut off at the highest value its pixel type holds:
+    :data:`AT_MOST`, :data:`AT_LEAST`, or empty.
     """
 
     summary: ImageSummary
@@ -116,6 +122,7 @@ class StandOut:
     value: float
     reference: float
     channels: tuple[str, ...]
+    bound: str = ""
 
     @property
     def path(self) -> str:
@@ -180,11 +187,23 @@ def _named_in(intensity: IntensityReport) -> dict[str, dict[str, set[str]]]:
 
 def _others_middle(
     intensity: IntensityReport, summary: ImageSummary, channel: str, statistic: str
-) -> float | None:
-    """Return the median of the other images' values in the same repeat; None without any."""
-    others = (recorded_value(s, channel, statistic) for s in same_repeat(intensity, summary))
-    values = [v for v in others if v is not None]
-    return median(values) if values else None
+) -> tuple[float | None, bool]:
+    """Return the median of the other images' values in the same repeat; None without any.
+
+    With True when it is a lowest estimate: it would be higher without the saturated values.
+    """
+    others = same_repeat(intensity, summary)
+    pairs = [(s, v) for s in others if (v := recorded_value(s, channel, statistic)) is not None]
+    if not pairs:
+        return None, False
+    middle = median(v for _, v in pairs)
+    return middle, median(math.inf if _full(s, v) else v for s, v in pairs) > middle
+
+
+def _full(summary: ImageSummary, value: float) -> bool:
+    """Return True for the highest value the image's pixel type holds: the true one is unknown."""
+    dtype = np.dtype(summary.dtype)
+    return dtype.kind in "iu" and value >= np.iinfo(dtype).max
 
 
 def standing_out(intensity: IntensityReport) -> list[StandOut]:
@@ -201,9 +220,13 @@ def standing_out(intensity: IntensityReport) -> list[StandOut]:
         for channel in channels:
             for statistic in sorted(named[channel]):
                 value = recorded_value(summary, channel, statistic)
-                middle = _others_middle(intensity, summary, channel, statistic)
+                middle, low = _others_middle(intensity, summary, channel, statistic)
                 if value is not None and middle is not None:
-                    measured.append(StandOut(summary, channel, statistic, value, middle, channels))
+                    full = _full(summary, value)
+                    bound = "" if full == low else AT_LEAST if full else AT_MOST
+                    measured.append(
+                        StandOut(summary, channel, statistic, value, middle, channels, bound)
+                    )
         if measured:
             found.append(max(measured, key=lambda m: (m.change, m.ratio is not None)))
     return sorted(found, key=lambda m: (-m.change, m.path))
@@ -224,6 +247,8 @@ def explained_by(
 
 
 __all__ = [
+    "AT_LEAST",
+    "AT_MOST",
     "SharedShift",
     "StandOut",
     "UNLIKE_OTHERS",

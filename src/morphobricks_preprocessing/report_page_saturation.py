@@ -118,7 +118,9 @@ def saturation_html(inputs: PageInputs) -> str:
         else ". "
     )
     note += (
-        f"The other {len(found) - len(some):,} of {len(found):,} image channels have none."
+        "Every image channel has some."
+        if len(some) == len(found)
+        else f"The other {len(found) - len(some):,} of {len(found):,} image channels have none."
         if some
         else f"None of the {len(found):,} image channels has one."
     )

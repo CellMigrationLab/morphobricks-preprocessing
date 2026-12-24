@@ -15,6 +15,7 @@ from morphobricks_preprocessing import run_experiment
 from morphobricks_preprocessing.mask_scan import MaskReport
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_mask_shots import mask_shots
+from morphobricks_preprocessing.report_page_masks import mask_facts
 from morphobricks_preprocessing.report_page_model import CHECKED, MaskFileState, Picture
 from morphobricks_preprocessing.report_page_more import masks_section
 from morphobricks_preprocessing.report_page_objects import how_counted, objects_card, objects_lines
@@ -150,8 +151,7 @@ def test_every_mask_has_a_line_with_its_usual_number(inputs):
     }
     assert objects_lines(counted(inputs, masks)) == [
         "one: whole outlines in the middle image: 1 (if you expected more, check that each object "
-        "has its own label). No outline touches the image border in any image: cells at the "
-        "border may have been removed before this run. 1 image without a checked mask not counted",
+        "has its own label). 1 image without a checked mask not counted",
         "some: whole outlines in the middle image: ctrl about 5, drug 12 (single images: 4 to "
         "12); the image border cuts 12 % of the outlines. 1 image without a checked mask not "
         "counted",
@@ -215,14 +215,20 @@ def test_a_smaller_image_is_said_only_when_height_or_width_differ(inputs):
     assert said not in only(older).found
 
 
+def test_masks_without_a_cut_outline_are_said_at_the_top(inputs):
+    page = counted(inputs, {"a": [3, 4], "b": [5, 6], "cut": [(4, 4), 2], "none": [0, 0]})
+    said = [line for line in mask_facts(page) if "removed before this run" in line]
+    assert said == [
+        "a, b: no outline touches the image border in any image. Cells at the border may have "
+        "been removed before this run."
+    ]
+
+
 def test_masks_of_images_outside_the_run_are_not_counted(inputs):
     page = counted(inputs, {"worms": [12, 12, 12, 3]})
     fewer = replace(page, manifest=replace(page.manifest, files=page.manifest.files[:3]))
     assert objects_card(fewer) == []
-    assert objects_lines(fewer) == [
-        "worms: whole outlines in the middle image: 12. No outline touches the image border in any "
-        "image: cells at the border may have been removed before this run"
-    ]
+    assert objects_lines(fewer) == ["worms: whole outlines in the middle image: 12"]
 
 
 def test_many_images_are_folded_and_names_are_escaped(inputs):

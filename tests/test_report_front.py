@@ -163,6 +163,7 @@ def test_an_unpaired_design_is_not_called_incomplete():
     inputs = Fake(manifest=Fake(files=files), description=object(), repeat_names=names)
     kind, title, _ = _unpaired(inputs)
     assert (kind, title) == ("know", "Each biological repeat is in one condition only")
+    assert "similar names do not show that" in _unpaired(inputs)[2]
     more = Fake(
         manifest=Fake(files=[*files, _labelled("b", "e1")]),
         description=object(),

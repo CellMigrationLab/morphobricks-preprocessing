@@ -123,6 +123,10 @@ def _checked_card(
     if smaller := smaller_text(inputs.findings.smaller):
         body += f"<p><strong>Small differences between images:</strong> {esc(smaller)}</p>"
     body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
+    body += (
+        "<p><strong>Not checked in any image:</strong> focus, debris, and bleed-through of one "
+        "stain into another channel.</p>"
+    )
     if skipped := not_compared(inputs, [c.name for c in object_counts(inputs)[0]]):
         body += f"<p><strong>Cells without an outline:</strong> {esc(skipped)}</p>"
     if clear:
@@ -317,8 +321,8 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "
         f"Experiment folder {folder}: what preprocessing recorded, what was checked and what "
         "to inspect before analysis.",
         f"A snapshot of the run of {inputs.manifest.written_at}, written by "
-        f"{inputs.written_by}. Everything is inside this page; it makes no network request. The "
-        "record it describes is named under Provenance and files.",
+        f"{inputs.written_by}. Your images were read, not changed. This page makes no network "
+        "request. The record it describes is named under Provenance and files.",
     )
     sha = inputs.manifest_sha256
     if shown == "all":

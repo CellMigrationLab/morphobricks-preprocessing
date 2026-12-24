@@ -34,6 +34,8 @@ from .report_page_design import (
 )
 from .report_page_films import unseen_films
 from .report_page_findings import (
+    AT_LEAST,
+    AT_MOST,
     UNLIKE_OTHERS,
     SharedShift,
     StandOut,
@@ -75,12 +77,14 @@ from .report_page_volumes import stacks_cards
 from .validation import plural
 
 MORE_CELLS = (
-    " The middle brightness is that of whole images, so a repeat with more cells per image is "
-    "brighter even when each cell is stained the same."
+    " The middle brightness is that of whole images, so a repeat with more cells or fibres per "
+    "image is brighter even when each is stained the same."
 )
 ONE_TITLE = {TISSUE_MOSTLY_LOST: "1 image with much less tissue than the others"}
 """The title of a check's card when it names one image, where it differs."""
 MISSING_CHANNEL = "channel_missing_from_repeats"
+SATURATED = {AT_MOST: "many of them are saturated", AT_LEAST: "this image is saturated"}
+"""Why a ratio is only a limit."""
 NAMED = 20
 """Images or folders named after one message at most."""
 
@@ -200,6 +204,7 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
     for index, item in enumerate(found[:PAIRS]):
         this, typical = pair_shots(intensity, item, outliers, index)
         ratio = ratio_text(item) + ("" if item.ratio is None else " the others")
+        ratio += f" ({SATURATED[item.bound]})" if item.bound else ""
         others = [c for c in item.channels if c != item.channel]
         s = item.summary
         names = (inputs.condition(s.condition), inputs.repeat(s.condition, s.biological_repeat))
@@ -242,9 +247,12 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         f"{ranked_bars(inputs, intensity, found, shown)}{_pairs_html(inputs, intensity, found)}"
         '<p class="figure-legend">The two images of a pair have one grey range. '
         f"{esc(measures_note(intensity))}</p>"
-        f"<details><summary>All {plural(len(found), 'image')}, the strongest first</summary>"
-        f"{table}</details>"
     )
+    if len(found) > 1:
+        body += (
+            f"<details><summary>All {len(found)} images, the strongest first</summary>"
+            f"{table}</details>"
+        )
     title = (
         f"Look at {shown} images first, of {len(found)} that stand out"
         if len(found) > shown
@@ -260,16 +268,16 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
     if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):
         text += (
-            " The middle brightness is that of the whole image: an image with more cells is "
-            "brighter even when each cell is stained the same."
+            " The middle brightness is that of the whole image: an image with more cells or "
+            "fibres is brighter even when each is stained the same."
         )
     pairs = [p for key, p in inputs.pictures.items() if key.startswith("image-")]
     look = "Compare the pairs below"
     if pairs and not any(p.png for p in pairs):
         look = "Open these images and a few others of their repeat (no picture could be shown)"
     steps = (
-        f"{look}: out of focus, debris, an empty field, another exposure, or only more or fewer "
-        "cells?",
+        f"{look}: out of focus, debris, an empty field, another exposure, or only more or less "
+        "stained material?",
         "If an image is faulty, leave it out: list it under “Exclude images” on the notebook's "
         "first page, or add --exclude IMAGE to the describe, check and run commands. Then run "
         "preprocessing again.",
@@ -397,8 +405,9 @@ def _unpaired(inputs: PageInputs) -> tuple[str, str, str]:
     """Return the kind, title and advice for repeats that are not in every condition."""
     found = repeats_by_condition(inputs).values()
     pair = (
-        "If the same repeat has another folder name in another condition, pair the folders on the "
-        "notebook's Replicates page and save the description again."
+        "If the same animal, culture or day has another folder name in another condition (similar "
+        "names do not show that), pair the folders on the notebook's Replicates page and save the "
+        "description again."
     )
     if found and sum(map(len, found)) == len(set().union(*found)):
         title = "Each biological repeat is in one condition only"

@@ -140,6 +140,8 @@ def _facts(inputs: PageInputs) -> list[str]:
             f"The channels, or their order, differ between images ({len(orders)} lists): see "
             "“Are the stains in the right order?”."
         )
+    if not inputs.masks.files:
+        found.append("No masks in this run.")
     found += series_facts(inputs) + setting_facts(inputs)
     if saturated := saturation_line(inputs):
         found.append(saturated)
