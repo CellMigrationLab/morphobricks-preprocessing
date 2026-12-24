@@ -122,7 +122,7 @@ def test_without_room_for_the_plots_the_pictures_come_back(inputs, monkeypatch):
     large = large_run(inputs, 270)
     shots = plan(large)
     given = replace(large, pictures={s.key: Picture(s, png=b"x" * 3000) for s in shots})
-    least = len(report_page._page(replace(large, pictures={}), (), "all").encode())
+    least = len(report_page._page(replace(large, pictures={}), (), "all").page.encode())
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", least - 1)
     page = render_page(given, ())
     assert "Figures left out" in page and report_page.NO_ROOM not in page

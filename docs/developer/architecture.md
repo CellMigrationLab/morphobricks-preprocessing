@@ -386,6 +386,9 @@ what to look at before the analysis, then the sections in the design's reading o
   by `report_page_pictures`, which also compares each mask with each channel, `mask_follow`), the Z-stacks (`report_page_volumes`; their pictures, made by the run,
   `report_page_volume_pictures`) and the sections in `report_page_*.py` and the shared
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
+- `report_findings` turns the cards to solve first into data. The page draws its list "solve these
+  first" from it, `run/report_step.py` writes it beside the page (`report_findings.json`), and
+  `RunInputs.report_findings` (`run_inputs_findings`) reads it.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.
 
 `report` is the plain-language summary the CLI and the notebook show; it reads no image and

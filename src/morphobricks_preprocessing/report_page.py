@@ -11,12 +11,13 @@ from reading the bundle once; the page holds no clock, worker count, duration or
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
 from .discovery_report import REPORT_HTML_FILENAME
 from .manifest_volume import VOLUME
+from .report_findings import ReportFinding, findings_of, is_to_solve
 from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
@@ -64,8 +65,6 @@ MAX_PAGE_BYTES = 8 * 1024 * 1024
 NOTEBOOK_BYTES = 5_000_000
 """The size up to which the notebook shows the page: pictures are left out to stay within it,
 unless the page is larger without any picture."""
-TO_CHECK = ("problem", "observe", "check")
-"""The kinds of card to solve before conditions are compared."""
 NO_ROOM = "left out to keep the page within its size limit"
 TITLE = "MorphoBricks preprocessing report"
 
@@ -76,9 +75,24 @@ def plotly_js() -> str:
     return ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")
 
 
-def _first(inputs: PageInputs, found: Sequence[Action], linked: bool) -> str:
-    """Return which cards to solve before conditions are compared; empty with one condition."""
-    those = [(i, a) for i, a in enumerate(found, 1) if a.kind in TO_CHECK and a.compare]
+@dataclass(frozen=True)
+class Report:
+    """The page, and the findings its list of what to solve first was drawn from."""
+
+    page: str
+    findings: tuple[ReportFinding, ...]
+
+
+def _first(
+    inputs: PageInputs, found: Sequence[Action], findings: Sequence[ReportFinding], linked: bool
+) -> str:
+    """Return which cards to solve before conditions are compared; empty with one condition.
+
+    The list is drawn from ``findings``, the ones recorded beside the page: one per card to
+    solve, in the order of the cards.
+    """
+    places = [i for i, a in enumerate(found, 1) if is_to_solve(a)]
+    those = list(zip(places, findings, strict=True))
     if len({f.labels[0] for f in inputs.manifest.files}) < 2:
         return ""
     gap, every = not_looked_at(inputs), quality_gap(inputs).startswith("Image quality not checked")
@@ -92,10 +106,10 @@ def _first(inputs: PageInputs, found: Sequence[Action], linked: bool) -> str:
             f"solve first.{esc(unread)}</p>"
         )
     items = "".join(
-        f'<li><a href="#action-{i}">{esc(a.title)}</a></li>'
+        f'<li><a href="#action-{i}">{esc(finding.title)}</a></li>'
         if linked
-        else f"<li>{esc(a.title)}</li>"
-        for i, a in those
+        else f"<li>{esc(finding.title)}</li>"
+        for i, finding in those
     )
     return (
         "<p><strong>Before you compare, solve these first.</strong> Each can look like a "
@@ -105,7 +119,11 @@ def _first(inputs: PageInputs, found: Sequence[Action], linked: bool) -> str:
 
 
 def _checked_card(
-    inputs: PageInputs, sections: Sequence[Section], found: Sequence[Action], linked: bool = True
+    inputs: PageInputs,
+    sections: Sequence[Section],
+    found: Sequence[Action],
+    findings: Sequence[ReportFinding],
+    linked: bool = True,
 ) -> str:
     """Return what was checked with nothing found, and what could not be checked.
 
@@ -127,7 +145,7 @@ def _checked_card(
         )
 
     body = f"<p><strong>Can conditions be compared?</strong> {esc(comparison_text(inputs))}</p>"
-    body += _first(inputs, found, linked)
+    body += _first(inputs, found, findings, linked)
     if smaller := smaller_text(inputs.findings.smaller):
         body += f"<p><strong>Small differences between images:</strong> {esc(smaller)}</p>"
     body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
@@ -252,33 +270,41 @@ def _left_out(inputs: PageInputs) -> str:
 
 
 def _with_room(
-    inputs: PageInputs, made: Callable[[PageInputs], str], limit: int | None = None
-) -> str:
+    inputs: PageInputs, made: Callable[[PageInputs], Report], limit: int | None = None
+) -> Report:
     """Return the page ``made`` of ``inputs``, with as many of its pictures as fit its limit."""
-    page = made(inputs)
-    while (excess := _too_large(page, limit)) > 0 and any(p.png for p in inputs.pictures.values()):
+    report = made(inputs)
+    while (excess := _too_large(report.page, limit)) > 0 and any(
+        p.png for p in inputs.pictures.values()
+    ):
         inputs = _fewer_pictures(inputs, excess)
-        page = made(inputs)
-    if _too_large(page, limit) > 0 and has_light_pictures(inputs):
-        page = made(without_light_pictures(inputs))  # the last to go
-    return page
+        report = made(inputs)
+    if _too_large(report.page, limit) > 0 and has_light_pictures(inputs):
+        report = made(without_light_pictures(inputs))  # the last to go
+    return report
 
 
 def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
-    """Return the report page of ``inputs``; ``outputs`` are the output folder's file names.
+    """Return the report page of ``inputs`` (:func:`render_report`)."""
+    return render_report(inputs, outputs).page
+
+
+def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
+    """Return the page of ``inputs`` and its findings; ``outputs`` are the output files' names.
 
     Pictures are left out until the notebook can show the page (:data:`NOTEBOOK_BYTES`). When
     it is larger without any, :data:`MAX_PAGE_BYTES` holds: over it, pictures are left out first,
     then the figures, then the sections: a plot is worth more than a picture of one image.
     """
     shown_there = min(NOTEBOOK_BYTES, MAX_PAGE_BYTES)
-    page = _with_room(inputs, lambda given: _page(given, outputs, "all"), shown_there)
-    if _too_large(page, shown_there) <= 0:
-        return page
+    report = _with_room(inputs, lambda given: _page(given, outputs, "all"), shown_there)
+    if _too_large(report.page, shown_there) <= 0:
+        return report
     for shown in ("all", "no figures"):
-        page = _with_room(inputs, lambda given, part=shown: _page(given, outputs, part, LARGE))
-        if _too_large(page) <= 0:
-            return page if _too_large(page, shown_there) > 0 else page.replace(LARGE, "")
+        report = _with_room(inputs, lambda given, part=shown: _page(given, outputs, part, LARGE))
+        if _too_large(report.page) <= 0:
+            fits = _too_large(report.page, shown_there) <= 0
+            return replace(report, page=report.page.replace(LARGE, "")) if fits else report
     return _page(inputs, outputs, "summary")
 
 
@@ -300,18 +326,32 @@ def _sections(inputs: PageInputs, outputs: Sequence[str], figures: Figures) -> l
     return sections
 
 
-def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> str:
+def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> Report:
     """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
     names = sorted(f.relative_path for f in inputs.manifest.files)
     figures = Figures(names, PAGE_POINTS, [])
     sections = _sections(inputs, outputs, figures)
-    found, gap = actions(inputs, sections), quality_gap(inputs)
+    found = actions(inputs, sections)
+    findings = findings_of(inputs, found)
+    return Report(_html(inputs, (sections, figures), found, findings, shown, extra), findings)
+
+
+def _html(
+    inputs: PageInputs,
+    details: tuple[Sequence[Section], Figures],
+    found: Sequence[Action],
+    findings: Sequence[ReportFinding],
+    shown: str,
+    extra: str,
+) -> str:
+    """Return the HTML of :func:`_page`; ``details`` are its sections and their figures."""
+    (sections, figures), gap = details, quality_gap(inputs)
     looks = any(a.kind == "look" and a.title != LOOK for a in found)
     overviews = _overviews(inputs, looks)
     cards = [
         experiment_card(inputs, found),
         todo_card(found, gap=gap),
-        _checked_card(inputs, sections, found) + _left_out(inputs) + extra,
+        _checked_card(inputs, sections, found, findings) + _left_out(inputs) + extra,
     ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
     cards += [markup for _, _, markup in overviews]
@@ -358,7 +398,7 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "
     first = [
         cards[0],
         todo_card(found, False, gap),
-        _checked_card(inputs, sections, found, False),
+        _checked_card(inputs, sections, found, findings, False),
     ]
     return page_html(TITLE, header, nav[:3], [*first, note], ("", ""), sha)
 
@@ -390,4 +430,5 @@ __all__ = [
     "failure_page",
     "plotly_js",
     "render_page",
+    "render_report",
 ]

@@ -1,0 +1,205 @@
+"""The findings to solve first, as data: ``report_findings.json`` and ``RunInputs.report_findings``.
+
+What these tests hold: the page's list is the record's; a run and the mask step write both; every
+card that asks to be solved says what it is about; a record that is missing, unreadable or of
+another run is said so and never read as "nothing was found".
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+import shutil
+from html import unescape
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+import morphobricks_preprocessing as mp
+from morphobricks_preprocessing import report_findings as record
+from morphobricks_preprocessing.report_findings import FINDINGS_FILENAME, ReportFinding
+from morphobricks_preprocessing.report_page_model import About, Action
+from morphobricks_preprocessing.run import mask_step, report_step
+from morphobricks_preprocessing.run.generation import PUBLISH_FOLDER
+from morphobricks_preprocessing.run_inputs_error import RunInputsError
+from morphobricks_preprocessing.testing import make_clean_run
+
+SOURCE = Path(mp.__file__).parent
+CONTRACT = Path(__file__).parents[1] / "docs/advanced/contract.md"
+
+
+@pytest.fixture(scope="module")
+def made(tmp_path_factory):
+    """A run in which one image of ``ctrl`` is saved twice, with a mask the step checked."""
+    run = make_clean_run(
+        tmp_path_factory.mktemp("findings"), axes="CYX", shape=(2, 64, 64), mask_types=("Cells",)
+    )
+    folder = run.experiment / "ctrl/rep1"
+    shutil.copyfile(folder / "a.ome.tif", folder / "b.ome.tif")
+    plan = mp.plan_preprocessing(run.experiment, run.output, masks_folder=run.masks)
+    assert mp.preprocess_dataset(plan).written
+    return run
+
+
+@pytest.fixture
+def run(made, tmp_path):
+    """A copy of the output folder, to change; the images stay where they are."""
+    output = tmp_path / made.output.name
+    shutil.copytree(made.output, output)
+    return SimpleNamespace(output=output, experiment=made.experiment)
+
+
+def _listed(output):
+    """The titles of the page's list "solve these first"."""
+    page = (output / "report.html").read_text(encoding="utf-8")
+    first = page[page.index("Before you compare, solve these first") :]
+    first = first[: first.index("</ul>")]
+    return [unescape(title) for title in re.findall(r'<a href="#action-\d+">(.*?)</a>', first)]
+
+
+def _change(run, change):
+    path = run.output / FINDINGS_FILENAME
+    data = json.loads(path.read_text(encoding="utf-8"))
+    change(data)
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_the_page_lists_what_the_record_holds(run):
+    found = mp.RunInputs.open(run.output).report_findings()
+    twice = next(f for f in found if f.code == "same_image_twice")
+    assert twice.conditions == ("ctrl",)  # of two: not the whole run
+    assert twice.images == ("ctrl/rep1/a.ome.tif", "ctrl/rep1/b.ome.tif")
+    assert (twice.masks, twice.channels) == ((), ())
+    assert [f.title for f in found] == _listed(run.output)
+
+
+def test_the_mask_step_writes_the_record_again(run):
+    (run.output / FINDINGS_FILENAME).write_text("{}", encoding="utf-8")
+    step = mask_step.prepare_mask_step(run.experiment, run.output)
+    assert mask_step.describe_masks(step).report is not None
+    found = mp.RunInputs.open(run.output).report_findings()
+    assert [f.title for f in found] == _listed(run.output)
+
+
+def test_a_mask_step_that_does_not_finish_leaves_no_record(run):
+    report_step.mark_page_pending(run.output)
+    with pytest.raises(RunInputsError, match=r"report_findings\.json is missing"):
+        mp.RunInputs.open(run.output).report_findings()
+
+
+def test_a_page_that_cannot_be_built_leaves_no_record_of_it(made, tmp_path, monkeypatch):
+    def broken(*_):
+        raise RuntimeError("no page")
+
+    monkeypatch.setattr(report_step, "render_report", broken)
+    output = tmp_path / "out"
+    output.mkdir()
+    shutil.copyfile(made.output / "morphobricks.toml", output / "morphobricks.toml")
+    plan = mp.plan_preprocessing(made.experiment, output, masks_folder=made.masks)
+    assert mp.preprocess_dataset(plan).written
+    assert "could not be written" in (output / "report.html").read_text(encoding="utf-8")
+    with pytest.raises(RunInputsError, match="is missing"):
+        mp.RunInputs.open(output).report_findings()
+
+
+def test_a_record_of_another_run_is_refused(run):
+    _change(run, lambda data: data.update(manifest_sha256="0" * 64))
+    with pytest.raises(RunInputsError, match="belongs to another run than the one opened"):
+        mp.RunInputs.open(run.output).report_findings()
+
+
+def test_the_record_of_an_unfinished_publication_is_read_where_it_is(run):
+    inputs = mp.RunInputs.open(run.output)
+    expected = inputs.report_findings()
+    (run.output / PUBLISH_FOLDER).mkdir()
+    shutil.copy(run.output / FINDINGS_FILENAME, run.output / PUBLISH_FOLDER)
+    _change(run, lambda data: data.update(manifest_sha256="0" * 64, findings=[]))
+    assert inputs.report_findings() == expected
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        (lambda d: d.update(findings_version="2"), "it is of version '2'"),
+        (lambda d: d.pop("findings_version"), "no findings version"),
+        (lambda d: d.pop("findings"), "its keys are not those"),
+        (lambda d: d["findings"][0].pop("images"), "exactly the keys"),
+        (lambda d: d["findings"][0].update(conditions="ctrl"), "no list"),
+        (lambda d: d["findings"][0].update(title=None), "not text"),
+    ],
+)
+def test_a_record_of_another_shape_is_refused(run, change, why):
+    _change(run, change)
+    with pytest.raises(RunInputsError, match=why):
+        mp.RunInputs.open(run.output).report_findings()
+
+
+def test_an_empty_record_is_read_as_empty():
+    text = record.findings_json((), "a" * 64)
+    assert record.parse_findings(text.encode()) == ("a" * 64, ())
+
+
+FILES = {"ctrl/r/1.tif": "ctrl", "drug/r/1.tif": "drug", "other/r/1.tif": "other"}
+IDS = {"control": "ctrl", "treated": "drug", "other": "other"}
+
+
+@pytest.mark.parametrize(
+    ("about", "expected"),
+    [
+        ({"images": ("drug/r/1.tif",)}, ("treated",)),  # the ID, not the folder
+        ({"paths": ("drug/r/notes.czi", "ctrl")}, ("control", "treated")),
+        ({"conditions": ("drug", "drug")}, ("treated",)),
+        ({"images": ("drug/r/1.tif",), "conditions": ("ctrl",)}, ("control",)),
+        ({"images": tuple(FILES)}, None),  # every condition
+        ({"paths": ("drugs/r/1.czi",)}, None),  # in no condition's folder
+        ({}, None),
+    ],
+)
+def test_the_conditions_a_finding_concerns(about, expected):
+    files = [SimpleNamespace(relative_path=p, labels=(c, "r", "t")) for p, c in FILES.items()]
+    conditions = {k: SimpleNamespace(source_folder=folder) for k, folder in IDS.items()}
+    inputs = SimpleNamespace(
+        manifest=SimpleNamespace(files=files), description=SimpleNamespace(conditions=conditions)
+    )
+    cards = [
+        Action("know", "a note", "", (), about=About("note")),
+        Action("check", "alike", "", (), compare=False),
+        Action("check", "One", "", (), about=About("one", **about)),
+    ]
+    images = tuple(about.get("images", ()))
+    assert record.findings_of(inputs, cards) == (
+        ReportFinding("one", "One", expected, images=tuple(sorted(images))),
+    )
+
+
+def _calls(name):
+    """Every call of ``name`` in the page's modules, as ``(module, call)``."""
+    for path in sorted(SOURCE.glob("report_page*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == name:
+                yield path.name, node
+
+
+def test_every_card_to_solve_first_says_what_it_is_about():
+    lacking = []
+    for module, call in _calls("Action"):
+        given = {k.arg: k.value for k in call.keywords}
+        kind = getattr(call.args[0], "value", None)
+        never = getattr(given.get("compare"), "value", None) is False
+        if "about" not in given and kind not in ("know", "look") and not never:
+            lacking.append(f"{module}:{call.lineno}")
+    assert not lacking
+
+
+def test_every_code_of_the_page_itself_is_in_the_contract():
+    codes = {
+        node.value
+        for _, call in _calls("About")
+        for node in ast.walk(call.args[0])
+        if isinstance(node, ast.Constant)
+    }
+    text = CONTRACT.read_text(encoding="utf-8")
+    assert len(codes) > 15
+    assert not [code for code in codes if f"`{code}" not in text]

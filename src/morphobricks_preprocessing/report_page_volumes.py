@@ -26,7 +26,7 @@ from .report_kit import esc, json_island, table_html
 from .report_page_data import calibrated, declared_channels_html
 from .report_page_depth import copies_card, copies_text
 from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .report_page_sections import Section, counts_line
 from .report_page_size import size_cells
 from .report_page_volume_pictures import ISLAND, picture_data
@@ -219,7 +219,8 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
     if both := _mixed(inputs):
         said, step = mixed_text(both)
         title = "This run holds both Z-stacks and plane images"
-        found.append(Action("check", title, said, (step,), "", (SECTION, "data")))
+        sections, about = (SECTION, "data"), About(MIXED)
+        found.append(Action("check", title, said, (step,), "", sections, about=about))
         told.add(MIXED)
     outlined = [
         p.key
@@ -249,6 +250,7 @@ def _z_step_card(lacking: Sequence[FileEntry], total: int) -> Action:
         "<ul>" + f"<li>{esc(named([f.relative_path for f in lacking]))}</li>" + "</ul>",
         (SECTION, "data"),
         compare=len(lacking) < total or len({f.z_count for f in lacking}) > 1,
+        about=About(AXIS_UNCALIBRATED, images=tuple(f.relative_path for f in lacking)),
     )
 
 

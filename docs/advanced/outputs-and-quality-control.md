@@ -41,6 +41,7 @@ require a new preprocessing run. See
 | `image_qc.csv` | Image quality measures, one row per plane and channel. Not written when every image is a Z-stack kept as a volume. | No |
 | `discovery_report.json`, `.txt` | Every check and message of the last run, also when it stopped. | No |
 | `report.html` | The report page: what the run recorded and checked, for people to read in a browser ([below](#the-report-page)). | No |
+| `report_findings.json` | What the report page asks to solve before conditions are compared, as data, for later tools. | Yes |
 | `run_execution.json` | How the images were read (images at once, memory cap). | No |
 | `calibration.csv`, `ignored_masks.toml` | Your calibration statements and skipped mask types, if any. | Through the manifest |
 

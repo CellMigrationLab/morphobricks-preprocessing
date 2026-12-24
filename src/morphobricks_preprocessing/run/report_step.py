@@ -1,4 +1,7 @@
-"""Write ``report.html`` (``docs/developer/design/html-report.md`` sections 4, 5 and 9).
+"""Write ``report.html`` and ``report_findings.json``, what the page asks to solve first.
+
+The page is ``docs/developer/design/html-report.md`` sections 4, 5 and 9, the record
+:mod:`.report_findings`. Both are written together.
 
 - :func:`write_run_page`: a completed run writes the page into its publication folder, after its
   report and before the final source check, from what it holds in memory; the page is then
@@ -34,8 +37,15 @@ from ..mask_representation import REPRESENTATION_FILENAME
 from ..mask_scan import MASK_REPORT_FILENAME, MaskReport
 from ..masks import MaskInventory
 from ..open_checks import Checking
+from ..report_findings import FINDINGS_FILENAME, findings_json
 from ..report_kit import mark_pending
-from ..report_page import NOTEBOOK_BYTES, REPORT_HTML_FILENAME, failure_page, render_page
+from ..report_page import (
+    NOTEBOOK_BYTES,
+    REPORT_HTML_FILENAME,
+    Report,
+    failure_page,
+    render_report,
+)
 from ..report_page_films import film_paths
 from ..report_page_groups import repeat_groups, with_times
 from ..report_page_listed import listed, smaller_text
@@ -86,9 +96,9 @@ def _outputs(output: Path, staged: Path | None = None, removes: Sequence[str] = 
     """Return the generation's output files: its own and the kept ones, page included.
 
     Only names this package writes are listed (a log or a note of the user's is not), and not
-    the files the publication removes.
+    the files the publication removes. The findings record is the page's own data, not listed.
     """
-    own = (MANIFEST_FILENAME, *MOVED_IN_ORDER)
+    own = (MANIFEST_FILENAME, *(name for name in MOVED_IN_ORDER if name != FINDINGS_FILENAME))
     names = {name for name in own + KEPT if (output / name).is_file()}
     if staged is not None:
         names |= {p.name for p in staged.iterdir() if p.is_file() and p.name in own}
@@ -128,6 +138,13 @@ def _with_pictures(
     return replace(inputs, pictures=pictures)
 
 
+def _write_report(folder: Path, report: Report, manifest_sha256: str) -> Path:
+    """Write the findings and then the page drawn from them; return the page's path."""
+    record = findings_json(report.findings, manifest_sha256)
+    write_text_atomic(folder / FINDINGS_FILENAME, record)
+    return write_text_atomic(folder / REPORT_HTML_FILENAME, report.page)
+
+
 def write_run_page(
     run: RunState,
     staged: Path,
@@ -150,7 +167,7 @@ def write_run_page(
     masks_folder = None if pre.masks is None or pre.masks.folder is None else pre.masks.folder
     roots = [str(root), str(run.output), str(staged)]
     roots += [str(masks_folder)] if masks_folder else []
-    target, kept = staged / REPORT_HTML_FILENAME, MaskRecords(run.output, root, pre.masks, {})
+    kept = MaskRecords(run.output, root, pre.masks, {})
     manifest_path = staged / MANIFEST_FILENAME
     try:
         described = None if run.description is None else run.description.description
@@ -179,13 +196,15 @@ def write_run_page(
             compared=RUN_IMAGES,
         )
         inputs = run_pictures(inputs, volumes or {}, (MAX_PNG, MAX_TOTAL_PNG))
-        page = render_page(inputs, _outputs(run.output, staged, removes))
+        made = render_report(inputs, _outputs(run.output, staged, removes))
     except Exception as exc:  # a reading aid never stops a publication (design section 9)
         logger.warning("The report page could not be built; a short page says so", exc_info=True)
         problem = scrub(f"The report page could not be built ({type(exc).__name__}: {exc}).", roots)
         sha256 = report.get("manifest_sha256")
         page = failure_page(sha256 if isinstance(sha256, str) else None, problem)
-    write_text_atomic(target, page)
+        write_text_atomic(staged / REPORT_HTML_FILENAME, page)
+    else:
+        _write_report(staged, made, inputs.manifest_sha256)
     return kept
 
 
@@ -229,15 +248,15 @@ def refresh_page(
         if kept is not None:
             kept.write_follows()
         page_in = kept_pictures(page_in, _published_page(output))
-        page = render_page(page_in, _outputs(output))
+        made = render_report(page_in, _outputs(output))
     except ReportSourceError as exc:
         problem = scrub(f"The recorded outputs could not be verified: {exc}", roots)
         logger.warning("The report page shows why it could not be built: %s", problem)
-        page = failure_page(None, problem)
+        return write_text_atomic(output / REPORT_HTML_FILENAME, failure_page(None, problem))
     except Exception:  # the earlier page stays, marked by mark_page_pending
         logger.warning("The report page could not be written again", exc_info=True)
         return None
-    return write_text_atomic(output / REPORT_HTML_FILENAME, page)
+    return _write_report(output, made, page_in.manifest_sha256)
 
 
 def _published_page(output: Path) -> str | None:
@@ -252,7 +271,11 @@ def _published_page(output: Path) -> str | None:
 
 
 def mark_page_pending(output: Path) -> None:
-    """Mark the published page as possibly outdated before the mask step writes its records."""
+    """Mark the published page as possibly outdated before the mask step writes its records.
+
+    A program cannot see that mark, so the findings record is removed until the page is written.
+    """
+    (Path(output) / FINDINGS_FILENAME).unlink(missing_ok=True)
     path = Path(output) / REPORT_HTML_FILENAME
     if not path.is_file() or path.is_symlink():
         return

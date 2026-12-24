@@ -241,11 +241,13 @@ def comparison_text(inputs: PageInputs) -> str:
 
 def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]:
     """Return one sentence per channel imaged in fewer repeats than its condition has."""
-    return [text for _, text in gaps_by_channel(inputs, found)]
+    return [text for _, text, _ in gaps_by_channel(inputs, found)]
 
 
-def gaps_by_channel(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[tuple[str, str]]:
-    """Return the channels of :func:`channel_gaps`, each with its sentences."""
+def gaps_by_channel(
+    inputs: PageInputs, found: Mapping[str, set[str]]
+) -> list[tuple[str, str, tuple[str, ...]]]:
+    """Return the channels of :func:`channel_gaps`, each with a sentence and its conditions."""
     ids = inputs.repeat_names
     having: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for entry in inputs.manifest.files:
@@ -259,15 +261,16 @@ def gaps_by_channel(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[t
         fewer = {
             inputs.condition(c): (n, total) for c, (n, total) in counts.items() if 0 < n < total
         }
+        lacking = tuple(c for c, (n, total) in counts.items() if n < total)
         if absent:
             those = "that" if len(absent) == 1 else "those"
             text = (
                 f"Channel {channel} was not imaged in {named(absent)}, so it cannot be compared "
                 f"between {those} and the other conditions."
             )
-            lines.append((channel, text))
+            lines.append((channel, text, lacking))
         if fewer:
-            lines.append((channel, _fewer_repeats(channel, fewer, len(found))))
+            lines.append((channel, _fewer_repeats(channel, fewer, len(found)), lacking))
     return lines
 
 

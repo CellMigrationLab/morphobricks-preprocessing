@@ -30,7 +30,7 @@ from .illumination_text import (
 )
 from .report_kit import esc, table_html
 from .report_page_design import named
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .validation import plural
 
 KEY, TITLE = "light", "Uneven light and fixed shadows"
@@ -141,8 +141,21 @@ def light_card(inputs: PageInputs) -> list[Action]:
             text,
             what_to_do(" of the pattern (link below)", light),
             f'<p><a href="#{KEY}">Go to the pictures and the values</a></p>',
+            about=_about(inputs, [*uneven, *shadows]),
         )
     ]
+
+
+def _about(inputs: PageInputs, entries: Sequence[Mapping]) -> About:
+    """Return the finding as data: the conditions are those with an image of a repeat named."""
+    repeats, names = set(_repeats(entries)), inputs.repeat_names
+    conditions = [
+        f.labels[0]
+        for f in inputs.manifest.files
+        if names.get(f.labels[:2], f.labels[1]) in repeats
+    ]
+    channels = tuple(entry["channel"] for entry in entries)
+    return About("uneven_light", channels=channels, conditions=tuple(conditions))
 
 
 def light_short(inputs: PageInputs) -> str:

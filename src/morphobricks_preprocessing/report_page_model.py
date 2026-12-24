@@ -216,13 +216,31 @@ class StackPictures:
 
 
 @dataclass(frozen=True)
+class About:
+    """What a card's finding is, as data (:mod:`.report_findings`); folders and paths as recorded.
+
+    ``code`` is its stable short code and ``images`` the images the card names. ``conditions`` are
+    the condition folders it concerns; None: those of ``images`` and of ``paths``, other files or
+    images it is about without naming them as such; the whole run when there is none of these.
+    """
+
+    code: str
+    images: tuple[str, ...] = ()
+    channels: tuple[str, ...] = ()
+    masks: tuple[str, ...] = ()
+    conditions: tuple[str, ...] | None = None
+    paths: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Action:
     """One thing to look at: ``kind`` is a :data:`.report_kit.CHIPS` kind.
 
     ``found`` says what was found, ``steps`` what to do, in order (plain text), ``body`` is
     markup (plots, pictures, lists) and ``sections`` the page's sections it answers for.
     ``short`` is the finding in a few words, for the one line of the first card; ``compare`` is
-    False for what cannot look like a difference between conditions.
+    False for what cannot look like a difference between conditions. ``about`` says as data what
+    the finding is; every card to solve before conditions are compared has it.
     """
 
     kind: str
@@ -233,6 +251,7 @@ class Action:
     sections: tuple[str, ...] = ()
     short: str = ""
     compare: bool = True
+    about: About | None = None
 
 
 @dataclass(frozen=True)
@@ -453,6 +472,7 @@ __all__ = [
     "REFUSED",
     "RUN",
     "UNAVAILABLE",
+    "About",
     "Action",
     "Curve",
     "DrawnMask",

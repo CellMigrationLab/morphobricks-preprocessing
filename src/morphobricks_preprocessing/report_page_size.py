@@ -28,7 +28,7 @@ from .physical_sizes import same_pixel_size
 from .report_kit import esc, table_html
 from .report_page_data import calibrated
 from .report_page_design import channel_orders, named, projection_text
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .size_checks import role_size
 from .validation import plural
 
@@ -163,6 +163,7 @@ def size_card(inputs: PageInputs) -> list[Action]:
             _steps(sizes, larger),
             _table(inputs, sizes),
             ("data",),
+            about=About("different_pixel_sizes" if sizes.size_differs else "different_sizes"),
         )
     ]
 
@@ -327,12 +328,16 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
         "calibrate FOLDER --size . XY 0.5 um (with your folder and number).",
         "Run preprocessing again. No pixel value changes.",
     )
+    lacking = tuple(f.relative_path for f in inputs.manifest.files if not calibrated([f]))
     if sizes is None or not (sizes.pixels_differ or sizes.known):
         stacked = _measured(inputs.manifest.files, stacks=True)
         same = stacked is not None and not stacked.pixels_differ and not stacked.known
         if len(inputs.manifest.files) > 1:
             found += " The magnification could still differ between the images."
-        return Action("check", title, found, steps, sections=("data",), compare=not same)
+        about = About("missing_pixel_size", paths=lacking)  # no list of them on this card
+        return Action(
+            "check", title, found, steps, sections=("data",), compare=not same, about=about
+        )
     if sizes.pixels_differ:
         title += ", and the images differ in size"
         low, high = _ends(sizes.images, "count")
@@ -359,7 +364,8 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
         steps += (_BINNED,)
     found += f" {unknown}"
     steps += (f"Until then, do not compare numbers or totals per image: some {may}.",)
-    return Action("check", title, found, steps, _table(inputs, sizes), ("data",))
+    about = About("missing_pixel_size", images=lacking)
+    return Action("check", title, found, steps, _table(inputs, sizes), ("data",), about=about)
 
 
 # Words and the table -------------------------------------------------------------------------

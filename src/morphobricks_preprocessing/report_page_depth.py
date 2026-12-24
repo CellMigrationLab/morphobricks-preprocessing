@@ -13,7 +13,7 @@ from collections import Counter
 
 from .report_kit import table_html
 from .report_page_design import named
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .report_page_objects import percent_text, stack_ends
 from .validation import plural
 
@@ -81,19 +81,25 @@ def copies_card(inputs: PageInputs) -> list[Action]:
             ),
             (SECTION,),
             f"copied slices in {stacks}",
+            about=About(
+                "same_slice_twice",
+                images=tuple(copies),
+                channels=tuple(name for channels in copies.values() for name in channels),
+            ),
         )
     ]
 
 
 def ends_card(inputs: PageInputs) -> list[Action]:
     """Return the card on objects cut at the ends of the stacks; none where they are few."""
-    rows, names, every = [], [], []
+    rows, names, every, cut = [], [], [], []
     for name, conditions in stack_ends(inputs).items():
         total = sum(conditions.values(), Counter())
         shares = {c: n["cut"] / n["objects"] for c, n in conditions.items() if n["objects"]}
         if max(shares.values(), default=0) < CUT_SHARE:
             continue
         names.append(name)
+        cut += [c for c, share in shares.items() if share >= CUT_SHARE]
         every.append(f"{name}: {total['cut']:,} of {total['objects']:,}")
         rows += [
             (name, inputs.condition(c), n["objects"], n["cut"], percent_text(shares[c]),
@@ -133,5 +139,6 @@ def ends_card(inputs: PageInputs) -> list[Action]:
             "condition; this limit is provisional. Every time point is counted.</p>",
             ("masks",),
             f"{named(names)} cut by the first or last slice",
+            about=About("objects_cut_by_stack", masks=tuple(names), conditions=tuple(cut)),
         )
     ]

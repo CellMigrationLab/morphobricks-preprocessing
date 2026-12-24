@@ -17,6 +17,7 @@ from morphobricks_preprocessing import report_page_svg as svg
 from morphobricks_preprocessing.description_rules import SINGLE
 from morphobricks_preprocessing.illumination_text import what_to_do
 from morphobricks_preprocessing.manifest_volume import VOLUME
+from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_kit import esc
 from morphobricks_preprocessing.report_page import _checked_card, _overviews
 from morphobricks_preprocessing.report_page_actions import actions, todo_card
@@ -259,7 +260,9 @@ def test_what_was_not_checked_is_not_counted_among_the_things_to_look_at():
 
 def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
     def listed(page):
-        return _checked_card(page, [], actions(page, ())).split("Before you compare")[1]
+        cards = actions(page, ())
+        card = _checked_card(page, [], cards, findings_of(page, cards))
+        return card.split("Before you compare")[1]
 
     page = with_files(inputs, pixel_sizes=())
     assert any(a.title.startswith("Give the pixel size") for a in actions(page, ()))
