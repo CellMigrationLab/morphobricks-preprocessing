@@ -457,6 +457,17 @@ of plane images has none of it.
 - **Cards:** a missing Z step (it answers for `W_AXIS_UNCALIBRATED` along Z, and
   for `missing_pixel_size` when every X and Y size is known), both kinds of
   image in one run (`W_MIXED_PLANES_AND_VOLUMES`), and the masks to look at.
+- **Copied slices** (`report_page_depth.copies_card`, `plane_copies`): neighbouring slices of one
+  channel and time point whose every pixel is equal, from a SHA-256 of each plane taken while the read
+  check has it. A slice of one single value (empty, or filling up a stack) is never counted, wherever
+  it is. "Please check" from the first one; neighbouring time points, and stacks that were projected,
+  are not compared. The counts are in the staged read check and, for the mask step, in the page's
+  picture list; a page without them says "not known".
+- **Objects cut at the ends** (`ends_card`): the labels of a mask on the first or the last slice of its
+  Z-stack, each counted once. Every mask has its count and share in "Masks"; the card comes where they
+  are 10 % (`CUT_SHARE`, provisional) of the objects of a condition or more. Stacks are often cut on
+  purpose, so the text says so. The mask step's own records hold the counts
+  (`ImageSums`, version 2: older ones are read again once); `mask_relationships.json` does not.
 
 ## 8. Visual kit, security and size
 

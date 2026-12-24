@@ -25,6 +25,7 @@ from .description_rules import SINGLE
 from .image_type import RGB
 from .intensity import CHECK_TITLES, SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
 from .report_kit import chip, esc, row_html, table_html
+from .report_page_depth import ends_card
 from .report_page_design import (
     PAIR,
     UNPAIRED,
@@ -491,7 +492,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     intensity, identity = inputs.findings.intensity, inputs.findings.identity
     recorded, _ = sort_issues((inputs.run_report or {}).get("issues", []))
     codes = {str(i.get("code", "")) for i in recorded}
-    outlines = objects_card(inputs)
+    outlines = objects_card(inputs) + ends_card(inputs)
     # What makes numbers per image or intensities per cell wrong comes first of its kind.
     found = [a for a in outlines if a.kind == "check"]
     found += odd_card(inputs) + background_card(inputs) + light_card(inputs)

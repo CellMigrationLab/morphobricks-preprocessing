@@ -5,7 +5,8 @@ read for it. An object is one nonzero label of one plane, however small and in h
 pieces; it is **cut** when one of its pixels is on the image border (the one border rule,
 :mod:`.border_rule`), and **whole** otherwise. Nothing is judged here, and nothing is written to
 ``mask_relationships.json``: the counts are for the report page (:mod:`.report_page_objects`).
-In a Z-stack an object goes through several planes: :class:`VolumeLabels` counts its label once.
+In a Z-stack an object goes through several planes: :class:`VolumeLabels` counts its label once, and
+whether it is on the first or the last slice, where the stack may cut it.
 
 Pure: arrays in, counts out.
 """
@@ -54,12 +55,14 @@ class ImageObjects:
     ``planes`` is None for a mask with depth slices: an object goes through several of them,
     so a count per slice would not be a count of objects. ``volume`` is then the number of
     different labels in the whole stack, one entry per time point; empty without depth.
+    ``ends`` are those ``(on the first slice, on the last, on either)``, one per time point.
     """
 
     image: str
     mask_type: str
     planes: tuple[PlaneObjects, ...] | None
     volume: tuple[int, ...] = ()
+    ends: tuple[tuple[int, int, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,8 @@ class VolumeLabels:
     def __init__(self, times: int) -> None:
         self._times, self._planes = times, 0
         self._found: dict[str, list[np.ndarray]] = {}
+        self._first: dict[str, list[np.ndarray]] = {}
+        self._last: dict[str, list[np.ndarray]] = {}
 
     def add(self, labels: Mapping[str, np.ndarray]) -> None:
         """Add the next plane's labels per mask; the time points of a depth follow each other."""
@@ -89,11 +94,21 @@ class VolumeLabels:
         for name, found in labels.items():
             seen = self._found.setdefault(name, [np.zeros(0, np.int64)] * self._times)
             seen[t] = np.union1d(seen[t], found)
+            if self._planes < self._times:
+                self._first.setdefault(name, []).append(found)
+            self._last.setdefault(name, [found] * self._times)[t] = found
         self._planes += 1
 
     def counts(self) -> dict[str, tuple[int, ...]]:
         """Return each mask's number of different labels, one per time point."""
         return {name: tuple(s.size for s in seen) for name, seen in self._found.items()}
+
+    def ends(self, name: str) -> tuple[tuple[int, int, int], ...]:
+        """Return a mask's labels on the first slice, on the last and on either, by time point."""
+        return tuple(
+            (first.size, last.size, np.union1d(first, last).size)
+            for first, last in zip(self._first[name], self._last[name], strict=True)
+        )
 
 
 class BorderLabels:
@@ -131,7 +146,10 @@ def image_objects(
 ) -> list[ImageObjects]:
     """Return one image's counts per mask type: of its planes in order, or of its Z-stack."""
     if volume is not None:
-        return [ImageObjects(image, n, None, found) for n, found in volume.counts().items()]
+        return [
+            ImageObjects(image, n, None, found, volume.ends(n))
+            for n, found in volume.counts().items()
+        ]
     names = planes[0] if planes else {}
     return [ImageObjects(image, n, tuple(p[n] for p in planes)) for n in names]
 

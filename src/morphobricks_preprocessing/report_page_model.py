@@ -32,6 +32,7 @@ from .manifest import RunManifest
 from .mask_follow import Follows
 from .mask_scan import MaskReport
 from .notebook_values import natural_key
+from .plane_copies import ChannelCopies
 
 RUN = "run"
 """Findings computed by the run that wrote the page's generation."""
@@ -192,13 +193,16 @@ class StackPicture:
 class StackPictures:
     """The Z-stacks' pictures in page order, and why an image or the whole page has none.
 
-    ``parts`` is, by image, how many of an OME-Zarr image's parts (chunks) are stored.
+    ``parts`` is, by image, how many of an OME-Zarr image's parts (chunks) are stored; ``copies``,
+    by image, its neighbouring slices that are alike (:mod:`.plane_copies`), with the channel's
+    name for its index; None when that is not known.
     """
 
     pictures: tuple[StackPicture, ...] = ()
     left_out: Mapping[str, str] = field(default_factory=dict)
     parts: Mapping[str, str] = field(default_factory=dict)
     note: str = ""
+    copies: Mapping[str, Mapping[str, ChannelCopies]] | None = None
 
 
 @dataclass(frozen=True)
