@@ -9,7 +9,6 @@ them (#739).
 
 from __future__ import annotations
 
-import gzip
 import itertools
 import os
 from collections.abc import Iterator
@@ -17,6 +16,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
+
+from .plane_errors import not_the_file
 
 BLOSC_HEADER = 16
 """Bytes of a blosc buffer's header; the last four give the buffer's length, header included."""
@@ -30,8 +31,7 @@ class ZarrReadError(ValueError):
 def metadata_problem(problem: str, exc: Exception) -> str:
     """Return what to say of metadata zarr could not read: ``problem``, why, and what to do."""
     said = f"{problem} ({type(exc).__name__}: {str(exc).rstrip('.')})"
-    # A file that is not there or not allowed, and a codec that is not installed, are not damage.
-    if isinstance(exc, OSError | MemoryError | ImportError) or "Codec" in type(exc).__name__:
+    if not_the_file(exc):
         return said
     return f"{said}; {COPY_AGAIN}"
 
@@ -59,7 +59,7 @@ def reading_pixels(array: object, selection: tuple) -> Iterator[None]:
         raise
     except Exception as exc:  # decoding errors come from many codecs and stores
         said = str(exc).rstrip(".") or type(exc).__name__
-        if isinstance(exc, OSError) and not isinstance(exc, gzip.BadGzipFile):
+        if not_the_file(exc):
             raise ZarrReadError(said) from exc
         raise ZarrReadError(
             f"{said}. It is damaged or incomplete: copy it again from the original"
