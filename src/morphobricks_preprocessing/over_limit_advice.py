@@ -19,7 +19,9 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import TypedDict, Unpack
+
+from morphobricks_normalization.ranges import HistogramSettings
 
 from .axes import AxisMapping
 from .memory_figures import process_memory
@@ -40,6 +42,14 @@ READ_IN_PIECES = (
 )
 OTHER_TIFF = "Or export the images again as tiled TIFF files, uncompressed or with LZW or deflate."
 SMALLER_CHUNKS = "Or export the OME-Zarr images again with smaller chunks, such as 1024 x 1024."
+
+
+class LayoutOptions(TypedDict, total=False):
+    """How :func:`.planes.plane_layout` counts the memory of a plane: its own keywords."""
+
+    bin_count: int | None
+    histogram_settings: HistogramSettings | None
+    measure: bool
 
 
 @dataclass(frozen=True)
@@ -122,7 +132,7 @@ def _need(
     root: Path,
     mappings: Mapping[str, AxisMapping],
     images: Iterable[str],
-    **how: Any,  # noqa: ANN401 - plane_layout's own keywords
+    **how: Unpack[LayoutOptions],
 ) -> int:
     """Return the most bytes the smallest part of a plane of ``images`` needs."""
     return max(  # a limit of 1 byte: the smallest part that can be read is what counts
@@ -174,7 +184,7 @@ def with_advice(
     mappings: Mapping[str, AxisMapping],
     command: ConvertCommand | None,
     memory_limit: int,
-    **run: Any,  # noqa: ANN401 - plane_layout's own keywords
+    **run: Unpack[LayoutOptions],
 ) -> list[ValidationIssue]:
     """Return ``issues`` with what to do about the errors :data:`ADVISED`.
 
