@@ -1,4 +1,4 @@
-"""The numbered cores of a tissue mask, found through bands of rows (Spec ADR 0005, proposed).
+"""The numbered cores of a tissue mask, found through bands of rows (Spec ADR 0005).
 
 A core is an 8-connected piece of the whole plane of at least a given number of mm². The plane is
 given twice, in the same full-width bands from top to bottom: :class:`CorePieces` joins the pieces

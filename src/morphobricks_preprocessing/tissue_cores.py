@@ -1,4 +1,4 @@
-"""Numbered tissue cores: ``RunInputs.tissue_to_cores`` (Spec ADR 0005 BM12, proposed amendment).
+"""Numbered tissue cores: ``RunInputs.tissue_to_cores`` (Spec ADR 0005 BM12).
 
 An optional step for a slide with several separate pieces of tissue, such as a tissue microarray.
 From a checked ``binary`` mask it writes a **new** ``int32`` mask in which each piece of at least

@@ -242,9 +242,9 @@ per core. It writes a new mask; your tissue mask is only read and does not chang
 morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Preprocessing --mask Tissue --to-cores TissueCores
 ```
 
-In Python: `workflow.convert_masks(out, "Tissue", to_cores="TissueCores")`, or
-`to_cores=("TissueCores", 0.4)` with your own limit in mm². Both say how many cores were numbered
-in each image.
+In Python: `workflow.convert_masks(out, "Tissue", to_cores="TissueCores")`. Add
+`smallest_core_mm2=0.4` for your own limit in mm². The command and Python both say how many cores
+were numbered in each image.
 
 Then declare `TissueCores` as `instances`, run preprocessing and the mask step again, as for any
 converted mask. The report then shows the slide with the numbers, and the number of cores in each

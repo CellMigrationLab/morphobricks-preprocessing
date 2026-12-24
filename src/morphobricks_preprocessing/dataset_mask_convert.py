@@ -20,6 +20,7 @@ import os
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict, Unpack
 
 from .dataset_scan import path_list
 from .mask_conversion import MaskConversionResult, images_with_mask
@@ -64,16 +65,23 @@ class MaskConversion:
         return self.failed is None
 
 
+class CoreOptions(TypedDict, total=False):
+    """The keyword :func:`convert_masks` takes with ``to_cores`` only."""
+
+    smallest_core_mm2: float | None
+
+
 def convert_masks(
     output_folder: str | os.PathLike | RunInputs,
     mask_id: str,
     *,
     to_instances: str | None = None,
     to_classes: str | None = None,
-    to_cores: str | tuple[str, float] | None = None,
+    to_cores: str | None = None,
     images: Iterable[str] | None = None,
     before_each: Callable[[MaskConversion], None] | None = None,
     memory_limit: int | None = None,
+    **cores: Unpack[CoreOptions],
 ) -> MaskConversion:
     """Convert mask ``mask_id`` of each chosen image, by one of the three ``to_...``.
 
@@ -89,7 +97,7 @@ def convert_masks(
         The prefix of the binary masks ``<prefix>_class<value>`` made from a class image.
     to_cores
         The new mask ID of the numbered cores made from a tissue mask: its separate pieces of at
-        least 0.05 mm². ``(new mask ID, area)`` sets another smallest area, in mm².
+        least ``smallest_core_mm2``.
     images
         Image paths relative to the experiment folder; None: every image with a file of the
         mask. An empty list is refused.
@@ -99,6 +107,9 @@ def convert_masks(
         The most memory, in bytes, the conversion of one image may hold; one that needs more is
         refused before it is read. None: no mask is refused for its size, except one that keeps
         more than 1 GiB of depth slices or time points together (:func:`.masks.read.read_mask`).
+    **cores
+        ``smallest_core_mm2``, only with ``to_cores``: the smallest area of a core, in mm²;
+        smaller pieces get no number. Not given, or None: 0.05.
 
     Raises
     ------
@@ -107,10 +118,16 @@ def convert_masks(
     MasksNotConverted
         :data:`NO_FILES` before anything is written.
     ValueError
-        For none or several of ``to_instances``, ``to_classes`` and ``to_cores``, or ``images=()``.
+        For none or several of ``to_instances``, ``to_classes`` and ``to_cores``, for
+        ``smallest_core_mm2`` without ``to_cores``, or ``images=()``.
     """
+    if unknown := sorted(set(cores) - set(CoreOptions.__annotations__)):
+        raise TypeError(f"convert_masks() got unexpected keyword arguments {unknown}")
     if (to_instances, to_classes, to_cores).count(None) != 2:
         raise ValueError("give exactly one of to_instances, to_classes and to_cores")
+    sized = {name: area for name, area in cores.items() if area is not None}
+    if sized and to_cores is None:
+        raise ValueError("smallest_core_mm2 needs to_cores")
     given = path_list("images", images)
     if given == ():
         raise ValueError("images: give at least one image, or None for every image with one")
@@ -135,8 +152,6 @@ def convert_masks(
     )
     written: list[MaskConversionResult] = []
     limit = {"memory_limit": memory_limit}
-    cores = (to_cores,) if isinstance(to_cores, str) else to_cores or ()
-    core_options = dict(zip(("output_mask_id", "smallest_core_mm2"), cores, strict=False))
     for image in chosen:
         if before_each is not None:
             before_each(MaskConversion(**base, written=tuple(written)))
@@ -146,7 +161,9 @@ def convert_masks(
                     image, mask_id, output_mask_id=to_instances, **limit
                 )
             elif to_cores is not None:
-                result = run.tissue_to_cores(image, mask_id, **core_options, **limit)
+                result = run.tissue_to_cores(
+                    image, mask_id, output_mask_id=to_cores, **sized, **limit
+                )
             else:
                 result = run.classes_to_binary(image, mask_id, output_prefix=to_classes, **limit)
         except ValueError as exc:  # every refusal of the helpers (RunInputsError included)

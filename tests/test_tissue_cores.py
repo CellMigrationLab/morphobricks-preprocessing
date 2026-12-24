@@ -1,9 +1,10 @@
-"""Numbered tissue cores: ``RunInputs.tissue_to_cores`` (Spec ADR 0005 BM12, proposed MSK-076)."""
+"""Numbered tissue cores: ``RunInputs.tissue_to_cores`` (Spec ADR 0005 BM12, MSK-076)."""
 
 from __future__ import annotations
 
 import dataclasses
 import json
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -11,6 +12,8 @@ import tifffile
 from scipy import ndimage
 
 import morphobricks_preprocessing.mask_scan_windows as bands
+import morphobricks_preprocessing.report_page as report_page
+import morphobricks_preprocessing.report_page_masks as report_page_masks
 import morphobricks_preprocessing.tissue_cores as tissue_cores
 from conversion_tree import independent_digest, lines, run_with, tree
 from morphobricks_preprocessing import MaskRequest, Request, RunInputs, __version__
@@ -20,6 +23,8 @@ from morphobricks_preprocessing.dataset_mask_convert import convert_masks
 from morphobricks_preprocessing.mask_binding import MaskChangedError
 from morphobricks_preprocessing.mask_lineage import read_lineage
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
+from morphobricks_preprocessing.report_page_masks import mask_cards
+from morphobricks_preprocessing.report_page_summary import experiment_card
 
 SIDE = 64
 PIXEL = 50.0  # µm: a piece of 20 pixels is 0.05 mm²
@@ -217,7 +222,9 @@ def test_the_command_writes_the_same_mask_and_asks_to_check_the_number(
     assert tree(masks) == before
 
 
-def test_the_report_shows_the_numbers_and_asks_to_check_them(tmp_path, calibrated):
+def test_the_report_shows_the_numbers_and_asks_to_check_them(tmp_path, calibrated, monkeypatch):
+    first_card = Mock(wraps=experiment_card)
+    monkeypatch.setattr(report_page, "experiment_card", first_card)
     run, image, masks = run_with(tmp_path / "first", sheet())
     number(run, image)
     declared = (("Cores", "Cores", "instances"),)
@@ -231,6 +238,15 @@ def test_the_report_shows_the_numbers_and_asks_to_check_them(tmp_path, calibrate
     picture = card[: card.index("</figure>")]
     assert "In Cores, look for dirt with a number, two cores with one number" in page
     assert "Look for tissue that is left out" in page
+    assert "A cell without an outline is not counted." in page  # it holds nuclei too
+    inputs = first_card.call_args.args[0]
+    alone = tuple(m for m in inputs.masks.declared if m[0] != "Nuclei")
+    inputs = dataclasses.replace(inputs, masks=dataclasses.replace(inputs.masks, declared=alone))
+    monkeypatch.setattr(report_page_masks, "mask_content_lines", lambda masks: ["a comparison"])
+    shown = experiment_card(inputs) + "".join(card.body for card in mask_cards(inputs, set()))
+    assert "A core without a number is not counted." in shown
+    assert "A core without a number is in none of these counts" in shown
+    assert "A cell without" not in shown
     assert [f">{n}</span>" in picture for n in (1, 2, 3, 4, 5, 6)] == [True] * 5 + [False]
 
 
@@ -247,7 +263,11 @@ def test_the_smallest_area_can_be_set_from_the_command(tmp_path, calibrated, cap
     np.testing.assert_array_equal(written, expected(sheet(), 80))
     assert json.loads(lines(masks, "Cores"))["smallest_area_mm2"] == 0.2
     before = tree(masks)
-    assert convert_masks(run, "TumorRegion", to_cores=("Cores", 0.2)).complete  # the same call
+    assert convert_masks(run, "TumorRegion", to_cores="Cores", smallest_core_mm2=0.2).complete
     assert main([*args, "--to-instances", "Objects", "--smallest-core-mm2", "0.2"]) == 1
     assert "--smallest-core-mm2 needs --to-cores" in capsys.readouterr().out
+    with pytest.raises(ValueError, match="smallest_core_mm2 needs to_cores"):
+        convert_masks(run, "TumorRegion", to_instances="Objects", smallest_core_mm2=0.2)
+    with pytest.raises(TypeError, match="smallest_core"):
+        convert_masks(run, "TumorRegion", to_cores="Cores", smallest_core=0.2)
     assert tree(masks) == before

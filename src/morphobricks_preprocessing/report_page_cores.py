@@ -1,4 +1,4 @@
-"""The report page's card about numbered tissue cores (Spec ADR 0005 BM12, proposed amendment).
+"""The report page's card about numbered tissue cores (Spec ADR 0005 BM12).
 
 One overview picture with the numbers for each of a few images, the number of cores in every
 image, and the request to check it: the step that numbers them cannot know what a core is

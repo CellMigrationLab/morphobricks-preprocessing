@@ -37,7 +37,7 @@ FILE_KEYS = ("root", "mask_id", "path", "axes", "shape", "dtype", "content_sha25
 """The keys of a BM12 ``source`` and of every ``output``, in order."""
 BM12_OPERATIONS = ("binary_to_instances", "classes_to_binary")
 CORES_OPERATION = "tissue_to_cores"
-"""BM12's third operation, the numbered cores of a tissue mask (proposed amendment)."""
+"""BM12's third operation, the numbered cores of a tissue mask."""
 CORES_LINE_KEYS = (
     "source",
     "output",

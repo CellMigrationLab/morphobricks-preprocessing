@@ -361,6 +361,13 @@ def _look_for(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[str]:
     return found
 
 
+def _missed(inputs: PageInputs) -> str:
+    """Return what no count holds: a core when every mask of objects is one of numbered cores."""
+    objects = {mask for mask, _, kind in inputs.masks.declared if kind != "binary"}
+    only_cores = objects and objects <= set(inputs.masks.cores)
+    return "A core without a number" if only_cores else "A cell without any outline"
+
+
 def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
     """Return the masks' cards: images they do not follow, their states, then the outlines."""
     shots = mask_shots(inputs, outliers)
@@ -380,8 +387,8 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
         body += "<h3>Outlines compared with outlines</h3><ul>"
         body += "".join(f"<li>{esc(i)}</li>" for i in lines) + "</ul>"
         body += (
-            '<p class="note">Only outlines are counted here. A cell without any outline is in '
-            "none of these numbers: look for it in the pictures.</p>"
+            f'<p class="note">Only outlines are counted here. {_missed(inputs)} is in '
+            "none of these counts: look for it in the pictures.</p>"
         )
     legend = "Images whose outlines may not match are in the card on them. " if astray else ""
     legend += "Objects are shown on the middle of the image, regions on the whole image."

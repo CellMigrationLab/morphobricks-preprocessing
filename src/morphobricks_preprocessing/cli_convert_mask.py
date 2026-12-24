@@ -92,13 +92,6 @@ def add_convert_mask_parser(commands: argparse._SubParsersAction) -> argparse.Ar
     return convert
 
 
-def _cores_option(args: argparse.Namespace) -> str | tuple[str, float] | None:
-    """Return ``--to-cores``, with ``--smallest-core-mm2`` where it is given."""
-    if args.smallest_core_mm2 is None:
-        return args.to_cores
-    return args.to_cores, args.smallest_core_mm2
-
-
 def convert_mask_command(args: argparse.Namespace) -> int:
     """Convert the mask of each image (:func:`.convert_masks`); print each line as it is done."""
     if args.smallest_core_mm2 is not None and args.to_cores is None:
@@ -117,7 +110,8 @@ def convert_mask_command(args: argparse.Namespace) -> int:
             args.mask,
             to_instances=args.to_instances,
             to_classes=args.to_classes,
-            to_cores=_cores_option(args),
+            to_cores=args.to_cores,
+            smallest_core_mm2=args.smallest_core_mm2,
             images=tuple(args.image) or None,
             before_each=show,
             memory_limit=args.memory_limit,
