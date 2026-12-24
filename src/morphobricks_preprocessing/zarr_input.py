@@ -30,6 +30,7 @@ or 3.x; OME-NGFF 0.5 (Zarr format 3) needs zarr 3, which needs Python 3.11 or ne
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import threading
 from collections.abc import Coroutine, Iterable, Mapping
@@ -41,6 +42,7 @@ from typing import Any, TypeVar
 import numpy as np
 
 from .physical_sizes import PhysicalSizes, ngff_physical_sizes
+from .window_memory import zarr_batch
 from .zarr_damage import COPY_AGAIN, metadata_problem, reading_pixels
 
 ZARR_SUFFIX = ".zarr"
@@ -440,7 +442,8 @@ def read_selection(array: Any, selection: tuple) -> np.ndarray:  # noqa: ANN401
     (:func:`_read_with_own_threads`), so no buffer of the read outlives it (#354). The values
     are zarr's: the same coroutine reads the same chunks through the same codecs. zarr 2 reads
     in the calling thread. ``selection`` holds whole numbers and slices only: zarr's fancy and
-    orthogonal selections are refused by zarr 3's ``getitem``.
+    orthogonal selections are refused by zarr 3's ``getitem``. A large plane is read a few chunks
+    at a time into the result (:func:`_batches`).
 
     Raises
     ------
@@ -448,8 +451,46 @@ def read_selection(array: Any, selection: tuple) -> np.ndarray:  # noqa: ANN401
         If a part of the selection is damaged or cannot be read; its text says what to do.
     """
     with reading_pixels(array, selection):
+        batches = _batches(array, selection)
+        if len(batches) > 1:
+            shape = [s.stop for s in batches[-1][0]]
+            out = np.empty(shape, canonical_dtype(np.dtype(array.dtype).newbyteorder("=")))
+            for where, part in batches:
+                out[where] = read_stored(array, part)
+            return out
         data = np.asarray(read_stored(array, selection))
     return data.astype(canonical_dtype(data.dtype.newbyteorder("=")), copy=False)
+
+
+def _batches(array: Any, selection: tuple) -> list[tuple[tuple, tuple]]:  # noqa: ANN401
+    """Split the read of a plane into boxes of whole chunks: where each goes, what it selects.
+
+    A box holds at most :func:`.window_memory.zarr_batch` chunks: rows of chunks across the
+    plane, or part of one row. Anything but a plane (two slices of step 1) is one box.
+    """
+    axes = [d for d, chosen in enumerate(selection) if isinstance(chosen, slice)]
+    if len(axes) != 2 or any(selection[d].step not in (None, 1) for d in axes):
+        return [((), selection)]
+    (y0, y1), (x0, x1) = (selection[d].indices(array.shape[d])[:2] for d in axes)
+    rows, cols = (array.chunks[d] for d in axes)
+    down, across = -(-y1 // rows) - y0 // rows, -(-x1 // cols) - x0 // cols
+    size = math.prod(array.chunks) * np.dtype(array.dtype).itemsize
+    held = zarr_batch(down * across, size)
+    if held >= down * across:
+        return [((), selection)]
+    boxes = []
+    for a, b in _pieces(y0, y1, max(1, held // across) * rows, rows):
+        for c, d in _pieces(x0, x1, min(held, across) * cols, cols):
+            part = list(selection)
+            part[axes[0]], part[axes[1]] = slice(a, b), slice(c, d)
+            boxes.append(((slice(a - y0, b - y0), slice(c - x0, d - x0)), tuple(part)))
+    return boxes
+
+
+def _pieces(start: int, stop: int, size: int, chunk: int) -> list[tuple[int, int]]:
+    """Cut ``start .. stop`` every ``size`` pixels, counted from the first chunk's own start."""
+    edges = range(start // chunk * chunk, stop, size)
+    return [(max(edge, start), min(edge + size, stop)) for edge in edges]
 
 
 def read_stored(array: object, selection: tuple) -> object:
