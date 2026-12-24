@@ -29,7 +29,7 @@ from .mask_declare import (
     MaskDeclaration,
 )
 from .printed_commands import by_hand_lines, quote_word
-from .run.reuse import recorded_experiment_root
+from .run.reuse import older_run_issues, recorded_experiment_root
 
 NO_MASKS_FOLDER = (
     "OME-Zarr label images are discovered automatically. External TIFF masks must be stored "
@@ -169,16 +169,23 @@ def declare_masks_command(args: argparse.Namespace) -> int:
         print(
             f"Already skipped ({IGNORED_FILENAME}): {', '.join(done.ignored)}; nothing was written."
         )
-    for line in (*_warnings(args.masks, declarations), *next_commands(args.output, args.masks)):
+    for line in (
+        *_warnings(args.output, args.masks, declarations),
+        *next_commands(args.output, args.masks),
+    ):
         print(line)
     return 0
 
 
-def _warnings(masks: str | None, declarations: list[MaskDeclaration]) -> list[str]:
-    """Return a line for each declared type whose first mask ``run`` will refuse (#863)."""
+def _warnings(output: str, masks: str | None, declarations: list[MaskDeclaration]) -> list[str]:
+    """Return a line for an old run nothing is taken from, and for each type ``run`` refuses (#863).
+
+    A type is refused when its first mask does not hold whole numbers.
+    """
+    old = [f"Warning: {issue.message} {issue.action}" for issue in older_run_issues(Path(output))]
     if masks is None:
-        return []
-    return [
+        return old
+    return old + [
         f"Warning: {name} is stored as {dtype}, not as whole numbers, and preprocessing refuses "
         "such masks. Save the masks of this type again as integers first."
         for name, dtype in not_whole_numbers(masks, [d.source_type for d in declarations])
