@@ -42,8 +42,9 @@ from .report_page_design import (
     repeat_count,
     repeats_question,
     sort_issues,
+    technical_repeats,
 )
-from .report_page_front import in_named_series, quality_gap
+from .report_page_front import in_named_series, quality_gap, time_point_advice
 from .report_page_listed import listed_issues, smaller_text
 from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
 from .report_page_plots import Cluster, Point, curves_figure, figure_block, strip_figure
@@ -59,6 +60,7 @@ from .report_page_repeats import (
     measure_name,
     measures_note,
     named_repeats,
+    outlier_groups,
 )
 from .report_page_saturation import saturation_html
 from .report_page_size import data_facts, size_note
@@ -204,7 +206,7 @@ def data_section(inputs: PageInputs) -> Section:
                 "biological repeats",
                 "not described" if repeats is None or repeats_question(inputs) else repeats,
             ),
-            ("technical repeats, all conditions", len(units)),
+            ("technical repeats, all conditions", technical_repeats(files)),
             ("images", len(files)),
             (
                 "time points x slices, all images"
@@ -257,7 +259,7 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
         return body, chips, f"{found}the run's own warnings are not available.{unsized}"
     issues, notes = sort_issues(report.get("issues", []))
     smaller = inputs.findings.smaller
-    issues = listed_issues(issues, smaller)
+    issues = time_point_advice(listed_issues(issues, smaller), in_named_series(inputs))
     errors = sum(1 for i in issues if i.get("severity") == "error")
     body = "<h3>The run's warnings</h3>" + (
         _report_issues(issues, inputs.roots)
@@ -402,14 +404,13 @@ def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
         "(the limit set; default 1.5). The values include the camera's offset and the background."
     )
     body += seen.table
-    if few:
-        body += _note(
-            "Not compared, with one biological repeat: "
-            + ", ".join(sorted(c for c, _ in few))
-            + "."
-        )
+    if asked := repeats_question(inputs):
+        body += _note("Not compared: nobody described the repeats. See the question at the top.")
+    elif few:
+        names = ", ".join(sorted(c for c, _ in few))
+        body += _note(f"Not compared, with one biological repeat: {names}.")
     body += differences_html(inputs, intensity) + comparisons_table(inputs, intensity)
-    if notes:
+    if notes and not asked:  # else each says "one repeat", and that nothing has to be done
         body += issues_table(notes, inputs.roots)
     body += _repeat_figures(inputs, intensity, figures)
     headline = (
@@ -418,7 +419,7 @@ def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
         else "no difference flagged among the conditions compared"
         if compared
         else "not compared: nobody described the biological repeats"
-        if repeats_question(inputs)
+        if asked
         else "not compared: each condition has one biological repeat"
         if not unassessed
         else "not assessed: no ratio could be computed"
@@ -532,7 +533,7 @@ def images_section(inputs: PageInputs) -> Section:
         for i in intensity.notes
         if i.code in (IMAGE_OUTLIER_NOT_ASSESSABLE, SATURATION_NOT_ASSESSABLE)
     ]
-    groups, small = _outlier_groups(intensity)
+    groups, small = outlier_groups(intensity)
     # As on the first card: time points saved as files of their own have a note, no flag.
     series = in_named_series(inputs)
     flagged = {
@@ -556,7 +557,7 @@ def images_section(inputs: PageInputs) -> Section:
     body += _note(f"Limits: {describe_settings(intensity.settings)}.")
     body += _note(smaller_text(smaller)) if smaller else ""
     if found or notes:
-        body += issues_table([*found, *notes], inputs.roots)
+        body += issues_table([*time_point_advice(found, series), *notes], inputs.roots)
     body += saturation_html(inputs)
     # Saturation and the finite-pixel checks are per image: some coverage always remains.
     coverage = "partial" if small or notes else "full"
@@ -573,16 +574,6 @@ def images_section(inputs: PageInputs) -> Section:
     marked = [i for i in found if not i.items or not moving.issuperset(i.items)]
     chips = findings_chips(len(marked), coverage=coverage)
     return Section("images", "Images to check", chips, headline, intro, body)
-
-
-def _outlier_groups(intensity: IntensityReport) -> tuple[int, int]:
-    """Return the groups of the image comparison and those below ``min_images``.
-
-    Counted here for the page (design section 3), never judged here.
-    """
-    sizes = intensity.group_sizes
-    small = sum(1 for n in sizes.values() if n < intensity.settings.min_images)
-    return len(sizes), small
 
 
 __all__ = [

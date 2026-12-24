@@ -47,8 +47,19 @@ def measures_note(intensity: IntensityReport) -> str:
         "Middle brightness: the median of all pixels of the image, background included, so it "
         "also depends on how much of the image cells cover. Brightest pixels: the value that "
         f"only the brightest {100 - intensity.high_percentile:.3g} % of the pixels pass (the "
-        f"{percentile_name(intensity)})."
+        f"{percentile_name(intensity)}). Fewer pixels than that, such as a speck of very bright "
+        "debris, do not show in it."
     )
+
+
+def outlier_groups(intensity: IntensityReport) -> tuple[int, int]:
+    """Return the groups of the image comparison and those below ``min_images``.
+
+    Counted here for the page (design section 3), never judged here.
+    """
+    sizes = intensity.group_sizes
+    small = sum(1 for n in sizes.values() if n < intensity.settings.min_images)
+    return len(sizes), small
 
 
 def named_repeats(intensity: IntensityReport, channel: str, statistic: str) -> set[tuple[str, str]]:
@@ -308,6 +319,7 @@ __all__ = [
     "limit_text",
     "measure_name",
     "measures_note",
+    "outlier_groups",
     "percentile_name",
     "named_repeats",
     "shared_differences",

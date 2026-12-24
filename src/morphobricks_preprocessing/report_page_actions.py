@@ -32,6 +32,7 @@ from .report_page_design import (
     repeats_by_condition,
     sort_issues,
 )
+from .report_page_films import unseen_films
 from .report_page_findings import (
     UNLIKE_OTHERS,
     SharedShift,
@@ -252,7 +253,7 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
     text = (
         f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
         f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
-        f"({LISTED_FOLD:g}-fold or more). "
+        f"({LISTED_FOLD:g}-fold or more, and outside the usual spread of these). "
         f"{'In none' if not strong else f'In {strong}'} of them the difference is 2-fold or more."
     )
     if without:
@@ -472,7 +473,8 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
         shifts, images = shared_shifts(inputs, intensity), standing_out(intensity)
         found += [_shift_action(inputs, intensity, s, i) for i, s in enumerate(shifts)]
         moving = in_named_series(inputs)
-        found += series_card([i for i in images if i.path in moving], len(intensity.summaries))
+        listed, unseen = [i for i in images if i.path in moving], named(unseen_films(inputs))
+        found += series_card(listed, len(intensity.summaries), unseen)
         if images := [i for i in images if i.path not in moving]:
             found.append(_images_action(inputs, intensity, images))
         found += _other_repeats(inputs, intensity, shifts)
