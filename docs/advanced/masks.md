@@ -83,7 +83,8 @@ the run did not record (`UnrecordedFilesError`).
 - `mask_axes` (`--mask-axes Cells=TYX`) states the axes of plain mask stacks of time points.
 - `masks_folder=False` (`--no-masks`) drops a recorded masks folder.
 - `convert_masks` writes the 8-connected objects of a binary mask (`to_instances`), or one binary
-  mask per class value of a class image (`to_classes`).
+  mask per class value of a class image (`to_classes`), or the numbered cores of a tissue mask
+  (`to_cores`).
 - Cellpose settings are on the [settings page](settings.md#cellpose-settings-cellpose).
 
 The complete calls are in the examples below.
@@ -230,6 +231,41 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 ```
 
 </details>
+
+### Numbering tissue cores
+
+**This step is optional.** A slide can hold several separate pieces of tissue, such as the cores of
+a tissue microarray. This step gives each piece its own number, so that you can compare results
+per core. It writes a new mask; your tissue mask is only read and does not change.
+
+```bash
+morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Preprocessing --mask Tissue --to-cores TissueCores
+```
+
+In Python: `workflow.convert_masks(out, "Tissue", to_cores="TissueCores")`. Add
+`smallest_core_mm2=0.4` for your own limit in mm². The command and Python both say how many cores
+were numbered in each image.
+
+Then declare `TissueCores` as `instances`, run preprocessing and the mask step again, as for any
+converted mask. The report then shows the slide with the numbers, and the number of cores in each
+image.
+
+- **What gets a number:** each separate piece of at least 0.05 mm². Smaller bits stay in the tissue
+  mask and get no number. `--smallest-core-mm2 0.2` sets another limit. The image
+  needs a pixel size; without one the step stops and says so. A wrong pixel size gives a wrong
+  limit, without a message.
+- **The order:** 1, 2, 3, ... by each core's topmost row, from the top of the image down (from the
+  left within a row). In a tilted row of cores the numbers can jump, so look at the picture.
+- **Cores cut by the image border** get a number too. The report counts them.
+
+**Please check the number of cores.** The step does not know what a core is. Dirt larger than the
+limit gets a number too. Cores that touch share one number, and a core in several large parts gets
+several. We tried it on one made-up sheet of seven cores (all seven found) and on a few real slides.
+The dirty slide CMU-1 gave 13 numbers: 4 pieces of tissue (12 to 22 mm²) and 9 pieces of dirt (0.06
+to 0.36 mm²). We have not tried it on a real tissue microarray.
+
+**If dirt gets numbers, use a larger limit:** one above the dirt and below your smallest core. On
+CMU-1, `--smallest-core-mm2 0.4` leaves out all the dirt and keeps the 4 pieces of tissue.
 
 ### H&E tissue masks
 

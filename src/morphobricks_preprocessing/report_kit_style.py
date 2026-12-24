@@ -305,6 +305,9 @@ section.action h2 { font-size: 20px; margin: 4px 0 6px; }
 .channel { position: absolute; left: 0; top: 0; max-width: 100%; box-sizing: border-box;
   padding: 3px 8px; background: rgba(0, 0, 0, .65); color: #ffffff; font-size: 12.5px;
   line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.number { position: absolute; transform: translate(-50%, -50%); padding: 0 4px; font-size: 13px;
+  font-weight: 700; line-height: 1.3; border-radius: 3px; background: rgba(0, 0, 0, .7);
+  color: #ffffff; }
 .scale { position: absolute; right: 3%; bottom: 3%; border-top: 4px solid #ffffff; color: #ffffff;
   font-size: 12.5px; line-height: 1.25; white-space: nowrap;
   display: flex; justify-content: flex-end;

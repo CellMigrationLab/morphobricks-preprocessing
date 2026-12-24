@@ -102,6 +102,9 @@ class MaskPage:
         Why no relationships are shown, when none are.
     relationships_sha256
         SHA-256 of the ``mask_relationships.json`` the relationships shown were written to.
+    cores
+        The record of each file of numbered tissue cores, by mask ID and path
+        (:func:`.tissue_cores.recorded_cores`); a mask made otherwise is not in it.
     """
 
     declared: tuple[tuple[str, str, str], ...] = ()
@@ -111,6 +114,7 @@ class MaskPage:
     relationships: MaskReport | None = None
     relationships_note: str = ""
     relationships_sha256: str | None = None
+    cores: Mapping[str, Mapping[str, Mapping]] = field(default_factory=dict)
 
 
 LEFT_OUT = "it is over the page's limits for pictures"
@@ -139,7 +143,8 @@ class Shot:
     ``group`` share their grey range. ``centre`` shows the middle of the plane instead of all
     of it. ``t`` is the time point shown, counted from 0 (0 in an image without any).
     ``side`` is the picture's long side at most, ``within`` (0: no limit) the source
-    pixels read on each side of the middle of the plane at most.
+    pixels read on each side of the middle of the plane at most. ``numbered`` writes the
+    numbers of its first mask's objects on it (tissue cores).
     """
 
     key: str
@@ -151,6 +156,7 @@ class Shot:
     side: int = 512
     within: int = 0
     t: int = 0
+    numbered: bool = False
 
 
 @dataclass(frozen=True)
@@ -160,7 +166,8 @@ class Picture:
     ``note`` is what to know about the pixels (flat, not finite, dim, shown smaller);
     ``across`` the micrometres its width shows (None: not known), for the scale bar;
     ``low`` and ``high`` the values drawn black and white (None for a colour picture, whose
-    channels have their own).
+    channels have their own); ``numbers`` is ``(number, x, y)`` of each number written on it, its
+    place as shares of the width and height.
     """
 
     shot: Shot
@@ -171,6 +178,7 @@ class Picture:
     reason: str = ""
     note: str = ""
     across: float | None = None
+    numbers: tuple[tuple[int, float, float], ...] = ()
 
 
 @dataclass(frozen=True)

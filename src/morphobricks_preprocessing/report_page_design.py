@@ -493,10 +493,15 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
     label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
     if picture.note:
         label += f" ({picture.note})"
+    numbers = "".join(
+        f'<span class="number" style="left:{100 * x:.1f}%;top:{100 * y:.1f}%">{n}</span>'
+        for n, x, y in picture.numbers
+    )
     return (
         f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
         f'<img src="data:image/png;base64,{data}" alt="{esc(label)}" loading="lazy">'
-        f"{_channel_names(picture.shot.channels)}{scale}</span><figcaption>{caption}</figcaption></figure>"
+        f"{numbers}{_channel_names(picture.shot.channels)}{scale}</span>"
+        f"<figcaption>{caption}</figcaption></figure>"
     )
 
 

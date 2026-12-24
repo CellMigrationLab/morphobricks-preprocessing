@@ -88,13 +88,27 @@ def test_files_rewritten_after_the_open_are_named_together(tree, verified):
     assert str(error).endswith("Do not use results computed from the file(s) named.")
 
 
-def test_touched_and_gone_files_say_so(tree):
-    inputs = RunInputs.open(_run(tree))
-    image = tree[0] / "ctrl/a.tif"
-    os.utime(image, ns=(1, image.stat().st_mtime_ns + 10**9))
-    (tree[1] / MASK).unlink()
+def _touch(path):
+    os.utime(path, ns=(1, path.stat().st_mtime_ns + 10**9))
+
+
+def test_files_only_touched_are_accepted_at_the_end_and_refused_at_the_open(tree):
+    out = _run(tree)
+    inputs = RunInputs.open(out)
+    _touch(tree[0] / "ctrl/a.tif")
+    _touch(tree[1] / MASK)
+    inputs.refuse_changed_content()
+    assert _refused(lambda: RunInputs.open(out)).reasons == {"ctrl/a.tif": "touched"}
+    (tree[1] / MASK).unlink()  # a file really gone is named alone
+    assert _refused(inputs.refuse_changed_content).reasons == {MASK: "fingerprint"}
+
+
+def test_a_touched_file_without_recorded_content_is_refused_at_the_end(tree):
+    inputs = RunInputs.open(_run(tree, verify=False))
+    _touch(tree[0] / "ctrl/a.tif")
     error = _refused(inputs.refuse_changed_content)
-    assert error.reasons == {MASK: "fingerprint", "ctrl/a.tif": "touched"}
+    assert error.reasons == {"ctrl/a.tif": "fingerprint"}
+    assert str(error).endswith("Do not use results computed from the file(s) named.")
 
 
 def test_an_image_and_a_mask_of_the_same_relative_path_do_not_hide_each_other(tree):

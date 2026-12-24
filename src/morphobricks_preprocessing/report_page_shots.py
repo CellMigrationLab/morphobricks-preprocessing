@@ -19,6 +19,7 @@ from .image_type import RGB
 from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
+from .report_page_cores import core_shots
 from .report_page_films import SIDE, film_key, shown_films
 from .report_page_findings import (
     SharedShift,
@@ -211,7 +212,7 @@ def plan(inputs: PageInputs) -> list[Shot]:
     if not masks:
         examples = [shot for _, shot in field_shots(inputs, named)]
     others = [*shifts, *film_shots(inputs), *channel_shots(inputs, named)]
-    return [*flagged, *leading, *others, *examples]
+    return [*flagged, *leading, *core_shots(inputs), *others, *examples]
 
 
 __all__ = [
