@@ -36,7 +36,13 @@ from .segmentation_cellpose import TOOL
 from .segmentation_cellpose_eval import inference_parameters
 from .segmentation_cellpose_model import LoadedModel, load_model
 from .segmentation_cellpose_settings import Settings
-from .segmentation_record import SegmentationBatch, SegmentationError, read_record
+from .segmentation_record import (
+    SegmentationBatch,
+    SegmentationError,
+    SegmentationRecord,
+    mask_sha256,
+    read_record,
+)
 
 OF_THE_SESSION = ("weights_downloaded", "dinov3_installed")
 """Recorded parameters that say what one session fetched, not how a mask was made."""
@@ -60,14 +66,24 @@ def _way(batch: SegmentationBatch) -> str:
     return json.dumps([*made, list(batch.channel_ids)], sort_keys=True)
 
 
+def _as_recorded(folder: Path, mask_type: str, record: SegmentationRecord, image: str) -> bool:
+    """Return whether a mask of the image is still the file its latest recorded batch wrote."""
+    found = record.latest(image)
+    return found is not None and any(
+        mask_sha256(folder / path) == found[1].mask_sha256
+        for path in masks_of(folder, image, mask_type)
+    )
+
+
 def recorded_way(folder: Path, mask_type: str) -> RecordedWay:
     """Return how the masks of ``mask_type`` in the masks folder were made.
 
     Raises
     ------
     FieldRefused
-        ``masks_not_recorded`` when no mask there is recorded, ``masks_made_differently`` when they
-        were made in more than one way, ``masks_not_from_cellpose`` for another program's.
+        ``masks_not_recorded`` when no mask there is recorded, or none is still the file that was
+        recorded, ``masks_made_differently`` when they were made in more than one way,
+        ``masks_not_from_cellpose`` for another program's.
     """
     try:
         record = read_record(folder, mask_type)
@@ -86,6 +102,15 @@ def recorded_way(folder: Path, mask_type: str) -> RecordedWay:
             "masks_not_recorded",
             f"The record of the masks {mask_type} in {folder} names no mask that is there.",
             "Segment the images already there first.",
+        )
+    # One is enough, and the search stops there: the others may be corrected by hand.
+    if not any(_as_recorded(folder, mask_type, record, image) for image in there):
+        raise FieldRefused(
+            "masks_not_recorded",
+            f"All masks {mask_type} in {folder} were replaced or changed since their segmentation "
+            "settings were recorded, so how the masks there now were made is not known.",
+            "Segment the images already there again with the Cellpose notebook or segment_dataset, "
+            "with overwrite, which records the settings; or save the masks of new images yourself.",
         )
     if len(ways) > 1:
         raise FieldRefused(
