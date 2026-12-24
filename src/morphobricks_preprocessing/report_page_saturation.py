@@ -77,8 +77,9 @@ def saturation_line(inputs: PageInputs) -> str:
             text += f", in the {len(found)} of {len(found) + unknown} image channels where this "
             text += "can be told"
         return f"{text}. {FEWER_BITS}"
+    most = percent(share) if share < 1e-5 else f"at most {percent(share)}"
     text = (
-        f"Saturated pixels: at most {percent(share)} of an image ({path.rsplit('/', 1)[-1]}, "
+        f"Saturated pixels: {most} of an image ({path.rsplit('/', 1)[-1]}, "
         f"{channel}{_all_times(inputs, path)})"
     )
     signal = [(s, key) for key, (_, s) in _of_signal(inputs).items() if s is not None]

@@ -113,10 +113,7 @@ def test_both_pictures_are_shown_with_their_labels_and_nearest_masked_plane(two_
     _, page = two_stacks
     shown = text(page[page.index('id="stack-pictures"') : page.index('id="details"')])
     assert page.count(IMAGE) == 4 and shown.count("grey range ") == 4
-    assert (
-        "Slice 4 of 5, first time point, channel ch1: the slice nearest the middle (slice 3)"
-        in shown
-    )
+    assert "Slice 4 of 5, channel ch1: the slice nearest the middle (slice 3)" in shown
     assert shown.count("not a result, not used by any step") == 2
     assert "Masks are drawn in colour on the plane, not on the maximum projection" in shown
     assert "See whether the masks follow the Z-stacks" in text(page)
@@ -230,6 +227,7 @@ def entry(path, condition="ctrl"):
         labels=(condition, "r", "s"),
         channel_ids=("DNA",),
         pixel_sizes=(),
+        t_count=1,
     )
 
 

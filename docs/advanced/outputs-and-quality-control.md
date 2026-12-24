@@ -94,15 +94,21 @@ Read it as a description, not a verdict:
   or a drift over time is not seen. Look at some of them yourself.
 - The first card names the settings (image size, pixel size, Z step, slices, time points) that no
   image of one condition shares with any image of another. Such a difference can look like an
-  effect of the condition. "Conditions" lists these settings and the brightness of each condition.
+  effect of the condition. Image size, slices and time points are named only when all images of a
+  condition (two or more) have the same: slides, cores and crops do not. "Conditions" lists these settings and the brightness of each condition.
   It is a description: no limit is set and no test is made.
 - A card names each channel whose **background** (darkest pixels) is at least 1.5 times brighter in
   one condition than in another, and brighter in every one of its images. Look up the exposure, the
   lamp or laser power and the gain. If they differ, do not compare brightness between these
   conditions.
 - For **films**, a card shows the first, the middle and the last time point of up to 6 films (up to
-  12 with more conditions) and the brightness at every time point. Nothing is judged: play each
-  film from start to end.
+  12 with more conditions), from as many conditions and repeats as possible, and the brightness at
+  every time point; the other films are named. It says how much the brightest pixels change. A slow
+  change can be a dye still entering the cells, bleaching or the biology: do not compare brightness
+  between time points until you know. Nothing is judged: play each film from start to end.
+- The time points of one recording belong together: they are neither repeats nor separate images.
+- Every fold includes the camera's offset and the background, so the true fold above the background
+  is usually larger.
 - Images whose names differ only in a time point (`embryo1_t001`, `embryo1_t051`; three or more
   in one folder) are time points of one recording. Those far from the others of their repeat are
   a note, not images that may be faulty: a sample changes with time. The run still records the
@@ -136,7 +142,8 @@ Read it as a description, not a verdict:
 - "Uneven light and fixed shadows" (and "Light" in `discovery_report.txt`): from 30 images per biological repeat and channel, it
   says whether the same place of every image is darker: a fixed shadow (dirt in the light path)
   or uneven light (corners more than 20 % darker than the centre). It says how strong, in which
-  channel, and what to do. When each repeat is one plate, such a shadow and the repeat cannot be
+  channel, and what to do: clean the light path for a shadow; for dark corners, have the alignment
+  and the field stop checked, as cleaning does not cure them. When each repeat is one plate, such a shadow and the repeat cannot be
   told apart. It is an observation: no image is corrected or left out, and the run goes on. With
   too few images, colour images or kept Z-stacks it says "not assessed" and why. Pixel values
   are used as stored: a camera offset makes a shadow look weaker and can hide it. After a run that

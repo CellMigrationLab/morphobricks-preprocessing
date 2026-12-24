@@ -25,7 +25,8 @@ from statistics import median
 
 from .manifest_files import FileEntry
 from .report_kit import esc, table_html
-from .report_page_design import MIN_REPRODUCIBLE, NAMED_AT_MOST, named
+from .report_page_design import MIN_REPRODUCIBLE, named
+from .report_page_mask_shots import CONDITIONS
 from .report_page_model import Action, PageInputs
 from .report_page_outlines import (
     missing_outlines,
@@ -160,9 +161,9 @@ def _by_condition(inputs: PageInputs, counts: Counts) -> str:
     if len(set(middles.values())) == 1:
         return count_text(next(iter(middles.values())))
     shown = [f"{inputs.condition(condition)} {count_text(n)}" for condition, n in middles.items()]
-    left = len(shown) - NAMED_AT_MOST
-    more = f" and {left} more conditions (in the table at the top)" if left > 0 else ""
-    return ", ".join(shown[:NAMED_AT_MOST]) + more
+    left = len(shown) - CONDITIONS
+    more = f" and {left} more conditions" if left > 0 else ""
+    return ", ".join(shown[:CONDITIONS]) + more
 
 
 def objects_lines(inputs: PageInputs) -> list[str]:
@@ -178,7 +179,7 @@ def objects_lines(inputs: PageInputs) -> list[str]:
         if median(c.objects.values()) == 1:  # perhaps a binary mask saved as one label
             text += " (if you expected more, check that each object has its own label)"
         if c.cut_share:
-            text += f"; the image border cuts {_percent(c.cut_share)} of the outlines"
+            text += f"; in the middle image the border cuts {_percent(c.cut_share)} of them"
         elif c.cut:
             text += "; the image border cuts some outlines, but usually none in an image"
         if left := total - len(c.whole):

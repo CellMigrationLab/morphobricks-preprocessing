@@ -16,13 +16,14 @@ from statistics import median
 from morphobricks_normalization.summaries import ImageSummary
 
 from .manifest_files import FileEntry
+from .manifest_volume import VOLUME
 from .physical_sizes import pixel_size_groups
 from .report_kit import esc, table_html
 from .report_page_design import named
 from .report_page_findings import near_zero, recorded_value
 from .report_page_listed import LISTED_FOLD
 from .report_page_model import Action, PageInputs
-from .report_page_repeats import HIGH, LOW, MEDIAN
+from .report_page_repeats import HIGH, LOW, MEDIAN, TISSUE_ONLY, pixels_of
 from .report_page_svg import number
 from .validation import plural
 
@@ -67,6 +68,8 @@ _SETTINGS: tuple[tuple[str, Callable[[Sequence[FileEntry]], dict[str, str]]], ..
     ("Time points", lambda files: {f.relative_path: str(f.t_count) for f in files}),
 )
 """Each setting's value by image, as text; an image without a known value is left out."""
+_EXTENTS = ("Image size", "Slices", "Time points")
+"""How much an image holds: a setting only where the images of a condition share it."""
 
 
 def _by_condition(inputs: PageInputs) -> dict[str, list[FileEntry]]:
@@ -81,15 +84,22 @@ def _few(values: set[str]) -> str:
     return ", ".join(sorted(values)) if len(values) <= 2 else f"{len(values)} different values"
 
 
-def setting_facts(inputs: PageInputs) -> list[str]:
+def in_text(setting: str) -> str:
+    """Return the name of a setting as it stands inside a sentence: ``image size``, ``Z step``."""
+    return setting if setting.startswith("Z ") else setting.lower()
+
+
+def settings_apart(inputs: PageInputs) -> dict[str, str]:
     """Return the settings with no value in common between two conditions, and their values.
 
     No limit is needed: a setting counts when no image of one condition shares its value with
     any image of another. Such a difference cannot be told from the effect of the condition. An
-    unknown value is no difference: only recorded values are compared. The background is named
-    by the same rule and a size (:func:`backgrounds`).
+    unknown value is no difference: only recorded values are compared.
+
+    An extent (:data:`_EXTENTS`) counts only when each condition has two images or more and one
+    value: slides, cores and crops have a size of their own, which is no setting.
     """
-    conditions, found = _by_condition(inputs), []
+    conditions, found = _by_condition(inputs), {}
     for name, read in _SETTINGS:
         known = read(inputs.manifest.files)
         values = {
@@ -98,17 +108,58 @@ def setting_facts(inputs: PageInputs) -> list[str]:
         }
         values = {c: v for c, v in values.items() if v}
         sets = list(values.values())
+        if name in _EXTENTS:
+            several = all(len(conditions[c]) > 1 and len(v) == 1 for c, v in values.items())
+            if not several:
+                continue
         if any(not a & b for i, a in enumerate(sets) for b in sets[i + 1 :]):
             each = [f"{inputs.condition(c)} {_few(v)}" for c, v in values.items()]
-            found.append(f"{name}: {named(each)}")
+            found[name] = named(each)
+    return found
+
+
+def setting_facts(inputs: PageInputs) -> list[str]:
+    """Return what differs between the conditions, and what was not compared (:func:`unmeasured`).
+
+    The settings (:func:`settings_apart`) and the background, which is named by the same rule and
+    a size (:func:`backgrounds`).
+    """
+    found = [f"{name}: {values}" for name, values in settings_apart(inputs).items()]
     found += [b.text(inputs) for b in backgrounds(inputs)]
+    lacking = [unmeasured(inputs)] if unmeasured(inputs) else []
     if not found:
-        return []
+        return lacking
     return [
         "Imaged differently between conditions, which can look like an effect of the condition. "
         + "; ".join(found)
-        + "."
+        + ".",
+        *lacking,
     ]
+
+
+def planes_compared(inputs: PageInputs) -> bool:
+    """Return True when the brightness of plane images of two conditions or more was read."""
+    planes = {f.labels[0] for f in inputs.manifest.files if f.image_kind != VOLUME}
+    return inputs.findings.intensity is not None and len(planes) > 1
+
+
+def unmeasured(inputs: PageInputs) -> str:
+    """Return that kept Z-stacks were not compared, or left out where plane images were."""
+    files = inputs.manifest.files
+    stacks = sum(f.image_kind == VOLUME for f in files)
+    if not stacks or len({f.labels[0] for f in files}) < 2:
+        return ""
+    if planes_compared(inputs):
+        left = "is a Z-stack and was" if stacks == 1 else "are Z-stacks and were"
+        return (
+            f"{stacks} of {len(files)} images {left} left out when brightness and background were "
+            "compared."
+        )
+    these = "the images are" if stacks == len(files) else f"{stacks} of {len(files)} images are"
+    return (
+        f"Brightness and background were not compared between the conditions: {these} Z-stacks. To "
+        "check them, make a projection of the Z-stacks and run preprocessing on it."
+    )
 
 
 @dataclass(frozen=True)
@@ -255,9 +306,10 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
                 ]
                 row.append(number(median(found)) if found else "-")
         rows.append(row)
-    headers = ["condition", *(n.lower() for n, _ in shown)]
+    headers = ["condition", *(in_text(n) for n, _ in shown)]
     for channel in channels:
-        headers += [f"{channel}: middle brightness", f"{channel}: brightest pixels"]
+        middle = pixels_of("middle brightness", intensity, TISSUE_ONLY)
+        headers += [f"{channel}: {middle}", f"{channel}: brightest pixels"]
     if len(headers) == 1:
         return ""
     return table_html(headers, rows, numeric=range(1 + len(shown), len(headers)))
@@ -280,5 +332,8 @@ __all__ = [
     "backgrounds",
     "condition_names",
     "imaging_table",
+    "planes_compared",
     "setting_facts",
+    "settings_apart",
+    "unmeasured",
 ]

@@ -206,6 +206,8 @@ class Action:
 
     ``found`` says what was found, ``steps`` what to do, in order (plain text), ``body`` is
     markup (plots, pictures, lists) and ``sections`` the page's sections it answers for.
+    ``short`` is the finding in a few words, for the one line of the first card; ``compare`` is
+    False for what cannot look like a difference between conditions.
     """
 
     kind: str
@@ -214,6 +216,8 @@ class Action:
     steps: tuple[str, ...]
     body: str = ""
     sections: tuple[str, ...] = ()
+    short: str = ""
+    compare: bool = True
 
 
 @dataclass(frozen=True)

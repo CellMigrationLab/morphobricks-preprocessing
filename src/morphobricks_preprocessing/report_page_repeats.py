@@ -31,9 +31,30 @@ def measure_name(statistic: str) -> str:
     return "middle brightness" if statistic == MEDIAN else "brightest pixels"
 
 
+TISSUE_ONLY, WITH_GLASS = "tissue only", "with the glass"
+"""What a median of a colour image of stained tissue is of; the page shows both kinds."""
+
+
+def pixels_of(name: str, intensity: IntensityReport | None, which: str) -> str:
+    """Return ``name`` of a measure with the pixels it is of, where the page has two kinds."""
+    return f"{name}, {which}" if intensity is not None and intensity.tissue else name
+
+
 def percentile_name(intensity: IntensityReport) -> str:
     """Return the technical name of the brightest pixels' value, such as ``99.8th percentile``."""
     return f"{intensity.high_percentile:g}th percentile"
+
+
+OFFSET = (
+    "The camera's offset and the background are not taken off, so the true fold above the "
+    "background is usually larger."
+)
+"""What every fold and ratio of the page leaves in, said where they stand."""
+
+
+def offset_note(intensity: IntensityReport) -> str:
+    """Return :data:`OFFSET` with a leading space; empty for stained tissue on bright glass."""
+    return "" if intensity.tissue else f" {OFFSET}"
 
 
 def measures_note(intensity: IntensityReport) -> str:
@@ -48,7 +69,7 @@ def measures_note(intensity: IntensityReport) -> str:
         "also depends on how much of the image cells cover. Brightest pixels: the value that "
         f"only the brightest {100 - intensity.high_percentile:.3g} % of the pixels pass (the "
         f"{percentile_name(intensity)}). Fewer pixels than that, such as a speck of very bright "
-        "debris, do not show in it."
+        f"debris, do not show in it. {OFFSET}"
     )
 
 
@@ -319,6 +340,8 @@ __all__ = [
     "limit_text",
     "measure_name",
     "measures_note",
+    "offset_note",
+    "pixels_of",
     "outlier_groups",
     "percentile_name",
     "named_repeats",

@@ -189,8 +189,9 @@ def stacks_overview(inputs: PageInputs) -> tuple[str, str, str, str] | None:
             f"{plural(without, 'Z-stack')} of {len(stacks)} without pictures here; the reason is "
             "in the table under Z-stacks, in All the details."
         )
+    first = ", at its first time point" if any(f.t_count > 1 for f in stacks) else ""
     intro = (
-        "To recognise each Z-stack, at its first time point: one plane, and the maximum "
+        f"To recognise each Z-stack{first}: one plane, and the maximum "
         "projection (the brightest value through all its planes). For orientation only: nothing "
         "was measured on them, and each picture has its own display range."
     )
@@ -245,6 +246,7 @@ def _z_step_card(lacking: Sequence[FileEntry], total: int) -> Action:
         ),
         "<ul>" + f"<li>{esc(named([f.relative_path for f in lacking]))}</li>" + "</ul>",
         (SECTION, "data"),
+        compare=len(lacking) < total or len({f.z_count for f in lacking}) > 1,
     )
 
 

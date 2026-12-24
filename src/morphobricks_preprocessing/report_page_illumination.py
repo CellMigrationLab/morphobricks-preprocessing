@@ -98,8 +98,8 @@ def light_card(inputs: PageInputs) -> list[Action]:
     if shadows:
         worst = max(shadows, key=lambda entry: entry["shadow_depth"])
         text += (
-            f"One area is always darker in repeat {named(_repeats(shadows))}: up to "
-            f"{100 * worst['shadow_depth']:.0f} % darker than its surroundings "
+            f"One or more areas are always darker in repeat {named(_repeats(shadows))}: up to "
+            f"{100 * worst['shadow_depth']:.0f} % darker than their surroundings "
             f"({worst['channel']}). "
         )
     text += f"{MEANING[0]} An intensity measured per cell then depends on where the cell lies."
@@ -108,7 +108,7 @@ def light_card(inputs: PageInputs) -> list[Action]:
             "check",
             f"{what.capitalize()}: a cell looks dimmer at some places of the image",
             text,
-            what_to_do(" of the pattern (link below)"),
+            what_to_do(" of the pattern (link below)", light),
             f'<p><a href="#{KEY}">Go to the pictures and the values</a></p>',
         )
     ]

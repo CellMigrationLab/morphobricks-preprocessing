@@ -216,6 +216,31 @@ def _full(summary: ImageSummary, value: float) -> bool:
     return dtype.kind in "iu" and value >= np.iinfo(dtype).max
 
 
+def flagged_measures(intensity: IntensityReport, shifts: Sequence[SharedShift]) -> dict[str, str]:
+    """Return, by channel, the measurement that raised its largest flag; none where none did.
+
+    The repeats that differ in every condition first, then any other repeats, then single images.
+    """
+    others = sorted(other_differences(intensity, shifts), key=lambda c: -(c.fold or 0.0))
+    found: dict[str, str] = {}
+    for item in (*shifts, *others, *standing_out(intensity)):
+        found.setdefault(item.channel, item.statistic)
+    return found
+
+
+def unbound_fold(
+    first: ImageSummary, value: float, other: ImageSummary, against: float
+) -> float | None:
+    """Return ``against`` over ``value``; None where a ratio of the two says nothing.
+
+    That is with a value of 0 or below, both a few grey levels, or one at the highest value its
+    pixel type holds, whose true size is not known.
+    """
+    if min(value, against) <= 0 or near_zero(first, value, against):
+        return None
+    return None if _full(first, value) or _full(other, against) else against / value
+
+
 def standing_out(intensity: IntensityReport) -> list[StandOut]:
     """Return the images the outlier check names, the largest difference first.
 
@@ -263,10 +288,12 @@ __all__ = [
     "StandOut",
     "UNLIKE_OTHERS",
     "explained_by",
+    "flagged_measures",
     "near_zero",
     "other_differences",
     "recorded_value",
     "same_repeat",
     "shared_shifts",
     "standing_out",
+    "unbound_fold",
 ]
