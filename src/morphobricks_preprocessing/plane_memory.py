@@ -46,6 +46,11 @@ byte order, or cut or padded to its size. Measured for LZW, deflate, PackBits, L
 compression, with tifffile 2026.3.3 and 2026.12.12 (``tests/test_plane_channels.py``)."""
 
 
+JPEG_2000 = frozenset({33003, 33004, 33005, 34712})
+"""TIFF compression codes of JPEG 2000, whose decoder (OpenJPEG) holds 32-bit samples beside the
+page: without them, reads peaked at up to twice their plan (4096 x 4096, grey and RGB, 8-bit)."""
+
+
 def piece_decode_memory(keyframe: tifffile.TiffPage, largest: int) -> int:
     """Bound what decoding one strip or tile of at most ``largest`` stored bytes holds.
 
@@ -75,7 +80,8 @@ def whole_page_memory(series: tifffile.TiffPageSeries, page_nbytes: int, plane_n
         piece = math.prod(int(n) for n in keyframe.chunks) * np.dtype(keyframe.dtype).itemsize
         threads = max(1, min(int(keyframe.maxworkers), len(keyframe.databytecounts)))
         decode = threads * piece_decode_memory(keyframe, max(piece, _largest(keyframe)))
-    return page_nbytes + _header(series) + max(plane_nbytes, decode)
+    native = 4 * int(keyframe.size) if int(keyframe.compression) in JPEG_2000 else 0
+    return page_nbytes + _header(series) + max(plane_nbytes, decode) + native
 
 
 def block_memory(

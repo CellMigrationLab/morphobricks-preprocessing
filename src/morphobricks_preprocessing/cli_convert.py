@@ -303,7 +303,7 @@ def _next_commands(result: ConversionResult, output: Path, after: _NextOptions) 
 
     The roles and ``--missing-as-singleton`` are what the run takes for the copies as they are
     (:attr:`.conversion.ConversionResult.run_axes`), so each command works as it is printed. For
-    Z-stacks ``describe`` prints the commands, with the choice only the user can make.
+    Z-stacks only the ``run`` that keeps them is given; ``describe`` prints both choices.
     """
     dest, answer = result.destination, result.run_axes
     if result.suggested_axes is None:
@@ -311,6 +311,7 @@ def _next_commands(result: ConversionResult, output: Path, after: _NextOptions) 
     missing = after.missing_as_singleton or answer.single_planes
     keep = _NextOptions(after.exclude, missing).arguments()
     folder, out = quote_word(str(dest)), quote_word(str(output))
+    axes = axes_option(result.suggested_axes)
     lines = [
         *([SINGLE_PLANES] if answer.single_planes and not after.missing_as_singleton else []),
         f"  morphobricks-preprocessing describe {folder} --output {out}{keep}",
@@ -323,8 +324,12 @@ def _next_commands(result: ConversionResult, output: Path, after: _NextOptions) 
             "options (or in the notebook). The copies are Z-stacks: describe then prints the next "
             "commands, to keep the 3-D stacks or to make 2-D copies."
         )
+        kept = f"{keep} --keep-z-stacks"
+        lines += [
+            "To keep the 3-D stacks, run then:",
+            f"  morphobricks-preprocessing run {folder} --output {out} {axes}{kept}",
+        ]
     else:
-        axes = axes_option(result.suggested_axes)
         lines += [
             f"  morphobricks-preprocessing check {folder} --output {out}{keep}",
             f"  morphobricks-preprocessing run {folder} --output {out} {axes}{keep}",

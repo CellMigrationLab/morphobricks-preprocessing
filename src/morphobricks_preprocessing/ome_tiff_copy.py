@@ -106,7 +106,7 @@ def write_named_copy(
         The pixel type the inspected header gives (native byte order): the header is not
         read again for it (issue #96), and a plane of another type is refused, never cast.
     memory_limit
-        Working-memory limit per plane, as the run's.
+        Working-memory limit per plane, which is only read (``measure=False``).
 
     Raises
     ------
@@ -132,10 +132,11 @@ def write_named_copy(
     plane_nbytes = rows * cols * dtype.itemsize
     _check_contiguous(Path(target), offset, plane_nbytes, layout.plane_count)
     with open(target, "r+b") as stream:
-        for plane in iter_planes(source, mapping, memory_limit=memory_limit):
+        for plane in iter_planes(source, mapping, memory_limit=memory_limit, measure=False):
             start = offset + layout.plane_index(plane.coordinates) * plane_nbytes
             for block in plane.blocks():
                 _write_block(stream, start, block, cols, dtype)
+            del block, plane  # let go before the next one is read, as its plan counts
 
 
 def write_projected_copy(

@@ -24,8 +24,11 @@ from .notebook_render import change_lines
 from .planes import PlaneLayout, format_bytes
 from .run import FULL
 from .run.planned import (
+    MemoryPlan,
+    conversion_need,
     earlier_run,
     memory_plan,
+    notebook_advice,
     plane_layouts,
     planned_changes,
     reread_text,
@@ -198,6 +201,19 @@ class _RunPlan:
         self._layouts_cache = ((self.preflight, *key), layouts)
         return layouts
 
+    def _over_advice(self, plan: MemoryPlan, review: AxisReview) -> str:
+        """Return what to do about the images over the limit, their headers read once."""
+        headers = {meta.relative_path: meta for meta in self.preflight.metadata.files}
+        limit = self._memory_limit()
+        if any(headers[rel].is_ome_zarr for rel in plan.over):
+            return notebook_advice(plan.need, limit, chunked=True)
+        cached, key = self._over_need_cache, (review.file_mappings, plan.over)
+        if cached is None or cached[0] is not self.preflight or cached[1] != key:
+            root = self.preflight.discovery.root
+            cached = (self.preflight, key, conversion_need(root, *key))
+            self._over_need_cache = cached
+        return notebook_advice(cached[2], limit, chunked=False)
+
     def _memory_plan(self, review: AxisReview) -> tuple[str, str]:
         """Return the "read in blocks" bullet and the "cannot be read" card, if any."""
         plan = memory_plan(self._plan_layouts(review))
@@ -219,20 +235,16 @@ class _RunPlan:
             )
         if plan.over:
             need = format_bytes(plan.need)
+            advice = self._over_advice(plan, review)
             card = ui.status(
                 "error",
                 f"{plural(len(plan.over), 'image')} cannot be read within the memory limit; "
                 "the run will stop.",
                 [
-                    f"The smallest part of a plane that can be read on its own needs up to "
-                    f"{need}, more than the limit of {limit}. A plane stored compressed in "
-                    "one piece has to be decoded whole."
+                    f"Opening one needs up to {need}, more than the limit of {limit}: a plane "
+                    "saved compressed in one piece can only be read whole."
                     + ui.path_list(list(plan.over), limit=_PLAN_PATHS),
-                    f"<b>What to do:</b> raise the memory limit to {need} or more in "
-                    "<b>Settings</b> above, if this computer has enough memory, or exclude "
-                    "these images in step 1. "
-                    "Saving them again as tiled or uncompressed TIFF files, or as OME-Zarr, "
-                    "also works.",
+                    f"<b>What to do:</b> {advice} Or exclude these images in step 1.",
                 ],
                 raw=True,
             )
