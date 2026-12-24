@@ -338,7 +338,7 @@ def test_the_map_frames_an_image_named_by_no_channel_in_every_channel(inputs):
     values = {"A": {"day1": [(100, 1000), (100, 1001), (100, 9000)]}}
     path = "A/day1/02.tif"
     drawn = svg.image_map(inputs, intensity(values, ("DNA", "RNA")), {}, None, {path})
-    assert "flagged in DNA: 1 image<" in drawn and "flagged in RNA: 1 image<" in drawn
+    assert drawn.count("flagged: 1 image<") == 2 and "flagged in" not in drawn
     marks = re.findall(r'<rect class="d3 named"[^>]*data-tip="(\d+)\.tif', drawn)
     assert marks == ["02", "02"]  # once in each channel's map
 

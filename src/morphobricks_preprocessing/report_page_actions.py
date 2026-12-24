@@ -160,7 +160,7 @@ def _shift_action(
         title += " compared"
     return Action(
         "check", title, found, steps, body, ("repeats", "identity" if same else "repeats"),
-        f"{shift.channel} is the dimmest in {shift.repeat}",
+        f"{shift.repeat} is the dimmest repeat in {shift.channel}",
     )  # fmt: skip
 
 

@@ -35,6 +35,7 @@ from .report_page_imaging import (
     backgrounds,
     condition_names,
     in_text,
+    planes_compared,
     setting_facts,
     settings_apart,
     unmeasured,
@@ -162,9 +163,9 @@ def _one_line(inputs: PageInputs, counts: Sequence[Counts], cards: Sequence[Acti
     them, and the line ends with how many there are, so it never sounds better than the page.
     """
     flagged, said = len(flagged_images(inputs)), [short_comparison(inputs)]
-    if apart := settings_apart(inputs):
-        what = named([in_text(name) for name in apart])
-        said.append(f"the conditions were imaged differently ({what})")
+    if apart := [in_text(name) for name in settings_apart(inputs, shared=True)]:
+        verb = "differ" if apart[1:] or apart[0].endswith("s") else "differs"
+        said.append(f"{named(apart)} {verb} between the conditions")
     if differ := backgrounds(inputs):
         said.append(f"the background of {named([b.channel for b in differ])} differs between "
                     "conditions")  # fmt: skip
@@ -187,7 +188,11 @@ def _one_line(inputs: PageInputs, counts: Sequence[Counts], cards: Sequence[Acti
     if gap := quality_gap(inputs):
         said.append(gap.split(":")[0].replace("Image", "image", 1))
     if unmeasured(inputs):
-        said.append("brightness not compared between the conditions")
+        said.append(
+            "brightness of the Z-stacks not compared"
+            if planes_compared(inputs)
+            else "brightness not compared between the conditions"
+        )
     if cards:
         said.append(f"{plural(len(cards), 'thing')} to look at in all, listed below")
     return "; ".join(said)

@@ -330,6 +330,8 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
     if sizes is None or not (sizes.pixels_differ or sizes.known):
         stacked = _measured(inputs.manifest.files, stacks=True)
         same = stacked is not None and not stacked.pixels_differ and not stacked.known
+        if len(inputs.manifest.files) > 1:
+            found += " The magnification could still differ between the images."
         return Action("check", title, found, steps, sections=("data",), compare=not same)
     if sizes.pixels_differ:
         title += ", and the images differ in size"
