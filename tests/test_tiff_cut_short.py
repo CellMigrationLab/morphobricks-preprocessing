@@ -8,6 +8,7 @@ its first header, and a page whose own pixels are cut, were refused already.
 
 import json
 import re
+import struct
 
 import numpy as np
 import pytest
@@ -19,6 +20,7 @@ from morphobricks_preprocessing.discovery_report import REPORT_FILENAME
 from morphobricks_preprocessing.plane_channels import read_xyc_plane, xyc_plane_memory
 from morphobricks_preprocessing.planes import PlaneReadError, iter_planes, plane_layout, read_plane
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
+from morphobricks_preprocessing.tiff_runs import page_to_read, stored_page
 from morphobricks_preprocessing.windows import read_window
 
 TYX = prefill_mapping("TYX")
@@ -107,10 +109,91 @@ def test_a_run_names_the_cut_image_and_reads_the_others(tmp_path, kind, workers)
     assert not result.written
     (found,) = [issue for issue in result.issues if issue.is_error]
     assert (found.code, found.paths) == ("unreadable_planes", (bad,))
-    assert f"Page 3 of {bad} is missing from the file. The file is damaged" in found.message
+    assert f"Page 3 of {bad} is missing from the file" in found.message
     assert good not in found.message and also_good not in found.message
     assert str(root) not in found.message
     report = json.loads((out / REPORT_FILENAME).read_text(encoding="utf-8"))
     assert list(report["unreadable_planes"]) == [bad]
     assert result.read == (good, also_good)
     assert len(list((out / STAGING_FOLDER).glob("*.json"))) == 2  # kept for the next run
+
+
+def test_a_run_says_once_per_image_to_copy_it_again(tmp_path):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    images = ["ctrl/rep1/a.tif", "ctrl/rep1/b.tif"]
+    for rel in images:
+        cut(root / rel, write_stack(root / rel)[2])  # three planes lost
+    result = run_described(root, TYX, output_folder=out)
+    (found,) = [issue for issue in result.issues if issue.is_error]
+    assert found.message.count("is missing from the file") == 6
+    assert found.message.count("copy it again from the original") == len(images)
+    report = json.loads((out / REPORT_FILENAME).read_text(encoding="utf-8"))
+    for rel in images:  # the report's list keeps every cause whole
+        texts = report["unreadable_planes"][rel]
+        assert len(texts) == 3 and all("copy it again" in text for text in texts)
+
+
+def test_a_page_whose_header_is_unlike_the_first_is_not_called_missing(tmp_path):
+    """Nor said to be in another file: the header of the third page here gives another width."""
+    path = tmp_path / "stack.tif"
+    write_stack(path, imagej=True)
+    with tifffile.TiffFile(path) as tif:
+        width = tif.pages[2].aspage().tags["ImageWidth"]
+        value = struct.pack(tif.byteorder + {3: "H", 4: "I"}[int(width.dtype)], SIDE // 2)
+    with open(path, "r+b") as handle:
+        handle.seek(width.valueoffset)
+        handle.write(value)
+    said = re.escape(f"A page of {path} cannot be read: its header gives it 256 x 128 pixels")
+    for limit in (2**30, IN_BLOCKS):
+        with pytest.raises(PlaneReadError, match=f"^{said}.* The file may be damaged"):
+            list(iter_planes(path, TYX, memory_limit=limit))
+    with pytest.raises(PlaneReadError, match=said):
+        read_window(path, TYX, bounds=(0, 8, 0, 8), channels=[0], t=2)
+
+
+class _Failing:
+    """A series whose pages raise ``error`` when asked for."""
+
+    def __init__(self, error):
+        self.error = error
+
+    @property
+    def pages(self):
+        return self
+
+    def __getitem__(self, index):
+        raise self.error
+
+
+LOST = [IndexError("index out of range"), struct.error("unpack requires 2 bytes")]
+LOST += [tifffile.TiffFileError("corrupted tag list")]
+
+
+@pytest.mark.parametrize("error", LOST, ids=lambda error: type(error).__name__)
+def test_an_error_of_a_lost_header_is_a_missing_page(error):
+    assert stored_page(_Failing(error), 3) is None
+    with pytest.raises(PlaneReadError, match=missing("a.tif", 3)):
+        page_to_read(_Failing(error), 3, "a.tif")
+
+
+FAULTS = [TypeError("a"), AttributeError("a"), ValueError("seek of closed file")]
+FAULTS += [RuntimeError("another reason"), OSError("disk"), MemoryError()]
+
+
+@pytest.mark.parametrize("error", FAULTS, ids=lambda error: type(error).__name__)
+def test_an_error_of_a_program_or_the_disk_is_not_called_a_damaged_file(error):
+    with pytest.raises(type(error)) as caught:
+        page_to_read(_Failing(error), 3, "a.tif")
+    assert caught.value is error
+    with pytest.raises(type(error)):
+        stored_page(_Failing(error), 3)
+
+
+def test_a_page_the_tiff_library_finds_unlike_the_first_is_refused_in_its_own_words():
+    series = _Failing(RuntimeError("incompatible keyframe"))
+    assert stored_page(series, 3) is None
+    with pytest.raises(
+        PlaneReadError, match="^Page 3 of a.tif is stored differently from"
+    ) as caught:
+        page_to_read(series, 3, "a.tif")
+    assert "damaged" not in str(caught.value) and "missing" not in str(caught.value)
