@@ -33,7 +33,8 @@ dependencies = [
     "imagecodecs>=2024.12.30",
     # Per-plane histograms, the plane-histogram table, pooling and normalization, pinned to a
     # release tag; what each pin brought is in CHANGELOG.md. Pinned to the full commit of
-    # normalization's main of 24 December 2026, after v0.12.1; a tagged commit again at the release.
+    # normalization's main of 24 December 2026, made after normalization v0.12.1 and still carrying
+    # that version number; a tagged commit again at the release.
     "morphobricks-normalization @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@618045636d2c6cbd60fda0f7fad8c79ef2f3a900",
     # plane_histograms.parquet (Spec ADR 0008 PQ8): the floor normalization requires, stated
     # here too; no upper bound (the release gate runs the floor and the latest pyarrow).
