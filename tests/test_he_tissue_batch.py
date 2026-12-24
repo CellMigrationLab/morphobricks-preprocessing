@@ -241,7 +241,7 @@ def test_the_command_exits_1_when_a_line_was_lost(run, monkeypatch, capsys):
     assert "cannot be used: HET/CTRL/rep1/a.tif" in printed and "declare-masks" not in printed
 
 
-def test_two_calls_with_different_rules_never_mix_under_one_mask_id(run, monkeypatch):
+def test_masks_another_call_wrote_meanwhile_with_another_rule_refuse_this_one(run, monkeypatch):
     """Both looked for another rule's masks before either had written one."""
     original, called = helper.stage, []
 

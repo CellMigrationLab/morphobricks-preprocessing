@@ -31,7 +31,6 @@ import os
 import shutil
 import tempfile
 from collections.abc import Callable, Collection, Iterable, Mapping
-from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -393,7 +392,7 @@ def publish_file(
     relative: str,
     write: Callable[[Path], None],
     finish: Callable[[Path], Mapping[str, object]],
-    only_writer: Callable[[], AbstractContextManager] = nullcontext,
+    recheck: Callable[[], None] | None = None,
 ) -> Mapping[str, object]:
     """Publish one output file written by ``write`` and the line ``finish`` returns for it.
 
@@ -401,8 +400,8 @@ def publish_file(
     fills a synced temporary file in the target folder and ``finish`` re-reads it, checks it
     and returns its lineage record (raising ``ValueError`` when it is not as written); (2) the
     line; (3) the rename. A failure raised in any step leaves nothing published.
-    ``only_writer`` is held for (2) and (3), for a caller that does not hold the lock of the
-    mask type already; what it raises on entering refuses the publication.
+    Writing the file can take minutes, so the lineage is read only for (2), right after
+    ``recheck``, which raises to refuse the publication for what was written meanwhile.
 
     Returns
     -------
@@ -416,18 +415,17 @@ def publish_file(
     try:
         temporary = _write_temporary(target, write)  # (1)
         record = finish(temporary)
-        with only_writer():
-            previous = lineage.read_text(encoding="utf-8") if lineage.is_file() else None
-            _write_lines(lineage, (previous or "") + line_text(record))  # (2)
-            try:
-                if target.exists():
-                    raise ValueError(
-                        f"{relative} appeared while it was written; nothing is replaced"
-                    )
-                os.replace(temporary, target)  # (3)
-            except BaseException:
-                _write_lines(lineage, previous)
-                raise
+        if recheck is not None:
+            recheck()
+        previous = lineage.read_text(encoding="utf-8") if lineage.is_file() else None
+        _write_lines(lineage, (previous or "") + line_text(record))  # (2)
+        try:
+            if target.exists():
+                raise ValueError(f"{relative} appeared while it was written; nothing is replaced")
+            os.replace(temporary, target)  # (3)
+        except BaseException:
+            _write_lines(lineage, previous)
+            raise
     except BaseException:
         if temporary is not None:
             Path(temporary).unlink(missing_ok=True)

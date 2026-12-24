@@ -38,7 +38,7 @@ from .he_tissue_mask import (
     published_result,
     whole_plane_mask,
 )
-from .he_tissue_reuse import BatchChecks, collision, differences, only_writer, roll_back
+from .he_tissue_reuse import BatchChecks, collision, differences, refuse_other_rule
 from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white
 from .he_tissue_run_facts import whole_plane_plan
 from .he_tissue_shown import shown_sums
@@ -69,7 +69,7 @@ from .he_tissue_tiles import (
 )
 from .inspection_inventory import NONE, THUMBNAILS
 from .lineage_schema import BM15_LINE_KEYS, EXPERIMENT_ROOT
-from .mask_lineage import TEMP_SUFFIX, digest_record, publish_file
+from .mask_lineage import TEMP_SUFFIX, digest_record, publish_file, roll_back_pending
 from .planes import DEFAULT_MEMORY_LIMIT, PlaneReadError
 from .windows import WindowLayoutError, WindowMemoryError
 
@@ -319,10 +319,10 @@ def _tiled_mask(
         line["output"] = {**known["output"], "content_sha256": digest}
         return {key: line[key] for key in BM15_LINE_KEYS}
 
-    roll_back(run, relative)
+    roll_back_pending(run.masks_root, relative)
     published(run, found, relative, staged,
               lambda: publish_file(run.masks_root, relative, write, finish,
-                                   lambda: only_writer(run, relative, ready.record)),
+                                   lambda: refuse_other_rule(run, output["mask_id"], record)),
               ready.checks)  # fmt: skip
     return published_result(run, found.relative_path, relative, facts.glass)
 

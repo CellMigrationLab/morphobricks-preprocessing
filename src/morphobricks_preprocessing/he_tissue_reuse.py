@@ -14,15 +14,14 @@ type removed). Its lines are still read (ADR 0005, owner decision 13).
 
 **One mask ID, one rule** (:func:`refuse_other_rule`). Masks of two rules under one ID would be
 declared, checked and measured as one mask, and their areas compared: an ID holding masks of
-another rule, or of another version of it, is refused before any pixel is read, and again
-under the mask type's write lock when a mask is put in place (:func:`only_writer`).
+another rule, or of another version of it, is refused before any pixel is read, and again right
+before the mask's line is written: another call may have written some while it was computed.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Mapping
-from contextlib import AbstractContextManager, contextmanager, nullcontext
+from collections.abc import Mapping
 from dataclasses import dataclass
 from itertools import chain, count
 from pathlib import Path
@@ -32,15 +31,7 @@ from typing import TYPE_CHECKING, Any
 from .he_tissue_rule import OPERATION, RULES, rule_record
 from .inspection_append import HeldFolder, drop_pending
 from .lineage_schema import BM15_LINE_KEYS, is_earlier_bm15, rule_sha256
-from .mask_lineage import (
-    LINEAGE_FILENAME,
-    LineageLine,
-    published_lines,
-    roll_back_pending,
-    without_line,
-)
-from .segmentation_handoff import STAGED_LOCK_WAIT
-from .segmentation_record import WRITE_LOCK_FILENAME, hold_lock
+from .mask_lineage import LINEAGE_FILENAME, LineageLine, published_lines, without_line
 
 if TYPE_CHECKING:
     from .run_inputs import Fov, RunInputs
@@ -169,33 +160,6 @@ def refuse_other_rule(run: RunInputs, mask_id: str, rule: Mapping[str, Any]) -> 
     )
 
 
-def _write_lock(run: RunInputs, mask_id: str) -> AbstractContextManager[None]:
-    """Hold the write lock of a mask type (as every mask writer does); a computed mask waits."""
-    lock = run.masks_root / mask_id / WRITE_LOCK_FILENAME
-    return hold_lock(lock, f"The {mask_id} masks in {run.masks_root}", STAGED_LOCK_WAIT)
-
-
-@contextmanager
-def only_writer(run: RunInputs, relative: str, rule: Mapping[str, Any]) -> Iterator[None]:
-    """Hold the write lock of a mask's type, with no mask of another rule in it.
-
-    Another call may have written masks under the same ID while this one was computed: it is
-    refused then as :func:`refuse_other_rule` does before the computation.
-    """
-    mask_id = relative.split("/", 1)[0]
-    with _write_lock(run, mask_id):
-        refuse_other_rule(run, mask_id, rule)
-        yield
-
-
-def roll_back(run: RunInputs, relative: str) -> None:
-    """Remove what a stopped publication of a mask left, its line under the type's write lock."""
-    mask_id = relative.split("/", 1)[0]
-    there = (run.masks_root / mask_id).is_dir()  # no folder: no line, and none is made for a lock
-    with _write_lock(run, mask_id) if there else nullcontext():
-        roll_back_pending(run.masks_root, relative)
-
-
 def _rule_name(rule: Mapping[str, Any]) -> str:
     """Return a rule record's ID as it is typed, for example ``he_tissue_v2``."""
     return f"{rule['id']}_v{rule['version']}"
@@ -241,11 +205,12 @@ def refuse_earlier(run: RunInputs, mask_id: str) -> None:
 def lost_lines(run: RunInputs, mask_id: str) -> tuple[str, str] | None:
     """Return the first mask of the type without its lineage line, and what to do; else None.
 
-    Asked once, after the last image of a batch: another program, or an earlier version, that
-    writes the mask ID at the same time without the write lock can drop a line. Every mask of the
-    type is looked at, not this batch's only, for the last to finish may have dropped the other's.
-    The folder is listed before the lineage is read: a mask is put in place after its line, so one
-    that another call is writing now is no false alarm.
+    Asked once, after the last image of a batch: two calls that write one mask ID at the same time
+    each write the lineage file from the copy they read just before, so either can still drop the
+    other's line in that instant. Every mask of the type is looked at, not this batch's only, for
+    the last to finish may have dropped the other's. The folder is listed before the lineage is
+    read: a mask is put in place after its line, so one that another call is writing now is no
+    false alarm.
     """
     lineage = f"{mask_id}/{LINEAGE_FILENAME}"
     try:

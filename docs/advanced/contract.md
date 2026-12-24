@@ -2153,9 +2153,10 @@ replaced). `TissueMaskResult.inspection` names
 the folder of the pictures a call wrote. Mask discovery skips `<mask type>/inspection/` when it
 holds `inspection.json`, so the mask step never takes the pictures for masks; a TIFF file there
 that the record does not name is the warning `mask_in_inspection_folder`. One process at a time
-writes a mask type: two at once can lose pictures. The lineage line and the mask are put in place
-under the type's write lock (`.segmentation_write.lock`, waited for up to 120 s), so no line is lost,
-and a mask of another rule written meanwhile under the ID refuses this one there. The pictures are in
+writes a mask type: two at once can lose pictures. The lineage is read again right before a mask's
+line is written, and a mask of another rule written meanwhile under the ID refuses this one there;
+nothing is locked, so two calls that write their lines in the same instant can still lose one, which
+the check after the last image reports, or mix two rules. The pictures are in
 no run record: `tissue-mask` writes none. Memory: both plans count the pictures,
 `B_INSPECTION` = 128 bytes per thumbnail pixel (at most 128 MiB) and `B_SHOWN` = 48 per pixel of
 the pictures with a legend (at most 42 MiB); measured 145 of 176 together.

@@ -23,7 +23,6 @@ from __future__ import annotations
 import math
 import zlib
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -204,13 +203,13 @@ def publish_mask(
     relative: str,
     mask: np.ndarray,
     record: Mapping[str, object],
-    only_writer: Callable[[], AbstractContextManager] = nullcontext,
+    recheck: Callable[[], None] | None = None,
 ) -> None:
     """Publish a mask held whole and its lineage line (the whole-plane route).
 
     :func:`.mask_lineage.publish_file`'s three steps with :func:`write_mask`: the file is
     re-read, its layout checked and its pixels' digest compared with the line's before the line
-    is written. ``only_writer`` as there.
+    is written. ``recheck`` as there.
 
     Raises
     ------
@@ -231,4 +230,4 @@ def publish_mask(
             raise ValueError(f"{relative} did not re-read as written; nothing was published")
         return record
 
-    publish_file(masks_root, relative, write, finish, only_writer)
+    publish_file(masks_root, relative, write, finish, recheck)
