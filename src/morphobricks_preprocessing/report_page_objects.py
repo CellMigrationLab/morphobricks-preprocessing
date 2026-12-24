@@ -19,6 +19,7 @@ unit, and no number per object is compared. Pure: the mask step's counts, no fil
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from statistics import median
@@ -151,6 +152,26 @@ def stack_counts(inputs: PageInputs) -> list[Counts]:
     return deep
 
 
+def stack_ends(inputs: PageInputs) -> dict[str, dict[str, Counter]]:
+    """Return, by mask of Z-stacks and condition, the objects on the first and the last slice.
+
+    Each a count of ``objects``, ``first``, ``last`` and ``cut`` (on either), over all time points.
+    """
+    report, found = inputs.masks.relationships, {}
+    names = {name for name, why in object_counts(inputs)[1] if why == DEPTH}
+    condition = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
+    for name, source, _ in inputs.masks.declared:
+        if report is None or name not in names:
+            continue
+        for o in report.objects:
+            if o.mask_type != source or o.image not in condition:
+                continue
+            of = found.setdefault(name, {}).setdefault(condition[o.image], Counter())
+            for objects, (first, last, cut) in zip(o.volume, o.ends, strict=True):
+                of.update(objects=objects, first=first, last=last, cut=cut)
+    return {name: dict(sorted(of.items())) for name, of in found.items()}
+
+
 def _by_condition(inputs: PageInputs, counts: Counts) -> str:
     """Return the middle number of whole outlines per image, condition by condition."""
     found: dict[str, list[float]] = {}
@@ -179,16 +200,24 @@ def objects_lines(inputs: PageInputs) -> list[str]:
         if median(c.objects.values()) == 1:  # perhaps a binary mask saved as one label
             text += " (if you expected more, check that each object has its own label)"
         if c.cut_share:
-            text += f"; in the middle image the border cuts {_percent(c.cut_share)} of them"
+            text += f"; in the middle image the border cuts {percent_text(c.cut_share)} of them"
         elif c.cut:
             text += "; the image border cuts some outlines, but usually none in an image"
         if left := total - len(c.whole):
             text += f". {plural(left, 'image')} without a checked mask not counted"
         lines.append(text)
+    ends = stack_ends(inputs)
     for c in stack_counts(inputs):
+        total = sum(ends[c.name].values(), Counter())
         low, high = min(c.objects.values()), max(c.objects.values())
         text = f"{c.name}: objects in the middle Z-stack: {count_text(median(c.objects.values()))}"
         text += f" (single images: {count_text(low)} to {count_text(high)})" if low < high else ""
+        text += (
+            f"; the first or last slice cuts {total['cut']:,} of {total['objects']:,} "
+            f"({percent_text(total['cut'] / total['objects'])})"
+            if total["objects"]
+            else ""
+        )
         lines.append(text + "; how many the image border cuts is not counted")
     done = {c.name for c in stack_counts(inputs)}
     return lines + [
@@ -270,7 +299,7 @@ def _found(inputs: PageInputs, found: list[Counts]) -> str:
     for c in found:
         if cut := c.cut_few:
             also = "" if c.cut_share is None else (
-                f" (in the middle image it cuts {_percent(c.cut_share)} of them)"
+                f" (in the middle image it cuts {percent_text(c.cut_share)} of them)"
             )  # fmt: skip
             text += (
                 f" {c.name}: {len(cut)} of these {plural(len(c.few), 'image')} "
@@ -363,7 +392,7 @@ def count_text(value: float) -> str:
     return f"{int(value):,}" if value == int(value) else f"about {int(value):,}"
 
 
-def _percent(share: float) -> str:
+def percent_text(share: float) -> str:
     """Return a share as a whole percentage, 0 and 100 % only when exact."""
     rounded = round(100 * share)
     if rounded == 0 and share > 0:
@@ -380,7 +409,9 @@ __all__ = [
     "beside",
     "count_text",
     "how_counted",
+    "percent_text",
     "stack_counts",
+    "stack_ends",
     "object_counts",
     "objects_card",
     "objects_lines",

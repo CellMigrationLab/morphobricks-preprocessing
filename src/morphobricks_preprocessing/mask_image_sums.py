@@ -26,8 +26,10 @@ from .whole_objects import (
     image_partners,
 )
 
-SUMS_VERSION = "1"
-"""The version of what :meth:`ImageSums.to_dict` holds and how it is counted."""
+SUMS_VERSION = "2"
+"""The version of what :meth:`ImageSums.to_dict` holds and how it is counted.
+
+2: with the objects on the first and the last slice of a Z-stack."""
 
 
 @dataclass(frozen=True)
@@ -64,6 +66,7 @@ class ImageSums:
                     o.mask_type,
                     None if o.planes is None else [[p.objects, p.cut] for p in o.planes],
                     list(o.volume),
+                    [list(e) for e in o.ends],
                 ]
                 for o in self.objects
             ],
@@ -79,8 +82,9 @@ class ImageSums:
                 name,
                 None if planes is None else tuple(PlaneObjects(*p) for p in planes),
                 tuple(volume),
+                tuple(tuple(e) for e in ends),
             )
-            for name, planes, volume in data["objects"]
+            for name, planes, volume, ends in data["objects"]
         )
         return cls(
             {n: {p: c for p, c in found} for n, found in data["pieces"].items()},

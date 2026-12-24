@@ -31,6 +31,7 @@ from .inspection_reduce import Grid, reduce_on
 from .inspection_render import OVERLAY_PALETTE
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
+from .plane_copies import copies_data, copies_of
 from .preview_render import png_bytes, png_pixels
 from .report_kit import MANIFEST_META
 from .report_page_model import (
@@ -113,13 +114,15 @@ def run_pictures(
     room = total - sum(len(p.png or b"") for p in inputs.pictures.values())
     paths = _mask_paths(inputs)
     listed: list[StackPicture] = []
-    pictures, left_out, parts = dict(inputs.pictures), {}, {}
+    pictures, left_out, parts, copies = dict(inputs.pictures), {}, {}, {}
     ordered = _order(inputs.manifest.files)
     each = min(each, _share(ordered, len({f.labels[0] for f in ordered}), found, room))
     for number, entry in enumerate(ordered):
         path, volume = entry.relative_path, found.get(entry.relative_path)
         if volume is not None and (chunks := volume.evidence.get("chunks")):
             parts[path] = _stored(chunks)
+        if volume is not None and (alike := copies_of(volume.evidence.get("copies", ()))):
+            copies[path] = {entry.channel_ids[c.channel]: c for c in alike}
         if volume is None or not volume.pictures:
             why = None if volume is None else volume.pictures_left_out
             left_out[path] = scrub(why or "not shown", inputs.roots)
@@ -142,7 +145,7 @@ def run_pictures(
         for item, png in made:
             listed.append(item)
             pictures[item.key] = _picture(item, png, _across(entry))
-    stacks = StackPictures(tuple(listed), left_out, parts)
+    stacks = StackPictures(tuple(listed), left_out, parts, copies=copies if ordered else None)
     return replace(inputs, pictures=pictures, stacks=stacks)
 
 
@@ -237,6 +240,11 @@ def picture_data(stacks: StackPictures, pictures: Mapping[str, Picture]) -> dict
         "left_out": dict(stacks.left_out),
         "parts": dict(stacks.parts),
         "note": stacks.note,
+        "copies": None
+        if stacks.copies is None
+        else {
+            p: [[n, *copies_data([c])] for n, c in of.items()] for p, of in stacks.copies.items()
+        },
     }
 
 
@@ -296,6 +304,8 @@ def _read_page(page: str | None, sha256: str) -> tuple[list, tuple, dict]:
         for p in data["pictures"]
     ]
     told = (dict(data["left_out"]), dict(data["parts"]), str(data["note"]))
+    if (copies := data.get("copies")) is not None:  # a page of v0.12.0a1 has none
+        told += ({p: {n: copies_of([c])[0] for n, c in of} for p, of in copies.items()},)
     return pictures, told, _pngs(page)
 
 

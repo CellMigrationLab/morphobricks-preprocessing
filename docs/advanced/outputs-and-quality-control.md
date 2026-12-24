@@ -163,6 +163,10 @@ Read it as a description, not a verdict:
   "Counted once per slice", the relationships and `mask_relationships.json` count an object in
   each plane, then sum: one nucleus spans several planes and counts once in each. The page, the
   notebook and the `masks` command say so beside the number.
+- For kept Z-stacks, a card names neighbouring slices with exactly the same pixels (empty slices are not
+  counted), and "Masks" says how many objects are on the first or the last slice. From 10 % of a
+  condition's objects they have a card: their volumes are too small. That is normal when a part of a
+  thicker sample was imaged on purpose.
 - In a run that keeps Z-stacks, "Z-stacks" lists the size, the planes, the Z step and its source of each,
   and says that every plane was read. Histograms, normalization and quality measures are not
   computed for them, so the other sections say what they leave out. The two pictures of a Z-stack
