@@ -288,7 +288,7 @@ and does not perform every validation of the published description that `run` pe
 prints what will be analysed, the label tree, the number of images per condition and biological
 repeat (with `!` marking unbalanced ones), the mask types found (each mask checked from its
 header), the problems found, the suggested axis roles and the suggested image type. The
-suggested roles are the headers' own, so the only axis finding it can give is the
+suggested roles are the headers' own, so without `--axes` the only axis finding it can give is the
 `axes_not_named` warning of plain stacks; when all is well it says that every image names its
 axes and the roles agree. It warns about an OME-Zarr image whose chunks are too large for a later
 tool to read it in windows (`chunks_too_large_for_windows`).
@@ -303,6 +303,7 @@ images or masks than the earlier run used, give `check` the `--exclude`, `--mask
 | `EXPERIMENT` | The experiment folder (required) | |
 | `--output FOLDER` | The output folder with the published description | `EXPERIMENT_MorphoBricks_Preprocessing` beside the experiment |
 | `--exclude PATH` | Leave out an image, relative to the experiment folder (repeatable) | the earlier run's |
+| `--axes ROLES` | The axis roles you will give `run` ([axis roles](#axis-roles---axes)). `check` then judges the images with these roles, and refuses what `run` refuses about them | the roles the headers suggest |
 | `--masks FOLDER` | The masks folder (see [`run`](#computing-the-histograms-run)) | the earlier run's |
 | `--mask-axes TYPE=ROLES` | The axes of a mask type (see [`run`](#computing-the-histograms-run); repeatable) | the earlier run's |
 | `--missing-as-singleton`, `--no-missing-as-singleton` | Confirm that an image lacking a dimension has size 1 along it | the earlier run's answer, else no |

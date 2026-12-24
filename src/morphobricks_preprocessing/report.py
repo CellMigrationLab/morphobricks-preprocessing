@@ -197,8 +197,11 @@ def axis_check_summary(review: AxisReview) -> str:
     )
 
 
-def preflight_summary(pre: Preflight) -> str:
-    """Summarise pass 1: what will be analysed, what is skipped, pixel type and axes."""
+def preflight_summary(pre: Preflight, *, given: bool = False) -> str:
+    """Summarise pass 1: what will be analysed, what is skipped, pixel type and axes.
+
+    ``given``: the axis roles are those the user gave, not a suggestion.
+    """
     discovery, metadata = pre.discovery, pre.metadata
     lines = [f"Experiment folder: {discovery.root}"]
     lines.append(
@@ -225,7 +228,8 @@ def preflight_summary(pre: Preflight) -> str:
         )
         lines.append(f"Axes in the files: {described}")
     if pre.suggested_mapping is not None:
-        lines.append("Suggested axis roles (please check):")
+        title = "Axis roles you gave:" if given else "Suggested axis roles (please check):"
+        lines.append(title)
         lines.append(mapping_summary(pre.suggested_mapping, metadata.files))
     elif arrangements:
         lines.append("No axis mapping can be suggested: the images' dimensions conflict.")

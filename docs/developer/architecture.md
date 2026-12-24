@@ -337,7 +337,7 @@ Spec ADR 0014 requires one core, one orchestration per task and thin routes. Her
 - **Python** calls the `dataset_*` functions exported by `workflow` (and `RunInputs`).
 - **CLI** (`cli.py`, entry point `morphobricks-preprocessing`) parses arguments and prints.
   `describe` calls `dataset_scan.scan_dataset` and `dataset_describe.describe_fast`; `check`
-  calls `dataset_check.validate_dataset`; `run` (`cli_run`) calls `dataset_run.resolve_axes`,
+  calls `dataset_check.validate_dataset`; `run` (`cli_run`) calls `dataset_axes.resolve_axes`,
   `plan_preprocessing` and `preprocess_dataset` with the settings resolved by
   `run_request.resolve_run_request`; `masks` calls
   `run.mask_step.prepare_mask_step` and `dataset_masks.check_mask_step`; `declare-masks`,

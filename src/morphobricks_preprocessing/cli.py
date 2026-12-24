@@ -53,9 +53,11 @@ from .cli_masks import add_masks_arguments, masks_command
 from .cli_next_steps import cost_text, role_needed, role_steps
 from .cli_run import (
     REUSED_MISSING,
+    add_axes,
     add_keep_z_stacks,
     add_missing_as_singleton,
     add_run_arguments,
+    axes_problem_text,
     description_refusal,
     parse_size,
     run_command,
@@ -93,6 +95,7 @@ image axis roles.
 Requires: a published experiment description (describe --publish).
 Like run, check reuses the --exclude, --masks and --mask-axes choices the
 earlier run in the output folder recorded, unless you give them, and says so.
+Give --axes as you will give it to run, and check judges those roles.
 check does not perform every validation of the description that run performs."""
 
 _CHECK_EXAMPLE = """\
@@ -146,6 +149,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     _common(check)
+    add_axes(check, "Give the roles you will give 'run'; default: those the headers suggest")
     add_missing_as_singleton(check)
     add_keep_z_stacks(check)
 
@@ -355,7 +359,11 @@ def _check(args: argparse.Namespace) -> int:
         mask_axes=args.mask_axes,
         missing_as_singleton=args.missing_as_singleton,
         keep_z_stacks=args.keep_z_stacks,
+        axes=args.axes,
     )
+    if found.preflight is not None and found.refusal is not None:  # with the words of 'run'
+        print(axes_problem_text(found.refusal.code, found.preflight, args.axes))
+        return 1
     if found.refusal is not None:  # every run is described: nothing is read or written
         print(format_issues([found.refusal]))
         return 1
@@ -368,7 +376,7 @@ def _check(args: argparse.Namespace) -> int:
             f"{' and '.join(found.taken_over)}.",
             end="\n\n",
         )
-    print(preflight_summary(pre))
+    print(preflight_summary(pre, given=args.axes is not None))
     if pre.discovery.leaves:
         print()
         print(label_tree(pre.discovery))
@@ -423,8 +431,9 @@ def _print_review(args: argparse.Namespace, found: DatasetCheck) -> None:
     # Suggested only where an image lacks some of the axes and is read with one plane.
     lacking = any(f.singleton_roles for f in review.file_mappings.values())
     singleton = " --missing-as-singleton" if found.missing_as_singleton and lacking else ""
+    option = "Suggested option" if args.axes is None else "Option"
     print(
-        f"Suggested option for 'run': {axes_option(pre.suggested_mapping.roles_string)}"
+        f"{option} for 'run': {axes_option(pre.suggested_mapping.roles_string)}"
         f"{singleton} (axes in the files: {pre.suggested_mapping.axes})"
     )
     _print_image_type(found)

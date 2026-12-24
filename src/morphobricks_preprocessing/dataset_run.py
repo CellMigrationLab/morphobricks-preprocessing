@@ -4,10 +4,10 @@
 run in the output folder (design v0.4 §1). What the command line adds before it is decided
 here, once, for both:
 
-- :func:`resolve_axes`: the axis roles the run uses. Roles given are used as given; without
-  them, the earlier run's confirmed roles; without an earlier run, the roles **every** image's
-  own metadata names (design v0.4 §3, plan §12 question 73: nothing is guessed then); otherwise
-  the user must state them (a plain stack names no axes).
+- :func:`.dataset_axes.resolve_axes`: the axis roles the run uses. Roles given are used as
+  given; without them, the earlier run's confirmed roles; without an earlier run, the roles
+  **every** image's own metadata names (design v0.4 §3, plan §12 question 73:
+  nothing is guessed then); otherwise the user must state them (a plain stack names no axes).
 - :func:`plan_preprocessing` says, before anything is read or written beyond the headers, where
   each input comes from (``given``, ``recorded``, ``headers``), what is still missing, and the
   image type the headers suggest (a suggestion: never applied for a Python caller).
@@ -28,16 +28,26 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal, TypedDict, Unpack
 
-from .axes import AxisMapping, AxisReview, reference_axes
+from .axes import AxisMapping, AxisReview
 from .axis_check import ConfirmedAxes
 from .axis_review import review_axes
 from .consumer_request import request_from
+from .dataset_axes import (
+    AXES_MISFIT,
+    AXES_NEEDED,
+    AXES_TEXT,
+    GIVEN,
+    HEADERS,
+    NO_IMAGES,
+    RECORDED,
+    named_mapping,
+    resolve_axes,
+)
 from .dataset_check import RunInputsUsed, taken_over
 from .dataset_scan import path_list
 from .discovery import default_output_folder
 from .image_type import ImageTypeReview, review_image_type, run_image_type
 from .manifest import RunManifest
-from .metadata import header_axes
 from .required_description import description_required_issue, is_published
 from .run import Preflight, RunResult, preflight, run_experiment
 from .run.check_step import with_stacks_kept
@@ -55,63 +65,6 @@ from .run.reuse import (
 )
 from .run_request import RunRequest, plan_target, resolve_run_request
 from .validation import ValidationIssue
-
-GIVEN, RECORDED, HEADERS = "given", "recorded", "headers"
-"""Where the run's axis roles come from (:attr:`PreprocessingPlan.axes_source`)."""
-NO_IMAGES, AXES_NEEDED, AXES_MISFIT = "no_readable_images", "axes_needed", "axes_do_not_fit"
-"""Why no axis roles can be used (:attr:`PreprocessingPlan.axes_problem`)."""
-
-AXES_TEXT = {
-    NO_IMAGES: "No readable image gives the axes to assign roles to; read the issues.",
-    AXES_NEEDED: (
-        "Some images do not name their axes (plain stacks): state the role of each axis, "
-        "axes=AxisMapping(axes, roles), after reviewing PreprocessingPlan.suggested_axes. "
-        "Later runs in the same output folder reuse it."
-    ),
-    AXES_MISFIT: "The roles given do not fit the images' axes: give one role per axis.",
-}
-
-
-def named_mapping(pre: Preflight) -> AxisMapping | None:
-    """Return the roles every image's own metadata names, or None when any image needs them.
-
-    A plain stack names no axes, so its roles must be stated; when every readable image names
-    all its axes (:func:`.metadata.header_axes`) and the suggested mapping gives each axis a
-    role, the roles are the headers' and nothing is guessed.
-    """
-    suggested = pre.suggested_mapping
-    readable = [f for f in pre.metadata.files if f.readable]
-    if suggested is None or None in suggested.roles or not readable:
-        return None
-    return None if any(header_axes(f) is None for f in readable) else suggested
-
-
-def resolve_axes(
-    pre: Preflight, recorded: RunManifest | None, given: AxisMapping | str | None
-) -> tuple[AxisMapping | None, str | None, str | None]:
-    """Return the roles the run uses, where they come from, and why none can be used.
-
-    ``given`` is an :class:`.axes.AxisMapping`, or the roles as one letter per axis (``"CYX"``,
-    ``-`` for none) of the images' axes. Returns ``(mapping, source, problem)``: the mapping is
-    None with source :data:`RECORDED` (the run takes the earlier run's), or with a problem
-    (:data:`NO_IMAGES`, :data:`AXES_NEEDED`, :data:`AXES_MISFIT`).
-    """
-    axes = reference_axes(pre.metadata.files)
-    if isinstance(given, (AxisMapping, ConfirmedAxes)):
-        return given, GIVEN, None
-    if given is None:
-        if recorded is not None:
-            return None, RECORDED, None
-        named = named_mapping(pre)
-        if named is not None:
-            return named, HEADERS, None
-        return None, None, NO_IMAGES if axes is None else AXES_NEEDED
-    if axes is None:
-        return None, None, NO_IMAGES
-    try:
-        return AxisMapping(axes, tuple(given)), GIVEN, None
-    except ValueError:
-        return None, None, AXES_MISFIT
 
 
 class ZStackChoice(TypedDict, total=False):

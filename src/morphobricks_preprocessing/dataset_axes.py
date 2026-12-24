@@ -7,6 +7,8 @@ with any answer for an axis that the headers do not name. They stop only when th
 of these, so neither passes a folder that no ``--axes`` fits, nor stops one that some ``--axes``
 does (#831, #833). An axis with several planes that the headers do not name needs a role before
 any run: the answer then holds the roles the run takes for it, and nothing is chosen.
+
+Roles the user gives are read for ``check`` and ``run`` alike by :func:`resolve_axes`.
 """
 
 from __future__ import annotations
@@ -14,18 +16,38 @@ from __future__ import annotations
 import itertools
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
 from .axes import PLANE_ROLES, AxisMapping, prefill_mapping, reference_axes
+from .axis_check import ConfirmedAxes
 from .axis_review import review_axes
 from .image_consistency import arrangement_issues
-from .metadata import TiffMetadata
+from .metadata import TiffMetadata, header_axes
 from .size_checks import Z_STACK_CODE
 from .validation import ValidationIssue
+
+if TYPE_CHECKING:
+    from .manifest import RunManifest
+    from .run.preflight import Preflight
 
 ASKED_ELSEWHERE = frozenset({Z_STACK_CODE, "different_channel_counts"})
 """What the review also says and the header check reports itself: Z-stacks and channel counts."""
 UNASSIGNED = "unassigned_axis"
 """The run's refusal of an axis with several planes and no role."""
+
+GIVEN, RECORDED, HEADERS = "given", "recorded", "headers"
+"""Where the run's axis roles come from (:attr:`.dataset_run.PreprocessingPlan.axes_source`)."""
+NO_IMAGES, AXES_NEEDED, AXES_MISFIT = "no_readable_images", "axes_needed", "axes_do_not_fit"
+"""Why no axis roles can be used (:attr:`.dataset_run.PreprocessingPlan.axes_problem`)."""
+AXES_TEXT = {
+    NO_IMAGES: "No readable image gives the axes to assign roles to; read the issues.",
+    AXES_NEEDED: (
+        "Some images do not name their axes (plain stacks): state the role of each axis, "
+        "axes=AxisMapping(axes, roles), after reviewing PreprocessingPlan.suggested_axes. "
+        "Later runs in the same output folder reuse it."
+    ),
+    AXES_MISFIT: "The roles given do not fit the images' axes: give one role per axis.",
+}
 
 
 @dataclass(frozen=True)
@@ -87,6 +109,48 @@ def axes_for_run(
         refused = _refused(files, suggested, missing_as_singleton)
         answer = AxisAnswer(suggested, refused, single_planes=asked)
     return _with_choices(files, answer, missing_as_singleton or asked)
+
+
+def named_mapping(pre: Preflight) -> AxisMapping | None:
+    """Return the roles every image's own metadata names, or None when any image needs them.
+
+    A plain stack names no axes, so its roles must be stated; when every readable image names
+    all its axes (:func:`.metadata.header_axes`) and the suggested mapping gives each axis a
+    role, the roles are the headers' and nothing is guessed.
+    """
+    suggested = pre.suggested_mapping
+    readable = [f for f in pre.metadata.files if f.readable]
+    if suggested is None or None in suggested.roles or not readable:
+        return None
+    return None if any(header_axes(f) is None for f in readable) else suggested
+
+
+def resolve_axes(
+    pre: Preflight, recorded: RunManifest | None, given: AxisMapping | str | None
+) -> tuple[AxisMapping | None, str | None, str | None]:
+    """Return the roles the run uses, where they come from, and why none can be used.
+
+    ``given`` is an :class:`.axes.AxisMapping`, or the roles as one letter per axis (``"CYX"``,
+    ``-`` for none) of the images' axes. Returns ``(mapping, source, problem)``: the mapping is
+    None with source :data:`RECORDED` (the run takes the earlier run's), or with a problem
+    (:data:`NO_IMAGES`, :data:`AXES_NEEDED`, :data:`AXES_MISFIT`).
+    """
+    axes = reference_axes(pre.metadata.files)
+    if isinstance(given, (AxisMapping, ConfirmedAxes)):
+        return given, GIVEN, None
+    if given is None:
+        if recorded is not None:
+            return None, RECORDED, None
+        named = named_mapping(pre)
+        if named is not None:
+            return named, HEADERS, None
+        return None, None, NO_IMAGES if axes is None else AXES_NEEDED
+    if axes is None:
+        return None, None, NO_IMAGES
+    try:
+        return AxisMapping(axes, tuple(given)), GIVEN, None
+    except ValueError:
+        return None, None, AXES_MISFIT
 
 
 def _with_choices(
