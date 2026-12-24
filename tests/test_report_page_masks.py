@@ -23,6 +23,7 @@ from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.inspection_display import box_grid, read_labels, read_labels_on
 from morphobricks_preprocessing.report_kit_style import CSS
+from morphobricks_preprocessing.report_page import _checked_card
 from morphobricks_preprocessing.report_page_design import picture_html, repeats_question
 from morphobricks_preprocessing.report_page_mask_shots import (
     CONDITIONS,
@@ -32,8 +33,9 @@ from morphobricks_preprocessing.report_page_mask_shots import (
     mask_shots,
 )
 from morphobricks_preprocessing.report_page_masks import astray_card, mask_cards
-from morphobricks_preprocessing.report_page_model import Picture, Shot
+from morphobricks_preprocessing.report_page_model import CHECKED, NOT_CHECKED, Picture, Shot
 from morphobricks_preprocessing.report_page_saturation import (
+    GLASS,
     percent,
     saturation_html,
     saturation_line,
@@ -153,15 +155,30 @@ def test_the_wrong_mask_card_says_no_more_than_was_measured(inputs):
 def test_the_masks_are_not_called_unchecked_when_one_may_not_match(inputs):
     files = tuple(replace(f, state="checked") for f in inputs.masks.files)
     page = replace(inputs, masks=replace(inputs.masks, files=files))
-    assert more.masks_section(page).chips == ("check",)
+    section = more.masks_section(page)
+    assert section.chips == ("check", "format")
+    row = _checked_card(page, [section], [])  # the other masks were not checked for their fit
+    assert "Not checked, or only in part" in row and "Fit not checked" in row
+    assert "in 1 image the outlines may not match" in row
     fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
     fine = replace(page, follows=replace(inputs.follows, found=fits))
     assert more.masks_section(fine).chips == ("format",)
 
 
+def test_partly_checked_masks_keep_both_statements(inputs):
+    files = tuple(
+        replace(f, state=CHECKED if i else NOT_CHECKED) for i, f in enumerate(inputs.masks.files)
+    )
+    page = replace(inputs, masks=replace(inputs.masks, files=files))
+    section = more.masks_section(page)
+    assert section.chips == ("check", "partial")
+    row = _checked_card(page, [section], [])
+    assert "1 not checked yet" in row and "in 1 image the outlines may not match" in row
+
+
 def test_with_two_images_the_card_speaks_of_the_other_one(inputs):
     (card,) = astray_card(inputs, [])
-    assert "In most other images one is." in card.found
+    assert "In at least half of the other images one is." in card.found
     two = tuple(i for i in inputs.follows.found if i.path in (WRONG, PATHS[0]))
     (card,) = astray_card(replace(inputs, follows=replace(inputs.follows, found=two)), [])
     assert "In the other image one is." in card.found
@@ -450,8 +467,9 @@ def test_a_colour_that_is_full_alone_is_not_called_glass(inputs):
     summary = replace(found.summaries[0], saturated_fraction=(0.0, 0.0, 0.0013))
     page = with_findings(inputs, replace(found, summaries=(summary,)))
     page = replace(page, manifest=replace(inputs.manifest, image_type=RGB))
-    shown = saturation_html(page)
-    assert "in all three colours" in shown and "it can be a strong stain" in shown
+    assert GLASS in saturation_html(page)
+    assert GLASS not in saturation_html(with_findings(page, found))  # nothing is saturated
+    assert GLASS not in saturation_html(replace(page, manifest=inputs.manifest))
 
 
 @pytest.mark.parametrize(

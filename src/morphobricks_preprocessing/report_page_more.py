@@ -210,7 +210,8 @@ def masks_section(inputs: PageInputs) -> Section:
     astray = len({i.path for i in inputs.follows.astray()})
     # Never green: the files' format is what was checked, not whether they fit the images.
     chips = findings_chips(astray, refused, coverage)
-    chips = ("format",) if chips == ("ok",) else chips
+    if coverage == "full" and not refused:
+        chips = ("check", "format") if astray else ("format",)
     headline = _checked_headline(len(masks.files), checked, refused, unchecked, astray)
     empty = mask_content_lines(masks)
     headline += f". {empty[0]}" if empty else ""
@@ -259,8 +260,8 @@ def _checked_headline(files: int, checked: int, refused: int, unchecked: int, as
     text = ", ".join(parts)
     if astray:
         return text + (
-            f"; in {plural(astray, 'image')} the outlines may not match, and in the others only "
-            "your eyes can tell"
+            f"; in {plural(astray, 'image')} the outlines may not match. Only your eyes can tell "
+            "whether outlines fit"
         )
     return text + "; whether the outlines fit the images was not checked"
 

@@ -180,8 +180,10 @@ def test_the_percentile_figure_draws_percentiles_and_marks_its_own_differences(i
     assert [c["repeat"] for c in high["clusters"] if c["marked"]] == ["day1", "day2"] * 3
 
 
-def test_the_brightest_pixels_are_said_to_miss_a_speck():
-    assert "a speck of very bright debris, do not show in it" in measures_note(report(SAME_DAY))
+def test_the_brightest_pixels_are_said_to_miss_a_speck_unless_only_the_stain_is_measured():
+    found = report(SAME_DAY)
+    assert "debris" in measures_note(found) and "99.8th percentile" in measures_note(found)
+    assert "debris" not in measures_note(replace(found, tissue=True))
 
 
 def test_the_page_never_says_shifted():

@@ -32,6 +32,8 @@ from .validation import agree, plural
 _TIME = re.compile(r"(?<=[_\-. ])t(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
 """A time point in an image's name, such as ``embryo1_t051``."""
 KEEP = "Do not leave a time point out only because it is listed: a sample changes with time."
+LOOK = f"Look at it beside the time points before and after it. {KEEP}"
+"""The advice for one listed time point, in place of the image check's own."""
 SERIES = 3
 """Images whose names differ only in the time point, from which they are one recording."""
 
@@ -130,7 +132,7 @@ def time_point_advice(issues: Iterable[Any], moving: set[str]) -> list[Any]:
         recorded = isinstance(i, Mapping)
         code, paths = (i.get("code"), i.get("paths")) if recorded else (i.code, i.items)
         if code == IMAGE_INTENSITY_OUTLIER and paths and moving.issuperset(paths):
-            i = {**i, "action": KEEP} if recorded else replace(i, action=KEEP)
+            i = {**i, "action": LOOK} if recorded else replace(i, action=LOOK)
         found.append(i)
     return found
 

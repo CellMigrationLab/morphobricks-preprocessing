@@ -147,7 +147,7 @@ def test_non_tiff_files_are_warned_and_skipped(tmp_path):
     found = issue(result, "non_tiff_file")
     assert found.severity is Severity.WARNING
     assert found.paths == ("cond/image.png", "cond/notes.txt", "readme.md")
-    assert "(TIFF, Aperio SVS or OME-Zarr) and will not be analysed" in found.message
+    assert found.message.startswith("3 files are not in") and "not be analysed" in found.message
     assert result.images == ("cond/a.tif",)
 
 
