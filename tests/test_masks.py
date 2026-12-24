@@ -107,6 +107,20 @@ def test_missing_and_unpaired_masks_are_warnings(experiment, masks):
     assert unpaired.paths == ("Nuclei/drug/rep2/c.tif",)
 
 
+def test_ome_zarr_masks_in_the_masks_folder_are_named_once_with_what_to_do(experiment, masks):
+    for chunk in ("zarr.json", "0/c/0/0", "0/c/0/1"):
+        write_file(masks / "Vesicles/ctrl/rep1/a.ome.zarr" / chunk)
+    (issue,) = inventory(experiment, masks).issues
+    assert issue.code == "mask_without_image"
+    assert issue.paths == ("Vesicles/ctrl/rep1/a.ome.zarr",)
+    assert issue.message.startswith("1 OME-Zarr mask in the masks folder will not be used")
+    assert "match" not in issue.message and "as TIFF files" in issue.action
+    write_file(masks / "Vesicles/other.tif")  # and a file that matches no image, as before
+    (issue,) = inventory(experiment, masks).issues
+    assert issue.paths == ("Vesicles/ctrl/rep1/a.ome.zarr", "Vesicles/other.tif")
+    assert "1 file in the masks folder matches no image" in issue.message
+
+
 def test_masks_of_excluded_images_are_not_used(experiment, masks):
     found = inventory(experiment, masks, exclude=["drug/rep1/a.tif"])
     assert "drug/rep1/a.tif" not in found.images

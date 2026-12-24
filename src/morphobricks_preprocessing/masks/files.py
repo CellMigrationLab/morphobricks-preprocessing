@@ -33,6 +33,7 @@ from ..validation import ValidationIssue, agree, error, has_errors, plural, warn
 from ..zarr_input import (
     NgffError,
     ZarrUnavailableError,
+    is_zarr_name,
     ngff_label_names,
 )
 from ..zarr_missing import label_counts
@@ -192,6 +193,7 @@ def _folder_masks(
     # Excluded images pair too, so their masks are told apart from unpaired files.
     names = ImageNames(image for leaf in discovery.leaves for image in leaf.images)
     files, unpaired, loose, ambiguous, excluded = [], [], [], [], []
+    stores: set[str] = set()
     links = LinkGuard(folder, "masks folder")
     pictures: dict[str, Collection | None] = {}
     hidden: list[str] = []
@@ -204,6 +206,9 @@ def _folder_masks(
             if is_tiff_name(path.name) and Path(*relative.parts[2:]).as_posix() not in named:
                 hidden.append(relative.as_posix())
             continue  # the pictures of tissue-mask's masks (§15.3), never a mask
+        if store := _store_of(relative):  # named once, not once per chunk file
+            stores.add(store)
+            continue
         if not is_tiff_name(path.name):
             (loose if len(relative.parts) == 1 else unpaired).append(relative.as_posix())
             continue
@@ -219,7 +224,11 @@ def _folder_masks(
                 ambiguous_excluded.append(mask_path)
         else:
             (ambiguous if found else unpaired).append(mask_path)
-    issues = [*links.issues(), *_layout_issues(loose, unpaired), *_excluded_issues(excluded)]
+    issues = [
+        *links.issues(),
+        *_layout_issues(loose, unpaired, stores),
+        *_excluded_issues(excluded),
+    ]
     issues += _hidden_issues(hidden)
     issues += _unreadable_issues(folder, _not_ignored(links.unreadable, discovery, ignore))
     if ambiguous:
@@ -329,8 +338,18 @@ def _skipped(name: str) -> bool:
     return is_system_name(name) or is_conversion_file(name)
 
 
-def _layout_issues(loose: list[str], unpaired: list[str]) -> list[ValidationIssue]:
-    """Warn about files that are not masks and masks that match no image."""
+def _store_of(relative: Path) -> str | None:
+    """Return the outermost OME-Zarr folder that holds a file of the masks folder, if any."""
+    for folder in reversed(relative.parents):
+        if is_zarr_name(folder.name):
+            return folder.as_posix()
+    return None
+
+
+def _layout_issues(
+    loose: list[str], unpaired: list[str], stores: Collection[str]
+) -> list[ValidationIssue]:
+    """Warn about files that are not masks, masks that match no image and OME-Zarr masks."""
     issues = []
     if loose:
         issues.append(
@@ -344,17 +363,25 @@ def _layout_issues(loose: list[str], unpaired: list[str]) -> list[ValidationIssu
                 "<condition>/.../<image>_Nuclei.tif.",
             )
         )
-    if unpaired:
-        issues.append(
-            warning(
-                "mask_without_image",
-                f"{plural(len(unpaired), 'file')} in the masks folder "
-                f"{agree(unpaired, 'matches', 'match')} no "
-                "image of the experiment (same folders and image name) and will not be used.",
-                unpaired,
-                "Check the folder names and file names against the experiment.",
-            )
+    said, action = [], []
+    if stores:
+        said.append(
+            f"{plural(len(stores), 'OME-Zarr mask')} in the masks folder will not be used: "
+            "OME-Zarr masks are not read from the masks folder."
         )
+        action.append(
+            "Save these masks as TIFF files, or as label images inside the OME-Zarr images."
+        )
+    if unpaired:
+        said.append(
+            f"{plural(len(unpaired), 'file')} in the masks folder "
+            f"{agree(unpaired, 'matches', 'match')} no "
+            "image of the experiment (same folders and image name) and will not be used."
+        )
+        action.append("Check the folder names and file names against the experiment.")
+    if said:
+        paths = [*sorted(stores), *unpaired]
+        issues.append(warning("mask_without_image", " ".join(said), paths, " ".join(action)))
     return issues
 
 
