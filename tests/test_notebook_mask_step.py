@@ -208,7 +208,7 @@ def test_masks_edited_since_the_run_say_to_run_first(tmp_path):
     assert "no mask was read" in nb.mask_step_status.value
     said = nb.mask_step_result.value
     assert "RUN_FOLDER_STALE" in said and f"cells/{IMAGES[0]}" in said
-    assert "In the notebook: run again, then Describe the masks." in said
+    assert "in the notebook click Compute histograms, then Describe the masks." in said
     assert not (output_of(root) / MASK_REPORT_FILENAME).exists()
 
 

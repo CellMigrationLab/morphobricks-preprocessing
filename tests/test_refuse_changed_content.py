@@ -163,11 +163,13 @@ def test_the_mask_step_alone_says_that_a_run_comes_first(tree, capsys, change):
     written = (out / "mask_relationships.json").read_bytes()
     make(tree[1])
     assert main(["masks", "--output", str(out)]) == 1
-    said = " ".join(capsys.readouterr().out.split())
+    printed = capsys.readouterr().out
+    said = " ".join(printed.split())
     assert code in said and path in said and "can now be used" not in said
     assert "Mask check completed" not in said
-    first, then = (f"morphobricks-preprocessing {step} --output {out}" for step in ("run", "masks"))
-    assert 0 < said.index(first) < said.index(then)
+    commands = [f"morphobricks-preprocessing {step} --output {out}" for step in ("run", "masks")]
+    lines = [line.strip() for line in printed.splitlines()]
+    assert [line for line in lines if line.startswith("morphobricks-")] == commands
     assert (out / "mask_relationships.json").read_bytes() == written
     assert _refused(lambda: RunInputs.open(out)).paths == (path,)  # as the opening does
     if change != "removed":

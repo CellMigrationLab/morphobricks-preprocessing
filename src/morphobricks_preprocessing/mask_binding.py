@@ -252,13 +252,13 @@ def _recorded_files(manifest: RunManifest) -> Sequence[Mapping]:
 
 
 def _run_first(output: Path) -> str:
-    """Return what to do about masks the run did not record as they are: run, then the mask step."""
+    """Return how to run, then check the masks, again: the refusal's text says that it is needed."""
     folder = quote_word(str(output))
     return (
-        "Only a run records the masks: first run preprocessing again (morphobricks-preprocessing "
-        f"run --output {folder}), then check the masks again (morphobricks-preprocessing masks "
-        f"--output {folder}). In the notebook: run again, then Describe the masks."
-        + by_hand_text(str(output))
+        "If you corrected the masks on purpose, in the notebook click Compute histograms, then "
+        "Describe the masks. On the command line:\n"
+        f"    morphobricks-preprocessing run --output {folder}\n"
+        f"    morphobricks-preprocessing masks --output {folder}" + by_hand_text(str(output))
     )
 
 
