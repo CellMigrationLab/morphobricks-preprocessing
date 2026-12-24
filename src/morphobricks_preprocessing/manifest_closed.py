@@ -8,7 +8,7 @@ manifest read is written again in memory, and the first difference is the refusa
 after an update. A key written only when it applies (``masks``, ``projection``, ...) is
 then known when it is there and absent otherwise, never null. The entries the reader keeps as
 they are written (``masks``, the description's ``masks`` and ``records``) have their keys here.
-Versions 6 and 5 are read as written (:mod:`.manifest_versions`). Pure: no I/O.
+Version 6 is read as written (:mod:`.manifest_versions`). Pure: no I/O.
 """
 
 from __future__ import annotations

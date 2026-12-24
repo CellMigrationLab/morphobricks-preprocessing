@@ -1,9 +1,9 @@
-"""The image-type column of *Your channels* (a self-contained piece).
+"""The image type of each folder, on the channel step (a self-contained piece).
 
 One answer per unit, **nothing preselected**: *separate channels* (an ordinary channel image) or
 *colour (RGB)*. "Colour (RGB)" is pre-ticked only for a unit whose image header says it is a
-colour image (``rgb_samples``); that pre-tick is a proposal, saved only when the user confirms the
-layout (:meth:`ImageTypeColumn.confirm_header`) or ticks the box. The answer is declared by the
+colour image (``rgb_samples``); that pre-tick is a proposal, saved only by the user's **Validate**
+(:class:`.notebook_image_type_line.ImageTypeLine`). The answer is declared by the
 user and never inferred from pixels or channel counts (experiment-v1 section 4.4b); a choice that
 contradicts the header is allowed here and said in words, since the run refuses it
 (``R_IMAGE_TYPE_CONTRADICTS_HEADER``). Saved to ``units.*.image_type`` of the draft.
@@ -17,16 +17,31 @@ from collections.abc import Callable, Mapping, Sequence
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .channel_answers import synced, with_type
 from .channel_labels import UnitLayout
-from .draft_answers import DraftAnswers, UnitKey
-from .notebook_channel_thumbs import Thumbnails
-from .notebook_channels_rows import picture
-from .notebook_channels_view import AnswerStore, blank_chip, quoted, save_change, unit_name
+from .draft_answers import UnitKey
+from .notebook_channel_thumbs import Thumb, Thumbnails
+from .notebook_channels_view import AnswerStore, blank_chip, quoted, unit_name
 from .notebook_row_fold import RowFold, row_status
 from .notebook_values import natural_key
 
 OPTIONS = [("separate channels", "channels"), ("colour (RGB)", "rgb")]
+
+
+def picture(thumb: Thumb | None, colour: bool = False) -> widgets.Widget:
+    """Return a thumbnail, or the reason there is none (a dashed box)."""
+    if thumb is None or thumb.png is None:
+        note = "" if thumb is None else html.escape(thumb.note)
+        return widgets.HTML(
+            f"<div class='mb-help' style='border:1px dashed #94A3B8;padding:6px'>"
+            f"no picture: {note}</div>"
+        )
+    image = widgets.Image(
+        value=thumb.png,
+        format="png",
+        layout=widgets.Layout(width="99%", max_width="160px", border="1px solid #CBD5E1"),
+    )
+    image.add_class("mb-colour" if colour else "mb-grey")
+    return image
 
 
 class ImageTypeColumn:
@@ -37,15 +52,10 @@ class ImageTypeColumn:
         self.layouts: Sequence[UnitLayout] = ()
         self.radios: dict[UnitKey, widgets.RadioButtons] = {}
         self.notes: dict[UnitKey, widgets.HTML] = {}
-        self.message = ""
         self._building = False
-        self.form: dict[UnitKey, str] | None = None
-        """The per-folder choices not validated yet; None: each choice saves at once (pages).
-
-        The stepper (owner, 25 November 2026) sets it: a choice only changes the form and
-        :class:`.notebook_image_type_line.ImageTypeLine`'s **Validate** saves every answer in
-        one draft write.
-        """
+        self.form: dict[UnitKey, str] = {}
+        """The per-folder choices not validated yet: :class:`.notebook_image_type_line.
+        ImageTypeLine`'s **Validate** saves every answer in one draft write."""
         self.default: Callable[[], str | None] = lambda: None
         """The type chosen for all folders in the form (the line's box), when there is one."""
         self.on_form: Callable[[], None] = lambda: None
@@ -53,18 +63,13 @@ class ImageTypeColumn:
 
     def open(self, layouts: Sequence[UnitLayout]) -> None:
         """Take the units; cells are built by :meth:`cell`."""
-        if self.form is not None and layouts is not self.layouts:
+        if layouts is not self.layouts:
             self.form.clear()  # other folders: the form was for the ones before
         self.layouts = layouts
         self.radios, self.notes = {}, {}
 
     def chosen(self, layout: UnitLayout) -> str | None:
-        """Return what the cell shows: the form's choice, else the box's, else :meth:`shown`.
-
-        Without a form (the pages), the saved answer or the header's colour pre-tick.
-        """
-        if self.form is None:
-            return self.shown(layout)
+        """Return what the cell shows: the form's choice, else the box's, else :meth:`shown`."""
         if not layout.usable:
             return None
         return self.form.get(layout.key) or self.default() or self.shown(layout)
@@ -77,10 +82,6 @@ class ImageTypeColumn:
     def shown(self, layout: UnitLayout) -> str | None:
         """Return what the cell shows: the answer, else ``rgb`` when the header says colour."""
         return self.saved(layout.key) or ("rgb" if layout.usable and layout.rgb else None)
-
-    def proposed(self, layout: UnitLayout) -> bool:
-        """Return True while the cell shows the header's colour pre-tick, not saved yet."""
-        return self.saved(layout.key) is None and self.shown(layout) == "rgb"
 
     def cell(self, layout: UnitLayout) -> widgets.Widget:
         """Build the radio buttons and the note of one unit."""
@@ -95,11 +96,11 @@ class ImageTypeColumn:
 
     def note(self, layout: UnitLayout) -> str:
         """Return what is said under a unit's radio buttons (the form's choice, if any)."""
-        saved, shown = self.saved(layout.key), self.shown(layout)
+        saved = self.saved(layout.key)
         if not layout.usable:
             return ""
-        if self.form is not None and self.chosen(layout) != saved:
-            saved = shown = self.chosen(layout)  # what Validate would record
+        if self.chosen(layout) != saved:
+            saved = self.chosen(layout)  # what Validate would record
             if saved is None:
                 return blank_chip("choose one")
             if saved == "rgb" and not layout.rgb and layout.three_samples:
@@ -111,11 +112,6 @@ class ImageTypeColumn:
             warn = (saved == "channels" and layout.rgb) or (saved == "rgb" and not layout.rgb)
             said = " The header does not agree: the run refuses it." if warn else ""
             return f"<span class='mb-help'>Not validated yet.{said}</span>"
-        if saved is None and shown == "rgb":
-            return (
-                "<span class='mb-help'>Pre-ticked: the image header says colour. Not saved "
-                "until you confirm it.</span>"
-            )
         if saved is None:
             return blank_chip("choose one")
         if saved == "channels" and layout.rgb:
@@ -147,67 +143,19 @@ class ImageTypeColumn:
         return unit is not None and unit.rgb_header_override is True
 
     def _chosen(self, layout: UnitLayout, value: str | None) -> None:
-        """Save the type the user ticked; a refusal is said and the tick is taken back.
-
-        With a form (the stepper) the choice only changes the form and the note under it.
-        """
+        """Note the type the user ticked in the form, and under it; nothing is saved."""
         if self._building or value is None:
             return
-        if self.form is not None:
-            self.form[layout.key] = value
-            if layout.key in self.notes:
-                self.notes[layout.key].value = self.note(layout)
-            self.on_form()
-            return
-        if value == self.saved(layout.key):
-            return
-        layouts = self.layouts
-        try:
-            ok = save_change(self.store, lambda a: synced(with_type(a, layout, value), layouts))
-        except ValueError as exc:
-            self.message = ui.status("error", "Not taken.", [str(exc)])
-            self._revert(layout)
-        else:
-            if ok:
-                self.message = ""
-            else:
-                self.message = ui.status("error", "Not saved.", [self.store.refusal()])
-                self._revert(layout)
-        self._on_change()
-
-    def _revert(self, layout: UnitLayout) -> None:
-        radio = self.radios.get(layout.key)
-        if radio is not None:
-            self._building = True
-            radio.value = self.shown(layout)
-            self._building = False
-
-    def confirm_header(self, keys: Sequence[UnitKey]) -> bool:
-        """Save the header's colour pre-tick of these units as the answer; False if refused."""
-        by_key = {u.key: u for u in self.layouts}
-        colour = [by_key[key] for key in keys if self.proposed(by_key[key])]
-        layouts = self.layouts
-
-        def change(answers: DraftAnswers) -> DraftAnswers:
-            for layout in colour:
-                answers = with_type(answers, layout, "rgb")
-            return synced(answers, layouts)
-
-        ok = save_change(self.store, change)
-        if not ok:
-            self.message = ui.status("error", "Not saved.", [self.store.refusal()])
-        self._on_change()
-        return ok
+        self.form[layout.key] = value
+        if layout.key in self.notes:
+            self.notes[layout.key].value = self.note(layout)
+        self.on_form()
 
 
 class ImageTypeRows:
-    """The image type on a page of its own: one row per folder, its header and its choice.
+    """One row per folder: its picture, what its header says and its choice.
 
-    The cells are the :class:`ImageTypeColumn`'s own, so the answers, notes and refusals are
-    exactly those of the column in the tag grid; only the place differs. Each row has the
-    folder's picture: in colour when the folder is shown as colour (RGB), else channel 1.
-    This page holds the only confirmation of the header's colour pre-tick; *Tag channels*
-    restates the answer.
+    The picture is in colour when the folder is shown as colour (RGB), else channel 1.
     """
 
     def __init__(
@@ -224,7 +172,6 @@ class ImageTypeRows:
         self.fold = RowFold("folder")
         self.rows = widgets.VBox()
         self.status = widgets.HTML()
-        self.problem = widgets.HTML()
         self.widget = ui.card(
             "Image type of each folder",
             [
@@ -235,7 +182,6 @@ class ImageTypeRows:
                     "header says colour, and needs your click."
                 ),
                 self.rows,
-                self.problem,
                 self.status,
             ],
             visible=False,
@@ -272,7 +218,6 @@ class ImageTypeRows:
             self.pictured = pictured
             self._build_rows()
             self._built = (self.types.radios, shown)
-        self.problem.value = self.types.message
         usable = sum(1 for u in self.types.layouts if u.usable)
         done = self.answered
         self.status.value = (
@@ -316,21 +261,12 @@ class ImageTypeRows:
             self.refresh()
 
     def _build_rows(self) -> None:
-        """Build one row per folder (its picture once shown) and the header's confirmation."""
+        """Build one row per folder (its picture once shown)."""
         ordered = sorted(self.types.layouts, key=lambda u: tuple(map(natural_key, u.key)))
         units = self.reopen()
         rows = self.fold.arrange(
             [(self._row(u), row_status(units, [u.key], self._settled(u))) for u in ordered]
         )
-        proposed = [u.key for u in self.types.layouts if self.types.proposed(u)]
-        if proposed and self.types.form is None:  # with a form, Validate records what is shown
-            button = ui.button(
-                f" Yes, colour (RGB) is right for these {len(proposed)} folder(s)",
-                style="success",
-                icon="check",
-            )
-            button.on_click(lambda _, keys=tuple(proposed): self._confirm(keys))
-            rows.append(button)
         self.rows.children = rows
 
     def _settled(self, layout: UnitLayout) -> bool:
@@ -338,9 +274,6 @@ class ImageTypeRows:
         saved = self.types.saved(layout.key) is not None
         quiet = not self.types.note(layout) or self.types.overridden(layout)
         return layout.usable and saved and quiet
-
-    def _confirm(self, keys: Sequence[UnitKey]) -> None:
-        self.types.confirm_header(keys)
 
     def _row(self, layout: UnitLayout) -> widgets.Widget:
         """Build one folder's row: its name, what its header says, and its choice."""

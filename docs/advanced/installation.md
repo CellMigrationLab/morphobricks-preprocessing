@@ -197,7 +197,8 @@ LabConstrictor's
 **Upgrading:** there is no backward compatibility before the first pipeline release (Spec
 ADR 0002 AR10). Every run needs a published experiment description, and a run written before
 v0.5.1 is refused until it is run again; since v0.5.2 so is a run of v0.5.1 (run manifest
-version 4, before the histogram table's schema version 5), and a folder of copies made by
+version 4, before the histogram table's schema version 5), since v0.12 a run of v0.5.2 to v0.9
+(run manifest version 5), and a folder of copies made by
 v0.5.1 (conversion record version 3): convert the originals again into a new folder. Nothing is
 converted. Since v0.6.0 (Spec ADR 0005) a mask declared `binary` must hold, in each file, only
 0 and one other value, as integers or booleans: a file that passed before with two positive

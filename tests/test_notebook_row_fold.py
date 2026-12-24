@@ -1,9 +1,9 @@
 """Reopening folds the unchanged, answered rows; new or changed ones stay open, in orange (17b-2).
 
-Owner decision (UX proposal 2026-11-09): inside the pairing, the names, the image types, the tag
-blocks and the replicate blocks of *Check and save*, a row whose folders are found exactly as
-saved and whose question is answered folds behind one line with an **open** toggle. Display
-only: the answers and the draft are those of an unfolded page.
+Owner decision (UX proposal 2026-11-09): inside the pairing, the names, the image types and
+the replicate blocks of *Check and save*, a row whose folders are found exactly as saved and whose
+question is answered folds behind one line with an **open** toggle. Display only: the answers and
+the draft are those of an unfolded page.
 """
 
 from dataclasses import replace
@@ -32,9 +32,6 @@ pytest.importorskip("matplotlib")
 
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
-
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
 
 
 def test_a_row_folds_only_when_every_folder_is_as_saved_and_it_is_answered():
@@ -107,13 +104,9 @@ def _text(widget):
     return out + "".join(_text(c) for c in getattr(widget, "children", ()))
 
 
-@pytest.mark.usefixtures("statement_off")  # a block test: the statement unticked
 def test_a_changed_reopen_folds_the_unchanged_rows_and_marks_the_new_ones(reopened):
     nb = reopened
-    grid, types = nb.channel_grid, nb.type_rows
-    assert grid.fold.count == 1 and not ui.is_visible(grid.fold.folded)
-    assert "1 unchanged folder block<" in grid.fold.line.value
-    assert "new since saved" in _text(grid.blocks)  # drug/rep2's block stays open
+    types = nb.type_rows
     assert types.fold.count == 3 and "new since saved" in _text(types.rows)
     conditions = nb._name_folds["conditions"]
     assert conditions.count == 1  # ctrl; drug gained a folder
@@ -124,13 +117,14 @@ def test_a_changed_reopen_folds_the_unchanged_rows_and_marks_the_new_ones(reopen
 
 def test_opening_a_fold_shows_the_rows_and_changes_no_answer(reopened):
     nb = reopened
-    before = (nb.draft_answers, {k: d.value for k, d in nb.channel_grid.cells.items()})
-    nb.channel_grid.fold.toggle.click()
-    assert ui.is_visible(nb.channel_grid.fold.folded)
-    assert "close" in nb.channel_grid.fold.toggle.description
-    nb.channel_grid.refresh()  # stays open while the page is rebuilt
-    assert ui.is_visible(nb.channel_grid.fold.folded)
-    assert (nb.draft_answers, {k: d.value for k, d in nb.channel_grid.cells.items()}) == before
+    fold, before = nb.type_rows.fold, nb.draft_answers
+    assert not ui.is_visible(fold.folded)
+    fold.toggle.click()
+    assert ui.is_visible(fold.folded)
+    assert "close" in fold.toggle.description
+    nb.type_rows.refresh()  # stays open while the page is rebuilt
+    assert ui.is_visible(fold.folded)
+    assert nb.draft_answers == before
 
 
 def test_an_unsaved_experiment_folds_nothing(tmp_path):
@@ -139,9 +133,8 @@ def test_an_unsaved_experiment_folds_nothing(tmp_path):
         add_folder(root, masks, folder, i + 1)
     nb = stepper(root, masks, out)
     answer_all(nb)
-    assert nb.channel_grid.fold.count == 0 and nb.type_rows.fold.count == 0
+    assert nb.type_rows.fold.count == 0
     assert nb._replicate_fold.count == 0
-    assert "unchanged" not in _text(nb.channel_grid.blocks)
 
 
 def test_a_folder_whose_header_channels_changed_is_changed_not_folded():

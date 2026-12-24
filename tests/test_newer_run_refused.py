@@ -30,7 +30,7 @@ def _a14(manifest, found, release=__version__):
     """Spec ADR 0007 A14's message for a newer run, written out here (not built by the code)."""
     return (
         f"RUN_FOLDER_VERSION: {manifest} was written by a newer preprocessing (run manifest "
-        f"version {found}; this one, {release}, reads 8 or 7 or 6 or 5). Update first: install the "
+        f"version {found}; this one, {release}, reads 8 or 7 or 6). Update first: install the "
         "current release of the MorphoBricks tool you are using, which brings its own "
         f"preprocessing. Do not run preprocessing {release} into this folder: it would replace "
         "the newer run. Nothing was read or written."
@@ -68,7 +68,7 @@ def test_the_code_is_run_folder_version():
 
 def test_the_constructor_gives_a14s_text_code_paths_and_reason(tmp_path):
     manifest = tmp_path / MANIFEST_FILENAME
-    refusal = run_folder_version_newer(manifest, "run manifest", "9", "8 or 7 or 6 or 5", "0.11.0")
+    refusal = run_folder_version_newer(manifest, "run manifest", "9", "8 or 7 or 6", "0.11.0")
     assert str(refusal) == _a14(manifest, "9", "0.11.0")
     assert refusal.code == "RUN_FOLDER_VERSION"
     assert tuple(refusal.paths) == (str(manifest),)

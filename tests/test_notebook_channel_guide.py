@@ -44,7 +44,7 @@ def dropdowns(widget):
 def counting(nb, monkeypatch):
     """Count the draft writes and the redraws of the channel card from now on."""
     calls = {"saves": 0, "refresh": 0}
-    save, refresh = nb._save_answers, nb.channel_grid.refresh
+    save, refresh = nb._answer, nb.channel_grid.refresh
 
     def counted_save(*args, **kwargs):
         calls["saves"] += 1
@@ -54,7 +54,7 @@ def counting(nb, monkeypatch):
         calls["refresh"] += 1
         return refresh()
 
-    monkeypatch.setattr(nb, "_save_answers", counted_save)
+    monkeypatch.setattr(nb, "_answer", counted_save)
     monkeypatch.setattr(nb.channel_grid, "refresh", counted_refresh)
     return calls
 
@@ -201,4 +201,3 @@ def test_the_number_of_rows_follows_the_answer(tmp_path):
         guide.narrow.value = narrow
         counts.append(len([d for d in guide.drops.values()]))
     assert counts == [1, 3, len(UNITS)]
-    assert not list(dropdowns(nb.channel_grid.blocks))  # no per-unit grid in the stepper

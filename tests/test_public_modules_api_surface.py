@@ -19,7 +19,6 @@ PIXEL_SHAPES_NAMES = {
 RESOLVER_VERSIONS_NAMES = {
     "RESOLVER_CONTRACT_VERSION",
     "RESOLVER_VERSION",
-    "check_resolver",
     "resolver_supported",
     "resolver_version",
     "resolver_version_text",

@@ -166,16 +166,6 @@ class _MasksScreen:
         self._mask_cache = PreviewCache()
         self.masks_box = widgets.VBox([self.masks_waiting, self.mask_card.widget])
 
-    def masks_step(self, title: str | None = None, purpose: str | None = None) -> widgets.Widget:
-        """Return the masks screen: one question per mask type, beside its pictures."""
-        return ui.page(
-            "Your masks" if title is None else title,
-            "Say what each mask type is: separate objects, regions or grouped labels."
-            if purpose is None
-            else purpose,
-            [ui.intro(INTRO), self.masks_box],
-        )
-
     def _mask_types(self) -> tuple[str, ...]:
         pre = self.preflight
         return tuple(pre.masks.types) if pre is not None and pre.masks is not None else ()

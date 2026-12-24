@@ -1,9 +1,9 @@
 """Widgets for the biologist-facing notebook.
 
 The notebook ``notebooks/MorphoBricks_Preprocessing.ipynb`` displays
-:class:`PreprocessingNotebook` as one widget application. The shipped notebooks show it as a
-strip of seven steps (:mod:`.notebook_steps`, :mod:`.notebook_stepper`); the four pages of the
-original layout, which group the same controls, are:
+:class:`PreprocessingNotebook` as one widget application: a strip of seven steps
+(:mod:`.notebook_steps`, :mod:`.notebook_stepper`). Three stacked pages, which other notebooks
+embed, group the controls of its first and last steps:
 
 1. **Folder** - choose the experiment folder, check it, confirm the labels
    taken from the folder names, and confirm the experiment design: which
@@ -19,7 +19,6 @@ original layout, which group the same controls, are:
    or update the histogram table; the intensity check limits it records (the findings
    and plots are on the report page); after a run that recorded masks, the optional
    mask step (**Describe the masks**, as the command line's ``masks``).
-4. **Results** - pooled statistics and intensity distributions per group.
 
 Each step is a page of cards (see :mod:`.notebook_style`): a blue box says what
 the step is for, every control has a help line, the main button is at the
@@ -409,33 +408,8 @@ class PreprocessingNotebook(
         )
 
     def results_step(self) -> widgets.Widget:
-        """Step 4: pooled statistics and intensity distributions from the table.
-
-        In the shipped notebook (after :meth:`steps`) this is an empty, hidden box: the
-        statistics are the **Compare groups** panel of the run step (owner, 10 November 2026).
-        """
-        if getattr(self, "_stepper", None) is not None:
-            return widgets.VBox(layout=widgets.Layout(display="none"))
-        return ui.page(
-            "Calculate the statistics (optional)",  # the stepper numbers the steps
-            "Compare conditions and repeats using the histograms computed by the run.",
-            [
-                ui.intro(
-                    "<b>This step is optional.</b> The histogram table written by the run is "
-                    "all that later MorphoBricks bricks need; this step does not change it "
-                    "and writes no files. Use it to compare groups and check that the "
-                    "brightness looks as expected.<br>Statistics are <b>pooled</b> from the "
-                    "histograms of all planes in each group: a group's median is the median "
-                    "of all its pixels, not an average of per-image medians."
-                ),
-                self.csv_card,
-                self.results_card,
-                self.stats_tiles,
-                self.statistics_card,
-                self.distribution_card,
-                self.stats_next,
-            ],
-        )
+        """Return an empty, hidden box: the statistics are the run step's **Compare groups**."""
+        return widgets.VBox(layout=widgets.Layout(display="none"))
 
     # Shared ------------------------------------------------------------------------------
 

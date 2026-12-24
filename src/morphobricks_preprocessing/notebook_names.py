@@ -172,7 +172,7 @@ class _NameRows:
         change = partial(_updated, kind=kind, key=entry.key, display_name=text or None)
         if change(answers) != answers:
             self._names_refusal = ""
-            self._answer_change(change, rebuild=False)
+            self._answer(change(answers), rebuild=False)
 
     def _update_name_hints(self, kind: str) -> None:
         """Show a small orange hint beside every shown-as name that another one of its kind has."""

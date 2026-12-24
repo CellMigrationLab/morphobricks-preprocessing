@@ -1,4 +1,4 @@
-"""What *Tag by repeat* keeps of its refusals and confirmations, so a reopened draft keeps it.
+"""What the *Channels* step refused and the user confirmed, so a reopened draft keeps it.
 
 A unit whose image headers disagree with its repeat's row is refused, and counts only once the
 user confirms that unit (:mod:`.notebook_channels_repeat`, :mod:`.notebook_channels_override`).

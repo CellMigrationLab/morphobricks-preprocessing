@@ -13,7 +13,7 @@ from morphobricks_normalization.records import group_records
 from morphobricks_normalization.table_format import PlaneHistogramsError
 
 from . import notebook_style as ui
-from .notebook_options import _WIDE, LEVEL_OPTIONS
+from .notebook_options import LEVEL_OPTIONS
 from .notebook_plots import distribution_png
 from .notebook_progress import Wait
 from .report import DEFAULT_PERCENTILE, LEVEL_NAMES, group_summaries, group_table
@@ -37,36 +37,13 @@ class _ResultsStep:
 
     def _build_results_step(self) -> None:
         """Build step 4: the table, the grouping, the statistics and the plot."""
-        self._build_csv_card()
+        self.csv_file = widgets.Text()  # the table of the last run; on no page
         self._build_grouping_card()
         self._build_statistics_cards()
         self.statistics_button.on_click(lambda _: self.show_statistics())
-        self.csv_browse.on_click(lambda _: self._browse_csv())
         self.csv_file.observe(lambda _: self._csv_changed(), names="value")
         self.level.observe(lambda _: self._statistics_option_changed(), names="value")
         self.partial_choice.observe(lambda _: self._partial_changed(), names="value")
-
-    def _build_csv_card(self) -> None:
-        """Build the card that chooses the histogram table."""
-        self.csv_file = widgets.Text(
-            placeholder="filled in after the run, or choose a plane_histograms.parquet",
-            layout=widgets.Layout(flex="1 1 auto", width="auto"),
-        )
-        self.csv_browse = ui.button(
-            "Browse…", icon="folder-open", tooltip="Choose a plane_histograms.parquet file"
-        )
-        self.csv_card = ui.card(
-            "Histogram table",
-            [
-                widgets.HBox([self.csv_file, self.csv_browse], layout=widgets.Layout(**_WIDE)),
-                ui.help_text(
-                    "The table to calculate the statistics from. After a successful run "
-                    "this is the table just written. To look at another experiment, "
-                    "paste the path of its <b>plane_histograms.parquet</b> or use "
-                    "<b>Browse…</b>."
-                ),
-            ],
-        )
 
     def _build_grouping_card(self) -> None:
         """Build the grouping and percentile choices with the button that calculates."""
@@ -93,7 +70,6 @@ class _ResultsStep:
             main=True,
         )
         self.stats_status = widgets.HTML()
-        self.stats_next = widgets.HTML()
         # Partial channel presence (Stage 3): refused unless the user explicitly says yes.
         self.partial_choice = widgets.ToggleButtons(
             options=PARTIAL_OPTIONS, value=REFUSE, style={"button_width": "auto"}
@@ -113,22 +89,6 @@ class _ResultsStep:
             ]
         )
         ui.set_visible(self.partial_box, False)
-        self.results_card = ui.card(
-            "Group by",
-            [
-                self.level,
-                ui.help_text("Choose how planes are grouped before pooling."),
-                widgets.HTML("<b>Percentiles</b>"),
-                self.percentiles,
-                ui.help_text(
-                    "Numbers from 0 to 100 separated by commas. 1 and 99.8 are the default "
-                    "range for percentile normalisation in later bricks."
-                ),
-                self.statistics_button,
-                self.stats_status,
-                self.partial_box,
-            ],
-        )
 
     def _build_statistics_cards(self) -> None:
         """Build the statistics table and the intensity distribution cards, hidden."""
@@ -160,17 +120,6 @@ class _ResultsStep:
             visible=False,
         )
 
-    def _browse_csv(self) -> None:
-        current = ui.clean_path(self.csv_file.value)
-        start = str(Path(current).parent) if current else ui.clean_path(self.folder.value)
-        chosen = ui.ask_open_file(start, (("Histogram tables", "*.parquet"), ("All files", "*.*")))
-        if chosen is None:
-            self.stats_status.value = ui.no_dialog_status(
-                "file", "the plane_histograms.parquet file"
-            )
-        elif chosen:
-            self.csv_file.value = chosen
-
     def _csv_changed(self) -> None:
         # Results of another table must not stay on screen next to the new path.
         self._forget_comparison()
@@ -181,7 +130,7 @@ class _ResultsStep:
         Called when another table is chosen and after a run wrote its table, even to the same
         path (#524): the table is new either way.
         """
-        self.stats_status.value = self.stats_next.value = ""
+        self.stats_status.value = ""
         self._hide_statistics()
         # A choice about one table's planes is never carried over to another table. The
         # question is hidden first, so resetting the answer calculates nothing.
@@ -207,7 +156,6 @@ class _ResultsStep:
         """Show pooled statistics and distributions per group from the histogram table."""
         if self.statistics_button.disabled:
             return
-        self.stats_next.value = ""
         path = self._csv_path()
         if path is None or not path.is_file():
             if path is None:
@@ -332,9 +280,4 @@ class _ResultsStep:
                 if partial
                 else []
             ),
-        )
-        self.stats_next.value = ui.next_steps(
-            "Review the group statistics and intensity distributions above.",
-            "Choose another grouping to compare repeats or images. The histogram table "
-            "is ready for later MorphoBricks bricks; this optional step writes no files.",
         )

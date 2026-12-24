@@ -1,7 +1,7 @@
 """The fast-mode statement written into the draft answers (Spec ADR 0006, FC1 and FC2; pure).
 
-While *Every imaging unit has the same channels in the same order* is ticked on *Tag channels*
-(the default for a new description, FC1), the draft records the user's statement as
+While the user's answer on the *Channels* step is that the channel order is the same for the whole
+dataset (the default for a new description, FC1), the draft records the user's statement as
 ``channel_layout``: the list is the order of the one tagged unit (the layout's row of tags, read
 from the first tagged unit), its image type is that unit's answered type, and its date is the
 day of the user's action (given by the caller, kept byte for byte while the list and type stay
@@ -16,8 +16,8 @@ the same, experiment-v1 4.3a). Each unit says how its list was confirmed (``chan
   at the check (``R_FAST_LAYOUT_CONTRADICTION``, for example ``header_order``) until the user
   tags it on its own. A unit whose tags or image type are not all answered is left unmarked.
 
-Unticked, the draft is strict (no statement, no marker). The mode of the published file is
-kept unless the user changes the tick: :func:`with_statement` records ``switch_mode`` exactly
+Answered otherwise, the draft is strict (no statement, no marker). The mode of the published file is
+kept unless the user changes the answer: :func:`with_statement` records ``switch_mode`` exactly
 when the draft's mode differs from the published mode (experiment-v1 section 10). Ticked while
 the list is not answered yet, the draft has no new statement, so it records no switch to one:
 the published mode read back from it (:func:`published_fast`) stays the published file's, and

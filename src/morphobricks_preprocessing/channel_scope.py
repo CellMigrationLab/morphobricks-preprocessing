@@ -8,7 +8,7 @@ asks how far one channel order goes, then opens only the rows that answer needs:
   per count (owner decision: for example one for the 3-channel and one for the 4-channel
   images).
 - *No* asks whether the order is the same **within each biological repeat folder** (:data:`REPEAT`,
-  one row per repeat folder and channel count, as *Tag this repeat folder*) or whether
+  one row per repeat folder and channel count) or whether
   **every imaging unit** is tagged (:data:`UNIT`, one row per unit).
 
 The rows are a form: choosing in a dropdown changes the form only. **Submit** checks every row

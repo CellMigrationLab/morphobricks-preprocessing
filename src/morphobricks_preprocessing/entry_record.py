@@ -159,8 +159,8 @@ def run_folder_part(inputs: object) -> dict[str, object]:
 
     ``path`` and ``plane_histograms.file_sha256`` are information only; the histogram table's
     identity digest is its ``content_sha256`` (ADR 0008 PQ6), the one the run manifest records
-    (``histogram_table_content_sha256``). ``RunInputs.open`` refuses a schema version 5 run
-    before this is built.
+    (``histogram_table_content_sha256``). ``RunInputs.open`` refuses an older run before
+    this is built.
     """
     manifest = inputs.manifest
     description = manifest.experiment_description or {}

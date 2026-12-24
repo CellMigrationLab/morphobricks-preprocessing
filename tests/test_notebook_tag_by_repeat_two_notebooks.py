@@ -19,13 +19,14 @@ import pytest
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import set_row, set_types  # noqa: E402
 from morphobricks_preprocessing import notebook_description  # noqa: E402
 from morphobricks_preprocessing.description_file import DRAFT_FILENAME  # noqa: E402
 from morphobricks_preprocessing.draft_format import answers_to_bytes  # noqa: E402
 from morphobricks_preprocessing.repeat_review import TagReview  # noqa: E402
 from test_notebook_channels import set_labels  # noqa: E402
 from test_notebook_check_save import answer_all, opened  # noqa: E402
-from test_notebook_tag_by_repeat import TAGS, _experiment, _set_row  # noqa: E402
+from test_notebook_tag_by_repeat import TAGS, _experiment  # noqa: E402
 from test_notebook_tag_by_repeat_atomic import REFUSED, Interrupted, _draft  # noqa: E402
 from test_notebook_tag_by_repeat_oneclick import LEAD, OTHER, _like  # noqa: E402
 from test_notebook_tag_by_repeat_recheck import _recheck  # noqa: E402
@@ -46,12 +47,13 @@ def _two(tmp_path, what):
     exp = _experiment(tmp_path, names=_like(REFUSED, False))
     a = opened(*exp)
     set_labels(a, list(TAGS))
+    set_types(a)
     if what == "confirmation":
-        _set_row(a, ("rep2", 3), TAGS)  # refuses GONE and OTHER; B reads that
+        set_row(a, ("rep2", 3), TAGS)  # refuses GONE and OTHER; B reads that
     b = opened(*exp)
     rows = a.channel_grid.by_repeat
     if what == "refusal":
-        _set_row(a, ("rep2", 3), TAGS)  # fills LEAD, refuses GONE and OTHER: one write
+        set_row(a, ("rep2", 3), TAGS)  # fills LEAD, refuses GONE and OTHER: one write
         assert set(REFUSED) <= set(_draft(exp[2]).tag_review.refused)
         assert _draft(exp[2]).units[LEAD].channels == TAGS
     else:
@@ -72,7 +74,7 @@ def _kept(out, saved, what):
 
 def _b_row_click(b):
     rows = b.channel_grid.by_repeat
-    _set_row(b, ("rep1", 3), TAGS)  # another repeat folder: nothing of A's units
+    set_row(b, ("rep1", 3), TAGS)  # another repeat folder: nothing of A's units
     return CHANGED in rows.message or CHANGED in b.channel_grid.message
 
 
@@ -103,7 +105,7 @@ B_CHANGES = {"row": _b_row_click, "reference": _b_reference, "persist": _b_persi
         ("confirmation", "persist"),  # B holds A's refusal (read before A's confirmation)
     ],
 )
-def test_a_stale_notebook_is_refused_and_writes_nothing(tmp_path, statement_off, what, change):
+def test_a_stale_notebook_is_refused_and_writes_nothing(tmp_path, what, change):
     a, b, exp, saved = _two(tmp_path, what)
     before = b.draft_answers
     said = B_CHANGES[change](b)
@@ -115,7 +117,7 @@ def test_a_stale_notebook_is_refused_and_writes_nothing(tmp_path, statement_off,
 
 
 @pytest.mark.parametrize("what", ["refusal", "confirmation"])
-def test_after_checking_the_folder_again_b_acts_and_keeps_a_review(tmp_path, statement_off, what):
+def test_after_checking_the_folder_again_b_acts_and_keeps_a_review(tmp_path, what):
     a, b, exp, saved = _two(tmp_path, what)
     said = _b_reference(b)
     _kept(exp[2], saved, what)  # at 8a9ac63 B wrote its stale draft over A's
@@ -140,7 +142,7 @@ def test_after_checking_the_folder_again_b_acts_and_keeps_a_review(tmp_path, sta
 
 @pytest.mark.parametrize("when", ["before", "after"])
 def test_b_interrupted_around_its_write_never_takes_or_keeps_a_newer_draft(
-    tmp_path, monkeypatch, statement_off, when
+    tmp_path, monkeypatch, when
 ):
     """B's write stops with another writer in between: B writes nothing more until reopened.
 
@@ -153,6 +155,7 @@ def test_b_interrupted_around_its_write_never_takes_or_keeps_a_newer_draft(
     exp = _experiment(tmp_path, names=_like(REFUSED, False))
     a = opened(*exp)
     set_labels(a, list(TAGS))
+    set_types(a)
     b = opened(*exp)
     out, real = exp[2], notebook_description.save_draft
     other = answers_to_bytes(replace(_draft(out), tag_review=TagReview()))
@@ -160,7 +163,7 @@ def test_b_interrupted_around_its_write_never_takes_or_keeps_a_newer_draft(
     def stopped(*args, **kwargs):
         monkeypatch.setattr(notebook_description, "save_draft", real)
         if when == "before":
-            _set_row(a, ("rep2", 3), TAGS)  # A's refusal and tags, saved
+            set_row(a, ("rep2", 3), TAGS)  # A's refusal and tags, saved
         else:
             real(*args, **kwargs)
             (out / DRAFT_FILENAME).write_bytes(other + b" ")  # another program's draft

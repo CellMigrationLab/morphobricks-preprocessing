@@ -11,31 +11,18 @@ minor 0: the integer :data:`.RESOLVER_VERSION` 5 (and ``provenance.resolver_vers
 records the major) reads as 5.0, so code comparing them with ``{5}`` keeps working across minor
 bumps. The installed version is :data:`.RESOLVER_CONTRACT_VERSION`.
 
-A consumer checks it once, before it resolves a request::
-
-    from morphobricks_preprocessing import resolver_versions
-
-    resolver_versions.check_resolver("5.0", consumer="MorphoFeature")
-
-and gets ``RESOLVER_VERSION_UNSUPPORTED`` (normalization's ``ResolverVersionError``, with its
-``code``, ``found`` and ``supported``) for an older minor or another major.
+A consumer checks it once, before it resolves a request, with :func:`resolver_supported`.
 """
 
 from __future__ import annotations
 
 import re
 
-from morphobricks_normalization.contracts import (
-    RESOLVER_VERSION_UNSUPPORTED,
-    ResolverVersionError,
-)
-
 from .run_inputs_request import RESOLVER_CONTRACT_VERSION, RESOLVER_VERSION
 
 __all__ = [
     "RESOLVER_CONTRACT_VERSION",
     "RESOLVER_VERSION",
-    "check_resolver",
     "resolver_supported",
     "resolver_version",
     "resolver_version_text",
@@ -101,43 +88,3 @@ def resolver_supported(
     """
     wanted, have = resolver_version(minimum), resolver_version(found)
     return have[0] == wanted[0] and have[1] >= wanted[1]
-
-
-def check_resolver(
-    minimum: ResolverVersion,
-    found: ResolverVersion = RESOLVER_CONTRACT_VERSION,
-    *,
-    consumer: str = "this consumer",
-) -> None:
-    """Refuse a resolver outside ``minimum`` up to the end of its major (R1).
-
-    Parameters
-    ----------
-    minimum
-        The oldest resolver contract version the consumer accepts.
-    found
-        The resolver's version; by default the installed one.
-    consumer
-        The consumer's name, for the message.
-
-    Raises
-    ------
-    ResolverVersionError
-        ``RESOLVER_VERSION_UNSUPPORTED`` (normalization's error, its ``code``) when
-        :func:`resolver_supported` is false; ``found`` is the version as given, ``supported``
-        ``(major,)`` of ``minimum``. Nothing is read or written.
-    ValueError
-        If either is not a version.
-    """
-    if resolver_supported(minimum, found):
-        return
-    major, _ = resolver_version(minimum)
-    raise ResolverVersionError(
-        f"{RESOLVER_VERSION_UNSUPPORTED}: the installed morphobricks-preprocessing resolver has "
-        f"contract version {resolver_version_text(found)}; {consumer} needs version "
-        f"{resolver_version_text(minimum)} or a later {major}.x (any later minor of major "
-        f"{major}). Install a morphobricks-preprocessing release with such a resolver; nothing "
-        "was read or written.",
-        found=found,
-        supported=(major,),
-    )

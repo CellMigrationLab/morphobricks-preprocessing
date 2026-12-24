@@ -414,12 +414,10 @@ A later `run` in the same output folder reuses what the earlier run recorded: th
 the masks folder, the exclusions, the image type and the settings. An option you give that
 differs is used and reported as a change. An interrupted run resumes.
 
-**After upgrading from an earlier version.** v0.5.1 or before: its run manifest is not read, so
-the first run recomputes every row and reuses no recorded input: give the axis roles, masks and
-exclusions again. Later bricks refuse such older runs until they are run again. v0.5.2 to
-v0.9.x wrote `plane_histograms.csv`. From v0.10.0, `plane_histograms.parquet` replaces it, and
-later tools refuse the old table: run preprocessing again; every row is recomputed and the CSV
-file is removed.
+**After upgrading from v0.9 or before.** Its run manifest is not read, so the first run
+recomputes every row and reuses no recorded input: give the axis roles, masks and exclusions
+again. Later bricks refuse such older runs until they are run again. The run writes
+`plane_histograms.parquet` and removes the old `plane_histograms.csv`.
 
 **After any later upgrade** of preprocessing or normalization, the first run in the same output
 folder keeps your recorded inputs and reads every image again to recompute its histograms and

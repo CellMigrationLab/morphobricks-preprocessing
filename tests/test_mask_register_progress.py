@@ -54,8 +54,6 @@ from morphobricks_preprocessing.notebook_register_progress import (  # noqa: E40
 )
 from morphobricks_preprocessing.run_inputs import RunInputs  # noqa: E402
 
-pytestmark = pytest.mark.usefixtures("legacy_grid")
-
 SIDE = 256
 """Images and masks large enough that reading a header is not reading the whole file."""
 

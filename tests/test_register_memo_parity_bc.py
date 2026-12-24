@@ -28,8 +28,6 @@ pytest.importorskip("ipywidgets")
 
 from morphobricks_preprocessing import content_memo  # noqa: E402
 
-pytestmark = pytest.mark.usefixtures("legacy_grid")
-
 TIMES = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?")
 VOLATILE = {"written_at", "created_at", "checked_at", "saved_at", "mtime_ns", "manifest_sha256"}
 """Times, and the SHA-256 of the manifest that holds them (the manifest is compared itself)."""

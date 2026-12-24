@@ -9,7 +9,7 @@ or the user's stains; it is no longer on the Axes step. Asked in the pattern of 
 
 - **one line for all folders**, its choice pre-filled from what the image headers say (colour
   only when every folder's header says colour, separate channels only when none does). The
-  pre-fill is a proposal: nothing is saved until the user clicks **Use for all folders**;
+  pre-fill is a proposal: nothing is saved until the user clicks **Validate**;
 - **Set per folder…**, collapsed, holds the row of each folder
   (:class:`.notebook_channels_type.ImageTypeRows`: the same cells, answers and refusals); the
   rows, and the picture of each folder, are built only once it is opened;
@@ -28,7 +28,7 @@ colour is named.
 
 The answers are the per-unit ``image_type`` of the draft, saved through
 :func:`.channel_answers.with_type` exactly as the per-folder radio buttons save them: clicking
-**Use for all folders** records what choosing that type in every row records. A choice that
+**Validate** records what choosing that type in every row records. A choice that
 contradicts a header is still allowed and said in words (the run refuses it,
 ``R_IMAGE_TYPE_CONTRADICTS_HEADER``); folders answered differently stay refused by the save and
 the run (``R_HETEROGENEOUS_LAYOUT_NOT_ENABLED``, Spec Stages 1-2), and the line says so at once.
@@ -108,14 +108,13 @@ class ImageTypeLine:
 
     def __init__(self, types: ImageTypeColumn, rows: ImageTypeRows) -> None:
         self.types, self.rows = types, rows
-        self._pending: str | None = None
         self._shown_for: object = None
         self.line = widgets.HTML()
         self.choice = widgets.Dropdown(
             options=OPTIONS, value=None, layout=widgets.Layout(width="330px")
         )
         self.apply = ui.button(
-            " Use for all folders",
+            " Validate",
             style="success",
             icon="check",
             tooltip="Record this image type for every folder of the experiment",
@@ -152,7 +151,7 @@ class ImageTypeLine:
                 self.per_folder,
             ],
         )
-        self.apply.on_click(lambda _: self._clicked())
+        self.apply.on_click(lambda _: self._validate())
         types.default = lambda: self.choice.value
         types.on_form = self._form_changed
         self.replace_yes.on_click(lambda _: self._replace())
@@ -214,7 +213,7 @@ class ImageTypeLine:
             if later
             else ""
         )
-        if len(set(answered)) > 1 or self.types.message:
+        if len(set(answered)) > 1:
             self.per_folder.selected_index = 0  # the answers differ: each folder is shown
         self._choice_changed()
 
@@ -242,33 +241,18 @@ class ImageTypeLine:
                 f"The image headers differ: {counted(said)}.",
                 [
                     "Nothing is proposed: choose one type for all folders in the box and click "
-                    "Use for all folders, or each folder's type under Set per folder…. " + MIXED
+                    "Validate, or each folder's type under Set per folder…. " + MIXED
                 ],
             )
         return ui.status(
             "info",
             f"Proposed from the image headers: {WORDS[suggestion]} in all {folders}.",
-            ["Not saved until you click Use for all folders."],
+            ["Not saved until you click Validate."],
         )
-
-    @property
-    def deferred(self) -> bool:
-        """True with the form of the stepper: choices change the form, Validate saves."""
-        return self.types.form is not None
 
     def _choice_changed(self) -> None:
-        """Offer the click for a type that is not already every folder's answer."""
-        if self.deferred:
-            self._form_changed(cells=True)
-            return
-        self._cancel()
-        value, saved = self.choice.value, self.saved()
-        everywhere = value is not None and all(s == value for s in saved)
-        ui.set_visible(self.apply, not everywhere)
-        self.apply.disabled = value is None
-        self.blocker.value = blocked_line(
-            ["choose a type in the box, or set each folder below"] if value is None else []
-        )
+        """Show the box's choice in the folders without their own."""
+        self._form_changed(cells=True)
 
     # The form (the stepper: owner, 25 November 2026) -----------------------------------
 
@@ -341,7 +325,6 @@ class ImageTypeLine:
             return False
         others = [u for u in usable if self.types.saved(u.key) not in (None, final[u.key])]
         if others and not replace_ok:
-            self._pending = "form"
             self.replace_text.value = ui.status(
                 "warn",
                 f"Change the type of {plural(len(others), 'folder')} already answered? "
@@ -382,83 +365,18 @@ class ImageTypeLine:
             return False
         self.types.form.clear()
         self.override.pending = None
-        self.message.value = self.types.message = ""
+        self.message.value = ""
         self.types._on_change()  # the channel step opens on the saved types
         return True
 
     # The click ---------------------------------------------------------------------------
 
-    def _clicked(self) -> None:
-        """Validate the form (the stepper), or record the box's type for every folder."""
-        if self.deferred:
-            self._validate()
-        else:
-            self._use_for_all()
-
-    def _use_for_all(self) -> None:
-        """Record the chosen type for every folder, asking first when it replaces answers."""
-        value = self.choice.value
-        if value is None:
-            return
-        others = [u for u in self._usable() if self.types.saved(u.key) not in (None, value)]
-        if not others:
-            self._write(value)
-            return
-        self._pending = value
-        self.replace_text.value = ui.status(
-            "warn",
-            f"Use {WORDS[value]} for all folders? {plural(len(others), 'folder')} answered "
-            "otherwise; nothing is written until you click Replace them.",
-            ["Their channel tags are cleared: a channel is tagged again after its type changes."],
-        )
-        ui.set_visible(self.replace_box, True)
-
     def _replace(self) -> None:
-        pending = self._pending
         self._cancel()
-        if pending == "form":
-            self._validate(replace_ok=True)
-        elif pending is not None:
-            self._write(pending)
+        self._validate(replace_ok=True)
 
     def _cancel(self) -> None:
-        self._pending = None
         ui.set_visible(self.replace_box, False)
-
-    def _write(self, value: str) -> bool:
-        """Save ``value`` as the type of every usable folder, all or none; say a refusal."""
-        store, usable, layouts = self.types.store, self._usable(), self.types.layouts
-        if value == "rgb":
-            other = [u for u in usable if u.channels != 3]
-            if other:  # all or none: every folder that cannot be colour is named
-                names = [
-                    f"{' / '.join(p for p in u.key if p != 'single')} ({u.channels} channels)"
-                    for u in other
-                ]
-                self.message.value = ui.status(
-                    "error",
-                    "Nothing was changed: a colour image has 3 channels (RGB).",
-                    names,
-                )
-                return False
-
-        def change(answers: DraftAnswers) -> DraftAnswers:
-            for layout in usable:
-                answers = with_type(answers, layout, value)
-            return synced(answers, layouts)
-
-        try:
-            ok = save_change(store, change)
-        except ValueError as exc:
-            self.message.value = ui.status("error", "Nothing was changed.", [str(exc)])
-            return False
-        if not ok:
-            self.message.value = ui.status("error", "Not saved.", [store.refusal()])
-            return False
-        self.message.value = ""
-        self.types.message = ""
-        self.types._on_change()
-        return True
 
 
 __all__ = ["MIXED", "OPTIONS", "WAITING", "ImageTypeLine", "counted"]

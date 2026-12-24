@@ -793,11 +793,9 @@ experiment/
   and so is one file reached by two paths, a link and its target or two hard links
   (`linked_twice`): it would count twice.
 - A mounted folder inside the experiment or masks folder (another disk, a network share such
-  as Colab's Drive, or a Linux bind mount of another folder) is a warning (`mounted_folder`)
-  naming it once: it is entered and its files are recorded as any other. So is a link onto a
-  mounted folder or onto a folder or file inside one. A mount point added after the run is
-  refused when the run is opened. The mask conversion helpers, which write into the masks
-  folder, refuse a link out of it or a mount point in it.
+  as Colab's Drive, or a Linux bind mount of another folder) is read as any other folder. The
+  tools that write into the masks folder (Cellpose, the mask conversion helpers) refuse a link
+  out of it or a mount point in it.
 - An image or mask that has other names (a hard link, perhaps outside the folder) is a
   warning (`hard_linked_file`): it can change through a name the run does not see.
 
@@ -1169,7 +1167,7 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    (separate channels or colour RGB) is shown too, from the headers, for information only:
    nothing is recorded there, it is confirmed on Channels. The viewer then
    shows the images as the check read them; the folders found, the check's
-   report (formatted: a summary, then tables with the details folded) and **Exclude images**
+   report (plain text) and **Exclude images**
    are collapsed below.
    If the check itself fails or is interrupted (for example Google Drive stopped answering),
    nothing of an earlier check stays shown as valid on any step: its labels, roles, offers,
@@ -1244,8 +1242,7 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
      imaging unit…**.
 3. **Channels.** First the **image type**: what the channel dimension holds, *separate
    stains or markers* or *colour (RGB)*. It is proposed from the image headers (only when
-   they all agree) and recorded when you click **Validate** (the pages of the Python
-   interface call it **Use for all folders** and save each folder's choice at once): choosing,
+   they all agree) and recorded when you click **Validate**: choosing,
    in the box or for a folder under **Set per folder…**, only changes the form, with no save
    and no redraw; **Validate** checks every folder has a type and saves every folder's type
    (and the RGB header override box below) in one write of the draft, then the channel step
@@ -1328,34 +1325,10 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    one `channel_layout`). The image type is asked before the rows; when every folder is colour
    there is nothing to tag.
 
-   The pages of the Python interface (`channels_step()`, not the shipped notebook) keep the
-   per-unit grid, which saves at each choice. **Fast mode** is its default: **Every imaging unit has the same
-   channels in the same order** is ticked, your declared assumption (never a guess). A folder
-   whose image header names every channel with one of your labels, exactly as written (or with
-   a header name already saved for that label), is tagged from its header with no click. Tag the
-   row *Tags of every imaging unit* once, looking at the first imaging unit (the first tagged
-   unit): the tags fill every unit without header names, one row per unit (grouped by condition
-   / biological repeat, then technical repeat) and one column per C index. Then go on, or change
-   any cell of any unit: that unit is marked *edited*, the others *same as the first tagged
-   unit*. What is saved is exactly what tagging each unit by hand saves. A contradiction is
-   refused, never filled: a unit with another number of channels, or whose header names are in
-   another order or are other names, stops the step, which lists every such unit with the fix,
-   **Tag this unit on its own** (or all refused units at once); nothing is reordered or guessed.
-   **Add another layout** tags several units with one other number of channels with a row of
-   their own. Colour (RGB) folders keep their own path. On a reopen, a new unit without header
-   names is shown filled and saved only by **Tag the new units like the first tagged unit**.
-   **Tag this repeat folder (all conditions)**: one row of tags per biological-repeat folder
-   name (and channel count). Set the row once (for example the four channels of `rep2`, whose
-   acquisitions have an extra channel) and click the button: every condition's acquisitions in
-   that folder, technical repeats included, take these tags, each keeping its own list. An
-   acquisition with another number of channels is in its own row; one whose header names
-   contradict the row is listed and not filled, and the description is not saved while it is
-   listed (tag it on its own). An acquisition whose own images disagree (other header names or
-   another number of channels) is never filled either: it is listed, and its images must be
-   corrected or separated. The rows go by folder name, since the channels are tagged
-   before the pairing: if you pair the `rep2` folders of different conditions with different
-   biological repeats, every row of that folder (whatever its channel count) says so and
-   fills nothing; tag those conditions on their own.
+   The rows of a repeat folder go by folder name, since the channels are tagged before the
+   pairing: if you pair the `rep2` folders of different conditions with different biological
+   repeats, every row of that folder says so and fills nothing; tag those conditions with *Tag
+   every imaging unit*.
    From a listed acquisition, **Override this unit (start from the row's tags)** opens that
    acquisition's tags with the row's tags filled in. Under each channel the header name is
    shown, and an orange box marks where it disagrees, so you change only what is different.
@@ -1363,7 +1336,7 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    tags** (every channel tagged, each label once). If the acquisition's own header or its
    tags change later, it is listed again.
    A listed acquisition is counted only when you confirm *that* acquisition (**Confirm these
-   tags**, **Confirm the same tags**, or its own folder tagged on the grid). Confirming one
+   tags**, **Confirm the same tags**, or a row of its own). Confirming one
    acquisition never counts another, and fast mode does not tag a listed acquisition from the
    header names saved by confirming another: it stays listed with the same contradiction and
    the same orange boxes. When a listed acquisition has the same header names, at every
@@ -1371,14 +1344,10 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    *tags*" and offers **Confirm the same tags**; when several listed acquisitions have them it
    also offers **Confirm all N like it**. Nothing is counted until you click; the buttons save
    exactly as **Confirm these tags** does (all N or none).
-   Tagging a listed acquisition by hand on the grid (every channel, fitting its header) is
-   saved as your confirmation of it, so it counts and can be offered as the source of **Confirm
-   the same tags**. With the statement unticked, a tag chosen for a block of folders is your
-   confirmation of every listed acquisition in that block: the block names them under its
-   dropdowns ("A tag chosen here also confirms the refused unit(s) ..."), also when its folder
-   list is folded; take an acquisition out of the block first to leave it listed. Tags that fit
-   only because you confirmed *another* acquisition with the same header names, or because the
-   header changed, never count it. If you rename or remove a label after an acquisition was listed, its
+   A row of its own (*Tag every imaging unit*) that fits its header is saved as your
+   confirmation of it, so it counts and can be offered as the source of **Confirm the same
+   tags**. Tags that fit only because you confirmed *another* acquisition with the same header
+   names, or because the header changed, never count it. If you rename or remove a label after an acquisition was listed, its
    override opens with that channel left blank: choose a label that still exists. What is
    listed and what you confirmed is saved with your answers: after you close and reopen the
    notebook, a listed acquisition is still listed, and still not counted, until you confirm it.
@@ -1392,25 +1361,11 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    are; press **Scan the folders** in step 1 to read them, then give your change again.
    In fast mode this holds also when you correct the acquisition's image header so that it fits
    its row: it is not tagged from its header but stays listed ("a refused unit is never tagged
-   from its header, even one that fits now; confirm its tags") until you confirm it. In fast
-   mode a listed acquisition you have not confirmed also keeps its tags when you edit a
-   layout's row of tags, fill new acquisitions like the first, tag several acquisitions with one
-   dropdown, or use **Tag like the saved group** or a header pre-tag: only an action on it alone
-   (its override, a one-click confirmation, or its own dropdowns) changes them. An
-   acquisition you set to colour (RGB) keeps its listing for later: it is not listed while it is
-   colour, and is listed again if you set it back to channels.
-   In fast mode a row offers only the acquisitions that do not fit the layout, and those it
-   fills are tagged on their own (checked as in the strict mode); unticked, a row is offered
-   for every repeat folder. On a reopen, a row shows the tags every acquisition of its folder
-   already holds (only a convenience: what is saved is per acquisition).
-   Untick the statement for the strict per-unit page, exactly as before (the units fast mode
-   tagged from their headers with no click are untagged again: their header is a proposal to
-   confirm, as before; your own tags stay): folders with identical
-   headers are tagged together; the list of those folders, where one can be tagged on its own,
-   is one click away. Ticking it on a published strict description before the first unit is
-   tagged is kept while this notebook is open, also when the folder is checked again; a notebook
-   opened again shows the published mode until that unit is tagged. On a saved experiment whose images were
-   re-exported with their channels in another order, tag that folder again in the new order:
+   from its header, even one that fits now; confirm its tags") until you confirm it. Only an
+   action on it alone (its override, a one-click confirmation, or a row of its own) changes its
+   tags. An acquisition you set to colour (RGB) keeps its listing for later: it is not listed
+   while it is colour, and is listed again if you set it back to channels.
+   On a saved experiment whose images were re-exported with their channels in another order, tag that folder again in the new order:
    each saved channel that moved is listed (*DNA: ctrl/rep1 channel 1 → channel 2*) with
    **Yes, these are the new positions**. Only that click records the change (experiment-v1
    §4.6, one re-confirmation per channel, written when you save); without it the save is
@@ -1495,8 +1450,9 @@ editing, or the confirmed ones. An image that cannot be drawn gets a sentence sa
    After the run: its result with the link **Open the report in a new tab** (`report.html`,
    which shows the intensity checks and plots), and collapsed panels for the **intensity
    check limits**, **Compare groups** (pooled statistics and a distribution plot per condition, repeat or
-   image, for the table this run wrote; it writes nothing) and the report (formatted, with the
-   plain text of `discovery_report.txt` folded last).
+   image, for the table this run wrote; it writes nothing). A run that stopped, and so made no
+   report page, shows its plain report instead (`discovery_report.txt`; every plane that could
+   not be read is listed in `discovery_report.json`).
 
 **Time-lapses and Z-stacks.** A time-lapse goes through the steps as it is: each time point
 is a plane of its own, and the viewer's **t** slider shows any of them. When images have
@@ -1612,14 +1568,14 @@ continues.
 | `R_DRAFT_CHANGED` | Error | Notebook: `morphobricks.draft.json` was changed since this notebook read or saved it (another notebook, or a program, saved its own answers in the same output folder). Nothing was saved or published, and the answers saved there are kept. Press **Scan the folders** in step 1 (**Check folder** on the one-page layout) to read them, then give your change again. |
 | `R_DRAFT_EXISTS` | Error | Command line (`describe --publish`): the output folder holds `morphobricks.draft.json`, answers saved in the notebook that the command does not read. Nothing was published or written. Finish those answers and publish them in the notebook (step 1, **Check folder**, then **Check and save**), or, if they are not wanted, remove or archive that file yourself and run the command again. |
 | `removal_mismatch` | Error | A saved folder is no longer in the description (neither under its folder nor under its IDs) and no **Yes, remove** confirms it, or a removal names a folder the description still holds. Confirm the removal of a folder that is gone, or undo the change; withdraw the removal of a folder that is still there, or check the folder again. Nothing was published. |
-| `mode_switch_unconfirmed` | Error | The description would change between fast mode (one channel list for the experiment) and the strict per-acquisition mode, but you did not switch it: a published description keeps its mode when it is reopened. Tick or untick **Every imaging unit has the same channels in the same order** on *Tag channels* yourself, then save again. Nothing was published. |
+| `mode_switch_unconfirmed` | Error | The description would change between fast mode (one channel list for the experiment) and the strict per-acquisition mode, but you did not switch it: a published description keeps its mode when it is reopened. On the *Channels* step, answer **Is the channel order the same for the whole dataset?** again and press **Submit**, then save again. Nothing was published. |
 | `E_FAST_LAYOUT_MISMATCH`, `E_FAST_MARKER_WITHOUT_LAYOUT` | Error | The description is refused by the reader: an acquisition marked `channels_from = "experiment"` lists other channels or another image type than `channel_layout` (`E_FAST_LAYOUT_MISMATCH`), or an acquisition has `channels_from` in a description without `channel_layout` (`E_FAST_MARKER_WITHOUT_LAYOUT`). In a description with `channel_layout` every acquisition must say `channels_from` (`E_MISSING_FIELD`). |
 | `description_unreadable` | Error | `morphobricks.toml` or `morphobricks.records.jsonl` cannot be read; a folder at either path is named as a folder, not a file (#673). A description the reader refuses is reported with its own code (`E_*`, `R_FILE_SYMLINK`) and table path. |
 | `unreadable_folder` | Error | A folder could not be opened. Check permissions. A later brick opening the run (`RunInputs.open`) raises `ExperimentFolderUnreadableError` with this code: images added to that folder since the run would be missed. |
-| `store_unreadable` | Error | A folder inside an OME-Zarr image could not be listed, so whether it holds links or mount points leading outside the selected folder is not known. Check the folder's permissions (and that the drive is connected), then check again. |
+| `store_unreadable` | Error | A folder inside an OME-Zarr image could not be listed, so whether it holds links leading outside the selected folder is not known. Check the folder's permissions (and that the drive is connected), then check again. |
 | `link_outside_folder` | Warning | A link in the experiment or masks folder leads outside it (the message names each link and its resolved target). It is followed (PP2, owner 20 December 2026): the files behind it are read, fingerprinted and recorded as any other, and the run's report keeps the line. A changed file is refused when the run is opened (`RUN_FOLDER_STALE`); a link the run's report does not record (added since the run) is refused when the run is opened, and the mask conversion and segmentation helpers refuse any such link in the masks folder, which they write into. |
 | `link_loop` | Error | A link leads back to a folder that holds it. Remove it. |
-| `mounted_folder` | Warning | A folder (or file) in the experiment or masks folder is a mount point: another disk or share (Colab's Drive), or a bind mount of another folder; or a link onto such a folder or onto a folder or file inside it. It is named once and entered (PP2, owner 20 December 2026): its files are read, fingerprinted and recorded as any other, and the run's report keeps the line. A mount point the run's report does not record is refused when the run is opened, and the mask conversion helpers refuse one in the masks folder. Where the system's mount table cannot be read (macOS, Windows), only a mount of another device is seen. |
+| `mounted_folder` | Error (writing masks) | A folder in the masks folder is a mount point: another disk or share (Colab's Drive), or a bind mount of another folder. The run reads it as any other folder; the tools that write into the masks folder (Cellpose, the mask conversion helpers) refuse it, as masks could be written outside the masks folder. Where the system's mount table cannot be read (macOS, Windows), only a mount of another device is seen. |
 | `hard_linked_file` | Warning | An image or mask has other names (hard links; the message gives the number), perhaps outside the folder, so it can change through a name the run does not see. It is read as usual. Replace the hard link with a copy if it may change. |
 | `linked_twice` | Error | One file is reached by two paths (a link and its target, two links, or two hard links), so it would count twice under two names; both are named. Keep one path to each file. |
 | `reserved_folder_name` | Error | A folder is named `single` in another case (`Single`), or a folder named `single` has other folders beside it. Rename it to `single` in lower case, or give it a name of its own. |
@@ -1664,7 +1620,7 @@ continues.
 | `axes_not_confirmed` | Error | No axis roles were given and the output folder holds no earlier run that records them. Confirm the roles (`--axes`). |
 | `output_locked` | Error | Another run is using the output folder; it is named with its computer, process and start time (a process on this computer that is no longer running is named as a lock that looks stale). Wait for it to finish; if it was stopped or the computer restarted, remove its lock (`--remove-stale-lock`). Nothing was written. |
 | `run_manifest_not_a_file` | Error | The output folder holds a folder (or something else that is not a regular file) named `run_manifest.json`, where a run records its manifest, so no run can be published there. Nothing was read or written, and the folder is kept. Move or rename it, or choose another output folder, then run again. |
-| `RUN_FOLDER_VERSION` | Error | `run`, its plan or `masks`: the output folder holds a run made by a newer preprocessing (a later run manifest version); the message names both. Running here would replace that run, so nothing was read or written. Update first: install the current release of the MorphoBricks tool you are using, or choose a new output folder. A later tool opening a run (`RunInputs.open`) gives the same code, with the advice for the case: a newer file, update first as above; an older run manifest or run report, run preprocessing again into the same output folder (the description is kept; give the axes, the excluded images, the masks folder and any setting you changed again); an older histogram table, run preprocessing again (the description and the settings are kept); an older conversion record, convert the original images again into a new folder and run preprocessing on that. |
+| `RUN_FOLDER_VERSION` | Error or warning | `run`, its plan or `masks`: the output folder holds a run made by a newer preprocessing (a later run manifest version); the message names both. Running here would replace that run, so nothing was read or written. Update first: install the current release of the MorphoBricks tool you are using, or choose a new output folder. **As a warning**, the output folder holds a run of an older version that is no longer read: nothing is taken over from it. Give the axes, the excluded images, the masks folder and any setting you changed again; otherwise an image left out before is analysed. A later tool opening a run (`RunInputs.open`) gives the same code, with the advice for the case: a newer file, update first as above; an older run manifest or run report, run preprocessing again into the same output folder (the description is kept; give the axes, the excluded images, the masks folder and any setting you changed again); an older histogram table, run preprocessing again (the description and the settings are kept); an older conversion record, convert the original images again into a new folder and run preprocessing on that. |
 | `normalization_does_not_fit` | Error | The installed morphobricks-normalization records other settings than this version of preprocessing can write, so the run could not be opened afterwards. No image was read and nothing was written. Install morphobricks-preprocessing again (it brings the version it was made for), then run again. |
 | `copy_folder_overlaps_experiment` | Error | `convert`: the folder for the copies is the experiment folder, inside it, or holds it. Choose a new folder outside the experiment. |
 | `copy_folder_overlaps_masks` | Error | `convert`: the folder for the copies is the masks folder, inside it, or holds it; copies there would be read as masks. Choose a folder outside the masks folder. |
