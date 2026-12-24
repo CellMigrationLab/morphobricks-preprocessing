@@ -38,7 +38,7 @@ from morphobricks_preprocessing.signal_checks import (
 )
 
 SIDE = 100
-BLOCKS = 110_000
+BLOCKS = 200_000
 RGB_IDS = ("R", "G", "B")
 
 

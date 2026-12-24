@@ -31,7 +31,7 @@ MIB = 2**20
 GIB = 2**30
 YX = AxisMapping("YX", ("Y", "X"))
 SIDE = 1536  # more than one chunk of a copy along each side
-LIMIT = 48 * MIB
+LIMIT = 40 * MIB
 CODES = {"zlib": "plane_over_memory_limit", "zstd": "compression_not_bounded"}
 
 
