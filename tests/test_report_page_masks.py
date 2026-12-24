@@ -152,7 +152,7 @@ def test_the_wrong_mask_card_says_no_more_than_was_measured(inputs):
     assert "in 1 image the outlines may not match" in said and "was not checked" not in said
 
 
-def test_the_masks_are_not_called_unchecked_when_one_may_not_match(inputs):
+def test_an_image_in_doubt_keeps_the_row_that_says_fit_was_not_checked(inputs):
     files = tuple(replace(f, state="checked") for f in inputs.masks.files)
     page = replace(inputs, masks=replace(inputs.masks, files=files))
     section = more.masks_section(page)
