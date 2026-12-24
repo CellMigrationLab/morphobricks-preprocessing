@@ -1,8 +1,8 @@
-- **More large images are read whole.** The memory a run plans for an image was about 2 to 4 times what
-  it uses: it counted 32 bytes per pixel for the histogram of 8- and 16-bit images, which takes about 8
-  (32-bit images: 73 to 84 counted, 28 to 33 used). A 6144 x 6144 16-bit image is now planned at
-  MEASURED_NEW (before, MEASURED_OLD; measured, MEASURED_PEAK), so images refused or read in pieces at the default limit
-  of 1 GiB may now be read whole, which is faster. Histograms do not change. For 32-bit integer
-  and float images that were read in pieces, the last digits of some image quality values
-  (`image_qc.csv`) change; 8- and 16-bit images keep every value.
+- **More large images are read whole.** The memory planned for a run was about four times what an 8- or
+  16-bit image uses, and about three times for a 32-bit one. It now follows measurements and stays above
+  them: for a 6144 x 6144 16-bit image compressed in one piece, 0.64 GiB planned (before, 1.34) and
+  0.36 GiB used. Images refused or read in pieces at the default limit of 1 GiB may now be read whole.
+  Histograms do not change. **The last digits of some image quality values** (`image_qc.csv`) can
+  change for 32-bit images that were read in pieces (at most 3e-10, relative, on a float image
+  measured); 8- and 16-bit images keep every value.
 - With automatic workers, more images may be read at once, as each is planned with less memory.
