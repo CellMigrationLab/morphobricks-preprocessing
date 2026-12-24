@@ -2087,11 +2087,10 @@ and `od_floored`), `helper` `morphobricks_preprocessing.RunInputs.he_tissue_mask
 15 December 2026, ADR 0015 I3: one of `tissue_region`,
 `cells`, `nuclei`, `fibres`, in the producer record only; a reader refuses another value under
 `he_tissue_mask`). A code identity is verified only for a non-editable install whose `RECORD` is
-readable (its exact bytes hashed), every hashed file unchanged, at least one import package
-placed by its `RECORD`, every `.py` or extension module of its import packages listed with a
-hash, every imported module of them loaded from a hashed `RECORD` entry, and the installed `RECORD` the
+readable (its exact bytes hashed) and places at least one import package, each of its import packages
+loaded from that installation, and the installed `RECORD` the
 one noted when the package was loaded (`replaced_since_loaded`: a package replaced in a running
-Python runs its earlier code; issue #539, owner decision of 23 December 2026); otherwise `verified` is false and `reason` names the first failed check.
+Python runs its earlier code; issue #539, owner decision of 23 December 2026). The installed files are not hashed again, so a file edited by hand in an installed package is not noticed (owner decision of 24 December 2026); otherwise `verified` is false and `reason` names the first failed check.
 
 **Retry (BM15's own comparator).** An existing output is the same computation, and the call is a
 no-op (`published` False), only when both lines are `reusable`, they are equal in every key

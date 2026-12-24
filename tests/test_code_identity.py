@@ -1,9 +1,8 @@
 """The verified code identity of a distribution (Spec ADR 0005 BM15; design §3, review w2 B1).
 
 Small installations are written in ``tmp_path`` (a package, its ``.dist-info`` with ``METADATA``,
-``RECORD`` and PEP 610 ``direct_url.json``), so every check (1)-(5) is driven on purpose: an
-editable install, a missing ``RECORD``, a file whose hash differs, a ``.py`` file added but not in
-``RECORD``, one listed without a hash, and a source tree earlier on ``sys.path``. Two builds of
+``RECORD`` and PEP 610 ``direct_url.json``), so every check is driven on purpose: an editable
+install, a missing ``RECORD``, a source tree earlier on ``sys.path``, a replacement. Two builds of
 one commit with different ``RECORD`` bytes are two identities. The installed normalization (a
 non-editable VCS install) is checked for real.
 """
@@ -22,11 +21,7 @@ from types import SimpleNamespace
 import pytest
 
 from code_identity_tree import COMMIT, FILES, install, modules_of
-from morphobricks_preprocessing.code_identity import (
-    code_identity,
-    loaded_identity,
-    replaced_since_loaded,
-)
+from morphobricks_preprocessing.code_identity import code_identity, replaced_since_loaded
 from morphobricks_preprocessing.lineage_schema import IDENTITY_KEYS, INSTALL_REPLACED
 
 
@@ -63,40 +58,6 @@ def test_a_missing_record_is_not_verified(tmp_path):
         "RECORD missing",
         None,
     )
-
-
-def test_a_file_whose_hash_differs_is_not_verified(tmp_path):
-    dist = install(tmp_path)
-    (tmp_path / "fakepkg" / "mod.py").write_bytes(b"Y = 3\n")
-    found = code_identity(dist, modules_of(tmp_path))
-    assert (found["verified"], found["reason"]) == (False, "hash differs: fakepkg/mod.py")
-    assert found["record_sha256"] is not None  # recorded as found
-
-
-def test_a_py_file_added_to_the_package_is_not_verified(tmp_path):
-    dist = install(tmp_path)
-    (tmp_path / "fakepkg" / "added.py").write_bytes(b"Z = 1\n")
-    found = code_identity(dist, modules_of(tmp_path))
-    assert (found["verified"], found["reason"]) == (False, "not in RECORD: fakepkg/added.py")
-
-
-def test_an_extension_module_added_to_the_package_is_not_verified(tmp_path):
-    dist = install(tmp_path)
-    (tmp_path / "fakepkg" / "fast.so").write_bytes(b"\x7fELF")
-    assert code_identity(dist, modules_of(tmp_path))["reason"] == "not in RECORD: fakepkg/fast.so"
-
-
-def test_a_py_file_listed_without_a_hash_is_not_verified(tmp_path):
-    dist = install(tmp_path, unhashed=("fakepkg/mod.py",))
-    found = code_identity(dist, modules_of(tmp_path))
-    assert (found["verified"], found["reason"]) == (False, "no hash in RECORD: fakepkg/mod.py")
-
-
-def test_pycache_files_are_not_package_code(tmp_path):
-    dist = install(tmp_path)
-    (tmp_path / "fakepkg" / "__pycache__").mkdir()
-    (tmp_path / "fakepkg" / "__pycache__" / "mod.cpython-313.py").write_bytes(b"")
-    assert code_identity(dist, modules_of(tmp_path))["verified"]
 
 
 def test_a_module_from_a_source_tree_earlier_on_the_path_is_not_verified(tmp_path, monkeypatch):
@@ -199,15 +160,6 @@ def test_a_package_replaced_while_its_old_code_is_loaded_is_not_verified(tmp_pat
     assert after["record_sha256"] != before["record_sha256"]
     again = code_identity(_replace(site, 2), modules)  # the build that was loaded, once more
     assert again == before
-
-
-def test_an_identity_already_checked_is_not_returned_for_a_replaced_package(tmp_path, monkeypatch):
-    site = tmp_path / "site"
-    install(site)
-    monkeypatch.syspath_prepend(str(site))
-    assert loaded_identity("fakepkg")["verified"] and loaded_identity("fakepkg")["verified"]
-    _replace(site, 222)
-    assert loaded_identity("fakepkg")["reason"] == INSTALL_REPLACED
 
 
 def test_an_upgrade_beside_the_loaded_code_is_a_replacement(tmp_path):
