@@ -125,6 +125,18 @@ def test_a_run_names_the_cut_image_and_reads_the_others(tmp_path, kind, workers)
     assert len(list((out / STAGING_FOLDER).glob("*.json"))) == 2  # kept for the next run
 
 
+def test_a_run_stops_at_the_check_on_a_stack_cut_inside_its_last_pixels(tmp_path):
+    root, out = tmp_path / "exp", tmp_path / "out"
+    good, bad = "ctrl/rep1/a.tif", "ctrl/rep1/b.tif"
+    write_stack(root / good, 1, **KINDS["zlib"])
+    write_stack(root / bad, 2, **KINDS["zlib"])
+    cut(root / bad, (root / bad).stat().st_size - 100)
+    result = run_described(root, TYX, output_folder=out)
+    assert not result.written
+    (found,) = [issue for issue in result.issues if issue.is_error]
+    assert (found.code, found.paths) == ("unreadable_tiff", (bad,))
+
+
 @pytest.mark.usefixtures("cut_after_the_check")
 def test_a_run_says_once_per_image_to_copy_it_again(tmp_path):
     root, out = tmp_path / "exp", tmp_path / "out"

@@ -5,8 +5,9 @@ still open, as its first plane alone: a 2-D image like any other. Its header sho
 missing: the link to a next page that is not in the file, or the ImageJ count of several planes
 over more pixels than the one page holds. A complete 2-D image whose description was copied from a
 stack has neither. A stack of separate pages (OME-TIFF, or one without metadata) opens as well
-with the pages before the cut, as a shorter stack; the same link shows it. Not noticed: an ImageJ
-stack with one page for all planes that ends less than one row of pixels after its first plane.
+with the pages before the cut, as a shorter stack; the same link shows it. Pixels missing from the
+last page show in its own table of strips. Not noticed: an ImageJ stack with one page for all
+planes that ends less than one row of pixels after its first plane.
 """
 
 from __future__ import annotations
@@ -34,14 +35,17 @@ def refuse_cut_stack(tif: tifffile.TiffFile, series: tifffile.TiffPageSeries) ->
     Raises
     ------
     ValueError
-        If a page's header is not all in the file (:func:`_header_cut`), or if the series holds
-        one plane (Y, X and samples) and :func:`lost_end` says more should follow.
+        If a page's header or the last page's pixels are not all in the file (:func:`_header_cut`,
+        :func:`_pixels_cut`), or if the series holds one plane (Y, X and samples) and
+        :func:`lost_end` says more should follow.
     """
     axes, shape = str(series.axes), tuple(series.shape)
     if all(n == 1 for a, n in zip(axes, shape, strict=True) if a not in "YXS"):
         lost, why = lost_end(tif), "it opens as one plane, but its header says more follow"
     else:
         lost, why = _header_cut(tif), "the header of one of its pages is missing or cut"
+    if not lost:
+        lost, why = _pixels_cut(tif), "the pixels of its last page are cut"
     if lost:
         raise ValueError(
             f"the file is incomplete: {why} and the end of the file is missing (an interrupted "
@@ -101,6 +105,17 @@ def _header_cut(tif: tifffile.TiffFile) -> bool:
             return True
         (offset,) = struct.unpack(layout.offsetformat, link)
     return False
+
+
+def _pixels_cut(tif: tifffile.TiffFile) -> bool:
+    """Return whether a strip or tile of the last page ends beyond the file, by its own header.
+
+    Every read refuses such a page; strips not stored (offset or byte count 0) are left out there
+    too.
+    """
+    page = tif.pages.get(len(tif.pages) - 1, aspage=True)
+    pieces = zip(page.dataoffsets, page.databytecounts, strict=False)
+    return any(at and count and at + count > tif.filehandle.size for at, count in pieces)
 
 
 def _planes_lost(tif: tifffile.TiffFile) -> bool:

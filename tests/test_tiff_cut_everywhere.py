@@ -10,7 +10,7 @@ import pytest
 import tifffile
 
 from described_tree import run_described
-from morphobricks_preprocessing import AxisMapping
+from morphobricks_preprocessing import AxisMapping, preflight
 from morphobricks_preprocessing.metadata import inspect_tiff
 from morphobricks_preprocessing.planes import PlaneReadError, read_plane
 from morphobricks_preprocessing.tiff_incomplete import _header_cut
@@ -103,3 +103,24 @@ def test_a_link_back_to_an_earlier_page_ends_the_search_and_is_no_cut(tmp_path):
         handle.write(second.to_bytes(4, "little"))
     with tifffile.TiffFile(path) as tif:
         assert not _header_cut(tif)
+
+
+def test_a_check_names_every_cut_stack_at_once(tmp_path):
+    """Those cut inside the last plane's pixels too, not only in a second run."""
+    root = tmp_path / "exp"
+    pixels = np.random.default_rng(1).integers(1, 200, (6, 64, 64), dtype=np.uint8)
+    write(root / "ctrl/rep1/whole.tif", "tifffile", "zlib", pixels)
+    cut = [f"ctrl/rep1/cut_{share}.tif" for share in (30, 50, 70, 90, 96)]
+    for rel in cut:
+        path = write(root / rel, "tifffile", "zlib", pixels)
+        path.write_bytes(path.read_bytes()[: path.stat().st_size * int(rel[-6:-4]) // 100])
+    found = [issue for issue in preflight(root).issues if issue.is_error]
+    assert [(issue.code, sorted(issue.paths)) for issue in found] == [("unreadable_tiff", cut)]
+
+
+@pytest.mark.parametrize("way", ["strips", "zlib"])
+def test_an_image_of_one_plane_cut_inside_its_pixels_is_unreadable(tmp_path, way):
+    path = write(tmp_path / "a.tif", "plain", way, PIXELS[:1])
+    assert inspect_tiff(path).readable
+    path.write_bytes(path.read_bytes()[:-9])
+    assert "the pixels of its last page are cut" in inspect_tiff(path).error
