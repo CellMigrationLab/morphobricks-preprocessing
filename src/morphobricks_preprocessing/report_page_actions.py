@@ -35,6 +35,7 @@ from .report_page_design import (
     repeats_by_condition,
     sort_issues,
 )
+from .report_page_film_checks import odd_card
 from .report_page_films import unseen_films
 from .report_page_findings import (
     AT_LEAST,
@@ -496,7 +497,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     outlines = objects_card(inputs)
     # What makes numbers per image or intensities per cell wrong comes first of its kind.
     found = [a for a in outlines if a.kind == "check"]
-    found += background_card(inputs) + light_card(inputs)
+    found += odd_card(inputs) + background_card(inputs) + light_card(inputs)
     found += alone_card(inputs) + empty_times_card(inputs)
     handled: set[str] = set()
     shifts: list[SharedShift] = []

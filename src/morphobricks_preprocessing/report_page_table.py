@@ -61,7 +61,7 @@ class TableScan:
     pools
         Each biological repeat's pixels per channel, or None when no settings were given.
     times
-        The summary of each time point of the films the page shows, by path.
+        The summary of each time point of the films, by path.
     """
 
     identities: list[tuple[str, ...]] = field(default_factory=list)

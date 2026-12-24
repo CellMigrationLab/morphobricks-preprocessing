@@ -110,8 +110,16 @@ size of the images (section 3b) when images differ.
   same summary (normalization's `image_summaries`) of the histogram rows of each time point, the
   same from the run and from the mask step. A line under each graph gives the brightest pixels at the
   first and the last time point, their ratio where it says something, and the lowest and highest
-  value. The card says what to look for and what a slow change can be, never that it is usual. Nothing is judged: no
-  limit and no warning. Kept Z-stacks have no histogram rows and are left out.
+  value. The card says what to look for and what a slow change can be, never that it is usual. Kept
+  Z-stacks have no histogram rows and are left out.
+- **Checked over time** (`report_page_film_checks`; owner decision of 24 December 2026, provisional).
+  "Please check" cards, for every film and not only those shown, from the brightest pixels (99.8th
+  percentile) of each time point. *Odd time point*: below 85 % (`DARKER`) of both neighbours, and a drop
+  of at least 5 (`USUAL_STEPS`) usual steps. The usual step is the median distance of a time point
+  from the geometric mean of its neighbours, as a logarithm: images taken far apart in time differ
+  much from one to the next, and are not named for it. From 9 time points (`LEAST_ODD`): in a shorter
+  film the fault itself sets the usual step. The limits come from the films at hand, which held one
+  fault only.
 - **Names.** `PageInputs.condition` shows a condition by its described name in every graph, table,
   card and caption, unless another condition has the same name; the first table gives the folder too.
 - **Z-stacks.** The first card and the table under "Z-stacks" give the height, the width, the size

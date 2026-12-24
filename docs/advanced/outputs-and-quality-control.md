@@ -104,7 +104,11 @@ Read it as a description, not a verdict:
   12 with more conditions), from as many conditions and repeats as possible, and the brightness at
   every time point; the other films are named. It says how much the brightest pixels change. A slow
   change can be a dye still entering the cells, bleaching or the biology: do not compare brightness
-  between time points until you know. Nothing is judged: play each film from start to end.
+  between time points until you know. Play each film from start to end.
+- **A time point much darker than the one before and after** has a "Please check" card: its brightest
+  pixels are below 85 % of both neighbours, and the drop is at least 5 times the usual step of the
+  film. Every film of 9 time points or more is judged, shown or not. Not found: two dark time points
+  in a row, a dark first or last one, blur. The limits are provisional, and nothing is left out.
 - The time points of one recording belong together: they are neither repeats nor separate images.
 - Every fold includes the camera's offset and the background, so the true fold above the background
   is usually larger.

@@ -236,8 +236,8 @@ class RepeatGroups:
 
     ``summaries`` are :class:`.report.GroupSummary` at the biological-repeat level; ``curves``
     the thinned cumulative distribution of each repeat, by channel ID. ``note`` says why
-    either is empty. ``times`` is, by path, the image summary of each time point of the films
-    the page shows (:mod:`.report_page_films`), in their order.
+    either is empty. ``times`` is, by path, the image summary of each time point of the
+    films (:mod:`.report_page_films`), in their order.
     """
 
     summaries: tuple = ()
