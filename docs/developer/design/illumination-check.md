@@ -123,7 +123,7 @@ Measured on public images, with random draws of 10, 15, 20 and 29 images:
 | --- | --- |
 | JUMP Target2, three plates, five channels (corners really 0.42 to 0.53) | all 3,600 draws |
 | ECM experiment, all 17 images | named (0.59); there is no blank image to tell whether it is the light or the sample |
-| The same set made even | none at 0.70; 3 % of the draws of 10 at 0.80 |
+| The same set made even | 4 of 3,600 draws (3 of the 900 with 10 images); a limit of 0.80 named 3 % with 10 |
 | Tissue fields of the whole slides CMU-1 and Hamamatsu-2, each colour as a channel | none of 720 draws |
 | BBBC050 embryos, 11 time points saved as images | none: three of 14 embryos are large enough, all "cannot tell" |
 
