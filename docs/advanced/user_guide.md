@@ -396,7 +396,7 @@ is only read. A binary mask becomes an instance mask (its 8-connected objects), 
 image becomes one binary mask per class value. The source must be declared and checked first.
 
 **Generated masks.** For 8-bit H&E (RGB) images, **Make an H&E tissue mask (optional)** writes
-a binary region mask by a fixed provisional rule (`he_tissue_v3` by default: all tissue, only empty space left out). It is a tissue
+a binary region mask by a fixed provisional rule (`he_tissue_v3` by default: every kind of tissue, only empty space meant to be left out; it kept 98.7 % of the tissue outlined on the cores used for development). It is a tissue
 region, to be used as a region (`region_mask`) in the next brick, never as cells. Preview it and
 look at the kept share first. To measure fibres between the nuclei, choose `he_tissue_v2` as
 the **Rule** in the closed **Advanced** section, which also holds the route, the memory
@@ -1629,7 +1629,7 @@ continues.
 | `folder_too_deep` | Error | Folders below the technical repeat. Move the images up, or select a lower folder as the experiment. |
 | `output_inside_experiment` | Error | The output folder is inside the experiment. Choose another. `calibrate` refuses it too, before it creates the folder or writes `calibration.csv` (`OutputInsideExperimentError` from `write_calibration` and `update_calibration`). Without an experiment given or recorded in the output folder it cannot be checked: `calibrate` then prints a one-line note on stderr and goes on. |
 | `no_images` | Error | No images to analyse (or all excluded). Check the folder. |
-| `unreadable_tiff` | Error | A TIFF file cannot be opened. Export it again, or exclude it. |
+| `unreadable_tiff` | Error | A TIFF file cannot be opened, or its end is missing (an interrupted copy or download). Copy or export it again, or exclude it. |
 | `unreadable_ome_zarr` | Error | A `.zarr` folder is not an OME-Zarr image that can be read; the message says why. That includes an image whose metadata do not name its axes (OME-NGFF 0.3 to 0.5 require them), and every OME-NGFF 0.1 or 0.2 store (their metadata never name the axes): the axes are never guessed. Re-save an 0.1 or 0.2 store as OME-NGFF 0.4 or later. Export it again as OME-Zarr (OME-NGFF 0.4 or 0.5) with its axes, or exclude it. |
 | `ome_zarr_axes_mismatch` | Error | An OME-Zarr image declares an axis with several planes that the experiment has no role for (or has no X/Y), or the confirmed roles give one of its axes another role than its metadata declares (for example its depth `z` confirmed as time `T`); the message names each image with its declared axes and the confirmed roles. An OME-Zarr image is read only with the roles it declares. Check the axis roles, or process it separately. |
 | `multiple_series` | Error | A file or OME-Zarr folder holds several images (positions, scenes, series, wells or fields). Export them separately, or exclude it. An Aperio SVS slide (`.svs`) is not refused for its thumbnail, label and macro images (see `svs_baseline_only`). |

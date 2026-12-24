@@ -248,7 +248,7 @@ filling. A pixel more than 3.5 % darker than that glass is tissue: nuclei, dense
 
 | Rule | Keeps | Use it for |
 |---|---|---|
-| `he_tissue_v3` (the default since v0.12.0) | All tissue; leaves out empty glass, lumens and fat holes of 800 pixels or more, and specks under 200 pixels | Tissue area, anything measured per tissue area, choosing where to look |
+| `he_tissue_v3` (the default since v0.12.0) | Every kind of tissue, nuclei included; leaves out empty glass, lumens and fat holes of 800 pixels or more, and specks under 200 pixels | Tissue area, anything measured per tissue area, choosing where to look |
 | `he_tissue_v2` (the default before) | Only the tissue **between** the nuclei: leaves out nuclei and red blood cells as well | Fibre measurements, for example in fiberfeatures, where nuclei would be measured as fibres |
 | `he_tissue_v1` | As `he_tissue_v2`, with the glass taken as pure white (255) | Repeating old runs; it keeps nothing when the glass is grey |
 
@@ -345,7 +345,8 @@ rule to it, and names the `--rule` that continues it and a free ID.
   pictures, delete its whole folder. A picture you edit under its own name is replaced when its
   mask is written again: keep edits elsewhere.
 - **One `tissue-mask` at a time per mask ID.** Two commands writing the same mask ID at once can
-  lose lines of `mask_lineage.jsonl`, and a mask without its line cannot be used: the command then
+  lose pictures of each other's masks and, if they save a mask in the same instant, a line of
+  `mask_lineage.jsonl`. A mask without its line cannot be used: the command then
   stops with an error after its last image, which names the masks and says what to do. Run them one
   after the other, or give each its own `--to`.
 - **Do not add files while it runs.** The experiment and masks folders are listed once, before the

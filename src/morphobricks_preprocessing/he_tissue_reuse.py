@@ -14,7 +14,8 @@ type removed). Its lines are still read (ADR 0005, owner decision 13).
 
 **One mask ID, one rule** (:func:`refuse_other_rule`). Masks of two rules under one ID would be
 declared, checked and measured as one mask, and their areas compared: an ID holding masks of
-another rule, or of another version of it, is refused before any pixel is read.
+another rule, or of another version of it, is refused before any pixel is read, and again right
+before the mask's line is written: another call may have written some while it was computed.
 """
 
 from __future__ import annotations
@@ -155,7 +156,7 @@ def refuse_other_rule(run: RunInputs, mask_id: str, rule: Mapping[str, Any]) -> 
         f"({', '.join(names)}, status {', '.join(sorted({r['status'] for r in held.values()}))}); "
         f"this call uses {_rule_name(rule)} ({rule['status']}). Masks of different rules keep "
         f"different things, so one mask ID never mixes them. {advice}. "
-        "Nothing was read or written."
+        "Nothing was written."
     )
 
 
@@ -204,11 +205,12 @@ def refuse_earlier(run: RunInputs, mask_id: str) -> None:
 def lost_lines(run: RunInputs, mask_id: str) -> tuple[str, str] | None:
     """Return the first mask of the type without its lineage line, and what to do; else None.
 
-    Asked once, after the last image of a batch: two calls that write one mask ID at the same
-    time each write the lineage file from the copy they read, so either can drop the other's
-    line. Every mask of the type is looked at, not this batch's only, for the last to finish may
-    have dropped the other's. The folder is listed before the lineage is read: a mask is put in
-    place after its line, so one that another call is writing now is no false alarm.
+    Asked once, after the last image of a batch: two calls that write one mask ID at the same time
+    each write the lineage file from the copy they read just before, so either can still drop the
+    other's line in that instant. Every mask of the type is looked at, not this batch's only, for
+    the last to finish may have dropped the other's. The folder is listed before the lineage is
+    read: a mask is put in place after its line, so one that another call is writing now is no
+    false alarm.
     """
     lineage = f"{mask_id}/{LINEAGE_FILENAME}"
     try:

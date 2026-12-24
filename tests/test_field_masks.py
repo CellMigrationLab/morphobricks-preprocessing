@@ -213,3 +213,18 @@ def test_an_experiment_run_without_its_masks_folder_is_refused(tmp_path):
     wf.register_masks(out, KINDS)
     refused = _refused(out, tmp_path / "field", masks=["Cells"])
     assert refused.code == "masks_folder_not_found" and "recorded no" in refused.message
+
+
+def test_a_mask_that_could_be_of_another_image_is_refused_as_the_whole_run_does(tmp_path):
+    """``image_03_b_Cells.tif`` is Cells of ``image_03_b`` or ``b_Cells`` of ``image_03``."""
+    root, out, masks = _masked(tmp_path)
+    second = NEW.replace("_03", "_03_b")
+    _image(root / NEW, 91)
+    _image(root / second, 92)
+    _mask(masks / second.replace(".tif", "_Cells.tif"))
+    whole = mp.plan_preprocessing(root, out, masks_folder=masks).preflight.masks.issues
+    assert "ambiguous_mask" in {issue.code for issue in whole}
+    refused = _refused(out, tmp_path / "field", second, masks=["Cells"])
+    assert refused.code == "field_does_not_fit"
+    assert "ambiguous_mask" in {issue.code for issue in refused.issues}
+    assert not (tmp_path / "field").exists()

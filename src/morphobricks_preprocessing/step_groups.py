@@ -40,15 +40,20 @@ class StepWords:
     action: str
 
 
+ROUNDING = 1e-9
+"""Added to a tolerance, for the rounding of the steps: without it 0.99 and 1 differ by more than
+1 %. It covers a step of 0.1 taken from a stage height of 10,000; no stage or clock is as exact."""
+
+
 def same_step(a: float, b: float, tolerance: float) -> bool:
     """Return True when two steps differ by at most ``tolerance`` of the larger."""
-    return abs(a - b) <= tolerance * max(a, b)
+    return abs(a - b) <= (tolerance + ROUNDING) * max(a, b)
 
 
 def even_steps(steps: tuple[float, float, float], tolerance: float) -> bool:
     """Return True when the shortest and longest steps are within ``tolerance`` of the mean."""
     low, mean, high = steps
-    limit = tolerance * mean
+    limit = (tolerance + ROUNDING) * mean
     return low > 0 and mean - low <= limit and high - mean <= limit
 
 
