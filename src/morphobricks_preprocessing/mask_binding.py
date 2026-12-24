@@ -25,11 +25,15 @@ label image its inventory digest); the content SHA-256 is opt-in (``verify_conte
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 
 from .fingerprint import Fingerprint
+from .manifest import MANIFEST_FILENAME, RunManifest, read_manifest
+from .manifest_versions import CONTENT_KEY
 from .masks import MaskFile, MaskInventory
+from .run_folder_errors import run_folder_stale, run_folder_unrecorded
+from .shell_words import by_hand_text, quote_word
 from .source_content import current_content
 from .validation import ValidationIssue, agree, error, plural
 
@@ -181,6 +185,80 @@ def mask_changed_issue(
         paths,
         "Wait until nothing is writing to these masks (a segmentation or a copy still "
         "running), then run again: the images already read resume from their staged rows.",
+    )
+
+
+def recorded_mask_issues(
+    masks: MaskInventory, manifest: RunManifest, images: Collection[str], output: Path
+) -> tuple[ValidationIssue, ...]:
+    """Return the errors for the run's masks edited, removed or added since the run.
+
+    Opening the run would refuse them, and only a new run records them, so the mask step must not
+    say that they can be used. They are compared by the fingerprints taken with their headers: no
+    file is read. The codes and texts are the opening's. A mask whose header has its own error is
+    left to that one.
+
+    Parameters
+    ----------
+    masks
+        The masks found now, in the masks folder the run recorded, with their headers bound.
+    manifest
+        The run's manifest.
+    images
+        The images of the step: the masks of an image left out are not missed.
+    output
+        The run's output folder, for the commands.
+    """
+    known, types = {m["path"]: m for m in _recorded_files(manifest) if m["image"] in images}, set()
+    types.update((manifest.masks or {}).get("types", ()))
+    now = {mask.path: mask for mask in masks.files}
+    named = {path for issue in masks.issues if issue.is_error for path in issue.paths}
+    changed = [
+        path
+        for path, entry in known.items()
+        if path not in named
+        and (path not in now or now[path].bound not in (None, Fingerprint.recorded(entry)))
+    ]
+    ran = {entry.relative_path for entry in manifest.files}
+    added = [
+        path
+        for path, mask in now.items()
+        if path not in known and mask.mask_type in types and mask.image in ran
+    ]
+    refusals = [run_folder_stale(sorted(changed), "fingerprint")] if changed else []
+    refusals += [run_folder_unrecorded(sorted(added))] if added else []
+    return tuple(error(r.code, str(r), r.paths, _run_first(output)) for r in refusals)
+
+
+def refuse_other_contents(contents: Mapping[tuple[str, str], str | None], output: Path) -> None:
+    """Refuse masks whose content, as the scan just hashed it, is not the one the run recorded.
+
+    A mask edited with its size and time kept, which :func:`recorded_mask_issues` cannot see.
+    ``contents`` holds the SHA-256 by image and mask path, None where none was taken.
+    """
+    try:
+        recorded = _recorded_files(read_manifest(output / MANIFEST_FILENAME))
+    except (OSError, ValueError):
+        return
+    pairs = {(m["image"], m["path"]): m[CONTENT_KEY] for m in recorded if CONTENT_KEY in m}
+    changed = sorted(p[1] for p, sha in contents.items() if sha and pairs.get(p, sha) != sha)
+    if changed:
+        raise run_folder_stale(changed, "content", at_end=True, note=_run_first(output))
+
+
+def _recorded_files(manifest: RunManifest) -> Sequence[Mapping]:
+    """Return the manifest's mask entries."""
+    return (manifest.masks or {}).get("files", ())
+
+
+def _run_first(output: Path) -> str:
+    """Return what to do about masks the run did not record as they are: run, then the mask step."""
+    folder = quote_word(str(output))
+    return (
+        "Only a run records the masks: first run preprocessing again (morphobricks-preprocessing "
+        f"run --output {folder}), then check the masks again (morphobricks-preprocessing masks "
+        f"--output {folder}). In the notebook: run again, then Describe the masks."
+        + by_hand_text(str(output))
     )
 
 

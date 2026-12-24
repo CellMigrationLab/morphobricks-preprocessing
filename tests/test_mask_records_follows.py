@@ -94,6 +94,8 @@ def test_a_file_changed_with_its_time_set_back_has_the_page_of_a_fresh_read(made
     preprocess(made)
     page(made)
     rewrite(made / folder / PATHS[1])
+    if folder != "exp":
+        preprocess(made)  # the mask step refuses a mask the run did not record as it is
     assert page(made) == page(made, anew=True)
 
 

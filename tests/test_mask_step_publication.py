@@ -48,6 +48,9 @@ def test_a_report_that_cannot_be_written_leaves_the_published_pair(clean, monkey
     data = tifffile.imread(mask)
     tifffile.imwrite(mask, np.where(data > 0, data, 7).astype(data.dtype))  # another mask
     os.utime(mask, (1, 1))
+    # Refused before it is read, unless a run recorded it: here only the writing is tested.
+    monkeypatch.setattr(mask_step, "recorded_mask_issues", lambda *args: ())
+    monkeypatch.setattr(mask_step, "refuse_other_contents", lambda *args: None)
     _fail_report(monkeypatch)
     with pytest.raises(OSError, match="disk full"):
         describe_masks(prepare_mask_step(None, clean.output))

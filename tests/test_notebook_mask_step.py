@@ -198,12 +198,26 @@ def test_mask_errors_since_the_run_are_shown_and_nothing_is_read(tmp_path):
     assert not (output_of(root) / MASK_REPORT_FILENAME).exists()
 
 
+def test_masks_edited_since_the_run_say_to_run_first(tmp_path):
+    root, masks = experiment(tmp_path), nested_masks(tmp_path)
+    nb, _ = ran(root, masks)
+    assert nb.run().written
+    write_data(masks / "cells" / IMAGES[0], np.eye(16, dtype=np.uint16) * 7)
+    os.utime(masks / "cells" / IMAGES[0], ns=(1, 1))
+    nb.mask_step_button.click()
+    assert "no mask was read" in nb.mask_step_status.value
+    said = nb.mask_step_result.value
+    assert "RUN_FOLDER_STALE" in said and f"cells/{IMAGES[0]}" in said
+    assert "In the notebook: run again, then Describe the masks." in said
+    assert not (output_of(root) / MASK_REPORT_FILENAME).exists()
+
+
 def test_masks_whose_labels_cannot_be_used_get_a_red_card(tmp_path):
     root = experiment(tmp_path)
     masks = nested_masks(tmp_path)
-    nb, _ = ran(root, masks)
-    assert nb.run().written
     write_data(masks / "cells" / IMAGES[0], np.full((16, 16), 2**31, np.uint32))
+    nb, _ = ran(root, masks)
+    assert nb.run().written  # a run reads the masks' headers only
     assert nb._on_describe_masks() is None
     assert "The masks cannot be used." in nb.mask_step_status.value
     assert "Nothing was written." in nb.mask_step_status.value

@@ -13,10 +13,12 @@ import pytest
 import tifffile
 
 from described_tree import main_described, run_described
-from morphobricks_preprocessing import RunInputs
+from morphobricks_preprocessing import RunInputs, source_content
 from morphobricks_preprocessing.axes import prefill_mapping
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.run import RunMode
+from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run_folder_errors import RunFolderError
 from older_manifests import as_version_7
 
@@ -140,14 +142,69 @@ def test_masks_declared_after_a_first_run_and_a_mask_step_run_twice_are_accepted
     RunInputs.open(out).refuse_changed_content()
 
 
-def test_the_mask_step_alone_does_not_accept_a_rewritten_mask(tree):
+def _edit(path):
+    tifffile.imwrite(path, np.eye(8, dtype=np.uint16) * 3, metadata={"axes": "YX"})
+    os.utime(path, ns=(1, path.stat().st_mtime_ns + 10**9))
+
+
+CHANGES = {
+    "edited": (lambda masks: _edit(masks / MASK), "RUN_FOLDER_STALE", MASK),
+    "kept size and time": (lambda masks: _rewrite(masks / MASK), "RUN_FOLDER_STALE", MASK),
+    "removed": (lambda masks: (masks / MASK).unlink(), "RUN_FOLDER_STALE", MASK),
+}
+
+
+@pytest.mark.parametrize("change", CHANGES)
+def test_the_mask_step_alone_says_that_a_run_comes_first(tree, capsys, change):
+    make, code, path = CHANGES[change]
     out = _run(tree)
-    _rewrite(tree[1] / MASK)
-    main_described(["masks", tree[0], "--output", out])
-    assert _refused(lambda: RunInputs.open(out)).paths == (MASK,)
+    assert main(["masks", "--output", str(out)]) == 0
+    assert "can now be used" in " ".join(capsys.readouterr().out.split())
+    written = (out / "mask_relationships.json").read_bytes()
+    make(tree[1])
+    assert main(["masks", "--output", str(out)]) == 1
+    said = " ".join(capsys.readouterr().out.split())
+    assert code in said and path in said and "can now be used" not in said
+    assert "Mask check completed" not in said
+    first, then = (f"morphobricks-preprocessing {step} --output {out}" for step in ("run", "masks"))
+    assert 0 < said.index(first) < said.index(then)
+    assert (out / "mask_relationships.json").read_bytes() == written
+    assert _refused(lambda: RunInputs.open(out)).paths == (path,)  # as the opening does
+    if change != "removed":
+        _run(tree)
+        assert main(["masks", "--output", str(out)]) == 0
+        RunInputs.open(out).refuse_changed_content()
+
+
+def test_the_mask_step_names_a_mask_added_since_the_run(tree, capsys):
+    added = tree[1] / MASK
+    data = added.read_bytes()
+    added.unlink()
+    out = _run(tree)
+    added.write_bytes(data)
+    assert main(["masks", "--output", str(out)]) == 1
+    said = capsys.readouterr().out
+    assert "RUN_FOLDER_UNRECORDED" in said and MASK in said
     _run(tree)
-    assert main_described(["masks", tree[0], "--output", out]) == 0
-    RunInputs.open(out).refuse_changed_content()
+    assert main(["masks", "--output", str(out)]) == 0
+
+
+def test_the_mask_step_leaving_an_image_out_does_not_miss_its_mask(tree):
+    out = _run(tree)
+    assert main(["masks", "--output", str(out), "--exclude", "ctrl/a.tif"]) == 0
+
+
+def test_the_comparison_reads_no_mask_whole_again(tree, monkeypatch):
+    out = _run(tree)
+    hashed, real = [], source_content.source_content_sha256
+    monkeypatch.setattr(
+        source_content, "source_content_sha256", lambda p: hashed.append(p.name) or real(p)
+    )
+    step = prepare_mask_step(None, out)
+    assert step.ready and hashed == []
+    describe_masks(step)
+    masks = [name for name in hashed if name == "a.tif"]
+    assert len(masks) <= 3  # the scan's two of the mask and the page's one of the image
 
 
 def test_the_progress_tells_each_file(tree):
