@@ -32,7 +32,7 @@ from morphobricks_preprocessing.report_page_source import (
     ReportSourceError,
     recorded_page_inputs,
 )
-from morphobricks_preprocessing.run import pipeline, report_step
+from morphobricks_preprocessing.run import mask_step, pipeline, report_step
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
 
@@ -219,7 +219,10 @@ def test_an_interrupted_mask_step_leaves_a_page_marked_outdated(tmp_path, monkey
     assert report_kit.PENDING_MARK not in _page(clean.output)
 
 
-def test_masks_of_another_inventory_give_no_relationships(tmp_path):
+def test_masks_of_another_inventory_give_no_relationships(tmp_path, monkeypatch):
+    # The step stops before the page for such a mask; the page alone is tested here.
+    monkeypatch.setattr(mask_step, "recorded_mask_issues", lambda *args: ())
+    monkeypatch.setattr(mask_step, "refuse_other_contents", lambda *args: None)
     clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32), mask_types=("Cells",))
     mask = sorted(clean.masks.rglob("*.tif"))[0]
     stat = mask.stat()

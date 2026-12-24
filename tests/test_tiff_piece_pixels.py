@@ -113,8 +113,8 @@ def test_the_mask_step_and_a_mask_file_refuse_a_short_piece(tmp_path):
         _write(tmp_path / f"exp/c/{name}.tif", short=False)
         mask = _write(tmp_path / f"masks/Cells/c/{name}.tif", short=False)
     np.testing.assert_array_equal(read_mask_file(mask), DATA)
+    _write(mask)  # a run reads the masks' headers only
     result = run_described(tmp_path / "exp", YX, masks_folder=tmp_path / "masks")
-    _write(mask)
     with pytest.raises(ValueError, match=rf"b\.tif .*{SHORT}"):
         check_masks(result.output_folder)
     with pytest.raises(ValueError, match=rf"b\.tif .*{SHORT}"):

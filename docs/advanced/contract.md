@@ -1549,7 +1549,7 @@ one as it was, shows none of its refusals on the report page, and returns the wa
 the run's own masks folder first compares them with the run, by the fingerprints it took with their
 headers (no file is read for it). A mask edited or removed since is the error `RUN_FOLDER_STALE`, and one
 added to a recorded mask type `RUN_FOLDER_UNRECORDED`, with the text of `RunInputs.open` (§21.1), which
-would refuse the run: no mask is read, nothing is written, and the action gives the commands, `run` and
+would refuse the run: no mask is read, nothing is written (the report page stays as it was), and the action gives the commands, `run` and
 then `masks`. With `verify_content` a mask edited with its size and time kept is found from the SHA-256
 the scan takes anyway: the step then ends with `RUN_FOLDER_STALE` and writes no report.
 
