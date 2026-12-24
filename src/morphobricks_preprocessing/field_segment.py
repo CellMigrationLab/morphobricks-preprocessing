@@ -109,8 +109,8 @@ def recorded_way(folder: Path, mask_type: str) -> RecordedWay:
             "masks_not_recorded",
             f"All masks {mask_type} in {folder} were replaced or changed since their segmentation "
             "settings were recorded, so how the masks there now were made is not known.",
-            "Segment the images already there again with the Cellpose notebook or segment_dataset, "
-            "with overwrite, which records the settings; or save the masks of new images yourself.",
+            "Save the masks of new images yourself; or segment the images again with overwrite, "
+            "which replaces the masks there now, hand corrections included (keep a copy).",
         )
     if len(ways) > 1:
         raise FieldRefused(
