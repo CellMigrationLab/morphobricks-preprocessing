@@ -126,7 +126,9 @@ size of the images (section 3b) when images differ.
   exactly 1,023, 4,095 or 16,383, with 5 (`LEAST_PIXELS`) pixels or more at it and more than 3 (`PILE`)
   times the mean number at each of the 16 (`BELOW`) values below, in an image without any higher value,
   has a "Please check" card (`report_page_saturation.camera_card`). From the histogram rows, in memory
-  only: whole-number pixels whose every value has its own bin.
+  only: whole-number pixels whose every value has its own bin. The same at 65,472, 65,520 and 65,532
+  where every value of the plane is a multiple of 64, 16 or 4: the values of such a camera multiplied
+  to fill 16 bits.
 - **Names.** `PageInputs.condition` shows a condition by its described name in every graph, table,
   card and caption, unless another condition has the same name; the first table gives the folder too.
 - **Z-stacks.** The first card and the table under "Z-stacks" give the height, the width, the size

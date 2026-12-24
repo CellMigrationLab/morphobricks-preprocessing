@@ -7,7 +7,8 @@
   or more from the first three to the last three time points. It says that this can be a dye still
   entering, bleaching or the biology, and that the images cannot tell. Provisional limits.
 - Report page: a "Please check" card names images cut off at the highest value of a 10-, 12- or 14-bit
-  camera (1,023, 4,095 or 16,383) stored in 16-bit files. Images kept as Z-stacks are not looked at.
+  camera (1,023, 4,095 or 16,383) stored in 16-bit files, also when the values were multiplied to fill 16
+  bits. Images kept as Z-stacks are not looked at.
   Provisional limits.
 - Report page: an image or slide scan in a format that is not read, such as `.ndpi`, is named as missing
   from the run, with how to convert it, instead of "No action needed if these are not images".

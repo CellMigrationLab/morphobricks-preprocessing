@@ -446,7 +446,7 @@ def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
     line = saturation_line(with_findings(inputs, found))
     for said in (line, none, shown):  # a camera's limit is looked for, others are not seen
         assert "12-bit camera at 4,095" in said and "no saturation" not in said
-        assert "piled up at 1,023, 4,095 and 16,383 only" in said
+        assert "piled up at 1,023, 4,095 and 16,383, and" in said
     assert "None of the 2 image channels has one" in none
     every = tuple(replace(s, saturated_fraction=(0.0004,)) for s in found.summaries)
     every = saturation_html(with_findings(inputs, replace(found, summaries=every)))

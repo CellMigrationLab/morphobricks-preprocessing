@@ -3,7 +3,8 @@
 A 10-, 12- or 14-bit camera writes no value above 1,023, 4,095 or 16,383 into a 16-bit file, so
 its saturated pixels are not at the highest value the file can hold. They show in the histogram:
 the highest value of the plane is exactly one of these, and many pixels are at it, a pile, where a
-stain that just ends there has as few as at the values below.
+stain that just ends there has as few as at the values below. The same holds for such values
+multiplied to fill 16 bits (:data:`CAMERA_LIMITS`).
 
 Provisional limits (owner decision of 24 December 2026). For the report page only: nothing is
 recorded, no warning code or exit code depends on it. A Z-stack kept whole has no histogram and is
@@ -15,16 +16,21 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+import numpy as np
 from morphobricks_normalization.histogram import PlaneHistogram
 from morphobricks_normalization.records import PlaneRecord
 
-CAMERA_LIMITS = (1023, 4095, 16383)
-"""The highest values of a 10-, a 12- and a 14-bit camera."""
+CAMERA_LIMITS = {1023: 1, 4095: 1, 16383: 1, 65472: 64, 65520: 16, 65532: 4}
+"""The highest values of a 10-, a 12- and a 14-bit camera, and the step between two values.
+
+The last three are the same cameras' values stretched to 16 bits: every value is then a multiple
+of 64, 16 or 4."""
 LEAST_PIXELS = 5
 """Pixels at the limit in one plane, at least."""
 PILE = 3
 """And more than this many times the mean number at each of the :data:`BELOW` values below it."""
 BELOW = 16
+"""Values below the limit it is compared with."""
 
 
 @dataclass(frozen=True)
@@ -42,10 +48,12 @@ def pile(histogram: PlaneHistogram) -> int:
     top = histogram.pixel_max
     if top not in CAMERA_LIMITS or not histogram.is_exact:
         return 0
-    values = histogram.representatives  # is_exact: one value in each bin
-    counts = histogram.counts
-    here = int(counts[values == top].sum())
-    below = int(counts[(values >= top - BELOW) & (values < top)].sum())
+    step, held = CAMERA_LIMITS[top], np.flatnonzero(histogram.counts)
+    values, counts = histogram.representatives[held], histogram.counts[held]
+    if (values % step).any():
+        return 0
+    here = int(counts[values == top].sum())  # is_exact: one value in each bin
+    below = int(counts[(values >= top - BELOW * step) & (values < top)].sum())
     return here if here >= LEAST_PIXELS and here * BELOW > PILE * below else 0
 
 

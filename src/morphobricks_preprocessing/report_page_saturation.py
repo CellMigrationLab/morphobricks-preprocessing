@@ -31,8 +31,9 @@ GLASS = (
 )
 FEWER_BITS = (
     "A camera with fewer bits than the files saturates below that value (a 12-bit camera at "
-    "4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383 only, and not in "
-    "images kept as Z-stacks: look at the highest value of each channel in Fiji too."
+    "4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these values "
+    "multiplied to fill 16 bits, but not in images kept as Z-stacks: look at the highest value of "
+    "each channel in Fiji too."
 )
 """Said wherever the page speaks of the highest value a file can hold."""
 
@@ -216,11 +217,11 @@ def camera_card(inputs: PageInputs) -> list[Action]:
             "check",
             f"Brightness may be cut off at {named} in {images}",
             f"The highest value there is exactly {named}, the highest a 10-, 12- or 14-bit camera "
-            "can give, and pixels pile up at it. Their true brightness is then lost, although the "
+            "gives, and pixels pile up at it. Their true brightness is then lost, although the "
             "files could hold higher values.",
             (
                 "Look up how many bits the camera had: 1,023 is 10 bits, 4,095 is 12, 16,383 is "
-                "14.",
+                "14 (65,472, 65,520 and 65,532 where the values were multiplied to fill 16 bits).",
                 "If it is the camera's limit, do not compare how bright this stain is in these "
                 "images. Shape and position can still be measured.",
                 "If you image again: lower the exposure or the laser power.",
