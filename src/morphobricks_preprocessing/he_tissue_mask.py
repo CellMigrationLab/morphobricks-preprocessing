@@ -70,8 +70,10 @@ from .he_tissue_reuse import (
     collision,
     differences,
     existing_line,
+    only_writer,
     refuse_earlier,
     refuse_other_rule,
+    roll_back,
 )
 from .he_tissue_rule import (
     DEFAULT_RULE,
@@ -103,7 +105,6 @@ from .mask_lineage import (
     little_endian,
     published_lines,
     remove_staged,
-    roll_back_pending,
 )
 from .planes import DEFAULT_MEMORY_LIMIT
 from .run_inputs_error import RunInputsError
@@ -460,12 +461,13 @@ def whole_plane_mask(run: RunInputs, ready: Prepared, memory_limit: int) -> Tiss
             found_differences = ["the stored file's pixels (output content_sha256)"]
         raise collision(relative, found_differences)
     keep = computed.preview.components.keep
-    roll_back_pending(run.masks_root, relative)  # before staging: it removes staged leftovers
+    roll_back(run, relative)  # before staging: it removes staged leftovers
     staged = [stage(run, found, line, ready.inspection,
                     lambda: whole_plane_pictures(computed.preview))]  # fmt: skip
     output = keep.astype(np.uint8)
     published(run, found, relative, staged,
-              lambda: publish_mask(run.masks_root, relative, output, line),
+              lambda: publish_mask(run.masks_root, relative, output, line,
+                                   lambda: only_writer(run, relative, ready.record)),
               ready.checks)  # fmt: skip
     return published_result(run, found.relative_path, relative, glass)
 

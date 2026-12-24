@@ -223,17 +223,20 @@ def _folder_masks(
     issues += _hidden_issues(hidden)
     issues += _unreadable_issues(folder, _not_ignored(links.unreadable, discovery, ignore))
     if ambiguous:
-        issues.append(
-            error(
-                "ambiguous_mask",
-                f"{plural(len(ambiguous), 'mask')} could belong to more than one image or mask "
-                "type (an image name that starts another image's name, or a path that fits both "
-                "layouts), so they cannot be paired.",
-                ambiguous,
-                "Rename the masks (or the images) so that each mask names one image and one type.",
-            )
-        )
+        issues.append(ambiguous_issue(ambiguous))
     return files, issues
+
+
+def ambiguous_issue(paths: list[str]) -> ValidationIssue:
+    """Return the refusal of masks that could belong to more than one image or mask type."""
+    return error(
+        "ambiguous_mask",
+        f"{plural(len(paths), 'mask')} could belong to more than one image or mask "
+        "type (an image name that starts another image's name, or a path that fits both "
+        "layouts), so they cannot be paired.",
+        paths,
+        "Rename the masks (or the images) so that each mask names one image and one type.",
+    )
 
 
 def _not_ignored(

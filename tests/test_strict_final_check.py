@@ -230,3 +230,23 @@ def test_a_refused_publication_whose_record_cannot_be_removed_is_never_committed
     assert finish_publication(out) == "discarded"
     assert not (out / PUBLISH_FOLDER).exists() and (out / MASK_REPORT).exists()
     assert outputs(out) == earlier
+
+
+@pytest.mark.parametrize("verify", [True, False])
+def test_an_image_saved_again_while_the_report_is_written_is_refused(
+    experiment, monkeypatch, verify
+):
+    """The images were compared only before the report page, which can take minutes."""
+    root, out = experiment
+    page = run_module.pipeline.write_run_page
+
+    def saved_meanwhile(*args, **kwargs):
+        os.utime(root / IMAGES[1], ns=(1, 1_000_000_000))
+        return page(*args, **kwargs)
+
+    monkeypatch.setattr(run_module.pipeline, "write_run_page", saved_meanwhile)
+    mode = RunMode("full", verify_content=verify)
+    result = run_described(root, TYX, output_folder=out, mode=mode)
+    assert not result.written and not (out / "run_manifest.json").exists()
+    (issue,) = [i for i in result.issues if i.code == "source_changed_during_run"]
+    assert issue.paths == (IMAGES[1],)

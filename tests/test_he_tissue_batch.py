@@ -198,11 +198,11 @@ def test_a_line_lost_during_the_batch_is_a_failure_that_says_what_to_do(run):
     assert again.complete and [r.published for r in again.written] == [True, False, False]
 
 
-def test_a_line_of_another_call_dropped_by_the_last_mask_is_a_failure_too(run, monkeypatch):
-    """The other call ended well before; this one then wrote its older copy of the lineage."""
+def test_a_line_another_call_adds_while_a_mask_is_written_is_kept(run, monkeypatch):
+    """The lineage was read before the mask was written, and that older copy was put back."""
     original, called = mask_lineage._write_temporary, []
 
-    def write(target, fill):  # after the lineage was read, before it is written
+    def write(target, fill):
         if target.name == "c.tif" and not called:
             called.append(True)
             other = RunInputs.open(run.output_folder)
@@ -211,7 +211,8 @@ def test_a_line_of_another_call_dropped_by_the_last_mask_is_a_failure_too(run, m
 
     monkeypatch.setattr(mask_lineage, "_write_temporary", write)
     made = generate_tissue_masks(run, mask_id="HET", images=[A, B, C])
-    assert called and len(made.written) == 3 and made.failed[0] == "HET/CTRL/rep1/d.tif"
+    assert called and made.complete and len(made.written) == 3
+    assert len(mask_lineage.published_lines(run.masks_root, run.masks_root / "HET")) == 4
 
 
 def test_a_lineage_file_that_cannot_be_read_after_the_last_image_is_a_failure(run, monkeypatch):
@@ -238,3 +239,25 @@ def test_the_command_exits_1_when_a_line_was_lost(run, monkeypatch, capsys):
     assert main(args) == 1
     printed = capsys.readouterr().out
     assert "cannot be used: HET/CTRL/rep1/a.tif" in printed and "declare-masks" not in printed
+
+
+def test_two_calls_with_different_rules_never_mix_under_one_mask_id(run, monkeypatch):
+    """Both looked for another rule's masks before either had written one."""
+    original, called = helper.stage, []
+
+    def stage(*args):  # A is computed, not written yet
+        if not called:
+            called.append(True)
+            other = RunInputs.open(run.output_folder)
+            assert generate_tissue_masks(
+                other, mask_id="HET", rule="he_tissue_v3", images=[D]
+            ).complete
+        return original(*args)
+
+    monkeypatch.setattr(helper, "stage", stage)
+    made = generate_tissue_masks(run, mask_id="HET", rule="he_tissue_v2", images=[A])
+    assert called and not made.written and made.failed[0] == A
+    assert "never mixes them" in made.failed[1]
+    lines = mask_lineage.read_lineage(run.masks_root / "HET")
+    assert [line.output_path for line in lines] == ["HET/CTRL/rep1/d.tif"]
+    assert not (run.masks_root / "HET/CTRL/rep1/a.tif").exists()

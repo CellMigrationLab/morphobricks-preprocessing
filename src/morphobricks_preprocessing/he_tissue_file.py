@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import math
 import zlib
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -199,13 +200,17 @@ def check_scratch(path: Path, shape: tuple[int, int]) -> None:
 
 
 def publish_mask(
-    masks_root: Path, relative: str, mask: np.ndarray, record: Mapping[str, object]
+    masks_root: Path,
+    relative: str,
+    mask: np.ndarray,
+    record: Mapping[str, object],
+    only_writer: Callable[[], AbstractContextManager] = nullcontext,
 ) -> None:
     """Publish a mask held whole and its lineage line (the whole-plane route).
 
     :func:`.mask_lineage.publish_file`'s three steps with :func:`write_mask`: the file is
     re-read, its layout checked and its pixels' digest compared with the line's before the line
-    is written.
+    is written. ``only_writer`` as there.
 
     Raises
     ------
@@ -226,4 +231,4 @@ def publish_mask(
             raise ValueError(f"{relative} did not re-read as written; nothing was published")
         return record
 
-    publish_file(masks_root, relative, write, finish)
+    publish_file(masks_root, relative, write, finish, only_writer)
