@@ -120,11 +120,9 @@ def next_steps(
         ]
     else:  # the headers leave an axis without a name: the run then needs --axes
         axes = f" {axes_option(answer.mapping.roles_string)}" if answer.stated else ""
-        steps = [
-            f"  {check}{options}",
-            f"  {run}{axes}{options}",
-            "If check suggests an --axes value, review it and give it to run.",
-        ]
+        steps = [f"  {check}{axes}{options}", f"  {run}{axes}{options}"]
+        if not axes:
+            steps.append("If check suggests an --axes value, review it and give it to run.")
     return [
         "Next, check the experiment and run preprocessing:",
         *steps,
@@ -151,7 +149,7 @@ def _z_stack_steps(
     scan, said_by = result.scan, HEADER_ROLES if args.axes is None else GIVEN_ROLES
     kept = [
         keep,
-        f"  morphobricks-preprocessing check {given} --keep-z-stacks",
+        f"  morphobricks-preprocessing check {given}{roles} --keep-z-stacks",
         f"  morphobricks-preprocessing run {given}{roles} --keep-z-stacks",
     ]
     stopped = why_no_copies(

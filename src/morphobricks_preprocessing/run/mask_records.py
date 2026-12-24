@@ -17,6 +17,8 @@ page. Only where content is checked: nothing else finds a file changed with its 
 They are kept, and used, only while no change time of the image and its masks moved since before
 they were hashed (:meth:`MaskRecords._moved`): the numbers are then of the content they are kept
 under. Where a file has none (on Windows, or OME-Zarr folders) every page reads the images.
+Some USB, network and FUSE drives keep no true change time, which cannot be told here: the limit
+that :mod:`..content_memo` states.
 """
 
 from __future__ import annotations

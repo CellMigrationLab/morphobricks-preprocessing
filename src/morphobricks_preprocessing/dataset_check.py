@@ -8,7 +8,8 @@ command prints its result:
    over where none is given, so the check covers what the next run will read;
 3. the folder and header check (:func:`.run.preflight.preflight`, no pixel read), with the
    axis roles the headers **suggest** reviewed (:func:`.run.check_step.suggested_review`):
-   they are a suggestion, never confirmed here, and the run needs them confirmed;
+   they are a suggestion, never confirmed here, and the run needs them confirmed. The roles
+   given with ``axes`` are judged instead, as the run judges them;
 4. mask types found that the description does not declare (``R_MASK_TYPE_NOT_DECLARED``, as
    the run refuses them), OME-Zarr stores whose chunks leave no window within the memory limit,
    and the image type the headers (or the description) suggest;
@@ -28,14 +29,16 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TypedDict, Unpack
 
 from .axes import AxisMapping, AxisReview
+from .axis_check import ConfirmedAxes
 from .axis_review import review_axes
-from .dataset_axes import AxisAnswer, axes_for_run
+from .dataset_axes import AXES_MISFIT, AXES_TEXT, AxisAnswer, axes_for_run, resolve_axes
 from .dataset_scan import path_list
 from .description_run_text import physical_issues
 from .discovery import default_output_folder
+from .fingerprint import unchanged_confirmation
 from .frame_intervals import image_intervals, interval_warnings
 from .image_consistency import ARRANGED_DIFFERENTLY
 from .image_type import ImageTypeReview, review_image_type
@@ -54,7 +57,7 @@ from .run.preflight import Preflight, preflight
 from .run.recorded import GivenInputs, recorded_masks_folder, resolve_inputs, usable
 from .run.reuse import read_previous
 from .unit_consistency import unit_checked
-from .validation import ValidationIssue, has_errors, warning
+from .validation import ValidationIssue, error, has_errors, warning
 from .window_chunks import check_window_chunks
 from .z_steps import z_step_warnings
 from .zarr_missing import chunk_warnings, image_chunks, left_out
@@ -65,10 +68,12 @@ class DatasetCheck:
     """What validating a dataset found; nothing in it is confirmed for the user.
 
     ``refusal`` is ``A_DESCRIPTION_REQUIRED`` when the output folder holds no published
-    description (then nothing else ran). ``preflight`` is the folder and header check;
-    ``axis_review`` reviews the **suggested** roles ``suggested_axes`` (pass them to the run only
-    once you confirmed them). ``taken_over`` names the earlier run's inputs reused. ``report``
-    is the report written (None when not asked, or refused with ``report_refusal``).
+    description (then nothing else ran), or ``axes_do_not_fit`` for roles that do not fit the
+    images' axes. ``preflight`` is the folder and header check;
+    ``axis_review`` reviews the roles you gave, else the **suggested** ones: ``suggested_axes``
+    (pass suggested roles to the run only once you confirmed them). ``taken_over`` names the
+    earlier run's inputs reused. ``report`` is the report written (None when not asked, or
+    refused with ``report_refusal``).
     """
 
     experiment: Path
@@ -95,7 +100,7 @@ class DatasetCheck:
 
     @property
     def suggested_axes(self) -> AxisMapping | None:
-        """The roles the headers suggest (None when none can be suggested); not confirmed."""
+        """The roles you gave, else those the headers suggest (None: none); not confirmed."""
         return None if self.preflight is None else self.preflight.suggested_mapping
 
     @property
@@ -200,18 +205,21 @@ def undeclared_masks(pre: Preflight, output: Path) -> list[ValidationIssue]:
     return physical_issues(undeclared_mask_types(found.description, pre.masks.types))
 
 
-def described(pre: Preflight, output: Path) -> tuple[Preflight, tuple[ValidationIssue, ...]]:
+def described(
+    pre: Preflight, output: Path, roles: Mapping[str, AxisMapping] | None = None
+) -> tuple[Preflight, tuple[ValidationIssue, ...]]:
     """Return the preflight as the run judges a described experiment, and the layout refusals.
 
     The experiment-wide channel, pixel-type and dimension checks are replaced by the
     description's own per unit (:func:`.run.description_run.described_preflight`), as in the
     run; the description's layout and per-type checks are added. The physical checks need
-    confirmed axis roles, which ``check`` never has, so they are left to the run.
+    confirmed axis ``roles`` by image: without any given to ``check``, they are left to the run.
     """
     found, problems = load_description(output)
     if found is None:  # unreadable: the run refuses it with these words
         return pre, tuple(problems)
-    return described_preflight(pre), tuple(check_description(found, pre, None)[1])
+    kept = described_preflight(pre, with_roles=roles is not None)
+    return kept, tuple(check_description(found, pre, roles)[1])
 
 
 @dataclass(frozen=True)
@@ -275,24 +283,36 @@ def check_findings(
     missing_as_singleton: bool = False,
     keep_z_stacks: bool = False,
     write: bool = True,
+    axes: AxisMapping | ConfirmedAxes | None = None,
 ) -> DatasetCheck:
     """Judge a folder check as the next run will and write its report: ``check``'s one sequence.
 
-    Called by :func:`validate_dataset` and by the notebook's folder check (the same report).
+    Called by :func:`validate_dataset` and by the notebook's folder check (the same report, made
+    before the user names the axes there). ``axes`` are the roles the user gave the run, judged
+    in place of the suggested ones.
     Raises ``OSError`` when the report cannot be written.
     """
+    if axes is not None:  # a plain stack changed since it was confirmed is not covered, as in 'run'
+        axes = unchanged_confirmation(axes, found.discovery.root)
     pre, review = suggested_review(
-        found, missing_as_singleton=missing_as_singleton, keep_z_stacks=keep_z_stacks
+        found,
+        missing_as_singleton=missing_as_singleton,
+        keep_z_stacks=keep_z_stacks,
+        given=axes,
     )
     undeclared: tuple[ValidationIssue, ...] = ()
     if is_published(output):
-        pre, layout = described(pre, output)
-        undeclared = (*layout, *undeclared_masks(pre, output))
+        roles = None if axes is None else review.file_mappings
+        pre, layout = described(pre, output, roles)
+        undeclared = tuple(dict.fromkeys((*layout, *undeclared_masks(pre, output))))
     if review is None and keep_z_stacks:  # no one --axes fits: the run refuses that too
         clash = (i for i in found.metadata.issues if i.code == ARRANGED_DIFFERENTLY)
         undeclared = (*undeclared, *clash)
     chunks, kind, path, refused, images = (), None, None, None, ()
-    pre, review, undeclared, answer = _as_run(pre, review, undeclared, missing_as_singleton)
+    if axes is None:
+        pre, review, undeclared, answer = _as_run(pre, review, undeclared, missing_as_singleton)
+    else:  # the run is told these roles: nothing is left to ask
+        answer = AxisAnswer(review.mapping, stated=True)
     if review is not None:
         root = pre.discovery.root
         images = image_chunks(root, review)  # #739
@@ -352,6 +372,26 @@ def _as_run(
     return pre, review, said, answer
 
 
+class GivenRoles(TypedDict, total=False):
+    """The axis roles :func:`validate_dataset` takes, as the run does (issue #914)."""
+
+    axes: AxisMapping | ConfirmedAxes | str | None
+
+
+def _given_roles(
+    pre: Preflight, axes: AxisMapping | ConfirmedAxes | str | None
+) -> tuple[AxisMapping | ConfirmedAxes | None, ValidationIssue | None]:
+    """Return the roles given by the run's rule (:func:`.dataset_axes.resolve_axes`), or why not.
+
+    None twice without any, or without a readable image to give roles to (the check says why).
+    """
+    if axes is None:
+        return None, None
+    mapping, _, problem = resolve_axes(pre, None, axes)
+    misfit = error(AXES_MISFIT, AXES_TEXT[AXES_MISFIT]) if problem == AXES_MISFIT else None
+    return mapping, misfit
+
+
 def validate_dataset(
     experiment: str | os.PathLike,
     output_folder: str | os.PathLike | None = None,
@@ -362,6 +402,7 @@ def validate_dataset(
     missing_as_singleton: bool | None = None,
     keep_z_stacks: bool | None = None,
     write_report: bool = True,
+    **roles: Unpack[GivenRoles],
 ) -> DatasetCheck:
     """Check a described dataset as the next run will read it (headers only, no pixel).
 
@@ -386,6 +427,9 @@ def validate_dataset(
         None: the earlier run's, else none, and Z-stacks are ``z_stacks_not_chosen``.
     write_report
         Write ``discovery_report.json`` and ``.txt`` to the output folder (as ``check``).
+    **roles
+        ``axes``: the axis roles you will give the run, as
+        :func:`.dataset_run.plan_preprocessing` takes them; without it, those the headers suggest.
 
     Returns
     -------
@@ -393,6 +437,9 @@ def validate_dataset(
         Read :attr:`DatasetCheck.ok`, :attr:`~DatasetCheck.issues` (each with its ``code``,
         ``message``, ``paths`` and ``action``) and :attr:`~DatasetCheck.suggested_axes`.
     """
+    axes = roles.pop("axes", None)
+    if roles:  # a misspelled name is refused before anything is read
+        raise TypeError(f"validate_dataset() got an unexpected argument {next(iter(roles))!r}")
     exclude = path_list("exclude", exclude)  # a string is refused before anything
     root = Path(experiment).resolve()
     output = Path(output_folder).resolve() if output_folder else default_output_folder(root)
@@ -410,12 +457,16 @@ def validate_dataset(
         masks_folder=used.masks_folder,
         mask_axes=used.mask_axes or None,
     ).found
+    axes, refusal = _given_roles(found, axes)
+    if refusal is not None:  # as 'run' refuses them: nothing is written
+        return DatasetCheck(root, output, refusal=refusal, preflight=found)
     seen = check_findings(
         found,
         output,
         missing_as_singleton=missing,
         keep_z_stacks=used.keep_z_stacks,
         write=write_report,
+        axes=axes,
     )
     return replace(
         seen,

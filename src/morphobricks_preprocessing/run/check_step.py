@@ -13,7 +13,8 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from ..axes import AxisReview
+from ..axes import AxisMapping, AxisReview
+from ..axis_check import AXIS_CHECK_CODES, ConfirmedAxes
 from ..axis_review import depth_slices, review_axes
 from ..chunk_counts import MissingChunks
 from ..discovery import check_output_folder, default_output_folder
@@ -31,7 +32,11 @@ from .publish import write_report
 
 
 def suggested_review(
-    pre: Preflight, *, missing_as_singleton: bool = False, keep_z_stacks: bool = False
+    pre: Preflight,
+    *,
+    missing_as_singleton: bool = False,
+    keep_z_stacks: bool = False,
+    given: AxisMapping | ConfirmedAxes | None = None,
 ) -> tuple[Preflight, AxisReview | None]:
     """Review the suggested axis roles, and fit the pixel sizes to them, as ``check`` does.
 
@@ -54,6 +59,10 @@ def suggested_review(
     keep_z_stacks
         The user chose to keep the 3-D stacks (``check --keep-z-stacks``): the headers'
         ``z_stacks_not_chosen`` is then not reported.
+    given
+        The roles the user will give the run (``check --axes``), reviewed in place of the
+        suggested ones. Every finding on them is then the run's own
+        (:meth:`.axes.AxisReview.combined_issues`); the axis check's stay in the review.
 
     Returns
     -------
@@ -64,18 +73,24 @@ def suggested_review(
     """
     if keep_z_stacks:
         pre = with_stacks_kept(pre)
-    if pre.suggested_mapping is None:
+    if given is None and pre.suggested_mapping is None:
         return pre, None
     review = review_axes(
         pre.metadata,
-        pre.suggested_mapping,
+        pre.suggested_mapping if given is None else given,
         missing_as_singleton=missing_as_singleton,
         keep_z_stacks=keep_z_stacks,
     )
     if not keep_z_stacks and stacks_beside_copies(pre, review):  # keeping them is no way out
-        return suggested_review(pre, missing_as_singleton=missing_as_singleton, keep_z_stacks=True)
-    fitted = fit_calibration(pre, review)[0]
-    issues = missing_answered(fitted.metadata.issues, review)
+        return suggested_review(
+            pre, missing_as_singleton=missing_as_singleton, keep_z_stacks=True, given=given
+        )
+    fitted = fit_calibration(replace(pre, suggested_mapping=review.mapping), review)[0]
+    if given is None:
+        issues = missing_answered(fitted.metadata.issues, review)
+    else:
+        found = review.combined_issues(fitted.metadata)
+        issues = tuple(issue for issue in found if issue.code not in AXIS_CHECK_CODES)
     return replace(fitted, metadata=replace(fitted.metadata, issues=issues)), review
 
 
