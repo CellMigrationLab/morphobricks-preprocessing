@@ -248,8 +248,6 @@ def test_the_smallest_area_can_be_set_from_the_command(tmp_path, calibrated, cap
     assert json.loads(lines(masks, "Cores"))["smallest_area_mm2"] == 0.2
     before = tree(masks)
     assert convert_masks(run, "TumorRegion", to_cores=("Cores", 0.2)).complete  # the same call
-    with pytest.raises(SystemExit) as stopped:
-        main([*args, "--to-instances", "Objects", "--smallest-core-mm2", "0.2"])
-    assert stopped.value.code == 2
-    assert "--smallest-core-mm2 needs --to-cores" in capsys.readouterr().err
+    assert main([*args, "--to-instances", "Objects", "--smallest-core-mm2", "0.2"]) == 1
+    assert "--smallest-core-mm2 needs --to-cores" in capsys.readouterr().out
     assert tree(masks) == before

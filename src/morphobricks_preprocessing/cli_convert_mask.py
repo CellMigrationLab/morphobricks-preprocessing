@@ -95,6 +95,9 @@ def add_convert_mask_parser(commands: argparse._SubParsersAction) -> argparse.Ar
 def convert_mask_command(args: argparse.Namespace) -> int:
     """Convert the mask of each image (:func:`.convert_masks`); print each line as it is done."""
     cores, area = args.to_cores, args.smallest_core_mm2
+    if area is not None and cores is None:
+        print("--smallest-core-mm2 needs --to-cores. Nothing was written.")
+        return 1
     shown = [0]  # the image lines printed
 
     def show(so_far: MaskConversion) -> None:

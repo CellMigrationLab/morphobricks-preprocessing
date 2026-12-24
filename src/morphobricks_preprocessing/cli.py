@@ -221,8 +221,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     _safe_output()
     parser = build_parser()
     args = parser.parse_args(argv)
-    if getattr(args, "smallest_core_mm2", None) is not None and args.to_cores is None:
-        parser.error("--smallest-core-mm2 needs --to-cores")
     standalone = _STANDALONE.get(args.command)
     if standalone is not None:
         return standalone(args)
