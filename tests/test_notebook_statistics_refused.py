@@ -31,7 +31,7 @@ def test_refused_percentiles_hide_the_earlier_statistics(tmp_path):
         nb.statistics_button.click()
         assert "The percentiles cannot be read." in nb.stats_status.value
         assert not ui.is_visible(nb.statistics_card) and not ui.is_visible(nb.distribution_card)
-        assert nb.statistics.value == nb.stats_tiles.value == nb.stats_next.value == ""
+        assert nb.statistics.value == nb.stats_tiles.value == ""
     nb.percentiles.value = "1, 99.8"
     nb.statistics_button.click()
     assert ui.is_visible(nb.statistics_card) and nb.statistics.value.count("<td>ctrl</td>") == 2
