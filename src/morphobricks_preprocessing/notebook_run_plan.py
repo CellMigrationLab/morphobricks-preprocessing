@@ -29,6 +29,7 @@ from .run.planned import (
     earlier_run,
     memory_plan,
     notebook_advice,
+    older_run_issues,
     plane_layouts,
     planned_changes,
     reread_text,
@@ -55,6 +56,14 @@ class _RunPlan:
             lines.append(blocks_line)
         lines.extend(self._plan_mode_lines(output))
         return "<ul>" + "".join(f"<li>{line}</li>" for line in lines) + "</ul>" + over_card
+
+    def _older_run_note(self) -> str:
+        """Return what is not taken over from an older run, in the open beside the Run button."""
+        folder = ui.clean_path(self.folder.value)
+        if self.preflight is None or not folder:
+            return ""
+        found = older_run_issues(Path(self._output_folder() or default_output_folder(folder)))
+        return "".join(ui.status("warn", i.message, [i.action]) for i in found)
 
     def _plan_input_lines(self, output: Path) -> list[str]:
         """Describe the images to analyse and the files written (HTML lines)."""
