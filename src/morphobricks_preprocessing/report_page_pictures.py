@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -49,6 +50,9 @@ from .report_page_size import pixel_micrometres
 from .source_content import current_content
 from .window_reader import WindowReader, cache_plan
 from .windows import Bounds, WindowLayoutError, read_window
+
+if TYPE_CHECKING:
+    from .run.mask_records import MaskRecords
 
 MAX_READS = 160
 """Reads at most: channel planes, masks, and each content check of an image."""
@@ -162,9 +166,7 @@ class _Reader:
         self.entries = {e.relative_path: e for e in inputs.manifest.files}
         self.root, self.masks = root, masks
         self.verify, self.memory_limit = verify, inputs.manifest.settings.memory_limit
-        self.memo = (
-            memo or ContentMemo()
-        )  # an unchanged image is hashed once, however often it is read
+        self.memo = memo or ContentMemo()  # an unchanged image is hashed once, however often read
         files = () if masks is None else masks.files
         self.mask_files = {(m.image, m.path): m for m in files}
         recorded = inputs.manifest.masks or {}
@@ -276,10 +278,19 @@ class _Reader:
         if self.verify and current_content(path, self.memo) != entry.content_sha256:
             raise _Refused(f"its content {why}")
 
-    def _labels(
-        self, shot: Shot, path: str, place: _Place, grids: Sequence[Grid]
-    ) -> list[np.ndarray]:
-        """Return one mask's labels on the pixels of each grid (never interpolated)."""
+    def unchanged(self, shot: Shot) -> bool:
+        """Return True when a shot's image and masks can be read as the run recorded them."""
+        entry = self.entries[shot.path]
+        try:
+            for mask in shot.masks:
+                self._mask(shot, mask.path)
+            self._same(entry, self.root / shot.path, Fingerprint.recorded(entry), "changed")
+        except Exception:  # noqa: BLE001 (any error leaves the image out, as when it is read)
+            return False
+        return True
+
+    def _mask(self, shot: Shot, path: str) -> tuple[MaskFile, Fingerprint]:
+        """Return one mask of a shot and its fingerprint, refused unless the run recorded it."""
         mask: MaskFile | None = self.mask_files.get((shot.path, path))
         if mask is None or self.masks is None:
             raise _Refused("its mask is not among the masks the run recorded")
@@ -292,6 +303,13 @@ class _Reader:
             raise _Refused("its mask is in another masks folder than the one the run recorded")
         if mask_fingerprint(mask, folder, self.root) != recorded:
             raise _Refused("its mask changed since the run read it")
+        return mask, recorded
+
+    def _labels(
+        self, shot: Shot, path: str, place: _Place, grids: Sequence[Grid]
+    ) -> list[np.ndarray]:
+        """Return one mask's labels on the pixels of each grid (never interpolated)."""
+        (mask, recorded), folder = self._mask(shot, path), self.masks.folder
         z, t = (
             i if axis in mask.axes else None
             for axis, i in zip("ZT", (place.z, place.t), strict=True)
@@ -404,6 +422,7 @@ def read_follows(
     progress: Callable[[int, int, str], None] | None = None,
     images: int = FOLLOW_IMAGES,
     memo: ContentMemo | None = None,
+    kept: MaskRecords | None = None,
 ) -> Follows:
     """Return how each mask of the plane images stands out in each of their channels.
 
@@ -413,7 +432,7 @@ def read_follows(
     evenly chosen, in every channel, the others in the channels their masks follow in those, and
     in every channel only where a mask does not follow its own. An image that cannot be read
     is not compared: its picture, or the mask step, says why. ``progress`` is called with each
-    image as for the pictures; ``memo`` holds the content digests the same page already took.
+    image as for the pictures; ``memo`` holds the page's content digests, ``kept`` earlier numbers.
     """
     shots = follow_shots(inputs, WITHIN, FOLLOW_SIDE)
     chosen = shots[:: max(1, -(-len(shots) // images))]
@@ -431,22 +450,38 @@ def read_follows(
                     progress(len(found), len(chosen), shot.path)
                 found[shot.path] = follows
 
-        compare(sample, partial(_followed, reader))
+        compare(sample, partial(_followed_once, reader, kept, None))
         known = Follows(tuple(f for those in found.values() for f in those))
-        compare(others, partial(_followed_where_known, reader, known))
+        compare(others, partial(_followed_once, reader, kept, known))
     everything = tuple(f for shot in chosen for f in found[shot.path])  # whatever came first
     return Follows(everything, len(shots), sum(map(bool, found.values())))
 
 
-def _followed_where_known(reader: _Reader, known: Follows, shot: Shot) -> list[ImageFollow]:
-    """Return what each mask of one image follows, read in the channels ``known`` names.
+def _followed_once(
+    reader: _Reader, kept: MaskRecords | None, known: Follows | None, shot: Shot
+) -> list[ImageFollow]:
+    """Return what each mask of one image follows: ``kept``, or read now.
 
-    In every channel when a mask has none there, or does not follow its own in this image: only
-    then is the image opened a second time, for its other channels.
+    Read in every channel, or in those ``known`` names when each mask has one there.
     """
-    own = {m.mask_id: known.channel(m.mask_id, shot.channels) for m in shot.masks}
-    if None in own.values():
-        return _followed(reader, shot)
+    own = {m.mask_id: known.channel(m.mask_id, shot.channels) for m in shot.masks if known}
+    own = {} if None in own.values() else own
+    key = None if kept is None else kept.follow_key(reader, shot, own)
+    if key is not None and (found := kept.find_follows(shot.path, key)):
+        return found if reader.unchanged(shot) else []
+    if (
+        found := _followed_where_known(reader, own, shot) if own else _followed(reader, shot)
+    ) and key:
+        kept.add_follows(shot.path, key, found)
+    return found
+
+
+def _followed_where_known(reader: _Reader, own: Mapping[str, str], shot: Shot) -> list[ImageFollow]:
+    """Return what each mask of one image follows, read in the channels ``own`` names.
+
+    In every channel when a mask does not follow its own in this image: only then is the image
+    opened a second time, for its other channels.
+    """
     kept = replace(shot, channels=tuple(c for c in shot.channels if c in own.values()))
     try:
         read = reader.read(kept, sparse=SPARSE_SIDE)

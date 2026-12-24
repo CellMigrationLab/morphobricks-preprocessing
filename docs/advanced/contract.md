@@ -1561,7 +1561,11 @@ masks (type, file, axes, shape, pixel type, fingerprint, and content SHA-256 und
 `verify_content`), masks folder, thresholds and package versions are all those it names, and whose
 own SHA-256 is right. So a changed mask makes only its image read again, and a file changed with its
 size and time kept is found only with `verify_content`, as for images (§9.4). The report is made
-from the same counts, kept or just read, and has the same bytes either way. Records are never a
+from the same counts, kept or just read, and has the same bytes either way. With `verify_content` the run and the mask step also keep there, by
+the same rules and the image's own content, what the report page found each mask to follow (§9.5):
+the next page compares only the other images, and has the same bytes either way. Only while the
+change time of the image and of each mask (`st_ctime`) has not moved since before they were hashed;
+where there is none (Windows, OME-Zarr folders) nothing is kept or used. Records are never a
 result: `mask_relationships.json` alone says that the step finished. They are kept after it, removed
 once a finished step no longer has their image, and may be deleted at any time. The step on
 another masks folder than the recorded one keeps none. The command line and the notebook's card say
