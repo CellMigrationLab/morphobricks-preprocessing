@@ -6,3 +6,6 @@
 - Report page: a "Please check" card names the films whose brightest pixels grow or fade steadily, 2-fold
   or more from the first three to the last three time points. It says that this can be a dye still
   entering, bleaching or the biology, and that the images cannot tell. Provisional limits.
+- Report page: a "Please check" card names images cut off at the highest value of a 10-, 12- or 14-bit
+  camera (1,023, 4,095 or 16,383) stored in 16-bit files. Images kept as Z-stacks are not looked at.
+  Provisional limits.

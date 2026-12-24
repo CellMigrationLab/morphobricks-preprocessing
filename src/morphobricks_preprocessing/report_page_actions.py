@@ -65,7 +65,7 @@ from .report_page_repeats import (
     measures_note,
     offset_note,
 )
-from .report_page_saturation import saturation_card
+from .report_page_saturation import camera_card, saturation_card
 from .report_page_sections import Section
 from .report_page_shots import (
     PAIRS,
@@ -519,7 +519,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     if saturated := saturation_card(inputs):
         found += saturated
         handled |= {SATURATED_IMAGE, SATURATED_SIGNAL}
-    found += size_card(inputs)
+    found += camera_card(inputs) + size_card(inputs)
     stacks, stack_codes = stacks_cards(inputs)
     found += stacks
     handled |= told_codes(inputs) | stack_codes

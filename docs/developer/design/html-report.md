@@ -122,6 +122,11 @@ size of the images (section 3b) when images differ.
   fault only. *Steady change*: the middle of the last three time points over that of the first three,
   2-fold (`STEADY_FOLD`) or more either way, with a rank correlation with time of 0.85 (`SAME_WAY`) or
   more. The size alone would name a recording that only goes up and down; the cause is never named.
+- **A camera's limit** (`camera_limit`; same decision, provisional). A plane whose highest value is
+  exactly 1,023, 4,095 or 16,383, with 5 (`LEAST_PIXELS`) pixels or more at it and more than 3 (`PILE`)
+  times the mean number at each of the 16 (`BELOW`) values below, in an image without any higher value,
+  has a "Please check" card (`report_page_saturation.camera_card`). From the histogram rows, in memory
+  only: whole-number pixels whose every value has its own bin.
 - **Names.** `PageInputs.condition` shows a condition by its described name in every graph, table,
   card and caption, unless another condition has the same name; the first table gives the folder too.
 - **Z-stacks.** The first card and the table under "Z-stacks" give the height, the width, the size

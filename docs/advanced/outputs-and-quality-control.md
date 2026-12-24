@@ -112,6 +112,9 @@ Read it as a description, not a verdict:
 - **A film that grows brighter or fades throughout** has a "Please check" card from 2-fold, between its
   first and its last three time points, when the brightness goes the same way through the film. The
   images cannot say whether a dye was still entering, the signal bleached or the biology changed.
+- **Brightness cut off below the highest value of the files**: a 10-, 12- or 14-bit camera writes at most
+  1,023, 4,095 or 16,383 into a 16-bit file. An image whose highest value is exactly one of these, with
+  many pixels at it, has a "Please check" card. Images kept as Z-stacks are not looked at. Provisional.
 - The time points of one recording belong together: they are neither repeats nor separate images.
 - Every fold includes the camera's offset and the background, so the true fold above the background
   is usually larger.
