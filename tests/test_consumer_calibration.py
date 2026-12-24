@@ -403,7 +403,7 @@ def test_the_guard_reads_the_rules_of_the_packages_own_file(tree, package):
     """``check_consumer_file`` passes and refuses as ``check_consumer`` does with those values."""
     assert run(tree).written
     inputs = RunInputs.open(tree[1])
-    assert inputs.check_consumer_file(package("toolx_plain", manifest_text())) is None
+    assert inputs.check_consumer_file(package("toolx_plain", manifest_text())) is inputs
     asks = package("toolx_asks", manifest_text(requires_calibration='["x"]'))
     with pytest.raises(ConsumerDimensionsNotAllowedError) as by_file:
         inputs.check_consumer_file(asks)

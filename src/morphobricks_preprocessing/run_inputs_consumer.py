@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from importlib import resources
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from .consumer_manifest import FILENAME, read_manifest_bytes
 from .consumer_rules import DIMENSIONS_NOT_ALLOWED, ImageFacts, offence_lines, offences
@@ -150,8 +150,8 @@ class ConsumerInputs:
                 f"calibration.csv, and run preprocessing again ({DIMENSIONS_NOT_ALLOWED})."
             )
 
-    def check_consumer_file(self, package: str) -> None:
-        """Refuse this run when it breaks what the package's own consumer manifest declares.
+    def check_consumer_file(self, package: str) -> Self:
+        """Return this run, or refuse it when it breaks the package's own consumer manifest.
 
         :meth:`check_consumer` with the consumer's ID and rules read from the
         ``morphobricks_consumer.toml`` beside the ``__init__.py`` of ``package`` (its import name).
@@ -174,6 +174,7 @@ class ConsumerInputs:
             mixed_volume_support=rules["mixed_volume_support"],
             requires_calibration=rules["requires_calibration"],
         )
+        return self
 
     def _facts(self, fov: object) -> tuple[dict[str, object], ...]:
         """Return an image's recorded calibration as :func:`.consumer_rules.offences` reads it."""
