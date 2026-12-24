@@ -292,7 +292,7 @@ from .cross_brick_names import (
     check_output_place, default_output, entry_error_json, entry_setting_invalid,
     entry_setting_missing, identity_warning, output_files, publish, recorded_settings,
     resolver_part, reuse_or_refuse, run_folder_part, source_part, staging_folder,
-    write_entry_record, EntryRecordError, MASK_DAMAGED, image_at_fault, MovedSettings,
+    write_entry_record, EntryRecordError, MASK_DAMAGED, image_at_fault,
     definition_sha256, workers_within_memory,
 )  # fmt: skip
 from .segmentation_names import (
@@ -595,5 +595,5 @@ __all__ += [  # the entry kit (.cross_brick_names), two namespaces, and what bri
     "resolver_part", "run_folder_part", "source_part", "EntryRecordError", "MASK_DAMAGED",
     "image_at_fault", "entry_identity", "fov_calibration", "project_stack", "MEMORY_FIGURES",
     "process_memory", "path_lengths", "edge_distances", "pixel_shapes",
-    "MovedSettings", "definition_sha256", "workers_within_memory", "validate_dataset", "workflow",
+    "definition_sha256", "workers_within_memory", "validate_dataset", "workflow",
 ]  # fmt: skip
