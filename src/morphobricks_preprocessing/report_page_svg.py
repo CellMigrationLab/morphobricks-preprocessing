@@ -391,10 +391,10 @@ def image_map(
         f'<i class="swatch d3 named"></i>flagged: {plural(len(set(flagged)), "image")}, as in the '
         "table at the top"
     )
+    here = {c: len(set(flagged) & set(intensity.flagged_images(c))) for c in channels}
     panels = []
-    for c in channels:
-        here = set(flagged) & set(intensity.flagged_images(c))
-        some = f"; {len(here)} of them in {esc(c)}" if flagged and channels[1:] else ""
+    for c in channels:  # no number when what flagged them is no channel's, such as lost tissue
+        some = f"; {here[c]} of them in {esc(c)}" if any(here.values()) and channels[1:] else ""
         drawn = _one_map(inputs, intensity, (c, measured.get(c, MEDIAN)), flagged)
         panels.append((c, f"{scale}{some}</span></p>{drawn}"))
     return tabs_html("image-map", panels, "Channels")
