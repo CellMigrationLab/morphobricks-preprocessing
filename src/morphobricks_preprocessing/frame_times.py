@@ -1,15 +1,13 @@
 """The times of the frames and heights of the planes an OME-TIFF records (#749, #750).
 
 Kept apart from :mod:`.frame_intervals` so that :mod:`.physical_sizes` reads the frame times
-with the rest of the OME-XML without importing the axis rules. The steps are taken in decimal
-numbers, as the file writes them: 5012.39 - 5012.2 is 0.19, not 0.19000000000050932.
+with the rest of the OME-XML without importing the axis rules.
 """
 
 from __future__ import annotations
 
 import math
 import re
-from decimal import Decimal
 from xml.etree.ElementTree import Element
 
 from .length_units import _SPACE_UNITS
@@ -57,9 +55,9 @@ def plane_steps(pixels: Element) -> tuple[float, float, float] | None:
     for text, unit in found:
         factor = SECONDS.get(_TIME_UNITS.get("s" if unit is None else unit, ""))
         value = _number(text)
-        if factor is None or value is None:
+        if factor is None or value is None or not math.isfinite(value * factor):
             return None
-        seconds.append(value * Decimal(repr(factor)))
+        seconds.append(value * factor)
     steps = [b - a for a, b in zip(seconds, seconds[1:], strict=False)]
     return _summary(steps, seconds)
 
@@ -86,22 +84,21 @@ def plane_spacing(pixels: Element) -> tuple[float, float, float, str | None] | N
     return None if summary is None else (*summary, _SPACE_UNITS.get(found[0][1]))
 
 
-def _summary(steps: list[Decimal], values: list[Decimal]) -> tuple[float, float, float] | None:
+def _summary(steps: list[float], values: list[float]) -> tuple[float, float, float] | None:
     """Return the shortest, mean and longest step; None unless every step is above zero."""
     if any(not step > 0 for step in steps):
         return None
-    if not all(math.isfinite(float(value)) for value in values):
-        return None
-    return float(min(steps)), float((values[-1] - values[0]) / len(steps)), float(max(steps))
+    found = min(steps), (values[-1] - values[0]) / len(steps), max(steps)
+    return found if all(math.isfinite(step) for step in found) else None
 
 
-def _number(text: str) -> Decimal | None:
-    """Return the finite number an XML attribute holds, as written, else None."""
+def _number(text: str) -> float | None:
+    """Return the finite number an XML attribute holds, else None."""
     try:
         value = float(text)
     except ValueError:
         return None
-    return Decimal(repr(value)) if math.isfinite(value) else None
+    return value if math.isfinite(value) else None
 
 
 def _along(pixels: Element, axis: str, name: str) -> list[tuple[str, str | None]] | None:

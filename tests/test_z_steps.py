@@ -179,7 +179,7 @@ def test_even_means_within_five_percent_of_the_mean(longest, even):
 )
 def test_exactly_five_percent_is_even_wherever_the_stage_is(heights, steps, even):
     *found, unit = spacing(*heights)
-    assert tuple(found) == steps and unit == "micrometer"
+    assert found == pytest.approx(steps, abs=1e-11) and unit == "micrometer"
     assert ImageZStep("a", ("", "", ""), 3, None, None, tuple(found), True).even is even
 
 

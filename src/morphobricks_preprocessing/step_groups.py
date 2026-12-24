@@ -40,9 +40,9 @@ class StepWords:
     action: str
 
 
-ROUNDING = 2.0**-48
-"""The rounding of a step in float64, as a share of it (16 units in the last place): without it
-0.99 and 1 differ by more than 1 %. Far below any recorded digit."""
+ROUNDING = 1e-9
+"""Added to a tolerance, for the rounding of the steps: without it 0.99 and 1 differ by more than
+1 %. It covers a step of 0.1 taken from a stage height of 10,000; no stage or clock is as exact."""
 
 
 def same_step(a: float, b: float, tolerance: float) -> bool:
