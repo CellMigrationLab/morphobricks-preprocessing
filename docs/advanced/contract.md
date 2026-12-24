@@ -498,7 +498,7 @@ opens the run:
 - an output folder that is not a run (`RUN_FOLDER_NOT_A_RUN`) or holds a stopped run
   (`RUN_FOLDER_STOPPED`, *A stopped run* below), and one without a published description
   (`A_DESCRIPTION_REQUIRED`, §0);
-- a manifest of a version other than 8, 7 or 6 (`RUN_FOLDER_VERSION`, run preprocessing again
+- a manifest of a version other than 8 (`RUN_FOLDER_VERSION`, run preprocessing again
   into the same output folder); nothing is converted;
 - a `plane_histograms.parquet`, `experiment_design.csv`, `calibration.csv` or
   `ignored_masks.toml` whose SHA-256 is not the manifest's or that is gone, and a
@@ -2614,7 +2614,7 @@ brick's work, `RunInputs.refuse_changed_content()` (below) uses `at_end=True`: t
 **The `RUN_FOLDER_VERSION` messages** (Spec ADR 0007 A14, accepted 17 December 2026; issue #751).
 `{what}` is the file (`run manifest`, `histogram table`, `conversion record` or `run report`),
 `{found}` its version as written (`repr` when it is not text), `{expected}` the versions this
-preprocessing reads of it (`8 or 7 or 6`, `6`, `4`, `1`) and `{release}` the installed
+preprocessing reads of it (`8`, `6`, `4`, `1`) and `{release}` the installed
 preprocessing. **Newer** means that `{found}` is a whole number, written as text, above every
 version read of that file; any other value is not newer. Every reader gives them:
 `RunInputs.open`, `read_manifest` (`ManifestVersionError`, the same text) and the histogram table

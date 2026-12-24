@@ -89,6 +89,7 @@ def test_the_mask_step_prints_no_traceback(old):
     said = " ".join((done.stdout + done.stderr).split())
     assert CODE in said and NOT_TAKEN in said
     assert "Traceback" not in said and "could not be written again" not in said
+    assert "can now be used" not in said and "Run preprocessing again before you use" in said
 
 
 def test_the_notebook_says_it_in_the_open_beside_the_run_button(exp):  # noqa: F811
