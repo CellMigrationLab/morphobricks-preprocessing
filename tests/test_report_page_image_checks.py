@@ -1,4 +1,4 @@
-"""Focus, a cut-off at 0 and copies of an image on the report page (made-up images only)."""
+"""A cut-off at 0 and copies of an image on the report page (made-up images only)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 from morphobricks_normalization.histogram import compute_plane_histogram
 from morphobricks_normalization.records import PlaneRecord
-from scipy import ndimage
 
 from described_tree import run_described
 from morphobricks_preprocessing import prefill_mapping
@@ -17,10 +16,7 @@ from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_image_checks import (
-    blurred,
     copies,
-    focus_card,
-    image_check_cards,
     image_checks_html,
     twice_card,
     zero_card,
@@ -71,8 +67,6 @@ def group(condition="ctrl", images=6):
 @pytest.fixture(scope="module")
 def faulty(tmp_path_factory):
     images = {**group("ctrl"), **{p: v + 1 for p, v in group("drug").items()}}
-    images["ctrl/r1/2.tif"] = recorded(ndimage.gaussian_filter(sample(20), (0, 2, 2)))
-    images["ctrl/r1/3.tif"][1] = recorded(ndimage.gaussian_filter(sample(30)[1], 2))  # one channel
     images["drug/r1/4.tif"] = recorded(sample(40) - 100, 4)  # no offset: the background is at 0
     images["drug/r1/copy.tif"] = "ctrl/r1/1.tif"
     return page_of(tmp_path_factory.mktemp("faulty"), images)
@@ -80,16 +74,15 @@ def faulty(tmp_path_factory):
 
 def test_the_run_and_the_mask_step_name_each_planted_fault_and_nothing_else(faulty):
     inputs, html = faulty
-    twice, focus, zero = image_check_cards(inputs)
-    assert {a.kind for a in (twice, focus, zero)} == {"check"}
-    assert [b.path for b in blurred(inputs)[0]] == ["ctrl/r1/2.tif"]
-    assert "ctrl/r1/2.tif" in focus.body and "ctrl/r1/3.tif" not in focus.body
+    (twice,), (zero,) = twice_card(inputs), zero_card(inputs)
+    assert twice.kind == zero.kind == "check"
+    assert twice.title == "The same image is in two conditions"
+    assert [a for a in actions(inputs, ()) if a.kind == "check"][0] == twice
     assert copies(inputs) == [["ctrl/r1/1.tif", "drug/r1/copy.tif"]]
     assert "ctrl/r1/1.tif = drug/r1/copy.tif" in twice.body
     assert {(z.path, z.filled) for z in inputs.groups.zeros} == {("drug/r1/4.tif", False)}
-    assert "masked, stitched" in zero.steps[0]
-    assert all("provisional" in a.body for a in (focus, zero))
-    for card in (twice, focus, zero):  # the run's own page, and the one written again
+    assert "tissue core" in zero.steps[0] and "provisional" in zero.body
+    for card in (twice, zero):  # the run's own page, and the one written again
         assert card.title in html and card.title in render_page(inputs, ())
         assert card.title in [a.title for a in actions(inputs, ())]
 
@@ -98,27 +91,54 @@ def test_ordinary_images_stay_silent_and_the_page_says_what_was_looked_at(tmp_pa
     inputs, html = page_of(
         tmp_path, {**group("ctrl"), **{p: v + 1 for p, v in group("drug").items()}}
     )
-    assert image_check_cards(inputs) == []
-    assert "no image stands out, of 12 compared" in html
+    assert twice_card(inputs) == zero_card(inputs) == []
     assert "none found, of 12 files" in html
 
 
-def test_one_channel_few_images_films_and_colour_are_not_judged(faulty):
+def test_colour_images_are_not_asked_about_zeros(faulty):
     inputs = faulty[0]
-    manifest = inputs.manifest
-    one = tuple(r for r in inputs.qc_rows if r.key[1] == inputs.qc_rows[0].key[1])
-    films = tuple(replace(f, plane_count=2) for f in manifest.files)
-    few = tuple(f for f in manifest.files if f.relative_path < "ctrl/r1/4")
-    for page, said in (
-        (replace(inputs, qc_rows=one), "With one channel"),
-        (replace(inputs, qc_rows=None), "not judged"),
-        (replace(inputs, manifest=replace(manifest, files=films)), "leaves out films"),
-        (replace(inputs, manifest=replace(manifest, files=few)), "not judged"),
-        (replace(inputs, manifest=replace(manifest, image_type=RGB)), "colour images"),
+    colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
+    assert zero_card(inputs) and zero_card(colour) == []
+    assert "not looked for in colour images" in image_checks_html(colour)
+
+
+def with_copies(inputs, *groups):
+    """``inputs`` with the same fingerprint for the files of each group, and no other copy."""
+    same = {path: str(n) for n, paths in enumerate(groups) for path in paths}
+    files = tuple(
+        replace(f, content_sha256=same.get(f.relative_path, f.relative_path))
+        for f in inputs.manifest.files
+    )
+    return replace(inputs, manifest=replace(inputs.manifest, files=files))
+
+
+def test_copies_in_several_conditions_then_repeats_come_first_and_name_the_card(faulty):
+    base = faulty[0]
+    files = tuple(
+        replace(f, labels=("drug", "r2", *f.labels[2:])) if f.relative_path[-5] in "45" else f
+        for f in base.manifest.files
+        if f.relative_path.startswith("drug")
+    )
+    rest = tuple(f for f in base.manifest.files if f.relative_path.startswith("ctrl"))
+    inputs = replace(base, manifest=replace(base.manifest, files=rest + files))
+    alike = ["ctrl/r1/0.tif", "ctrl/r1/1.tif"]
+    repeats = ["drug/r1/0.tif", "drug/r1/5.tif"]
+    conditions = ["ctrl/r1/5.tif", "drug/r1/1.tif"]
+    second = ["ctrl/r1/4.tif", "drug/r1/2.tif"]
+    page = with_copies(inputs, alike, repeats, conditions)
+    assert copies(page) == [conditions, repeats, alike]
+    for groups, title in (
+        ((alike,), "The same image is there 2 times"),
+        ((alike, ["ctrl/r1/2.tif", "ctrl/r1/3.tif"]), "2 images are there more than once"),
+        ((alike, repeats), "The same image is in two repeats"),
+        ((alike, repeats, conditions), "The same image is in two conditions"),
+        ((alike, second, conditions), "2 images are in more than one condition"),
     ):
-        assert focus_card(page) == [] and blurred(page) == ([], 0)
-        assert said in image_checks_html(page)
-    assert zero_card(replace(inputs, manifest=replace(manifest, image_type=RGB))) == []
+        (card,) = twice_card(with_copies(inputs, *groups))
+        assert card.title == title
+    (card,) = twice_card(page)
+    assert "(conditions ctrl, drug)" in card.body and "(repeats r1, r2)" in card.body
+    assert twice_card(with_copies(inputs)) == []
 
 
 def test_without_fingerprints_the_page_says_copies_were_not_looked_for(faulty):

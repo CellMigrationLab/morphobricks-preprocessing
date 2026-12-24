@@ -367,7 +367,7 @@ def test_a_run_without_masks_and_one_of_one_image_say_so(inputs):
 
 def test_what_is_never_checked_is_said_in_the_open(run):
     shown = text(run[2])
-    assert "Not judged in any image: debris, and bleed-through" in shown
+    assert "Not judged in any image: focus, debris, and bleed-through" in shown
     assert "Your images were read, not changed." in shown
 
 

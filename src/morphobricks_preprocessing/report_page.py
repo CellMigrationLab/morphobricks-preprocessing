@@ -126,8 +126,8 @@ def _checked_card(
     body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
     body += image_checks_html(inputs)
     body += (
-        "<p><strong>Not judged in any image:</strong> debris, and bleed-through of one stain into "
-        "another channel.</p>"
+        "<p><strong>Not judged in any image:</strong> focus, debris, and bleed-through of one "
+        "stain into another channel.</p>"
     )
     if skipped := not_compared(inputs, [c.name for c in object_counts(inputs)[0]]):
         body += f"<p><strong>Cells without an outline:</strong> {esc(skipped)}</p>"
