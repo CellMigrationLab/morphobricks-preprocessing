@@ -64,7 +64,7 @@ def test_the_histogram_white_equals_numpys_on_720_random_planes(block):
     for index in range(block * 90, block * 90 + 90):
         rgb = random_plane(index)
         expected = numpy_white(rgb)
-        assert white_from_histogram(*_joint(rgb), 1.0) == expected, index
+        assert white_from_histogram(*_joint(rgb)) == expected, index  # share 1
         if rgb.shape[0] >= 3:  # windows' histograms added give the same white
             assert histogram_white(rgb, pieces=3) == expected, index
             near = numpy_white(rgb, NEAR_BRIGHTEST)  # the share the rule takes

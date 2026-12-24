@@ -284,9 +284,11 @@ filling. A pixel more than 3.5 % darker than that glass is tissue: nuclei, dense
 
 It keeps every kind of tissue, nuclei included, and leaves out empty glass, lumens and fat holes of
 800 pixels or more, and specks under 200 pixels. Use the mask for the tissue area, for anything
-measured per tissue area, and to choose where to look. It does not separate the nuclei from the
-tissue between them: when a measurement needs the nuclei left out (fibres between the nuclei, for
-example), supply your own region mask.
+measured per tissue area, and to choose where to look.
+
+**Measuring fibres.** The mask keeps the nuclei. They hold no fibres, so the fibre cover and order
+measured in the mask are slightly lower than between the nuclei alone. Compare only images masked
+with the same rule. If the nuclei must be left out, supply your own region mask.
 
 The earlier rules `he_tissue_v1` and `he_tissue_v2`, which left out nuclei and red blood cells as
 well, were removed in v0.12.0. Masks made with them are still read. **Tissue areas from different

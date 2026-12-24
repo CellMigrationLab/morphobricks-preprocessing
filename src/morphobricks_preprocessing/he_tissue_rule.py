@@ -225,7 +225,9 @@ def _median(counts: np.ndarray) -> float:
     return (float(low) + float(high)) / 2
 
 
-def white_from_histogram(joint: np.ndarray, count: int, share: float) -> tuple[float, float, float]:
+def white_from_histogram(
+    joint: np.ndarray, count: int, share: float = 1.0
+) -> tuple[float, float, float]:
     """Return the colour of a plane's brightest pixels, from its exact joint histogram (TM3).
 
     Per channel, the median of the pixels whose ``R + G + B`` is at or above ``share`` of the
