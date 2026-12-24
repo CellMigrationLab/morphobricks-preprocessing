@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from math import prod
 from statistics import median
 
 from .image_type import RGB
@@ -40,6 +41,8 @@ CLEAR = 0.65
 
 Noise alone gives 2/pi, 0.64 (:mod:`.image_qc`): the threshold then splits the noise. So does
 a very full field. A display limit: the image is not compared, nothing else changes."""
+LARGE_PLANE = 8192 * 8192
+"""Pixels of a plane from which on only its middle is read for the picture of a card."""
 WORST = 10
 """Images named in the table of outlines without a partner at most."""
 
@@ -346,7 +349,10 @@ def alone_shots(inputs: PageInputs) -> list[Shot]:
         entry = entries[path]
         if len(masks) == 2 and entry.image_kind != VOLUME:
             channels, _ = mask_channel(inputs, pair.inner, entry)
-            found.append(Shot(f"alone-{index}", path, channels, masks=masks))
+            large = (
+                prod(sorted(entry.shape or (0,))[-2:]) > LARGE_PLANE
+            )  # its middle, not all of it
+            found.append(Shot(f"alone-{index}", path, channels, masks=masks, centre=large))
     return found
 
 

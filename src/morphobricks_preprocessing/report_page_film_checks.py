@@ -139,8 +139,8 @@ def _together(inputs: PageInputs, found: Sequence[OddPoint]) -> str:
             break
     of = "All" if count == len(points) else f"{count} of the {len(points)}"
     return (
-        f"{of} are time point {label}{where}. The same moment in several films points to the "
-        "microscope, not to the sample. "
+        f"{of} are time point {label}{where}. The same time point in several films points "
+        "to something done to all of them (the microscope, or adding a drug), not to one sample. "
     )
 
 

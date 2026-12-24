@@ -142,7 +142,9 @@ def test_every_film_with_a_dark_time_point_has_room_up_to_the_limit(inputs):
 )
 def test_faults_at_one_moment_point_to_the_microscope(inputs, places, said):
     (card,) = odd_card(movies(inputs, *(dimmed(EVEN, p, 0.5) for p in places)))
-    assert ("points to the microscope" in card.found) == bool(said) and said in card.found
+    assert ("points to something done to all of them" in card.found) == bool(
+        said
+    ) and said in card.found
 
 
 # Uneven light --------------------------------------------------------------------------------

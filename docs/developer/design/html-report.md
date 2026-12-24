@@ -127,7 +127,7 @@ size of the images (section 3b) when images differ.
   film the fault itself sets the usual step. The limits come from the films at hand, which held one
   fault only. The card never clears the other time points: for projections it asks to go through the
   slices of the original stacks. When more than half of the odd time points (two films or more) have one
-  number, it says so, with the repeat they share: that points to the microscope. *Steady change*: the middle of the last three time points over that of the first three,
+  number, it says so, with the repeat they share: that points to something done to all of them (the microscope, or adding a drug). *Steady change*: the middle of the last three time points over that of the first three,
   2-fold (`STEADY_FOLD`) or more either way, with a rank correlation with time of 0.85 (`SAME_WAY`) or
   more. The size alone would name a recording that only goes up and down; the cause is never named.
 - **A camera's limit** (`camera_limit`; same decision, provisional). A plane whose highest value is

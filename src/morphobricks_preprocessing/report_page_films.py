@@ -253,7 +253,10 @@ def films_overview(
         '<p class="note">Each point of a graph is one time point: all pixels of the image, '
         f"background included. {SLOW_CHANGE} A sudden change can be a fault.</p>"
     )
-    return "films", "Films: first, middle and last time point", intro, body
+    title = "Films: first, middle and last time point"
+    if any(film.dark for film in shown):
+        title += ", or a dark one and its neighbours"
+    return "films", title, intro, body
 
 
 __all__ = [

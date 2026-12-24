@@ -254,6 +254,11 @@ def quality_gap(inputs: PageInputs) -> str:
             "each movie was judged as a whole, and over time only its brightness was checked: a "
             "blurred or shifted time point is not seen"
         )
+    if is_projection(inputs):
+        parts.append(
+            "the images are Z projections: a slice lost in a stack does not show, so go through "
+            "the slices of some stacks"
+        )
     if not parts:
         return ""
     text = f"Image quality not fully checked: {'; '.join(parts)}."

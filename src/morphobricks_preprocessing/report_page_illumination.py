@@ -98,11 +98,15 @@ def _where(entries: Sequence[Mapping]) -> str:
     return f"over {EVERY}" if groups == [SINGLE] else f"in repeat {named(groups)}"
 
 
-def _place(uneven: Sequence[Mapping]) -> str:
-    """Return which part of the image is dark, where that is the same in every repeat named."""
+def _place(uneven: Sequence[Mapping], worst: Mapping) -> str:
+    """Return which part of the image is dark, where that is the same in every repeat named.
+
+    Only the pictured channels are known by side: without ``worst``, the channel named, among
+    them, no side is said.
+    """
     known = {dark_corners(entry) for entry in uneven if entry.get("picture")}
     pictured = {entry["repeat_group"] for entry in uneven if entry.get("picture")}
-    if len(known) == 1 and pictured == set(_repeats(uneven)):
+    if worst.get("picture") and len(known) == 1 and pictured == set(_repeats(uneven)):
         return known.pop()
     return dark_corners({})
 
@@ -117,7 +121,7 @@ def light_card(inputs: PageInputs) -> list[Action]:
     if uneven:
         worst = min(uneven, key=lambda entry: entry["darkest_corner"])
         text += (
-            f"{_place(uneven)} darker than the centre {_where(uneven)}: down to "
+            f"{_place(uneven, worst)} darker than the centre {_where(uneven)}: down to "
             f"{worst['darkest_corner']:.2f} times the centre ({worst['channel']}). "
         )
     if shadows:
