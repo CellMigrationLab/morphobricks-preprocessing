@@ -1,59 +1,28 @@
-"""The fixed H&E tissue rules and their clean-up (Spec ADR 0005 BM15; design he-tissue-mask §1).
+"""The fixed H&E tissue rule and its clean-up (Spec ADR 0005 BM15; design he-tissue-mask §1).
 
-A rule is one immutable, canonical record (:func:`rule_record`): its input, the colour maths it
-takes from normalization (named, never reimplemented here), its excluded components in order,
-each with its pixel comparisons and its clean-up in order, the connectivity, the disk, how the
-components combine, and its ``status``. :func:`tissue_components` computes a rule **from its
-record**, so the record written to the lineage is exactly what ran.
+The rule is one immutable, canonical record (:func:`rule_record`): its input, the colour maths it
+takes from normalization (named, never reimplemented here), the background it leaves out with its
+pixel comparison and its clean-up in order, the connectivity, the disk and its ``status``.
+:func:`tissue_components` computes it **from its record**, so the record written to the lineage is
+exactly what ran.
 
-``he_tissue_v3`` (status ``"provisional"``; the default since v0.12.0) aims to keep **every
-kind of tissue**; it kept 98.7 % of the tissue outlined on the cores used for development. A
-pixel is tissue when its grey (R + G + B) is more than 3.5 % darker than the bare glass of its
-image: the brightness that most pixels share almost exactly (:mod:`.he_tissue_glass`). A record:
-the background is ``(R+G+B)/glass(R+G+B) >= 0.965``, opened by a disk of radius 2,
-without its pieces under 800 px (small gaps in tissue stay tissue; an image that is glass
-everywhere stays glass), plus the pieces of the rest under 200 px (specks of dust);
-``keep = not (background)``.
+``he_tissue_v3`` (status ``"provisional"``) aims to keep **every kind of tissue**; it kept 98.7 % of
+the tissue outlined on the cores used for development. A pixel is tissue when its grey (R + G + B)
+is more than 3.5 % darker than the bare glass of its image: the brightness that most pixels share
+almost exactly (:mod:`.he_tissue_glass`). The background is ``(R+G+B)/glass(R+G+B) >= 0.965``,
+opened by a disk of radius 2, without its pieces under 800 px (small gaps in tissue stay tissue; an
+image that is glass everywhere stays glass), plus the pieces of the rest under 200 px (specks of
+dust); ``keep = not (background)``. The comparison is made in float64, with no rounding and no
+tolerance. Sizes are pixels: nothing reads a pixel size.
 
-The two earlier rules leave out more than glass. They were written for fibre measurements and
-exclude nuclei and red blood cells on purpose, so they are **not** masks of the tissue: on the
-seven Zenodo 4550300 cores v2 leaves out 91 to 99.8 % of the dark nuclear pixels, and pale stroma.
-They stay available, unchanged.
-
-``he_tissue_v1`` (status ``"provisional"`` until its acceptance report is accepted) excludes:
-
-- nuclei: ``H >= 0.05``; pieces under 15 px removed, then dilated by a disk of radius 2;
-- red blood cells: ``E >= 0.06``, ``H < 0.03``, ``OD_G - OD_R >= 0.40`` and
-  ``OD_B - OD_R >= 0.10``; pieces under 15 px removed, then dilated by a disk of radius 1;
-- background: ``max(OD_R, OD_G, OD_B) < 0.08``; opened by a disk of radius 2, then pieces under
-  1000 px removed (only lumens, fat and tears; not the gaps between fibres).
-
-``keep = not (nuclei or red_cells or background)``.
-
-``he_tissue_v2`` (provisional; the default from v0.10.1 to v0.11.3) is ``he_tissue_v1`` on the
-plane rescaled to its own white: v1 fixes the white at 255, so a scan whose glass is grey (the
-Zenodo 4550300 cores, glass near (127, 135, 145)) read as stained everywhere and v1 kept 0 %.
-v2 estimates the white per channel as the **median of the pixels whose R + G + B is at or above
-the 99.9th percentile of R + G + B** (NumPy ``percentile``, method ``linear``), raised to at
-least 1 (:func:`white_from_histogram`, from the exact joint histogram of the plane), rescales
-the plane with normalization's ``rescale_to_white`` (``clip(rint(I * 255 / white), 0, 255)``
-as uint8, N69) and then applies v1's components unchanged to the rescaled plane. On a plane
-whose brightest pixels are white (255) the rescaling is the identity and v2 equals v1. The
-white is read from the plane, so a plane with no glass or empty space takes its brightest
-tissue as white (recorded in the design).
-
-``E`` and ``H`` are normalization's
-``to_scalar(..., preset="he_eosin")`` ``image`` and ``exclusion`` (float32), ``OD`` its
-``optical_density`` (float64, ``(Y, X, 3)``). Every comparison is made in float64 on the values
-as normalization returns them, as written (``>=`` or ``<``), with no rounding and no tolerance;
-the threshold is never rounded to float32. Sizes are pixels: nothing reads a pixel size.
+``he_tissue_v1`` and ``he_tissue_v2``, which left out nuclei and red blood cells too, were removed
+in v0.12.0 (owner, 24 December 2026); the lineage fields of both components stay, always empty.
 
 The clean-up uses SciPy only. Pieces are 8-connected; "pieces under N px" removes each piece of
 **fewer than** N pixels (a piece of exactly N is kept). A disk of radius ``r`` is
 ``x*x + y*y <= r*r``. The structuring element is clipped by the image border, never padded or
-wrapped: a dilation adds nothing from outside the image, and an erosion (in the opening) takes
-only the pixels inside the image into account, so a region touching the border is not eaten
-from the border side.
+wrapped: an erosion takes only the pixels inside the image into account, so a region touching the
+border is not eaten from the border side, and a dilation adds nothing from outside the image.
 """
 
 from __future__ import annotations
@@ -72,34 +41,26 @@ FROZEN = "frozen"
 STATUSES = (PROVISIONAL, FROZEN)
 OPERATION = "he_tissue_mask"
 """The lineage ``operation`` of every ``he_tissue`` rule (Spec ADR 0005 BM15)."""
-HE_TISSUE_V1 = "he_tissue_v1"
-HE_TISSUE_V2 = "he_tissue_v2"
 HE_TISSUE_V3 = "he_tissue_v3"
 DEFAULT_RULE = HE_TISSUE_V3
-"""The rule used when none is named (since v0.12.0; the earlier rules stay offered unchanged)."""
+"""The rule used when none is named."""
 WHITE_PERCENTILE = 99.9
-"""The brightest level of a plane: a percentile of R + G + B. v2's white is the median of the
-pixels at or above it; v3's too, of those at or above 95 % of it, but only without a glass peak."""
+"""The brightest level of a plane: a percentile of R + G + B. Without a glass peak, the white is the
+median of the pixels at or above 95 % of it."""
 CONNECTIVITY = 8
 DISK = "x*x + y*y <= r*r"
 COMPONENT_NAMES = ("nuclei", "red_cells", "background")
+"""The components of a mask's record; the rule leaves out the last only, the others are empty."""
 BRIGHTNESS = "(R+G+B)/glass(R+G+B), 1 where R=G=B=0"
-"""v3's quantity: a pixel's grey as a share of the glass's; exact black is filling, so glass."""
-QUANTITIES = ("E", "H", "OD_G-OD_R", "OD_B-OD_R", "max(OD_R,OD_G,OD_B)", BRIGHTNESS)
-OPERATORS = (">=", "<")
-CLEANUPS = (
-    "remove_pieces_smaller_than_px",
-    "fill_gaps_smaller_than_px",
-    "dilate_disk_radius_px",
-    "open_disk_radius_px",
-    "absorb_islands_smaller_than_px",
-)
+"""The rule's quantity: a pixel's grey as a share of the glass's; exact black is glass."""
 
-_V1 = {
+GLASS_PEAK = {"band": 0.02, "least_share": 0.01, "largest_spread": 0.04, "least_of_brightest": 0.3}
+"""What a glass peak is, as shares (:mod:`.he_tissue_glass` says why)."""
+_RECORD = {
     "id": "he_tissue",
-    "version": 1,
+    "version": 3,
     "status": PROVISIONAL,
-    "input": {"image_type": "rgb", "dtype": "uint8", "white": [255, 255, 255]},
+    "input": {"image_type": "rgb", "dtype": "uint8", "white": "estimated"},
     "colour": {
         "stain_preset": "he_eosin",
         "stain_preset_version": 1,
@@ -116,74 +77,32 @@ _V1 = {
     "disk": DISK,
     "components": [
         {
-            "name": "nuclei",
-            "pixel": [["H", ">=", 0.05]],
-            "cleanup": [["remove_pieces_smaller_than_px", 15], ["dilate_disk_radius_px", 2]],
-        },
-        {
-            "name": "red_cells",
-            "pixel": [
-                ["E", ">=", 0.06],
-                ["H", "<", 0.03],
-                ["OD_G-OD_R", ">=", 0.40],
-                ["OD_B-OD_R", ">=", 0.10],
-            ],
-            "cleanup": [["remove_pieces_smaller_than_px", 15], ["dilate_disk_radius_px", 1]],
-        },
-        {
             "name": "background",
-            "pixel": [["max(OD_R,OD_G,OD_B)", "<", 0.08]],
-            "cleanup": [["open_disk_radius_px", 2], ["remove_pieces_smaller_than_px", 1000]],
-        },
+            "pixel": [[BRIGHTNESS, ">=", 0.965]],
+            "cleanup": [
+                ["open_disk_radius_px", 2],
+                ["fill_gaps_smaller_than_px", 800],
+                ["absorb_islands_smaller_than_px", 200],
+            ],
+        }
     ],
-    "combine": "keep = not (nuclei or red_cells or background)",
-}
-
-_V2 = copy.deepcopy(_V1)
-_V2["version"] = 2
-_V2["input"]["white"] = "estimated"
-_V2["white"] = {
-    "estimate": "per channel: median of the pixels whose R+G+B >= percentile(R+G+B, 99.9, "
-    "method='linear'), at least 1",
-    "rescale": {
-        "function": "morphobricks_normalization.optical_density.rescale_to_white",
-        "definition": "clip(rint(I * 255 / white), 0, 255) as uint8, rint half to even",
-    },
-    "then": "the components of he_tissue v1 on the rescaled plane, white [255, 255, 255]",
-}
-GLASS_PEAK = {"band": 0.02, "least_share": 0.01, "largest_spread": 0.04, "least_of_brightest": 0.3}
-"""What a glass peak is under v3, as shares (:mod:`.he_tissue_glass` says why)."""
-_V3 = copy.deepcopy(_V2)
-_V3["version"] = 3
-_V3["white"].update(
-    {
+    "combine": "keep = not (background)",
+    "white": {
         "estimate": "glass: per channel, the median of the largest narrow peak of R+G+B",
+        "rescale": {
+            "function": "morphobricks_normalization.optical_density.rescale_to_white",
+            "definition": "clip(rint(I * 255 / white), 0, 255) as uint8, rint half to even",
+        },
+        "then": "the component below on the plane as read; E, H and OD on the rescaled plane",
         "peak": {**GLASS_PEAK, "without": "the pixels at [255, 255, 255]"},
         "pure_white": "[255, 255, 255] when it holds least_share of the pixels and there is no "
         "peak, or more pixels than a peak at 0.98 of it or brighter",
         "otherwise": "per channel: median of the pixels whose R+G+B >= 0.95 * "
         "percentile(R+G+B, 99.9, method='linear'), at least 1",
-        "then": "the component below on the plane as read; E, H and OD on the rescaled plane",
-    }
-)
-_V3["components"] = [
-    {
-        "name": "background",
-        "pixel": [[BRIGHTNESS, ">=", 0.965]],
-        "cleanup": [
-            ["open_disk_radius_px", 2],
-            ["fill_gaps_smaller_than_px", 800],
-            ["absorb_islands_smaller_than_px", 200],
-        ],
-    }
-]
-_V3["combine"] = "keep = not (background)"
-_RECORDS = {HE_TISSUE_V1: _V1, HE_TISSUE_V2: _V2, HE_TISSUE_V3: _V3}
-
-WHITES = (_V2["white"], _V3["white"])
-"""The white estimates with an exact method on tiles: a function of the joint histogram (TM3)."""
-RULES: Mapping[str, str] = dict.fromkeys(_RECORDS, PROVISIONAL)
-"""The known rule IDs and the ``status`` each is offered with (all provisional)."""
+    },
+}
+RULES: Mapping[str, str] = {HE_TISSUE_V3: PROVISIONAL}
+"""The known rule IDs and the ``status`` each is offered with."""
 
 
 def rule_record(rule_id: str, *, hed_source: str, hed_sha256: str) -> dict:
@@ -209,7 +128,7 @@ def rule_record(rule_id: str, *, hed_source: str, hed_sha256: str) -> dict:
         raise ValueError(f"The rule {rule_id!r} is not known; the known rules are {known}")
     if RULES[rule_id] not in STATUSES:
         raise ValueError(f"The rule {rule_id!r} has the unknown status {RULES[rule_id]!r}")
-    record = copy.deepcopy(_RECORDS[rule_id])
+    record = copy.deepcopy(_RECORD)
     record["status"] = RULES[rule_id]
     record["colour"]["hed_matrix"] = {"source": hed_source, "sha256": hed_sha256}
     return record
@@ -220,8 +139,7 @@ class TissueComponents:
     """The excluded components of one plane after their clean-up, and the pixels kept.
 
     Every array is boolean ``(Y, X)``; ``True`` means "in the component" (excluded), and in
-    ``keep`` "kept". The components may overlap. One the rule does not exclude (v3: nuclei and
-    red cells) is empty.
+    ``keep`` "kept". The rule leaves out the background only: nuclei and red cells are empty.
     """
 
     nuclei: np.ndarray
@@ -237,25 +155,6 @@ class TissueComponents:
             "red_cells": float(np.mean(self.red_cells)),
             "background": float(np.mean(self.background)),
         }
-
-
-def estimates_white(rule: Mapping[str, object]) -> bool:
-    """Return True when a rule record rescales the plane to its own white first (v2, v3)."""
-    return "white" in rule
-
-
-def component_names(rule: Mapping[str, object]) -> tuple[str, ...]:
-    """Return the names of the components a rule record excludes, in order.
-
-    Raises
-    ------
-    ValueError
-        When they are not one or more of :data:`COMPONENT_NAMES`, once each, in that order.
-    """
-    names = tuple(component.get("name") for component in rule.get("components", ()))
-    if not names or names != tuple(name for name in COMPONENT_NAMES if name in names):
-        raise ValueError(f"the rule record's components are {names}, not among {COMPONENT_NAMES}")
-    return names
 
 
 SUMS = 3 * 255 + 1
@@ -326,15 +225,12 @@ def _median(counts: np.ndarray) -> float:
     return (float(low) + float(high)) / 2
 
 
-def white_from_histogram(
-    joint: np.ndarray, count: int, share: float = 1.0
-) -> tuple[float, float, float]:
-    """Return a plane's white as v2 estimates it, from its exact joint histogram (TM3).
+def white_from_histogram(joint: np.ndarray, count: int, share: float) -> tuple[float, float, float]:
+    """Return the colour of a plane's brightest pixels, from its exact joint histogram (TM3).
 
-    Per channel, the median of the pixels whose ``R + G + B`` is at or above ``share`` (v2: 1) of
-    the 99.9th percentile of ``R + G + B`` (NumPy ``percentile``,
-    method ``linear``), raised to at least 1
-    so that normalization accepts it as a white. ``joint`` is :func:`joint_histogram` of the
+    Per channel, the median of the pixels whose ``R + G + B`` is at or above ``share`` of the
+    99.9th percentile of ``R + G + B`` (NumPy ``percentile``, method ``linear``), raised to at
+    least 1 so that normalization accepts it as a white. ``joint`` is :func:`joint_histogram` of the
     whole plane (or the sum of its windows'), ``count`` the plane's pixels. The one
     implementation of the statistic: both routes call it, and the tests compare it with NumPy's
     ``percentile`` and ``median`` on the pixels. Pure counting: no colour maths.
@@ -385,14 +281,8 @@ def white_from_histogram(
     return tuple(white)
 
 
-def measured_pixels(pixels: np.ndarray, white: tuple[float, float, float] | None) -> np.ndarray:
-    """Return the ``uint8`` ``(3, Y, X)`` pixels a rule measures, given its white.
-
-    With a white (v2, v3), the pixels rescaled to it with normalization's ``rescale_to_white``,
-    per pixel; with None (v1), ``pixels`` itself. A plane and a window take the same path.
-    """
-    if white is None:
-        return pixels
+def measured_pixels(pixels: np.ndarray, white: tuple[float, float, float]) -> np.ndarray:
+    """Return ``uint8`` ``(3, Y, X)`` pixels rescaled to ``white`` with ``rescale_to_white``."""
     rescaled, _clipped = rescale_to_white(np.moveaxis(pixels, 0, -1), check_white(white))
     return np.ascontiguousarray(np.moveaxis(rescaled, -1, 0))
 
@@ -414,11 +304,6 @@ def remove_pieces_smaller_than(mask: np.ndarray, size: int) -> np.ndarray:
     return kept[labels]
 
 
-def dilate(mask: np.ndarray, radius: int) -> np.ndarray:
-    """Return ``mask`` dilated by the disk of ``radius``; nothing comes from outside the image."""
-    return ndimage.binary_dilation(mask, structure=disk(radius), border_value=0)
-
-
 def open_disk(mask: np.ndarray, radius: int) -> np.ndarray:
     """Return ``mask`` opened by the disk of ``radius``, the disk clipped by the image border.
 
@@ -429,50 +314,22 @@ def open_disk(mask: np.ndarray, radius: int) -> np.ndarray:
     return ndimage.binary_dilation(eroded, structure=disk(radius), border_value=0)
 
 
-def quantities(E: np.ndarray, H: np.ndarray, od: np.ndarray) -> dict[str, np.ndarray]:
-    """Return each quantity a rule compares, in float64, from normalization's arrays.
+def background_pixels(brightness: np.ndarray, rule: Mapping[str, object]) -> np.ndarray:
+    """Return the rule's pixel comparison, before clean-up.
 
-    ``E`` and ``H`` are widened exactly (float32 to float64); the OD differences are computed in
-    float64 from ``od[..., 1] - od[..., 0]`` and ``od[..., 2] - od[..., 0]``.
-    """
-    return {
-        "E": E.astype(np.float64),
-        "H": H.astype(np.float64),
-        "OD_G-OD_R": od[..., 1] - od[..., 0],
-        "OD_B-OD_R": od[..., 2] - od[..., 0],
-        "max(OD_R,OD_G,OD_B)": od.max(axis=-1),
-    }
-
-
-def pixel_components(
-    E: np.ndarray,
-    H: np.ndarray,
-    od: np.ndarray,
-    rule: Mapping[str, object],
-    brightness: np.ndarray | None = None,
-) -> dict[str, np.ndarray]:
-    """Return each component's pixel rule (every comparison joined by "and"), before clean-up.
-
-    ``brightness`` is :func:`.he_tissue_glass.glass_share` of the pixels, for v3 only.
+    ``brightness`` is :func:`.he_tissue_glass.glass_share` of the pixels.
 
     Raises
     ------
     ValueError
-        When the arrays do not have the shapes and dtypes normalization returns, or the record
-        names a quantity or operator this module does not know.
+        When the record compares anything else, or the brightness is not float64 ``(Y, X)``.
     """
-    _check_arrays(E, H, od)
-    values = quantities(E, H, od) if brightness is None else {BRIGHTNESS: brightness}
-    found = {}
-    for component in rule["components"]:
-        inside = np.ones(E.shape, bool)
-        for quantity, operator, threshold in component["pixel"]:
-            if quantity not in values or operator not in OPERATORS:
-                raise ValueError(f"unknown comparison {quantity} {operator} in the rule record")
-            limit = np.float64(threshold)  # a float64 scalar keeps the comparison in float64
-            inside &= values[quantity] >= limit if operator == ">=" else values[quantity] < limit
-        found[component["name"]] = inside
-    return found
+    ((quantity, operator, threshold),) = rule["components"][0]["pixel"]
+    if (quantity, operator) != (BRIGHTNESS, ">="):
+        raise ValueError(f"unknown comparison {quantity} {operator} in the rule record")
+    if brightness.dtype != np.float64 or brightness.ndim != 2:
+        raise ValueError("the brightness must be a float64 (Y, X) array")
+    return brightness >= np.float64(threshold)  # a float64 scalar keeps the comparison in float64
 
 
 def clean_up(mask: np.ndarray, steps: list) -> np.ndarray:
@@ -484,12 +341,8 @@ def clean_up(mask: np.ndarray, steps: list) -> np.ndarray:
         For a step this module does not know.
     """
     for name, value in steps:
-        if name == "remove_pieces_smaller_than_px":
-            mask = remove_pieces_smaller_than(mask, int(value))
-        elif name == "fill_gaps_smaller_than_px":  # an image that is all glass has no gap
+        if name == "fill_gaps_smaller_than_px":  # an image that is all glass has no gap
             mask = mask if mask.all() else remove_pieces_smaller_than(mask, int(value))
-        elif name == "dilate_disk_radius_px":
-            mask = dilate(mask, int(value))
         elif name == "open_disk_radius_px":
             mask = open_disk(mask, int(value))
         elif name == "absorb_islands_smaller_than_px":
@@ -500,20 +353,18 @@ def clean_up(mask: np.ndarray, steps: list) -> np.ndarray:
 
 
 REACHES = {
-    "remove_pieces_smaller_than_px": ("pieces of fewer than N px", lambda size: size - 1),
-    "fill_gaps_smaller_than_px": ("pieces of fewer than N px", lambda size: size - 1),
-    "dilate_disk_radius_px": ("dilation by a disk of radius r", lambda radius: radius),
-    "open_disk_radius_px": ("opening by a disk of radius r", lambda radius: 2 * radius),
-    "absorb_islands_smaller_than_px": ("other pieces of fewer than N px", lambda size: size - 1),
+    "fill_gaps_smaller_than_px": lambda size: size - 1,
+    "open_disk_radius_px": lambda radius: 2 * radius,
+    "absorb_islands_smaller_than_px": lambda size: size - 1,
 }
 """Each clean-up step's reach in pixels (Chebyshev distance), from its value (Spec ADR 0005 TM5).
 
 Removing pieces of fewer than ``N`` px reaches ``N - 1``: a piece reaching that far holds at
 least ``N`` pixels on an 8-connected path; absorbing the pieces of the rest is the same step on
 the complement. Filling gaps is that step too, but for a mask that is True everywhere: with under
-``N`` px such a window is the whole plane, its halo being wider than ``N``. A dilation by a disk of
-radius ``r`` reaches ``r``, an opening (an erosion then a dilation) ``2 r``. A step not listed here
-has no stated reach, so the tiled route refuses it (TM8 a)."""
+``N`` px such a window is the whole plane, its halo being wider than ``N``. An opening by a disk of
+radius ``r`` (an erosion then a dilation) reaches ``2 r``. A step not listed here has no stated
+reach, so the tiled route refuses it (TM8 a)."""
 
 
 def step_reach(step: object) -> int:
@@ -529,13 +380,13 @@ def step_reach(step: object) -> int:
         raise ValueError(f"the clean-up step {name!r} has no stated reach on tiles")
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise ValueError(f"the clean-up step {name!r} has the value {value!r}, not a whole number")
-    return REACHES[name][1](value)
+    return REACHES[name](value)
 
 
 def component_halo(component: Mapping[str, object]) -> int:
     """Return a component's halo: the sum of its clean-up steps' reaches, in order (TM5).
 
-    ``he_tissue`` v1 and v2 give nuclei 16, red cells 15 and background 1003; v3 background 1002.
+    1002 for the background of ``he_tissue_v3``.
 
     Raises
     ------
@@ -545,51 +396,16 @@ def component_halo(component: Mapping[str, object]) -> int:
     return sum(step_reach(step) for step in component["cleanup"])
 
 
-def tissue_components(
-    E: np.ndarray,
-    H: np.ndarray,
-    od: np.ndarray,
-    rule: Mapping[str, object],
-    brightness: np.ndarray | None = None,
-) -> TissueComponents:
-    """Return the components of one plane after clean-up, and ``keep``, from a rule record.
+def tissue_components(brightness: np.ndarray, rule: Mapping[str, object]) -> TissueComponents:
+    """Return the components of one plane after clean-up, and ``keep``, from the rule record.
 
-    Parameters
-    ----------
-    E, H
-        normalization's eosin and hematoxylin maps, float32 ``(Y, X)``.
-    od
-        normalization's optical density, float64 ``(Y, X, 3)``.
-    rule
-        The rule's canonical record (:func:`rule_record`).
-    brightness
-        :func:`.he_tissue_glass.glass_share` of the pixels, for a rule that compares it (v3).
-
-    Returns
-    -------
-    TissueComponents
-        Boolean ``(Y, X)`` arrays.
+    ``brightness`` is :func:`.he_tissue_glass.glass_share` of the plane's pixels.
 
     Raises
     ------
     ValueError
-        As :func:`component_names`, :func:`pixel_components` and :func:`clean_up`.
+        As :func:`background_pixels` and :func:`clean_up`.
     """
-    names = component_names(rule)
-    pixels = pixel_components(E, H, od, rule, brightness)
-    cleaned = {
-        component["name"]: clean_up(pixels[component["name"]], component["cleanup"])
-        for component in rule["components"]
-    }
-    keep = ~np.logical_or.reduce([cleaned[name] for name in names])
-    found = {name: cleaned.get(name) for name in COMPONENT_NAMES}
-    empty = {name: np.zeros(E.shape, bool) for name in COMPONENT_NAMES if found[name] is None}
-    return TissueComponents(**{**found, **empty}, keep=keep)
-
-
-def _check_arrays(E: np.ndarray, H: np.ndarray, od: np.ndarray) -> None:
-    """Refuse arrays that are not normalization's ``E``, ``H`` and ``OD`` of one plane."""
-    if E.dtype != np.float32 or H.dtype != np.float32 or E.ndim != 2 or H.shape != E.shape:
-        raise ValueError("E and H must be float32 (Y, X) maps of the same shape")
-    if od.dtype != np.float64 or od.shape != (*E.shape, 3):
-        raise ValueError("od must be a float64 (Y, X, 3) array of the plane of E and H")
+    background = clean_up(background_pixels(brightness, rule), rule["components"][0]["cleanup"])
+    empty = np.zeros(background.shape, bool)
+    return TissueComponents(empty, empty, background, ~background)

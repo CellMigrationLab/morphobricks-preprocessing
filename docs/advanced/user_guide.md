@@ -398,8 +398,7 @@ image becomes one binary mask per class value. The source must be declared and c
 **Generated masks.** For 8-bit H&E (RGB) images, **Make an H&E tissue mask (optional)** writes
 a binary region mask by a fixed provisional rule (`he_tissue_v3` by default: every kind of tissue, only empty space meant to be left out; it kept 98.7 % of the tissue outlined on the cores used for development). It is a tissue
 region, to be used as a region (`region_mask`) in the next brick, never as cells. Preview it and
-look at the kept share first. To measure fibres between the nuclei, choose `he_tissue_v2` as
-the **Rule** in the closed **Advanced** section, which also holds the route, the memory
+look at the kept share first. The closed **Advanced** section holds the route, the memory
 budget, the workers and the inspection pictures; leave those alone unless a refusal asks
 you to choose. Cellpose masks are generated in
 [section 11](#11-optional-cellpose-cells-4-and-5).

@@ -7,13 +7,12 @@ least one unit declared ``rgb``. It calls the same functions as the command line
 1. **Choose** the RGB positions (grouped by unit, with "all of this unit"); positions that cannot
    be used are listed greyed with their reason (a Z or T stack, not 8-bit, not three channels).
 2. **Preview** one chosen image in memory (``RunInputs.preview_he_tissue_mask``, nothing is
-   written): the image with what the rule leaves out tinted (background grey; under v1 and v2 also
-   nuclei blue and red cells orange), the kept share and each component's share from the
-   full-resolution mask (the picture may be downsampled), the note that sizes are in pixels and
+   written): the image with what the rule leaves out tinted grey, the kept and the empty share from
+   the full-resolution mask (the picture may be downsampled), the note that sizes are in pixels and
    the rule is fixed and provisional, and "this mask will not be reused on retry" when a code
    identity is unverified.
 3. **New mask ID:** typed by the user, never proposed. A closed **Advanced** section holds the
-   command line's rule, route, memory budget, workers and inspection pictures
+   command line's route, memory budget, workers and inspection pictures
    (:mod:`.notebook_tissue_advanced`); untouched, the call is the defaults'.
 4. **Write** every chosen position, only on this click; then the files written, the retries that
    changed nothing, and the next steps (declare the mask binary, run again, Describe the masks).
@@ -35,6 +34,7 @@ import html
 import importlib.util
 import io
 import traceback
+from collections.abc import Mapping
 from pathlib import Path
 
 import ipywidgets as widgets
@@ -43,8 +43,8 @@ import numpy as np
 from . import notebook_style as ui
 from .content_memo import ContentMemo
 from .dataset_tissue import (
+    DEFAULT_RULE,
     TissueMasksRefused,
-    component_names,
     fitted_words,
     generate_tissue_masks,
     tissue_mask_picture,
@@ -64,21 +64,20 @@ from .run_inputs_tissue import (
 )
 
 INSTALL_HINT = 'pip install "morphobricks-preprocessing[he-mask]"'
-TINTS = (("background", (150, 150, 150)), ("red_cells", (255, 140, 0)), ("nuclei", (40, 90, 220)))
-"""The preview's tint of each excluded component, drawn in this order (the proof of concept's)."""
+TINT = (150, 150, 150)
+"""The preview's tint of the empty space the mask leaves out."""
 PREVIEW_SIDE = 512
 """The largest side of the preview picture; the numbers come from the full-resolution mask."""
 REFUSALS = (ValueError, ImportError, PlaneReadError, OSError)
 """The refusals a preview or a write shows as its message: a plane that cannot be read too."""
 
 
-def tinted(rgb: np.ndarray, components: object, side: int = PREVIEW_SIDE) -> np.ndarray:
-    """Return the ``(Y, X, 3)`` picture with each component tinted, every n-th pixel kept."""
+def tinted(rgb: np.ndarray, background: np.ndarray, side: int = PREVIEW_SIDE) -> np.ndarray:
+    """Return the ``(Y, X, 3)`` picture with the background tinted, every n-th pixel kept."""
     step = max(1, -(-max(rgb.shape[1:]) // side))
     picture = np.moveaxis(rgb, 0, -1)[::step, ::step].astype(np.float32)
-    for name, colour in TINTS:
-        where = getattr(components, name)[::step, ::step]
-        picture[where] = 0.45 * picture[where] + 0.55 * np.array(colour, np.float32)
+    where = background[::step, ::step]
+    picture[where] = 0.45 * picture[where] + 0.55 * np.array(TINT, np.float32)
     return picture.round().astype(np.uint8)
 
 
@@ -91,21 +90,9 @@ def png_bytes(picture: np.ndarray) -> bytes:
     return buffer.getvalue()
 
 
-def shares_line(fractions: object, rule: object) -> str:
-    """Return "kept 69.0 % · nuclei 25.7 % · red cells 0.4 % · empty 4.6 %".
-
-    Only the components the rule record leaves out are named (``he_tissue_v3``: empty).
-    """
-    names = ("kept", *component_names(rule))
-    parts = [
-        ("kept", "kept"),
-        ("nuclei", "nuclei"),
-        ("red cells", "red_cells"),
-        ("empty", "background"),
-    ]
-    return " · ".join(
-        f"{label} {100 * fractions[key]:.1f} %" for label, key in parts if key in names
-    )
+def shares_line(fractions: Mapping[str, float]) -> str:
+    """Return "kept 69.0 % · empty 31.0 %"."""
+    return f"kept {100 * fractions['kept']:.1f} % · empty {100 * fractions['background']:.1f} %"
 
 
 def _route_text(result: object) -> str:
@@ -175,7 +162,6 @@ class TissueMaskCard:
         self.add_unit.on_click(lambda _: self._choose_unit())
         self.positions.observe(lambda _: self._positions_changed(), names="value")
         self.preview_button.on_click(lambda _: self.preview())
-        self.advanced.rule.observe(lambda _: self._rule_changed(), names="value")
         self.name.observe(lambda _: self._update_button(), names="value")
         self.button.on_click(lambda _: self.write())
         self.refresh(None)
@@ -188,8 +174,7 @@ class TissueMaskCard:
                 "your own mask in <b>Describe the masks</b>. "
                 "This card writes a <b>new</b> region mask of the tissue in H&E images: it "
                 "leaves out empty space, with a fixed rule (<b>he_tissue_v3</b>, "
-                "provisional; another rule, for measuring fibres between the nuclei, is under "
-                "Advanced; not a trained segmentation). The images are only read and nothing "
+                "provisional; not a trained segmentation). The images are only read and nothing "
                 "is overwritten. Each file gets a line in <b>mask_lineage.jsonl</b>. Declare the "
                 "new mask as binary, run again and describe the masks before a brick uses it."
             ),
@@ -310,11 +295,6 @@ class TissueMaskCard:
         self.preview_image.value = options[0] if options else None
         self._update_button()
 
-    def _rule_changed(self) -> None:
-        """Forget the preview or mask picture shown: it is the other rule's."""
-        self.numbers.value = ""
-        ui.set_visible(self.picture, False)
-
     def reasons(self) -> list[str]:
         """Return what blocks the write, in the order the user fixes it (empty when nothing)."""
         if self._run is None:
@@ -364,16 +344,14 @@ class TissueMaskCard:
         self.numbers.value = ui.working("Computing the preview…")
         ui.set_visible(self.picture, False)  # an earlier image's preview is not this one's
         try:
-            found = self._run.preview_he_tissue_mask(
-                self.preview_image.value, rule=self.advanced.rule.value, memory_limit=budget
-            )
+            found = self._run.preview_he_tissue_mask(self.preview_image.value, memory_limit=budget)
         except REFUSALS as exc:
             self.numbers.value = ui.status("error", "No preview.", [in_card_words(str(exc))])
             return None
-        self.picture.value = png_bytes(tinted(found.rgb, found.components))
+        self.picture.value = png_bytes(tinted(found.rgb, found.components.background))
         ui.set_visible(self.picture, True)
-        note = provisional_note(self.advanced.rule.value) if found.provisional else ""
-        notes = [shares_line(found.fractions, found.rule), note]
+        note = provisional_note(DEFAULT_RULE) if found.provisional else ""
+        notes = [shares_line(found.fractions), note]
         if found.fractions["od_floored"] > 0:
             notes.append(
                 f"{100 * found.fractions['od_floored']:.2f} % of pixels have a channel at 0"
@@ -404,7 +382,6 @@ class TissueMaskCard:
             made = generate_tissue_masks(
                 self._run,
                 mask_id=self.name.value,
-                rule=self.advanced.rule.value,
                 images=self.positions.value,
                 route=route,
             )
@@ -442,7 +419,7 @@ class TissueMaskCard:
         written = [r.path for r in results if r.published]
         kept = [r.path for r in results if not r.published]
         lines = [f"Written: {len(written)} file(s); already written before: {len(kept)}."]
-        lines.append(provisional_note(self.advanced.rule.value))  # the rule used
+        lines.append(provisional_note(DEFAULT_RULE))  # the rule used
         if not all(r.reusable for r in results):
             lines.append(f"A code identity is unverified: {NOT_REUSED}.")
         notes = sorted({r.inspection_note for r in results if r.inspection_note})

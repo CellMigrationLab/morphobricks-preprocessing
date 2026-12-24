@@ -29,20 +29,17 @@ pytest.importorskip("skimage")
 import scipy  # noqa: E402
 import skimage  # noqa: E402
 from morphobricks_normalization import stain  # noqa: E402
-from scipy import ndimage  # noqa: E402
 
 from he_tissue_tree import (  # noqa: E402
     IDENTITY_PATCH,
-    ON_THRESHOLD,
     PI_STYLE,
     UNIT,
-    _disk,  # noqa: E402
     boundary_image,
+    core_crop,
     identities,
     pi_style,
     rgb_run,
     synthetic_he,
-    threshold_image,
     unverified,
 )
 from morphobricks_preprocessing import (  # noqa: E402
@@ -70,7 +67,7 @@ SHARED = (
 
 def images():
     found = {"synthetic.tif": synthetic_he()[0], "boundary.tif": boundary_image()}
-    found["thresholds.tif"] = threshold_image()[0]  # 100 x 220: not square
+    found["core.tif"] = core_crop()[:100, :220]  # not square
     found.update({f"{name}.tif": pi_style(name) for name in PI_STYLE})
     return found
 
@@ -123,11 +120,11 @@ def test_an_unknown_rule_is_refused_before_any_computation(no_computation):
         he_tissue_mask_array(GOOD, rule="he_tissue_v4")
 
 
-@pytest.mark.parametrize("rule", [["he_tissue_v1"], ("he_tissue_v1",), None, 1])
+@pytest.mark.parametrize("rule", [["he_tissue_v3"], ("he_tissue_v3",), None, 1])
 def test_a_rule_that_is_not_one_id_is_a_clear_type_error(rule, no_computation):
     with pytest.raises(
         TypeError,
-        match="The rule is one ID, a str such as he_tissue_v1, he_tissue_v2, he_tissue_v3; got ",
+        match="The rule is one ID, a str such as he_tissue_v3; got ",
     ):
         he_tissue_mask_array(GOOD, rule=rule)
 
@@ -165,47 +162,6 @@ def test_the_mask_and_record_equal_the_run_routes(tmp_path, monkeypatch, identit
         mine = found.record.to_dict()
         assert {key: mine[key] for key in SHARED} == {key: line[key] for key in SHARED}, name
         assert found.record.code_verified is line["reusable"] is (identity == "verified")
-
-
-def test_the_threshold_image_gives_the_mask_its_parts_specify():
-    # Written from the rule's design, not its record: every literal here is a threshold side.
-    rgb, parts = threshold_image()
-    assert rgb.shape[:2] == (100, 220)
-    ins = {name: parts[f"{name} in"] for name in ON_THRESHOLD}
-    nuclei = ins["nuclei H >= 0.05"] | parts["nuclei 15"]
-    red_cells = parts["red_cells 15"]
-    for name in ON_THRESHOLD:
-        if name.startswith("red "):
-            red_cells = red_cells | ins[name]
-    background = ins["background max OD < 0.08"] | parts["background 1000"]
-    for name in ("background max OD < 0.08 in", "background 1000"):  # kept by the opening
-        assert np.array_equal(ndimage.binary_opening(parts[name], _disk(2)), parts[name])
-    excluded = (
-        ndimage.binary_dilation(nuclei, _disk(2))
-        | ndimage.binary_dilation(red_cells, _disk(1))
-        | background
-    )
-    # The thresholds of v1 on the image as it is; v2 rescales its white (240) first.
-    found = he_tissue_mask_array(rgb, rule="he_tissue_v1")
-    assert found.mask.shape == (100, 220)
-    assert np.array_equal(found.mask, ~excluded)
-    for name in ON_THRESHOLD:  # one side of each threshold excluded, the other kept
-        assert not found.mask[parts[f"{name} in"]].any(), name
-        assert found.mask[parts[f"{name} out"]].all(), name
-    for kept in ("nuclei 14", "red_cells 14", "background 999"):
-        assert found.mask[parts[kept]].all(), kept
-
-
-def test_no_8_bit_colour_has_a_max_od_between_the_background_pair():
-    # So the background threshold can move within (OD(213), OD(212)] with no mask changed;
-    # test_he_tissue_rule.py pins the record's 0.08 itself. Any colour's max OD is that of its
-    # darkest channel, so the grey levels give every value a colour can have.
-    from morphobricks_normalization.optical_density import check_white, optical_density
-
-    greys = np.repeat(np.arange(256, dtype=np.uint8)[None, :, None], 3, axis=2)  # (1, 256, 3)
-    od = optical_density(greys, check_white((255, 255, 255)))[0].max(axis=-1)[0]
-    assert od[213] < 0.08 <= od[212]
-    assert not ((od > od[213]) & (od < od[212])).any()
 
 
 def test_a_strided_view_gives_the_mask_of_its_pixels():

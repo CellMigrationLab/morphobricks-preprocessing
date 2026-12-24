@@ -88,7 +88,8 @@ class TissueMaskArrayRecord:
         Each package's ``__version__`` as imported by this process.
     fractions
         As the run route's lineage ``fractions``: the kept share, each excluded component's
-        share of all pixels (``nuclei``, ``red_cells``, ``background``) and ``od_floored``.
+        share of all pixels (``nuclei`` and ``red_cells``, always 0, and ``background``) and
+        ``od_floored``.
     helper, helper_version
         ``morphobricks_preprocessing.he_tissue_mask_array`` and the package version.
     """
@@ -118,7 +119,7 @@ class TissueMaskArrayRecord:
 
     @property
     def status(self) -> str:
-        """The rule record's ``status``: ``"provisional"`` for both rules."""
+        """The rule record's ``status``: ``"provisional"``."""
         return self.rule["status"]
 
     @property
@@ -162,11 +163,10 @@ def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = DEFAULT_RULE) -> Tissue
     """Compute the H&E tissue mask of one ``uint8`` ``(Y, X, 3)`` R, G, B array in memory.
 
     The rule (``he_tissue_v3`` by default) is **provisional** and fixed: it leaves out empty
-    space (v1 and v2 also nuclei and red blood cells), sizes in pixels, colour maths from
-    normalization. The
-    computation is ``RunInputs.he_tissue_mask``'s own, so the mask is bitwise equal to the run
-    route's for the same pixels. Nothing is written and no run is read; for MorphoBricks runs use
-    the run route, which writes the mask with its lineage.
+    space, sizes in pixels, colour maths from normalization. The computation is
+    ``RunInputs.he_tissue_mask``'s own, so the mask is bitwise equal to the run route's for the same
+    pixels. Nothing is written and no run is read; for MorphoBricks runs use the run route, which
+    writes the mask with its lineage.
 
     Parameters
     ----------
@@ -174,9 +174,7 @@ def he_tissue_mask_array(rgb: np.ndarray, *, rule: str = DEFAULT_RULE) -> Tissue
         A plain ``numpy.ndarray`` of pixel type ``uint8`` and shape ``(Y, X, 3)``, the last axis
         R, G, B. Nothing is converted and no axis is guessed.
     rule
-        The rule ID: ``"he_tissue_v3"`` (the default: every kind of tissue),
-        ``"he_tissue_v2"`` (the tissue between the nuclei, for fibre measurements)
-        or ``"he_tissue_v1"`` (v2 with the white fixed at 255).
+        The rule ID: ``"he_tissue_v3"`` (every kind of tissue), the only one.
 
     Returns
     -------

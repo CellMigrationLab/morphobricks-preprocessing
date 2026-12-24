@@ -1,8 +1,8 @@
 """The **Advanced** section of the notebook's tissue-mask card (issue #680).
 
-Five controls, closed by default: the fixed rule (``rule``), how each mask is computed
+Four controls, closed by default: how each mask is computed
 (``route``), the working-memory budget, the number of workers and the inspection pictures. They
-are the command line's ``--rule``, ``--route``, ``--memory-limit``, ``--workers`` and
+are the command line's ``--route``, ``--memory-limit``, ``--workers`` and
 ``--inspection``, and take their names, allowed values, defaults and refusals from the same places
 (:class:`.he_tissue_tiled.RouteChoice`, :func:`.cli_run_options.parse_size`,
 :func:`.cli_run_options.parse_threads`): there is no second list. With the section untouched the
@@ -26,16 +26,13 @@ from .cli_run_options import parse_size, parse_threads
 from .dataset_tissue import (
     AUTO,
     DEFAULT_MEMORY_LIMIT,
-    DEFAULT_RULE,
     INSPECTION_MODES,
     ROUTES,
-    RULES,
     THUMBNAILS,
     RouteChoice,
 )
 
 TITLE = "Advanced"
-RULE = "Rule"
 ROUTE = "Route"
 BUDGET = "Memory budget"
 WORKERS = "Workers"
@@ -76,19 +73,18 @@ class AdvancedControls:
     ----------
     section
         The accordion, closed.
-    rule, route, budget, workers, pictures
-        The five controls (the budget and the workers are typed, so a wrong value can be named).
+    route, budget, workers, pictures
+        The four controls (the budget and the workers are typed, so a wrong value can be named).
     """
 
     def __init__(self, on_change: Callable[[], None]) -> None:
         layout = widgets.Layout(width="99%")
-        self.rule = widgets.Dropdown(options=tuple(RULES), value=DEFAULT_RULE, layout=layout)
         self.route = widgets.Dropdown(options=(AUTO, *ROUTES), value=AUTO, layout=layout)
         self.budget = widgets.Text(value=DEFAULT_BUDGET_TEXT, layout=layout)
         self.workers = widgets.Text(value=str(RouteChoice().workers), layout=layout)
         self.pictures = widgets.Dropdown(options=INSPECTION_MODES, value=THUMBNAILS, layout=layout)
         self.section = ui.accordion(TITLE, [widgets.VBox(self._children())])
-        for control in (self.rule, self.route, self.budget, self.workers, self.pictures):
+        for control in (self.route, self.budget, self.workers, self.pictures):
             control.observe(lambda _: on_change(), names="value")
 
     def _children(self) -> list[widgets.Widget]:
@@ -98,17 +94,6 @@ class AdvancedControls:
             return widgets.HTML(f"<b>{text}</b>")
 
         return [
-            label(RULE),
-            self.rule,
-            ui.help_text(
-                "What the mask keeps. <b>he_tissue_v3</b> (the default): every kind of "
-                "tissue; only empty space is meant to be left out. It kept 98.7 % of the tissue "
-                "outlined on the cores used for development. <b>he_tissue_v2</b>: the tissue "
-                "between the nuclei, for fibre measurements; it leaves out nuclei and "
-                "red blood cells too, so it does not give the tissue area. "
-                "<b>he_tissue_v1</b>: the same with pure white as the glass. "
-                "Never compare tissue areas of different rules."
-            ),
             label(ROUTE),
             self.route,
             ui.help_text(

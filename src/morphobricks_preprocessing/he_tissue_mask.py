@@ -3,9 +3,8 @@
 The design is ``docs/developer/design/he-tissue-mask.md``.
 
 ``RunInputs.he_tissue_mask(fov, output_mask_id=...)`` writes one ``uint8`` region mask of one RGB
-position: ``1`` where the fixed rule (:mod:`.he_tissue_rule`, ``he_tissue_v3`` by default,
-``he_tissue_v2`` and ``he_tissue_v1`` on request, all **provisional**) keeps the pixel, ``0``
-where it leaves it out: empty space, and under v1 and v2 also nuclei and red blood cells.
+position: ``1`` where the fixed rule (:mod:`.he_tissue_rule`, ``he_tissue_v3``,
+**provisional**) keeps the pixel, ``0`` where it leaves it out: empty space.
 ``RunInputs.preview_he_tissue_mask(fov)`` computes the same in memory and writes nothing. Both
 are reached through :class:`.run_inputs_tissue.TissueMaskInputs`, which imports this module only
 when called: scikit-image, normalization's ``stain`` module and this module stay out of a core
@@ -27,7 +26,7 @@ lineage line is not this same computation as far as it can be told without pixel
 **Colour maths: normalization's, never reimplemented.** ``E`` and ``H`` are
 ``stain.to_scalar(rgb, axes="CYX", preset="he_eosin")``'s ``image`` and ``exclusion``; the
 per-channel optical density is ``optical_density(rgb_yxc(rgb, "CYX"), check_white((255, 255,
-255)))``, unpacked as ``(od, od_floored)``; under v2 and v3, of the plane rescaled to its
+255)))``, unpacked as ``(od, od_floored)``; of the plane rescaled to its
 white (:func:`.he_tissue_glass.plane_white`, :func:`.he_tissue_rule.measured_pixels`). The
 HED matrix is only looked up by the preset's own name for it, to hash it into the rule record.
 
@@ -79,7 +78,6 @@ from .he_tissue_rule import (
     PROVISIONAL,
     RULES,
     TissueComponents,
-    estimates_white,
     joint_histogram,
     measured_pixels,
     rule_record,
@@ -157,9 +155,9 @@ class TissueMaskResult(Warned):
         For a reused mask written with another ``inspection``: the sentence that says it keeps
         the inspection it was written with; else None.
     glass_found
-        Whether the image shows bare glass (:func:`.he_tissue_glass.plane_white`); None for a
-        rule that does not look for it (v1); ``"unsure"`` (v3) when exact white holds more
-        pixels than the glass taken. Found again by each call, never recorded.
+        Whether the image shows bare glass (:func:`.he_tissue_glass.plane_white`);
+        ``"unsure"`` when exact white holds more pixels than the glass taken. Found again by each
+        call, never recorded.
     """
 
     image: str
@@ -204,7 +202,7 @@ class TissueMaskPreview(Warned):
     code
         The two code identities; ``reusable`` is True only when both are verified.
     white
-        The white ``E``, ``H`` and ``od`` were measured against (v2, v3), or ``None`` (v1: 255).
+        The white ``E``, ``H`` and ``od`` were measured against.
     glass_found
         As :attr:`TissueMaskResult.glass_found`.
     """
@@ -219,8 +217,8 @@ class TissueMaskPreview(Warned):
     fractions: Mapping[str, float]
     rule: Mapping[str, Any]
     code: Mapping[str, Mapping[str, object]]
-    white: tuple[float, float, float] | None = None
-    glass_found: GlassFound = None
+    white: tuple[float, float, float]
+    glass_found: GlassFound
 
     @property
     def reusable(self) -> bool:
@@ -372,7 +370,7 @@ def preview(
     """
     found = resolved_fov(run, fov)
     record = current_rule(rule)
-    estimate = whole_plane_plan(run, found.relative_path, white=estimates_white(record))
+    estimate = whole_plane_plan(run, found.relative_path)
     if estimate > memory_limit:
         raise refuse_whole_plane(found.relative_path, estimate, memory_limit, preview=True)
     return _compute(run, found, record, memory_limit).preview
@@ -505,10 +503,9 @@ def rule_on_plane(
     computation, never a copy. The caller has checked the plane and the rule
     (:func:`current_rule`). ``image`` labels the plane in the result.
     """
-    joint = joint_histogram(pixels) if estimates_white(record) else None
-    white, glass_found = plane_white(joint, record)
+    white, glass_found = plane_white(joint_histogram(pixels))
     E, H, od, od_floored = colour_maths(measured_pixels(pixels, white))
-    components = tissue_components(E, H, od, record, glass_share(pixels, white, record))
+    components = tissue_components(glass_share(pixels, white), record)
     fractions = {**components.fractions(), "od_floored": od_floored}
     return TissueMaskPreview(
         image=image,

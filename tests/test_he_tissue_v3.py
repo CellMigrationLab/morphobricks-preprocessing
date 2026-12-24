@@ -1,16 +1,12 @@
 """The rule ``he_tissue_v3``: every kind of tissue, only the bare glass left out (v0.12.0).
 
-``he_tissue_v2`` leaves out nuclei and red blood cells on purpose (it was written for fibre
-measurements) and pale stroma by accident (its limit, ``max(OD) < 0.08``, is high): not a tissue
-mask. v3 leaves out glass only.
-
-- the record: one component, how the glass is found, v1 and v2 unchanged (their canonical digests);
+- the record: one component, how the glass is found, its canonical digest;
 - known answers: nuclei, red cells, pale stroma and a dark fold kept; glass, a large lumen and
   dust left out; a small gap filled; the same on white, grey, blue- and green-tinted glass;
 - the limits: the greys on each side of 3.5 % darker than the glass, pieces of 799/800
   and 199/200 px;
 - the glass is the largest narrow peak: not glare, a white border or fill, a black fill or tissue;
-- a crop of a real core (see ``test_he_tissue_v2.py``): every dark nuclear pixel kept;
+- a crop of a real core (``tests/data/make_he_core_crop.py``): every dark nuclear pixel kept;
 - the tiled route writes the whole-plane route's mask byte for byte.
 """
 
@@ -30,10 +26,20 @@ from he_tissue_tiles_tree import (  # noqa: E402
     IMAGE,
     bar,
     both_routes,
+    grain,
     he_like,
     place,
 )
-from he_tissue_tree import NUCLEUS, PINK, RED_CELL, disc, identities, rgb_run  # noqa: E402
+from he_tissue_tree import (  # noqa: E402
+    NUCLEUS,
+    PINK,
+    RED_CELL,
+    blank,
+    core_crop,
+    disc,
+    identities,
+    rgb_run,
+)
 from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
 from morphobricks_preprocessing import he_tissue_mask_array  # noqa: E402
 from morphobricks_preprocessing.he_tissue_glass import plane_white  # noqa: E402
@@ -45,7 +51,6 @@ from morphobricks_preprocessing.he_tissue_rule import (  # noqa: E402
     joint_histogram,
     rule_record,
 )
-from test_he_tissue_v2 import blank, core_crop  # noqa: E402
 
 V3 = HE_TISSUE_V3
 GLASS = {
@@ -56,18 +61,12 @@ GLASS = {
 }
 
 
-def record(rule):
-    return rule_record(rule, hed_source="skimage.color.hed_from_rgb", hed_sha256="0" * 64)
+def record():
+    return rule_record(V3, hed_source="skimage.color.hed_from_rgb", hed_sha256="0" * 64)
 
 
-def mask(rgb, rule=V3):
-    return he_tissue_mask_array(rgb, rule=rule).mask
-
-
-def grain(rgb, where):
-    """Vary the colours at ``where``, as tissue's do: flat paint is one colour, like glass."""
-    noise = np.random.default_rng(5).integers(-12, 13, rgb.shape) * where[..., None]
-    rgb[:] = np.clip(rgb + noise, 0, 255)
+def mask(rgb):
+    return he_tissue_mask_array(rgb).mask
 
 
 def section(glass=GLASS["white"], shape=(300, 400)):
@@ -83,7 +82,7 @@ def section(glass=GLASS["white"], shape=(300, 400)):
     tissue = np.zeros(shape, bool)
     tissue[50:250, 40:300] = True
     put("stroma", tissue, PINK)
-    put("pale stroma", disc(shape, (100, 90), 30), (240, 222, 235))  # 8.9 % darker: v2 drops it
+    put("pale stroma", disc(shape, (100, 90), 30), (240, 222, 235))  # 8.9 % darker
     put("nucleus", disc(shape, (180, 80), 7), NUCLEUS)
     put("red cell", disc(shape, (180, 120), 5), RED_CELL)
     put("fold", disc(shape, (180, 180), 25), (40, 10, 45))
@@ -110,7 +109,7 @@ def glass_piece(shape, top, left, size):
 
 
 def test_v3_is_the_default_and_leaves_out_the_background_only():
-    v3 = record(V3)
+    v3 = record()
     assert DEFAULT_RULE == V3
     assert (v3["id"], v3["version"], v3["status"]) == ("he_tissue", 3, "provisional")
     assert v3["components"] == [
@@ -131,17 +130,12 @@ def test_v3_is_the_default_and_leaves_out_the_background_only():
     assert component_halo(v3["components"][0]) == 4 + 799 + 199
 
 
-@pytest.mark.parametrize(
-    ("rule", "digest"),
-    [
-        ("he_tissue_v1", "5ea3e46aa8d4e64e3494efe9195a358313e658a84e85697cc8c9024c0620a7c4"),
-        ("he_tissue_v2", "29c82ae77a776e70e6868a9d41ec2c96607edc2e0239b602d0b28067434b2f34"),
-    ],
-)
-def test_the_earlier_rules_records_are_unchanged(rule, digest):
-    # The digests of v0.11.3: a mask written then is still this same computation.
-    text = json.dumps(record(rule), sort_keys=True, separators=(",", ":"))
-    assert hashlib.sha256(text.encode()).hexdigest() == digest
+def test_the_rules_record_is_unchanged():
+    # The digest before v1 and v2 were removed: a mask written then is still this computation.
+    text = json.dumps(record(), sort_keys=True, separators=(",", ":"))
+    assert hashlib.sha256(text.encode()).hexdigest() == (
+        "1091f7154cac7fbcb6ea131972ee19aa8356203be9fcadb3884b2c3f679be848"
+    )
 
 
 # Known answers ----------------------------------------------------------------------------------
@@ -156,14 +150,6 @@ def test_all_tissue_is_kept_and_glass_left_out_on_any_glass(glass):
     for name in ("lumen", "glass", "dust"):
         assert not keep[parts[name]].any(), name
     assert np.array_equal(keep, ~(parts["glass"] | parts["lumen"] | parts["dust"]))
-
-
-def test_v2_leaves_out_what_v3_keeps():
-    rgb, parts = section()
-    keep = mask(rgb, "he_tissue_v2")
-    for name in ("nucleus", "red cell", "fold"):
-        assert not keep[parts[name]].any(), name  # the fault v3 answers
-    assert not keep[parts["pale stroma"]].all()
 
 
 def test_the_limits_of_the_rule_on_both_sides():
@@ -197,9 +183,9 @@ def test_a_blank_slide_keeps_nothing(glass, noise):
 # The glass --------------------------------------------------------------------------------------
 
 
-def glass_of(rgb, rule=V3):
+def glass_of(rgb):
     joint = joint_histogram(np.ascontiguousarray(np.moveaxis(rgb, -1, 0)))
-    return plane_white(joint, record(rule))
+    return plane_white(joint)
 
 
 @pytest.mark.parametrize("glass", GLASS)
@@ -271,12 +257,10 @@ def test_a_saturated_scan_takes_pure_white_as_its_glass():
     assert not mask(rgb)[parts["glass"]].any()
 
 
-def test_glare_brighter_and_pinker_than_the_glass_is_v2s_white_only():
-    # As on the Hamamatsu slide: v2's white is pink and the green glass reads as faintly stained.
+def test_glare_brighter_and_pinker_than_the_glass_is_not_its_colour():  # the Hamamatsu slide
     rgb, _parts = section(GLASS["green"])
     rgb[55:65, 45:75] = (238, 219, 230)  # 300 px of 120 000
     assert glass_of(rgb)[0] == GLASS["green"]
-    assert glass_of(rgb, "he_tissue_v2")[0] == (238, 219, 230)
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
@@ -302,10 +286,20 @@ def test_a_real_core_keeps_its_nuclei_and_leaves_out_its_glass():
     rgb = core_crop()
     dark = rgb[..., 0] < 80  # the audits' nuclear pixels
     assert dark.sum() > 1000
-    assert mask(rgb, "he_tissue_v2")[dark].mean() < 0.1
     keep = mask(rgb)
     assert keep[dark].all()
     assert not keep[:120, :90].any()  # the glass left of the core
+
+
+def test_a_run_with_the_header_override_gives_the_cores_mask(tmp_path, monkeypatch):
+    monkeypatch.setattr(helper, "code_identities", identities)
+    rgb = core_crop()
+    # The scanner wrote MINISBLACK for its R, G, B samples: read with the RGB header override.
+    run = rgb_run(tmp_path, {"a.tif": rgb}, override=True, scanner={"a.tif"})
+    result = run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
+    assert result.record["rgb_header_override"]["image"]["override"] == "used"
+    keep = tifffile.imread(run.masks_root / result.path).astype(bool)
+    assert np.array_equal(keep, mask(rgb))
 
 
 # The run's routes, record and pictures ----------------------------------------------------------

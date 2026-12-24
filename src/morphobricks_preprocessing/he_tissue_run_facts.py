@@ -34,7 +34,7 @@ def override_record(run: RunInputs, found: Fov) -> dict[str, object]:
     raise RunInputsError(f"The run records no unit for {found.relative_path}. Run it again.")
 
 
-def whole_plane_plan(run: RunInputs, image: str, *, white: bool, inspection: bool = False) -> int:
+def whole_plane_plan(run: RunInputs, image: str, *, inspection: bool = False) -> int:
     """Return the whole-plane route's peak: the larger of the read and of the computation.
 
     On a plane of a few thousand pixels the buffers of the reader are larger than the mask's
@@ -42,7 +42,7 @@ def whole_plane_plan(run: RunInputs, image: str, *, white: bool, inspection: boo
     ``RunInputs.read_plane`` checks too (#679). A plane it cannot plan is refused by the read.
     """
     entry = run._entry(image)
-    computed = whole_plane_estimate(run.plane_shape(image), white=white, inspection=inspection)
+    computed = whole_plane_estimate(run.plane_shape(image), inspection=inspection)
     try:
         read = xyc_plane_memory(run.experiment_root / entry.relative_path, _mapping(entry))
     except PlaneReadError:

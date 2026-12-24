@@ -23,7 +23,7 @@ from morphobricks_preprocessing.links import LinkRefusedError
 pytest.importorskip("skimage")
 
 from he_tissue_tiles_tree import he_like  # noqa: E402
-from he_tissue_tree import identities, rgb_run, tree  # noqa: E402
+from he_tissue_tree import earlier_rule, identities, rgb_run, tree  # noqa: E402
 from morphobricks_preprocessing import RunInputs, inspection_append, mask_lineage  # noqa: E402
 from morphobricks_preprocessing import he_tissue_inspection as pictures  # noqa: E402
 from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
@@ -116,7 +116,7 @@ def test_the_folder_is_the_one_the_shared_writer_gives_for_every_image_at_once(r
     rng = np.random.default_rng(3)
     planes = {image: rng.integers(0, 256, (3, 40, 50), np.uint8) for image in (A, B)}
     fovs = {fov.relative_path: fov for fov in run.fovs()}
-    rule, stains = helper.current_rule("he_tissue_v2"), rng.random((2, 40, 50), np.float32)
+    stains = rng.random((2, 40, 50), np.float32)
     parts = helper.TissueComponents(*(rng.random((4, 40, 50)) < 0.3))
 
     def write(folder, images):
@@ -132,7 +132,7 @@ def test_the_folder_is_the_one_the_shared_writer_gives_for_every_image_at_once(r
                 writer.overlay(KEYS[image], "tissue", plane, [region],
                                source={"mask": "HET"}, **facts)  # fmt: skip
             sums = pictures.plane_shown(planes[image], *stains, parts)
-            for item, render in pictures.shown_pictures(sums, rule).items():
+            for item, render in pictures.shown_pictures(sums).items():
                 writer.keyed(KEYS[image], item, render, source={"image": image})
         writer.finish([KEYS[image] for image in images])
 
@@ -457,7 +457,7 @@ def test_discovery_skips_the_folder_only_with_its_record(run):
 
 @pytest.mark.parametrize("route", ROUTES)
 def test_each_pictures_source_is_that_of_the_masks_line(run, route):
-    made = make(run, A, route, rule="he_tissue_v1")
+    made = make(run, A, route)
     files_of = json.loads((run.masks_root / FOLDER / "inspection.json").read_text("utf-8"))["files"]
     line = made.record
     image = {
@@ -465,10 +465,10 @@ def test_each_pictures_source_is_that_of_the_masks_line(run, route):
         "plane": {"t": 0, "z": 0},
         "image_sha256": line["source"]["content_sha256"],
     }
-    mask = {"mask": "HET", "path": f"HET/{A}", "rule": "he_tissue_v1",
+    mask = {"mask": "HET", "path": f"HET/{A}", "rule": "he_tissue_v3",
             "mask_sha256": line["output"]["content_sha256"]}  # fmt: skip
-    left_out = {"channel_index": 1, "regions": ["nuclei", "red_cells", "background"]}
-    stain = {**image, "rule": "he_tissue_v1"}
+    left_out = {"channel_index": 1, "regions": ["background"]}
+    stain = {**image, "rule": "he_tissue_v3"}
     expected = {"input": image, "tissue": {**mask, **image}, "stain_hematoxylin": stain,
                 "stain_eosin": stain, "excluded": {**mask, **image, **left_out}}  # fmt: skip
     assert [e["source"] for e in files_of.values()] == [
@@ -481,7 +481,9 @@ def test_each_pictures_source_is_that_of_the_masks_line(run, route):
 def test_a_reused_mask_says_that_the_pictures_are_an_earlier_masks(
     run, monkeypatch, route, failure
 ):
-    made = make(run, A, rule="he_tissue_v1")
+    with monkeypatch.context() as patched:
+        patched.setattr(helper, "current_rule", earlier_rule)
+        made = make(run, A)
     (run.masks_root / made.path).unlink()
 
     def put(*args):
@@ -490,14 +492,14 @@ def test_a_reused_mask_says_that_the_pictures_are_an_earlier_masks(
     with monkeypatch.context() as patched:
         patched.setattr(pictures, "put_image", put)
         with pytest.raises((Stopped, OSError)):
-            make(run, A, route, rule="he_tissue_v2")
+            make(run, A, route)
     for inspection in ("thumbnails", "none"):
-        again = make(run, A, route, rule="he_tissue_v2", inspection=inspection)
+        again = make(run, A, route, inspection=inspection)
         assert not again.published
         assert "are of an earlier mask, not of this one" in again.inspection_note
         assert made.inspection in again.inspection_note
     shutil.rmtree(run.masks_root / made.inspection)  # as the note says
-    again = make(run, A, route, rule="he_tissue_v2")
+    again = make(run, A, route)
     assert "has no inspection pictures" in again.inspection_note
 
 

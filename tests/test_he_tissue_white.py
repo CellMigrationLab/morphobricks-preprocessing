@@ -1,4 +1,4 @@
-"""v2's white from the exact joint histogram equals NumPy's on the pixels (Spec ADR 0005 TM3, TC4).
+"""The white from the exact joint histogram equals NumPy's on the pixels (Spec ADR 0005 TM3, TC4).
 
 ``white_from_histogram`` replaced ``estimate_white`` (NumPy ``percentile`` and ``median`` on the
 pixels) so that both routes compute the white in one implementation: the whole-plane route from
@@ -13,6 +13,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from morphobricks_preprocessing.he_tissue_glass import NEAR_BRIGHTEST
 from morphobricks_preprocessing.he_tissue_rule import (
     WHITE_PERCENTILE,
     joint_histogram,
@@ -20,15 +21,17 @@ from morphobricks_preprocessing.he_tissue_rule import (
 )
 
 
-def numpy_white(rgb: np.ndarray) -> tuple[float, float, float]:
+def numpy_white(rgb: np.ndarray, share: float = 1.0) -> tuple[float, float, float]:
     """The replaced ``estimate_white``: NumPy's percentile and median on the pixels themselves."""
     total = rgb.astype(np.int32).sum(axis=-1)
-    bright = total >= np.percentile(total, WHITE_PERCENTILE, method="linear")
+    bright = total >= share * np.percentile(total, WHITE_PERCENTILE, method="linear")
     white = np.maximum(np.median(rgb[bright], axis=0), 1.0)
     return tuple(float(value) for value in white)
 
 
-def histogram_white(rgb: np.ndarray, *, pieces: int = 1) -> tuple[float, float, float]:
+def histogram_white(
+    rgb: np.ndarray, *, pieces: int = 1, share: float = 1.0
+) -> tuple[float, float, float]:
     """The white from joint histograms of ``pieces`` row bands, added (the tiled route's sum)."""
     pixels = np.ascontiguousarray(np.moveaxis(rgb, -1, 0))
     edges = np.linspace(0, pixels.shape[1], pieces + 1).astype(int)
@@ -36,7 +39,7 @@ def histogram_white(rgb: np.ndarray, *, pieces: int = 1) -> tuple[float, float, 
         joint_histogram(np.ascontiguousarray(pixels[:, a:b]))
         for a, b in zip(edges, edges[1:], strict=False)
     )
-    return white_from_histogram(joint, rgb.shape[0] * rgb.shape[1])
+    return white_from_histogram(joint, rgb.shape[0] * rgb.shape[1], share)
 
 
 def random_plane(index: int) -> np.ndarray:
@@ -61,9 +64,11 @@ def test_the_histogram_white_equals_numpys_on_720_random_planes(block):
     for index in range(block * 90, block * 90 + 90):
         rgb = random_plane(index)
         expected = numpy_white(rgb)
-        assert white_from_histogram(*_joint(rgb)) == expected, index
+        assert white_from_histogram(*_joint(rgb), 1.0) == expected, index
         if rgb.shape[0] >= 3:  # windows' histograms added give the same white
             assert histogram_white(rgb, pieces=3) == expected, index
+            near = numpy_white(rgb, NEAR_BRIGHTEST)  # the share the rule takes
+            assert histogram_white(rgb, pieces=3, share=NEAR_BRIGHTEST) == near, index
 
 
 def _joint(rgb):
@@ -111,7 +116,7 @@ def test_the_histogram_white_equals_numpys_on_the_edge_cases(case):
         rgb = np.full((64, 64, 3), 100, np.uint8)
         rgb[5, 5] = (255, 254, 253)
     expected = numpy_white(rgb)
-    assert white_from_histogram(*_joint(rgb)) == expected
+    assert white_from_histogram(*_joint(rgb), 1.0) == expected
     if rgb.shape[0] >= 2:
         assert histogram_white(rgb, pieces=2) == expected
 
@@ -119,7 +124,7 @@ def test_the_histogram_white_equals_numpys_on_the_edge_cases(case):
 @pytest.mark.parametrize("n", whole_virtual_index_sizes()[:6])
 def test_every_whole_virtual_index_size_equals_numpy(n):
     rgb = np.random.default_rng(n).integers(0, 256, (1, n, 3), dtype=np.uint8)
-    assert white_from_histogram(*_joint(rgb)) == numpy_white(rgb)
+    assert white_from_histogram(*_joint(rgb), 1.0) == numpy_white(rgb)
 
 
 def test_the_joint_histogram_counts_every_pixel_once_per_channel():
@@ -136,8 +141,8 @@ def test_the_joint_histogram_counts_every_pixel_once_per_channel():
 def test_counts_that_do_not_hold_the_pixels_are_refused():
     joint, n = _joint(np.full((2, 2, 3), 9, np.uint8))
     with pytest.raises(ValueError, match="do not hold 5 pixels"):
-        white_from_histogram(joint, n + 1)
+        white_from_histogram(joint, n + 1, 1.0)
     with pytest.raises(ValueError, match="joint counts"):
-        white_from_histogram(joint[:, :10], n)
+        white_from_histogram(joint[:, :10], n, 1.0)
     with pytest.raises(ValueError, match="joint counts"):
-        white_from_histogram(joint, 0)
+        white_from_histogram(joint, 0, 1.0)
