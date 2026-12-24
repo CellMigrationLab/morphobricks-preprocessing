@@ -386,7 +386,8 @@ def describe_masks(
             masks = _without(step.masks, refused)
             own = _recorded_folder(output, step.masks)
             # Nothing about another folder's masks is kept in the run's output folder.
-            kept = MaskRecords(output, masks, mask_thresholds(thresholds)) if own else None
+            limits = mask_thresholds(thresholds)
+            kept = MaskRecords(output, root, masks, limits) if own else None
             report = scan_masks(
                 masks,
                 root,
@@ -417,7 +418,8 @@ def describe_masks(
             # The report page last, from the verified generation; until then the page carries
             # the notice mark_page_pending added.
             # Another folder's refusals are not the recorded masks' (named by path only).
-            refresh_page(output, root, (step.masks, issues if own else (), report), checking)
+            found = (step.masks, issues if own else (), report)
+            refresh_page(output, root, found, checking, kept)
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
     except NewerRunRefused as exc:  # Spec A14 under the lock: a stale step (ChatGPT ip-B1)

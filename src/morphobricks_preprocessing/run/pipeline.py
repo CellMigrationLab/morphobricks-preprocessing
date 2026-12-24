@@ -499,11 +499,12 @@ def _publish(
             write_report(report, staged)
             # The report page, from this generation only, before the final source check.
             checks, found = (intensity, identity), (records, rows.volumes)
-            write_run_page(run, staged, report.to_dict(), checks, rows.qc, removes, *found)
+            kept = write_run_page(run, staged, report.to_dict(), checks, rows.qc, removes, *found)
     except (SourcesChangedError, ManifestIsFolderError) as exc:
         run.checked.issues.extend(_refused_commit(exc, output))
         return _stop(run, base, rows)
     clear_staging(output)
+    kept.write_follows()
     logger.info(
         "Wrote %d planes (%d files read, %d resumed)",
         len(records),
