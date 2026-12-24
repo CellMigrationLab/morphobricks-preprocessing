@@ -21,6 +21,7 @@ from .discovery_report import REPORT_TEXT_FILENAME
 from .manifest import MANIFEST_FILENAME
 from .notebook_options import _PLAN_PATHS, IMAGE_TYPE_NAMES
 from .notebook_render import change_lines
+from .over_limit_advice import notebook_advice
 from .planes import PlaneLayout, format_bytes
 from .run import FULL
 from .run.planned import (
@@ -219,6 +220,8 @@ class _RunPlan:
             )
         if plan.over:
             need = format_bytes(plan.need)
+            headers = {meta.relative_path: meta for meta in self.preflight.metadata.files}
+            chunked = any(headers[rel].is_ome_zarr for rel in plan.over)
             card = ui.status(
                 "error",
                 f"{plural(len(plan.over), 'image')} cannot be read within the memory limit; "
@@ -228,11 +231,8 @@ class _RunPlan:
                     f"{need}, more than the limit of {limit}. A plane stored compressed in "
                     "one piece has to be decoded whole."
                     + ui.path_list(list(plan.over), limit=_PLAN_PATHS),
-                    f"<b>What to do:</b> raise the memory limit to {need} or more in "
-                    "<b>Settings</b> above, if this computer has enough memory, or exclude "
-                    "these images in step 1. "
-                    "Saving them again as tiled or uncompressed TIFF files, or as OME-Zarr, "
-                    "also works.",
+                    f"<b>What to do:</b> {notebook_advice(plan.need, chunked)} Or "
+                    "exclude these images in step 1.",
                 ],
                 raw=True,
             )

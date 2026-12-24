@@ -51,6 +51,7 @@ from .links import relative_inside
 from .metadata import TiffMetadata
 from .ome_tiff_copy import copy_nbytes
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES, as_zarr_copy
+from .over_limit_advice import with_advice
 from .planes import DEFAULT_MEMORY_LIMIT, check_planes
 from .planned_copy import PlannedCopy
 from .projection import Projection
@@ -179,7 +180,8 @@ def _plan(
         issues += _not_in_ome_tiff(to_convert, headers)
     if not has_errors(issues):  # the planes read in blocks, and those over the limit
         fitted = {rel: review.file_mappings[rel] for rel in to_convert}
-        issues += check_planes(root, fitted, memory_limit=memory_limit)
+        found = check_planes(root, fitted, memory_limit=memory_limit)
+        issues += with_advice(found, root, fitted, None)  # here only a higher limit helps
     if has_errors(issues):
         return (), issues
     planned = []
