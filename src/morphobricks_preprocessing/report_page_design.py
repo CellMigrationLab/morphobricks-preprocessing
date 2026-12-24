@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import math
+import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 
@@ -30,6 +31,11 @@ NOTE_CODES = frozenset(
     {"hard_linked_file", "near_square_pixels", "planes_read_in_blocks", "svs_baseline_only"}
 )
 """Run warnings the page shows as notes: they say how a file was read, and nothing is wrong."""
+CONTROL_WORDS = frozenset(
+    "control controls ctrl ctl dmso vehicle untreated unstimulated mock scramble scrambled wt "
+    "wildtype".split()
+)
+"""Whole words that make a condition's name look like the control (:func:`control_card`)."""
 NAMED_AT_MOST = 6
 """Conditions named in one sentence at most."""
 LISTED = 10
@@ -291,22 +297,37 @@ def named(names: Sequence[str]) -> str:
     return f"{shown} and {left} more" if left > 0 else shown
 
 
-def control_card(inputs: PageInputs) -> list[Action]:
-    """Return the question which condition is the control, when the description marks none.
+def _like_a_control(names: Sequence[str]) -> list[str]:
+    """Return the names holding a whole word of :data:`CONTROL_WORDS` that not every name holds."""
+    words = [
+        set(re.split(r"[\W_]+", re.sub(r"wild[\W_]+type", "wildtype", name.casefold())))
+        for name in names
+    ]
+    telling = CONTROL_WORDS - set.intersection(*words)
+    return [
+        name
+        for name, held in zip(names, words, strict=True)
+        if held & telling and not held & {"positive", "pos"}
+    ]
 
-    Every condition is named and none is suggested: a name does not say that it is the control.
+
+def control_card(inputs: PageInputs) -> list[Action]:
+    """Return the question whether a condition named like a control is the control.
+
+    Only when the description marks none. Without such a name nothing is asked: the description
+    does not record that there is no control, so the page cannot tell it from a missing answer.
     """
     described = {} if inputs.description is None else inputs.description.conditions
     if len(described) < 2 or any(c.reference for c in described.values()):
         return []
-    names = [inputs.condition(c.source_folder) for c in described.values()]
-    *first, last = names[:NAMED_AT_MOST]
-    left = len(names) - NAMED_AT_MOST
-    which = f"{named(names)}" if left > 0 else f"{', '.join(first)} or {last}"
+    names = _like_a_control([inputs.condition(c.source_folder) for c in described.values()])
+    if not names:
+        return []
+    which = " or ".join(names) if len(names) < 3 else f"one of {named(names)}"
     return [
         Action(
             "check",
-            f"No control is marked. Is it {which}?",
+            f"No control is marked. Is {which} the control?",
             "The description does not say what each condition is compared with, so later steps "
             "cannot know which one is the control. Nothing on this page depends on it.",
             (

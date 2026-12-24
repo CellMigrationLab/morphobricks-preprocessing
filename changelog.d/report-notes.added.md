@@ -12,5 +12,6 @@
   Provisional limits.
 - Report page: an image or slide scan in a format that is not read, such as `.ndpi`, is named as missing
   from the run, with how to convert it, instead of "No action needed if these are not images".
-- Report page: with two conditions or more and none marked as the one others are compared with, a card asks
-  which one is the control. It names them all and suggests none.
+- Report page: when no condition is marked as the one others are compared with and one is named like a
+  control (DMSO, control, ctrl, vehicle, untreated, mock, WT and the like, as a whole word), a card asks
+  whether it is the control.
