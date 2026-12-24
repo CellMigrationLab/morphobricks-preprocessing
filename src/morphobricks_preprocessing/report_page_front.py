@@ -197,7 +197,8 @@ def quality_gap(inputs: PageInputs) -> str:
         parts.append(f"{plural(stacks, 'Z-stack')} left out")
     if movies:
         parts.append(
-            "each movie was judged as a whole, so a bad time point or a drift over time is not seen"
+            "each movie was judged as a whole, and over time only its brightness was checked: a "
+            "blurred or shifted time point is not seen"
         )
     return f"Image quality not fully checked: {'; '.join(parts)}." if parts else ""
 
