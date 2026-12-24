@@ -185,17 +185,18 @@ def test_every_command_convert_prints_works(tmp_path, capsys, images, sizes, rol
     assert main(check) == 0 and main(run) == 0, capsys.readouterr().out
 
 
-def test_convert_leaves_the_commands_for_z_stacks_to_describe(tmp_path, capsys):
-    """``check`` and ``run`` would ask for the Z choice, which only the user can make."""
+def test_convert_gives_the_run_that_keeps_z_stacks_and_leaves_the_choice(tmp_path, capsys):
+    """A plain ``run`` would ask for the Z choice, which only the user can make."""
     source, _, out = experiment(tmp_path, ["tiff:ZYX"] * 2, z=3)
     made = ["convert", source, "--to", str(tmp_path / "copies"), "--output", out, "--axes", "ZYX"]
     assert main(made) == 0
     text = capsys.readouterr().out
-    (describe,) = printed(text)
+    describe, kept = printed(text)
+    assert "To keep the 3-D stacks" in text and "--keep-z-stacks" in kept
     assert "describe then prints the next commands" in " ".join(text.split())
     assert main([*describe, "--channels", "DNA", *PUBLISH]) == 0
     check, run, *_ = printed(capsys.readouterr().out)
-    assert main(check) == 0 and main(run) == 0
+    assert main(check) == 0 and main(run) == 0 and main(kept) == 0
 
 
 @pytest.mark.parametrize("axes", ["ZYX", "ZCYX", "CZYX"])

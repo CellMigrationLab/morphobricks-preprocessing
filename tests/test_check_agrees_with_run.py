@@ -142,7 +142,7 @@ def test_check_warns_of_a_plane_the_run_refuses_at_its_default_memory_limit(
     pixels = np.zeros((8192, 8192), np.uint16)
     write_data(path, pixels, axes="YX", compression="zlib", rowsperstrip=8192)
     given = [str(tmp_path / "exp"), "--output", str(tmp_path / "out"), "--axes", "YX"]
-    refused = "1 image cannot be read within the memory limit of 1.0 GiB"
+    refused = "1 image is too large to open within the memory limit of 1.0 GiB"
     assert main_described(["check", *given]) == 0
     checked = capsys.readouterr().out
     assert f"Warning: {refused}" in checked

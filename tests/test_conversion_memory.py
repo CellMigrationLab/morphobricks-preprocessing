@@ -60,3 +60,18 @@ def test_a_copy_is_written_within_its_plan(how, dtype, tmp_path):
             plan = layout.block_memory_estimate if layout.in_blocks else layout.memory_estimate
             used = peak(write, path, tmp_path / f"{store}-{limit}", mapping, limit)
             assert used <= plan <= limit, (store, layout)
+
+
+def test_a_jpeg_2000_plane_counts_its_decoder(tmp_path):
+    # OpenJPEG's 32-bit samples are native memory, which tracemalloc does not see.
+    data = np.random.default_rng(0).integers(0, 250, (256, 256), dtype=np.uint8)
+    plans = [
+        plane_layout(
+            write_data(tmp_path / f"{name}.tif", data, axes="YX", compression=name),
+            prefill_mapping("YX"),
+            measure=False,
+        )
+        for name in ("jpeg2000", "zstd")
+    ]
+    stored = max(plan.encoded_nbytes for plan in plans)
+    assert plans[0].memory_estimate - plans[1].memory_estimate >= 4 * data.size - stored

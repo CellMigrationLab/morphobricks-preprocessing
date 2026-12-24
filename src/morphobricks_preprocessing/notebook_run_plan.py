@@ -241,9 +241,8 @@ class _RunPlan:
                 f"{plural(len(plan.over), 'image')} cannot be read within the memory limit; "
                 "the run will stop.",
                 [
-                    f"The smallest part of a plane that can be read on its own needs up to "
-                    f"{need}, more than the limit of {limit}. A plane stored compressed in "
-                    "one piece has to be decoded whole."
+                    f"Opening one needs up to {need}, more than the limit of {limit}: a plane "
+                    "saved compressed in one piece can only be read whole."
                     + ui.path_list(list(plan.over), limit=_PLAN_PATHS),
                     f"<b>What to do:</b> {advice} Or exclude these images in step 1.",
                 ],

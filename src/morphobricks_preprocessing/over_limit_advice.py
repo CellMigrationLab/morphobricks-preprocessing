@@ -4,11 +4,11 @@ Two errors of :func:`.planes.check_planes`: ``plane_over_memory_limit`` (a plane
 in one piece is decoded whole) and ``compression_not_bounded`` (a codec that is only read whole).
 For both, one conversion to OME-Zarr works: it only reads each plane, with less memory than a run,
 which also measures it, so the default limit is mostly enough. The copy is stored in chunks of
-1024 x 1024 pixels (:data:`.ome_zarr_copy.CHUNK_SIDE`) and is then read in pieces within the
-default limit, by this step and by every later one. A run with a higher limit also works, but each
-later program decodes the whole plane again. The texts name the command that works, with a limit
-only where the default one is too low, and say so when this computer has too little free memory
-(:func:`.memory_figures.process_memory`).
+1024 x 1024 pixels (:data:`.ome_zarr_copy.CHUNK_SIDE`), which preprocessing then reads in pieces
+within the default limit; a later program that needs a whole plane still needs the memory for it.
+A run with a higher limit also reads the images as they are. The texts name the command that works,
+with a limit only where the default one is too low, and say so when this computer has too little
+free memory (:func:`.memory_figures.process_memory`).
 
 :func:`with_advice` completes the errors for a run or a check, and for a conversion, which is
 never told to convert.
@@ -39,7 +39,8 @@ COPY_SUFFIX = "_zarr"
 MEMORY_SETTING = "Memory limit (GiB)"
 """The notebook's box for the memory limit."""
 READ_IN_PIECES = (
-    "The copies are read in pieces within the default limit, here and in every later program."
+    "Preprocessing then reads the copies in pieces, within the default limit. A later program that "
+    "needs a whole image at once still needs the memory for it."
 )
 OTHER_TIFF = "Or export the images again as tiled TIFF files, uncompressed or with LZW or deflate."
 SMALLER_CHUNKS = "Or export the OME-Zarr images again with smaller chunks, such as 1024 x 1024."
@@ -211,14 +212,11 @@ def with_advice(
         action = _higher_limit(_need(root, mappings, images, **run), SMALLER_CHUNKS)
     else:
         whole = _need(root, mappings, images, **run)
-        later = (
-            "later programs do not read this compression"
-            if any(issue.code == CODEC for issue in issues)
-            else "later programs then have to decode each whole plane again"
-        )
+        codec = any(issue.code == CODEC for issue in issues)
+        but = ", but later programs do not read this compression" if codec else ""
         action = (
-            f"{_convert_once(command, reading, memory_limit)} run --memory-limit "
-            f"{_limit_for(whole)[0]} also reads the images as they are, but {later}."
+            f"{_convert_once(command, reading, memory_limit)}\nrun --memory-limit "
+            f"{_limit_for(whole)[0]} also reads the images as they are{but}."
         )
     return [replace(i, action=action) if i.code in ADVISED else i for i in issues]
 
@@ -237,7 +235,7 @@ def _convert_once(command: ConvertCommand, reading: int, memory_limit: int) -> s
     return (
         f"{_too_little_memory(reading)}Convert the images once to OME-Zarr, then run on the "
         f"copies with the commands it prints:\n    {command.text(reading)}\n"
-        f"{_copy_in_the_notebook(reading, memory_limit)} {READ_IN_PIECES}"
+        f"{_copy_in_the_notebook(reading, memory_limit)}\n{READ_IN_PIECES}"
     )
 
 
