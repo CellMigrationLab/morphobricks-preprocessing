@@ -277,7 +277,8 @@ PLOTLY_SCRIPT = r"""
       (Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1.4);
     var slant = longest * 7 + 6 > room;
     var layout = merge(base(t), {
-      height: 420, margin: { l: 70, r: slant ? 5 * longest : 16, t: slant ? 30 + 4.7 * longest : 40, b: 80 },
+      height: 420,
+      margin: { l: 70, r: slant ? 5 * longest : 16, t: slant ? 30 + 4.7 * longest : 40, b: 80 },
       hovermode: 'closest', showlegend: false, dragmode: 'zoom',
       xaxis: { tickvals: spec.conditions.map(function (c) { return c.centre; }),
         ticktext: spec.conditions.map(function (c) { return escape(c.name); }),
