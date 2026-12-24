@@ -222,6 +222,21 @@ def test_unpaired_masks_stay_a_warning(tmp_path):
     assert pre.masks.ok and issue.paths == ("Cells/ctrl/a.png", "Cells/ctrl/zz.tif")
 
 
+def test_ome_zarr_masks_in_the_masks_folder_are_named_once_with_what_to_do(timelapse):
+    root, masks = timelapse
+    for chunk in ("zarr.json", "0/c/0/0", "0/c/0/1"):
+        write_file(masks / "Cells/ctrl/r1/a.ome.zarr" / chunk)
+    (issue,) = inventory(root, masks).issues
+    assert issue.code == "mask_without_image"
+    assert issue.paths == ("Cells/ctrl/r1/a.ome.zarr",)
+    assert issue.message.startswith("1 OME-Zarr mask in the masks folder will not be used")
+    assert "match" not in issue.message and "as TIFF files" in issue.action
+    write_file(masks / "Cells/other.tif")  # and a file that matches no image, as before
+    (issue,) = inventory(root, masks).issues
+    assert issue.paths == ("Cells/ctrl/r1/a.ome.zarr", "Cells/other.tif")
+    assert "1 file in the masks folder matches no image" in issue.message
+
+
 def test_masks_of_excluded_images_are_reported_apart(tmp_path):
     root = tmp_path / "exp"
     for name in ("a", "b"):

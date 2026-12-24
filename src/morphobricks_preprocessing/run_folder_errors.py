@@ -21,7 +21,7 @@ The family:
 - ``RUN_FOLDER_STALE`` (:func:`run_folder_stale`): a file the run recorded changed, was added
   (``calibration.csv``) or is gone; ``paths`` and ``reason`` say which and how (issue #598), and
   ``reasons`` how for each file: a file only touched (its content SHA-256 the recorded one) is
-  ``touched``, still refused (owner, 1 December 2026);
+  ``touched``, still refused at the open (owner, 1 December 2026);
 - ``RUN_FOLDER_MOVED`` (:func:`run_folder_moved`): every recorded image (or mask) is missing
   where the run read it;
 - ``RUN_FOLDER_UNRECORDED`` (:func:`run_folder_unrecorded`): images or masks added since the run;

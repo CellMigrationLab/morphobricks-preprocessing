@@ -396,7 +396,8 @@ class RunInputs(
 
         A brick calls it after its last read and before it publishes (contract §21.1): every
         image and mask is compared with the run's fingerprint and, when recorded, its content
-        SHA-256, whatever the open's ``verify_content``. ``progress`` is :meth:`open`'s.
+        SHA-256, whatever the open's ``verify_content``. A file with another time stamp (a backup,
+        a sync) and the recorded content is accepted. ``progress`` is :meth:`open`'s.
         :class:`RunFolderError` ``RUN_FOLDER_STALE`` names every changed file and its reason.
         """
         refuse_changed_since_opened(self, progress or quiet)
