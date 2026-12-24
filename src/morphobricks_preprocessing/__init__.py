@@ -226,11 +226,6 @@ from .run import (
 )
 from .run_folder_errors import RUN_FOLDER_CODES, RunFolderError
 from .run_inputs import Fov, LazyImage, RunInputs, RunInputsError, UnrecordedFilesError
-from .run_inputs_consumer import (
-    ConsumerDimensionsNotAllowedError,
-    capabilities_for,
-    missing_pixel_size_message,
-)
 from .run_inputs_error import (
     ChannelNotFoundError,
     DescriptionRequiredError,
@@ -292,7 +287,11 @@ from .cross_brick_names import (
     check_output_place, default_output, entry_error_json, entry_setting_invalid,
     entry_setting_missing, identity_warning, output_files, publish, recorded_settings,
     resolver_part, reuse_or_refuse, run_folder_part, source_part, staging_folder,
-    write_entry_record, EntryRecordError,
+    write_entry_record, EntryRecordError, check_consumer_run, definition_sha256,
+    renamed_channels_problems, shipped_consumer, written_settings,
+)  # fmt: skip
+from .run_inputs_consumer import (
+    ConsumerDimensionsNotAllowedError, capabilities_for, missing_pixel_size_message,
 )  # fmt: skip
 from .segmentation_names import (
     SegmentationBatch, SegmentationError, SegmentationPlan, SegmentationRecord, SegmentedImage,
@@ -425,8 +424,6 @@ __all__ = [
     "RunReportUnreadableError",
     "RunStoppedError",
     "Capabilities",
-    "capabilities_for",
-    "ConsumerDimensionsNotAllowedError",
     "FovNotInRunError",
     "FovSelection",
     "MaskConversion",
@@ -450,7 +447,6 @@ __all__ = [
     "checked_labels",
     "default_output",
     "fit_scaling",
-    "missing_pixel_size_message",
     "publish",
     "read_declaration",
     "resolve_settings",
@@ -597,4 +593,7 @@ __all__ += [  # the entry kit (.cross_brick_names), two namespaces, and what bri
     "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
     "resolver_part", "run_folder_part", "source_part", "EntryRecordError", "entry_identity",
     "fov_calibration", "project_stack", "MEMORY_FIGURES", "process_memory", "path_lengths",
+    "ConsumerDimensionsNotAllowedError", "capabilities_for", "missing_pixel_size_message",
+    "check_consumer_run", "definition_sha256", "renamed_channels_problems", "shipped_consumer",
+    "written_settings",
 ]  # fmt: skip

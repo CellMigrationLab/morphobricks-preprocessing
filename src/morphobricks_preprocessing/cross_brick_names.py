@@ -7,6 +7,7 @@ rules' line limit.
 
 from __future__ import annotations
 
+from .consumer_guard import check_consumer_run, shipped_consumer
 from .entry_errors import (
     InvalidSetting,
     MissingSetting,
@@ -36,6 +37,8 @@ from .entry_record import (
     write_entry_record,
 )
 from .entry_settings import PLACEHOLDER
+from .feature_definitions import definition_sha256
+from .moved_settings import renamed_channels_problems, written_settings
 from .run_inputs_request import BINARY_MASK_POLICIES
 
 __all__ = [
@@ -65,4 +68,9 @@ __all__ = [
     "run_folder_part",
     "source_part",
     "EntryRecordError",
+    "check_consumer_run",
+    "definition_sha256",
+    "renamed_channels_problems",
+    "shipped_consumer",
+    "written_settings",
 ]
