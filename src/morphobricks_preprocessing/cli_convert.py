@@ -38,7 +38,7 @@ from .conversion_record import RECORD_FILENAME
 from .discovery import default_output_folder
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
-from .printed_commands import axes_option, by_hand_lines, quote_word
+from .printed_commands import axes_option, by_hand_lines, option_text, quote_word
 from .projection import METHODS, Projection
 from .report import format_issues
 from .run import preflight
@@ -294,7 +294,7 @@ class _NextOptions:
 
     def arguments(self) -> str:
         """Return the options as command-line text, each path quoted for the shell."""
-        words = [f" --exclude {quote_word(path)}" for path in self.exclude]
+        words = [f" {option_text('--exclude', path)}" for path in self.exclude]
         return "".join(words) + (" --missing-as-singleton" if self.missing_as_singleton else "")
 
 

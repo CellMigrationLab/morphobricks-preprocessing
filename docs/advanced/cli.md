@@ -291,7 +291,9 @@ header), the problems found, the suggested axis roles and the suggested image ty
 suggested roles are the headers' own, so without `--axes` the only axis finding it can give is the
 `axes_not_named` warning of plain stacks; when all is well it says that every image names its
 axes and the roles agree. It warns about an OME-Zarr image whose chunks are too large for a later
-tool to read it in windows (`chunks_too_large_for_windows`).
+tool to read it in windows (`chunks_too_large_for_windows`), and about images that `run` refuses at
+its default memory limit (`plane_over_memory_limit`, `compression_not_bounded`; `run --memory-limit`
+takes a higher one).
 
 In an output folder that already holds a run, `check` without `--exclude` or `--masks` uses that
 run's exclusions, masks folder and mask axes, as the next `run` does, and says so. To check other
