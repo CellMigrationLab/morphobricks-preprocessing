@@ -180,9 +180,10 @@ def generate_tissue_masks(
     rule
         ``"he_tissue_v3"`` (every kind of tissue: only empty space is meant to be left out),
         ``"he_tissue_v2"`` (the tissue between the nuclei, for fibre measurements:
-        nuclei and red blood cells are left out too) or ``"he_tissue_v1"`` (v2 with the white fixed at 255); all provisional. Areas
-        of different rules are not comparable. The default is the command line's and the
-        notebook's (ADR 0014 S4: one default on every route); the rule used is recorded.
+        nuclei and red blood cells are left out too) or ``"he_tissue_v1"`` (v2 with the
+        white fixed at 255); all provisional. Areas of different rules are not comparable. The
+        default is the command line's and the notebook's (ADR 0014 S4: one default on every route);
+        the rule used is recorded.
     images
         Image paths relative to the experiment folder; None: every image declared ``rgb``.
     masks_folder
