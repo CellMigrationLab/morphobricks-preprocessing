@@ -1,4 +1,4 @@
-"""The run manifest version: version 8 is written; versions 8, 7, 6 and 5 are read (contract §9).
+"""The run manifest version: version 8 is written; versions 8, 7 and 6 are read (contract §9).
 
 A manifest's ``manifest_version`` says what its rows were checked against, so that a reader
 that does not know a rule refuses the manifest rather than read it under a weaker one.
@@ -11,8 +11,8 @@ that does not know a rule refuses the manifest rather than read it under a weake
   for, or ``{"consumer": null, "available": [...]}`` when none was named; and with the fields of
   planes and volumes: each image's sizes and ``pixel_sizes`` codec, ``statistics_artifacts`` and
   ``z_handling`` (:mod:`.manifest_volume`), and ``checks`` (:mod:`.manifest_checks`). They are
-  read strictly in versions 8 and 7 and refused in versions 6 and 5, which never hold them (nothing
-  adds one when they are read). One released version is one schema (ADR 0010 VC15): every field
+  read strictly in versions 8 and 7 and refused in version 6, which never holds them (nothing
+  adds one when it is read). One released version is one schema (ADR 0010 VC15): every field
   comes in the release that first writes version 7.
 - **Version 6** (Spec ADR 0008, v0.10.0) stays **readable**: a described run's manifest whose
   table is ``plane_histograms.parquet`` schema version 6. It records the table's two digests,
@@ -20,20 +20,14 @@ that does not know a rule refuses the manifest rather than read it under a weake
   ``histogram_table_content_sha256`` (its content digest: identity, PQ6), both mandatory, and
   no ``csv_sha256``: a version 6 manifest without either digest, or holding ``csv_sha256``, is
   refused as a manifest of another version (ADR 0002 AR11 (7)).
-- **Version 5** (Stage 3, S3.3, ADR 0003) stays **readable** (owner decision 10 of
-  1 December 2026): a described run whose table is ``plane_histograms.csv`` schema version 5,
-  recorded by ``csv_sha256``. Reading it is not using it: the version 5 table is refused where
-  it would be read (``RunInputs.open``: ``RUN_FOLDER_VERSION``, run preprocessing again; a new
-  run recomputes every row), because no reader of version 5 exists (ADR 0008 PQ7).
-
 In all of them, every file entry records its canonical ``channel_ids``, the narrow-range entries
 name a channel by ID, the description entry records the channel coverage of every biological
 repeat, and content verification is ``settings.verify_content``, with every file's
 ``content_sha256`` exactly when it is true.
 
 A manifest of any other version (``"1"`` before v0.4.0, ``"2"`` and ``"3"`` of v0.4.0 and the
-undescribed runs of v0.5.0, ``"4"`` of v0.5.1 with its schema version 4 table, or a later
-one) is refused with :class:`UnsupportedVersionError`, which names the fix: run preprocessing
+undescribed runs of v0.5.0, ``"4"`` of v0.5.1, ``"5"`` of v0.5.2 to v0.9 with its
+``plane_histograms.csv`` (owner, 24 December 2026), or a later one) is refused with :class:`UnsupportedVersionError`, which names the fix: run preprocessing
 again. Nothing is converted. The writer writes version 8 only (:meth:`.manifest.RunManifest.to_dict`
 refuses any other), so a written manifest always reads back.
 """
@@ -54,21 +48,14 @@ CLOSED_VERSIONS = (MANIFEST_VERSION, VOLUMES_VERSION)
 """The versions with the checks, sizes and closed keys of Spec ADR 0009 and ADR 0010."""
 TABLE_VERSION = "6"
 """The earlier version with the same table and digests, without version 7's keys (ADR 0008)."""
-EARLIER_VERSION = "5"
-"""The earlier version this package still reads (owner decision 10): its table is version 5."""
 CONTENT_KEY = "content_sha256"
 """The key of a source's content SHA-256 in a manifest entry (``verify_content`` runs)."""
-READ_VERSIONS = (MANIFEST_VERSION, VOLUMES_VERSION, TABLE_VERSION, EARLIER_VERSION)
-"""The versions this package reads: the current one, 7, 6 and 5 (owner decision 10; ADR 0009)."""
+READ_VERSIONS = (MANIFEST_VERSION, VOLUMES_VERSION, TABLE_VERSION)
+"""The versions this package reads: the current one, 7 and 6 (ADR 0009)."""
 READ_VERSIONS_TEXT = " or ".join(READ_VERSIONS)
-"""The versions read, as a manifest's ``RUN_FOLDER_VERSION`` names them (``"8 or 7 or 6 or 5"``)."""
-TABLE_DIGESTS = {
-    MANIFEST_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
-    VOLUMES_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
-    TABLE_VERSION: ("histogram_table_sha256", "histogram_table_content_sha256"),
-    EARLIER_VERSION: ("csv_sha256",),
-}
-"""The keys of the histogram table's digests in a manifest of each version read."""
+"""The versions read, as a manifest's ``RUN_FOLDER_VERSION`` names them (``"8 or 7 or 6"``)."""
+TABLE_DIGESTS = ("histogram_table_sha256", "histogram_table_content_sha256")
+"""The keys of the histogram table's digests in every manifest read."""
 RERUN = (
     "Run preprocessing again to write a current one. The description (morphobricks.toml) is kept. "
     "Nothing else can be taken from this run, so give again what you gave then: the axes, the "
@@ -81,7 +68,7 @@ the run before it (:func:`.run.reuse.read_previous`), which here it cannot read 
 def recorded_or_current(data: dict) -> str:
     """Return the manifest data's version when it is one this package reads, else the current."""
     version = data.get("manifest_version")
-    return version if version in TABLE_DIGESTS else MANIFEST_VERSION
+    return version if version in READ_VERSIONS else MANIFEST_VERSION
 
 
 class UnsupportedVersionError(ValueError):
@@ -204,27 +191,21 @@ def recorded_version(data: dict) -> str:
 def table_digests(data: dict, version: str) -> dict[str, str | None]:
     """Return the histogram table's digests a manifest of ``version`` records.
 
-    Versions 8, 7 and 6: ``histogram_table_sha256`` and ``histogram_table_content_sha256``, both
-    required, and no ``csv_sha256`` (ADR 0008: a manifest holding it, or missing either digest,
-    is a manifest of another version). Versions 8 and 7: both null when no table was written (VC1).
-    Version 5: its ``csv_sha256`` (no content digest).
+    ``histogram_table_sha256`` and ``histogram_table_content_sha256``, both required, and no
+    ``csv_sha256``: a manifest holding it is of another version (ADR 0008). Versions 8 and 7:
+    both null when no table was written (VC1).
     """
-    keys = TABLE_DIGESTS[version]
-    others = {key for held in TABLE_DIGESTS.values() for key in held if key not in keys}
-    stray = [key for key in others if key in data]
-    if stray:
+    if "csv_sha256" in data:
         raise ManifestFormatError(
-            f"The manifest says version {version} but holds {', '.join(stray)}, which a version "
-            f"{version} manifest never records: it is a manifest of another version. {RERUN}"
+            f"The manifest says version {version} but holds csv_sha256, which a version {version} "
+            f"manifest never records: it is a manifest of another version. {RERUN}"
         )
-    values = [data[key] for key in keys]  # a missing digest: KeyError, refused as incomplete
+    values = [data[key] for key in TABLE_DIGESTS]  # missing: KeyError, refused as incomplete
     if version in CLOSED_VERSIONS and values == [None, None]:
-        return dict.fromkeys(keys)
+        return dict.fromkeys(TABLE_DIGESTS)
     if any(not isinstance(value, str) or len(value) != 64 for value in values):
         raise ManifestFormatError(
-            f"The manifest's {', '.join(keys)} must be SHA-256 digests (64 hexadecimal "
+            f"The manifest's {', '.join(TABLE_DIGESTS)} must be SHA-256 digests (64 hexadecimal "
             f"characters). {RERUN}"
         )
-    if version != EARLIER_VERSION:
-        return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": values[1]}
-    return {"histogram_table_sha256": values[0], "histogram_table_content_sha256": None}
+    return dict(zip(TABLE_DIGESTS, values, strict=True))

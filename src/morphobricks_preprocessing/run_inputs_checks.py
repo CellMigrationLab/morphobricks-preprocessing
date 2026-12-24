@@ -26,7 +26,6 @@ from typing import TYPE_CHECKING, TypeVar
 from morphobricks_normalization.parquet_io import read_with_content_sha256
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.table_format import (
-    EARLIER_FILENAME,
     SCHEMA_VERSION,
     PlaneHistogramsError,
 )
@@ -298,15 +297,12 @@ def _reason_now(unchanged: bool, recorded: str | None, path: Path | None) -> str
 def check_table_version(output: Path, manifest: RunManifest) -> None:
     """Refuse a run whose histogram table is not schema version 6, before looking for it.
 
-    A version 5 manifest (still readable, owner decision 10) names ``plane_histograms.csv``,
-    which no reader of this release reads (Spec ADR 0008 PQ7): ``RUN_FOLDER_VERSION`` with the
-    fix, run preprocessing again into the same folder (it recomputes the table). Nothing is
-    converted.
+    ``RUN_FOLDER_VERSION`` with the fix, run preprocessing again into the same folder (it
+    recomputes the table; Spec ADR 0008 PQ7). Nothing is converted.
     """
     if manifest.schema_version != str(SCHEMA_VERSION):
-        name = EARLIER_FILENAME if manifest.histogram_table_content_sha256 is None else ""
         raise run_folder_version(
-            output / (name or "plane_histograms.parquet"),
+            output / "plane_histograms.parquet",
             "histogram table",
             manifest.schema_version,
             str(SCHEMA_VERSION),

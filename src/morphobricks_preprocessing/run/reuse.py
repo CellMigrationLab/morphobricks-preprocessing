@@ -239,7 +239,6 @@ def _load_previous(
     if mode == FULL:
         return {}, "a full run was asked for (mode full)"
     if manifest.schema_version != str(SCHEMA_VERSION):
-        # A version 5 run (plane_histograms.csv): every row is recomputed (ADR 0008 PQ7).
         return {}, "the earlier table uses a different format version"
     if reason := recompute_reason(manifest.versions):  # never recorded as this version's (#602)
         return {}, reason

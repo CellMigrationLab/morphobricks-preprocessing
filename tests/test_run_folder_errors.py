@@ -93,7 +93,7 @@ def test_a_manifest_of_another_version_is_run_folder_version(tmp_path):
     path = found.output.resolve() / MANIFEST_FILENAME
     # A manifest names every version read (5 to 7 are still read), not "8" alone.
     assert str(refusal) == str(
-        family.run_folder_version(path, "run manifest", "4", "8 or 7 or 6 or 5")
+        family.run_folder_version(path, "run manifest", "4", "8 or 7 or 6")
     )
     assert refusal.reason == "run manifest version 4"
 
