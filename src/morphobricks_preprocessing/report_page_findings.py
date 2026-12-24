@@ -142,6 +142,16 @@ class StandOut:
         return self.value / self.reference
 
     @property
+    def twofold(self) -> bool | None:
+        """Whether the difference is 2-fold or more; None when a saturated value hides it."""
+        if self.ratio is None:
+            return False
+        outward = self.bound == (AT_LEAST if self.ratio > 1 else AT_MOST)
+        if self.bound and not (outward and self.change >= 1):
+            return None
+        return self.change >= 1
+
+    @property
     def change(self) -> float:
         """The size of the difference, brighter or dimmer, in doublings.
 

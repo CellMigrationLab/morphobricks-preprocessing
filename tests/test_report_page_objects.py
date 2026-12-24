@@ -219,9 +219,18 @@ def test_masks_without_a_cut_outline_are_said_at_the_top(inputs):
     page = counted(inputs, {"a": [3, 4], "b": [5, 6], "cut": [(4, 4), 2], "none": [0, 0]})
     said = [line for line in mask_facts(page) if "removed before this run" in line]
     assert said == [
-        "a, b: no outline touches the image border in any image. Cells at the border may have "
-        "been removed before this run."
+        "a, b: no outline touches the image border in any image with a checked mask. Objects at "
+        "the border may have been removed before this run."
     ]
+
+
+def test_an_outline_cut_at_one_time_point_is_never_said_to_be_none(inputs):
+    page = counted(inputs, {"film": [[(10, 0), (8, 2), (10, 0)]]})
+    facts = mask_facts(page)
+    assert facts[0].startswith("film: the image border cuts 2 of 30 outlines")
+    assert not any("no outline touches" in line for line in facts)
+    (line,) = objects_lines(page)
+    assert line.endswith("the image border cuts some outlines, but usually none in an image")
 
 
 def test_masks_of_images_outside_the_run_are_not_counted(inputs):

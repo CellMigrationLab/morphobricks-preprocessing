@@ -23,14 +23,22 @@ from morphobricks_preprocessing.channel_identity_model import (
     Unit,
 )
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
+from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_findings import shared_shifts, standing_out
+from morphobricks_preprocessing.report_page_findings import (
+    AT_LEAST,
+    AT_MOST,
+    StandOut,
+    shared_shifts,
+    standing_out,
+)
 from morphobricks_preprocessing.report_page_model import (
     PageInputs,
     Picture,
 )
+from morphobricks_preprocessing.report_page_repeats import HIGH
 from morphobricks_preprocessing.report_page_sections import Section
 from morphobricks_preprocessing.report_page_shots import (
     pair_shots,
@@ -132,12 +140,36 @@ def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said
     (item,) = [i for i in standing_out(found) if i.value == value]
     shown = page_actions._pairs_html(inputs, found, [item])
     assert said in shown.replace("<br>", "><")
+    colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
+    shown = page_actions._pairs_html(colour, found, [item])
+    assert "saturated" not in shown  # the highest value is usually the white glass there
+
+
+@pytest.mark.parametrize(
+    ("ratio", "bound", "said"),
+    [
+        (1.9, "", False), (2.0, "", True), (0.5, "", True), (1.9, AT_LEAST, None),
+        (3.2, AT_LEAST, True), (0.6, AT_MOST, None), (0.4, AT_MOST, True), (1.8, AT_MOST, None),
+    ],
+)  # fmt: skip
+def test_a_saturated_value_leaves_open_whether_a_difference_is_twofold(ratio, bound, said):
+    summary = intensity({"A": {"day1": [(100, 900)]}}).summaries[0]
+    item = StandOut(summary, "DNA", HIGH, 10_000 * ratio, 10_000, ("DNA",), bound)
+    assert item.twofold is said
+
+
+def test_the_card_does_not_deny_what_a_saturated_value_hides(inputs):
+    others = [(100, v) for v in (34000, 34100, 34200, 34300, 34400)]
+    found = with_findings(inputs, intensity({"A": {"day1": [*others, (100, 65535)]}}))
+    text = card(found, "Look at 1 image that stands out").found
+    assert "In none of them the difference is certainly 2-fold or more. In 1 it can be" in text
 
 
 def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
     body = card(with_findings(inputs, found), "Look at 1 image that stands out").body
     assert "strongest first</summary>" not in body and "18× the others" in body
+    assert "<strong>A/day1/10.tif</strong>" in body  # the path --exclude needs
 
 
 def test_a_typical_image_is_never_one_that_is_named(inputs):

@@ -245,8 +245,8 @@ def mask_facts(inputs: PageInputs) -> list[str]:
             )
     if uncut := [c.name for c in counted if c.uncut]:
         found.append(
-            f"{named(uncut)}: no outline touches the image border in any image. Cells at the "
-            "border may have been removed before this run."
+            f"{named(uncut)}: no outline touches the image border in any image with a checked "
+            "mask. Objects at the border may have been removed before this run."
         )
     return found + [f"{line}." for line in empty_object_lines(inputs.masks)]
 

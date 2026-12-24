@@ -141,7 +141,7 @@ def _facts(inputs: PageInputs) -> list[str]:
             "“Are the stains in the right order?”."
         )
     if not inputs.masks.files:
-        found.append("No masks in this run.")
+        found.append("No mask is recorded in this run.")
     found += series_facts(inputs) + setting_facts(inputs)
     if saturated := saturation_line(inputs):
         found.append(saturated)

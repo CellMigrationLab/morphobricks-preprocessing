@@ -355,16 +355,18 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
 
 
 def test_a_run_without_masks_and_one_of_one_image_say_so(inputs):
-    assert "No masks in this run." not in experiment_card(inputs)
+    assert "No mask is recorded" not in experiment_card(inputs)
     none = replace(inputs.masks, files=(), relationships=None)
     one = replace(inputs.manifest, files=inputs.manifest.files[:1])
     shown = experiment_card(replace(inputs, masks=none, manifest=one))
-    assert "No masks in this run." in shown and "1 image. The image has 128 × 128" in shown
+    assert (
+        "No mask is recorded in this run." in shown and "1 image. The image has 128 × 128" in shown
+    )
 
 
 def test_what_is_never_checked_is_said_in_the_open(run):
     shown = text(run[2])
-    assert "Not checked in any image: focus, debris, and bleed-through" in shown
+    assert "Not judged in any image: focus, debris, and bleed-through" in shown
     assert "Your images were read, not changed." in shown
 
 
@@ -447,7 +449,7 @@ def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
     assert "None of the 2 image channels has one" in none
     every = tuple(replace(s, saturated_fraction=(0.0004,)) for s in found.summaries)
     every = saturation_html(with_findings(inputs, replace(found, summaries=every)))
-    assert "Every image channel has some." in every and "The other 0" not in every
+    assert "Every image channel measured has some." in every and "The other 0" not in every
     assert [percent(s) for s in (0, 1e-9, 0.01)] == ["0 %", "less than 0.001 %", "1 %"]
 
 

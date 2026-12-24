@@ -62,7 +62,8 @@ class Counts:
     """One mask's objects and whole objects, by image path.
 
     ``in_time``: some image has several time points; ``empty``: the images without a whole
-    object in any of them.
+    object in any of them; ``cut``: the outlines the image border cuts, over all images and time
+    points.
     """
 
     name: str
@@ -70,6 +71,7 @@ class Counts:
     whole: dict[str, float]
     in_time: bool
     empty: frozenset[str]
+    cut: int = 0
 
     @property
     def typical(self) -> float:
@@ -90,8 +92,8 @@ class Counts:
 
     @property
     def uncut(self) -> bool:
-        """True when there are outlines and the image border cuts none, in any image."""
-        return self.cut_share is not None and self.objects == self.whole
+        """True when there are outlines and the image border cuts none, at any time point."""
+        return any(self.objects.values()) and not self.cut
 
     @property
     def cut_share(self) -> float | None:
@@ -122,7 +124,8 @@ def object_counts(inputs: PageInputs) -> tuple[list[Counts], list[tuple[str, str
         whole = {o.image: median(p.whole for p in o.planes) for o in mine}
         in_time = any(len(o.planes) > 1 for o in mine)
         empty = frozenset(o.image for o in mine if not any(p.whole for p in o.planes))
-        counted.append(Counts(name, objects, whole, in_time, empty))
+        cut = sum(p.cut for o in mine for p in o.planes)
+        counted.append(Counts(name, objects, whole, in_time, empty, cut))
     return counted, not_counted
 
 
@@ -174,8 +177,10 @@ def objects_lines(inputs: PageInputs) -> list[str]:
             text += f" (single images: {count_text(low)} to {count_text(high)})"
         if median(c.objects.values()) == 1:  # perhaps a binary mask saved as one label
             text += " (if you expected more, check that each object has its own label)"
-        if c.cut_share is not None and not c.uncut:
+        if c.cut_share:
             text += f"; the image border cuts {_percent(c.cut_share)} of the outlines"
+        elif c.cut:
+            text += "; the image border cuts some outlines, but usually none in an image"
         if left := total - len(c.whole):
             text += f". {plural(left, 'image')} without a checked mask not counted"
         lines.append(text)

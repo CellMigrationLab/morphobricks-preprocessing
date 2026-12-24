@@ -201,10 +201,13 @@ def _other_repeats(
 def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[StandOut]) -> str:
     """Return the first :data:`PAIRS` images, each beside a typical one of its repeat."""
     outliers, pairs, counts = {f.path for f in found}, [], object_counts(inputs)[0]
+    alone = len(found) == 1  # no list below gives its folder, which --exclude needs
     for index, item in enumerate(found[:PAIRS]):
+        shown_name = item.path if alone else item.path.rsplit("/", 1)[-1]
         this, typical = pair_shots(intensity, item, outliers, index)
         ratio = ratio_text(item) + ("" if item.ratio is None else " the others")
-        ratio += f" ({SATURATED[item.bound]})" if item.bound else ""
+        if item.bound and item.ratio and inputs.manifest.image_type != RGB:  # there: white glass
+            ratio += f" ({SATURATED[item.bound]})"
         others = [c for c in item.channels if c != item.channel]
         s = item.summary
         names = (inputs.condition(s.condition), inputs.repeat(s.condition, s.biological_repeat))
@@ -218,7 +221,7 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
             shown = inputs.pictures.get(typical.key)
             pictures += picture_html(shown, "a typical one", item.channel)
         pairs.append(
-            f'<div class="pair"><p><strong>{esc(item.path.rsplit("/", 1)[-1])}</strong><br>'
+            f'<div class="pair"><p><strong>{esc(shown_name)}</strong><br>'
             f"{'<br>'.join(esc(line) for line in (where, text, count) if line)}</p><div class="
             f'"pictures two">{pictures}</div></div>'
         )
@@ -228,7 +231,8 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
 def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> Action:
     """Return the card of the images far from the others of their repeat."""
     shown = min(PAIRS, len(found))
-    strong = sum(f.ratio is not None and f.change >= 1 for f in found)
+    strong = sum(f.twofold is True for f in found)
+    unsure = sum(f.twofold is None for f in found)
     without = sum(f.ratio is None for f in found)
     rows = [
         (
@@ -262,8 +266,11 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
         f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
         f"({LISTED_FOLD:g}-fold or more, and outside the usual spread of these). "
-        f"{'In none' if not strong else f'In {strong}'} of them the difference is 2-fold or more."
+        f"{'In none' if not strong else f'In {strong}'} of them the difference is "
+        f"{'certainly ' if unsure else ''}2-fold or more."
     )
+    if unsure:
+        text += f" In {unsure} it can be: a value is the highest the files can hold."
     if without:
         text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
     if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):
