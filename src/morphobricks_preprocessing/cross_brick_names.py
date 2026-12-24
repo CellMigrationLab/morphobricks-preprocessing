@@ -36,7 +36,9 @@ from .entry_record import (
     write_entry_record,
 )
 from .entry_settings import PLACEHOLDER
+from .moved_settings import MovedSettings
 from .plane_errors import MASK_DAMAGED, image_at_fault
+from .run.workers import workers_within_memory
 from .run_inputs_request import BINARY_MASK_POLICIES
 
 __all__ = [
@@ -68,4 +70,6 @@ __all__ = [
     "EntryRecordError",
     "MASK_DAMAGED",
     "image_at_fault",
+    "MovedSettings",
+    "workers_within_memory",
 ]
