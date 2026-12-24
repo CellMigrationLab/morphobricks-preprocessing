@@ -261,11 +261,14 @@ def _is_volume(job: FileJob, rel: str) -> bool:
 def _staging_key(job: FileJob, rel: str, dtype: str) -> dict:
     """Return the staging key of one file in this run (``dtype``: the pixel type's name).
 
-    A volume's key also names the read check's algorithm and its masks' fingerprints (A2).
+    A volume's key also names the read check's algorithm, its masks' fingerprints (A2) and the
+    memory limit.
     """
     root = job.pre.discovery.root.as_posix()
     key = staging_key(RowKey.of(job.entries[rel], job.settings, root), dtype)
-    return volume_key(key, mask_identity(job.pre, rel)) if _is_volume(job, rel) else key
+    if not _is_volume(job, rel):
+        return key
+    return volume_key(key, mask_identity(job.pre, rel), job.settings.memory_limit)
 
 
 def _resumed(
@@ -311,6 +314,8 @@ def _why_any_discarded(staged: dict, now: dict, full: bool, unchanged: bool) -> 
         return "its read check was staged by another version"
     if staged.get("masks") != now.get("masks"):
         return "its masks changed since its read check was staged"
+    if staged.get("memory_limit") != now.get("memory_limit"):
+        return "the memory limit changed since its read check was staged"
     return _why_discarded(staged["row_key"], now["row_key"], full, unchanged)
 
 

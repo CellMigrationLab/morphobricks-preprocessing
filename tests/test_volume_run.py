@@ -350,3 +350,20 @@ def test_an_edited_staged_record_is_discarded_and_the_volume_read_again(tmp_path
     reads.clear()
     assert _run(tmp_path).written
     assert {name for name, *_ in reads} == {"a.ome.tif", "b.ome.tif"}
+
+
+def test_a_picture_left_out_for_memory_is_made_on_a_restart_with_a_higher_limit(tmp_path, gate):
+    root, small = tmp_path / "exp", 2**20
+    for path in (A, B):  # read whole at either limit; the pictures do not fit the smaller one
+        write_data(root / path, np.zeros((3, 8, 8), np.uint8), axes="ZYX")
+    original = _interrupt_at(gate, "b.ome.tif")
+    with pytest.raises(_Stop):
+        _run(tmp_path, memory_limit=small)
+    assert _staged_record(tmp_path / "out", A)["pictures_left_out"]
+    with pytest.raises(_Stop):
+        _run(tmp_path, memory_limit=8 * small)
+    record = _staged_record(tmp_path / "out", A)
+    assert record["pictures_left_out"] is None and record["pictures"]
+    gate.setattr(resume, "_read_volume_between", original)
+    result = _run(tmp_path, memory_limit=8 * small)  # the same limit: resumed
+    assert result.written and len(result.resumed) == 1

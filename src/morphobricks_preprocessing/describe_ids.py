@@ -20,7 +20,7 @@ from collections.abc import Collection, Iterable, Sequence
 from .description_rules import Code, Refusal
 from .draft import Draft, DraftError
 from .draft_ids import IdKind, id_problems
-from .shell_words import by_hand_text, quote_word
+from .shell_words import by_hand_text, option_text
 
 LEVELS: dict[str, IdKind] = {
     "condition": "conditions",
@@ -88,7 +88,7 @@ def example_id(kind: IdKind, folder: str, used: Collection[str] = ()) -> str:
 
 def id_option(folder: str, value: str) -> str:
     """Return the ``--id`` option that names ``folder``'s ID, quoted for the shell where needed."""
-    return f"--id {quote_word(f'{folder}={value}')}"
+    return option_text("--id", f"{folder}={value}")
 
 
 def needs_id(kind: IdKind, folder: str, used: Collection[str] = ()) -> str:
