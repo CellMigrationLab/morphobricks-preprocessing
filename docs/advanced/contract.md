@@ -1551,6 +1551,14 @@ folder recorded (or with none recorded) writes no `mask_representation.json` and
 one as it was, shows none of its refusals on the report page, and returns the warning
 `mask_status_not_recorded`.
 
+**Masks edited since the run (24 December 2026).** Only `run` records the masks, so the mask step on
+the run's own masks folder first compares them with the run, by the fingerprints it took with their
+headers (no file is read for it). A mask edited or removed since is the error `RUN_FOLDER_STALE`, and one
+added to a recorded mask type `RUN_FOLDER_UNRECORDED`, with the text of `RunInputs.open` (§21.1), which
+would refuse the run: no mask is read, nothing is written (the report page stays as it was), and the action gives the commands, `run` and
+then `masks`. With `verify_content` a mask edited with its size and time kept is found from the SHA-256
+the scan takes anyway: the step then ends with `RUN_FOLDER_STALE` and writes no report.
+
 The masks are bound to their fingerprints (issue #165, as a run's sources, §9.4): the step
 fingerprints each mask before and after its header is read (`prepare_mask_step`;
 `mask_changed_during_check` when they differ), and the scan fingerprints each image's masks

@@ -26,6 +26,10 @@ Every mask is bound to its fingerprint from its header read to the end of its sc
 after its header is read, and the scan refuses a mask that no longer has that fingerprint
 or changes while it is read (``mask_changed_during_scan``, also its content SHA-256 when
 ``verify_content`` is on: given, else the run's recorded setting). Nothing is written then.
+
+The run's own masks must also be the files the run recorded: a mask edited, removed or added since
+stops the step (``RUN_FOLDER_STALE``, ``RUN_FOLDER_UNRECORDED``), as opening the run would,
+for only ``run`` records the masks (:func:`..mask_binding.recorded_mask_issues`).
 """
 
 from __future__ import annotations
@@ -39,6 +43,7 @@ from .._io import write_text_atomic
 from ..description import Description
 from ..discovery import default_output_folder
 from ..manifest import MANIFEST_FILENAME, read_manifest
+from ..mask_binding import recorded_mask_issues, refuse_other_contents
 from ..mask_representation import (
     BINARY,
     REPRESENTATION_FILENAME,
@@ -267,7 +272,8 @@ def prepare_mask_step(
         mask_axes=mask_axes or None,
         verify_content=verify_content,
     )
-    resolved = resolve_inputs(given, read_previous(output.resolve())[0])
+    previous = read_previous(output.resolve())[0]
+    resolved = resolve_inputs(given, previous)
     changes = tuple(
         replace(change, effect=_EFFECT) for change in resolved.changes if change.name in _RECORDED
     )
@@ -281,6 +287,9 @@ def prepare_mask_step(
     )
     pre = replace(pre, masks=pre.masks or MaskInventory(folder=None))  # none found
     mask_issues = _binary_pixel_types(pre.masks, load_description(output.resolve())[0])
+    if previous is not None and pre.masks.types and _recorded_folder(output, pre.masks):
+        images = {meta.relative_path for meta in pre.metadata.files}
+        mask_issues += recorded_mask_issues(pre.masks, previous, images, output)
     return MaskStep(
         preflight=pre,
         output_folder=output,
@@ -397,6 +406,8 @@ def describe_masks(
                 memory_limit=limit,
                 kept=kept,
             )
+            if kept is not None:
+                refuse_other_contents(kept.contents, output)  # as just hashed, read once
             statuses = _status_bytes(output)
             try:  # the statuses and the report of one generation, or both as they were (#426)
                 if own:

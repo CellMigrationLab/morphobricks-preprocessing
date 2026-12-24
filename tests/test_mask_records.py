@@ -12,7 +12,7 @@ from morphobricks_preprocessing import mask_scan
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.mask_scan import MASK_REPORT_FILENAME
 from morphobricks_preprocessing.notebook_mask_step import _described_status
-from morphobricks_preprocessing.run import describe_masks, prepare_mask_step
+from morphobricks_preprocessing.run import describe_masks, prepare_mask_step, run_experiment
 from morphobricks_preprocessing.run.mask_records import RECORDS_FOLDER
 from morphobricks_preprocessing.testing import make_clean_run
 
@@ -23,7 +23,13 @@ def clean(tmp_path):
     random = np.random.default_rng(3)
     for path in sorted(made.masks.rglob("*.tif*")):  # objects in pieces, cut and touching
         _write(path, random.integers(0, 5, (24, 24), dtype=np.uint16))
+    _run_again(made)
     return without_mask_step(made)
+
+
+def _run_again(clean):
+    """Let the run record the masks as they are now: the mask step refuses them before."""
+    assert run_experiment(output_folder=clean.output).written
 
 
 def _write(path, labels):
@@ -87,6 +93,7 @@ def test_only_the_image_of_a_changed_mask_is_read_again(clean, read):
     assert read == []
     mask = prepare_mask_step(None, clean.output).masks.for_image("ctrl/rep1/a.ome.tif")["Cells"]
     _write(clean.masks / mask.path, np.ones((24, 24), np.uint16))
+    _run_again(clean)
     _, resumed = _describe(clean)
     assert read == ["ctrl/rep1/a.ome.tif"]
     _drop_records(clean)
@@ -112,14 +119,18 @@ def test_content_is_compared_when_asked(clean, read):
     os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert path.stat().st_size == size  # only the content tells
     read.clear()
-    _describe(clean, verify_content=True)
+    with pytest.raises(ValueError, match="RUN_FOLDER_STALE"):
+        _describe(clean, verify_content=True)  # only a run records the mask
     assert read == ["ctrl/rep1/a.ome.tif"]
+    _run_again(clean)
+    _describe(clean, verify_content=True)
+    assert read == ["ctrl/rep1/a.ome.tif"]  # its counts were kept
 
 
 def test_a_damaged_record_is_not_used_and_one_of_no_image_is_removed(clean, read, caplog):
     _, whole = _describe(clean)
     folder = clean.output / RECORDS_FOLDER
-    records = sorted(folder.iterdir())
+    records = sorted(p for p in folder.iterdir() if "follows" not in p.name)
     cut, altered = records[:2]
     cut.write_text(cut.read_text("utf-8")[:40], "utf-8")
     data = json.loads(altered.read_text("utf-8"))
@@ -129,7 +140,7 @@ def test_a_damaged_record_is_not_used_and_one_of_no_image_is_removed(clean, read
     read.clear()
     assert _describe(clean)[1] == whole
     assert len(read) == 2 and "Cannot use the mask record" in caplog.text
-    assert sorted(folder.iterdir()) == records
+    assert sorted(p for p in folder.iterdir() if "follows" not in p.name) == records
 
 
 def test_an_image_whose_mask_changes_while_it_is_read_is_not_kept(clean, monkeypatch):
@@ -159,6 +170,7 @@ def test_one_line_says_how_many_images_were_unchanged(clean, capsys):
     assert "counts reused" not in _described_status(first)
     mask = prepare_mask_step(None, clean.output).masks.for_image("ctrl/rep1/a.ome.tif")["Cells"]
     _write(clean.masks / mask.path, np.ones((24, 24), np.uint16))
+    _run_again(clean)
     capsys.readouterr()
     assert main(["masks", "--output", str(clean.output)]) == 0
     printed = capsys.readouterr().out.splitlines()

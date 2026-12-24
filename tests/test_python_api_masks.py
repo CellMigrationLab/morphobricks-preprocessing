@@ -73,9 +73,9 @@ def test_unusable_masks_keep_the_command_line_words_and_python_gets_an_issue(tmp
     root, out = described(tmp_path)
     masks = masks_tree(tmp_path / "masks")
     wf.register_masks(out, {"cells": "instances"}, masks_folder=masks)
-    assert mp.preprocess_dataset(mp.plan_preprocessing(root, out, masks_folder=masks)).written
     bad = np.full((16, 16), 2**31, np.uint32)  # labels the reader refuses
     tifffile.imwrite(masks / "cells" / IMAGES[0], bad, photometric="minisblack")
+    assert mp.preprocess_dataset(mp.plan_preprocessing(root, out, masks_folder=masks)).written
     capsys.readouterr()
     assert main(["masks", "--output", str(out)]) == 1
     said = capsys.readouterr().out

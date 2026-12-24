@@ -43,6 +43,7 @@ from morphobricks_preprocessing.report_page_shots import (
     plan,
 )
 from morphobricks_preprocessing.report_page_source import mask_page, recorded_page_inputs
+from morphobricks_preprocessing.run import mask_step
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
 from morphobricks_preprocessing.validation import error
@@ -195,7 +196,10 @@ def test_the_example_avoids_named_images_and_images_without_a_mask(inputs):
     assert dict(field_shots(inputs, {paths[0]}))[condition].path == paths[1]
 
 
-def test_a_replaced_mask_is_named_and_never_drawn(tmp_path):
+def test_a_replaced_mask_is_named_and_never_drawn(tmp_path, monkeypatch):
+    # The step stops before the page for such a mask; the page alone is tested here.
+    monkeypatch.setattr(mask_step, "recorded_mask_issues", lambda *args: ())
+    monkeypatch.setattr(mask_step, "refuse_other_contents", lambda *args: None)
     clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 64, 64), mask_types=("Cells",))
     masks = sorted(clean.masks.rglob("*.tif"))
     other = np.zeros((64, 64), np.uint16)
@@ -264,7 +268,10 @@ def test_a_refused_mask_that_also_changed_is_refused_and_not_called_changed(tmp_
     assert {(f.state, f.changed) for f in states.values()} == {(CHECKED, False)}
 
 
-def test_a_deleted_mask_is_named_after_the_mask_step_too(tmp_path):
+def test_a_deleted_mask_is_named_after_the_mask_step_too(tmp_path, monkeypatch):
+    # The step stops before the page for such a mask; the page alone is tested here.
+    monkeypatch.setattr(mask_step, "recorded_mask_issues", lambda *args: ())
+    monkeypatch.setattr(mask_step, "refuse_other_contents", lambda *args: None)
     clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 64, 64), mask_types=("Cells",))
     gone = min((clean.masks / "Cells" / "ctrl").rglob("*.tif"))
     gone.unlink()
