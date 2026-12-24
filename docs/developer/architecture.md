@@ -147,8 +147,7 @@ comparability and declared masks. Nothing is guessed from names.
   and channel names the metadata states, `physical_sizes` for OME, ImageJ and OME-NGFF pixel
   sizes, and `svs_slide` for the Aperio SVS baseline rule and `MPP` (contract §2). Shared
   with the bricks (contract §16): `pixel_shapes` (square pixels from a run's recorded sizes, D4,
-  B1, B2), `fov_calibration` (the calibration a provider is given for one image) and
-  `resolver_versions` (a resolver version range within one major, R1). `dataset` checks the folder balance and repeats (contract §11).
+  B1, B2) and `fov_calibration` (the calibration a provider is given for one image). `dataset` checks the folder balance and repeats (contract §11).
 - **Axes.** `axes.AxisMapping` is prefilled from the axes the metadata names and confirmed by the
   user for the experiment; `axis_review.review_axes` resolves it per file and
   `axis_check` reports disagreements with the header. `dataset_run.resolve_axes` decides the

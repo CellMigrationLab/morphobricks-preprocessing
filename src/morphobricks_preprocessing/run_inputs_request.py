@@ -85,7 +85,7 @@ Since owner decision R1 (21 December 2026) it is the contract's **major** versio
 RESOLVER_CONTRACT_VERSION = (RESOLVER_VERSION, 0)
 """The resolver contract version as ``(major, minor)`` (owner decision R1): the major is
 :data:`RESOLVER_VERSION` and bumps only for a breaking change; the minor bumps for a compatible
-one. A consumer checks it with :func:`.resolver_versions.resolver_supported`."""
+one."""
 
 REGION = "region"
 MASK_ROLES = (OBJECTS, REGION)

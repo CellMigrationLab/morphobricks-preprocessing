@@ -71,24 +71,6 @@ the reader's modules hold no code literal; they are not folder checks and are no
 
 
 @dataclass(frozen=True)
-class LayoutGroup:
-    """Units with one identical layout, for the channel question (owner decision Q3).
-
-    A group whose channels all have header names is confirmed once for all its units. A group
-    without header names, or with some missing, is **not** batch-confirmable: each unit needs
-    its own confirmation beside its own preview.
-    """
-
-    layout: Layout
-    units: tuple[UnitKey, ...]
-
-    @property
-    def batch_confirmable(self) -> bool:
-        """True only for a layout whose channels are all named by the header."""
-        return self.layout.named
-
-
-@dataclass(frozen=True)
 class PhysicalReport:
     """The outcome of the physical checks.
 
@@ -378,15 +360,3 @@ def check_physical(
         MappingProxyType(override_images),
         MappingProxyType(fast),
     )
-
-
-def layout_groups(layouts: Mapping[UnitKey, Layout]) -> tuple[LayoutGroup, ...]:
-    """Group units by identical layout (channel count, raw header names, image type, axes).
-
-    Header names are compared exactly as read: ``DAPI`` and ``dapi`` are two layouts. Only a
-    group whose channels are all header-named is batch-confirmable (:class:`LayoutGroup`, Q3).
-    """
-    groups: dict[Layout, list[UnitKey]] = {}
-    for key, layout in sorted(layouts.items(), key=lambda item: tuple(vars(item[0]).values())):
-        groups.setdefault(layout, []).append(key)
-    return tuple(LayoutGroup(layout, tuple(keys)) for layout, keys in groups.items())
