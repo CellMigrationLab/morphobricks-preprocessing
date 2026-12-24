@@ -221,14 +221,16 @@ def zarr_objects(pieces: int, piece_nbytes: int) -> int:
     measured after a garbage collection, 1.3 to 2.7 KiB a chunk over the buffers counted, with
     zarr 3.1.6 and 3.4.2, two to five axes, sharded or not (#701).
 
-    Only chunks smaller than :data:`ZARR_CHUNK_BYTES` add anything. The plans count three
+    Only chunks smaller than :data:`ZARR_CHUNK_BYTES` add anything. These plans count three
     buffers for every chunk (stored, decompressed, decoded), but a read of many chunks holds
     all three only for the few being decoded: the third buffer of the others is room for their
     objects, as soon as a chunk is as large as its objects. The room is smallest there: with
     pixels that do not compress, chunks of 56 x 56 bytes and up to 1,024 of them, the highest
     peak was 0.75 of the plan for a plane, 0.79 for a window and 0.96 for
     :func:`.plane_channels.read_xyc_plane`. ``tests/test_zarr_objects_memory.py`` checks this
-    point, so a zarr that holds all three buffers of every chunk at once is noticed.
+    point, so a zarr that holds all three buffers of every chunk at once is noticed. A plane's plan that
+    counts only the chunks decoded at once has no such room: :func:`_in_flight` counts the
+    objects of every chunk.
     """
     return pieces * max(0, ZARR_CHUNK_BYTES - piece_nbytes)
 
@@ -251,7 +253,46 @@ def zarr_batch(pieces: int, piece_nbytes: int) -> int:
     return pieces if pieces < 2 * most else most
 
 
-def zarr_read_work(result_nbytes: int, pieces: int, piece_nbytes: int, measured: bool) -> int:
+@dataclass(frozen=True)
+class ZarrFlight:
+    """How much of a plane read zarr holds at once (:func:`.plane_memory.zarr_flight`, #693).
+
+    ``decoding`` chunks are decoded at once; ``fetched`` chunks of the shards read at once hold
+    their stored bytes (None without shards), whose indexes take ``index_nbytes``. ``copied`` is
+    True when the plane is copied once read: to native byte order, or to Y before X.
+    """
+
+    decoding: int
+    fetched: int | None = None
+    index_nbytes: int = 0
+    copied: bool = False
+
+
+def _in_flight(result_nbytes: int, held: int, piece_nbytes: int, flight: ZarrFlight) -> int:
+    """Return what reading ``held`` chunks holds beside their ``result_nbytes`` of pixels.
+
+    The chunks being decoded, zarr's objects for every chunk (:data:`ZARR_CHUNK_BYTES`: chunks
+    that wait leave no buffer to hide them in), and for a sharded array the stored bytes, the
+    output and the index of every shard in flight. The copy made once the read is over is never
+    held with them.
+    """
+    decoding = min(held, flight.decoding) * piece_nbytes
+    if flight.fetched is None:
+        chunks = (1 + ZARR_DECODE_COPIES) * decoding
+    else:
+        fetched = min(held, flight.fetched) * piece_nbytes
+        chunks = ZARR_DECODE_COPIES * decoding + fetched + min(result_nbytes, fetched)
+    held_chunks = held * ZARR_CHUNK_BYTES + chunks + flight.index_nbytes
+    return max(held_chunks, result_nbytes if flight.copied else 0)
+
+
+def zarr_read_work(
+    result_nbytes: int,
+    pieces: int,
+    piece_nbytes: int,
+    measured: bool,
+    flight: ZarrFlight | None = None,
+) -> int:
     """Return what one zarr read of a plane or block holds beside the result it returns.
 
     The read touches ``pieces`` chunks of ``piece_nbytes`` decoded bytes. A read only
@@ -269,12 +310,22 @@ def zarr_read_work(result_nbytes: int, pieces: int, piece_nbytes: int, measured:
 
     Of more chunks than :func:`zarr_batch`, only one batch is held at a time, with its own pixels
     before they are copied into the result; the second buffer is then the batch's too.
+
+    With ``flight`` (a plane read only, #693), the decode's copies count only for the chunks zarr
+    decodes at once, and the second buffer only where there is one (:func:`_in_flight`), when that
+    is less than counting them for every chunk. A run's plan never changes with it.
     """
     held = zarr_batch(pieces, piece_nbytes)
     if measured:
         return held * piece_nbytes
     beside = result_nbytes if held == pieces else 2 * min(result_nbytes, held * piece_nbytes)
-    return ZARR_OPEN_BYTES + beside + zarr_piece_work(held, piece_nbytes, cached=False)
+    work = beside + zarr_piece_work(held, piece_nbytes, cached=False)
+    if flight is not None:
+        part = min(result_nbytes, held * piece_nbytes)
+        # A split read still holds the part before while it reads the next.
+        parts = 0 if held == pieces else 2 * part
+        work = min(work, parts + _in_flight(part, held, piece_nbytes, flight))
+    return ZARR_OPEN_BYTES + work
 
 
 def grid_cache_bytes(
