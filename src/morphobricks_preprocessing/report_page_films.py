@@ -12,14 +12,14 @@ histogram rows of the films :func:`shown_films` names.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_design import condition_text, named, picture_html
-from .report_page_front import series_of, time_of
+from .report_page_front import listed_time_points, series_of, time_of
 from .report_page_model import PageInputs
 from .report_page_svg import time_graph
 from .validation import plural
@@ -53,6 +53,10 @@ class Film:
         """True for one image with several time points."""
         return self.points[0][0] == self.points[-1][0]
 
+    def holds(self, paths: Collection[str]) -> bool:
+        """Return True when one of ``paths`` is a time point of the film."""
+        return any(path in paths for path, _ in self.points)
+
     @property
     def shown(self) -> tuple[int, ...]:
         """The places of the first, the middle and the last time point."""
@@ -60,8 +64,11 @@ class Film:
         return tuple(sorted({0, last // 2, last}))
 
 
-def films(files: Sequence[FileEntry]) -> list[Film]:
-    """Return every film of plane images: one of each condition first, then the others."""
+def films(files: Sequence[FileEntry], listed: Collection[str] = ()) -> list[Film]:
+    """Return every film of plane images: one of each condition first, then the others.
+
+    Those with an image of ``listed``, the time points a card names, come first in both.
+    """
     planes = {f.relative_path: f for f in files if f.image_kind != VOLUME}
     found = [
         Film(
@@ -83,18 +90,26 @@ def films(files: Sequence[FileEntry]) -> list[Film]:
                 tuple(time_of(path) for path in paths),
             )
         )
-    found.sort(key=lambda film: (film.condition, film.name))
+    found.sort(key=lambda film: (not film.holds(listed), film.condition, film.name))
     first: dict[str, Film] = {}
     for film in found:
         first.setdefault(film.condition, film)
-    return [*first.values(), *(film for film in found if first[film.condition] is not film)]
+    leading = [film for _, film in sorted(first.items())]
+    return [*leading, *(film for film in found if first[film.condition] is not film)]
 
 
-def shown_films(files: Sequence[FileEntry]) -> list[Film]:
+def shown_films(files: Sequence[FileEntry], listed: Collection[str] = ()) -> list[Film]:
     """Return the films the page shows: :data:`FILMS`, or one per condition when there are more."""
-    found = films(files)
+    found = films(files, listed)
     conditions = len({film.condition for film in found})
     return found[: max(FILMS, min(CONDITIONS, conditions))]
+
+
+def unseen_films(inputs: PageInputs) -> list[str]:
+    """Return the films with a listed time point that the page has no room for."""
+    files, listed = inputs.manifest.files, listed_time_points(inputs)
+    shown = shown_films(files, listed)
+    return [f.name for f in films(files, listed) if f.holds(listed) and f not in shown]
 
 
 def film_paths(files: Sequence[FileEntry]) -> set[str]:
@@ -149,7 +164,7 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
 def films_overview(inputs: PageInputs) -> tuple[str, str, str, str] | None:
     """Return ``(anchor, title, intro, body)`` of the card on films; None without one."""
     files = inputs.manifest.files
-    shown, every = shown_films(files), films(files)
+    shown, every = shown_films(files, listed_time_points(inputs)), films(files)
     body = "".join(_film(inputs, i, film) for i, film in enumerate(shown))
     if not body:
         return None
@@ -175,4 +190,13 @@ def films_overview(inputs: PageInputs) -> tuple[str, str, str, str] | None:
     return "films", "Films: first, middle and last time point", intro, body
 
 
-__all__ = ["Film", "SIDE", "film_key", "film_paths", "films", "films_overview", "shown_films"]
+__all__ = [
+    "Film",
+    "SIDE",
+    "film_key",
+    "film_paths",
+    "films",
+    "films_overview",
+    "shown_films",
+    "unseen_films",
+]

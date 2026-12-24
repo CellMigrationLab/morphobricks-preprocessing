@@ -116,6 +116,7 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
     assert {r.path for r in ranked} == flagged  # the check decides who is named, nothing else
     shown = card(with_findings(inputs, found), "Look at 3 images that stand out")
     assert "3 of 13 images are far from the others of the same repeat" in shown.found
+    assert "1.5-fold or more, and outside the usual spread of these" in shown.found
 
 
 def test_a_typical_image_is_never_one_that_is_named(inputs):
@@ -253,6 +254,7 @@ def test_ratios_are_written_without_powers_of_ten():
     assert [svg.times(r) for r in (325.4, 17.3, 2.5, 1.004, 0.23, None)] == [
         "325×", "17×", "2.5×", "1.00×", "0.23×", "no ratio: a value is 0 or below",
     ]  # fmt: skip
+    assert [svg.times(r) for r in (1.99, 2.0, 0.503, 0.5)] == ["1.99×", "2×", "0.503×", "0.5×"]
     assert svg.times(1.03) == "1.03×" and svg.times(float("inf")) == "∞×"
 
 
@@ -285,6 +287,15 @@ def test_the_map_frames_the_images_the_table_counts_in_every_channel(inputs):
     assert "flagged: 1 image, as in the table at the top" in drawn
     marks = re.findall(r'<rect class="d3 named"[^>]*data-tip="(\d+)\.tif', drawn)
     assert marks == ["02", "02"]  # once in each channel's map
+
+
+def test_the_map_says_how_many_images_are_flagged_in_its_own_channel(inputs):
+    found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}}, ("DNA", "RNA"))
+    found = replace(found, issues=tuple(i for i in found.issues if i.channel == "DNA"))
+    drawn = svg.image_map(inputs, found, {}, None, {"A/day1/10.tif"})
+    assert "at the top; 1 of them in DNA<" in drawn and "at the top; 0 of them in RNA<" in drawn
+    whole = svg.image_map(inputs, replace(found, issues=()), {}, None, {"A/day1/10.tif"})
+    assert "of them in" not in whole  # an image flagged in no channel, such as one without tissue
 
 
 def test_values_of_a_few_grey_levels_have_no_colour_on_the_map(inputs):

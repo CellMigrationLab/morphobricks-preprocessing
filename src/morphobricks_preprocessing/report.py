@@ -37,7 +37,7 @@ LEVEL_NAMES = {
 
 # Warnings whose paths are files or folders that will not be analysed.
 _SKIPPED_CODES = {
-    "non_tiff_file": ("file that is not an image", "files that are not images"),
+    "non_tiff_file": ("file in a format that is not read", "files in a format that is not read"),
     "empty_folder": ("empty folder", "empty folders"),
 }
 

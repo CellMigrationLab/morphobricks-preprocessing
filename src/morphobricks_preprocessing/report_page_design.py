@@ -14,9 +14,10 @@ from __future__ import annotations
 import base64
 import math
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from .description_rules import SINGLE
+from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_data import calibrated
@@ -55,6 +56,25 @@ def repeat_count(inputs: PageInputs) -> int | None:
     """Return how many biological repeats the run has; None when none are declared."""
     found = repeats_by_condition(inputs)
     return len(set().union(*found.values())) if found else None
+
+
+NOT_DESCRIBED = "not described"
+"""Said in place of a number of repeats nobody described."""
+
+
+def shown_repeats(inputs: PageInputs) -> dict[str, int | str]:
+    """Return each condition's biological repeats, or that nobody described them."""
+    found = {} if repeats_question(inputs) else repeats_by_condition(inputs)
+    conditions = {f.labels[0] for f in inputs.manifest.files}
+    return {c: len(found.get(c, ())) or NOT_DESCRIBED for c in conditions}
+
+
+def technical_repeats(files: Iterable[FileEntry]) -> int | str:
+    """Return how many technical repeats the images are in, or that nobody described them.
+
+    As ``technical_repeat_count`` of ``experiment_design.csv``: ``single`` is no repeat.
+    """
+    return len({f.labels[:3] for f in files if f.labels[2] != SINGLE}) or NOT_DESCRIBED
 
 
 def design_text(inputs: PageInputs) -> str:
@@ -411,6 +431,8 @@ __all__ = [
     "repeat_count",
     "repeats_question",
     "short_comparison",
+    "shown_repeats",
     "repeats_by_condition",
     "sort_issues",
+    "technical_repeats",
 ]
