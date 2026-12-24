@@ -367,3 +367,15 @@ def test_a_picture_left_out_for_memory_is_made_on_a_restart_with_a_higher_limit(
     gate.setattr(resume, "_read_volume_between", original)
     result = _run(tmp_path, memory_limit=8 * small)  # the same limit: resumed
     assert result.written and len(result.resumed) == 1
+
+
+def test_a_z_stack_with_its_pictures_is_resumed_at_another_memory_limit(tmp_path, reads, gate):
+    _write(tmp_path / "exp")
+    original = _interrupt_at(gate, "b.ome.tif")
+    with pytest.raises(_Stop):
+        _run(tmp_path)
+    assert _staged_record(tmp_path / "out", A)["pictures_left_out"] is None
+    gate.setattr(resume, "_read_volume_between", original)
+    reads.clear()
+    assert _run(tmp_path, memory_limit=2**29).written
+    assert {name for name, *_ in reads} == {"b.ome.tif"}  # a resumed, b read

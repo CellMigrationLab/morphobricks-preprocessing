@@ -285,7 +285,10 @@ def _resumed(
     now = current_fingerprint(job.pre.discovery.root / rel)
     unchanged = now == Fingerprint.recorded(job.entries[rel])
     volume = isinstance(earlier, StagedVolume)
-    same = earlier.key == key and versions_known()  # an unknown version equals none
+    staged = earlier.key
+    if volume and earlier.pictures_left_out is None:  # complete: the same at any memory limit
+        staged = {**staged, "memory_limit": key.get("memory_limit")}
+    same = staged == key and versions_known()  # an unknown version equals none
     if not job.full and same and unchanged and volume == _is_volume(job, rel):
         if volume:
             found.volumes[rel] = earlier

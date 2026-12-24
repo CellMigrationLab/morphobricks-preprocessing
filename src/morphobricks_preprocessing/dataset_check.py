@@ -25,6 +25,7 @@ Omitted inputs and explicit ones differ: ``exclude=None`` takes the earlier run'
 
 from __future__ import annotations
 
+import math
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -46,7 +47,7 @@ from .image_type import ImageTypeReview, review_image_type
 from .manifest import RunManifest
 from .mask_checks import mask_issues
 from .physical_check import undeclared_mask_types
-from .planes import check_planes
+from .planes import DEFAULT_MEMORY_LIMIT, check_planes
 from .required_description import description_required_issue, is_published
 from .run.check_step import mixed_kinds, suggested_review, write_check_report
 from .run.description_run import (
@@ -288,9 +289,15 @@ def _planes_over_memory(pre: Preflight, review: AxisReview) -> list[ValidationIs
     """Return, as warnings, the planes the run refuses at its default memory limit.
 
     Warnings, since the run may be given a higher limit (``--memory-limit``). Images the axis
-    review refuses are left to it.
+    review refuses are left to it. Only an image of more than 1/64 of that limit is opened again:
+    the run plans at most about 40 times the bytes of a plane.
     """
-    skip = review.axis_error_files
+    small = {
+        f.relative_path
+        for f in pre.metadata.files
+        if f.dtype and math.prod(f.shape) * f.dtype.itemsize * 64 <= DEFAULT_MEMORY_LIMIT
+    }
+    skip = {*review.axis_error_files, *small}
     mappings = {path: m for path, m in review.file_mappings.items() if path not in skip}
     codes = ("plane_over_memory_limit", "compression_not_bounded")
     return [

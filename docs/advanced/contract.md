@@ -199,7 +199,7 @@ check is never skipped). An axis with one plane and no role is
 read at its only plane, as in a plane image; a longer axis without a role is refused before any
 read. The check and its orientation pictures are staged in
 `.staging/volumes/`, bound to the image's fingerprint (with an OME-Zarr store's file inventory),
-the check's version, the run's memory limit (it decides whether the pictures are made) and the
+the check's version, the run's memory limit (only when the pictures did not fit it) and the
 fingerprints of the masks the picture's plane choice read; an
 interrupted run resumes a staged volume only while all of these are unchanged and every picture
 has its recorded SHA-256. A run whose every image is a volume writes no histogram or image QC

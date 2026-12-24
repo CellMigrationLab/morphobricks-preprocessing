@@ -11,6 +11,7 @@ import pytest
 import tifffile
 
 from described_tree import describe_tree, main_described
+from morphobricks_preprocessing import dataset_check
 from morphobricks_preprocessing.cli import main
 from tiff_tree import write_data
 from volume_tree import CALIBRATED, write_ome
@@ -124,8 +125,19 @@ def test_an_axis_of_one_plane_left_without_a_role_does_not_hide_the_mask(
         assert ("1 mask does not have the time" in capsys.readouterr().out) is not accepted, command
 
 
-def test_check_warns_of_a_plane_the_run_refuses_at_its_default_memory_limit(tmp_path, capsys):
-    """One compressed piece holds the plane; a warning, as ``run --memory-limit`` may allow it."""
+def test_check_warns_of_a_plane_the_run_refuses_at_its_default_memory_limit(
+    tmp_path, capsys, monkeypatch
+):
+    """One compressed piece holds the plane; a warning, as ``run --memory-limit`` may allow it.
+
+    Only the large image is opened again for it, not the ordinary one beside it.
+    """
+    planned = []
+    original = dataset_check.check_planes
+    monkeypatch.setattr(
+        dataset_check, "check_planes", lambda root, m: planned.extend(m) or original(root, m)
+    )
+    write_data(tmp_path / "exp/ctrl/rep1/b.tif", np.zeros((2048, 2048), np.uint16), axes="YX")
     path = tmp_path / "exp/ctrl/rep1/a.tif"
     pixels = np.zeros((8192, 8192), np.uint16)
     write_data(path, pixels, axes="YX", compression="zlib", rowsperstrip=8192)
@@ -133,5 +145,6 @@ def test_check_warns_of_a_plane_the_run_refuses_at_its_default_memory_limit(tmp_
     refused = "1 image cannot be read within the memory limit of 1.0 GiB"
     assert main_described(["check", *given]) == 0
     assert f"Warning: {refused}" in capsys.readouterr().out
+    assert planned == ["ctrl/rep1/a.tif"]
     assert main(["run", *given]) == 1
     assert f"Error: {refused}" in capsys.readouterr().out
