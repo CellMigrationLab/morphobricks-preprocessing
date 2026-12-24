@@ -54,9 +54,8 @@ fresh process, and their native parts alone as the peak of the C heap during one
   sample (:data:`JPEG_COEFFICIENT_BYTES`). Which a piece is cannot be told from the TIFF
   header, so every JPEG piece is charged for both, and for the previous piece's too
   (:data:`JPEG_NATIVE_PIECES`), which the C allocator may still hold. libjpeg sizes
-  all of it from the piece's own JPEG stream, so every read refuses a piece whose stream declares
-  more than the piece before libjpeg sees it, its markers walked as libjpeg walks them
-  (:mod:`.jpeg_stream`, ``tiff_pieces.check_jpeg_piece``).
+  all of it from the piece's own JPEG stream: a piece that decodes to more than the TIFF header
+  says is refused once decoded (:mod:`.jpeg_piece`), so the plan does not cover such a file.
 
 Every compressed codec is decoded by imagecodecs (a required dependency): deflate and LZMA
 too, through ``imagecodecs.deflate_decode`` and ``lzma_decode`` rather than the standard
