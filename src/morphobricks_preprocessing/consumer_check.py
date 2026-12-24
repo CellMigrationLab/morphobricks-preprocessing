@@ -125,8 +125,7 @@ def first_check(
     request: ConsumerRequest | None,
     state: CheckState | None,
     *,
-    path_entries: Sequence[object] | None = None,
-    meta_path: Sequence[object] | None = None,
+    path_entries: Sequence[str] | None = None,
 ) -> ConsumerOutcome:
     """Discover the consumers and check the pick against the state, if one is named.
 
@@ -139,9 +138,7 @@ def first_check(
         be computed (the core refusals that stop before the axis roles are confirmed): no
         refusal is added, nothing is pinned, and nothing can be published anyway.
     path_entries
-        The roots discovery searches; None: ``sys.path``.
-    meta_path
-        The finders discovery accounts for; None: ``sys.meta_path``.
+        The folders discovery searches; None: ``sys.path``.
 
     Returns
     -------
@@ -150,7 +147,7 @@ def first_check(
         and the checked record.
     """
     request = request or ConsumerRequest()
-    found = discover(request.manifests, path_entries=path_entries, meta_path=meta_path)
+    found = discover(request.manifests, path_entries=path_entries)
     if request.consumer is None:
         return ConsumerOutcome(record=unchecked_record(found.available), request=request)
     refused = pick_issue(found, request.consumer)
@@ -252,8 +249,7 @@ def recheck(
     state: CheckState,
     *,
     checked: CheckState | None = None,
-    path_entries: Sequence[object] | None = None,
-    meta_path: Sequence[object] | None = None,
+    path_entries: Sequence[str] | None = None,
 ) -> list[ValidationIssue]:
     """Re-discover the pinned consumer just before publishing; return its refusal, or nothing.
 
@@ -261,7 +257,7 @@ def recheck(
     fingerprint of the state about to be committed equal to the checked one. ``checked``, the
     state the first check was decided on, lets the refusal name the inputs that changed.
     """
-    found = discover(request.manifests, path_entries=path_entries, meta_path=meta_path)
+    found = discover(request.manifests, path_entries=path_entries)
     chosen = found.consumers.get(pin.consumer)
     if chosen is None:
         return [not_found_issue(found, pin.consumer, pin.manifest_sha256)]
