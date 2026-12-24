@@ -34,8 +34,11 @@ import tifffile
 from . import window_memory
 from .tiff_pieces import _Blocking, _largest, piece_decode, whole_samples
 from .tiff_runs import stored_in_one_run
+from .zarr_input import _zarr, _zarr_major
 
 if TYPE_CHECKING:
+    import zarr
+
     from .plane_binning import Binning
     from .planes import PlaneLayout
 
@@ -48,6 +51,14 @@ compression, with tifffile 2026.3.3 and 2026.12.12 (``tests/test_plane_channels.
 JPEG_2000 = frozenset({33003, 33004, 33005, 34712})
 """TIFF compression codes of JPEG 2000, whose decoder (OpenJPEG) holds 32-bit samples beside the
 page: without them, reads peaked at up to twice their plan (4096 x 4096, grey and RGB, 8-bit)."""
+
+
+ZARR_PIPELINE = "zarr.core.codec_pipeline.BatchedCodecPipeline"
+"""zarr 3's default codec pipeline, the one whose reads :func:`zarr_flight` describes."""
+ZARR_WORKERS = 32
+"""The most worker threads Python gives a pool by default, on any machine."""
+ZARR_INDEX_BYTES = 32
+"""A shard's index entry (two 8-byte integers), stored and decoded."""
 
 
 def piece_decode_memory(keyframe: tifffile.TiffPage, largest: int) -> int:
@@ -153,6 +164,38 @@ def zarr_measured_read(plane_nbytes: int, chunks: int, size: int) -> int:
     read = window_memory.zarr_read_work(plane_nbytes, chunks, size, False)
     held = window_memory.zarr_read_work(plane_nbytes, chunks, size, True)
     return read - max(0, window_memory.ZARR_OPEN_BYTES - held)
+
+
+def zarr_flight(array: zarr.Array, y: int, x: int) -> window_memory.ZarrFlight | None:
+    """Return how much of a plane (dimensions ``y`` and ``x``) zarr holds at once (#693).
+
+    zarr 3 reads ``async.concurrency`` chunks or shards at once, and as many chunks of each shard.
+    A worker thread that waits for the processor may still hold the last chunk it decoded, so one
+    chunk counts for each (:data:`ZARR_WORKERS`: the plan must not depend on the machine). None,
+    every chunk counted, where that is not how it reads: zarr 2, another codec pipeline, no
+    limit, or shards inside another codec, which are decoded whole.
+    """
+    if _zarr_major() < 3:
+        return None
+    config = _zarr().config
+    at_once = config.get("async.concurrency", None)
+    if at_once is None or config.get("codec_pipeline.path", "") != ZARR_PIPELINE:
+        return None
+    at_once *= config.get("codec_pipeline.batch_size", 1)
+    workers = config.get("threading.max_workers", None) or ZARR_WORKERS
+    copied = x < y or not np.dtype(array.dtype).isnative
+    if array.shards is None:
+        return window_memory.ZarrFlight(at_once + workers, copied=copied)
+    if len(array.metadata.codecs) > 1:
+        return None
+    shards = min(at_once, math.prod(math.ceil(array.shape[d] / array.shards[d]) for d in (y, x)))
+    inside = [side // chunk for side, chunk in zip(array.shards, array.chunks, strict=True)]
+    return window_memory.ZarrFlight(
+        decoding=shards * at_once + workers,
+        fetched=shards * inside[y] * inside[x],
+        index_nbytes=shards * math.prod(inside) * ZARR_INDEX_BYTES,
+        copied=copied,
+    )
 
 
 def read_only_memory(series: tifffile.TiffPageSeries, largest: int, partial_rows: bool) -> int:

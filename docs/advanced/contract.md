@@ -753,7 +753,11 @@ It gives:
   output per shard, or a copy to native byte order or to Y before X). A plane of 64 MiB of decoded chunks or more
   is read into the result 32 MiB of chunks at a time, or one larger chunk (`window_memory.zarr_batch`;
   owner, 24 December 2026), with the same values; then only the chunks and pixels of one part count beside
-  the result, so a large plane needs about what a TIFF does. For a preview's block
+  the result, so a large plane needs about what a TIFF does. For a plane read whole with zarr 3's
+  default codec pipeline, the three copies count only for the chunks zarr decodes at once (its
+  `async.concurrency`, for each shard read at once, and one for each worker thread), and the
+  second result only for a copy or for the output of the shards read at once, with the stored
+  bytes of those shards (`plane_memory.zarr_flight`, #693). For a preview's block
   also the block before it, still held while the block is read. Such a read fetches only the
   chunks it decodes (zarr's merging of a shard's byte ranges across gaps is turned off for it,
   `zarr_input.without_coalescing`), and the plan adds what zarr reads hold whatever their
@@ -770,8 +774,7 @@ It gives:
   pipelines other than `codec_bounds.ZARR_MEASURED`, or that turn off partial shard reads (a
   whole shard is then decoded); and memory outside Python's allocators (codec libraries, first
   use of zarr). Measured overshoots are tracked: #692 (`RunInputs.read_plane`, 1.06 times on a
-  sharded store), #743 (previews with many tiny reads); #693 is
-  the opposite (about 3 times too high on unsharded multi-chunk planes). Planning these terms
+  sharded store), #743 (previews with many tiny reads). Planning these terms
   is later work. Windows (`read_window`, a `WindowReader`, `read_mask_window`)
   and every channel of a plane at once (`RunInputs.read_plane`) also fetch only the chunks they
   decode (#691), so a sharded store held their estimates where measured

@@ -17,7 +17,7 @@ held at a time. The memory checked before any pixel is read bounds that whole re
   (``window_memory.tiff_piece_work``). An uncompressed page stored in one run of bytes is read
   straight into the page array. Plus the parsed header.
 - OME-Zarr: the result, the chunks decoded at once (:data:`ZARR_COPIES` times: stored,
-  decompressed, decoded; ``window_memory.zarr_batch``) and the plane returned for each
+  decompressed, decoded; ``window_memory.zarr_batch``, #693) and the plane returned for each
   channel, let go before the next channel is read (#692). Only the chunks decoded are fetched
   (#691).
 
@@ -230,7 +230,10 @@ def _zarr_memory(layout: PlaneLayout, count: int) -> int:
     # Part of the plane: its pixels as zarr returns them, and a shard's output, beside the plane.
     copies = ZARR_COPIES if held == touched else ZARR_COPIES + 2
     chunks = copies * held * chunk + window_memory.zarr_objects(held, chunk)
-    return (count + 1) * _plane_nbytes(layout) + chunks + OPEN_BYTES
+    every = (count + 1) * _plane_nbytes(layout) + chunks
+    # The plan of one channel's read counts only the chunks decoded at once (#693).
+    one = layout.memory_estimate - window_memory.ZARR_OPEN_BYTES
+    return min(every, count * _plane_nbytes(layout) + one) + OPEN_BYTES
 
 
 def _checked(layout: PlaneLayout, channel_count: int | None, path: str | os.PathLike) -> int:
