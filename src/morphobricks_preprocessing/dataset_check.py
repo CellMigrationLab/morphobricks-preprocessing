@@ -38,6 +38,7 @@ from .dataset_axes import AXES_MISFIT, AXES_TEXT, AxisAnswer, axes_for_run, reso
 from .dataset_scan import path_list
 from .description_run_text import physical_issues
 from .discovery import default_output_folder
+from .fingerprint import unchanged_confirmation
 from .frame_intervals import image_intervals, interval_warnings
 from .image_consistency import ARRANGED_DIFFERENTLY
 from .image_type import ImageTypeReview, review_image_type
@@ -217,7 +218,8 @@ def described(
     found, problems = load_description(output)
     if found is None:  # unreadable: the run refuses it with these words
         return pre, tuple(problems)
-    return described_preflight(pre), tuple(check_description(found, pre, roles)[1])
+    kept = described_preflight(pre, with_roles=roles is not None)
+    return kept, tuple(check_description(found, pre, roles)[1])
 
 
 @dataclass(frozen=True)
@@ -290,6 +292,8 @@ def check_findings(
     in place of the suggested ones.
     Raises ``OSError`` when the report cannot be written.
     """
+    if axes is not None:  # a plain stack changed since it was confirmed is not covered, as in 'run'
+        axes = unchanged_confirmation(axes, found.discovery.root)
     pre, review = suggested_review(
         found,
         missing_as_singleton=missing_as_singleton,
@@ -375,7 +379,7 @@ class GivenRoles(TypedDict, total=False):
 
 
 def _given_roles(
-    pre: Preflight, *, axes: AxisMapping | ConfirmedAxes | str | None = None
+    pre: Preflight, axes: AxisMapping | ConfirmedAxes | str | None
 ) -> tuple[AxisMapping | ConfirmedAxes | None, ValidationIssue | None]:
     """Return the roles given by the run's rule (:func:`.dataset_axes.resolve_axes`), or why not.
 
@@ -433,6 +437,9 @@ def validate_dataset(
         Read :attr:`DatasetCheck.ok`, :attr:`~DatasetCheck.issues` (each with its ``code``,
         ``message``, ``paths`` and ``action``) and :attr:`~DatasetCheck.suggested_axes`.
     """
+    axes = roles.pop("axes", None)
+    if roles:  # a misspelled name is refused before anything is read
+        raise TypeError(f"validate_dataset() got an unexpected argument {next(iter(roles))!r}")
     exclude = path_list("exclude", exclude)  # a string is refused before anything
     root = Path(experiment).resolve()
     output = Path(output_folder).resolve() if output_folder else default_output_folder(root)
@@ -450,7 +457,7 @@ def validate_dataset(
         masks_folder=used.masks_folder,
         mask_axes=used.mask_axes or None,
     ).found
-    axes, refusal = _given_roles(found, **roles)
+    axes, refusal = _given_roles(found, axes)
     if refusal is not None:  # as 'run' refuses them: nothing is written
         return DatasetCheck(root, output, refusal=refusal, preflight=found)
     seen = check_findings(

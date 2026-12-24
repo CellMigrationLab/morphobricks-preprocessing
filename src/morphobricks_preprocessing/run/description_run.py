@@ -261,17 +261,20 @@ def without_global_channel_checks(issues: Iterable[ValidationIssue]) -> list[Val
     return [issue for issue in issues if issue.code not in dropped]
 
 
-def described_preflight(pre: Preflight) -> Preflight:
+def described_preflight(pre: Preflight, *, with_roles: bool = False) -> Preflight:
     """Return the preflight without the experiment-wide comparisons a description replaces.
 
-    ``check`` reads no pixel and confirms no axis role, so it cannot run the description's
-    physical checks; it leaves out only the checks that compare images **across** folders
-    (``channel_names_differ``, ``mixed_dtypes``, ``inconsistent_dimensions``), which the run
-    replaces by the description's per-unit and per-type checks (units with different channel
-    lists, Stage 3 S3.3). ``different_channel_counts`` compares the images of one folder: the
-    run refuses that too (``R_UNIT_NOT_HOMOGENEOUS``), so it stays.
+    ``check`` reads no pixel and, without ``--axes``, has no confirmed axis role, so it cannot
+    run the description's physical checks; it leaves out only the checks that compare images
+    **across** folders (``channel_names_differ``, ``mixed_dtypes``, ``inconsistent_dimensions``),
+    which the run replaces by the description's per-unit and per-type checks (units with
+    different channel lists, Stage 3 S3.3). ``different_channel_counts`` compares the
+    images of one folder: the run refuses that too (``R_UNIT_NOT_HOMOGENEOUS``), so it stays,
+    except ``with_roles``: the physical checks are then made and say it, as in the run.
     """
-    replaced = (GLOBAL_CHANNEL_CODES - {"different_channel_counts"}) | GLOBAL_UNIT_CODES
+    replaced = GLOBAL_CHANNEL_CODES | GLOBAL_UNIT_CODES
+    if not with_roles:
+        replaced -= {"different_channel_counts"}
 
     def kept(issues: Iterable[ValidationIssue]) -> tuple[ValidationIssue, ...]:
         return tuple(issue for issue in issues if issue.code not in replaced)

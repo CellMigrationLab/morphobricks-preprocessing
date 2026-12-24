@@ -409,10 +409,10 @@ def _check(args: argparse.Namespace) -> int:
 
 
 def _print_review(args: argparse.Namespace, found: DatasetCheck) -> None:
-    """Print the review of the suggested roles, the suggested --axes and the image type."""
+    """Print the review of the roles (given, else suggested), and the image type."""
     pre, review = found.preflight, found.axis_review
-    # The suggested roles are the header's own, so they never contradict it; 'run'
-    # checks the roles given with --axes.
+    # The suggested roles are the header's own, so they never contradict it. Roles given with
+    # --axes can: the review then holds the errors 'run' gives.
     print()
     print(axis_check_summary(review))
     if found.missing_reused:

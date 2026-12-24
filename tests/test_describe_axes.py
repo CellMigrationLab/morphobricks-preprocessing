@@ -3,20 +3,25 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from described_tree import describe_tree
 from morphobricks_preprocessing import (
     AxisMapping,
     FastStatements,
     describe_dataset,
     read_manifest,
     register_dataset,
+    run_experiment,
     scan_dataset,
     validate_dataset,
 )
 from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.fingerprint import confirm_axes
+from morphobricks_preprocessing.run.modes import RunMode
 from shell_split import split_command
 from tiff_tree import write_plain
 from volume_tree import calibrate_all, write_ome
@@ -167,5 +172,35 @@ def test_python_takes_the_axes_as_check_does(stacks, tmp_path):
     refused = validate_dataset(root, out, axes="ZYXC")
     assert [issue.code for issue in refused.issues] == ["axes_do_not_fit"] and not refused.ok
     assert not (tmp_path / "out" / "discovery_report.json").exists()
-    with pytest.raises(TypeError):
-        validate_dataset(root, out, axis="ZYX")
+    with pytest.raises(TypeError, match="'axis'"):  # before anything is read
+        validate_dataset("no such folder", axis="ZYX")
+
+
+def test_check_drops_a_plain_stack_changed_since_it_was_confirmed(stacks):
+    """As ``run`` does: the confirmation covers the files as they were then."""
+    root, out = Path(stacks[0]), stacks[2]
+    register_dataset(scan_dataset(root, out), replace(STATED, axes="ZYX"))
+    images = [f"{name}/rep1/a.tif" for name in ("ctrl", "drug")]
+    confirmed = confirm_axes(AxisMapping("IYX", tuple("ZYX")), root, images)
+    assert validate_dataset(root, out, keep_z_stacks=True, axes=confirmed).ok
+    write_plain(root / images[0], np.zeros((6, 16, 16), dtype=np.uint16))
+    check = validate_dataset(root, out, keep_z_stacks=True, axes=confirmed)
+    run = run_experiment(root, confirmed, output_folder=out, mode=RunMode(keep_z_stacks=True))
+    for found in (check, run):
+        (issue,) = [i for i in found.issues if i.is_error]
+        assert (issue.code, issue.paths) == ("plain_stack_not_confirmed", (images[0],))
+
+
+def test_different_channel_numbers_are_one_error_as_in_the_run(tmp_path):
+    root, out, roles = tmp_path / "exp", tmp_path / "out", AxisMapping("IYX", tuple("CYX"))
+    images = [root / "ctrl" / "rep1" / f"{name}.tif" for name in ("a", "b")]
+    images[0].parent.mkdir(parents=True)
+    for path in images:
+        write_plain(path, np.zeros((2, 16, 16), dtype=np.uint16))
+    describe_tree(root, out, roles)
+    write_plain(images[1], np.zeros((3, 16, 16), dtype=np.uint16))
+    for found in (
+        validate_dataset(root, out, axes="CYX"),
+        run_experiment(root, roles, output_folder=out),
+    ):
+        assert [i.code for i in found.issues if i.is_error] == ["R_UNIT_NOT_HOMOGENEOUS"]
