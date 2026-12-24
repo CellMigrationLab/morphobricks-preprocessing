@@ -107,8 +107,9 @@ def test_the_readers_give_the_same_metrics_at_three_limits(tmp_path, kind):
         write_ngff(path, data, "cyx", version=kind[-3:], chunks=(1, 40, 56))
     whole, in_blocks = _qc(path, "CYX", 2**30)
     assert not in_blocks
-    small = plane_layout(path, prefill_mapping("CYX"), memory_limit=1).block_memory_estimate
-    for limit in (small, 2 * small):
+    layout = plane_layout(path, prefill_mapping("CYX"), memory_limit=1)
+    small = layout.block_memory_estimate
+    for limit in (small, (small + layout.memory_estimate) // 2):
         found, in_blocks = _qc(path, "CYX", limit)
         assert in_blocks and found == whole, (kind, limit)
     assert all(m is not None for qc in whole for m in (qc.tenengrad, qc.correlation_16))

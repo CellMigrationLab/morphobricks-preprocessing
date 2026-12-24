@@ -57,6 +57,7 @@ from morphobricks_normalization.histogram import (
 )
 from morphobricks_normalization.ranges import HistogramSettings
 
+from . import plane_memory
 from .axes import PLANE_ROLES, AxisMapping, AxisReview
 from .codec_bounds import refusal_text, unbounded
 from .plane_binning import Binning
@@ -685,13 +686,10 @@ def _layout(
     page_nbytes = page_size * dtype.itemsize
     encoded_nbytes = int(sum(keyframe.databytecounts))
     channels = _channel_count(shape, mapping)
-    memory = (
-        page_nbytes
-        + encoded_nbytes
-        + plane_pixels * dtype.itemsize
-        + binning.memory(shape[y], shape[x], dtype)
-        + binning.finished(dtype, channels)
-    )
+    held = plane_pixels * dtype.itemsize + binning.memory(shape[y], shape[x], dtype)
+    if binning.histogram:
+        held = max(held, plane_memory.page_decode_copies(keyframe, page_nbytes))
+    memory = page_nbytes + encoded_nbytes + held + binning.finished(dtype, channels)
     if bound_whole:
         memory = whole_page_memory(series, page_nbytes, plane_pixels * dtype.itemsize)
     layout = PlaneLayout(
@@ -1117,12 +1115,11 @@ def _zarr_layout(
     page_nbytes = chunk_nbytes * chunks_per_plane
     plane_nbytes = shape[y] * shape[x] * dtype.itemsize
     channels = _channel_count(shape, mapping)
-    memory = (
-        plane_nbytes
-        + zarr_read_work(plane_nbytes, chunks_per_plane, chunk_nbytes, binning.histogram)
-        + binning.memory(shape[y], shape[x], dtype)
-        + binning.finished(dtype, channels)
-    )
+    work = zarr_read_work(plane_nbytes, chunks_per_plane, chunk_nbytes, binning.histogram)
+    if binning.histogram:
+        read = plane_memory.zarr_measured_read(plane_nbytes, chunks_per_plane, chunk_nbytes)
+        work = max(read, work + binning.memory(shape[y], shape[x], dtype))
+    memory = plane_nbytes + work + binning.finished(dtype, channels)
     layout = PlaneLayout(
         shape=shape,
         dtype=dtype,
