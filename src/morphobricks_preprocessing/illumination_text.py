@@ -27,33 +27,48 @@ from .illumination import (
     ZEROS,
     flagged,
 )
+from .image_check_limits import LIGHT_CORNER, LIGHT_FEWEST
 from .validation import plural
 
 WHY = {
-    FEW: f"fewer than {MIN_IMAGES} images; with so few, cells that happen to "
-    "lie in one place look like a shadow",
+    FEW: f"fewer than {LIGHT_FEWEST} images; with so few, cells that happen to "
+    "lie in one place look like uneven light",
     COLOUR: "colour (RGB) images are not checked",
     VOLUME: "images kept as Z-stacks are not checked",
     SMALL: f"the images are under {MIN_SIDE} pixels wide or high",
     REUSED: "images were taken over from an earlier run without reading them again. To check "
     "them, run again and recompute everything (command line: --mode full)",
-    SAME_SCENE: "every image is bright at the same place, as in one position imaged many times "
-    "or with a bright reflection, so the light cannot be told from the sample. A shadow may be "
-    "there: look at a few images",
+    SAME_SCENE: "every image is bright at the same place, as in one position imaged many times, "
+    "with a bright reflection or with a sample that always lies in the middle, so the light cannot "
+    "be told from the sample. A shadow may be there: look at a few images",
     NO_LIGHT: "the usual image has nearly the same value everywhere, as with few labelled objects "
     "on an even background, in images already corrected or in saturated images, so a shadow "
     "would not show",
-    NO_VALUES: f"fewer than {MIN_IMAGES} images can be used: in the others at least half of the "
-    "image is zero, or a pixel is not a number",
+    NO_VALUES: "too few images can be used: in the others at least half of the image is zero, or a "
+    "pixel is not a number",
     ZEROS: "the same part of the images is zero, as with a black border, dead columns of the "
     "camera or a background cut to zero, so the light cannot be measured there",
 }
 """Why a group is not assessed, by reason."""
+FEW_BEFORE = (
+    f"fewer than {MIN_IMAGES} images: this run was made by an earlier version, which judged none "
+    f"of these. With {LIGHT_FEWEST} images or more, uneven light can now be checked: run again and "
+    "recompute everything (command line: --mode full)"
+)
+"""The same for :data:`.illumination.FEW` in a report of version 1."""
 
 NOT_IN_RUN = "Not assessed in this run: its report holds no light check."
 NOTHING = (
     "Nothing found: no fixed shadow, and no corner more than 20 % darker than the centre, in what "
     "was assessed."
+)
+NOTHING_SOME = "Nothing found in what was assessed."
+"""The same where some repeats have too few images for all of it (:data:`FEW_IMAGES`)."""
+FEW_IMAGES = (
+    f"Where a repeat has {LIGHT_FEWEST} to {MIN_IMAGES - 1} images, only strong uneven light is "
+    f"looked for (a corner more than {100 * (1 - LIGHT_CORNER):.0f} % darker than the centre; this "
+    "limit is provisional), and no fixed shadow: with so few images, cells that lie together look "
+    "like one."
 )
 LIMITS = (
     "Pixel values are used as stored: a camera offset (the value of an image without light) is "
@@ -129,6 +144,17 @@ def _percent(share: float) -> str:
     return f"{100 * share:.1f} %" if share < 0.1 else f"{100 * share:.0f} %"
 
 
+def few_images(data: Mapping) -> list[str]:
+    """Return what was not looked for in assessed groups of few images; none without any."""
+    few = any(e["status"] == ASSESSED and e["shadow"] is None for e in data["groups"])
+    return [FEW_IMAGES] if few else []
+
+
+def nothing(data: Mapping) -> str:
+    """Return what "nothing found" means for the groups assessed."""
+    return NOTHING_SOME if few_images(data) else NOTHING
+
+
 def observations(data: Mapping) -> list[Observation]:
     """Return one observation per repeat with a finding, from the report's ``illumination``."""
     entries = data["groups"]
@@ -182,7 +208,8 @@ def _observation(group: str, entries: Sequence[Mapping], repeat: str) -> Observa
 def not_assessed(data: Mapping) -> list[str]:
     """Return one line per reason for what was not assessed, naming the repeats and channels."""
     lines = []
-    for reason, why in WHY.items():
+    before = {FEW: FEW_BEFORE} if data["version"] == "1" else {}
+    for reason, why in {**WHY, **before}.items():
         entries = [entry for entry in data["groups"] if entry.get("reason") == reason]
         if entries:
             groups = _names(sorted({entry["repeat_group"] for entry in entries}))
@@ -193,7 +220,8 @@ def not_assessed(data: Mapping) -> list[str]:
 
 def weak_limits(data: Mapping) -> list[str]:
     """Return a line for the channels where only a stronger shadow than usual would show."""
-    weak = [e for e in data["groups"] if e.get("shadow_limit", 0) > SHADOW_DEPTH + 0.005]
+    judged = [e for e in data["groups"] if e.get("shadow") is not None]
+    weak = [e for e in judged if e["shadow_limit"] > SHADOW_DEPTH + 0.005]
     if not weak:
         return []
     named = _names([f"repeat {entry['repeat_group']} {entry['channel']}" for entry in weak])
@@ -222,10 +250,11 @@ def light_lines(data: Mapping) -> list[str]:
         lines.extend(f"  {sentence}" for sentence in MEANING)
         lines.extend(f"  To do: {step}" for step in what_to_do(" in report.html", light))
     elif assessed:
-        lines.append(f"  {NOTHING}")
+        lines.append(f"  {nothing(light)}")
     if assessed:
         lines.extend(f"  {sentence}" for sentence in LIMITS)
-    return lines + [f"  {line}" for line in (*weak_limits(light), *not_assessed(light))]
+    notes = (*few_images(light), *weak_limits(light), *not_assessed(light))
+    return lines + [f"  {line}" for line in notes]
 
 
 __all__ = [
@@ -236,8 +265,10 @@ __all__ = [
     "Observation",
     "what_to_do",
     "WHY",
+    "few_images",
     "light_lines",
     "not_assessed",
+    "nothing",
     "observations",
     "weak_limits",
 ]

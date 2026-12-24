@@ -26,6 +26,7 @@ from .image_type import RGB
 from .intensity import CHECK_TITLES, SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
 from .report_kit import chip, esc, row_html, table_html
 from .report_page_cores import core_cards
+from .report_page_depth import ends_card
 from .report_page_design import (
     PAIR,
     UNPAIRED,
@@ -53,6 +54,7 @@ from .report_page_findings import (
 )
 from .report_page_front import in_named_series, series_card
 from .report_page_illumination import light_card
+from .report_page_image_checks import twice_card, zero_card
 from .report_page_imaging import background_card
 from .report_page_listed import LISTED_FOLD
 from .report_page_masks import mask_cards
@@ -492,9 +494,9 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     intensity, identity = inputs.findings.intensity, inputs.findings.identity
     recorded, _ = sort_issues((inputs.run_report or {}).get("issues", []))
     codes = {str(i.get("code", "")) for i in recorded}
-    outlines = objects_card(inputs)
-    # What makes numbers per image or intensities per cell wrong comes first of its kind.
-    found = [a for a in outlines if a.kind == "check"]
+    outlines = objects_card(inputs) + ends_card(inputs)
+    # First of its kind: an image in two places, then what makes numbers or intensities wrong.
+    found = twice_card(inputs) + [a for a in outlines if a.kind == "check"]
     found += odd_card(inputs) + background_card(inputs) + light_card(inputs)
     found += steady_card(inputs)
     found += alone_card(inputs) + empty_times_card(inputs) + core_cards(inputs)
@@ -520,7 +522,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     if unread := unread_card(inputs):
         found += unread
         handled.add(LEFT_OUT_FILES)
-    found += camera_card(inputs) + size_card(inputs)
+    found += camera_card(inputs) + zero_card(inputs) + size_card(inputs)
     stacks, stack_codes = stacks_cards(inputs)
     found += stacks
     handled |= told_codes(inputs) | stack_codes

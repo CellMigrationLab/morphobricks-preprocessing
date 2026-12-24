@@ -32,6 +32,8 @@ from .manifest import RunManifest
 from .mask_follow import Follows
 from .mask_scan import MaskReport
 from .notebook_values import natural_key
+from .plane_copies import ChannelCopies
+from .zero_cut import ZeroCut
 
 RUN = "run"
 """Findings computed by the run that wrote the page's generation."""
@@ -200,13 +202,16 @@ class StackPicture:
 class StackPictures:
     """The Z-stacks' pictures in page order, and why an image or the whole page has none.
 
-    ``parts`` is, by image, how many of an OME-Zarr image's parts (chunks) are stored.
+    ``parts`` is, by image, how many of an OME-Zarr image's parts (chunks) are stored; ``copies``,
+    by image, its neighbouring slices that are alike (:mod:`.plane_copies`), with the channel's
+    name for its index; None when that is not known.
     """
 
     pictures: tuple[StackPicture, ...] = ()
     left_out: Mapping[str, str] = field(default_factory=dict)
     parts: Mapping[str, str] = field(default_factory=dict)
     note: str = ""
+    copies: Mapping[str, Mapping[str, ChannelCopies]] | None = None
 
 
 @dataclass(frozen=True)
@@ -247,7 +252,8 @@ class RepeatGroups:
     the thinned cumulative distribution of each repeat, by channel ID. ``note`` says why
     either is empty. ``times`` is, by path, the image summary of each time point of the
     films (:mod:`.report_page_films`), in their order. ``limits`` are the images cut off at a
-    camera's highest value (:mod:`.camera_limit`).
+    camera's highest value (:mod:`.camera_limit`), ``zeros`` those with many pixels at 0
+    (:mod:`.zero_cut`).
     """
 
     summaries: tuple = ()
@@ -255,6 +261,7 @@ class RepeatGroups:
     note: str = "No pooled values: the page was built without the histogram rows."
     times: Mapping[str, tuple[ImageSummary, ...]] = field(default_factory=dict)
     limits: tuple[CameraLimit, ...] = ()
+    zeros: tuple[ZeroCut, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -24,6 +24,7 @@ from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .recorded_sizes import STATED
 from .report_kit import esc, json_island, table_html
 from .report_page_data import calibrated, declared_channels_html
+from .report_page_depth import copies_card, copies_text
 from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
 from .report_page_model import Action, PageInputs
 from .report_page_sections import Section, counts_line
@@ -83,6 +84,7 @@ def stacks_section(inputs: PageInputs) -> Section | None:
         "time point, and all of them could be read. This says that the files open, not that the "
         "recording is complete or good."
     )
+    body += _note(copies_text(inputs))
     if both := _mixed(inputs):
         body += _note(" ".join(mixed_text(both)))
     body += _note(_next_tool(inputs))
@@ -208,7 +210,7 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
     stacks = volumes(inputs)
     if not stacks:
         return [], set()
-    found, told = [], set()
+    found, told = copies_card(inputs), set()
     if lacking := _without_z_step(stacks):
         found.append(_z_step_card(lacking, len(stacks)))
         told.add(AXIS_UNCALIBRATED)  # missing X or Y sizes have their own card (report_page_size)

@@ -6,7 +6,8 @@ The run stages what it returns (:mod:`.run.volume_staging`) and shows it on the 
 
 - **What is checked.** Every logical sample plane ``(t, z, c)`` of the image is decoded once,
   through :func:`.planes.iter_planes` (one page or plane at a time, in blocks when a plane is over
-  the memory limit). Nothing about the values is recorded. The expected planes come from the
+  the memory limit). Nothing about the values is recorded but which neighbouring planes hold the
+  same pixels (:mod:`.plane_copies`). The expected planes come from the
   header and the confirmed axis mapping; each plane read is ticked off by its coordinates, and a
   plane read twice, one not expected or one never read is a check error. A count alone is not
   enough (A2).
@@ -39,6 +40,7 @@ import numpy as np
 
 from .axes import AxisMapping
 from .inspection_render import MAX_SIDE
+from .plane_copies import ChannelCopies, PlaneCopies
 from .plane_errors import PlaneMemoryError, PlaneReadError
 from .planes import (
     DEFAULT_MEMORY_LIMIT,
@@ -60,9 +62,9 @@ from .volume_pictures import (
 from .zarr_input import NgffError, ZarrUnavailableError, is_zarr_store, ngff_level
 from .zarr_missing import count_missing
 
-CHECK_VERSION = "volume-read-check-1"
+CHECK_VERSION = "volume-read-check-2"
 """The check's algorithm, recorded with its result so that a staged result is never reused by a
-different rule (A2)."""
+different rule (A2). 2: with the neighbouring planes that are alike (:mod:`.plane_copies`)."""
 
 PLANE_UNREADABLE = "volume_plane_unreadable"
 PLANES_INCOMPLETE = "volume_planes_incomplete"
@@ -145,6 +147,7 @@ class VolumeCheck:
     pictures: tuple[VolumePicture, ...]
     pictures_left_out: str | None
     algorithm: str = CHECK_VERSION
+    copies: tuple[ChannelCopies, ...] = ()
 
 
 def volume_sizes(layout: PlaneLayout, mapping: AxisMapping) -> tuple[int, int, int]:
@@ -214,6 +217,7 @@ class _Pictures:
         self.shape, self.dtype = shape, dtype
 
     def add(self, plane: Plane, blocks: Iterator) -> None:
+        """Take one plane's blocks."""
         c = plane.c or 0
         keep = plane.z == self.choice.z or (plane.z is None and self.choice.z == 0)
         if keep and self.shown[c] is None:
@@ -245,21 +249,23 @@ def _where(path: str | os.PathLike, coordinates: dict) -> str:
 
 def _read_all(
     path: str | os.PathLike, mapping: AxisMapping, layout: PlaneLayout, pictures: _Pictures | None
-) -> int:
-    """Read every plane once, ticking off its coordinates; return how many were read."""
+) -> tuple[int, tuple[ChannelCopies, ...]]:
+    """Read every plane once, ticking off its coordinates; return how many, and the copies."""
     planes = iter_planes(path, mapping, memory_limit=layout.memory_limit, measure=False)
     with closing(planes):  # a failure closes the file at once (Windows handles)
-        return _tick_off(path, mapping, layout, pictures, planes)
+        copies = PlaneCopies()
+        return _tick_off(path, mapping, layout, (pictures, copies), planes), copies.result()
 
 
 def _tick_off(
     path: str | os.PathLike,
     mapping: AxisMapping,
     layout: PlaneLayout,
-    pictures: _Pictures | None,
+    takers: tuple[_Pictures | None, PlaneCopies],
     planes: Iterator[Plane],
 ) -> int:
     """Take each plane of ``planes`` once, in the expected order; return how many."""
+    pictures, copies = takers
     expected = expected_positions(layout, mapping)
     wanted, seen = set(expected), set()
     for position in expected:
@@ -267,7 +273,7 @@ def _tick_off(
         plane = blocks = None  # the plane before is let go first: the plan counts one (#798)
         try:
             plane = next(planes)
-            blocks = plane.blocks()
+            blocks = _seen_by(copies, plane.blocks())
             got = {"t": plane.t, "z": plane.z, "c": plane.c}
             key = _key(mapping, layout, got)
             if key in seen or key not in wanted:
@@ -279,6 +285,7 @@ def _tick_off(
             else:
                 for block in blocks:
                     del block
+            copies.end_plane(plane.t, plane.z, plane.c)
         except StopIteration:
             break
         except PlaneMemoryError as error:
@@ -302,6 +309,13 @@ def _tick_off(
             "needs every plane once.",
         )
     return len(seen)
+
+
+def _seen_by(copies: PlaneCopies, blocks: Iterator) -> Iterator:
+    """Yield a plane's blocks, each added to ``copies`` first."""
+    for block in blocks:
+        copies.add_block(block.pixels)
+        yield block
 
 
 def _key(mapping: AxisMapping, layout: PlaneLayout, got: dict) -> tuple[int, ...] | None:
@@ -374,10 +388,10 @@ def check_volume(
             kept = _Pictures(layout, choice)
         except ProjectionRefused as error:  # a pixel type no maximum is taken of
             left_out = f"The pictures were left out: {error}"
-    read = _read_all(path, mapping, layout, kept)
+    read, copies = _read_all(path, mapping, layout, kept)
     made = ()
     if kept is not None:
         names = channel_names or [f"c{c}" for c in range(layout.channel_count)]
         maxima = [m.result() for m in kept.maxima]
         made, left_out = render_pictures(choice, kept.shown, maxima, names, masks)
-    return VolumeCheck(str(path), sizes, read, chunks, plan, choice, made, left_out)
+    return VolumeCheck(str(path), sizes, read, chunks, plan, choice, made, left_out, copies=copies)

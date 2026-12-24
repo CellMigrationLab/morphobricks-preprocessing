@@ -79,7 +79,8 @@ def experiment(inputs, bright, *, value=0.9, each=EACH, objects=20, clear=0.8):
     files, rows, follows = [], [], []
     for c, ratio in bright.items():
         for path in paths[c]:
-            files.append(replace(base, relative_path=path, labels=(c, "day1", "single")))
+            own = {"labels": (c, "day1", "single"), "content_sha256": path}  # no copies of base
+            files.append(replace(base, relative_path=path, **own))
             identity = tuple(path if v == row.relative_path else v for v in row.identity)
             qc = replace(row.qc, foreground_fraction=0.1 * ratio, otsu_separation=clear)
             rows.append(replace(row, identity=identity, qc=qc))
