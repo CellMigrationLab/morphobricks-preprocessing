@@ -149,7 +149,7 @@ def write_run_page(
     masks_folder = None if pre.masks is None or pre.masks.folder is None else pre.masks.folder
     roots = [str(root), str(run.output), str(staged)]
     roots += [str(masks_folder)] if masks_folder else []
-    target, kept = staged / REPORT_HTML_FILENAME, MaskRecords(run.output, pre.masks, {})
+    target, kept = staged / REPORT_HTML_FILENAME, MaskRecords(run.output, root, pre.masks, {})
     manifest_path = staged / MANIFEST_FILENAME
     try:
         described = None if run.description is None else run.description.description

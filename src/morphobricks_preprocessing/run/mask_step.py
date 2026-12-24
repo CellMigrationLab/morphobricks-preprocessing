@@ -386,7 +386,8 @@ def describe_masks(
             masks = _without(step.masks, refused)
             own = _recorded_folder(output, step.masks)
             # Nothing about another folder's masks is kept in the run's output folder.
-            kept = MaskRecords(output, masks, mask_thresholds(thresholds)) if own else None
+            limits = mask_thresholds(thresholds)
+            kept = MaskRecords(output, root, masks, limits) if own else None
             report = scan_masks(
                 masks,
                 root,

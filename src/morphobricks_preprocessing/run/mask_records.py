@@ -14,6 +14,9 @@ with a few new masks reads only those), and a run, which removes ``.staging``, l
 
 What the report page finds each mask to follow is kept beside them in the same way, for the next
 page. Only where content is checked: nothing else finds a file changed with its size and time kept.
+They are kept, and used, only while no change time of the image and its masks moved since before
+they were hashed (:meth:`MaskRecords._moved`): the numbers are then of the content they are kept
+under. Where a file has none (on Windows, or OME-Zarr folders) every page reads the images.
 """
 
 from __future__ import annotations
@@ -27,8 +30,8 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
+from .. import content_memo
 from .._io import write_text_atomic
-from ..content_memo import Identity, file_identity
 from ..mask_follow import ImageFollow, Separation
 from ..mask_image_sums import SUMS_VERSION, ImageSums
 from ..masks import MaskInventory
@@ -54,14 +57,14 @@ class MaskRecords:
     """The records of one output folder, for one inventory and its thresholds."""
 
     def __init__(
-        self, output: Path, masks: MaskInventory | None, thresholds: Mapping[str, float]
+        self, output: Path, root: Path, masks: MaskInventory | None, thresholds: Mapping[str, float]
     ) -> None:
-        self._folder = output / RECORDS_FOLDER
+        self._folder, self._root = output / RECORDS_FOLDER, root
         self._masks, self._thresholds = masks, dict(thresholds)
         self._used: set[str] = set()
         self.contents: dict[tuple[str, str], str | None] = {}
         """The SHA-256 of each mask as just read, by image and path (:meth:`find` adds them)."""
-        self._times: dict[str, dict[str, Identity | None]] = {}
+        self._times = {i: self._time(i) for i in masks.images} if masks else {}
         self._follows: list[tuple[str, list, list]] = []
         self.reused = 0  # the images whose kept sums were used
 
@@ -70,7 +73,6 @@ class MaskRecords:
         path = _path(self._folder, image)
         self._used |= {path.name, _path(self._folder, image, FOLLOWS).name}
         self.contents |= {(image, mask): content for mask, (_, content) in masks.items()}
-        self._times[image] = {mask: self._time(mask) for mask in masks}
         sums = _read(path, self._key(image, masks), "sums", partial(ImageSums.from_dict, image))
         self.reused += sums is not None
         return sums
@@ -109,8 +111,6 @@ class MaskRecords:
 
     def add_follows(self, image: str, key: list, found: Sequence[ImageFollow]) -> None:
         """Keep what the masks of an image just read follow, until :meth:`write_follows`."""
-        if self._moved(image):
-            return
         channels = [[[c, *astuple(s)] for c, s in f.channels.items()] for f in found]
         data = [[f.mask_id, f.covered, c] for f, c in zip(found, channels, strict=True)]
         self._follows.append((image, key, data))
@@ -118,14 +118,19 @@ class MaskRecords:
     def write_follows(self) -> None:
         """Write what a page added: that of a run once published, its files checked last."""
         for image, key, data in self._follows:
-            _write(_path(self._folder, image, FOLLOWS), key, FOLLOWS, data)
+            if not self._moved(image):
+                _write(_path(self._folder, image, FOLLOWS), key, FOLLOWS, data)
 
-    def _time(self, mask: str) -> Identity | None:
-        return file_identity(Path(self._masks.folder or "") / mask)
+    def _time(self, image: str) -> list[content_memo.Identity | None]:
+        """Return the identity, with the change time, of an image and its masks as they are now."""
+        masks = self._masks.for_image(image).values()
+        places = [mask.location(self._masks.folder, self._root) for mask in masks]
+        return [content_memo.file_identity(place) for place in (self._root / image, *places)]
 
     def _moved(self, image: str) -> bool:
-        """Whether a mask's change time moved since the scan (Windows, OME-Zarr: not recorded)."""
-        return any(self._time(mask) != time for mask, time in self._times.get(image, {}).items())
+        """Return True unless the change times prove an image and its masks unchanged since then."""
+        before = self._times.get(image, [None])
+        return not content_memo.REUSE or None in before or self._time(image) != before
 
     def _key(self, image: str, masks: Mapping[str, tuple]) -> dict:
         """Return everything the image's counts depend on, as JSON data."""

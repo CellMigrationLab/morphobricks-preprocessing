@@ -7,7 +7,7 @@ import shutil
 import numpy as np
 import pytest
 
-from morphobricks_preprocessing import content_memo, source_content
+from morphobricks_preprocessing import content_memo, mask_scan
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.run import mask_step
@@ -18,12 +18,17 @@ from morphobricks_preprocessing.run.pipeline import run_experiment
 from test_report_page_masks import PATHS, SQUARE, run  # noqa: F401 (the fixture: one described run)
 from volume_tree import write_ome
 
+if os.name == "nt":
+    pytest.skip("no change time on Windows: nothing is kept", allow_module_level=True)
+
 
 @pytest.fixture
 def made(run, tmp_path):  # noqa: F811
     """The files of the described run, not yet run again here."""
     for name in ("exp", "masks", "out"):
         shutil.copytree(run[0] / name, tmp_path / name, copy_function=shutil.copy2)
+    for path in kept(tmp_path):
+        path.unlink()
     return tmp_path
 
 
@@ -101,27 +106,73 @@ def test_nothing_is_kept_or_used_when_content_is_not_checked(made, compared):
     assert len(compared) == 2 * len(PATHS) and not kept(made)
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows records no change time")
 @pytest.mark.parametrize("anew", [True, False])
-def test_a_mask_changed_between_the_scan_and_the_page_is_read_and_not_kept(
-    made, monkeypatch, compared, anew
+@pytest.mark.parametrize("then", ["hashed", "page"])
+def test_a_mask_changed_after_its_hash_is_read_and_not_kept(
+    made, monkeypatch, compared, then, anew
 ):
+    # changed once its image's masks are hashed, whose counts are kept; or before the page
     preprocess(made)
     page(made)
-    path, refresh = made / "masks" / "Nuclei" / PATHS[1], mask_step.refresh_page
+    path = made / "masks" / "Nuclei" / PATHS[1]
+    fingerprints, refresh = mask_scan.scan_fingerprints, mask_step.refresh_page
 
-    def changed(*args):
+    def hashed(masks, *args):
+        masks = list(masks)
+        found = fingerprints(masks, *args)
+        if masks[0].image == PATHS[1]:
+            rewrite(path)
+        return found
+
+    def refreshed(*args):
         rewrite(path)
         return refresh(*args)
 
     with monkeypatch.context() as patch:
-        patch.setattr(mask_step, "refresh_page", changed)
+        if then == "hashed":
+            patch.setattr(mask_scan, "scan_fingerprints", hashed)
+        else:
+            patch.setattr(mask_step, "refresh_page", refreshed)
         compared.clear()
         page(made, anew=anew)
     assert set(compared) == set(PATHS if anew else PATHS[1:2])
     assert len(kept(made)) == len(PATHS) - anew
     rewrite(path)  # as it was
     assert page(made) == page(made, anew=True)
+
+
+@pytest.mark.parametrize("folder", ["exp", "masks/Nuclei"])
+def test_a_file_changed_while_a_run_compares_it_and_put_back_is_not_kept(made, monkeypatch, folder):
+    # the run's checks before and after see the same content; only the change time tells
+    path, reading = made / folder / PATHS[1], pictures._Reader.read
+
+    def read(reader, shot, *args, **options):
+        if shot.path != PATHS[1]:
+            return reading(reader, shot, *args, **options)
+        rewrite(path)
+        try:
+            return reading(reader, shot, *args, **options)
+        finally:
+            rewrite(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pictures._Reader, "read", read)
+        preprocess(made)
+    assert len(kept(made)) == len(PATHS) - 1
+    assert page(made) == page(made, anew=True)
+
+
+@pytest.mark.parametrize("missing", ["as on Windows", "as of a folder"])
+def test_nothing_is_kept_or_used_without_a_change_time(made, monkeypatch, compared, missing):
+    preprocess(made)
+    whole = page(made)
+    if missing == "as on Windows":
+        monkeypatch.setattr(content_memo, "REUSE", False)
+    else:
+        monkeypatch.setattr(content_memo, "file_identity", lambda path: None)
+    compared.clear()
+    assert page(made) == whole and set(compared) == set(PATHS)  # the numbers kept are not used
+    assert page(made, anew=True) == whole and not kept(made)
 
 
 def test_an_edited_record_is_read_again(made, compared):
@@ -132,23 +183,6 @@ def test_an_edited_record_is_read_again(made, compared):
     kept(made)[0].write_text(json.dumps(record), encoding="utf-8")
     compared.clear()
     assert page(made) == whole and len(compared) == 1
-
-
-def test_less_content_is_hashed_also_where_no_hash_is_reused(made, monkeypatch):
-    monkeypatch.setattr(content_memo, "REUSE", False)  # as on Windows
-    preprocess(made)
-    hashed, real = [], source_content.source_content_sha256
-
-    def count(path):
-        hashed.append(path)
-        return real(path)
-
-    page(made)  # the masks' counts are kept from here on
-    monkeypatch.setattr(source_content, "source_content_sha256", count)
-    page(made)
-    with_kept = len(hashed)
-    page(made, anew=True)
-    assert with_kept == len(hashed) - with_kept - len(PATHS)  # one less for each image
 
 
 FOLLOWED = {
