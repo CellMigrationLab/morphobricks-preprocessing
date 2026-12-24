@@ -293,7 +293,9 @@ def test_the_cards_to_solve_come_with_the_answer_on_the_repeats(inputs):
     assert '<a href="#action-3">card check</a>' in first
     assert "card know" not in card and "card look" not in card
     assert "#action" not in _checked_card(found, [], cards, False)
-    assert "nothing was found that has to be solved" in _checked_card(found, [], cards[3:])
+    assert "the checks that were made found nothing to solve first" in _checked_card(
+        found, [], cards[3:]
+    )
     alike = [replace(card, compare=False) for card in cards]
     assert "#action" not in _checked_card(found, [], alike)
     one = _design(inputs, {"r1": {"A": "x"}})

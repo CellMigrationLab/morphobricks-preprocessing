@@ -4,7 +4,7 @@ Everything is said from numbers the run or the mask step already recorded; no im
 limit is set and no test is made (design ``html-report.md`` section 3c):
 
 - :func:`quality_gap`: which images had no quality or brightness check, so an empty list of
-  things to look at is never read as "all is well";
+  things to look at is never read as "all is well"; :func:`not_looked_at` lists it in short;
 - :func:`series_facts`: time points, slices and the time between frames;
 - :func:`in_named_series`: images whose names say that they are time points of one recording.
 
@@ -22,6 +22,7 @@ from typing import Any
 from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
 
 from .frame_intervals import interval_rows
+from .image_type import RGB
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import table_html
@@ -182,6 +183,56 @@ def series_card(found: Sequence[StandOut], total: int, unseen: str = "") -> list
 # What was not checked -----------------------------------------------------------------------
 
 
+def is_projection(inputs: PageInputs) -> bool:
+    """Return True when an image was made from several slices before this run."""
+    images = (inputs.manifest.projection or {}).get("images", ())
+    return any(image["z_range"][1] - image["z_range"][0] > 1 for image in images)
+
+
+def _unread_in_stacks(files: Sequence[FileEntry]) -> str:
+    """Return what no check looks at in the kept Z-stacks of ``files``."""
+    movies = any(f.t_count > 1 for f in files if f.image_kind == VOLUME)
+    return "brightness, saturation, uneven light, dark or empty slices" + (
+        " and time points" if movies else ""
+    )
+
+
+def _project_first(files: Sequence[FileEntry]) -> str:
+    """Return how to have kept Z-stacks checked: a run on their maximum projection."""
+    zarr = any(f.relative_path.endswith(".zarr") for f in files if f.image_kind == VOLUME)
+    return (
+        "Make a maximum projection"
+        + (" (OME-Zarr: in another program, such as Fiji)" if zarr else "")
+        + ", run preprocessing on it and read that page first. Then go through the slices of the "
+        "Z-stacks: a projection can hide a lost one."
+    )
+
+
+def not_looked_at(inputs: PageInputs) -> str:
+    """Return what no check of this run looked at, as a list in one line; empty when nothing.
+
+    Only what the page otherwise checks, so that "nothing found" is not read as an answer to it;
+    what it never checks (focus, debris) is said for every run in "What was checked".
+    """
+    files, intensity = inputs.manifest.files, inputs.findings.intensity
+    stacks = [f for f in files if f.image_kind == VOLUME]
+    if stacks:
+        within = " in the Z-stacks" if len(stacks) < len(files) else ""
+        found = [_unread_in_stacks(files) + within]
+    else:
+        found = ["brightness and saturation"] if intensity is None else []
+    if len(stacks) < len(files):
+        if intensity is not None and inputs.manifest.image_type == RGB:
+            found.append("uneven light and signal cut off at 0, in colour images")
+        if any(f.t_count > 1 for f in files):
+            found.append("blurred or shifted time points")
+        if is_projection(inputs):
+            found.append("slices lost in the stacks before they were projected")
+    if inputs.masks.files:
+        found.append("whether the outlines fit the images")
+    return "; ".join(found)
+
+
 def quality_gap(inputs: PageInputs) -> str:
     """Return which images had no check of quality or brightness; empty when all had."""
     files = inputs.manifest.files
@@ -189,24 +240,32 @@ def quality_gap(inputs: PageInputs) -> str:
     movies = any(f.t_count > 1 for f in files)
     if stacks == len(files):
         why = "these are Z-stacks kept in 3-D" + (" and movies" if movies else "")
-        return f"Image quality not checked: {why}. Go through some of them yourself."
+        return (
+            f"Image quality not checked: {why}, so {_unread_in_stacks(files)} were not checked. "
+            f"{_project_first(files)}"
+        )
     parts = []
     if inputs.findings.intensity is None or inputs.qc_rows is None:
         parts.append("the measures of brightness or of image quality are not available")
     if stacks:
-        parts.append(f"{plural(stacks, 'Z-stack')} left out")
+        parts.append(f"{_unread_in_stacks(files)} were not checked in {plural(stacks, 'Z-stack')}")
     if movies:
         parts.append(
             "each movie was judged as a whole, and over time only its brightness was checked: a "
             "blurred or shifted time point is not seen"
         )
-    return f"Image quality not fully checked: {'; '.join(parts)}." if parts else ""
+    if not parts:
+        return ""
+    text = f"Image quality not fully checked: {'; '.join(parts)}."
+    return f"{text} {_project_first(files)}" if stacks else text
 
 
 __all__ = [
     "in_named_series",
+    "is_projection",
     "listed_time_points",
     "named_series",
+    "not_looked_at",
     "over_time",
     "quality_gap",
     "series_card",

@@ -5,25 +5,28 @@ Only the brightest pixels of each time point are read, of numbers the run record
 24 December 2026, tried on the films at hand, which held one fault only). Something to look at,
 never a verdict: no warning code, table, exit code or exclusion depends on it.
 
-:func:`odd_card` names one time point much darker than both neighbours, :func:`steady_card` the
-films that grow brighter or fade throughout. Not covered, and said on the card: two dark time
-points in a row, the first and the last one, blur, and films of fewer than :data:`LEAST_ODD` time
-points. Pure: no file is read.
+:func:`odd_card` names one time point darker than both neighbours, :func:`steady_card` the films
+that grow brighter or fade throughout. Not covered, and said on the card: two dark time points in a
+row, the first and the last one, blur, and films of fewer than :data:`LEAST_ODD` time points. Pure:
+no file is read.
 """
 
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from statistics import correlation, median
 
 import numpy as np
 
+from .description_rules import SINGLE
 from .mask_follow import ranked
 from .report_kit import table_html
 from .report_page_films import SLOW_CHANGE, Film, films, summaries_of
 from .report_page_findings import near_zero, recorded_value, unbound_fold
+from .report_page_front import is_projection
 from .report_page_model import Action, PageInputs
 from .report_page_repeats import HIGH
 from .report_page_svg import number, times
@@ -99,13 +102,46 @@ def _brightest(inputs: PageInputs) -> list[tuple[Film, str, list[float], Sequenc
 
 
 def odd_points(inputs: PageInputs) -> list[OddPoint]:
-    """Return the odd time points of every film, of all films and not only those shown."""
-    return [
+    """Return the odd time points of every film, shown or not, the darkest first."""
+    found = [
         OddPoint(film, channel, i, tuple(values[i - 1 : i + 2]))
         for film, channel, values, summaries in _brightest(inputs)
         for i in odd_places(values)
         if not near_zero(summaries[i], *values[i - 1 : i + 2])
     ]
+    return sorted(found, key=lambda o: o.share)
+
+
+def dark_points(inputs: PageInputs) -> dict[str, tuple[int, str]]:
+    """Return the place and the channel of the darkest odd time point of each film that has one."""
+    found: dict[str, tuple[int, str]] = {}
+    for o in odd_points(inputs):
+        found.setdefault(o.film.name, (o.place, o.channel))
+    return found
+
+
+def _together(inputs: PageInputs, found: Sequence[OddPoint]) -> str:
+    """Return that most of the odd time points are at one moment, and in one repeat; else empty."""
+    points = {(o.film.name, o.place): o for o in found}.values()
+    (label, count), *_ = Counter(o.film.labels[o.place] for o in points).most_common(1)
+    if count < 2 or 2 * count <= len(points):
+        return ""
+    those = [o.film for o in points if o.film.labels[o.place] == label]
+    where = ""
+    # The technical repeat says most, where all of them share a described one.
+    for place, word in ((1, "technical"), (0, "biological")):
+        names = {film.repeats[place] for film in those}
+        if len(names) == 1 and (name := names.pop()) != SINGLE:
+            every = [f for f in films(inputs.manifest.files) if f.repeats[place] == name]
+            shown = name if place else inputs.repeat(those[0].condition, name)
+            part = "every film" if len(every) == len(those) else "films"
+            where = f", in {part} of {word} repeat {shown}"
+            break
+    of = "All" if count == len(points) else f"{count} of the {len(points)}"
+    return (
+        f"{of} are time point {label}{where}. The same moment in several films points to the "
+        "microscope, not to the sample. "
+    )
 
 
 NOT_SEEN = (
@@ -121,14 +157,20 @@ def odd_card(inputs: PageInputs) -> list[Action]:
         return []
     points = len({(o.film.name, o.place) for o in found})
     where = plural(len({o.film.name for o in found}), "film")
-    title = f"{plural(points, 'time point')} much darker than the one before and after, in {where}"
+    title = f"{plural(points, 'time point')} darker than the one before and after, in {where}"
+    others = "Look at the other time points too: this check sees only the brightest pixels of each."
+    if is_projection(inputs):
+        others = (
+            "The images are Z projections, which hide slices lost at other time points: go through "
+            "the slices of the original stacks before you use the rest of these films."
+        )
     rows = [
         (
             o.film.name,
             o.channel,
             o.film.labels[o.place],
             *(number(v) for v in (o.values[1], o.values[0], o.values[2])),
-            f"{100 * o.share:.0f} %",
+            f"{100 * o.share:.3g} %",
         )
         for o in found
     ]
@@ -138,21 +180,22 @@ def odd_card(inputs: PageInputs) -> list[Action]:
         Action(
             "check",
             title,
-            "The light, the shutter or the focus may have failed there, or the sample was moved. "
-            "It can also be real: look before you decide.",
+            f"{_together(inputs, found)}The light, the shutter or the focus may have failed there, "
+            "or the sample was moved. It can also be real: look before you decide.",
             (
                 "Open the film at this time point and at the ones before and after it: is it "
                 "empty, dark in some slices only, or shifted?",
-                "If it is faulty, leave this time point out of what you measure over time. The "
-                "other time points can be used.",
+                "If it is faulty, leave this time point out of what you measure over time.",
+                others,
                 "If the image is good, keep it.",
             ),
             table_html(headers, rows, numeric=range(2, len(headers)))
+            + '<p><a href="#films">Go to the pictures of these films</a></p>'
             + f'<p class="note">Named when the brightest pixels are below {100 * DARKER:.0f} % of '
             f"both neighbours and the drop is at least {USUAL_STEPS:g} times the usual step of the "
             f"film. These limits are provisional. {NOT_SEEN}</p>",
             ("images",),
-            f"{plural(points, 'time point')} much darker than the others around it",
+            f"{plural(points, 'time point')} darker than the ones before and after",
         )
     ]
 
@@ -202,8 +245,8 @@ def steady_card(inputs: PageInputs) -> list[Action]:
             (
                 "Look up when the dye was added, and whether the light or the exposure was changed "
                 "during the film.",
-                "Compare conditions at the same time point only, and shapes or positions rather "
-                "than brightness over time.",
+                "Compare shapes and positions rather than brightness, also at one time point: a "
+                "dye can enter faster in one film or condition than in another.",
                 "If a dye was still entering, let it settle before the first image next time.",
             ),
             table_html(headers, rows, numeric=(2, 3, 5))
@@ -226,6 +269,7 @@ __all__ = [
     "STEADY_FOLD",
     "USUAL_STEPS",
     "OddPoint",
+    "dark_points",
     "odd_card",
     "odd_places",
     "odd_points",

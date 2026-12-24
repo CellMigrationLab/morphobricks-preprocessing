@@ -10,9 +10,11 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from .description_rules import SINGLE
 from .illumination import (
     ASSESSED,
     COLOUR,
+    CORNER_LIMIT,
     FEW,
     FIELD,
     MIN_IMAGES,
@@ -26,13 +28,14 @@ from .illumination import (
     VOLUME,
     ZEROS,
     flagged,
+    picture_corners,
 )
 from .image_check_limits import LIGHT_CORNER, LIGHT_FEWEST
 from .validation import plural
 
 WHY = {
-    FEW: f"fewer than {LIGHT_FEWEST} images; with so few, cells that happen to "
-    "lie in one place look like uneven light",
+    FEW: f"fewer than {LIGHT_FEWEST} images; with so few, a sample that happens "
+    "to lie in one place looks like uneven light",
     COLOUR: "colour (RGB) images are not checked",
     VOLUME: "images kept as Z-stacks are not checked",
     SMALL: f"the images are under {MIN_SIDE} pixels wide or high",
@@ -67,8 +70,8 @@ NOTHING_SOME = "Nothing found in what was assessed."
 FEW_IMAGES = (
     f"Where a repeat has {LIGHT_FEWEST} to {MIN_IMAGES - 1} images, only strong uneven light is "
     f"looked for (a corner more than {100 * (1 - LIGHT_CORNER):.0f} % darker than the centre; this "
-    "limit is provisional), and no fixed shadow: with so few images, cells that lie together look "
-    "like one."
+    "limit is provisional), and no fixed shadow: with so few images, a sample that lies in one "
+    "place looks like one."
 )
 LIMITS = (
     "Pixel values are used as stored: a camera offset (the value of an image without light) is "
@@ -78,11 +81,13 @@ LIMITS = (
 )
 """What the values cannot tell, said whenever something was assessed."""
 MEANING = (
-    "Cells at a dark place look dimmer than they are, so part of the difference between cells is "
-    "their place in the image.",
-    "Uneven lighting gives dark corners, and dirt in the light path a shadow. A sample that always "
-    "lies at the same place in the image (a pattern, a spheroid, cells that grow only inside a "
-    "round well), or a border added to the images, can give both.",
+    "What lies at a dark place looks dimmer than it is, so part of a difference in brightness is "
+    "the place in the image.",
+    "Uneven lighting gives dark corners, and dirt in the light path a shadow. When only one side "
+    "is dark, the light may be tilted, or the sample, which then leaves the focus or the Z-stack "
+    "there. A sample with a structure of its own (fibres, tissue), one that always lies at the "
+    "same place (a pattern, a spheroid, a round well), or a border added to the images can look "
+    "the same.",
 )
 """What a finding means, the same for every repeat."""
 ONE_REPEAT = (
@@ -95,9 +100,9 @@ EVERY_REPEAT = (
 )
 _LOOK = "Look at the picture{where}, then at a few images, to see whether the pattern is real."
 _ALIGN = (
-    "If the dark corners are the light, not your sample: before the next acquisition, have the "
-    "alignment of the lamp or laser and the field stop checked. Cleaning does not cure dark "
-    "corners."
+    "If it is the light, not your sample: before the next acquisition, have the alignment of the "
+    "lamp or laser and the field stop checked. Cleaning does not cure it. If the sample was "
+    "tilted, level it next time."
 )
 _CLEAN = (
     "If the shadow is dirt, not your sample: clean the light path (camera window, filters, "
@@ -109,8 +114,8 @@ _CORRECT = (
     "measuring intensities. Preprocessing corrects nothing."
 )
 _UNTIL_THEN = (
-    "Until then, do not compare the brightness of a cell in a dark area with that of a cell "
-    "elsewhere in the image, also not inside one repeat."
+    "Until then, do not compare the brightness in a dark area with that elsewhere in the image, "
+    "also not inside one repeat."
 )
 
 
@@ -138,6 +143,34 @@ class Observation:
 
 def _names(channels: Sequence[str]) -> str:
     return ", ".join(channels)
+
+
+EVERY = "all images (repeats not described)"
+"""Said in place of a repeat's name where nobody described the repeats."""
+
+
+def in_repeats(groups: Sequence[str]) -> str:
+    """Return ``repeat`` and the names of ``groups``, or :data:`EVERY`."""
+    return EVERY if set(groups) == {SINGLE} else f"repeat {_names(groups)}"
+
+
+def dark_corners(entry: Mapping) -> str:
+    """Return which part of the image is darker than the centre, as the start of a sentence.
+
+    From the picture of the pattern: the corners under :data:`.illumination.CORNER_LIMIT`. One
+    channel of a repeat has a picture; for the others the place is not known.
+    """
+    dark = {name for name, value in picture_corners(entry).items() if value < CORNER_LIMIT}
+    if not dark:
+        return "At least one corner is"
+    if len(dark) == 4:
+        return "The corners are"
+    if len(dark) == 1:
+        return f"The image towards the {dark.pop()} corner is"
+    sides = {side for name in dark for side in name.split() if all(side in n for n in dark)}
+    if sides:
+        return f"The {sides.pop()} of the image is"
+    return f"The {' and '.join(sorted(dark))} corners are"
 
 
 def _percent(share: float) -> str:
@@ -180,7 +213,8 @@ def _observation(group: str, entries: Sequence[Mapping], repeat: str) -> Observa
         worst = max(shadows, key=lambda entry: entry["shadow_depth"])
         area = max(entry["shadow_area"] for entry in shadows)
         sentences.append(
-            f"One or more dark areas are at the same place in the images of repeat {group}, in "
+            f"One or more dark areas are at the same place in "
+            f"{EVERY if group == SINGLE else f'the images of repeat {group}'}, in "
             f"{_names([entry['channel'] for entry in shadows])}: up to "
             f"{_percent(worst['shadow_depth'])} darker than their surroundings (in "
             f"{worst['channel']}), and up to {_percent(area)} of the image in all."
@@ -188,17 +222,23 @@ def _observation(group: str, entries: Sequence[Mapping], repeat: str) -> Observa
     if uneven:
         dark = [entry["darkest_corner"] for entry in uneven]
         span = f"{min(dark):.2f}" + (f" to {max(dark):.2f}" if max(dark) > min(dark) else "")
-        sentences.append(
+        text = (
             f"The light is uneven in {_names([entry['channel'] for entry in uneven])}: the "
             f"darkest corner has {span} times the brightness of the centre."
         )
+        for entry in uneven:
+            if corners := picture_corners(entry):
+                corners[min(corners, key=corners.get)] = entry["darkest_corner"]  # as recorded
+                each = _names([f"{name} {value:.2f}" for name, value in corners.items()])
+                text += f" In {entry['channel']}: {each}."
+        sentences.append(text)
     if shadows and repeat:
         sentences.append(repeat)
     title = "A fixed shadow in the images" if shadows else "Uneven light"
     shown = next((entry for entry in entries if "picture" in entry), None)
     return Observation(
         group,
-        f"{title}: repeat {group}",
+        f"{title}: {in_repeats([group])}",
         tuple(sentences),
         None if shown is None else shown["picture"],
         "" if shown is None else shown["channel"],
@@ -212,9 +252,10 @@ def not_assessed(data: Mapping) -> list[str]:
     for reason, why in {**WHY, **before}.items():
         entries = [entry for entry in data["groups"] if entry.get("reason") == reason]
         if entries:
-            groups = _names(sorted({entry["repeat_group"] for entry in entries}))
+            groups = sorted({entry["repeat_group"] for entry in entries})
+            where = "" if groups == [SINGLE] else f"{in_repeats(groups)}; "
             channels = _names(list(dict.fromkeys(entry["channel"] for entry in entries)))
-            lines.append(f"Not assessed (repeat {groups}; {channels}): {why}.")
+            lines.append(f"Not assessed ({where}{channels}): {why}.")
     return lines
 
 
@@ -224,7 +265,7 @@ def weak_limits(data: Mapping) -> list[str]:
     weak = [e for e in judged if e["shadow_limit"] > SHADOW_DEPTH + 0.005]
     if not weak:
         return []
-    named = _names([f"repeat {entry['repeat_group']} {entry['channel']}" for entry in weak])
+    named = _names([f"{in_repeats([e['repeat_group']])} {e['channel']}" for e in weak])
     limit = _percent(max(entry["shadow_limit"] for entry in weak))
     return [
         f"The images differ much from each other in {named}: shadows under about {limit} are "
@@ -258,6 +299,7 @@ def light_lines(data: Mapping) -> list[str]:
 
 
 __all__ = [
+    "EVERY",
     "LIMITS",
     "MEANING",
     "NOTHING",
@@ -265,7 +307,9 @@ __all__ = [
     "Observation",
     "what_to_do",
     "WHY",
+    "dark_corners",
     "few_images",
+    "in_repeats",
     "light_lines",
     "not_assessed",
     "nothing",

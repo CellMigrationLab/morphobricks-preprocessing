@@ -43,6 +43,19 @@ class CameraLimit:
     pixels: int
 
 
+@dataclass(frozen=True)
+class Highest:
+    """The highest value of one channel of the run: where it is, and how many pixels are at it.
+
+    ``pixels`` is None when the histogram's bins hold several values (decimal numbers).
+    """
+
+    channel: str
+    value: float
+    path: str
+    pixels: int | None
+
+
 def pile(histogram: PlaneHistogram) -> int:
     """Return the pixels of a plane piled up at a camera's limit, its highest value; else 0."""
     top = histogram.pixel_max
@@ -58,11 +71,12 @@ def pile(histogram: PlaneHistogram) -> int:
 
 
 class CameraLimits:
-    """What the planes read so far are cut off at, by image and channel."""
+    """What the planes read so far are cut off at, and their highest value, by image and channel."""
 
     def __init__(self) -> None:
         self._top: dict[tuple[str, str], float] = {}
         self._pixels: dict[tuple[str, str], dict[int, int]] = {}
+        self._at: dict[tuple[str, str], int | None] = {}
 
     def add(self, record: PlaneRecord) -> None:
         """Add one plane."""
@@ -70,7 +84,11 @@ class CameraLimits:
             if histogram.pixel_max is None:
                 continue
             key, top = (record.source_relative_path, channel), histogram.pixel_max
-            self._top[key] = max(top, self._top.get(key, top))
+            if top >= self._top.get(key, top):
+                here = histogram.counts[histogram.representatives == top].sum()
+                before = self._at.get(key, 0) if self._top.get(key) == top else 0
+                known = histogram.is_exact and before is not None
+                self._top[key], self._at[key] = top, before + int(here) if known else None
             if pixels := pile(histogram):
                 found = self._pixels.setdefault(key, {})
                 found[int(top)] = found.get(int(top), 0) + pixels
@@ -84,6 +102,14 @@ class CameraLimits:
             if limit == self._top[key]
         )
 
+    def highest(self) -> tuple[Highest, ...]:
+        """Return the highest value of each channel, in the first image by path that has it."""
+        found: dict[str, Highest] = {}
+        for (path, channel), value in sorted(self._top.items()):
+            if channel not in found or value > found[channel].value:
+                found[channel] = Highest(channel, value, path, self._at[path, channel])
+        return tuple(found[channel] for channel in sorted(found))
+
 
 def camera_limits(records: Iterable[PlaneRecord]) -> tuple[CameraLimit, ...]:
     """Return the images of ``records`` cut off at a camera's limit."""
@@ -93,4 +119,4 @@ def camera_limits(records: Iterable[PlaneRecord]) -> tuple[CameraLimit, ...]:
     return limits.found()
 
 
-__all__ = ["CAMERA_LIMITS", "CameraLimit", "CameraLimits", "camera_limits", "pile"]
+__all__ = ["CAMERA_LIMITS", "CameraLimit", "CameraLimits", "Highest", "camera_limits", "pile"]

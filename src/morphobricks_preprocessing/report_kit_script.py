@@ -267,9 +267,18 @@ PLOTLY_SCRIPT = r"""
         hovertemplate: '%{text}<extra>named by a warning</extra>' });
     }
     var xs = spec.clusters.map(function (k) { return k.x; });
+    // The names of the repeats: slanted where they do not fit side by side, and long ones cut.
+    var names = spec.clusters.map(function (k) {
+      var name = k.repeat.length > 28 ? k.repeat.slice(0, 27) + '…' : k.repeat;
+      return name + (k.marked ? ' ⚠' : '');
+    });
+    var longest = Math.max.apply(null, names.map(function (n) { return n.length; }));
+    var room = (plot.clientWidth - 86) /
+      (Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1.4);
+    var slant = longest * 7 + 6 > room;
     var layout = merge(base(t), {
-      height: 420, margin: { l: 70, r: 16, t: 40, b: 80 }, hovermode: 'closest',
-      showlegend: false, dragmode: 'zoom',
+      height: 420, margin: { l: 70, r: slant ? 5 * longest : 16, t: slant ? 30 + 4.7 * longest : 40, b: 80 },
+      hovermode: 'closest', showlegend: false, dragmode: 'zoom',
       xaxis: { tickvals: spec.conditions.map(function (c) { return c.centre; }),
         ticktext: spec.conditions.map(function (c) { return escape(c.name); }),
         tickangle: spec.conditions.length > 5 ? -30 : 0, showgrid: false, zeroline: false,
@@ -277,10 +286,9 @@ PLOTLY_SCRIPT = r"""
         range: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7] },
       yaxis: { title: { text: escape(spec.ylabel) }, gridcolor: t.grid, zeroline: false,
         type: spec.log ? 'log' : 'linear' },
-      annotations: spec.clusters.map(function (k) {
+      annotations: spec.clusters.map(function (k, i) {
         return { x: k.x, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false,
-          textangle: spec.clusters.length > 12 ? -40 : 0,
-          text: escape(k.repeat) + (k.marked ? ' ⚠' : ''),
+          xanchor: slant ? 'left' : 'center', textangle: slant ? -40 : 0, text: escape(names[i]),
           font: { size: 12, color: k.marked ? t.caution : t.muted } };
       })
     });

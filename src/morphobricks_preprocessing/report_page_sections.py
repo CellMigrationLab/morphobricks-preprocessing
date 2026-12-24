@@ -34,6 +34,7 @@ from .report_page_data import (
     declared_channels_html,
     dimensions_table,
     step_tables_html,
+    technical_table,
 )
 from .report_page_design import (
     NOT_DESCRIBED,
@@ -231,11 +232,7 @@ def data_section(inputs: PageInputs) -> Section:
         body += _note(
             "The run manifest records each image's axes and planes, not its plane size in pixels."
         )
-    body += "<h3>Images per technical repeat</h3>" + table_html(
-        ("condition", "biological repeat", "technical repeat", "images"),
-        [(*key, n) for key, n in sorted(units.items())],
-        numeric=(3,),
-    )
+    body += technical_table(inputs, units)
     body += _declared_counts(inputs, units)
     warnings, chips, headline = _run_warnings(inputs)
     body += warnings
@@ -291,12 +288,12 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     headline += (
         f", besides small differences in {plural(len(smaller), 'image')}." if smaller else "."
     )
-    gap = quality_gap(inputs)
     if issues:
-        headline += " Each warning is in a card above"
-        headline += "." if smaller or gap else "; nothing else was found."
+        headline += " Each warning has a card of its own."
     # Without a check of the images, no green: "no warnings" would be read as "good images".
-    chips = findings_chips(len(issues) - errors + missing, errors, "partial" if gap else "full")
+    chips = findings_chips(
+        len(issues) - errors + missing, errors, "partial" if quality_gap(inputs) else "full"
+    )
     return body, chips, headline + unsized
 
 
@@ -355,7 +352,7 @@ def _report_issues(issues: Sequence[dict], roots: Sequence[str]) -> str:
 def identity_section(inputs: PageInputs) -> Section:
     """Return "Channel identity": declared channels, header names, the consistency check."""
     body = declared_channels_html(inputs)
-    body += "<h3>Channels by acquisition</h3>" + channels_table(inputs.manifest.files)
+    body += "<h3>Channels by acquisition</h3>" + channels_table(inputs)
     identity = inputs.findings.identity
     intro = (
         "Channel identity: whether each channel of each well or dish (one technical repeat) "
@@ -372,7 +369,7 @@ def identity_section(inputs: PageInputs) -> Section:
     if identity.not_checked:
         body += f"<h3>Not compared ({len(identity.not_checked)})</h3>" + table_html(
             ("condition", "biological repeat", "technical repeat", "channel", "why"),
-            [(*n.unit, n.channel, n.reason) for n in identity.not_checked],
+            [(*inputs.place(n.unit), n.channel, n.reason) for n in identity.not_checked],
         )
     other = not_compared_text(identity)
     body += _note(other) if other else ""

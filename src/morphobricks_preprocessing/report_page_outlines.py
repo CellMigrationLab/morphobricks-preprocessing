@@ -25,10 +25,10 @@ from .manifest_volume import VOLUME
 from .mask_follow import FOLLOWS, WITHIN
 from .mask_text import counted_per_plane
 from .report_kit import esc, table_html
-from .report_page_design import condition_text, named
+from .report_page_design import condition_text, named, picture_html
 from .report_page_listed import LISTED_FOLD
-from .report_page_mask_shots import in_doubt
-from .report_page_model import Action, PageInputs
+from .report_page_mask_shots import COLOURS, drawn_mask, in_doubt, mask_channel, mask_files
+from .report_page_model import Action, PageInputs, Shot
 from .report_page_saturation import percent
 from .validation import plural
 from .whole_objects import ImagePartners
@@ -162,9 +162,9 @@ def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
         for conditions, those in groups.items()
     )
     return (
-        f"Not compared: {where}. Fewer than {least} images there can be used: one plane each, a "
-        "stain that stands out clearly (not so in a faint or a very full image), and outlines that "
-        "follow it."
+        f"could not be checked for {where}. This needs at least {least} usable images in the "
+        "condition: one plane each, a stain that stands out clearly (not so in a faint or a "
+        "very full image), and outlines that follow it."
     )
 
 
@@ -289,8 +289,24 @@ def _share(counts: Sequence[ImagePartners]) -> tuple[int, int, float]:
     return alone, every, alone / every if every else 0.0
 
 
-def alone_card(inputs: PageInputs) -> list[Action]:
-    """Return a card per pair of masks with many outlines without a partner; none without any.
+@dataclass(frozen=True)
+class _Pair:
+    """A pair of masks with many outlines without a partner: the mask IDs and the counts."""
+
+    outer: str
+    inner: str
+    counts: Sequence[ImagePartners]
+    shares: Mapping[str, tuple[int, int, float]]
+
+    @property
+    def worst(self) -> list[ImagePartners]:
+        """The images with an outline without a partner, the largest share first."""
+        found = sorted(self.counts, key=lambda p: (-p.alone / p.parents, -p.alone, p.image))
+        return [p for p in found if p.alone]
+
+
+def _alone_pairs(inputs: PageInputs) -> list[_Pair]:
+    """Return the pairs of masks with many outlines without a partner.
 
     Only for a pair whose outlines usually hold one of the other, as a cell holds one nucleus:
     a nucleus can hold no or several nucleoli. Not for masks with depth slices, whose objects are
@@ -301,7 +317,7 @@ def alone_card(inputs: PageInputs) -> list[Action]:
         return []
     ids = {source: mask_id for mask_id, source, _ in inputs.masks.declared}
     conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
-    deep, cards = counted_per_plane(report), []
+    deep, found = counted_per_plane(report), []
     for pair in report.relationships:
         if pair.relation != "inside" or not pair.direct or {pair.child, pair.parent} & set(deep):
             continue
@@ -316,35 +332,51 @@ def alone_card(inputs: PageInputs) -> list[Action]:
         shares = {c: _share(counts) for c, counts in sorted(by_condition.items())}
         if one >= more and any(share >= LARGE_SHARE for *_, share in shares.values()):
             names = ids.get(pair.parent, pair.parent), ids.get(pair.child, pair.child)
-            called = {c: condition_text(inputs, c) for c in shares}
-            cards.append(_alone(names, mine, shares, (conditions, called)))
-    return cards
+            found.append(_Pair(*names, mine, shares))
+    return found
+
+
+def alone_shots(inputs: PageInputs) -> list[Shot]:
+    """Return the worst image of each pair of :func:`alone_card`, with the outlines of both."""
+    files, entries = mask_files(inputs), {e.relative_path: e for e in inputs.manifest.files}
+    found = []
+    for index, pair in enumerate(_alone_pairs(inputs)):
+        path, both = pair.worst[0].image, (pair.outer, pair.inner)
+        masks = tuple(drawn_mask(inputs, m, path) for m in both if (m, path) in files)
+        entry = entries[path]
+        if len(masks) == 2 and entry.image_kind != VOLUME:
+            channels, _ = mask_channel(inputs, pair.inner, entry)
+            found.append(Shot(f"alone-{index}", path, channels, masks=masks))
+    return found
+
+
+def alone_card(inputs: PageInputs) -> list[Action]:
+    """Return a card per pair of masks with many outlines without a partner; none without any."""
+    conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
+    return [_alone(inputs, p, i, conditions) for i, p in enumerate(_alone_pairs(inputs))]
 
 
 _SEVERAL = ("2_children", "3_or_more_children")
 
 
-def _alone(
-    masks: tuple[str, str],
-    counts: Sequence[ImagePartners],
-    shares: Mapping[str, tuple[int, int, float]],
-    where: tuple[Mapping[str, str], Mapping[str, str]],
-) -> Action:
-    """Return the card of one pair: ``masks`` are the outer and the inner mask.
-
-    ``where`` is the condition of each image, and how each condition is shown.
-    """
-    (outer, inner), (conditions, names) = masks, where
-    alone, every, share = _share(counts)
-    each = ", ".join(f"{names[c]} {percent(s)}" for c, (*_, s) in shares.items())
-    worst = sorted(counts, key=lambda p: (-p.alone / p.parents, -p.alone, p.image))
+def _alone(inputs: PageInputs, pair: _Pair, index: int, conditions: Mapping[str, str]) -> Action:
+    """Return the card of pair ``index``; ``conditions`` is the condition of each image."""
+    outer, inner = pair.outer, pair.inner
+    names = {c: condition_text(inputs, c) for c in pair.shares}
+    alone, every, share = _share(pair.counts)
+    each = ", ".join(f"{names[c]} {percent(s)}" for c, (*_, s) in pair.shares.items())
     rows = [
         (p.image, names[conditions[p.image]], p.alone, p.parents,
          percent(p.alone / p.parents))
-        for p in worst[:WORST] if p.alone
+        for p in pair.worst[:WORST]
     ]  # fmt: skip
     headers = ("image", "condition", f"{outer} without {inner}", f"all {outer}", "share")
     table = table_html(headers, rows, numeric=(2, 3, 4))
+    picture = inputs.pictures.get(f"alone-{index}")
+    if picture is not None:
+        lines = [f"{m.mask_id}: {COLOURS[m.colour]} lines" for m in picture.shot.masks]
+        shown = picture_html(picture, "The first image of the table", ", ".join(lines), True)
+        table = f'<div class="pictures large">{shown}</div>{table}'
     return Action(
         "check",
         f"{outer} with no {inner} inside: {alone:,} of {every:,} outlines ({percent(share)})",
@@ -480,6 +512,7 @@ __all__ = [
     "LARGE_SHARE",
     "Missing",
     "alone_card",
+    "alone_shots",
     "doubtful_images",
     "empty_times_card",
     "missing_outlines",
