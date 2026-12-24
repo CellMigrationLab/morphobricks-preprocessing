@@ -985,14 +985,18 @@ morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Prep
 # one binary mask per class value of the class image Tissue: Tissue_class1, Tissue_class2, ...
 morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Preprocessing \
     --mask Tissue --to-classes Tissue
+# the numbered cores of the tissue mask Tissue, as the instances mask TissueCores
+morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Preprocessing \
+    --mask Tissue --to-cores TissueCores
 ```
 
 | Option | Meaning | Default |
 |---|---|---|
 | `--output FOLDER` | The output folder of the run (required) | |
 | `--mask ID` | The declared mask ID of the source (required) | |
-| `--to-instances NEW_ID` | Write the 8-connected objects of a binary mask as the instances mask NEW_ID | one of the two is required |
-| `--to-classes PREFIX` | Write one binary mask `PREFIX_class<value>` per class value of a class image | one of the two is required |
+| `--to-instances NEW_ID` | Write the 8-connected objects of a binary mask as the instances mask NEW_ID | one of the three is required |
+| `--to-classes PREFIX` | Write one binary mask `PREFIX_class<value>` per class value of a class image | one of the three is required |
+| `--to-cores NEW_ID` | Number the separate pieces of a tissue mask, of at least 0.05 mm², as the instances mask NEW_ID | one of the three is required |
 | `--image PATH` | Convert only this image, relative to the experiment folder (repeatable) | every image with a file of the mask |
 | `--memory-limit SIZE` | The most memory a conversion may use, such as `4GiB`. A mask is converted whole; one that needs more is refused before it is read | no limit on the size of a mask; one that keeps its depth slices or time points together is refused when opening a plane needs more than `1GiB` |
 
@@ -1001,6 +1005,10 @@ morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Prep
 - `--to-classes` takes a class image (one 2-D plane of whole numbers, 0 the background) declared
   `parent_labels` or `instances`. Each class value v present gives `PREFIX_classv`; an image
   holding only 0 gives none ("no class present").
+- `--to-cores` takes a binary mask with one depth slice and one time point, of an image with a
+  pixel size. It is read in parts, so a whole slide fits; `--memory-limit` then bounds the rows
+  read at once (default 1 GiB). Please check the number of cores it prints
+  ([Numbering tissue cores](masks.md#numbering-tissue-cores)).
 - A declared mask of which the run recorded no file is refused before anything is written
   (`mask_files_not_recorded`), as in the notebook.
 - The new files go to `<NEW_ID>/<the image's folders>/<image name>.tif` in the masks folder, next
@@ -1013,12 +1021,12 @@ morphobricks-preprocessing convert-mask --output my_experiment_MorphoBricks_Prep
   Images converted before the refusal stay converted.
 
 Then, as the command prints: declare each new mask (its source type is its ID; `instances` for
-`--to-instances`, `binary` for `--to-classes`), run preprocessing and `masks` again, and use it
-like any mask. The notebook card **Convert a mask (optional)** under **Describe the masks** and
-Python's `workflow.convert_masks` run the same conversion.
+`--to-instances` and `--to-cores`, `binary` for `--to-classes`), run preprocessing and `masks` again, and use it
+like any mask. Python's `workflow.convert_masks` runs the same conversions, and the notebook card
+**Convert a mask (optional)** under **Describe the masks** the first two.
 
 Exit status: 0 when every image was converted (or was already), 1 at the first refusal, 2 when
-`--output`, `--mask` or one of `--to-instances` and `--to-classes` is missing.
+`--output`, `--mask` or one of `--to-instances`, `--to-classes` and `--to-cores` is missing.
 
 ## An H&E tissue mask (`tissue-mask`)
 

@@ -24,6 +24,7 @@ from .description_rules import SINGLE
 from .image_type import RGB
 from .intensity import CHECK_TITLES, SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
 from .report_kit import chip, esc, row_html, table_html
+from .report_page_cores import core_cards
 from .report_page_design import (
     channel_gaps,
     messages_html,
@@ -487,7 +488,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     # What makes numbers per image or intensities per cell wrong comes first of its kind.
     found = [a for a in outlines if a.kind == "check"]
     found += background_card(inputs) + light_card(inputs)
-    found += alone_card(inputs) + empty_times_card(inputs)
+    found += alone_card(inputs) + empty_times_card(inputs) + core_cards(inputs)
     handled: set[str] = set()
     shifts: list[SharedShift] = []
     images: list[StandOut] = []

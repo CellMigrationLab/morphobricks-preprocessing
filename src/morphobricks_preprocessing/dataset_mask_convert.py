@@ -1,8 +1,9 @@
 """Convert a declared mask of a preprocessed dataset: ``convert-mask``, for Python and the notebook.
 
-:func:`convert_masks` runs, for every chosen image of a run, one of the run's two conversion
+:func:`convert_masks` runs, for every chosen image of a run, one of the run's three conversion
 helpers (:meth:`.run_inputs.RunInputs.binary_to_instances`: a binary mask to instance labels;
-:meth:`.run_inputs.RunInputs.classes_to_binary`: a class image to one binary mask per class).
+:meth:`.run_inputs.RunInputs.classes_to_binary`: a class image to one binary mask per class;
+:meth:`.run_inputs.RunInputs.tissue_to_cores`: a tissue mask to numbered cores).
 Each writes into the run's masks folder with its ``mask_lineage.jsonl`` line and never
 overwrites (the same call again reuses the outputs). It is the one loop of the command line's
 ``convert-mask`` and the notebook's conversion card.
@@ -69,11 +70,12 @@ def convert_masks(
     *,
     to_instances: str | None = None,
     to_classes: str | None = None,
+    to_cores: str | None = None,
     images: Iterable[str] | None = None,
     before_each: Callable[[MaskConversion], None] | None = None,
     memory_limit: int | None = None,
 ) -> MaskConversion:
-    """Convert mask ``mask_id`` of each chosen image (one of ``to_instances``, ``to_classes``).
+    """Convert mask ``mask_id`` of each chosen image, by one of the three ``to_...``.
 
     Parameters
     ----------
@@ -85,6 +87,9 @@ def convert_masks(
         The new mask ID of the instance labels made from a binary mask.
     to_classes
         The prefix of the binary masks ``<prefix>_class<value>`` made from a class image.
+    to_cores
+        The new mask ID of the numbered cores made from a tissue mask: its separate pieces of at
+        least 0.05 mm² (``RunInputs.tissue_to_cores`` takes another limit).
     images
         Image paths relative to the experiment folder; None: every image with a file of the
         mask. An empty list is refused.
@@ -102,10 +107,10 @@ def convert_masks(
     MasksNotConverted
         :data:`NO_FILES` before anything is written.
     ValueError
-        For both or neither of ``to_instances`` and ``to_classes``, or ``images=()``.
+        For none or several of ``to_instances``, ``to_classes`` and ``to_cores``, or ``images=()``.
     """
-    if (to_instances is None) == (to_classes is None):
-        raise ValueError("give exactly one of to_instances and to_classes")
+    if (to_instances, to_classes, to_cores).count(None) != 2:
+        raise ValueError("give exactly one of to_instances, to_classes and to_cores")
     given = path_list("images", images)
     if given == ():
         raise ValueError("images: give at least one image, or None for every image with one")
@@ -138,6 +143,8 @@ def convert_masks(
                 result = run.binary_to_instances(
                     image, mask_id, output_mask_id=to_instances, **limit
                 )
+            elif to_cores is not None:
+                result = run.tissue_to_cores(image, mask_id, output_mask_id=to_cores, **limit)
             else:
                 result = run.classes_to_binary(image, mask_id, output_prefix=to_classes, **limit)
         except ValueError as exc:  # every refusal of the helpers (RunInputsError included)

@@ -48,7 +48,9 @@ def rows_per_strip(width: int) -> int:
     return max(1, STRIP_BYTES // int(width))
 
 
-def _strips(shape: tuple[int, int], bands: Iterable[np.ndarray]) -> Iterator[bytes]:
+def _strips(
+    shape: tuple[int, int], bands: Iterable[np.ndarray], dtype: np.dtype
+) -> Iterator[bytes]:
     """Yield the compressed strips of the mask given by row bands, top to bottom.
 
     Raises
@@ -59,12 +61,12 @@ def _strips(shape: tuple[int, int], bands: Iterable[np.ndarray]) -> Iterator[byt
     """
     height, width = shape
     rows = min(rows_per_strip(width), height)
-    pending = np.empty((0, width), np.uint8)
+    pending = np.empty((0, width), dtype)
     received = 0
     for band in bands:
-        if band.ndim != 2 or band.shape[1] != width or band.dtype != np.uint8:
+        if band.ndim != 2 or band.shape[1] != width or band.dtype != dtype:
             raise ValueError(
-                f"a band of the mask is {band.dtype} {band.shape}, not uint8 (n, {width})"
+                f"a band of the mask is {band.dtype} {band.shape}, not {dtype} (n, {width})"
             )
         received += len(band)
         if received > height:  # checked before anything of the extra rows is written
@@ -83,17 +85,23 @@ def _strips(shape: tuple[int, int], bands: Iterable[np.ndarray]) -> Iterator[byt
         yield zlib.compress(np.ascontiguousarray(pending).tobytes(), DEFLATE_LEVEL)
 
 
-def write_mask(path: str | Path, shape: tuple[int, int], bands: Iterable[np.ndarray]) -> None:
-    """Write the ``uint8`` ``(Y, X)`` mask given by row bands (top to bottom) at ``path``.
+def write_mask(
+    path: str | Path,
+    shape: tuple[int, int],
+    bands: Iterable[np.ndarray],
+    dtype: type[np.integer] = np.uint8,
+) -> None:
+    """Write the ``(Y, X)`` mask given by row bands (top to bottom) at ``path``.
 
-    The layout of the module docstring; the bands may have any heights.
+    The layout of the module docstring; the bands may have any heights. ``dtype`` is ``uint8``
+    for a tissue mask and ``int32`` for its numbered cores (:mod:`.tissue_cores`).
     """
     height, width = (int(n) for n in shape)
     tifffile.imwrite(
         path,
-        _strips((height, width), bands),
+        _strips((height, width), bands, np.dtype(dtype)),
         shape=(height, width),
-        dtype=np.uint8,
+        dtype=dtype,
         photometric="minisblack",
         compression="zlib",
         rowsperstrip=rows_per_strip(width),

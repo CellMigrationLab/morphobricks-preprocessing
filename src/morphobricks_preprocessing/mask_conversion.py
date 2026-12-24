@@ -123,7 +123,7 @@ class MaskConversionResult:
     Attributes
     ----------
     operation
-        ``"binary_to_instances"`` or ``"classes_to_binary"``.
+        ``"binary_to_instances"``, ``"classes_to_binary"`` or ``"tissue_to_cores"``.
     image
         The position's image, relative to the experiment folder.
     mask_id, source_path
@@ -133,7 +133,8 @@ class MaskConversionResult:
     outputs
         The outputs, in ascending class order for ``classes_to_binary``.
     note
-        ``"no class present"`` for a class image holding only 0 (no output); else empty.
+        ``"no class present"`` for a class image holding only 0 (no output); how many cores
+        ``tissue_to_cores`` numbered; else empty.
     """
 
     operation: str
@@ -489,14 +490,15 @@ class ConversionInputs:
         )
         return dict(zip(LINE_KEYS, values, strict=True))
 
-    def _publish(self, operation: str, planned: list) -> tuple[ConvertedMask, ...]:
+    def _publish(self, operation: str, planned: list, *how: Callable) -> tuple[ConvertedMask, ...]:
         """Publish each planned output in order, reusing the ones already published.
 
         Every collision is refused before the first output is written, and each output's pixels
         are made when it is written. The whole publication holds the write lock of each output
         mask type (the Cellpose writer's, #382): another writer holding one is refused at once,
         naming it, so two writers never read and rewrite one lineage file together. A type
-        folder made for its lock is removed again when nothing was published in it.
+        folder made for its lock is removed again when nothing was published in it. ``how`` writes
+        an output and tells whether an earlier one is unchanged (none given: as whole arrays).
         """
         folders = [
             self.masks_root / output_id
@@ -508,21 +510,22 @@ class ConversionInputs:
                 for folder in folders:
                     what = f"The {folder.name} masks in {self.masks_root}"
                     locks.enter_context(hold_lock(folder / WRITE_LOCK_FILENAME, what))
-                return self._publish_locked(planned)
+                return self._publish_locked(planned, *(how or (publish_output, _digest_of)))
         finally:
             for folder in made:
                 if folder.is_dir() and not any(folder.iterdir()):  # nothing published in it
                     _remove_empty(folder)
 
-    def _publish_locked(self, planned: list) -> tuple[ConvertedMask, ...]:
+    def _publish_locked(self, planned: list, *how: Callable) -> tuple[ConvertedMask, ...]:
         """Publish the planned outputs, the type locks held (:meth:`_publish`)."""
-        reused = [self._published_before(relative, record) for relative, _, record in planned]
+        write, same = how
+        reused = [self._published(relative, record, same) for relative, _, record in planned]
         outputs = []
         for (relative, make, record), line in zip(planned, reused, strict=True):
             output_id = record["output"]["mask_id"]
             if line is None:
                 roll_back_pending(self.masks_root, relative)
-                publish_output(self.masks_root, relative, make(), record)
+                write(self.masks_root, relative, make(), record)
                 text = published_lines(self.masks_root, self.masks_root / output_id)[-1].text
             else:
                 text = line.text
@@ -531,7 +534,7 @@ class ConversionInputs:
             )
         return tuple(outputs)
 
-    def _published_before(self, relative: str, record: Mapping) -> LineageLine | None:
+    def _published(self, relative: str, record: Mapping, same: Callable) -> LineageLine | None:
         """Return the line of the same conversion already published, None for a new output.
 
         Raises
@@ -545,7 +548,7 @@ class ConversionInputs:
             return None
         folder = self.masks_root / record["output"]["mask_id"]
         for line in published_lines(self.masks_root, folder):
-            if _same_conversion(line.record, record) and _digest_of(target, line.record):
+            if _same_conversion(line.record, record) and same(target, line.record):
                 return line
         raise ValueError(
             f"{relative} exists in the masks folder and is not this conversion's output (no "
@@ -581,14 +584,10 @@ def _per_plane(
 
 def _same_conversion(existing: Mapping, wanted: Mapping) -> bool:
     """Return True when a lineage line records this very conversion (output digest aside)."""
-    same_output = all(
-        existing["output"][key] == wanted["output"][key] for key in ("root", "mask_id", "path")
-    )
-    rest = ("operation", "connectivity", "class_value", "helper", "helper_version")
     return (
         existing["source"] == wanted["source"]
-        and same_output
-        and all(existing[key] == wanted[key] for key in rest)
+        and all(existing["output"][k] == wanted["output"][k] for k in ("root", "mask_id", "path"))
+        and all(existing.get(k) == wanted[k] for k in wanted if k not in ("source", "output"))
     )
 
 

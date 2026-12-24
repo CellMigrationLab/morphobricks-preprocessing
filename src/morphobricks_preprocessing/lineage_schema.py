@@ -1,4 +1,4 @@
-"""The two schemas of a ``mask_lineage.jsonl`` line, chosen by ``operation`` (Spec ADR 0005).
+"""The schemas of a ``mask_lineage.jsonl`` line, chosen by ``operation`` (Spec ADR 0005).
 
 A line is parsed by :func:`parse_line`, which refuses a key repeated in one JSON object at any
 depth (``json.loads`` would keep the last one silently). Its ``operation`` then selects the
@@ -36,6 +36,22 @@ EXPERIMENT_ROOT = "experiment"
 FILE_KEYS = ("root", "mask_id", "path", "axes", "shape", "dtype", "content_sha256")
 """The keys of a BM12 ``source`` and of every ``output``, in order."""
 BM12_OPERATIONS = ("binary_to_instances", "classes_to_binary")
+CORES_OPERATION = "tissue_to_cores"
+"""BM12's third operation, the numbered cores of a tissue mask (proposed amendment)."""
+CORES_LINE_KEYS = (
+    "source",
+    "output",
+    "operation",
+    "connectivity",
+    "class_value",
+    "helper",
+    "helper_version",
+    "smallest_area_mm2",
+    "pixel_size_um",
+    "count",
+    "touching_border",
+)
+"""The keys of its line, in order: BM12's, then its own four."""
 BM15_OPERATIONS = ("he_tissue_mask",)
 """The operations of the derived region masks (Spec ADR 0005 BM15), one per rule family."""
 BM15_LINE_KEYS = (
@@ -158,6 +174,31 @@ def check_bm15(record: Mapping[str, object], where: str) -> None:
         raise ValueError(f"{where} has a rule_sha256 that is not the digest of its rule record")
     _check_code(record["code"], where)
     _check_rest(record, where)
+
+
+def check_cores(record: Mapping[str, object], where: str) -> None:
+    """Refuse a :data:`CORES_OPERATION` record whose own four values are not of their form.
+
+    Raises
+    ------
+    ValueError
+        For a limit or a pixel size that is not a number above 0, a count that is not a whole
+        number from 0, or border cores that are not numbers from 1 to the count, ascending.
+    """
+
+    def whole(value: object) -> bool:
+        return isinstance(value, int) and not isinstance(value, bool)
+
+    size, count, touching = (record[k] for k in ("pixel_size_um", "count", "touching_border"))
+    sizes = list(size.values()) if isinstance(size, dict) and tuple(size) == ("Y", "X") else [0]
+    positive = all(
+        (whole(v) or isinstance(v, float)) and 0 < v < float("inf")
+        for v in (record["smallest_area_mm2"], *sizes)
+    )
+    counted = whole(count) and count >= 0 and isinstance(touching, list)
+    counted = counted and all(whole(n) and 1 <= n <= count for n in touching)
+    if not (positive and counted and touching == sorted(set(touching))):
+        raise ValueError(f"{where} has no complete record of its cores")
 
 
 def _check_code(code: object, where: str) -> None:

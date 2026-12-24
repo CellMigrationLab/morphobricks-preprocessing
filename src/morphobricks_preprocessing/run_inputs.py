@@ -62,7 +62,6 @@ from .manifest import (
     parse_manifest,
 )
 from .manifest_volume import ARTIFACTS_NOT_COMPUTED
-from .mask_conversion import ConversionInputs
 from .mask_record import shared_mask_text
 from .masks import FOLDER
 from .open_checks import RELATIVE, Checking, counted, quiet
@@ -114,6 +113,7 @@ from .run_inputs_text import _ZARR_MISSING, _labels_unreadable_text, _without_ax
 from .run_inputs_tissue import TissueMaskInputs
 from .run_inputs_window import WindowInputs
 from .source_content import ContentMemo, content_changed
+from .tissue_cores import CoreInputs
 from .unrecorded import UnrecordedFiles, unrecorded_files
 from .zarr_input import NgffError, ZarrUnavailableError
 
@@ -213,7 +213,7 @@ class RunInputs(
     PlaneInputs,
     WindowInputs,
     MaskInputs,
-    ConversionInputs,
+    CoreInputs,
     TissueMaskInputs,
 ):
     """The inputs of a clean preprocessing run, read as the run recorded them.

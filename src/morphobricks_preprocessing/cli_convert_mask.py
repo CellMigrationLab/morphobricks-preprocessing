@@ -4,12 +4,14 @@
 run in ``--output`` with a file of the ``binary`` mask ``ID``, its 8-connected objects as a new
 ``instances`` mask (``RunInputs.binary_to_instances``); ``--to-classes PREFIX`` writes one
 ``binary`` mask ``PREFIX_class<value>`` per class value of a 2-D class image declared
-``parent_labels`` or ``instances`` (``RunInputs.classes_to_binary``). ``--image`` (repeatable)
-converts only the images named. The outputs go to the run's masks folder, each with its line of
-``mask_lineage.jsonl``; the source is never changed and nothing is overwritten. A same call
-again is a no-op. The command prints what it wrote and the next steps: declare each output in
-the description, then run preprocessing and the masks step again. It stops at the first
-refusal (exit status 1), naming it; the images converted before it stay converted.
+``parent_labels`` or ``instances`` (``RunInputs.classes_to_binary``); ``--to-cores NEW_ID``
+numbers the separate pieces of a tissue mask (``RunInputs.tissue_to_cores``). ``--image``
+(repeatable) converts only the images named. The outputs go to the run's masks folder, each
+with its line of ``mask_lineage.jsonl``; the source is never changed and nothing is
+overwritten. A same call again is a no-op. The command prints what it wrote and the next steps:
+declare each output in the description, then run preprocessing and the masks step again. It
+stops at the first refusal (exit status 1), naming it; the images converted before it stay
+converted.
 """
 
 from __future__ import annotations
@@ -57,6 +59,12 @@ def add_convert_mask_parser(commands: argparse._SubParsersAction) -> argparse.Ar
         metavar="PREFIX",
         help="write one binary mask PREFIX_class<value> per class value of a class image",
     )
+    target.add_argument(
+        "--to-cores",
+        metavar="NEW_ID",
+        help="number the separate pieces of a tissue mask, of at least 0.05 mm², as the instances "
+        "mask NEW_ID (needs a pixel size; please check the number of cores)",
+    )
     convert.add_argument(
         "--image",
         action="append",
@@ -90,7 +98,8 @@ def convert_mask_command(args: argparse.Namespace) -> int:
             args.output,
             args.mask,
             to_instances=args.to_instances,
-            to_classes=None if args.to_instances is not None else args.to_classes,
+            to_classes=args.to_classes,
+            to_cores=args.to_cores,
             images=tuple(args.image) or None,
             before_each=show,
             memory_limit=args.memory_limit,
@@ -121,4 +130,4 @@ def _result_line(result: MaskConversionResult) -> str:
         f"{output.path} ({'written' if output.published else 'already written'})"
         for output in result.outputs
     ]
-    return f"{result.image}: " + ", ".join(parts)
+    return f"{result.image}: " + ", ".join(parts) + (f": {result.note}" if result.note else "")

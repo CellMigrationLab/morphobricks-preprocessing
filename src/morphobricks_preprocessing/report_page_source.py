@@ -69,6 +69,7 @@ from .run.generation import published_path
 from .run_inputs import mask_unchanged
 from .run_inputs_error import RunInputsError
 from .signal_checks import FIELD, with_signal
+from .tissue_cores import recorded_cores
 from .validation import ValidationIssue
 from .versions import other_versions
 
@@ -226,8 +227,8 @@ def mask_page(
                     if changed
                     else "the check on record is of an earlier file or declaration"
                 )
-            found = MaskFileState(mask_id, entry["path"], entry["image"], state, message, changed)
-            files.append(found)
+            place = (mask_id, entry["path"], entry["image"])
+            files.append(MaskFileState(*place, state, message, changed))
     report, note = relationships
     found = output / MASK_REPORT_FILENAME
     shown = report is not None and found.is_file() and not found.is_symlink()
@@ -241,6 +242,7 @@ def mask_page(
         relationships=report,
         relationships_note="" if report is not None else note,
         relationships_sha256=file_sha256(found) if shown else None,
+        cores=recorded_cores(masks_root or (manifest.masks or {}).get("folder"), declared),
     )
 
 

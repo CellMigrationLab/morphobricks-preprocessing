@@ -129,6 +129,11 @@ RUN_INPUTS_METHODS = {
         "(self, fov: 'Fov | str', mask_id: 'str', *, output_mask_id: 'str', "
         "memory_limit: 'int | None' = None) -> 'MaskConversionResult'"
     ),
+    "tissue_to_cores": (
+        "(self, fov: 'Fov | str', mask_id: 'str', *, output_mask_id: 'str', "
+        "smallest_core_mm2: 'float' = 0.05, memory_limit: 'int | None' = None) "
+        "-> 'MaskConversionResult'"
+    ),
     "classes_to_binary": (
         "(self, fov: 'Fov | str', mask_id: 'str', *, output_prefix: 'str', "
         "memory_limit: 'int | None' = None) -> 'MaskConversionResult'"

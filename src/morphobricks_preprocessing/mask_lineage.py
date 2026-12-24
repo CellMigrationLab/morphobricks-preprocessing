@@ -41,10 +41,13 @@ from ._io import give_output_mode, write_text_atomic
 from .lineage_schema import (
     BM12_OPERATIONS,
     BM15_OPERATIONS,
+    CORES_LINE_KEYS,
+    CORES_OPERATION,
     FILE_KEYS,
     LINEAGE_ROOT,
     DuplicateKeyError,
     check_bm15,
+    check_cores,
     parse_line,
 )
 from .plane_errors import PlaneReadError
@@ -219,10 +222,11 @@ def _checked_lines(path: Path, added: str, first: int) -> tuple[LineageLine, ...
             check_bm15(record, f"{path} line {number}")
             lines.append(LineageLine(text, record))
             continue
+        cores = operation == CORES_OPERATION
         if (
             not isinstance(record, dict)
-            or tuple(record) != LINE_KEYS
-            or operation not in BM12_OPERATIONS
+            or tuple(record) != (CORES_LINE_KEYS if cores else LINE_KEYS)
+            or not (cores or operation in BM12_OPERATIONS)
         ):
             raise ValueError(f"{path} line {number} is not a mask lineage record")
         for side in ("source", "output"):
@@ -234,6 +238,8 @@ def _checked_lines(path: Path, added: str, first: int) -> tuple[LineageLine, ...
                     f"{path} line {number} has the {side} root {item['root']!r}; a lineage "
                     f"path is relative to the masks folder ({LINEAGE_ROOT!r}) only"
                 )
+        if cores:
+            check_cores(record, f"{path} line {number}")
         lines.append(LineageLine(text, record))
     return tuple(lines)
 
