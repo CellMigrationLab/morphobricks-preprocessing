@@ -2652,11 +2652,11 @@ readers; `run` and the mask step give the first for a newer run manifest (§9.2)
 |---|---|
 | `fingerprint` | the file's size or modification time differ, or it is gone, and whether its content changed is not known (no content SHA-256 recorded for it, or the open did not verify content) |
 | `content` | its SHA-256 differs from the recorded one |
-| `touched` | its size or modification time differ but its content SHA-256 is the recorded one (an image or a mask, when the open verifies content); still refused |
+| `touched` | its size or modification time differ but its content SHA-256 is the recorded one (an image or a mask, when the open verifies content); refused at the open, accepted by `refuse_changed_content` |
 | `added` | `calibration.csv` or `ignored_masks.toml` added since the run |
 
 **A stale image's or mask's reason.** An image or mask whose fingerprint (size, modification
-time) is not the recorded one is `RUN_FOLDER_STALE`, always refused. When the open verifies content
+time) is not the recorded one is `RUN_FOLDER_STALE`, always refused when the run is opened. When the open verifies content
 (below), the images and masks whose fingerprint differs, and only those, are hashed: `touched` when the
 content SHA-256 is the recorded one, `content` when it differs, `fingerprint` when the file is gone
 or its entry records no SHA-256 (a mask of a run made before manifest version 8). Otherwise the
@@ -2680,7 +2680,9 @@ from a file rewritten meanwhile. It compares every image and mask of the run wit
 recorded: the fingerprint and, for a run that recorded content SHA-256s, the content, each file read
 whole once, also after `open(..., verify_content=False)`. For a run that recorded none (or a mask of a
 run made before manifest version 8) the fingerprint is all there is. Changed files are one
-`RUN_FOLDER_STALE` naming images and masks together, each with its reason; it is never
+`RUN_FOLDER_STALE` naming images and masks together, each with its reason. A file whose time stamp
+changed (a backup, a sync) but whose content SHA-256 is the recorded one is accepted here, not when
+a run is opened (owner, 24 December 2026). The refusal is never
 `RUN_FOLDER_MOVED`, and files added since are not looked for. A changed mask needs a new `run`, which
 records the masks, and then the mask step: the mask step alone records no mask content.
 

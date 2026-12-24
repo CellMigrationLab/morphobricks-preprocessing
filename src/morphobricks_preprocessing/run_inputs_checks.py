@@ -263,7 +263,8 @@ def _other_content(recorded: str, path: Path | None, memo: ContentMemo | None = 
 def refuse_changed_since_opened(inputs: RunInputs, checking: Checking) -> None:
     """Refuse every image and mask that is not as the run recorded it, all named together.
 
-    What :meth:`.run_inputs.RunInputs.refuse_changed_content` does. No SHA-256 is reused.
+    What :meth:`.run_inputs.RunInputs.refuse_changed_content` does. No SHA-256 is reused. A file
+    only touched (its content is the recorded one) is accepted here, not when a run is opened.
     """
     verify, found = inputs.manifest.settings.verify_content, []
     for entry in counted(checking, "contents" if verify else "images", inputs.files, RELATIVE):
@@ -289,7 +290,8 @@ def refuse_changed_since_opened(inputs: RunInputs, checking: Checking) -> None:
 def _reason_now(unchanged: bool, recorded: str | None, path: Path | None) -> str | None:
     """Return why a file is stale, None when it is not (``unchanged``: by its fingerprint)."""
     if not unchanged:
-        return changed_reason(recorded, path)
+        reason = changed_reason(recorded, path)
+        return None if reason == "touched" else reason
     return "content" if recorded is not None and _other_content(recorded, path) else None
 
 
