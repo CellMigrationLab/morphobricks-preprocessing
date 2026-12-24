@@ -469,7 +469,7 @@ def test_a_colour_that_is_full_alone_is_not_called_glass(inputs):
     summary = replace(found.summaries[0], saturated_fraction=(0.0, 0.0, 0.0013))
     page = with_findings(inputs, replace(found, summaries=(summary,)))
     page = replace(page, manifest=replace(inputs.manifest, image_type=RGB))
-    assert GLASS in saturation_html(page)
+    assert GLASS in saturation_html(page) and "in all three colours" in GLASS
     assert GLASS not in saturation_html(with_findings(page, found))  # nothing is saturated
     assert GLASS not in saturation_html(replace(page, manifest=inputs.manifest))
 

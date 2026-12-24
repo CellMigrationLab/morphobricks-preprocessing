@@ -347,6 +347,8 @@ def test_the_map_says_how_many_images_are_flagged_in_its_own_channel(inputs):
     found = replace(found, issues=tuple(i for i in found.issues if i.channel == "DNA"))
     drawn = svg.image_map(inputs, found, {}, None, {"A/day1/10.tif"})
     assert "at the top; 1 of them in DNA<" in drawn and "at the top; 0 of them in RNA<" in drawn
+    whole = svg.image_map(inputs, replace(found, issues=()), {}, None, {"A/day1/10.tif"})
+    assert "of them in" not in whole  # an image flagged in no channel, such as one without tissue
 
 
 def test_values_of_a_few_grey_levels_have_no_colour_on_the_map(inputs):
