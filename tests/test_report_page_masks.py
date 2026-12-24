@@ -354,6 +354,22 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
     assert "Run the mask step to see the number of cells per image" in run[1]
 
 
+def test_a_run_without_masks_and_one_of_one_image_say_so(inputs):
+    assert "No mask is recorded" not in experiment_card(inputs)
+    none = replace(inputs.masks, files=(), relationships=None)
+    one = replace(inputs.manifest, files=inputs.manifest.files[:1])
+    shown = experiment_card(replace(inputs, masks=none, manifest=one))
+    assert (
+        "No mask is recorded in this run." in shown and "1 image. The image has 128 × 128" in shown
+    )
+
+
+def test_what_is_never_checked_is_said_in_the_open(run):
+    shown = text(run[2])
+    assert "Not judged in any image: focus, debris, and bleed-through" in shown
+    assert "Your images were read, not changed." in shown
+
+
 def test_conditions_that_differ_never_share_one_number(inputs):
     counts = [3, 5, 40, 60]
     report = inputs.masks.relationships
@@ -431,6 +447,9 @@ def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
         assert "12-bit camera at 4,095" in said and "no saturation" not in said
         assert "This page cannot see" in said and "not seen here" not in said
     assert "None of the 2 image channels has one" in none
+    every = tuple(replace(s, saturated_fraction=(0.0004,)) for s in found.summaries)
+    every = saturation_html(with_findings(inputs, replace(found, summaries=every)))
+    assert "Every image channel measured has some." in every and "The other 0" not in every
     assert [percent(s) for s in (0, 1e-9, 0.01)] == ["0 %", "less than 0.001 %", "1 %"]
 
 
@@ -478,7 +497,7 @@ def test_a_picture_names_its_channels_and_its_grey_range():
     colour = picture_html(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a")
     assert "red: DNA · green: ACTIN · blue: ER" in colour and "grey range" not in colour
     slide = picture_html(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a")
-    assert '">colour image</span>' in slide
+    assert '">colour image</span>' in slide and "each colour stretched for display" in slide
     absent = picture_html(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a")
     assert 'class="channel"' not in absent and "no scale bar" not in absent
 

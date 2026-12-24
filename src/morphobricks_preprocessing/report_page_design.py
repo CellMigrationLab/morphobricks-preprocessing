@@ -380,6 +380,8 @@ def _channel_names(channels: Sequence[str]) -> str:
 
 def _shown_range(picture: Picture) -> str:
     """Return the values drawn black and white, for the caption; empty when not known."""
+    if picture.png is not None and len(picture.shot.channels) == 3:
+        return "each colour stretched for display"
     if picture.low is None or picture.high is None:
         return ""
     return f"grey range {number(picture.low)} to {number(picture.high)}"

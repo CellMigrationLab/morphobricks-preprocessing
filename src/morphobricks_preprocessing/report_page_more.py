@@ -491,8 +491,7 @@ LIMITS = (
     "The condition overview counts; it tests nothing.",
     "The pictures are examples chosen by a rule: not representative, and not the cause of a "
     "warning.",
-    "No focus, background or segmentation-quality judgement is made, and biological "
-    "comparability is not assessed.",
+    "No judgement of segmentation quality is made, and biological comparability is not assessed.",
     "This page is a snapshot of the generation it names; RunInputs.open checks that a dataset "
     "is still current.",
 )

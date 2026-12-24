@@ -153,6 +153,8 @@ def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
     assert last(experiment_card(small), "ctrl") == "no warning"
     assert "Not checked in any condition: Nuclei." in experiment_card(small)
     assert any("higher than the others'" in step for step in card.steps)
+    (border,) = [step for step in card.steps if "image border" in step]
+    assert "every cell has its outline" not in border  # cells left out there have none
 
 
 def test_no_warning_on_outlines_is_not_read_as_no_warning_at_all(inputs):

@@ -145,7 +145,11 @@ def series_card(found: Sequence[StandOut], total: int, unseen: str = "") -> list
     if not found:
         return []
     rows = [
-        (i.path, i.channel, "-" if i.ratio is None else f"{i.ratio:.2g}x of the others")
+        (
+            i.path,
+            i.channel,
+            "-" if i.ratio is None else f"{i.bound} {i.ratio:.2g}x the others".strip(),
+        )
         for i in found
     ]
     return [
