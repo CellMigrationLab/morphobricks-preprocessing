@@ -409,8 +409,8 @@ def _relationship_tables(masks: MaskPage) -> str:
 
 _UNIT = (
     "The biological repeat is the unit of replication: images and planes are observations "
-    "within a repeat, and a condition with more images is not better replicated. Cells can "
-    "still be compared between conditions, as an exploration."
+    "within a repeat, and a condition with more images is not better replicated. Cells or images "
+    "can still be compared between conditions, as an exploration."
 )
 
 
@@ -476,24 +476,20 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
 
 
 LIMITS = (
-    "A run without warnings means no warning among the comparisons actually made; the counts "
-    "of checks not made are in each section.",
-    "Channel identity is the consistency of intensity signatures, not proof of molecular "
-    "identity; a swap made the same way everywhere is not seen.",
-    "Repeat shifts and image flags are differences to inspect; they can come from the "
-    "acquisition, the preparation or the biology.",
-    "Image QC metrics are descriptive. The share above the Otsu threshold is not cell "
-    "coverage; Otsu separation is not evidence of cells; the 10th-percentile local variance "
-    "follows content coverage and is not a direct measure of blur; tile unevenness is "
-    "content or illumination.",
-    "Mask validation checks the representation, not segmentation accuracy; relationships are "
-    "suggestions from overlap.",
-    "The condition overview counts; it tests nothing.",
-    "The pictures are examples chosen by a rule: not representative, and not the cause of a "
-    "warning.",
-    "No judgement of segmentation quality is made, and biological comparability is not assessed.",
-    "This page is a snapshot of the generation it names; RunInputs.open checks that a dataset "
-    "is still current.",
+    "No warning means that the checks that were made found nothing. Each section says which "
+    "checks could not be made.",
+    "Whether a stain is what its label says. Two channels exchanged in the same way everywhere "
+    "are not seen.",
+    "Why a repeat or an image differs: it can be the microscope, the preparation or the biology.",
+    "Whether an image is in focus. The image measures describe: a bright area is not always "
+    "cells, a low local variance is not always blur, and uneven tiles can be the sample or the "
+    "light.",
+    "Whether the outlines are right. The mask files can be read; which mask lies inside which is "
+    "a suggestion from their overlap.",
+    "Whether the conditions differ: they are counted and described, never tested. Whether they "
+    "can be compared as biology is for you to judge.",
+    "What a typical image looks like: the pictures are examples chosen by a rule.",
+    "Whether the files changed since: the page shows the run it names at the top.",
 )
 
 

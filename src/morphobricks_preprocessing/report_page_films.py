@@ -3,25 +3,30 @@
 A film is an image with several time points, or a recording saved as one file per time point
 (:func:`.report_page_front.named_series`). The first, the middle and the last time point of a few
 films are shown, with the brightness of every time point: the same two measures as everywhere on
-the page, of numbers the run recorded. Nothing is judged: no limit, no warning. Kept Z-stacks
-have no recorded brightness and are left out, as said on the card.
+the page, of numbers the run recorded. Nothing is judged here: :mod:`.report_page_film_checks`
+does that. Kept Z-stacks have no recorded brightness and are left out, as said on the card.
 
 Pure: :mod:`.report_page_shots` plans the pictures, :mod:`.report_page_groups` summarises the
-histogram rows of the films :func:`shown_films` names.
+histogram rows of the films :func:`film_paths` names.
 """
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+
+from morphobricks_normalization.summaries import ImageSummary
 
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc
-from .report_page_design import condition_text, named, picture_html
+from .report_page_design import condition_text, messages_html, picture_html
+from .report_page_findings import recorded_value, unbound_fold
 from .report_page_front import listed_time_points, series_of, time_of
 from .report_page_model import PageInputs
-from .report_page_svg import time_graph
+from .report_page_repeats import HIGH
+from .report_page_svg import number, time_graph, times
 from .validation import plural
 
 FILMS = 6
@@ -32,6 +37,11 @@ CHANNELS = 4
 """Channels of a film whose brightness is drawn at most."""
 SIDE = 256
 """Pixels on the long side of a film's pictures at most: three small ones for each film."""
+SLOW_CHANGE = (
+    "A signal that grows or fades slowly can be a dye still entering the cells, bleaching, or the "
+    "biology. Do not compare brightness between time points until you know which."
+)
+"""What a slow change can be, and what not to do before that is known: never called usual."""
 _PLACES = {1: ("",), 2: ("First", "Last"), 3: ("First", "Middle", "Last")}
 
 
@@ -41,12 +51,14 @@ class Film:
 
     ``points`` is ``(path, time point in that file, from 0)``: one path for an image with several
     time points, one per file otherwise. ``labels`` says each point's number as its file does.
+    ``repeats`` is the biological and the technical repeat, by folder.
     """
 
     name: str
     condition: str
     points: tuple[tuple[str, int], ...]
     labels: tuple[int, ...]
+    repeats: tuple[str, str] = ("", "")
 
     @property
     def movie(self) -> bool:
@@ -65,9 +77,10 @@ class Film:
 
 
 def films(files: Sequence[FileEntry], listed: Collection[str] = ()) -> list[Film]:
-    """Return every film of plane images: one of each condition first, then the others.
+    """Return every film of plane images: one of each condition, one of each repeat, the others.
 
-    Those with an image of ``listed``, the time points a card names, come first in both.
+    The biological and technical repeats of the conditions take turns. Those with an image of
+    ``listed``, the time points a card names, come first in each of the three.
     """
     planes = {f.relative_path: f for f in files if f.image_kind != VOLUME}
     found = [
@@ -76,6 +89,7 @@ def films(files: Sequence[FileEntry], listed: Collection[str] = ()) -> list[Film
             f.labels[0],
             tuple((path, t) for t in range(f.t_count)),
             tuple(range(1, f.t_count + 1)),
+            f.labels[1:3],
         )
         for path, f in planes.items()
         if f.t_count > 1
@@ -88,14 +102,19 @@ def films(files: Sequence[FileEntry], listed: Collection[str] = ()) -> list[Film
                 planes[paths[0]].labels[0],
                 tuple((path, 0) for path in paths),
                 tuple(time_of(path) for path in paths),
+                planes[paths[0]].labels[1:3],
             )
         )
     found.sort(key=lambda film: (not film.holds(listed), film.condition, film.name))
-    first: dict[str, Film] = {}
+    groups: dict[str, dict[tuple[str, str], int]] = defaultdict(dict)
+    order = []
     for film in found:
-        first.setdefault(film.condition, film)
-    leading = [film for _, film in sorted(first.items())]
-    return [*leading, *(film for film in found if first[film.condition] is not film)]
+        mine = groups[film.condition]
+        turn = list(mine).index(film.repeats) if film.repeats in mine else len(mine)
+        again = mine[film.repeats] = mine.get(film.repeats, -1) + 1
+        stage = 2 if again else min(turn, 1)
+        order.append(((stage, not film.holds(listed), again, turn, film.condition), film))
+    return [film for _, film in sorted(order, key=lambda pair: pair[0])]
 
 
 def shown_films(files: Sequence[FileEntry], listed: Collection[str] = ()) -> list[Film]:
@@ -113,8 +132,8 @@ def unseen_films(inputs: PageInputs) -> list[str]:
 
 
 def film_paths(files: Sequence[FileEntry]) -> set[str]:
-    """Return the images with several time points among the films shown."""
-    return {film.name for film in shown_films(files) if film.movie}
+    """Return the images with several time points: every one is judged, shown or not."""
+    return {film.name for film in films(files) if film.movie}
 
 
 def film_key(film: int, place: int) -> str:
@@ -122,8 +141,8 @@ def film_key(film: int, place: int) -> str:
     return f"film-{film}-{place}"
 
 
-def _lines(inputs: PageInputs, film: Film) -> dict[str, tuple[list, list]]:
-    """Return, by channel, the middle brightness and the brightest pixels at each time point."""
+def summaries_of(inputs: PageInputs, film: Film) -> Sequence[ImageSummary]:
+    """Return the recorded values of each time point; empty when one is not known."""
     if film.movie:
         found = inputs.groups.times.get(film.name, ())
     else:
@@ -131,11 +150,31 @@ def _lines(inputs: PageInputs, film: Film) -> dict[str, tuple[list, list]]:
         known = {s.source_relative_path: s for s in (intensity.summaries if intensity else ())}
         found = [known[path] for path, _ in film.points if path in known]
     if len(found) != len(film.points) or len({s.channels for s in found}) != 1:
-        return {}
-    return {
-        channel: ([s.median[i] for s in found], [s.p_high[i] for s in found])
-        for i, channel in enumerate(found[0].channels)
-    }
+        return ()
+    return found
+
+
+def _change(film: Film, channel: str, found: Sequence[ImageSummary]) -> str:
+    """Return how the brightest pixels of ``channel`` change from the first to the last value.
+
+    With the lowest and the highest value in between. A ratio is given only where it says
+    something (:func:`.report_page_findings.unbound_fold`); nothing is judged.
+    """
+    known = [
+        (value, at, s)
+        for s, at in zip(found, film.labels, strict=True)
+        if (value := recorded_value(s, channel, HIGH)) is not None
+    ]
+    if len(known) < 2:
+        return ""
+    (first, start, one), (last, end, other) = known[0], known[-1]
+    low, high = min(known, key=lambda k: k[0]), max(known, key=lambda k: k[0])
+    fold = unbound_fold(one, first, other, last)
+    return (
+        f"{channel}, brightest pixels: {number(first)} at time point {start} and {number(last)} at "
+        f"time point {end}{'' if fold is None else f' ({times(fold)})'}. Lowest "
+        f"{number(low[0])} (time point {low[1]}), highest {number(high[0])} (time point {high[1]})."
+    )
 
 
 def _film(inputs: PageInputs, index: int, film: Film) -> str:
@@ -147,17 +186,19 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
         )
         for i, word in enumerate(places)
     )
-    lines = _lines(inputs, film)
-    graphs = "".join(
-        time_graph(channel, film.labels, *values)
-        for channel, values in list(lines.items())[:CHANNELS]
-    )
+    found = summaries_of(inputs, film)
+    channels, graphs = found[0].channels if found else (), ""
+    for i, channel in enumerate(channels[:CHANNELS]):
+        middle, high = [s.median[i] for s in found], [s.p_high[i] for s in found]
+        if graph := time_graph(channel, film.labels, middle, high):
+            change = _change(film, channel, found)
+            graphs += graph + (f'<p class="figure-legend">{esc(change)}</p>' if change else "")
     if not pictures and not graphs:
         return ""
     body = f"<h3>{esc(film.name)}</h3><p>{esc(condition_text(inputs, film.condition))}</p>"
     body += f'<div class="pictures">{pictures}</div>' if pictures else ""
-    if len(lines) > CHANNELS:
-        graphs += f'<p class="note">The first {CHANNELS} of {len(lines)} channels.</p>'
+    if len(channels) > CHANNELS:
+        graphs += f'<p class="note">The first {CHANNELS} of {len(channels)} channels.</p>'
     return body + (graphs or '<p class="note">No brightness over time: not recorded.</p>')
 
 
@@ -170,22 +211,24 @@ def films_overview(inputs: PageInputs) -> tuple[str, str, str, str] | None:
         return None
     intro = (
         "Look for a time point that is dark, blurred, shifted or empty, and for a signal that "
-        "fades or grows. The pictures are small and show three time points only, and nothing was "
-        "checked over time: play each film from start to end. The pictures of one film share one "
-        "grey range."
+        "fades or grows. The pictures are small and show three time points only, and only the "
+        "brightness was checked over time: play each film from start to end. The pictures of one "
+        "film share one grey range."
     )
     if len(shown) < len(every):
-        intro += f" {len(shown)} of {plural(len(every), 'film')} are shown."
-        first = {film.condition for film in shown}
-        left = sorted({condition_text(inputs, f.condition) for f in every
-                       if f.condition not in first})  # fmt: skip
-        intro += f" None of: {named(left)}." if left else ""
+        intro += (
+            f" {len(shown)} of {plural(len(every), 'film')} are shown, from as many conditions and "
+            "repeats as there is room for; the others are named below."
+        )
     if any(f.image_kind == VOLUME and f.t_count > 1 for f in files):
         intro += " Z-stacks over time are not shown here: only their first time point is pictured."
+    left = sorted(film.name for film in every if film not in shown)
+    if left:
+        body += f"<h3>Not shown: {plural(len(left), 'film')}</h3>"
+        body += messages_html(left, inputs.roots)
     body += (
         '<p class="note">Each point of a graph is one time point: all pixels of the image, '
-        "background included. A slow change is usual, for example when cells divide. A sudden "
-        "one can be a fault; steady fading can be bleaching.</p>"
+        f"background included. {SLOW_CHANGE} A sudden change can be a fault.</p>"
     )
     return "films", "Films: first, middle and last time point", intro, body
 
@@ -198,5 +241,6 @@ __all__ = [
     "films",
     "films_overview",
     "shown_films",
+    "summaries_of",
     "unseen_films",
 ]

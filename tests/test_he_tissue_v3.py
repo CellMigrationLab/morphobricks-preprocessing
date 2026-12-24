@@ -1,4 +1,4 @@
-"""The rule ``he_tissue_v3``: all tissue, only the bare glass left out (v0.12.0).
+"""The rule ``he_tissue_v3``: every kind of tissue, only the bare glass left out (v0.12.0).
 
 ``he_tissue_v2`` leaves out nuclei and red blood cells on purpose (it was written for fibre
 measurements) and pale stroma by accident (its limit, ``max(OD) < 0.08``, is high): not a tissue

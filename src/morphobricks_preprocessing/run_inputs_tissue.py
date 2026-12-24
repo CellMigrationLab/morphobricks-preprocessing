@@ -50,9 +50,9 @@ class TissueMaskInputs:
         output_mask_id
             The new mask ID (experiment-v1 section 3.2), typed by the user.
         rule
-            The rule ID: ``"he_tissue_v3"`` (the default: all tissue), ``"he_tissue_v2"``
-            (the tissue between the nuclei, for fibre measurements) or ``"he_tissue_v1"`` (v2
-            with the white fixed at 255).
+            The rule ID: ``"he_tissue_v3"`` (the default: every kind of tissue),
+            ``"he_tissue_v2"`` (the tissue between the nuclei, for fibre measurements)
+            or ``"he_tissue_v1"`` (v2 with the white fixed at 255).
         route
             ``"auto"`` (the default): the whole-plane route when its memory plan fits
             ``memory_limit``, else the tiled route, decided from the header before any read;
@@ -139,7 +139,8 @@ def provisional_note(rule: str) -> str:
     str
     """
     kept = (
-        "It keeps all tissue and leaves out empty space. To measure fibres between the nuclei, "
+        "It aims to keep every kind of tissue and to leave out empty space (it kept 98.7 % of the "
+        "tissue outlined on the cores used for development). To measure fibres between the nuclei, "
         f"use {HE_TISSUE_V2}. "
         if rule == HE_TISSUE_V3
         else "It leaves out nuclei and red blood cells too, so it does not give the tissue area. "

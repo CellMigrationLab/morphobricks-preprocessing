@@ -99,7 +99,7 @@ def test_the_same_area_with_other_pixels_is_a_note(inputs):
     found = only(sized(inputs, (1024, 1024, 0.2), (2048, 2048, 0.1)))
     assert found.kind == "know"
     assert found.title == "The images show about the same area, with different numbers of pixels"
-    assert "from 1024 × 1024 to 2048 × 2048 pixels" in found.found
+    assert "are 1024 to 2048 pixels high and 1024 to 2048 pixels wide" in found.found
     assert "every image shows about the same area (41,943 µm²)" in found.found
     assert PER_PIXEL in found.found
     assert not any("per area" in s for s in found.steps)
@@ -161,7 +161,7 @@ def test_turned_images_show_the_same_area(inputs):
         "know",
         "The images show about the same area, but differ in height or width",
     )
-    assert "from 100 × 200 to 200 × 100 pixels" in found.found
+    assert "are 100 to 200 pixels high and 100 to 200 pixels wide" in found.found
 
 
 def test_height_and_width_follow_the_roles(inputs):
@@ -180,7 +180,7 @@ def test_without_any_pixel_size_the_one_card_speaks_of_pixels(inputs):
     found = only(sized(inputs, (100, 100, None), (300, 300, None)))
     assert found.kind == "check"
     assert found.title == f"{GIVE}2 of 2 images have none, and the images differ in size"
-    assert "from 100 × 100 to 300 × 300 pixels (height × width): the largest has 9 times as " in (
+    assert "100 to 300 pixels high and 100 to 300 pixels wide: the largest has 9 times as " in (
         found.found
     )
     assert "Whether all the images show the same area is not known." in found.found
@@ -194,7 +194,10 @@ def test_without_any_pixel_size_the_one_card_speaks_of_pixels(inputs):
 def test_the_same_pixels_without_a_size_only_ask_for_it(inputs):
     found = only(sized(inputs, (64, 64, None), (64, 64, None)))
     assert found.title == f"{GIVE}2 of 2 images have none"
-    assert found.found == "Without it, nothing in these images can be measured in micrometres."
+    assert found.found == (
+        "Without it, nothing in these images can be measured in micrometres. "
+        "The magnification could still differ between the images."
+    )
     assert (len(found.steps), found.body) == (3, "")
 
 
@@ -238,9 +241,9 @@ def test_a_size_along_one_axis_only_is_no_pixel_size(inputs):
 def test_a_warning_has_its_general_card_unless_this_card_tells_it(inputs, images, told):
     found = sized(inputs, *images)
     assert told_codes(found) == told
-    shown = " ".join(a.found for a in actions(found, ()))
+    shown = " ".join(a.body for a in actions(found, ()))
     for code in (*CODES, NO_SIZE):
-        assert (f"of this kind ({code})" in shown) is (code not in told)
+        assert (f"In the tables: {code}." in shown) is (code not in told)
 
 
 def test_an_older_manifest_or_a_volume_keeps_the_general_cards(inputs):
@@ -251,9 +254,9 @@ def test_an_older_manifest_or_a_volume_keeps_the_general_cards(inputs):
         assert told_codes(today) == {NO_SIZE}
         assert [a.title for a in size_card(today)] == [f"{GIVE}1 of 3 images has none"]
         assert size_card(today)[0].body == ""
-        shown = " ".join(a.found for a in actions(today, ()))
-        assert all(f"of this kind ({code})" in shown for code in CODES)
-        assert NO_SIZE not in shown
+        shown = " ".join(a.body for a in actions(today, ()))
+        assert all(f"In the tables: {code}." in shown for code in CODES)
+        assert f"In the tables: {NO_SIZE}" not in shown
 
 
 def test_a_size_that_gives_no_area_keeps_the_general_cards(inputs):

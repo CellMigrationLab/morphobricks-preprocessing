@@ -21,7 +21,7 @@ from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
 from .report_page_films import films_overview
-from .report_page_findings import shared_shifts, standing_out
+from .report_page_findings import flagged_measures, shared_shifts, standing_out
 from .report_page_front import quality_gap
 from .report_page_illumination import (
     has_light_pictures,
@@ -29,6 +29,7 @@ from .report_page_illumination import (
     light_text,
     without_light_pictures,
 )
+from .report_page_image_checks import image_checks_html
 from .report_page_listed import smaller_text
 from .report_page_model import LEFT_OUT, Action, PageInputs
 from .report_page_more import (
@@ -76,13 +77,13 @@ def plotly_js() -> str:
 
 def _first(inputs: PageInputs, found: Sequence[Action], linked: bool) -> str:
     """Return which cards to solve before conditions are compared; empty with one condition."""
-    those = [(i, a) for i, a in enumerate(found, 1) if a.kind in TO_CHECK]
+    those = [(i, a) for i, a in enumerate(found, 1) if a.kind in TO_CHECK and a.compare]
     if len({f.labels[0] for f in inputs.manifest.files}) < 2:
         return ""
     if not those:
         return (
-            "<p><strong>Before you compare:</strong> no card asks for a check. Look at what could "
-            "not be checked, below.</p>"
+            "<p><strong>Before you compare:</strong> nothing was found that has to be solved "
+            "first. Look at what could not be checked, below.</p>"
         )
     items = "".join(
         f'<li><a href="#action-{i}">{esc(a.title)}</a></li>'
@@ -123,6 +124,7 @@ def _checked_card(
     if smaller := smaller_text(inputs.findings.smaller):
         body += f"<p><strong>Small differences between images:</strong> {esc(smaller)}</p>"
     body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
+    body += image_checks_html(inputs)
     body += (
         "<p><strong>Not judged in any image:</strong> focus, debris, and bleed-through of one "
         "stain into another channel.</p>"
@@ -162,7 +164,7 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
             intro += left_out
             found.append(("repeat-map", title, _overview("repeat-map", title, intro, folds)))
             light_at = len(found)
-        measured = {s.channel: s.statistic for s in reversed(shifts)}
+        measured = flagged_measures(intensity, shifts)
         title = f"Every {'plane image' if left_out else 'image'} on one map"
         intro = (
             "One square per image, coloured against the middle image of its condition. A dim or "
@@ -300,7 +302,7 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "
     looks = any(a.kind == "look" and a.title != LOOK for a in found)
     overviews = _overviews(inputs, looks)
     cards = [
-        experiment_card(inputs),
+        experiment_card(inputs, found),
         todo_card(found, gap=gap),
         _checked_card(inputs, sections, found) + _left_out(inputs) + extra,
     ]

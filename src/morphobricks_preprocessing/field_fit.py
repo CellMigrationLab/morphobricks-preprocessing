@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from .axes import AxisMapping
 from .axis_review import review_axes
@@ -18,6 +18,8 @@ from .dataset_check import taken_over
 from .discovery import DiscoveryResult, discover_experiment
 from .manifest import FileEntry, RunManifest
 from .mask_names import images_named_as_masks, mask_name_issues
+from .masks.files import ambiguous_issue
+from .masks.pairing import ImageNames
 from .planes import Plane, iter_planes
 from .run import preflight
 from .run.description_run import RunDescription, check_description
@@ -57,6 +59,13 @@ def _named_after(
     return mask_name_issues(found.leaves, excluded=[*others, *excluded])
 
 
+def _ambiguous(found: DiscoveryResult, masks: Iterable[str]) -> list[ValidationIssue]:
+    """Return the run's refusal of masks that another image of the experiment could have too."""
+    names = ImageNames(image for leaf in found.leaves for image in leaf.images)
+    paths = [path for path in masks if len(names.matches(PurePosixPath(path))) > 1]
+    return [ambiguous_issue(paths)] if paths else []
+
+
 def experiment_issues(
     root: Path,
     output: Path,
@@ -64,6 +73,7 @@ def experiment_issues(
     described: RunDescription,
     image: str,
     mapping: AxisMapping,
+    masks: Iterable[str] = (),
 ) -> tuple[ValidationIssue, ...] | None:
     """Return why the whole experiment's run would refuse the image; None: nothing to compare.
 
@@ -78,6 +88,8 @@ def experiment_issues(
     mapping
         The image's own axis roles in its small run. The whole run reads it with the recorded
         ones; an image the two read differently is reported (``axes_differ``).
+    masks
+        The image's masks registered with it, relative to the masks folder.
 
     Returns
     -------
@@ -99,6 +111,7 @@ def experiment_issues(
     )
     names = [issue for issue in pre.discovery.issues if image in issue.paths]
     names += _named_after(found, image, settings.exclude)
+    names += _ambiguous(found, masks)
     # The comparisons of whole folders are the axis review's and the description's, as in a run.
     # So is the question about Z-stacks: the axis review asks it unless the run recorded an answer.
     asked = without_z_question(pre.metadata.issues)

@@ -48,6 +48,9 @@ SATURATED_LIMIT = 0.05
 """Share of the signal that may be saturated. JUMP Target2 (1,080 image channels) reaches 3.7 %."""
 LEAST_SIGNAL = 0.001
 """Share of the image that must be signal: below, a few bright specks would be judged."""
+ROUNDING = 1e-12
+"""Shares closer than this are equal: they are rounded numbers, and 1 - (1 - n / N) is often just
+under n / N. Less than one pixel of any plane, so a share really above a limit stays above it."""
 TISSUE_LIMIT = 0.5
 """An image with less than this part of the other images' middle tissue share has lost most."""
 _COMPARED = (
@@ -123,14 +126,17 @@ def _saturated(summaries: Iterable[ImageSummary], qc: Iterable[QcRow]) -> list[d
                 continue
             planes = signal[(s.source_relative_path, channel)]
             above = sum(planes) / len(planes)
-            judged = above >= LEAST_SIGNAL and share <= above
+            judged = above >= LEAST_SIGNAL - ROUNDING and share <= above + ROUNDING
+            of_signal = None
+            if judged:
+                of_signal = 1.0 if abs(share - above) <= ROUNDING else share / above
             images.append(
                 {
                     "image": s.source_relative_path,
                     "channel": channel,
                     "saturated_fraction": share,
                     "signal_fraction": above,
-                    "saturated_signal_fraction": share / above if judged else None,
+                    "saturated_signal_fraction": of_signal,
                 }
             )
     return images
@@ -232,7 +238,7 @@ def _saturation_issues(found: Mapping) -> list[Issue]:
             channel=i["channel"],
         )
         for i in found["images"]
-        if (i["saturated_signal_fraction"] or 0.0) > found["limit"]
+        if (i["saturated_signal_fraction"] or 0.0) > found["limit"] + ROUNDING
     ]
 
 

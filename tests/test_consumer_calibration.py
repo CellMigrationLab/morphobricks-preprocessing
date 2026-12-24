@@ -6,6 +6,7 @@ VZ30, VZ35). Each test names the rows it covers.
 
 from __future__ import annotations
 
+import importlib
 import json
 from dataclasses import replace
 from types import SimpleNamespace
@@ -382,3 +383,35 @@ def test_p115_a_size_changed_before_the_description_is_written(tree, monkeypatch
     found = describe(tree, monkeypatch)
     assert not found.published and not (tree[1] / "morphobricks.toml").exists()
     assert "calibration.csv changed" in found.issues[-1].message
+
+
+@pytest.fixture
+def package(tmp_path, monkeypatch):
+    """Return a function that writes an importable package shipping a consumer manifest."""
+    monkeypatch.syspath_prepend(tmp_path / "site")
+
+    def write(name, text):
+        folder = tmp_path / "site" / name
+        folder.mkdir(parents=True)
+        (folder / "__init__.py").write_text("")
+        (folder / "morphobricks_consumer.toml").write_text(text, encoding="utf-8")
+        importlib.invalidate_caches()  # the folder is new since the last import
+        return name
+
+    return write
+
+
+def test_the_guard_reads_the_rules_of_the_packages_own_file(tree, package):
+    """``check_consumer_file`` passes and refuses as ``check_consumer`` does with those values."""
+    assert run(tree).written
+    inputs = RunInputs.open(tree[1])
+    assert inputs.check_consumer_file(package("toolx_plain", manifest_text())) is inputs
+    asks = package("toolx_asks", manifest_text(requires_calibration='["x"]'))
+    with pytest.raises(ConsumerDimensionsNotAllowedError) as by_file:
+        inputs.check_consumer_file(asks)
+    with pytest.raises(ConsumerDimensionsNotAllowedError) as by_values:
+        inputs.check_consumer("toolx", **{**PLAIN, "requires_calibration": ["x"]})
+    assert str(by_file.value) == str(by_values.value) and B in str(by_file.value)
+    broken = package("toolx_broken", manifest_text(volume_support='"some"'))
+    with pytest.raises(ValueError, match=r"of toolx_broken is not valid: E_ENUM at .*'some'"):
+        inputs.check_consumer_file(broken)

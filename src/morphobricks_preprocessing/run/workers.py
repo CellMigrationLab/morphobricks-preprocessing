@@ -143,6 +143,50 @@ def available_cpus() -> int:
     return os.cpu_count() or 1
 
 
+def workers_within_memory(
+    images: int, bytes_each: int, *, most: int | None = None
+) -> tuple[int, str]:
+    """Return how many workers a brick may start, and why when memory allows fewer.
+
+    One rule for every brick (owner, 24 December 2026): one worker per image, at most one per CPU
+    this process may use, and all together at most half of the free memory
+    (:func:`default_max_ram`, a run's own default); always at least 1. A number the user gave is
+    used as is, without calling this.
+
+    Parameters
+    ----------
+    images
+        How many images there are to measure.
+    bytes_each
+        The memory one worker needs for the largest image. An honest estimate has two parts the
+        brick measures once: what a worker holds before it reads (Python and its libraries), plus
+        a number of bytes for each pixel value (height x width x channels, x Z when it reads a
+        stack), working copies included.
+    most
+        The most workers wanted, when that is not one per CPU (:func:`available_cpus`).
+
+    Returns
+    -------
+    tuple of int and str
+        The number of workers, and one sentence to show or record when memory lowered it, else "".
+    """
+    wanted = max(1, min(images, available_cpus() if most is None else most))
+    if wanted == 1:
+        return 1, ""
+    memory = available_memory()
+    cap = default_max_ram(memory)
+    count = 1 if cap is None else max(1, min(wanted, cap // bytes_each))
+    if count == wanted:
+        return count, ""
+    why = SERIAL_REASONS[MEMORY_UNKNOWN if memory is None else CAP_TOO_SMALL]
+    if cap is not None:
+        why = (
+            f"each needs up to {format_bytes(bytes_each)}, and together they may use half of the "
+            f"free memory, {format_bytes(cap)}"
+        )
+    return count, f"{plural(count, 'worker')} instead of {wanted}: {why}."
+
+
 def available_memory(
     meminfo: Path = MEMINFO, cgroup: Path = CGROUP, membership: Path = MEMBERSHIP
 ) -> int | None:

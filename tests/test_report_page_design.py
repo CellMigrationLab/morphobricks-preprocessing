@@ -22,6 +22,7 @@ from morphobricks_preprocessing.report_page_design import (
     NOTE_CODES,
     comparison_text,
     condition_text,
+    control_card,
     design_text,
     pixel_size_text,
     projection_text,
@@ -292,7 +293,9 @@ def test_the_cards_to_solve_come_with_the_answer_on_the_repeats(inputs):
     assert '<a href="#action-3">card check</a>' in first
     assert "card know" not in card and "card look" not in card
     assert "#action" not in _checked_card(found, [], cards, False)
-    assert "no card asks for a check" in _checked_card(found, [], cards[3:])
+    assert "nothing was found that has to be solved" in _checked_card(found, [], cards[3:])
+    alike = [replace(card, compare=False) for card in cards]
+    assert "#action" not in _checked_card(found, [], alike)
     one = _design(inputs, {"r1": {"A": "x"}})
     assert "Before you compare" not in _checked_card(one, [], cards)
 
@@ -433,3 +436,46 @@ def test_images_that_were_not_compared_are_said_so(inputs):
 def test_the_comparison_comes_before_every_section(inputs):
     page = render_page(inputs, ())
     assert page.index("Can conditions be compared?") < page.index('class="glance-row"')
+
+
+@pytest.mark.parametrize(
+    ("names", "asked"),
+    [
+        (("treated", "DMSO"), "DMSO"),
+        (("cells_ctrl", "cells_cond2"), "cells_ctrl"),
+        (("KO", "Wild-type"), "Wild-type"),
+        (("WT_DMSO", "WT_drug"), "WT_DMSO"),  # a word in every name tells nothing
+        (("mock", "vehicle"), "mock or vehicle"),
+        (("train", "test"), None),
+        (("siCtrl", "siKRAS"), "siCtrl"),
+        (("shControl_2", "shTLN1"), "shControl_2"),
+        (("KO", "siScramble"), "siScramble"),
+        (("DMSO1", "drug1"), "DMSO1"),
+        (("DMSO1", "DMSO2"), None),
+        (("WT1", "siWT1"), None),  # a gene
+        (("shmocked", "siding"), None),
+        (("mockingbird", "Dmsogen"), None),
+        (("uncontrolled", "vehicles2go"), None),
+        (("controlled", "positive control"), None),  # whole words; not what others are held against
+    ],
+)
+def test_the_page_asks_whether_a_condition_named_like_a_control_is_one(inputs, names, asked):
+    ids = tuple(inputs.description.conditions)
+    folders = [c.source_folder for c in inputs.description.conditions.values()]
+
+    def described(reference=None):
+        conditions = {
+            key: replace(c, display_name=name, reference=None)
+            for (key, c), name in zip(inputs.description.conditions.items(), names, strict=True)
+        }
+        conditions[ids[1]] = replace(conditions[ids[1]], reference=reference)
+        return replace(inputs, description=replace(inputs.description, conditions=conditions))
+
+    found = control_card(described())
+    shown = [described().condition(folder) for folder in folders]
+    assert shown == list(names)
+    title = f"No control is marked. Is {asked} the control?"
+    assert [card.title for card in found] == ([title] if asked else [])
+    assert all(card.kind == "check" and not card.compare for card in found)
+    assert control_card(described(ids[0])) == []
+    assert control_card(replace(inputs, description=None)) == []

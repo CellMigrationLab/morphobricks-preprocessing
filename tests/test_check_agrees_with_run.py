@@ -11,7 +11,9 @@ import pytest
 import tifffile
 
 from described_tree import describe_tree, main_described
+from morphobricks_preprocessing import dataset_check
 from morphobricks_preprocessing.cli import main
+from tiff_tree import write_data
 from volume_tree import CALIBRATED, write_ome
 
 KEEP, SINGLE = "--keep-z-stacks", "--missing-as-singleton"
@@ -104,3 +106,49 @@ def test_the_advice_for_a_mask_names_the_axes_of_its_image(tmp_path, capsys):
         advice = text[text.index("of its image") :]
         assert all(word in advice for word in named), advice
         assert not any(word in advice for word in other), advice
+
+
+@pytest.mark.parametrize(("depth", "accepted"), [(3, True), (1, False)])
+def test_an_axis_of_one_plane_left_without_a_role_does_not_hide_the_mask(
+    tmp_path, capsys, depth, accepted
+):
+    write_data(tmp_path / "exp/ctrl/rep1/a.tif", np.ones((1, 3, 8, 8), np.uint8), axes="QZYX")
+    pixels, axes = np.ones((3, 8, 8), np.uint8), "ZYX"
+    if depth == 1:
+        pixels, axes = pixels[0], "YX"
+    write_data(tmp_path / "masks/Cells/ctrl/rep1/a.tif", pixels, axes=axes)
+    given = [str(tmp_path / "exp"), "--output", str(tmp_path / "out"), KEEP, "--axes=-ZYX"]
+    given += ["--masks", str(tmp_path / "masks")]
+    describe_tree(tmp_path / "exp", tmp_path / "out", "-ZYX", masks_folder=tmp_path / "masks")
+    for command in ("check", "run"):
+        assert main([command, *given]) == (0 if accepted else 1), capsys.readouterr().out
+        assert ("1 mask does not have the time" in capsys.readouterr().out) is not accepted, command
+
+
+def test_check_warns_of_a_plane_the_run_refuses_at_its_default_memory_limit(
+    tmp_path, capsys, monkeypatch
+):
+    """One compressed piece holds the plane; a warning, as ``run --memory-limit`` may allow it.
+
+    Only the large image is opened again for it, not the ordinary one beside it.
+    """
+    planned = []
+    original = dataset_check.check_planes
+    monkeypatch.setattr(
+        dataset_check, "check_planes", lambda root, m: planned.extend(m) or original(root, m)
+    )
+    write_data(tmp_path / "exp/ctrl/rep1/b.tif", np.zeros((2048, 2048), np.uint16), axes="YX")
+    path = tmp_path / "exp/ctrl/rep1/a.tif"
+    pixels = np.zeros((8192, 8192), np.uint16)
+    write_data(path, pixels, axes="YX", compression="zlib", rowsperstrip=8192)
+    given = [str(tmp_path / "exp"), "--output", str(tmp_path / "out"), "--axes", "YX"]
+    refused = "1 image is too large to open within the memory limit of 1.0 GiB"
+    assert main_described(["check", *given]) == 0
+    checked = capsys.readouterr().out
+    assert f"Warning: {refused}" in checked
+    assert planned == ["ctrl/rep1/a.tif"]
+    assert main(["run", *given]) == 1
+    ran = capsys.readouterr().out
+    assert f"Error: {refused}" in ran
+    way_out = [line for line in checked.splitlines() if "convert" in line and "--to" in line]
+    assert len(way_out) == 1 and way_out[0] in ran.splitlines()

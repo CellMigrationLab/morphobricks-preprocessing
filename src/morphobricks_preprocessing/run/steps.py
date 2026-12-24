@@ -15,6 +15,7 @@ from pathlib import Path
 from morphobricks_normalization.records import PlaneRecord
 
 from ..axes import AxisReview
+from ..axis_check import confirmation_of
 from ..axis_review import review_axes
 from ..content_memo import ContentMemo
 from ..dataset import check_dataset
@@ -27,6 +28,7 @@ from ..image_type import ImageTypeReview, image_type_issues, review_image_type
 from ..manifest import FileEntry, NarrowRange, RunManifest, RunSettings
 from ..manifest_volume import VOLUME
 from ..mask_checks import mask_issues
+from ..over_limit_advice import ConvertCommand, with_advice
 from ..planes import check_planes
 from ..source_content import with_content
 from ..tiff_runs import CUT_SHORT
@@ -93,6 +95,7 @@ class Checked:
 def header_checks(
     pre: Preflight,
     inputs: ResolvedInputs,
+    output: Path,
     design: DesignTable | None,
     memory_limit: int,
 ) -> Checked:
@@ -104,6 +107,8 @@ def header_checks(
         The run's preflight.
     inputs
         The run's resolved inputs.
+    output
+        The run's output folder, named in the conversion a large image is told to need.
     design
         The design derived from the published description, or None. With one, the
         experiment-wide channel checks the description replaces with per-unit ones
@@ -151,15 +156,7 @@ def header_checks(
         issues = [issue for issue in issues if issue.code not in GLOBAL_CHANNEL_CODES]
     bins = _bins(pre, inputs, issues)
     if not has_errors(issues):
-        issues.extend(
-            check_planes(
-                root,
-                review,
-                memory_limit=memory_limit,
-                bin_count=bins,
-                histogram_settings=inputs.histogram_settings,
-            )
-        )
+        issues.extend(_plane_issues(pre, inputs, output, review, bins, memory_limit))
         # Chunks too large for a later brick's windows are named before the run (v0.10.1).
         issues.extend(check_window_chunks(root, review, memory_limit=memory_limit))
     # OME-Zarr chunks with no file, read as the fill value: counted, never refused (#739).
@@ -170,6 +167,28 @@ def header_checks(
     issues.extend(interval_warnings(image_intervals(files, leaves, review.file_mappings)))
     issues.extend(z_step_warnings(pre, review.file_mappings))  # and the Z steps (#750)
     return Checked(review, type_review, design, issues, bins, image_chunks=chunks)
+
+
+def _plane_issues(
+    pre: Preflight,
+    inputs: ResolvedInputs,
+    output: Path,
+    review: AxisReview,
+    bins: int | None,
+    memory_limit: int,
+) -> list[ValidationIssue]:
+    """Return the plane checks' issues, naming the conversion that makes large images fit."""
+    root = pre.discovery.root
+    command = ConvertCommand(
+        root,
+        confirmation_of(inputs.mapping)[0].roles_string,
+        output,
+        pre.excluded,
+        inputs.missing_as_singleton,
+    )
+    how = {"bin_count": bins, "histogram_settings": inputs.histogram_settings}
+    found = check_planes(root, review, memory_limit=memory_limit, **how)
+    return with_advice(found, root, review.file_mappings, command, memory_limit, **how)
 
 
 def _bins(pre: Preflight, inputs: ResolvedInputs, issues: list[ValidationIssue]) -> int | None:

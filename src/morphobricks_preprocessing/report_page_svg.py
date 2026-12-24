@@ -27,7 +27,7 @@ from .report_kit import esc, tabs_html
 from .report_page_findings import NEAR_ZERO, SharedShift, StandOut, near_zero, recorded_value
 from .report_page_model import PageInputs
 from .report_page_plots import Point, allocate
-from .report_page_repeats import MEDIAN, fold_text, limit_text, measure_name
+from .report_page_repeats import MEDIAN, fold_text, limit_text, measure_name, offset_note
 from .validation import plural
 
 MAX_TIMES = 200
@@ -135,7 +135,7 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
     """Return one point per image and repeat of ``shift``'s channel, its dimmest repeat marked."""
     channel, measure = shift.channel, measure_name(shift.statistic)
     clusters = _clusters(inputs, intensity, channel, shift.statistic)
-    conditions = list(dict.fromkeys(c for c, _ in clusters))
+    conditions = list(dict.fromkeys(inputs.condition(c) for c, _ in clusters))
     paths = [[Point(v, i) for i, (_, v) in enumerate(m)] for m in clusters.values()]
     drawn, _ = allocate(paths, MAX_STRIP)
     gap = 22 if len(conditions) < 7 else 14
@@ -158,12 +158,13 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
         body.append(_text(52, y(tick) + 4, number(tick) if tick else "0", "end", "soft"))
     x, last = 64.0, None
     centres: dict[str, list[float]] = {}
-    for ((condition, folder), members), points in zip(clusters.items(), drawn, strict=True):
+    for ((source, folder), members), points in zip(clusters.items(), drawn, strict=True):
+        condition = inputs.condition(source)
         if last is not None and condition != last:
             x += gap
         last, middle = condition, x + column / 2
         centres.setdefault(condition, []).append(middle)
-        repeat = inputs.repeat(condition, folder)
+        repeat = inputs.repeat(source, folder)
         kind = "hot" if repeat == shift.repeat else "calm"
         for rank, point in enumerate(points):
             across = (((rank * 7) % 11) / 10 - 0.5) * column * 0.6 if len(points) > 2 else 0.0
@@ -190,7 +191,7 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
     )
     caption = (
         f"One point per image: {channel} {measure}. Line: the mean of the repeat, from three "
-        f"images on. The values include the camera's offset and the background.{few}"
+        f"images on.{few}"
     )
     plot = _svg(width, 252, body, f"{channel} {measure} of every image, by condition and repeat")
     return f'{key}{plot}<p class="figure-legend">{esc(caption)}</p>'
@@ -299,7 +300,7 @@ def _fold_caption(intensity: IntensityReport, limit: float) -> str:
     measured = "" if intensity.tissue else " or the brightest pixels, whichever differs more"
     return (
         f"The brightest repeat divided by the dimmest, in the middle brightness{measured}. "
-        f"Bold: flagged, from {limit_text(limit)}-fold."
+        f"Bold: flagged, from {limit_text(limit)}-fold.{offset_note(intensity)}"
     )
 
 
@@ -350,12 +351,9 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
                 f"in the {measure_name(found.statistic)}",
                 ", ".join(ends),
             )
-            short = f"{found.fold:.1f}" if found.fold < 99.5 else shown
-            if short != shown and (float(short) >= limit) != intensity.is_named(found):
-                short = shown  # one decimal would contradict the naming (ChatGPT fo F3)
             strong = " strong" if intensity.is_named(found) else ""
             body.append(f'<rect class="q{step}" {box}{tip}/>')
-            body.append(_text(middle, y + 21, f"{short}×", kind=f"on-q{step}{strong}"))
+            body.append(_text(middle, y + 21, f"{shown}×", kind=f"on-q{step}{strong}"))
     plot = _svg(
         left + cell * len(conditions) + 4, 28 + 34 * len(intensity.channel_ids), body,
         "How far biological repeats differ, by channel and condition",
@@ -373,8 +371,9 @@ def image_map(
     """Return one square per image and channel, against the middle image of its condition.
 
     ``measured`` gives the measurement of each channel (the median when absent), the one its
-    repeats differ in; ``first`` is the channel shown first; ``flagged`` are the images the page
-    counts as flagged, framed in every channel, so that the map and the table say the same.
+    repeats or images are flagged in; ``first`` is the channel shown first; ``flagged`` are the
+    images the page counts as flagged: each is framed in the channels it is flagged in, or in
+    every one when a check of the whole image named it.
     """
     channels = list(intensity.channel_ids)
     if len(channels) * len(intensity.summaries) > MAX_SQUARES:
@@ -388,14 +387,20 @@ def image_map(
         '<p class="plot-key"><span>dimmer '
         + "".join(f'<i class="swatch d{i}"></i>' for i in range(7))
         + " brighter than the middle image of its condition (ends: 2.4× or more)</span><span>"
-        f'<i class="swatch d3 named"></i>flagged: {plural(len(set(flagged)), "image")}, as in the '
-        "table at the top"
+        '<i class="swatch d3 named"></i>flagged'
     )
-    here = {c: len(set(flagged) & set(intensity.flagged_images(c))) for c in channels}
-    panels = []
-    for c in channels:  # no number when what flagged them is no channel's, such as lost tissue
-        some = f"; {here[c]} of them in {esc(c)}" if any(here.values()) and channels[1:] else ""
-        drawn = _one_map(inputs, intensity, (c, measured.get(c, MEDIAN)), flagged)
+    every, panels = set(flagged), []
+    here = {c: every & set(intensity.flagged_images(c)) for c in channels}
+    whole = every.difference(*here.values())  # named by no channel's check, such as lost tissue
+    for c in channels:
+        framed, own = here[c] | whole, here[c] or not whole  # lost tissue is of no channel
+        some = f" in {esc(c)}" if channels[1:] and own else ""
+        some += f": {plural(len(here[c] if own else whole), 'image')}"
+        if own and whole:
+            some += f", and {plural(len(whole), 'image')} as a whole"
+        if len(framed) < len(every):
+            some += f" of the {len(every)} in the table at the top"
+        drawn = _one_map(inputs, intensity, (c, measured.get(c, MEDIAN)), framed)
         panels.append((c, f"{scale}{some}</span></p>{drawn}"))
     return tabs_html("image-map", panels, "Channels")
 
@@ -469,6 +474,8 @@ def _one_map(
             f" No colour for {plural(plain, 'image')}: under {NEAR_ZERO} grey levels, like the "
             "middle of the condition, a ratio says nothing."
         )
+    if left + len(repeats) * block > WIDTH:
+        each += " Scroll the map sideways to see all of it."
     return f'{plot}<p class="figure-legend">{esc(f"{channel}: {measure} of each image.{each}")}</p>'
 
 

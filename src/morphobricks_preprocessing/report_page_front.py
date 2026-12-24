@@ -109,6 +109,11 @@ def time_of(path: str) -> int:
     return int(_TIME.findall(path.rpartition("/")[2])[0])
 
 
+def over_time(inputs: PageInputs) -> bool:
+    """Return True when some images are movies, or time points of one recording by their names."""
+    return any(f.t_count > 1 for f in inputs.manifest.files) or bool(named_series(inputs))
+
+
 def in_named_series(inputs: PageInputs) -> set[str]:
     """Return the images that are time points of a recording by their names."""
     return {path for paths in named_series(inputs) for path in paths}
@@ -163,8 +168,8 @@ def series_card(found: Sequence[StandOut], total: int, unseen: str = "") -> list
             (
                 "Look at brightness along each recording, in the card on films"
                 + (f" (no room there for {unseen}: play these yourself)" if unseen else "")
-                + ". A slow change is usual; one time point unlike those before and "
-                "after it can be a fault.",
+                + ". One time point unlike those before and after it can be a fault; a slow "
+                "change can be the sample, the dye or bleaching.",
                 KEEP,
             ),
             f"<details><summary>The {plural(len(found), 'time point')}</summary>"
@@ -192,7 +197,8 @@ def quality_gap(inputs: PageInputs) -> str:
         parts.append(f"{plural(stacks, 'Z-stack')} left out")
     if movies:
         parts.append(
-            "each movie was judged as a whole, so a bad time point or a drift over time is not seen"
+            "each movie was judged as a whole, and over time only its brightness was checked: a "
+            "blurred or shifted time point is not seen"
         )
     return f"Image quality not fully checked: {'; '.join(parts)}." if parts else ""
 
@@ -201,6 +207,7 @@ __all__ = [
     "in_named_series",
     "listed_time_points",
     "named_series",
+    "over_time",
     "quality_gap",
     "series_card",
     "series_facts",

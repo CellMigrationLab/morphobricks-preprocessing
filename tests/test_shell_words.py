@@ -16,8 +16,9 @@ from pathlib import Path, PureWindowsPath
 import pytest
 
 from morphobricks_preprocessing import shell_words
-from morphobricks_preprocessing.cli import check_status
+from morphobricks_preprocessing.cli import build_parser, check_status
 from morphobricks_preprocessing.cli_run import completed_text
+from morphobricks_preprocessing.describe_ids import id_option
 from morphobricks_preprocessing.required_description import fix_text
 from morphobricks_preprocessing.shell_words import quote_word
 from shell_split import crt_split
@@ -281,3 +282,18 @@ def test_on_windows_check_names_every_word_to_type_by_hand_mask_axes_included(wi
     text = check_status(args, None, blocked=False, roles="YX", missing=False)
     notes = [line.split(": ", 1)[1] for line in text.splitlines() if "(not a command)" in line]
     assert notes == ["a/%TAG%.tif", "Cells$=YX"]
+
+
+def test_a_printed_value_that_starts_with_a_dash_stays_with_its_option():
+    """A condition folder may be named ``-dox``: ``--exclude -dox/r1/a.tif`` is not read back."""
+    image = "-dox/r1/a.tif"
+    args = argparse.Namespace(
+        experiment="exp", output="-out", exclude=[image], masks="-masks", mask_axes={"-Cells": "YX"}
+    )
+    text = check_status(args, None, blocked=False, roles="YX", missing=False)
+    (line,) = [line for line in text.splitlines() if "preprocessing run" in line]
+    read = build_parser().parse_args(shlex.split(line)[1:])
+    assert (read.output, read.exclude, read.masks) == ("-out", [image], "-masks")
+    assert read.mask_axes == ["-Cells=YX"]
+    assert id_option("-dox", "minus_dox") == "--id=-dox=minus_dox"
+    assert id_option("control", "ctrl") == "--id control=ctrl"

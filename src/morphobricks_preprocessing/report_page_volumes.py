@@ -24,6 +24,7 @@ from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .recorded_sizes import STATED
 from .report_kit import esc, json_island, table_html
 from .report_page_data import calibrated, declared_channels_html
+from .report_page_depth import copies_card, copies_text
 from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
 from .report_page_model import Action, PageInputs
 from .report_page_sections import Section, counts_line
@@ -83,6 +84,7 @@ def stacks_section(inputs: PageInputs) -> Section | None:
         "time point, and all of them could be read. This says that the files open, not that the "
         "recording is complete or good."
     )
+    body += _note(copies_text(inputs))
     if both := _mixed(inputs):
         body += _note(" ".join(mixed_text(both)))
     body += _note(_next_tool(inputs))
@@ -189,8 +191,9 @@ def stacks_overview(inputs: PageInputs) -> tuple[str, str, str, str] | None:
             f"{plural(without, 'Z-stack')} of {len(stacks)} without pictures here; the reason is "
             "in the table under Z-stacks, in All the details."
         )
+    first = ", at its first time point" if any(f.t_count > 1 for f in stacks) else ""
     intro = (
-        "To recognise each Z-stack, at its first time point: one plane, and the maximum "
+        f"To recognise each Z-stack{first}: one plane, and the maximum "
         "projection (the brightest value through all its planes). For orientation only: nothing "
         "was measured on them, and each picture has its own display range."
     )
@@ -207,7 +210,7 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
     stacks = volumes(inputs)
     if not stacks:
         return [], set()
-    found, told = [], set()
+    found, told = copies_card(inputs), set()
     if lacking := _without_z_step(stacks):
         found.append(_z_step_card(lacking, len(stacks)))
         told.add(AXIS_UNCALIBRATED)  # missing X or Y sizes have their own card (report_page_size)
@@ -245,6 +248,7 @@ def _z_step_card(lacking: Sequence[FileEntry], total: int) -> Action:
         ),
         "<ul>" + f"<li>{esc(named([f.relative_path for f in lacking]))}</li>" + "</ul>",
         (SECTION, "data"),
+        compare=len(lacking) < total or len({f.z_count for f in lacking}) > 1,
     )
 
 

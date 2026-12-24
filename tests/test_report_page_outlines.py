@@ -79,7 +79,8 @@ def experiment(inputs, bright, *, value=0.9, each=EACH, objects=20, clear=0.8):
     files, rows, follows = [], [], []
     for c, ratio in bright.items():
         for path in paths[c]:
-            files.append(replace(base, relative_path=path, labels=(c, "day1", "single")))
+            own = {"labels": (c, "day1", "single"), "content_sha256": path}  # no copies of base
+            files.append(replace(base, relative_path=path, **own))
             identity = tuple(path if v == row.relative_path else v for v in row.identity)
             qc = replace(row.qc, foreground_fraction=0.1 * ratio, otsu_separation=clear)
             rows.append(replace(row, identity=identity, qc=qc))
@@ -139,7 +140,10 @@ def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
         return row.split("</tr>")[0].rsplit("<td", 1)[-1].split(">", 1)[-1].split("<")[0]
 
     assert last(first, "ctrl") == last(first, "near") == "no warning"
-    assert last(first, "faint") == "missing outlines not checked: Cells, Nuclei"
+    assert last(first, "faint") == (
+        "missing outlines not checked: Cells (0 of 6 images can be used), Nuclei (0 of 6 images "
+        "can be used)"
+    )
     assert "<td>-</td>" not in first and "at least 1.5" in first
     results = [last(card.body, c) for c in ("ctrl", "drug", "faint", "near")]
     assert results == ["no warning", "please check", "not checked", "no warning"]
@@ -197,9 +201,9 @@ def test_a_faint_image_whose_threshold_splits_the_noise_is_not_compared(inputs, 
     )
     page = replace(page, qc_rows=rows)
     assert missing_outlines(page, ["Cells"]) == []
-    assert "Not compared: Cells and Nuclei in drug." in render_page(page, ()).replace(
-        "Cells, Nuclei in", "Cells and Nuclei in"
-    )
+    assert "Not compared: Cells and Nuclei in drug (0 of 6 images)." in render_page(
+        page, ()
+    ).replace("Cells, Nuclei in", "Cells and Nuclei in")
 
 
 def test_a_movie_a_stack_and_a_colour_image_are_not_compared(inputs):

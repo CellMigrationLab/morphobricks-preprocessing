@@ -38,7 +38,7 @@ from .conversion_record import RECORD_FILENAME
 from .discovery import default_output_folder
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
-from .printed_commands import axes_option, by_hand_lines, quote_word
+from .printed_commands import axes_option, by_hand_lines, option_text, quote_word
 from .projection import METHODS, Projection
 from .report import format_issues
 from .run import preflight
@@ -294,7 +294,7 @@ class _NextOptions:
 
     def arguments(self) -> str:
         """Return the options as command-line text, each path quoted for the shell."""
-        words = [f" --exclude {quote_word(path)}" for path in self.exclude]
+        words = [f" {option_text('--exclude', path)}" for path in self.exclude]
         return "".join(words) + (" --missing-as-singleton" if self.missing_as_singleton else "")
 
 
@@ -303,7 +303,7 @@ def _next_commands(result: ConversionResult, output: Path, after: _NextOptions) 
 
     The roles and ``--missing-as-singleton`` are what the run takes for the copies as they are
     (:attr:`.conversion.ConversionResult.run_axes`), so each command works as it is printed. For
-    Z-stacks ``describe`` prints the commands, with the choice only the user can make.
+    Z-stacks only the ``run`` that keeps them is given; ``describe`` prints both choices.
     """
     dest, answer = result.destination, result.run_axes
     if result.suggested_axes is None:
@@ -311,6 +311,7 @@ def _next_commands(result: ConversionResult, output: Path, after: _NextOptions) 
     missing = after.missing_as_singleton or answer.single_planes
     keep = _NextOptions(after.exclude, missing).arguments()
     folder, out = quote_word(str(dest)), quote_word(str(output))
+    axes = axes_option(result.suggested_axes)
     lines = [
         *([SINGLE_PLANES] if answer.single_planes and not after.missing_as_singleton else []),
         f"  morphobricks-preprocessing describe {folder} --output {out}{keep}",
@@ -323,8 +324,12 @@ def _next_commands(result: ConversionResult, output: Path, after: _NextOptions) 
             "options (or in the notebook). The copies are Z-stacks: describe then prints the next "
             "commands, to keep the 3-D stacks or to make 2-D copies."
         )
+        kept = f"{keep} --keep-z-stacks"
+        lines += [
+            "To keep the 3-D stacks, run then:",
+            f"  morphobricks-preprocessing run {folder} --output {out} {axes}{kept}",
+        ]
     else:
-        axes = axes_option(result.suggested_axes)
         lines += [
             f"  morphobricks-preprocessing check {folder} --output {out}{keep}",
             f"  morphobricks-preprocessing run {folder} --output {out} {axes}{keep}",
