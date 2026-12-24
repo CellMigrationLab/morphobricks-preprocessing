@@ -2663,6 +2663,22 @@ or as shared, an OME-Zarr labels group that cannot be read, a table row whose ch
 the manifest's, a manifest that cannot be parsed (`ManifestFormatError`), a caller's path that is
 no image of the run.
 
+**Whose fault an error of reading is.** A brick that reads a run image by image records a damaged
+image as failed and goes on (`execution.failed_images`, exit status 3); any other error stops it.
+`image_at_fault(error)` tells the two apart for an exception raised by a read of this package. It
+also looks at the errors it was raised from (`__cause__`), because a decoding error of any kind
+is raised as a `PlaneReadError`.
+
+| `image_at_fault` | Errors |
+|---|---|
+| True: this image fails, the next is read | an image or a mask that is damaged or incomplete; one stored in a way that cannot be read (`compression_not_bounded`, `WindowLayoutError`, `mask_lossy_codec`); mask values that cannot be used (a label out of range) |
+| False: the run stops | too little memory (`MemoryError`, `PlaneMemoryError` and its kinds); a read the system refused (`OSError`: no permission, no file, a disk or network error); a package or codec that is not installed; a refusal of the run (`RunInputsError`, such as `RUN_FOLDER_STALE`) or any other coded one (`R_MASK_CONTRADICTS_REPRESENTATION`); a request that does not fit the image (window bounds, level or channels); a programming error (`TypeError`, `IndexError`, `AttributeError`, ...) |
+
+`MASK_DAMAGED` is the `code` of the error of a mask file that is damaged or incomplete, whether its
+header or its pixels show it: `masks.header.MaskDamagedError` (a `ValueError`), and
+`masks.window.MaskReadError` (a `PlaneReadError` too) from a window read. Its text does not repeat
+the code. An OME-Zarr label image whose metadata cannot be read is an `NgffError`, without a code.
+
 **21.2 Entry refusals** (`entry_errors`). `EntryError` (`code`, `message`, `fix`, `subjects`;
 `as_json()` for the command line's stderr): `ENTRY_SETTING_MISSING`, `ENTRY_SETTING_INVALID`,
 `ENTRY_OUTPUT_PLACE`, `ENTRY_OUTPUT_EXISTS`, `ENTRY_OUTPUT_INCOMPLETE`, `ENTRY_IDENTITY_UNCERTAIN`,
@@ -2743,6 +2759,7 @@ copy. `write_entry_record` of a record whose `brick` is
 | The settings file | `PLACEHOLDER` (`"<CHOOSE:"`: a value that starts with it is still missing), `BINARY_MASK_POLICIES` (the values `entry.binary_mask_policy` may take) |
 | The parts of the record | `brick_identity`, `run_folder_part(inputs)`, `source_part(inputs, images, masks)`, `resolver_part(provenance)`, `output_files(folder)`, `build_record`, `recorded_settings(record)` |
 | The output folder | `ENTRY_FILENAME`, `check_output_place`, `default_output`, `staging_folder`, `write_entry_record`, `check_entry_record`, `reuse_or_refuse`, `publish`, `EntryResult`, `EntryIdentityWarning`, `identity_warning` |
+| An image that cannot be read | `image_at_fault(error)`, `MASK_DAMAGED` (§21.1) |
 | A file's digest | `file_sha256(path)`: the lower-case hexadecimal SHA-256 of the file's bytes, read in blocks of 1 MiB, so its size does not matter; the one file digest of every manifest and record |
 
 `output_files` gives each file of a folder but the record, relative with `/`, sorted, with its
