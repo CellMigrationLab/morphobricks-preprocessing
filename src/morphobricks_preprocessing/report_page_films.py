@@ -3,11 +3,11 @@
 A film is an image with several time points, or a recording saved as one file per time point
 (:func:`.report_page_front.named_series`). The first, the middle and the last time point of a few
 films are shown, with the brightness of every time point: the same two measures as everywhere on
-the page, of numbers the run recorded. Nothing is judged: no limit, no warning. Kept Z-stacks
-have no recorded brightness and are left out, as said on the card.
+the page, of numbers the run recorded. Nothing is judged here: :mod:`.report_page_film_checks`
+does that. Kept Z-stacks have no recorded brightness and are left out, as said on the card.
 
 Pure: :mod:`.report_page_shots` plans the pictures, :mod:`.report_page_groups` summarises the
-histogram rows of the films :func:`shown_films` names.
+histogram rows of the films :func:`film_paths` names.
 """
 
 from __future__ import annotations
@@ -132,8 +132,8 @@ def unseen_films(inputs: PageInputs) -> list[str]:
 
 
 def film_paths(files: Sequence[FileEntry]) -> set[str]:
-    """Return the images with several time points among the films shown."""
-    return {film.name for film in shown_films(files) if film.movie}
+    """Return the images with several time points: every one is judged, shown or not."""
+    return {film.name for film in films(files) if film.movie}
 
 
 def film_key(film: int, place: int) -> str:
@@ -141,7 +141,7 @@ def film_key(film: int, place: int) -> str:
     return f"film-{film}-{place}"
 
 
-def _summaries(inputs: PageInputs, film: Film) -> Sequence[ImageSummary]:
+def summaries_of(inputs: PageInputs, film: Film) -> Sequence[ImageSummary]:
     """Return the recorded values of each time point; empty when one is not known."""
     if film.movie:
         found = inputs.groups.times.get(film.name, ())
@@ -186,7 +186,7 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
         )
         for i, word in enumerate(places)
     )
-    found = _summaries(inputs, film)
+    found = summaries_of(inputs, film)
     channels, graphs = found[0].channels if found else (), ""
     for i, channel in enumerate(channels[:CHANNELS]):
         middle, high = [s.median[i] for s in found], [s.p_high[i] for s in found]
@@ -211,9 +211,9 @@ def films_overview(inputs: PageInputs) -> tuple[str, str, str, str] | None:
         return None
     intro = (
         "Look for a time point that is dark, blurred, shifted or empty, and for a signal that "
-        "fades or grows. The pictures are small and show three time points only, and nothing was "
-        "checked over time: play each film from start to end. The pictures of one film share one "
-        "grey range."
+        "fades or grows. The pictures are small and show three time points only, and only the "
+        "brightness was checked over time: play each film from start to end. The pictures of one "
+        "film share one grey range."
     )
     if len(shown) < len(every):
         intro += (
@@ -241,5 +241,6 @@ __all__ = [
     "films",
     "films_overview",
     "shown_films",
+    "summaries_of",
     "unseen_films",
 ]

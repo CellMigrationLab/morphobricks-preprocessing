@@ -28,6 +28,7 @@ from .report_kit import chip, esc, row_html, table_html
 from .report_page_design import (
     PAIR,
     UNPAIRED,
+    control_card,
     gaps_by_channel,
     messages_html,
     named,
@@ -35,6 +36,7 @@ from .report_page_design import (
     repeats_by_condition,
     sort_issues,
 )
+from .report_page_film_checks import odd_card, steady_card
 from .report_page_films import unseen_films
 from .report_page_findings import (
     AT_LEAST,
@@ -64,7 +66,7 @@ from .report_page_repeats import (
     measures_note,
     offset_note,
 )
-from .report_page_saturation import saturation_card
+from .report_page_saturation import camera_card, saturation_card
 from .report_page_sections import Section
 from .report_page_shots import (
     PAIRS,
@@ -77,6 +79,7 @@ from .report_page_shots import (
 from .report_page_size import size_card, told_codes
 from .report_page_summary import names_card
 from .report_page_svg import number, ranked_bars, ratio_text, repeat_strip
+from .report_page_unread import LEFT_OUT_FILES, unread_card
 from .report_page_volumes import stacks_cards
 from .validation import plural
 
@@ -363,11 +366,6 @@ _TITLES = {"mask_outside_type_folder": "Extra files in the masks folder were lef
 """Titles that say what was found, for codes whose own words do not."""
 ALIKE = (AXES_NOT_NAMED, "mask_outside_type_folder")
 """Warnings that cannot look like a difference between conditions: what was read is right."""
-IMAGE_ENDINGS = tuple(
-    ".bif .bmp .czi .dv .gif .h5 .ims .jp2 .jpeg .jpg .lif .lsm .mrxs .nd2 .ndpi .oib .oif .png "
-    ".scn .stk .svs .tif .tiff .vsi .zvi".split()
-)
-"""Endings of files that are probably images: left out of a run, they are worth a check."""
 
 
 def _recorded_issues(inputs: PageInputs) -> list[dict[str, object]]:
@@ -411,16 +409,16 @@ def _title(code: str) -> str:
     return CHECK_TITLES.get(code) or _TITLES.get(code) or code.replace("_", " ").capitalize()
 
 
-def _importance(code: str, issues: Sequence[Mapping]) -> tuple[str, str]:
-    """Return a warning's kind and title: files beside the images usually need no action."""
+def _importance(code: str) -> tuple[str, str]:
+    """Return a warning's kind and title: files beside the images usually need no action.
+
+    Those that may be images have their own card (:func:`.report_page_unread.unread_card`).
+    """
     if code == "empty_folder":
         return "know", "Folders without images were left out"
-    if code != "non_tiff_file":
-        return "check", _title(code)
-    paths = [str(p).lower() for i in issues for p in i["paths"]]
-    if any(p.endswith(IMAGE_ENDINGS) for p in paths):
-        return "check", "Image files in a format that is not read were left out"
-    return "know", "Files that are not images were left out"
+    if code == LEFT_OUT_FILES:
+        return "know", "Files that are not images were left out"
+    return "check", _title(code)
 
 
 def _unpaired(inputs: PageInputs) -> tuple[str, str, str]:
@@ -459,7 +457,7 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
         errors = sum(i["severity"] == "error" for i in issues)
         steps = list(dict.fromkeys(str(i["action"]) for i in issues if i["action"]))
         one = len(steps) == 1
-        kind, title = _importance(code, issues)
+        kind, title = _importance(code)
         title = ONE_TITLE.get(code, title) if len(issues) == 1 else title
         if code == UNPAIRED:
             kind, title, advice = _unpaired(inputs)
@@ -496,7 +494,8 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     outlines = objects_card(inputs)
     # What makes numbers per image or intensities per cell wrong comes first of its kind.
     found = [a for a in outlines if a.kind == "check"]
-    found += background_card(inputs) + light_card(inputs)
+    found += odd_card(inputs) + background_card(inputs) + light_card(inputs)
+    found += steady_card(inputs)
     found += alone_card(inputs) + empty_times_card(inputs)
     handled: set[str] = set()
     shifts: list[SharedShift] = []
@@ -517,13 +516,16 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     if saturated := saturation_card(inputs):
         found += saturated
         handled |= {SATURATED_IMAGE, SATURATED_SIGNAL}
-    found += size_card(inputs)
+    if unread := unread_card(inputs):
+        found += unread
+        handled.add(LEFT_OUT_FILES)
+    found += camera_card(inputs) + size_card(inputs)
     stacks, stack_codes = stacks_cards(inputs)
     found += stacks
     handled |= told_codes(inputs) | stack_codes
     gaps = _channels(inputs, codes)
     handled |= {MISSING_CHANNEL} if gaps else set()
-    found += _general(inputs, handled) + gaps + names_card(inputs)
+    found += _general(inputs, handled) + gaps + control_card(inputs) + names_card(inputs)
     found += [a for a in outlines if a.kind != "check"]
     found += mask_cards(inputs, {i.path for i in images})
     answered = {key for a in found for key in a.sections}

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from morphobricks_normalization.issues import SATURATED_IMAGE
 
+from .camera_limit import BELOW, LEAST_PIXELS, PILE
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL
 from .report_kit import esc, table_html
@@ -28,11 +29,17 @@ GLASS = (
     "some pixels are at it in some colours only: tinted glass, or a strong stain whose colour is "
     "cut off. No image is flagged for either."
 )
-FEWER_BITS = (
-    "This page cannot see a camera with fewer bits than the files, which saturates below that "
-    "value (a 12-bit camera at 4,095): look at the highest value of each channel in Fiji."
-)
-"""Said wherever the page speaks of the highest value a file can hold."""
+
+
+def _fewer_bits(inputs: PageInputs) -> str:
+    """Return what is said wherever the page speaks of the highest value a file can hold."""
+    kept = " (not in the Z-stacks)" if inputs.stacks != type(inputs.stacks)() else ""
+    return (
+        "A camera with fewer bits than the files saturates below that value (a 12-bit camera at "
+        "4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these "
+        f"values multiplied to fill 16 bits{kept}. Look at the highest value of each channel in "
+        "Fiji too."
+    )
 
 
 def _shares(inputs: PageInputs) -> tuple[list[tuple[float, str, str]], int]:
@@ -76,7 +83,7 @@ def saturation_line(inputs: PageInputs) -> str:
         if unknown:
             text += f", in the {len(found)} of {len(found) + unknown} image channels where this "
             text += "can be told"
-        return f"{text}. {FEWER_BITS}"
+        return f"{text}. {_fewer_bits(inputs)}"
     most = percent(share) if share < 1e-5 else f"at most {percent(share)}"
     text = (
         f"Saturated pixels: {most} of an image ({path.rsplit('/', 1)[-1]}, "
@@ -128,7 +135,7 @@ def saturation_html(inputs: PageInputs) -> str:
     if inputs.manifest.image_type == RGB:
         note += f" {GLASS if some else ''}".rstrip()
     else:
-        note += f" {FEWER_BITS}"
+        note += f" {_fewer_bits(inputs)}"
     if unknown:
         note += f" In {unknown:,} it cannot be told (decimal numbers, or no pixel value)."
     body = "<h3>Saturated pixels in every image</h3>"
@@ -196,6 +203,43 @@ def saturation_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
+def camera_card(inputs: PageInputs) -> list[Action]:
+    """Return the card on images cut off at a camera's highest value; none without any."""
+    found = inputs.groups.limits
+    if not found:
+        return []
+    images = plural(len({f.path for f in found}), "image")
+    named = " and ".join(f"{limit:,}" for limit in sorted({f.limit for f in found}))
+    items = "".join(
+        f"<li>{esc(f.path)}, {esc(f.channel)}: {plural(f.pixels, 'pixel')} at {f.limit:,}</li>"
+        for f in found[:LISTED]
+    )
+    more = len(found) - LISTED
+    items += f"<li>and {more} more</li>" if more > 0 else ""
+    return [
+        Action(
+            "check",
+            f"Brightness may be cut off at {named} in {images}",
+            f"The highest value there is exactly {named}, the highest a 10-, 12- or 14-bit camera "
+            "gives, and pixels pile up at it. Their true brightness is then lost, although the "
+            "files could hold higher values.",
+            (
+                "Look up how many bits the camera had: 1,023 is 10 bits, 4,095 is 12, 16,383 is "
+                "14 (65,472, 65,520 and 65,532 where the values were multiplied to fill 16 bits).",
+                "If it is the camera's limit, do not compare how bright this stain is in these "
+                "images. Shape and position can still be measured.",
+                "If you image again: lower the exposure or the laser power.",
+            ),
+            f'<ul>{items}</ul><p class="note">Named when the highest value of a plane is one of '
+            f"these, with {LEAST_PIXELS} pixels or more at it and more than {PILE} times the mean "
+            f"number at each of the {BELOW} values below. These limits are provisional. Images "
+            "kept as Z-stacks are not looked at.</p>",
+            ("images",),
+            f"{images} may be cut off at the highest value of the camera",
+        )
+    ]
+
+
 def _signal_cells(found: tuple[float, float | None] | None) -> tuple[str, str]:
     """Return the two cells about an image channel's signal; "-" where it was not measured."""
     if found is None:
@@ -204,4 +248,4 @@ def _signal_cells(found: tuple[float, float | None] | None) -> tuple[str, str]:
     return "not judged" if share is None else percent(share), percent(above)
 
 
-__all__ = ["saturation_card", "saturation_html", "saturation_line"]
+__all__ = ["camera_card", "saturation_card", "saturation_html", "saturation_line"]

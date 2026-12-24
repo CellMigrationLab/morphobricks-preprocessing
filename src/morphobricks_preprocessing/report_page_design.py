@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import math
+import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 
@@ -22,7 +23,7 @@ from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_data import calibrated
 from .report_page_front import over_time
-from .report_page_model import PageInputs, Picture, scrub
+from .report_page_model import Action, PageInputs, Picture, scrub
 from .report_page_svg import number
 from .validation import plural
 
@@ -30,6 +31,13 @@ NOTE_CODES = frozenset(
     {"hard_linked_file", "near_square_pixels", "planes_read_in_blocks", "svs_baseline_only"}
 )
 """Run warnings the page shows as notes: they say how a file was read, and nothing is wrong."""
+CONTROL_WORD = re.compile(
+    r"(?:si|sh|sg)?(controls?|ctrl|ctl|dmso|vehicle|untreated|unstimulated|mock|scrambled?)\d*"
+    r"|(wt|wildtype)"
+)
+"""A whole word that makes a condition's name look like the control (:func:`control_card`).
+
+Also siCtrl or DMSO1; not WT1, which is a gene."""
 NAMED_AT_MOST = 6
 """Conditions named in one sentence at most."""
 LISTED = 10
@@ -291,6 +299,53 @@ def named(names: Sequence[str]) -> str:
     return f"{shown} and {left} more" if left > 0 else shown
 
 
+def _like_a_control(names: Sequence[str]) -> list[str]:
+    """Return the names holding a :data:`CONTROL_WORD` that not every name holds."""
+    words = [
+        re.split(r"[\W_]+", re.sub(r"wild[\W_]+type", "wildtype", n.casefold())) for n in names
+    ]
+    held = [{m[1] or m[2] for w in of if (m := CONTROL_WORD.fullmatch(w))} for of in words]
+    shared = set.intersection(*held)
+    return [
+        name
+        for name, of, found in zip(names, words, held, strict=True)
+        if found - shared and not {"positive", "pos"} & set(of)
+    ]
+
+
+def control_card(inputs: PageInputs) -> list[Action]:
+    """Return the question whether a condition named like a control is the control.
+
+    Only when the description marks none. Without such a name nothing is asked: the description
+    does not record that there is no control, so the page cannot tell it from a missing answer.
+    """
+    described = {} if inputs.description is None else inputs.description.conditions
+    if len(described) < 2 or any(c.reference for c in described.values()):
+        return []
+    names = _like_a_control([inputs.condition(c.source_folder) for c in described.values()])
+    if not names:
+        return []
+    which = " or ".join(names) if len(names) < 3 else f"one of {named(names)}"
+    return [
+        Action(
+            "check",
+            f"No control is marked. Is {which} the control?",
+            "The description does not say what each condition is compared with, so later steps "
+            "cannot know which one is the control. Nothing on this page depends on it.",
+            (
+                "If one is the control: in the notebook, open this experiment again and choose it "
+                "under “What is each condition compared against?” (step 1), then run "
+                "preprocessing again.",
+                "If there is no control, nothing needs to be done.",
+            ),
+            "",
+            ("conditions",),
+            "no control is marked",
+            compare=False,
+        )
+    ]
+
+
 def pixel_size_text(inputs: PageInputs) -> str:
     """Return what a missing pixel size means and how to give it; empty when none is missing."""
     files = inputs.manifest.files
@@ -452,6 +507,7 @@ __all__ = [
     "channel_gaps",
     "channel_orders",
     "comparison_text",
+    "control_card",
     "design_text",
     "messages_html",
     "named",
