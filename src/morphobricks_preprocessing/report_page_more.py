@@ -481,9 +481,9 @@ LIMITS = (
     "Whether a stain is what its label says. Two channels exchanged in the same way everywhere "
     "are not seen.",
     "Why a repeat or an image differs: it can be the microscope, the preparation or the biology.",
-    "Whether an image is in focus. The image measures describe: a bright area is not always "
-    "cells, a low local variance is not always blur, and uneven tiles can be the sample or the "
-    "light.",
+    "Whether an image is in focus: only one much less sharp than the others of its group, in two "
+    "channels, is named. The image measures describe: a bright area is not always cells, "
+    "a low local variance is not always blur, and uneven tiles can be the sample or the light.",
     "Whether the outlines are right. The mask files can be read; which mask lies inside which is "
     "a suggestion from their overlap.",
     "Whether the conditions differ: they are counted and described, never tested. Whether they "

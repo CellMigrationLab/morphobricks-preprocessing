@@ -119,6 +119,16 @@ Read it as a description, not a verdict:
 - **Brightness cut off below the highest value of the files**: a 10-, 12- or 14-bit camera writes at most
   1,023, 4,095 or 16,383 into a 16-bit file. An image whose highest value is exactly one of these, with
   many pixels at it, has a "Please check" card. Images kept as Z-stacks are not looked at. Provisional.
+- **Out of focus**: an image has a "Please check" card when at least two of its channels have less than half
+  the sharpness of the middle image of their condition, repeat and image size, in the same recorded measure
+  (`laplacian_variance` or `tenengrad`). It needs 5 images or more. Images with one channel, colour
+  images, films and kept Z-stacks are not judged, and "What was checked" says so. Few cells in an
+  image can give the same, and a slight blur is not found. Provisional.
+- **Weak signal cut off at 0**: a card names images with 1 % or more of their pixels at exactly 0 and many
+  just above it, and asks whether they were masked or stitched. Zeros with almost nothing just above
+  them look filled in by a program: they are counted under "What was checked" and have no card. Provisional.
+- **The same image twice**: a card names files that hold exactly the same bytes. An image saved again by
+  another program is not found.
 - The time points of one recording belong together: they are neither repeats nor separate images.
 - Every fold includes the camera's offset and the background, so the true fold above the background
   is usually larger.

@@ -53,6 +53,7 @@ from .report_page_findings import (
 )
 from .report_page_front import in_named_series, series_card
 from .report_page_illumination import light_card
+from .report_page_image_checks import image_check_cards
 from .report_page_imaging import background_card
 from .report_page_listed import LISTED_FOLD
 from .report_page_masks import mask_cards
@@ -520,7 +521,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     if unread := unread_card(inputs):
         found += unread
         handled.add(LEFT_OUT_FILES)
-    found += camera_card(inputs) + size_card(inputs)
+    found += camera_card(inputs) + image_check_cards(inputs) + size_card(inputs)
     stacks, stack_codes = stacks_cards(inputs)
     found += stacks
     handled |= told_codes(inputs) | stack_codes

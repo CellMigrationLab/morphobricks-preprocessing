@@ -25,7 +25,7 @@ SECTION = "stacks"
 """The anchor of the page's section on Z-stacks."""
 
 
-def _rows(headers: tuple[str, ...], rows: list[tuple], numeric: range) -> str:
+def first_rows(headers: tuple[str, ...], rows: list[tuple], numeric: range) -> str:
     """Return a table of the first :data:`ROWS` rows, and how many are left out."""
     left = len(rows) - ROWS
     note = f'<p class="note">{left:,} more not listed.</p>' if left > 0 else ""
@@ -74,7 +74,7 @@ def copies_card(inputs: PageInputs) -> list[Action]:
                 "If the slices are copies, do not measure depth or volume there. Export the "
                 "images again from the original files, if you have them.",
             ),
-            _rows(
+            first_rows(
                 ("Z-stack", "channel", "slices like the one before", "of", "first"),
                 rows,
                 range(2, 4),
@@ -116,7 +116,7 @@ def ends_card(inputs: PageInputs) -> list[Action]:
                 "whole object, such as the mean brightness, can be kept with care.",
                 "To have whole objects, image more slices above and below next time.",
             ),
-            _rows(
+            first_rows(
                 (
                     "mask",
                     "condition",
