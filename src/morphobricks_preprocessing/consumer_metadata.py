@@ -72,15 +72,16 @@ class Scan:
     def _vouched(self, owner: Installed, wanted: str) -> bytes:
         """Return the bytes of one file its distribution's ``RECORD`` vouches for."""
         path = Path(str(owner.dist.locate_file(wanted)))
-        if owner.dist.read_text("RECORD") is None:
+        if (recorded := owner.dist.read_text("RECORD")) is None:
             raise UnsafeFile(f"{owner.text} has no RECORD of its files")
         try:
             rows = [row for row in owner.dist.files or () if str(row) == wanted]
         except (TypeError, ValueError) as exc:
             raise UnsafeFile(f"malformed RECORD of {owner.text}: {exc}") from exc
         if len(rows) != 1:
-            # Python 3.12 and later leave a missing file out of `files`: say that it is missing.
-            os.lstat(path)
+            # Python 3.12 and later leave a recorded but missing file out of `files`: say so.
+            if any(line.startswith(f"{wanted},") for line in recorded.splitlines()):
+                os.lstat(path)
             raise UnsafeFile(
                 f"{path} is listed {len(rows)} times, not once, in the RECORD of {owner.text}"
             )
