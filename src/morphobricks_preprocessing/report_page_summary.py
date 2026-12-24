@@ -34,6 +34,7 @@ from .report_page_illumination import light_short
 from .report_page_imaging import (
     backgrounds,
     condition_names,
+    in_text,
     setting_facts,
     settings_apart,
     unmeasured,
@@ -162,7 +163,7 @@ def _one_line(inputs: PageInputs, counts: Sequence[Counts], cards: Sequence[Acti
     """
     flagged, said = len(flagged_images(inputs)), [short_comparison(inputs)]
     if apart := settings_apart(inputs):
-        what = named([name.lower() for name in apart])
+        what = named([in_text(name) for name in apart])
         said.append(f"the conditions were imaged differently ({what})")
     if differ := backgrounds(inputs):
         said.append(f"the background of {named([b.channel for b in differ])} differs between "

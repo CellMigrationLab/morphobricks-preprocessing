@@ -82,6 +82,11 @@ def _few(values: set[str]) -> str:
     return ", ".join(sorted(values)) if len(values) <= 2 else f"{len(values)} different values"
 
 
+def in_text(setting: str) -> str:
+    """Return the name of a setting as it stands inside a sentence: ``image size``, ``Z step``."""
+    return setting if setting.startswith("Z ") else setting.lower()
+
+
 def settings_apart(inputs: PageInputs) -> dict[str, str]:
     """Return the settings with no value in common between two conditions, and their values.
 
@@ -280,7 +285,7 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
                 ]
                 row.append(number(median(found)) if found else "-")
         rows.append(row)
-    headers = ["condition", *(n.lower() for n, _ in shown)]
+    headers = ["condition", *(in_text(n) for n, _ in shown)]
     for channel in channels:
         middle = pixels_of("middle brightness", intensity, TISSUE_ONLY)
         headers += [f"{channel}: {middle}", f"{channel}: brightest pixels"]

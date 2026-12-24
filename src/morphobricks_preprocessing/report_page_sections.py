@@ -513,7 +513,7 @@ def _repeat_figure(
     ]
     drawn, total, left_out = figures.add(figure_id, f"{name}, {channel}", clusters)
     caption = (
-        f"One point per image: its {name} intensity in {channel} over all its planes. Images "
+        f"One point per image: its {name} in {channel} over all its planes. Images "
         "circled are flagged; ⚠ marks the dimmest and the brightest repeat of a "
         "condition where the difference is flagged. "
     )

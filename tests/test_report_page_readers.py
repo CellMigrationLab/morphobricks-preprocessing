@@ -28,10 +28,11 @@ from morphobricks_preprocessing.report_page_design import (
     shown_repeats,
 )
 from morphobricks_preprocessing.report_page_findings import flagged_measures, shared_shifts
-from morphobricks_preprocessing.report_page_imaging import setting_facts, unmeasured
+from morphobricks_preprocessing.report_page_imaging import in_text, setting_facts, unmeasured
 from morphobricks_preprocessing.report_page_masks import astray_card
 from morphobricks_preprocessing.report_page_model import Action
 from morphobricks_preprocessing.report_page_outlines import (
+    _usable,
     missing_table,
     not_compared,
     outlined,
@@ -45,6 +46,7 @@ from morphobricks_preprocessing.report_page_summary import experiment_card
 from morphobricks_preprocessing.report_page_volume_pictures import timeless
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import DIM_DAY, SPREAD, card, intensity, with_findings
+from test_report_page_design import _design
 from test_report_page_outlines import experiment
 
 
@@ -146,6 +148,9 @@ def test_no_warning_says_on_how_many_images_it_rests(inputs):
     table = missing_table(page, outlined(page, ["Cells"]))
     assert "1.1 (5 of 20 images)" in table and "not compared (2 of 20 images)" in table
     assert "Cells in dmso (2 of 20 images)" in not_compared(page, ["Cells"])
+    (found,) = outlined(page, ["Cells"])
+    other = replace(found, mask="Nuclei", images={"dmso": 20})
+    assert _usable([found, other], "dmso") == "Cells: 2 of 20 images, Nuclei: 20 images"
 
 
 def test_the_two_cards_on_missed_cells_ask_for_the_same(inputs):
@@ -177,9 +182,7 @@ def test_time_points_are_said_to_be_no_repeats_wherever_images_are_compared(inpu
 
 
 def test_one_image_nobody_described_has_no_number_of_repeats(inputs):
-    (first, *_) = inputs.manifest.files
-    alone = replace(first, labels=(first.labels[0], SINGLE, SINGLE))
-    page = replace(inputs, manifest=replace(inputs.manifest, files=(alone,)))
+    page = _design(inputs, {"r": {"A": SINGLE, "B": SINGLE}})  # one image in each
     assert set(shown_repeats(page).values()) == {NOT_DESCRIBED}
     assert "biological repeats not described" in data_section(page).headline
 
@@ -207,6 +210,7 @@ def test_the_one_line_holds_what_the_cards_say_and_points_to_them(inputs):
     sizes = (replace(first, shape=(2, 32, 32), labels=("other", *first.labels[1:])), *others)
     page = replace(inputs, manifest=replace(inputs.manifest, files=sizes))
     assert "the conditions were imaged differently (image size)" in one_line(page)
+    assert in_text("Z step") == "Z step" and in_text("Image size") == "image size"
 
 
 def test_what_was_not_checked_is_not_counted_among_the_things_to_look_at():

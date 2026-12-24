@@ -169,8 +169,11 @@ def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
 
 
 def _usable(those: Sequence[Missing], condition: str) -> str:
-    """Return how many images of ``condition`` could be used for each of ``those`` masks."""
-    return ", ".join(dict.fromkeys(m.used(condition) for m in those))
+    """Return how many images of ``condition`` could be used, by mask where ``those`` differ."""
+    used = {m.mask: m.used(condition) for m in those}
+    if len(set(used.values())) == 1:
+        return those[0].used(condition)
+    return ", ".join(f"{mask}: {images}" for mask, images in used.items())
 
 
 def _whole_planes(inputs: PageInputs) -> dict[str, str]:
