@@ -238,7 +238,10 @@ def test_the_one_line_names_a_size_only_when_it_is_a_setting(inputs):
             for c, sizes in sides.items()
             for i, n in enumerate(sizes)
         )
-        return one_line(replace(inputs, manifest=replace(inputs.manifest, files=files)), [])
+        page = replace(inputs, manifest=replace(inputs.manifest, files=files))
+        line = one_line(page, [])  # and the list of facts above it names the same settings
+        assert ("Image size: " in " ".join(setting_facts(page))) is ("image size" in line)
+        return line
 
     assert "; image size differs between the conditions" in line(a=(64, 64), b=(32, 32))
     assert "image size" not in line(a=(64, 60), b=(32, 30))  # cores or crops, each its own
