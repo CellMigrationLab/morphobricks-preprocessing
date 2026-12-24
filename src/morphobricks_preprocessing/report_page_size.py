@@ -20,6 +20,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from .image_type import RGB
 from .length_units import to_micrometers
 from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
@@ -434,7 +435,7 @@ def data_facts(inputs: PageInputs) -> list[tuple[str, str]]:
     files = m.files
     return [
         ("Pixel type", m.dtype or "mixed"),
-        ("Image type", m.image_type or "fluorescence channels (no RGB declared)"),
+        ("Image type", "colour (RGB)" if m.image_type == RGB else "separate channels"),
         (
             "Z projection",
             projection_text(inputs)

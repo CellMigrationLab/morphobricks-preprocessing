@@ -70,12 +70,12 @@ sentences wrong or missing. `report_page_design` words, from recorded facts only
 
 | Topic | Rule |
 |---|---|
-| Biological repeats | The declared repeat groups (as `discovery_report.repeats_text`, issue #456), never condition × repeat folder. Without declared groups: "not described". When every image is in the one repeat called `single` and a condition has two images or more, nobody counted: the page asks "Are they from separate patients, animals or cultures?" and gives no number of repeats. |
+| Biological repeats | The declared repeat groups (as `discovery_report.repeats_text`, issue #456), never condition × repeat folder. Without declared groups: "not described". Technical repeats too, as `experiment_design.csv`. When every image is in the one repeat called `single` and a condition has two images or more, nobody counted: the page asks "Are they from separate patients, animals or cultures?" and gives no number of repeats. |
 | Can conditions be compared? | Said in "What was checked" and "Conditions", from the number of repeats per condition only (owner decision of 23 December 2026). The answer starts with what it is about, "Enough biological repeats: yes" (or "no", "not known"), and "What was checked" then links the "Look here first", problem and "Please check" cards to solve before comparing. Cells and images can always be compared, as an exploration. That a difference is reproducible can be shown only when every condition has at least 3 biological repeats (`MIN_REPRODUCIBLE` in `report_page_design`). A channel imaged in fewer repeats than its condition is named, with the same rule. No condition is compared and no test is made. |
 | Missing pixel size | *Please check*, with what it prevents and how to state it. |
 | Notes | `NOTE_CODES` (hard links, near-square pixels, planes read in blocks, SVS baseline only) are listed as notes and do not count as warnings. The run's own report is unchanged. An error is never a note. |
-| Masks | *Fit not checked*, never green: the representation is checked, not whether the mask fits its image. |
-| Objects without a partner | "Cells without any Nuclei: 660 of 1,632 (40 %)", from the relationships' own counts; no share is judged. |
+| Masks | *Fit not checked*, never green: the representation is checked, not whether the mask fits its image. *Please check* when the outlines of an image may not match. |
+| Objects without a partner | "Cells with no Nuclei inside: 660 of 1,632 (40 %)", from the relationships' own counts, with the nuclei that cross the border of a cell and so count in none; no share is judged. |
 | Z projection | Said in "The data" when the manifest records one; else that the run did not project and does not know whether it was done before. |
 
 The plane size in pixels is recorded since manifest version 7 (`shape`) and shown by the card on the
@@ -102,7 +102,8 @@ size of the images (section 3b) when images differ.
   as one file per time point by their names; their outliers become one "Know this" card, without
   pairs of pictures, and are not in "images flagged". The recorded warnings do not change.
 - **Films** (`report_page_films`). A card shows the first, the middle and the last time point of up
-  to 6 films (one of each condition first, up to 12 conditions), in small pictures with one grey
+  to 6 films (one of each condition first, up to 12 conditions; recordings with a time point that
+  the "Know this" card lists before the others), in small pictures with one grey
   range per film, and the middle brightness and the brightest pixels of every time point. For files
   per time point these are the recorded image summaries; for an image with several time points the
   same summary (normalization's `image_summaries`) of the histogram rows of each time point, the

@@ -69,7 +69,14 @@ def times(ratio: float | None) -> str:
         return "∞×"
     if ratio >= 99.5:
         return f"{ratio:,.0f}×" if ratio < 1e9 else f"{ratio:.1e}×"
-    return f"{ratio:.2f}×" if 0.95 < ratio < 1.05 else f"{ratio:.2g}×"
+    short = f"{ratio:.2f}" if 0.95 < ratio < 1.05 else f"{ratio:.2g}"
+    if ratio > 0 and _twofold(float(short)) != _twofold(ratio):
+        short = f"{ratio:.4g}"  # 1.99 is never written as 2: the page counts it as less
+    return f"{short}×"
+
+
+def _twofold(ratio: float) -> bool:
+    return abs(math.log2(ratio)) >= 1
 
 
 def _tip(*lines: str) -> str:
@@ -377,17 +384,21 @@ def image_map(
         )
     if first in channels:
         channels = [first, *(c for c in channels if c != first)]
-    key = (
+    scale = (
         '<p class="plot-key"><span>dimmer '
         + "".join(f'<i class="swatch d{i}"></i>' for i in range(7))
         + " brighter than the middle image of its condition (ends: 2.4× or more)</span><span>"
         f'<i class="swatch d3 named"></i>flagged: {plural(len(set(flagged)), "image")}, as in the '
-        "table at the top</span></p>"
+        "table at the top"
     )
-    panels = [
-        (c, key + _one_map(inputs, intensity, (c, measured.get(c, MEDIAN)), flagged))
-        for c in channels
-    ]
+    panels = []
+    for c in channels:
+        here = {item for i in intensity.warnings if i.channel == c for item in i.items}
+        some = (
+            f"; {len(here & set(flagged))} of them in {esc(c)}" if flagged and channels[1:] else ""
+        )
+        drawn = _one_map(inputs, intensity, (c, measured.get(c, MEDIAN)), flagged)
+        panels.append((c, f"{scale}{some}</span></p>{drawn}"))
     return tabs_html("image-map", panels, "Channels")
 
 

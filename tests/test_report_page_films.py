@@ -16,6 +16,7 @@ import pytest
 import tifffile
 from morphobricks_normalization.summaries import image_summaries
 
+from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
@@ -26,16 +27,19 @@ from morphobricks_preprocessing.report_page_films import (
     films,
     films_overview,
     shown_films,
+    unseen_films,
 )
+from morphobricks_preprocessing.report_page_front import KEEP, listed_time_points
 from morphobricks_preprocessing.report_page_groups import repeat_groups, with_times
 from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_pictures import read_pictures
+from morphobricks_preprocessing.report_page_sections import data_section, images_section
 from morphobricks_preprocessing.report_page_shots import film_shots, plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_svg import time_graph
 from morphobricks_preprocessing.run_inputs import RunInputs
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import intensity, with_findings
+from report_page_fixtures import SPREAD, card, intensity, with_findings
 
 TIMES = 5
 
@@ -137,6 +141,52 @@ def test_one_film_of_each_condition_comes_first_and_the_others_are_counted(input
     assert len(shown_films(wide.manifest.files)) == CONDITIONS
     intro = films_overview(planned(wide))[2]
     assert "12 of 15 films are shown. None of: c12, c13, c14." in intro
+
+
+def recordings(inputs, count, odd):
+    """``count`` recordings of six files each; the last file of those in ``odd`` stands out."""
+    values = {f"e{n}": [*SPREAD[:5], (105, 9000 if n in odd else 515)] for n in range(count)}
+    found = intensity({"a": values})
+    names = [f"a/e{n}/E{n}_t{t}.tif" for n in range(count) for t in range(1, 7)]
+    summaries = [
+        replace(s, source_relative_path=p) for s, p in zip(found.summaries, names, strict=True)
+    ]
+    page = with_files(inputs, *((p, 1) for p in names))
+    return with_findings(page, summaries_report(summaries, IntensityCheckSettings()))
+
+
+def test_the_recordings_of_the_listed_time_points_are_the_ones_shown(inputs):
+    page = recordings(inputs, 9, odd=(7, 8))
+    assert listed_time_points(page) == {"a/e7/E7_t6.tif", "a/e8/E8_t6.tif"}
+    paths = [s.path for s in film_shots(page) if s.key.endswith("-0")]
+    assert paths == [f"a/e{n}/E{n}_t1.tif" for n in (7, 8, 0, 1, 2, 3)]
+    assert unseen_films(page) == [] and "no room there" not in " ".join(steps(page))
+    assert films_overview(planned(page))[3].index("E7_t1") < films_overview(planned(page))[3].index(
+        "E0_t1"
+    )
+
+
+def test_a_listed_recording_without_room_is_named(inputs):
+    page = recordings(inputs, 9, odd=range(1, 9))
+    assert unseen_films(page) == ["a/e7/E7_t1.tif to E7_t6.tif", "a/e8/E8_t1.tif to E8_t6.tif"]
+    assert "(no room there for a/e7/E7_t1.tif to E7_t6.tif, a/e8/" in steps(page)[0]
+
+
+def steps(page):
+    """What the card on the listed time points asks for."""
+    return card(page, "8 time points" if len(listed_time_points(page)) == 8 else "2 time").steps
+
+
+def test_no_table_says_to_remove_a_listed_time_point(inputs):
+    page = recordings(inputs, 2, odd=(1,))
+    path = "a/e1/E1_t6.tif"
+    remove = "If it is faulty, remove it from the experiment"
+    assert remove in page.findings.intensity.warnings[0].action
+    issue = {"code": "image_intensity_outlier", "severity": "warning", "message": "Far."}
+    issues = [{**issue, "paths": [path], "action": remove}]
+    page = replace(page, run_report={**(inputs.run_report or {}), "issues": issues})
+    for section in (images_section(page), data_section(page)):
+        assert remove not in section.body and KEEP in section.body
 
 
 def test_planes_and_kept_stacks_have_no_film(inputs):

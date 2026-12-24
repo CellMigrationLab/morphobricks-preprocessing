@@ -147,7 +147,24 @@ def test_the_wrong_mask_card_says_no_more_than_was_measured(inputs):
     assert not any("other masks" in step for step in card.steps)  # this run has one mask
     assert "do not match" not in card.title + card.found + text(experiment_card(inputs))
     said = more._checked_headline(4, 4, 0, 0, 1)
-    assert said.endswith("but in 1 image they may not match")
+    assert "in 1 image the outlines may not match" in said and "was not checked" not in said
+
+
+def test_the_masks_are_not_called_unchecked_when_one_may_not_match(inputs):
+    files = tuple(replace(f, state="checked") for f in inputs.masks.files)
+    page = replace(inputs, masks=replace(inputs.masks, files=files))
+    assert more.masks_section(page).chips == ("check",)
+    fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
+    fine = replace(page, follows=replace(inputs.follows, found=fits))
+    assert more.masks_section(fine).chips == ("format",)
+
+
+def test_with_two_images_the_card_speaks_of_the_other_one(inputs):
+    (card,) = astray_card(inputs, [])
+    assert "In most other images one is." in card.found
+    two = tuple(i for i in inputs.follows.found if i.path in (WRONG, PATHS[0]))
+    (card,) = astray_card(replace(inputs, follows=replace(inputs.follows, found=two)), [])
+    assert "In the other image one is." in card.found
 
 
 def test_the_other_masks_of_a_named_image_are_to_be_checked_too(inputs):
@@ -156,6 +173,7 @@ def test_the_other_masks_of_a_named_image_are_to_be_checked_too(inputs):
     masks = replace(inputs.masks, declared=declared, files=(*inputs.masks.files, *files))
     (card,) = astray_card(replace(inputs, masks=masks), [])
     assert "Doubt also Cells there" in card.found
+    assert card.title.startswith("The outlines of Cells, Nuclei may not match")
 
 
 def test_most_images_are_read_in_the_channel_of_their_mask_only(run, inputs, monkeypatch):
@@ -312,7 +330,9 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
             "the outlines of Nuclei may be wrong in 1 image; missing outlines not checked: Nuclei",
         ],
     ]
-    assert "no image flagged; 1 image whose outlines may not match" in card
+    alone = "no image flagged (too few images to compare them with each other); "
+    assert f"{alone}1 image whose outlines may not match" in card
+    assert "the order can differ" in card and "alphabetical" not in card
     assert text(run[2]).index("The experiment") < text(run[2]).index("What was checked")
     assert "Run the mask step to see the number of cells per image" in run[1]
 
@@ -392,8 +412,29 @@ def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
     line = saturation_line(with_findings(inputs, found))
     for said in (line, none, shown):  # clipped at 4,095 in 16-bit files is not seen here
         assert "12-bit camera at 4,095" in said and "no saturation" not in said
+        assert "This page cannot see" in said and "not seen here" not in said
     assert "None of the 2 image channels has one" in none
     assert [percent(s) for s in (0, 1e-9, 0.01)] == ["0 %", "less than 0.001 %", "1 %"]
+
+
+def test_the_saturated_share_of_a_movie_is_said_to_be_of_all_its_time_points(inputs):
+    found = intensity({"A": {"day1": [(100, 900)]}})
+    summary = replace(found.summaries[0], saturated_fraction=(0.0004,))
+    page = with_findings(inputs, replace(found, summaries=(summary,)))
+    entry = replace(inputs.manifest.files[0], relative_path=summary.source_relative_path)
+    page = replace(page, manifest=replace(inputs.manifest, files=(entry,)))
+    assert "time points" not in saturation_line(page)
+    page = replace(page, manifest=replace(inputs.manifest, files=(replace(entry, t_count=43),)))
+    assert "its 43 time points together, one alone can have more" in saturation_line(page)
+
+
+def test_a_colour_that_is_full_alone_is_not_called_glass(inputs):
+    found = intensity({"A": {"day1": [(100, 255)]}}, ("B", "G", "R"))
+    summary = replace(found.summaries[0], saturated_fraction=(0.0, 0.0, 0.0013))
+    page = with_findings(inputs, replace(found, summaries=(summary,)))
+    page = replace(page, manifest=replace(inputs.manifest, image_type=RGB))
+    shown = saturation_html(page)
+    assert "in all three colours" in shown and "it can be a strong stain" in shown
 
 
 @pytest.mark.parametrize(

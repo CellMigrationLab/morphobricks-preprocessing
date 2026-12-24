@@ -36,9 +36,15 @@ from morphobricks_preprocessing.report_page_more import (
     mask_content_lines,
     masks_section,
 )
-from morphobricks_preprocessing.report_page_sections import Figures, data_section, images_section
+from morphobricks_preprocessing.report_page_sections import (
+    Figures,
+    data_section,
+    images_section,
+    repeats_section,
+)
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
+from report_page_fixtures import intensity, with_findings
 
 
 @pytest.fixture(scope="module")
@@ -179,6 +185,39 @@ def test_undescribed_repeats_allow_an_exploration_only(inputs):
     assert short_comparison(found).endswith("exploration, the biological repeats are not described")
 
 
+def test_repeats_nobody_described_are_never_counted_as_one(inputs):
+    values = {c: {"single": [(100, 900), (100, 900)]} for c in "AB"}
+    found = _design(inputs, {"single": {"A": "single", "B": "single"}})
+    more = tuple(replace(f, relative_path=f"{f.labels[0]}/b.tif") for f in found.manifest.files)
+    files = (*found.manifest.files, *more)
+    found = replace(found, manifest=replace(found.manifest, files=files))
+    found = with_findings(found, intensity(values))
+    table = conditions_section(found, Figures([], 0, [])).body
+    assert table.count(">not described</td>") == 4  # biological and technical, two conditions
+    repeats = repeats_section(found, Figures([], 10_000, [])).body
+    assert "nobody described the repeats" in repeats
+    assert "one biological repeat" not in repeats and "No action is needed" not in repeats
+
+
+def test_technical_repeats_are_counted_only_where_folders_name_them(inputs):
+    found = _design(inputs, NINE)
+    line = "<span>technical repeats, all conditions: <b>{}</b></span>"
+    assert line.format("not described") in data_section(found).body
+    files = tuple(
+        replace(f, labels=(*f.labels[:2], f"well{i % 2}"))
+        for i, f in enumerate(found.manifest.files)
+    )
+    wells = replace(found, manifest=replace(found.manifest, files=files))
+    assert line.format(27) in data_section(wells).body
+
+
+def test_the_image_type_is_what_was_described_not_the_kind_of_light(inputs):
+    shown = data_section(inputs).body  # transmitted light and SHG are separate channels too
+    assert "separate channels" in shown and "fluorescence" not in shown
+    colour = replace(inputs, manifest=replace(inputs.manifest, image_type="rgb"))
+    assert "colour (RGB)" in data_section(colour).body
+
+
 def test_a_channel_imaged_in_fewer_repeats_is_named(inputs):
     found = _design(inputs, NINE, {"r2": ("DNA", "pMLC"), "r1": ("DNA",), "r3": ("DNA",)})
     text = comparison_text(found)
@@ -314,10 +353,12 @@ def test_a_projection_is_said(inputs):
     assert "1 of 2 images are Z projections." in data_section(found).headline
 
 
-def _pair(child, parent, none, outside=0, relation="inside", direct=True):
+def _pair(child, parent, none, outside=0, relation="inside", direct=True, across=(0, 0)):
     evidence = {
         "children": 1000,
         "inside": 1000 - outside,
+        "split_between_parents": across[0],
+        "ambiguous_parent": across[1],
         "outside_parents": outside,
         "parents_with_0_children": none,
         "parents_with_1_child": 900,
@@ -334,15 +375,16 @@ def test_cells_without_a_nucleus_are_said_in_words(inputs):
             _pair("Nuclei", "Cells", 660, 3),
             _pair("Nuclei", "Cells2", 5, 0, "same_objects"),
             _pair("Spots", "Cells", 7, 0, direct=False),
-            _pair("Nuclei", "<i>", 1, 0),
+            _pair("Nuclei", "<i>", 6, 0, across=(5, 1)),
         )
 
     masks = replace(
         inputs.masks, relationships=Report(), declared=(("cells", "Cells", "instances"),)
     )
     assert mask_content_lines(masks) == [
-        "cells without any Nuclei: 660 of 1,632 (40 %)",
-        "<i> without any Nuclei: 1 of 973 (less than 1 %)",
+        "cells with no Nuclei inside: 660 of 1,632 (40 %)",
+        "<i> with no Nuclei inside: 6 of 978 (less than 1 %); Nuclei that cross the border of <i>, "
+        "counted in none: 6",
         "Nuclei outside every cells: 3 of 1,000 (less than 1 %)",
     ]
 

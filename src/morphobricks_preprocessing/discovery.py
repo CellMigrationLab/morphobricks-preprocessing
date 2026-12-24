@@ -548,8 +548,8 @@ class _Walker:
                 warning(
                     "non_tiff_file",
                     f"{plural(len(self.non_tiff), 'file')} "
-                    f"{'is not an image' if len(self.non_tiff) == 1 else 'are not images'}"
-                    " (TIFF, Aperio SVS or OME-Zarr) and will not be analysed.",
+                    f"{agree(self.non_tiff, 'is', 'are')} not in a format that is read "
+                    "(TIFF, Aperio SVS or OME-Zarr) and will not be analysed.",
                     self.non_tiff,
                     "No action needed if these are not images. Convert images in other "
                     "formats to TIFF or OME-Zarr to include them.",

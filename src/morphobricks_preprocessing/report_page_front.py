@@ -15,18 +15,23 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import replace
+from typing import Any
+
+from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
 
 from .frame_intervals import interval_rows
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import table_html
-from .report_page_findings import StandOut
+from .report_page_findings import StandOut, standing_out
 from .report_page_model import Action, PageInputs
 from .validation import agree, plural
 
 _TIME = re.compile(r"(?<=[_\-. ])t(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
 """A time point in an image's name, such as ``embryo1_t051``."""
+KEEP = "Do not leave a time point out only because it is listed: a sample changes with time."
 SERIES = 3
 """Images whose names differ only in the time point, from which they are one recording."""
 
@@ -107,8 +112,34 @@ def in_named_series(inputs: PageInputs) -> set[str]:
     return {path for paths in named_series(inputs) for path in paths}
 
 
-def series_card(found: Sequence[StandOut], total: int) -> list[Action]:
-    """Return the note on time points far from the rest of their repeat; none without any."""
+def listed_time_points(inputs: PageInputs) -> set[str]:
+    """Return the images :func:`series_card` lists."""
+    moving, intensity = in_named_series(inputs), inputs.findings.intensity
+    if not moving or intensity is None:
+        return set()
+    return {i.path for i in standing_out(intensity) if i.path in moving}
+
+
+def time_point_advice(issues: Iterable[Any], moving: set[str]) -> list[Any]:
+    """Return ``issues`` (recorded ones, or a check's own), time points with advice of their own.
+
+    The check's own advice is to leave a faulty image out, the opposite of :func:`series_card`.
+    """
+    found = []
+    for i in issues:
+        recorded = isinstance(i, Mapping)
+        code, paths = (i.get("code"), i.get("paths")) if recorded else (i.code, i.items)
+        if code == IMAGE_INTENSITY_OUTLIER and paths and moving.issuperset(paths):
+            i = {**i, "action": KEEP} if recorded else replace(i, action=KEEP)
+        found.append(i)
+    return found
+
+
+def series_card(found: Sequence[StandOut], total: int, unseen: str = "") -> list[Action]:
+    """Return the note on time points far from the rest of their repeat; none without any.
+
+    ``unseen`` names their recordings that the card on films has no room for.
+    """
     if not found:
         return []
     rows = [
@@ -124,9 +155,11 @@ def series_card(found: Sequence[StandOut], total: int) -> list[Action]:
             "points of recordings. A sample changes with time (cells divide, tissue grows), so "
             "they are not listed as images that may be faulty.",
             (
-                "Look at brightness along each recording, in the card on films. A slow change is "
-                "usual; one time point unlike those before and after it can be a fault.",
-                "Do not leave time points out only because they are listed here.",
+                "Look at brightness along each recording, in the card on films"
+                + (f" (no room there for {unseen}: play these yourself)" if unseen else "")
+                + ". A slow change is usual; one time point unlike those before and "
+                "after it can be a fault.",
+                KEEP,
             ),
             f"<details><summary>The {plural(len(found), 'time point')}</summary>"
             f"{table_html(('image', 'channel', 'brightness'), rows)}</details>",
@@ -160,10 +193,12 @@ def quality_gap(inputs: PageInputs) -> str:
 
 __all__ = [
     "in_named_series",
+    "listed_time_points",
     "named_series",
     "quality_gap",
     "series_card",
     "series_facts",
     "series_of",
     "time_of",
+    "time_point_advice",
 ]

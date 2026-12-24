@@ -27,6 +27,7 @@ from .report_page_design import (
     picture_html,
     repeats_question,
     short_comparison,
+    shown_repeats,
 )
 from .report_page_front import in_named_series, quality_gap, series_facts
 from .report_page_illumination import light_short
@@ -42,6 +43,7 @@ from .report_page_outlines import (
     never_checked,
     row_marks,
 )
+from .report_page_repeats import outlier_groups
 from .report_page_saturation import saturation_line
 from .report_page_size import size_text
 from .validation import plural
@@ -84,20 +86,19 @@ def _spread(values: Sequence[float]) -> str:
 
 def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
     """Return one row per condition."""
-    files, ids = inputs.manifest.files, inputs.repeat_names
+    files, repeats = inputs.manifest.files, shown_repeats(inputs)
     checked = any(f.image_kind != VOLUME for f in files) and inputs.findings.intensity is not None
     flagged, names, rows = flagged_images(inputs), condition_names(inputs), []
     marks = row_marks(inputs, [c.name for c in counts])
     for condition in sorted({f.labels[0] for f in files}):
         mine = [f for f in files if f.labels[0] == condition]
         paths = [f.relative_path for f in mine]
-        repeats = len({ids.get((condition, f.labels[1]), f.labels[1]) for f in mine})
         rows.append(
             (
                 f"all images ({NO_CONDITION})"
                 if condition == SINGLE
                 else names.get(condition, condition),
-                "not described" if repeats_question(inputs) or not ids else repeats,
+                repeats[condition],
                 len(mine),
                 *(_spread([c.objects[p] for p in paths if p in c.objects]) for c in counts),
                 "not checked" if not checked else sum(p in flagged for p in paths),
@@ -132,7 +133,7 @@ def _facts(inputs: PageInputs) -> list[str]:
             if inputs.manifest.image_type == RGB
             else f"{len(ids)} channels, in the order of the file (as Fiji shows them): "
             + ", ".join(f"{i} {c}" for i, c in enumerate(ids, 1))
-            + ". Elsewhere on this page they are in alphabetical order."
+            + ". Elsewhere on this page the order can differ."
         )
     else:
         found.append(
@@ -175,7 +176,13 @@ def experiment_card(inputs: PageInputs) -> str:
     said = [short_comparison(inputs)]
     planes = any(f.image_kind != VOLUME for f in inputs.manifest.files)
     if inputs.findings.intensity is not None and planes:
-        said.append(f"{plural(flagged, 'image')} flagged" if flagged else "no image flagged")
+        groups, small = outlier_groups(inputs.findings.intensity)
+        alone = (
+            " (too few images to compare them with each other)"
+            if groups and small == groups
+            else ""
+        )
+        said.append(f"{plural(flagged, 'image') if flagged else 'no image'} flagged{alone}")
     if quality_gap(inputs):
         said.append("image quality not, or not fully, checked")
     if differ := backgrounds(inputs):

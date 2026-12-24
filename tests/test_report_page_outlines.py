@@ -32,10 +32,12 @@ from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_objects import objects_card
 from morphobricks_preprocessing.report_page_outlines import (
     LARGE_SHARE,
+    Missing,
     _spans,
     alone_card,
     empty_times_card,
     missing_outlines,
+    missing_title,
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_summary import experiment_card
@@ -274,6 +276,14 @@ def test_a_mask_that_follows_its_channel_is_not_in_doubt(inputs):
     assert "the outlines of Cells may be wrong in 6 images" in experiment_card(page)
 
 
+def test_each_mask_is_named_with_its_own_conditions(inputs):
+    cells = Missing("cells", "AGP", {}, ("b",))
+    nuclei = Missing("nuclei", "DNA", {}, ("a", "b"))
+    assert missing_title(inputs, [cells, nuclei]) == (
+        "Many cells may have no outline in b, and many nuclei in a, b"
+    )
+
+
 # Outlines without a partner ----------------------------------------------------------------------
 
 
@@ -300,7 +310,7 @@ def test_many_cells_without_a_nucleus_have_a_card_with_the_worst_images(inputs):
     page = pairs(page, {"ctrl": [0] * EACH, "drug": [1, 5, 2, 0, 3, 1]})
     (card,) = alone_card(page)
     assert card.kind == "check"
-    assert card.title == "Cells without any Nuclei: 12 of 120 outlines (10 %)"
+    assert card.title == "Cells with no Nuclei inside: 12 of 120 outlines (10 %)"
     assert "drug 20 %" in card.found and "ctrl 0 %" in card.found
     rows = [r for r in card.body.split("<tr>") if r.startswith("<td>drug/")]
     assert rows[0].startswith("<td>drug/day1/01.tif</td>") and len(rows) == 5

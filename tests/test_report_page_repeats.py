@@ -23,6 +23,7 @@ from morphobricks_preprocessing.report_page_repeats import (
     differences_html,
     fold_text,
     found_everywhere,
+    measures_note,
     named_repeats,
     shared_differences,
 )
@@ -177,6 +178,10 @@ def test_the_percentile_figure_draws_percentiles_and_marks_its_own_differences(i
     assert max(median["points"]["y"]) == 101 and max(high["points"]["y"]) == 700
     assert not any(c["marked"] for c in median["clusters"])
     assert [c["repeat"] for c in high["clusters"] if c["marked"]] == ["day1", "day2"] * 3
+
+
+def test_the_brightest_pixels_are_said_to_miss_a_speck():
+    assert "a speck of very bright debris, do not show in it" in measures_note(report(SAME_DAY))
 
 
 def test_the_page_never_says_shifted():
