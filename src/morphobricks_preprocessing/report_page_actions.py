@@ -28,6 +28,7 @@ from .report_kit import chip, esc, row_html, table_html
 from .report_page_design import (
     PAIR,
     UNPAIRED,
+    control_card,
     gaps_by_channel,
     messages_html,
     named,
@@ -524,7 +525,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     handled |= told_codes(inputs) | stack_codes
     gaps = _channels(inputs, codes)
     handled |= {MISSING_CHANNEL} if gaps else set()
-    found += _general(inputs, handled) + gaps + names_card(inputs)
+    found += _general(inputs, handled) + gaps + control_card(inputs) + names_card(inputs)
     found += [a for a in outlines if a.kind != "check"]
     found += mask_cards(inputs, {i.path for i in images})
     answered = {key for a in found for key in a.sections}

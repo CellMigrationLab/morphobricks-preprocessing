@@ -22,7 +22,7 @@ from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_data import calibrated
 from .report_page_front import over_time
-from .report_page_model import PageInputs, Picture, scrub
+from .report_page_model import Action, PageInputs, Picture, scrub
 from .report_page_svg import number
 from .validation import plural
 
@@ -291,6 +291,38 @@ def named(names: Sequence[str]) -> str:
     return f"{shown} and {left} more" if left > 0 else shown
 
 
+def control_card(inputs: PageInputs) -> list[Action]:
+    """Return the question which condition is the control, when the description marks none.
+
+    Every condition is named and none is suggested: a name does not say that it is the control.
+    """
+    described = {} if inputs.description is None else inputs.description.conditions
+    if len(described) < 2 or any(c.reference for c in described.values()):
+        return []
+    names = [inputs.condition(c.source_folder) for c in described.values()]
+    *first, last = names[:NAMED_AT_MOST]
+    left = len(names) - NAMED_AT_MOST
+    which = f"{named(names)}" if left > 0 else f"{', '.join(first)} or {last}"
+    return [
+        Action(
+            "check",
+            f"No control is marked. Is it {which}?",
+            "The description does not say what each condition is compared with, so later steps "
+            "cannot know which one is the control. Nothing on this page depends on it.",
+            (
+                "If one is the control: in the notebook, open this experiment again and choose it "
+                "under “What is each condition compared against?” (step 1), then run "
+                "preprocessing again.",
+                "If there is no control, nothing needs to be done.",
+            ),
+            "",
+            ("conditions",),
+            "no control is marked",
+            compare=False,
+        )
+    ]
+
+
 def pixel_size_text(inputs: PageInputs) -> str:
     """Return what a missing pixel size means and how to give it; empty when none is missing."""
     files = inputs.manifest.files
@@ -452,6 +484,7 @@ __all__ = [
     "channel_gaps",
     "channel_orders",
     "comparison_text",
+    "control_card",
     "design_text",
     "messages_html",
     "named",
