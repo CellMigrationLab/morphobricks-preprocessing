@@ -1,0 +1,577 @@
+# TEMPORARY, not to be merged: does a new lab member's clean installation work on Windows and macOS?
+# Started only by a push to claude/clean-install-check. Reads the public repositories, writes nothing
+# to them. Made-up images only.
+name: Clean-install check (temporary)
+
+on:
+  push:
+    branches: [claude/clean-install-check]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clean-install-check
+  cancel-in-progress: true
+
+jobs:
+  analysis:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, python: "3.11"}
+          - {os: windows-latest, python: "3.14"}
+          - {os: macos-latest, python: "3.11"}
+          - {os: macos-latest, python: "3.14"}
+          # An Intel Mac: some packages no longer publish files for it.
+          - {os: macos-15-intel, python: "3.13"}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # A lab laptop has Windows' limit of 260 characters; GitHub's machines have it switched off.
+      - name: The path limit of an ordinary Windows computer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled 0
+      - name: Write the check
+        run: |
+          mkdir -p check
+          cat > check/driver.py <<'END_OF_CHECK'
+          """Clean-install check: a new lab member's first analysis, and what differs on Windows and macOS.
+
+          Usage: driver.py PART WORK   (PART: install | guide | paths | locks | notebooks)
+          Made-up images only. Every step prints one line "RESULT | part | step | ok/FAULT | detail".
+          """
+
+          import csv
+          import ctypes
+          import hashlib
+          import json
+          import os
+          import re
+          import shutil
+          import signal
+          import subprocess
+          import sys
+          import time
+          import urllib.request
+          from pathlib import Path
+
+          WIN = os.name == "nt"
+          PART, WORK = sys.argv[1], Path(sys.argv[2]).resolve()
+          ORG = "https://github.com/CellMigrationLab"
+          RAW = "https://raw.githubusercontent.com/CellMigrationLab"
+          GIT = {
+              "pp": ("morphobricks-preprocessing", f"git+{ORG}/morphobricks-preprocessing.git", "v0.11.3"),
+              "nn": ("morphobricks-normalization", f"git+{ORG}/morphobricks-normalization.git", "v0.12.1"),
+              "cp": ("cellpatcher", f"git+{ORG}/CellPatcher.git", "v0.12.0"),
+              "mc": ("morphocoverage", f"git+{ORG}/MorphoCoverage.git", "v0.4.0"),
+          }
+          ENVS = {  # the guides' installs: one program from its release; all four, release and main
+              "pp-rel": [("pp", None)],
+              "all-rel": [("pp", None), ("nn", None), ("cp", None), ("mc", None)],
+              "all-main": [("pp", "main"), ("nn", "main"), ("cp", "main"), ("mc", "main")],
+          }
+          OUT = "my_experiment_MorphoBricks_Preprocessing"
+          FAULTS = []
+
+
+          def result(step, ok, detail=""):
+              print(f"RESULT | {PART} | {step} | {'ok' if ok else 'FAULT'} | {detail}", flush=True)
+              if not ok:
+                  FAULTS.append(step)
+              return ok
+
+
+          def py(env):
+              return WORK / "envs" / env / ("Scripts/python.exe" if WIN else "bin/python")
+
+
+          def tool(env, name):
+              return py(env).with_name(name + (".exe" if WIN else ""))
+
+
+          def clean_env(**extra):
+              """The environment a lab member has: no Python setting of this workflow."""
+              keep = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "PIP_DIS", "MPL"))}
+              return keep | extra
+
+
+          def run(step, command, cwd, *, want=0, tail=12, contains=None, timeout=900, show=True, **env):
+              """Run one command as typed; its output is read as bytes, so its encoding is seen."""
+              began = time.monotonic()
+              try:
+                  done = subprocess.run([str(c) for c in command], cwd=cwd, env=clean_env(**env), timeout=timeout,
+                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                  code, raw = done.returncode, done.stdout
+              except subprocess.TimeoutExpired as exc:
+                  code, raw = "timeout", exc.stdout or b""
+              text = raw.decode("utf-8", "replace")
+              ok = code == want if want is not None else True
+              if contains is not None:
+                  ok = ok and contains in text
+              if "Traceback (most recent call last)" in text:
+                  ok = False
+              result(step, ok, f"exit {code}, {time.monotonic() - began:.1f} s")
+              if show or not ok:
+                  lines = text.splitlines()[-(tail if ok else 60):]
+                  print("\n".join("    " + line.encode("ascii", "backslashreplace").decode()[:600] for line in lines), flush=True)
+              return code, text
+
+
+          # ---------------------------------------------------------------- made-up images
+
+          MAKE = r'''
+          import csv, sys
+          from pathlib import Path
+          import numpy as np, tifffile
+          root, fields, side = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+          rng = np.random.default_rng(1)
+          yy, xx = np.mgrid[:side, :side]
+          rows, fovs = [], []
+          for ci, cond in enumerate(sys.argv[4].split("|")):
+              for r in (1, 2, 3):
+                  for f in range(1, fields + 1):
+                      img = rng.normal(200, 12, (2, side, side)).astype(np.float32)
+                      lab = np.zeros((side, side), np.uint16)
+                      name = f"{cond}/repeat_0{r}/field_{f:02d}.tif"
+                      n = 0
+                      for cy in range(40, 240, 60):
+                          for cx in range(40, 240, 60):
+                              n += 1
+                              rad = 14 + 3 * ci + rng.uniform(-3, 3)
+                              y, x = cy + rng.integers(-6, 7), cx + rng.integers(-6, 7)
+                              cell = (yy - y) ** 2 + (xx - x) ** 2 < rad ** 2
+                              lab[cell] = n
+                              img[0][cell] += 900 + 200 * ci
+                              img[1][cell] += 500 + 40 * r
+                              rows.append([name, cond, f"repeat_0{r}", f"repeat_0{r}", int(cell.sum()),
+                                           round(0.9 + rng.uniform(-.05, .05), 4), round(float(img[0][cell].mean()), 2)])
+                      fovs.append([name, cond, f"repeat_0{r}", f"repeat_0{r}"])
+                      p = root / "my_experiment" / name
+                      p.parent.mkdir(parents=True, exist_ok=True)
+                      tifffile.imwrite(p, img.clip(0, 65535).astype(np.uint16), imagej=True, resolution=(1 / 0.325,) * 2,
+                                       metadata={"axes": "CYX", "unit": "um"})
+                      m = root / "my_masks" / "Cells" / name
+                      m.parent.mkdir(parents=True, exist_ok=True)
+                      tifffile.imwrite(m, lab)
+          head = ["image_file", "condition", "biological_repeat", "repeat_group"]
+          for fn, h, d in (("features.csv", head + ["area", "circularity", "mean_intensity"], rows), ("fovs.csv", head, fovs)):
+              with open(root / fn, "w", newline="", encoding="utf-8") as fh:
+                  w = csv.writer(fh)
+                  w.writerow(h)
+                  w.writerows(d)
+          '''
+          SETTINGS = """[entry]
+          aim = "population"
+          features = ["area", "circularity", "mean_intensity"]
+          readout = "area"
+          observation_unit = "cell"
+          control = {condition = "ctrl"}
+          fovs = "fovs.csv"
+          """
+
+
+          def images(env, root, fields=2, side=256, conditions="ctrl|treated"):
+              script = WORK / "make_images.py"
+              script.write_text(MAKE, encoding="utf-8")
+              subprocess.run([str(py(env)), str(script), str(root), str(fields), str(side), conditions], check=True,
+                             env=clean_env(PYTHONUTF8="1"))
+              (root / "settings.toml").write_text(SETTINGS, encoding="utf-8")
+
+
+          def example(repository, page, name):
+              """The guide's own example, read from the page on main."""
+              with urllib.request.urlopen(f"{RAW}/{repository}/main/docs/{page}") as answer:
+                  text = answer.read().decode("utf-8")
+              return re.search(rf"<!-- (?:usage|example): {name} -->\s*```\w+\n(.*?)```", text, re.S)[1]
+
+
+          def digest(folder, name="plane_histograms.parquet"):
+              return hashlib.sha256((folder / name).read_bytes()).hexdigest()
+
+
+          # ---------------------------------------------------------------- 1. install
+
+          def install():
+              print(sys.version, sys.platform, flush=True)
+              if WIN:
+                  subprocess.run(["reg", "query", r"HKLM\SYSTEM\CurrentControlSet\Control\FileSystem", "/v", "LongPathsEnabled"])
+              for env, programs in ENVS.items():
+                  subprocess.run([sys.executable, "-m", "venv", str(WORK / "envs" / env)], check=True)
+                  began = time.monotonic()
+                  for key, ref in programs:
+                      name, url, tag = GIT[key]
+                      run(f"{env}: pip install {name}@{ref or tag}", [py(env), "-m", "pip", "install", f"{name} @ {url}@{ref or tag}"],
+                          WORK, tail=2)
+                  took = time.monotonic() - began
+                  run(f"{env}: pip check", [py(env), "-m", "pip", "check"], WORK, tail=5)
+                  size = sum(p.stat().st_size for p in (WORK / "envs" / env).rglob("*") if p.is_file()) / 1e6
+                  _, listed = run(f"{env}: pip freeze", [py(env), "-m", "pip", "freeze"], WORK, show=False)
+                  print(f"    {env}: {took:.0f} s, {size:.0f} MB")
+                  print("    " + "; ".join(line for line in listed.splitlines() if re.match(
+                      r"(?i)(morpho|cellp|numpy|scipy|pyarrow|imagecodecs|tifffile|numba|llvmlite|scikit|umap)", line)), flush=True)
+
+
+          # ---------------------------------------------------------------- 2. the guides, word for word
+
+          def commands(env, cwd, exp="my_experiment", masks="my_masks", out=OUT, channels="COL,FN"):
+              pp = tool(env, "morphobricks-preprocessing")
+              yield "describe", [pp, "describe", exp]
+              yield "describe --publish", [pp, "describe", exp, "--channels", channels, "--image-type", "channels", "--accept-ids",
+                                           "--comparable", "--confirmed-on", "2026-12-24", "--publish"]
+              yield "check", [pp, "check", exp]
+              yield "run", [pp, "run", exp]
+              yield "declare-masks", [pp, "declare-masks", "--output", out, "--masks", masks, "--type", "Cells=instances"]
+              yield "run --masks", [pp, "run", exp, "--masks", masks]
+              yield "masks", [pp, "masks", "--output", out]
+              if tool(env, "cellpatcher").exists():
+                  cp = tool(env, "cellpatcher")
+                  yield "cellpatcher settings", [cp, "settings", "-o", "cellpatcher.toml"]
+                  yield "cellpatcher check", [cp, "check", out, "--settings", "cellpatcher.toml"]
+                  yield "cellpatcher run", [cp, "run", out, "--settings", "cellpatcher.toml"]
+
+
+          def outputs(label, folder):
+              """The files a finished run must hold, and that the page shows in a browser."""
+              names = ["plane_histograms.parquet", "morphobricks.toml", "run_manifest.json", "report.html", "image_qc.csv",
+                       "discovery_report.txt", "mask_relationships.json"]
+              missing = [n for n in names if not (folder / n).is_file()]
+              result(f"{label}: outputs", not missing, f"missing {missing}" if missing else "all there")
+              browser(f"{label}: report page", folder / "report.html", "repeat_01")
+
+
+          def browser(label, page, word):
+              places = [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome",
+                        "/opt/pw-browsers/chromium"]
+              chrome = next((p for p in places if Path(p).is_file()), None)
+              if chrome is None or not page.is_file():
+                  print(f"    {label}: not opened (browser {chrome}, page {page.is_file()})")
+                  return
+              shot = WORK / "shots" / (re.sub(r"\W+", "_", label) + ".png")
+              shot.parent.mkdir(exist_ok=True)
+              base = [chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--no-sandbox", f"--user-data-dir={WORK / 'chrome'}"]
+              try:
+                  subprocess.run([*base, "--window-size=1200,1600", f"--screenshot={shot}", page.as_uri()], timeout=90, capture_output=True)
+                  done = subprocess.run([*base, "--dump-dom", page.as_uri()], timeout=90, capture_output=True)
+                  text = done.stdout.decode("utf-8", "replace")
+                  result(label, word in text and shot.is_file(), f"{len(text)} characters shown, picture {shot.is_file()}")
+              except subprocess.TimeoutExpired:
+                  print(f"    {label}: the browser did not end in 90 s (not a fault of the page)")
+
+
+          def guide():
+              for env in ENVS:
+                  root = WORK / f"guide-{env}"
+                  images(env, root)
+                  for step, command in commands(env, root):
+                      run(f"{env}: {step}", command, root, tail=3)
+                  outputs(env, root / OUT)
+                  if tool(env, "morphocoverage").exists():
+                      mc = tool(env, "morphocoverage")
+                      run(f"{env}: morphocoverage check", [mc, "check", "features.csv", "--settings", "settings.toml"], root, tail=1)
+                      run(f"{env}: morphocoverage run", [mc, "run", "features.csv", "--settings", "settings.toml"], root, tail=3)
+                      browser(f"{env}: coverage page", root / "features__morphocoverage" / "report.html", "treated")
+              # The guides' Python examples as scripts: no __main__ guard, as printed on the page.
+              env, root = "all-main", WORK / "guide-python"
+              images(env, root)
+              scripts = [
+                  ("preprocessing first-analysis", example("morphobricks-preprocessing", "usage.md", "first-analysis")),
+                  ("preprocessing settings", example("morphobricks-preprocessing", "usage.md", "settings")),
+                  ("preprocessing existing-masks", example("morphobricks-preprocessing", "advanced/masks.md", "existing-masks")
+                   .replace(', "Tissue": "binary"', "")),
+                  ("cellpatcher first-analysis", example("CellPatcher", "usage.md", "first-analysis")),
+                  ("morphocoverage first-analysis", example("MorphoCoverage", "usage.md", "first-analysis")),
+              ]
+              for number, (step, code) in enumerate(scripts):
+                  (root / f"example_{number}.py").write_text(code, encoding="utf-8")
+                  run(f"python: {step}", [py(env), f"example_{number}.py"], root, tail=4)
+                  if step.startswith("morphocoverage") and FAULTS and FAULTS[-1].endswith(step):
+                      # Is it only the text encoding of a redirected output? A real console shows it.
+                      shutil.rmtree(root / "features__morphocoverage", ignore_errors=True)
+                      run(f"python: {step} (output as UTF-8)", [py(env), f"example_{number}.py"], root, PYTHONIOENCODING="utf-8")
+
+
+          # ---------------------------------------------------------------- 3. folder names and places
+
+          def paths():
+              env = "all-main"
+              deep = "a long folder name of an experiment " * 3
+              places = {
+                  "spaces and accents": (WORK / "Mäkelä lab, José & Zoë (2026)" / "Expérience n°1", "contrôle|traité 10 µM"),
+                  "letters outside the Windows code page": (WORK / "実験 データ" / "Опыт α-actinin", "ctrl|treated"),
+                  "long path": (WORK / deep.strip() / deep.strip(), "ctrl|treated"),
+              }
+              for label, (root, conditions) in places.items():
+                  try:
+                      images(env, root, conditions=conditions)
+                  except (OSError, subprocess.CalledProcessError) as exc:
+                      print(f"    {label}: the images could not be made here: {exc}"[:500])
+                      short = WORK / "short-names"
+                      images(env, short, conditions=conditions)
+                      continue
+                  longest = max(len(str(p)) for p in root.rglob("*"))
+                  print(f"  {label}: longest path of the images {longest} characters")
+                  accents = conditions != "ctrl|treated"
+                  for step, command in commands(env, root):
+                      if accents and step == "describe --publish":
+                          # An ID is ASCII: the page's --accept-ids is tried first, and its answer is recorded.
+                          run(f"{label}: {step}", command, root, want=None, tail=8)
+                          continue
+                      run(f"{label}: {step}", command, root, tail=4)
+                  outputs(label, root / OUT)
+                  if len(FAULTS) > 25:
+                      break
+              if WIN:  # absolute paths on two drives, with backslashes, one with a trailing one
+                  other = Path("C:/mb_check") if WORK.drive.upper() == "D:" else Path("D:/mb_check")
+                  if Path(other.drive + "/").exists():
+                      images(env, other)
+                      home = WORK / "elsewhere"
+                      home.mkdir(exist_ok=True)
+                      shutil.copytree(other / "my_masks", home / "my masks")
+                      for step, command in commands(env, home, exp=str(other / "my_experiment"), masks=str(home / "my masks"),
+                                                    out=str(other / OUT)):
+                          run(f"two drives: {step}", command, home, tail=3)
+                      outputs("two drives", other / OUT)
+
+
+          # ---------------------------------------------------------------- 4. locks, publishing, workers, interruption
+
+          def published(env, root):
+              pp = tool(env, "morphobricks-preprocessing")
+              subprocess.run([str(pp), "describe", "my_experiment", "--channels", "COL,FN", "--image-type", "channels", "--accept-ids",
+                              "--comparable", "--confirmed-on", "2026-12-24", "--publish"], cwd=root, check=True, capture_output=True,
+                             env=clean_env())
+              return pp
+
+
+          CTRL_C = r'''
+          import ctypes, signal, subprocess, sys, time
+          signal.signal(signal.SIGINT, lambda *a: None)
+          log = open(sys.argv[1], "wb")
+          child = subprocess.Popen(sys.argv[2:], stdout=log, stderr=subprocess.STDOUT)
+          end = time.time() + 120
+          while time.time() < end and b"[4/" not in open(sys.argv[1], "rb").read():
+              time.sleep(0.02)
+          ctypes.windll.kernel32.GenerateConsoleCtrlEvent(0, 0)
+          code = child.wait(120)
+          log.close()
+          sys.exit(code & 0x7F if code else 0)
+          '''
+
+
+          def locks():
+              env = "all-main"
+              base = WORK / "locks"
+              images(env, base, fields=6, side=1200)
+              pp = published(env, base)
+              out = base / OUT
+
+              # Several images at once give the same bytes as one at a time.
+              sums = {}
+              for workers in ("1", "4"):
+                  for name in ("plane_histograms.parquet", "run_manifest.json"):
+                      (out / name).unlink(missing_ok=True)
+                  run(f"run --workers {workers}", [pp, "run", "my_experiment", "--workers", workers, "--mode", "full"], base, tail=2, want=None)
+                  if (out / "plane_histograms.parquet").is_file():
+                      sums[workers] = digest(out)
+              if len(sums) < 2:
+                  run("run --help (options)", [pp, "run", "--help"], base, tail=60)
+              result("same histogram file with 1 and 4 workers", len(set(sums.values())) == 1 and len(sums) == 2, str(sums)[:200])
+              good = digest(out)
+
+              # Two runs on one output folder at once: one works, the other says so.
+              two = [subprocess.Popen([str(pp), "run", "my_experiment", "--mode", "full"], cwd=base, env=clean_env(), stdout=subprocess.PIPE,
+                                      stderr=subprocess.STDOUT) for _ in range(2)]
+              texts = [p.communicate(timeout=600)[0].decode("utf-8", "replace") for p in two]
+              codes = sorted(p.returncode for p in two)
+              result("two runs at once: one refused in words", codes == [0, 1] and not any("Traceback" in t for t in texts), str(codes))
+              for t, p in zip(texts, two, strict=True):
+                  if p.returncode:
+                      print("    " + t.strip()[-700:].encode("ascii", "backslashreplace").decode())
+
+              # An interrupted run: killed, then Ctrl+C, then started again.
+              for how in ("killed", "Ctrl+C"):
+                  log = base / f"stopped {how[:4]}.log"
+                  full = [str(pp), "run", "my_experiment", "--mode", "full", "--workers", "1"]
+                  if how == "Ctrl+C" and WIN:
+                      helper = WORK / "ctrl_c.py"
+                      helper.write_text(CTRL_C, encoding="utf-8")
+                      subprocess.run([str(py(env)), str(helper), str(log), *full], cwd=base, env=clean_env(PYTHONUNBUFFERED="1"),
+                                     creationflags=subprocess.CREATE_NEW_CONSOLE, timeout=300)
+                  else:
+                      with log.open("wb") as sink:
+                          child = subprocess.Popen(full, cwd=base, env=clean_env(PYTHONUNBUFFERED="1"), stdout=sink, stderr=subprocess.STDOUT)
+                          end = time.monotonic() + 120
+                          while time.monotonic() < end and b"[4/" not in log.read_bytes() and child.poll() is None:
+                              time.sleep(0.02)
+                          if how == "Ctrl+C":
+                              child.send_signal(signal.SIGINT)
+                          elif WIN:
+                              subprocess.run(["taskkill", "/T", "/F", "/PID", str(child.pid)], capture_output=True)
+                          else:
+                              child.kill()
+                          child.wait(120)
+                  text = log.read_bytes().decode("utf-8", "replace")
+                  print(f"  {how}: last words: " + text.strip()[-400:].encode("ascii", "backslashreplace").decode())
+                  result(f"{how}: stopped before the end", "Preprocessing completed" not in text)
+                  result(f"{how}: no traceback shown", "Traceback" not in text)
+                  result(f"{how}: earlier results untouched", digest(out) == good)
+                  print("    left: " + ", ".join(sorted(p.name for p in out.iterdir())))
+                  code, _ = run(f"{how}: run again", [pp, "run", "my_experiment"], base, want=None, tail=14)
+                  if code:
+                      run(f"{how}: run again as its message says", [pp, "run", "my_experiment", "--remove-stale-lock"], base, tail=6)
+                  result(f"{how}: same histograms after running again", digest(out) == good)
+                  print("    left: " + ", ".join(sorted(p.name for p in out.iterdir())))
+
+              # The report open in a browser, a table open in Excel (which lets others read, not replace it).
+              if WIN:
+                  create = ctypes.windll.kernel32.CreateFileW
+                  create.restype = ctypes.c_void_p
+                  for name in ("image_qc.csv", "report.html", "plane_histograms.parquet"):
+                      before = {n: digest(out, n) for n in ("plane_histograms.parquet", "run_manifest.json")}
+                      handle = create(str(out / name), 0x80000000, 1, None, 3, 0x80, None)  # read, others may read
+                      code, text = run(f"{name} open in another program: run", [pp, "run", "my_experiment", "--mode", "full"], base, want=None, tail=14)
+                      ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(handle))
+                      result(f"{name} open: said in words", code == 0 or name in text, f"exit {code}")
+                      print("    earlier files unchanged: " + str({n: digest(out, n) == b for n, b in before.items()}))
+                      run(f"{name} closed again: run", [pp, "run", "my_experiment"], base, tail=6)
+                      print("    left: " + ", ".join(sorted(p.name for p in out.iterdir())))
+
+
+          # ---------------------------------------------------------------- 5. the notebooks
+
+          RUN_NOTEBOOK = r'''
+          import sys, time, re
+          from pathlib import Path
+          import nbformat
+          from nbclient import NotebookClient
+          from nbclient.exceptions import CellExecutionError
+          path = Path(sys.argv[1]); cells = int(sys.argv[2])
+          nb = nbformat.read(path, as_version=4)
+          client = NotebookClient(nb, timeout=1500, kernel_name="python3", resources={"metadata": {"path": str(path.parent)}}, store_widget_state=True)
+          code = 0
+          with client.setup_kernel():
+              done = 0
+              for index, cell in enumerate(nb.cells):
+                  if cell.cell_type != "code":
+                      continue
+                  began = time.time()
+                  try:
+                      client.execute_cell(cell, index)
+                  except CellExecutionError as exc:
+                      code = 1
+                      print("STOPPED in code cell", done + 1, str(exc)[-1500:])
+                  text = "".join(o.get("text", "") for o in cell.outputs)
+                  text = re.sub("\\x1b\\[[0-9;?]*[A-Za-z]", "", text)
+                  shown = [x for x in text.splitlines() if x.strip() and not x.startswith("  ") and "cached" not in x]
+                  print(f"--- code cell {done + 1}: {time.time() - began:.0f} s\n" + "\n".join(shown)[-900:])
+                  done += 1
+                  if code or done == cells:
+                      break
+              state = client.widget_state
+              words = " ".join(str(w.get(k, "")) for w in state.values() for k in ("value", "description", "titles"))
+              print("WIDGETS", len(state)); print("WORDS", " ".join(re.sub("<[^>]*>", " ", words).split())[:200000])
+          sys.exit(code)
+          '''
+
+
+          def notebooks():
+              script = WORK / "run_notebook.py"
+              script.write_text(RUN_NOTEBOOK, encoding="utf-8")
+              wanted = [("morphobricks-preprocessing", "notebooks/MorphoBricks_Preprocessing.ipynb", 3, "Images"),
+                        ("CellPatcher", "notebooks/CellPatcher/CellPatcher.ipynb", 2, None),
+                        ("MorphoCoverage", "notebooks/MorphoCoverage_Workflows_Example/MorphoCoverage_Workflows_Example.ipynb", 2, None)]
+              for repository, page, cells, word in wanted:
+                  env = "nb-" + repository
+                  subprocess.run([sys.executable, "-m", "venv", str(WORK / "envs" / env)], check=True)
+                  run(f"{repository}: pip install jupyterlab", [py(env), "-m", "pip", "install", "jupyterlab", "nbclient"], WORK, tail=1)
+                  folder = WORK / f"notebook {repository}"
+                  folder.mkdir()
+                  target = folder / Path(page).name
+                  with urllib.request.urlopen(f"{RAW}/{repository}/main/{page}") as answer:
+                      target.write_bytes(answer.read())
+                  # The environment's Scripts folder first on the PATH, as an activated environment has it.
+                  path = str(py(env).parent) + os.pathsep + os.environ["PATH"]
+                  _, text = run(f"{repository}: notebook, first {cells} code cells", [py(env), str(script), str(target), str(cells)], folder,
+                                tail=60, timeout=1800, PATH=path, VIRTUAL_ENV=str(WORK / "envs" / env), PYTHONIOENCODING="utf-8")
+                  if word:
+                      result(f"{repository}: its first step is shown", word in text.split("WORDS", 1)[-1])
+                  if repository == "MorphoCoverage" and FAULTS and "first 2" in FAULTS[-1]:
+                      name, url, _ = GIT["mc"]
+                      run(f"{repository}: then the guide's pip install", [py(env), "-m", "pip", "install", f"{name} @ {url}@main"], WORK, tail=1)
+                      run(f"{repository}: notebook again, the program installed", [py(env), str(script), str(target), "2"], folder, tail=40,
+                          PATH=path, VIRTUAL_ENV=str(WORK / "envs" / env), PYTHONIOENCODING="utf-8")
+
+
+          # A background job may start with Ctrl+C ignored, which its children inherit: undone here.
+          signal.signal(signal.SIGINT, signal.default_int_handler)
+          WORK.mkdir(parents=True, exist_ok=True)
+          {"install": install, "guide": guide, "paths": paths, "locks": locks, "notebooks": notebooks}[PART]()
+          print(f"SUMMARY | {PART} | {len(FAULTS)} faults | {FAULTS}".encode("ascii", "backslashreplace").decode())
+          if os.environ.get("GITHUB_STEP_SUMMARY"):
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as page:
+                  page.write(f"- **{PART}**: {len(FAULTS)} faults {FAULTS}\n")
+          sys.exit(bool(FAULTS))
+          END_OF_CHECK
+      - name: 1. Install as the guides say
+        run: python check/driver.py install work
+      - name: 2. The guides' first analysis
+        if: ${{ !cancelled() }}
+        run: python check/driver.py guide work
+      - name: 3. Folder names and places
+        if: ${{ !cancelled() }}
+        run: python check/driver.py paths work
+      - name: 4. Locks, publishing, several workers, interrupted runs
+        if: ${{ !cancelled() }}
+        run: python check/driver.py locks work
+      - name: 5. The notebooks in a fresh environment
+        if: ${{ !cancelled() }}
+        run: python check/driver.py notebooks notebooks
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: pages-${{ matrix.os }}-${{ matrix.python }}
+          path: |
+            work/shots
+            work/guide-all-main/*/report.html
+          retention-days: 14
+
+  # The whole suite once, in parts. CI ran it on Python 3.11 and 3.13 on 23 December 2026; this is 3.14.
+  suite:
+    name: suite ${{ matrix.os }} part ${{ matrix.part }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        part: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -e ".[dev,notebook,zarr,he-mask]"
+      - name: Test files of this part
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/part.py" <<'END_OF_PART'
+          import sys
+          from pathlib import Path
+          part, parts = int(sys.argv[1]), int(sys.argv[2])
+          files = sorted(Path("tests").glob("test_*.py"), key=lambda p: (-p.stat().st_size, p.name))
+          print(*[p.as_posix() for p in files[part - 1 :: parts]])
+          END_OF_PART
+          python -m pytest -q -ra $(python "$RUNNER_TEMP/part.py" ${{ matrix.part }} 5 | tr -d '\r')
