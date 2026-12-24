@@ -31,7 +31,13 @@ from .report_page_design import (
 )
 from .report_page_front import in_named_series, quality_gap, series_facts
 from .report_page_illumination import light_short
-from .report_page_imaging import backgrounds, condition_names, setting_facts
+from .report_page_imaging import (
+    backgrounds,
+    condition_names,
+    setting_facts,
+    settings_apart,
+    unmeasured,
+)
 from .report_page_masks import mask_facts
 from .report_page_model import Action, PageInputs, Shot
 from .report_page_objects import Counts, count_text, object_counts, stack_counts
@@ -148,8 +154,46 @@ def _facts(inputs: PageInputs) -> list[str]:
     return found
 
 
-def experiment_card(inputs: PageInputs) -> str:
-    """Return the first card of the page."""
+def _one_line(inputs: PageInputs, counts: Sequence[Counts], cards: Sequence[Action]) -> str:
+    """Return the experiment in one line: what can be compared, then every problem found.
+
+    ``cards`` are the page's: those with a few words of their own (:attr:`.Action.short`) add
+    them, and the line ends with how many there are, so it never sounds better than the page.
+    """
+    flagged, said = len(flagged_images(inputs)), [short_comparison(inputs)]
+    if apart := settings_apart(inputs):
+        what = named([name.lower() for name in apart])
+        said.append(f"the conditions were imaged differently ({what})")
+    if differ := backgrounds(inputs):
+        said.append(f"the background of {named([b.channel for b in differ])} differs between "
+                    "conditions")  # fmt: skip
+    if missing := missing_outlines(inputs, [c.name for c in counts]):
+        said.append(missing_title(inputs, missing).replace("Many", "many", 1))
+    if astray := doubtful_images(inputs):
+        said.append(f"{plural(len(astray), 'image')} whose outlines may not match")
+    said += [card.short for card in cards if card.short]
+    if light := light_short(inputs):
+        said.append(light)
+    planes = any(f.image_kind != VOLUME for f in inputs.manifest.files)
+    if inputs.findings.intensity is not None and planes:
+        groups, small = outlier_groups(inputs.findings.intensity)
+        alone = (
+            " (too few images to compare them with each other)"
+            if not flagged and groups and small == groups
+            else ""
+        )
+        said.append(f"{plural(flagged, 'image') if flagged else 'no image'} flagged{alone}")
+    if gap := quality_gap(inputs):
+        said.append(gap.split(":")[0].replace("Image", "image", 1))
+    if unmeasured(inputs):
+        said.append("brightness not compared between the conditions")
+    if cards:
+        said.append(f"{plural(len(cards), 'thing')} to look at in all, listed below")
+    return "; ".join(said)
+
+
+def experiment_card(inputs: PageInputs, cards: Sequence[Action] = ()) -> str:
+    """Return the first card of the page; ``cards`` are what the page asks to look at."""
     counts, deep = object_counts(inputs)[0], stack_counts(inputs)
     body = "<ul>" + "".join(f"<li>{esc(line)}</li>" for line in _facts(inputs)) + "</ul>"
     body += _table(inputs, [*counts, *deep])
@@ -174,29 +218,8 @@ def experiment_card(inputs: PageInputs) -> str:
         )
     if facts := mask_facts(inputs):
         body += "<h3>Masks</h3><ul>" + "".join(f"<li>{esc(line)}</li>" for line in facts) + "</ul>"
-    flagged = len(flagged_images(inputs))
-    said = [short_comparison(inputs)]
-    planes = any(f.image_kind != VOLUME for f in inputs.manifest.files)
-    if inputs.findings.intensity is not None and planes:
-        groups, small = outlier_groups(inputs.findings.intensity)
-        alone = (
-            " (too few images to compare them with each other)"
-            if not flagged and groups and small == groups
-            else ""
-        )
-        said.append(f"{plural(flagged, 'image') if flagged else 'no image'} flagged{alone}")
-    if quality_gap(inputs):
-        said.append("image quality not, or not fully, checked")
-    if differ := backgrounds(inputs):
-        said.append(f"the background of {named([b.channel for b in differ])} differs between "
-                    "conditions")  # fmt: skip
-    if light := light_short(inputs):
-        said.append(light)
-    if missing := missing_outlines(inputs, [c.name for c in counts]):
-        said.append(missing_title(inputs, missing).replace("Many", "many", 1))
-    if astray := doubtful_images(inputs):
-        said.append(f"{plural(len(astray), 'image')} whose outlines may not match")
-    body += f"<p><strong>In one line:</strong> {esc('; '.join(said))}.</p>"
+    line = _one_line(inputs, counts, cards)
+    body += f"<p><strong>In one line:</strong> {esc(line)}.</p>"
     if question := repeats_question(inputs):
         body += f"<p><strong>{esc(question)}</strong></p>"
     return f'<section class="card" id="{ID}"><h2>The experiment</h2>{body}</section>'

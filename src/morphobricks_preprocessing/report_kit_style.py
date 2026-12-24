@@ -306,7 +306,8 @@ section.action h2 { font-size: 20px; margin: 4px 0 6px; }
   padding: 3px 8px; background: rgba(0, 0, 0, .65); color: #ffffff; font-size: 12.5px;
   line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scale { position: absolute; right: 3%; bottom: 3%; border-top: 4px solid #ffffff; color: #ffffff;
-  font-size: 12.5px; line-height: 1.25; text-align: center; white-space: nowrap;
+  font-size: 12.5px; line-height: 1.25; white-space: nowrap;
+  display: flex; justify-content: flex-end;
   text-shadow: 0 0 3px #000000, 0 0 3px #000000; box-shadow: 0 0 2px #000000; }
 figure.shown { background: none; border: 2px solid transparent; border-radius: 8px;
   min-width: 0; padding: 0; }

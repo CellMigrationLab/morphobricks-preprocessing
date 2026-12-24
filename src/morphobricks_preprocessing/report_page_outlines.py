@@ -15,6 +15,7 @@ An observation to look at, never a warning of the run. Pure: no file is read.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from statistics import median
@@ -57,7 +58,8 @@ class Missing:
 
     ``ratios`` is, by condition, the bright area of ``channel`` over the outlined area in the
     middle image; ``conditions`` those where outlines may be missing; ``left_out`` those with too
-    few images to compare; images how many images each ratio is from.
+    few images to compare; ``images`` how many images of each condition could be used, and
+    ``every`` how many it has.
     """
 
     mask: str
@@ -66,6 +68,16 @@ class Missing:
     conditions: tuple[str, ...]
     left_out: tuple[str, ...] = ()
     images: Mapping[str, int] = field(default_factory=dict)
+    every: Mapping[str, int] = field(default_factory=dict)
+
+    def used(self, condition: str) -> str:
+        """Return on how many of a condition's images this rests, such as ``5 of 54 images``."""
+        used, every = self.images.get(condition, 0), self.every.get(condition, 0)
+        return plural(every, "image") if used == every else f"{used} of {plural(every, 'image')}"
+
+    def few(self, condition: str) -> bool:
+        """Return True when not every image of ``condition`` could be used."""
+        return self.images.get(condition, 0) < self.every.get(condition, 0)
 
     def judged(self, condition: str) -> bool:
         """Return True when the rule could name ``condition``: compared, with one to compare it to.
@@ -101,7 +113,7 @@ def outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
     bright = {(r.relative_path, r.identity[-1]): r.qc.foreground_fraction
               for r in inputs.qc_rows or () if (r.qc.otsu_separation or 0) > CLEAR}  # fmt: skip
     conditions, found = _whole_planes(inputs), []
-    every = {f.labels[0] for f in inputs.manifest.files}
+    every = Counter(f.labels[0] for f in inputs.manifest.files)
     for mask in masks:
         channel = next((c for c, _ in inputs.follows.channels(mask)), "")
         ratios: dict[str, list[float]] = {}
@@ -116,8 +128,9 @@ def outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
         low, most = min(middle.values(), default=LISTED_FOLD), ()
         if low < LISTED_FOLD:
             most = tuple(c for c, r in middle.items() if r >= LISTED_FOLD * max(1.0, low))
-        used = {c: len(ratios[c]) for c in middle}
-        found.append(Missing(mask, channel, middle, most, tuple(sorted(every - set(middle))), used))
+        used = {c: len(r) for c, r in ratios.items()}
+        lacking = tuple(sorted(set(every) - set(middle)))
+        found.append(Missing(mask, channel, middle, most, lacking, used, every))
     return found
 
 
@@ -135,23 +148,29 @@ _USABLE = (
 
 def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
     """Return in which conditions missing outlines were not looked for, and why; else empty."""
-    groups: dict[tuple[str, ...], list[str]] = {}
+    groups: dict[tuple[str, ...], list[Missing]] = {}
     if len({f.labels[0] for f in inputs.manifest.files}) > 1:
         for m in outlined(inputs, masks):
             if m.left_out:
-                groups.setdefault(m.left_out, []).append(m.mask)
+                groups.setdefault(m.left_out, []).append(m)
     if not groups:
         return ""
     least = inputs.findings.intensity.settings.min_images
     where = "; ".join(
-        f"{named(m)} in {named([inputs.condition(c) for c in conditions])}"
-        for conditions, m in groups.items()
+        f"{named([m.mask for m in those])} in "
+        + named([f"{inputs.condition(c)} ({_usable(those, c)})" for c in conditions])
+        for conditions, those in groups.items()
     )
     return (
         f"Not compared: {where}. Fewer than {least} images there can be used: one plane each, a "
         "stain that stands out clearly (not so in a faint or a very full image), and outlines that "
         "follow it."
     )
+
+
+def _usable(those: Sequence[Missing], condition: str) -> str:
+    """Return how many images of ``condition`` could be used for each of ``those`` masks."""
+    return ", ".join(dict.fromkeys(m.used(condition) for m in those))
 
 
 def _whole_planes(inputs: PageInputs) -> dict[str, str]:
@@ -208,9 +227,9 @@ def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
         (
             condition_text(inputs, c),
             *(
-                f"{m.ratios[c]:.1f} ({plural(m.images[c], 'image')})"
+                f"{m.ratios[c]:.1f} ({m.used(c)})"
                 if c in m.ratios
-                else "not compared"
+                else f"not compared ({m.used(c)})"
                 for m in found
             ),
             "please check" if any(c in m.conditions for m in found) else _unnamed(found, c),
@@ -222,7 +241,7 @@ def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
         "<h3>Bright area divided by outlined area, in the middle image</h3>"
         + table_html(headers, rows, numeric=range(1, len(headers) - 1))
         + f'<p class="note">About 1: the outlines cover the stain. {esc(LIMIT)} In brackets: '
-        "the images that could be used. The bright area is the part of the image above its own "
+        "how many images could be used. The bright area is the part of the image above its own "
         f"threshold (foreground_fraction in image_qc.csv). {esc(_USABLE + never)}</p>"
     )
 
@@ -338,6 +357,7 @@ def _alone(
         ),
         f"<h3>The images with the largest share</h3>{table}",
         ("masks",),
+        f"{percent(share)} of the {outer} outlines have no {inner} inside",
     )
 
 
@@ -397,6 +417,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
             ),
             body,
             ("masks",),
+            "no outline at some time points",
         )
     ]
 
@@ -430,7 +451,15 @@ def row_marks(inputs: PageInputs, masks: Iterable[str]) -> dict[str, str]:
         return {}
     compared = [m for m in outlined(inputs, masks) if m.covers]
     for condition in sorted(set(conditions.values())):
-        unknown = [m.mask for m in compared if not m.judged(condition)]
+        unknown = [
+            f"{m.mask} ({m.used(condition)} can be used)" if m.few(condition) else m.mask
+            for m in compared
+            if not m.judged(condition)
+        ]
+        partly = [m for m in compared if m.judged(condition) and m.few(condition)]
+        if partly and condition not in marks:
+            on = ", ".join(f"{m.mask} judged in {m.used(condition)}" for m in partly)
+            marks[condition] = [f"no warning, but {on}"]
         if not compared or unknown:
             text = f"missing outlines not checked: {named(unknown or masks)}"
             marks.setdefault(condition, []).append(text)

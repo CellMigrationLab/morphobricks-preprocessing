@@ -224,7 +224,8 @@ def test_a_warning_is_listed_with_its_paths_and_never_hidden_by_another_card(run
         described, manifest=replace(inputs.manifest, files=files), run_report={"issues": issues}
     )
     assert "Channel missing from repeats" in titles(replace(found, description=None))
-    assert "A channel is not in every repeat" in titles(found)
+    second = inputs.manifest.files[0].channel_ids[1]
+    assert f"{second} is not in every repeat" in titles(found)
     shown = card(found, "Partial channel coverage")
     assert shown.found.startswith("2 warnings of this kind")
     assert "Some units. (ctrl/rep1) Do A." in shown.body
@@ -241,7 +242,7 @@ def test_a_missing_pixel_size_and_a_saturated_image_have_their_cards(inputs):
     shown = " ".join(a.found for a in actions(with_findings(inputs, report), ()))
     assert "true brightness is lost" in shown
     assert "Saturated signal in 2 images" in titles(with_findings(inputs, report))
-    assert "1 warning of this kind (no_intensity_spread)" in shown
+    assert "no_intensity_spread" not in shown  # a code is no word of a card
 
 
 def test_a_possible_swap_is_never_explained_by_a_dim_repeat(inputs):
@@ -333,22 +334,22 @@ def test_the_image_map_is_blue_for_dimmer_and_red_for_brighter(inputs):
     assert marks == [("d3", "00"), ("d0", "01"), ("d6", "02")]
 
 
-def test_the_map_frames_the_images_the_table_counts_in_every_channel(inputs):
+def test_the_map_frames_an_image_named_by_no_channel_in_every_channel(inputs):
     values = {"A": {"day1": [(100, 1000), (100, 1001), (100, 9000)]}}
     path = "A/day1/02.tif"
     drawn = svg.image_map(inputs, intensity(values, ("DNA", "RNA")), {}, None, {path})
-    assert "flagged: 1 image, as in the table at the top" in drawn
+    assert "flagged in DNA: 1 image<" in drawn and "flagged in RNA: 1 image<" in drawn
     marks = re.findall(r'<rect class="d3 named"[^>]*data-tip="(\d+)\.tif', drawn)
     assert marks == ["02", "02"]  # once in each channel's map
 
 
-def test_the_map_says_how_many_images_are_flagged_in_its_own_channel(inputs):
+def test_the_map_frames_an_image_only_in_the_channel_it_is_flagged_in(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}}, ("DNA", "RNA"))
     found = replace(found, issues=tuple(i for i in found.issues if i.channel == "DNA"))
     drawn = svg.image_map(inputs, found, {}, None, {"A/day1/10.tif"})
-    assert "at the top; 1 of them in DNA<" in drawn and "at the top; 0 of them in RNA<" in drawn
-    whole = svg.image_map(inputs, replace(found, issues=()), {}, None, {"A/day1/10.tif"})
-    assert "of them in" not in whole  # an image flagged in no channel, such as one without tissue
+    assert "flagged in DNA: 1 image<" in drawn
+    assert "flagged in RNA: 0 images of the 1 in the table at the top<" in drawn
+    assert len(re.findall(r'<rect class="d\d named"', drawn)) == 1
 
 
 def test_values_of_a_few_grey_levels_have_no_colour_on_the_map(inputs):
@@ -430,7 +431,9 @@ def test_the_strip_and_the_maps_stay_within_their_budgets(inputs, monkeypatch):
 def test_the_ratio_map_writes_its_numbers_and_what_was_not_compared(inputs):
     values = {**DIM_DAY, "C": {"day1": [(100, 900)]}}
     drawn = svg.fold_map(inputs, intensity(values))
-    assert drawn.count("3.0×") == 2 and "not compared: fewer than 2 repeats" in drawn
+    assert drawn.count(">3×<") == 2 and "not compared: fewer than 2 repeats" in drawn
     near = {"A": {"day1": [(1000, 5000)], "day2": [(1496, 5000)]}}
     drawn = svg.fold_map(inputs, intensity(near))
     assert "1.496×" in drawn and ">1.5×" not in drawn  # never written as the limit
+    drawn = svg.fold_map(inputs, intensity({"A": {"day1": [(100, 1000)], "day2": [(100, 1646)]}}))
+    assert ">1.65×<" in drawn  # as on the card, never "1.6"
