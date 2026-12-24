@@ -41,6 +41,7 @@ from typing import Any, TypeVar
 import numpy as np
 
 from .physical_sizes import PhysicalSizes, ngff_physical_sizes
+from .zarr_batches import read_in_batches
 from .zarr_damage import COPY_AGAIN, metadata_problem, reading_pixels
 
 ZARR_SUFFIX = ".zarr"
@@ -440,7 +441,8 @@ def read_selection(array: Any, selection: tuple) -> np.ndarray:  # noqa: ANN401
     (:func:`_read_with_own_threads`), so no buffer of the read outlives it (#354). The values
     are zarr's: the same coroutine reads the same chunks through the same codecs. zarr 2 reads
     in the calling thread. ``selection`` holds whole numbers and slices only: zarr's fancy and
-    orthogonal selections are refused by zarr 3's ``getitem``.
+    orthogonal selections are refused by zarr 3's ``getitem``. A large plane is read a few chunks
+    at a time into the result (:mod:`.zarr_batches`).
 
     Raises
     ------
@@ -448,7 +450,7 @@ def read_selection(array: Any, selection: tuple) -> np.ndarray:  # noqa: ANN401
         If a part of the selection is damaged or cannot be read; its text says what to do.
     """
     with reading_pixels(array, selection):
-        data = np.asarray(read_stored(array, selection))
+        data = read_in_batches(read_stored, array, selection)
     return data.astype(canonical_dtype(data.dtype.newbyteorder("=")), copy=False)
 
 

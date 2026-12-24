@@ -3,10 +3,9 @@
 Two kinds of plan:
 
 - **A run's** (with a histogram and image QC: ``binning.histogram``). The binning's arrays are
-  counted with the pixels, although they are not alive while a piece is decoded; they are larger
-  than what the decode holds beyond the terms counted (:func:`block_memory`), so the peak stays
-  under the plan. Not so for a block of an OME-Zarr chunk much larger than it, whose read, each
-  chunk held stored and decoded, is then counted by itself (#721; owner, 23 December 2026).
+  not alive while a piece is decoded, so the larger of the two counts. The binning is the larger
+  one, but for pieces that hold many planes or are much larger than the block
+  (:func:`block_memory`; for OME-Zarr #721; owner, 23 December 2026).
   These plans choose a run's blocks, and the blocks set the last bits of the image QC values
   (contract §19), so they change only when a plan is wrong.
 - **A read only** (``measure=False``, and the blocks of a reduced preview, #798). Nothing hides
@@ -80,8 +79,7 @@ def whole_page_memory(series: tifffile.TiffPageSeries, page_nbytes: int, plane_n
         piece = math.prod(int(n) for n in keyframe.chunks) * np.dtype(keyframe.dtype).itemsize
         threads = max(1, min(int(keyframe.maxworkers), len(keyframe.databytecounts)))
         decode = threads * piece_decode_memory(keyframe, max(piece, _largest(keyframe)))
-    native = 4 * int(keyframe.size) if int(keyframe.compression) in JPEG_2000 else 0
-    return page_nbytes + _header(series) + max(plane_nbytes, decode) + native
+    return page_nbytes + _header(series) + max(plane_nbytes, decode) + _native(keyframe)
 
 
 def block_memory(
@@ -105,7 +103,12 @@ def block_memory(
         read = 2 * decoded + block + min(window_memory.ZARR_OPEN_BYTES, decoded)
         return max(held + block + read, memory + block + decoded)
     if binning.histogram:
-        return memory + tiff_piece_memory(blocking, rows)
+        measuring = memory + tiff_piece_memory(blocking, rows)
+        if blocking.partial_rows:
+            return measuring
+        # Read beside the block before it, which the caller still holds.
+        piece = blocking.encoded_nbytes + PIECE_COPIES * blocking.piece_nbytes
+        return max(measuring, held + block + piece)
     if blocking.partial_rows:
         return memory + block + blocking.read_only + tiff_piece_memory(blocking, rows)
     return memory + block + blocking.read_only
@@ -123,6 +126,33 @@ def tiff_piece_memory(blocking: _Blocking, rows: int) -> int:
     return window_memory.block_piece_work(
         blocking.piece_nbytes, blocking.encoded_nbytes, blocking.decode
     )
+
+
+def page_decode_copies(keyframe: tifffile.TiffPage, page_nbytes: int) -> int:
+    """Return what decoding a whole page for a run holds beside the page and its stored bytes.
+
+    More than the binning only for a page of several planes. Every piece counts, as if all were
+    decoded at once, so that a run's plan does not depend on the machine's threads.
+    """
+    if stored_in_one_run(keyframe):
+        return 0
+    return PIECE_COPIES * page_nbytes + _native(keyframe)
+
+
+def _native(keyframe: tifffile.TiffPage) -> int:
+    """Return what the decoder of :data:`JPEG_2000` holds for a page, 0 for the others."""
+    return 4 * int(keyframe.size) if int(keyframe.compression) in JPEG_2000 else 0
+
+
+def zarr_measured_read(plane_nbytes: int, chunks: int, size: int) -> int:
+    """Return what reading a whole OME-Zarr plane for a run holds beside the plane.
+
+    More than the binning only for chunks of several planes. As for a block, what zarr holds
+    whatever the size counts up to the size of the chunks held.
+    """
+    read = window_memory.zarr_read_work(plane_nbytes, chunks, size, False)
+    held = window_memory.zarr_read_work(plane_nbytes, chunks, size, True)
+    return read - max(0, window_memory.ZARR_OPEN_BYTES - held)
 
 
 def read_only_memory(series: tifffile.TiffPageSeries, largest: int, partial_rows: bool) -> int:

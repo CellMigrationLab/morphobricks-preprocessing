@@ -13,8 +13,8 @@ chunks in larger shards (EBI S-BIAD1083). The peak is measured with ``tracemallo
 process (``zarr_plane_peaks``) and must never be over the plan, nor the plan over the limit. The
 values stay zarr's: a whole plane equals the array's plane, a preview its ``[::step, ::step]``.
 
-A run's layout (with a histogram) is left as it was, but for the rows and columns the image QC
-keeps around a block (contract §19); its block shapes no longer change the QC values.
+A run's layout (with a histogram) is pinned below: its blocks set the last digits of the QC values
+of 32-bit images (contract §19).
 """
 
 import hashlib
@@ -112,20 +112,20 @@ def test_the_plan_bounds_the_peak_of_an_ome_zarr_plane_read(tmp_path, name, limi
 @pytest.mark.parametrize(
     ("name", "whole", "block_shape", "block"),
     [
-        ("one chunk per plane", 13_336_576, (4, 512), 4_175_616),
-        ("small chunks in shards", 156_188_672, (128, 128), 3_735_808),
+        ("one chunk per plane", 12_288_000, (6, 512), 8_378_880),
+        ("small chunks in shards", 74_399_744, (128, 896), 8_233_216),
     ],
 )
-def test_a_runs_plan_of_an_ome_zarr_plane_is_unchanged(tmp_path, name, whole, block_shape, block):
-    # Only reads without a histogram count zarr's copies (#569). A run's estimate (the figures
-    # of main before #569) stays the plane, every chunk once and the binning's arrays, with the
-    # rows the image QC keeps around a block (contract §19; before: 9 rows and 4,178,176 bytes,
-    # and 3,543,040 bytes): the blocks no longer change the QC values.
+def test_a_runs_plan_of_an_ome_zarr_plane_is_kept(tmp_path, name, whole, block_shape, block):
+    # A run's estimate is the plane, the chunks decoded at once and the binning's arrays, or the
+    # read when it is larger. A run's blocks set the last digits of the QC of 32-bit images
+    # (contract §19), so these figures change only on purpose: last on 24 December 2026, when the
+    # histogram's 32 bytes per pixel became the measured ones.
     path, axes, _ = _store(tmp_path, name)
     mapping = prefill_mapping(axes)
     found = plane_layout(path, mapping, memory_limit=2**30)
     assert (found.in_blocks, found.memory_estimate) == (False, whole)
-    found = plane_layout(path, mapping, memory_limit=4 * MIB)
+    found = plane_layout(path, mapping, memory_limit=8 * MIB)
     assert (found.block_shape, found.block_memory_estimate) == (block_shape, block)
 
 
@@ -134,8 +134,8 @@ def test_a_runs_plan_of_an_ome_zarr_plane_is_unchanged(tmp_path, name, whole, bl
     ("limit", "block_shape"),
     [
         (2 * MIB, None),  # one chunk stored and decoded already pass it: 1.22 times the plan before
-        (3 * MIB, (25, 1024)),  # enough: the block of before
-        (4 * MIB, (49, 1024)),  # before: 6 rows of two chunks, 1.10 times the plan
+        (3 * MIB, (53, 1024)),
+        (4 * MIB, (129, 1024)),
     ],
 )
 def test_a_runs_block_counts_its_chunks_stored_and_decoded(tmp_path, sharded, limit, block_shape):

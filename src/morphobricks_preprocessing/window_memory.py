@@ -86,6 +86,9 @@ ZARR_OPEN_BYTES = 768 * KIB
 read leaves in reference cycles until Python collects them, when many reads follow each other."""
 ZARR_CHUNK_BYTES = 3 * KIB
 """zarr's Python objects for one chunk of a read (:func:`zarr_objects`), at most."""
+ZARR_BATCH_BYTES = 32 * MIB
+"""A large plane read from zarr decodes this many bytes of chunks at once, or one larger chunk
+(:func:`zarr_batch`), so that it needs about the memory a TIFF does."""
 FROZEN_COPIES = 1
 """The immutable copy a window cache makes of a piece it keeps (``block_cache``)."""
 NO_COMPRESSION = 1
@@ -239,6 +242,16 @@ def zarr_piece_work(pieces: int, piece_nbytes: int, cached: bool) -> int:
     return objects + pieces * (1 + ZARR_DECODE_COPIES) * piece_nbytes
 
 
+def zarr_batch(pieces: int, piece_nbytes: int) -> int:
+    """Return how many of a plane's ``pieces`` zarr chunks its read decodes at once.
+
+    All of them unless they are at least two batches of :data:`ZARR_BATCH_BYTES`: a batch's
+    pixels are held beside the result, so a split read of fewer would need more, not less.
+    """
+    most = max(1, ZARR_BATCH_BYTES // piece_nbytes)
+    return pieces if pieces < 2 * most else most
+
+
 def zarr_read_work(result_nbytes: int, pieces: int, piece_nbytes: int, measured: bool) -> int:
     """Return what one zarr read of a plane or block holds beside the result it returns.
 
@@ -254,10 +267,15 @@ def zarr_read_work(result_nbytes: int, pieces: int, piece_nbytes: int, measured:
     block smaller than its chunks counts its read apart, :func:`.plane_memory.block_memory`,
     #721), and their block shapes set the image QC values (contract §19). A read only also counts
     :data:`ZARR_OPEN_BYTES`, as a window does: what zarr reads hold whatever their size.
+
+    Of more chunks than :func:`zarr_batch`, only one batch is held at a time, with its own pixels
+    before they are copied into the result; the second buffer is then the batch's too.
     """
+    held = zarr_batch(pieces, piece_nbytes)
     if measured:
-        return pieces * piece_nbytes
-    return ZARR_OPEN_BYTES + result_nbytes + zarr_piece_work(pieces, piece_nbytes, cached=False)
+        return held * piece_nbytes
+    beside = result_nbytes if held == pieces else 2 * min(result_nbytes, held * piece_nbytes)
+    return ZARR_OPEN_BYTES + beside + zarr_piece_work(held, piece_nbytes, cached=False)
 
 
 def grid_cache_bytes(

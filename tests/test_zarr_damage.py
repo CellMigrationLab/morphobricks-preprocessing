@@ -116,7 +116,7 @@ def test_a_selection_in_error_is_not_called_damage(tmp_path, selection):
 def test_a_damaged_image_read_in_blocks_is_named_too(tmp_path):
     data = np.random.default_rng(2).integers(1, 900, (1, 512, 512)).astype(np.uint16)
     path = write_ngff(tmp_path / "a.ome.zarr", data, "cyx", chunks=(1, 64, 64))
-    limit = 4_000_000
+    limit = 5_000_000
     assert plane_layout(path, CYX, memory_limit=limit).in_blocks
     np.testing.assert_array_equal(read_plane(path, CYX, c=0, memory_limit=limit).pixels, data[0])
     damage(pieces(path)[-1], "cut")

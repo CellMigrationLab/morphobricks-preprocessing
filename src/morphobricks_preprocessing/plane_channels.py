@@ -16,9 +16,10 @@ held at a time. The memory checked before any pixel is read bounds that whole re
   bytes per sample; every other form counts what a window read does
   (``window_memory.tiff_piece_work``). An uncompressed page stored in one run of bytes is read
   straight into the page array. Plus the parsed header.
-- OME-Zarr: the result, every chunk one plane touches (:data:`ZARR_COPIES` times: stored,
-  decompressed, decoded) and the plane zarr returns for each channel, let go before the next
-  channel is read (#692). Only the chunks decoded are fetched (#691).
+- OME-Zarr: the result, the chunks decoded at once (:data:`ZARR_COPIES` times: stored,
+  decompressed, decoded; ``window_memory.zarr_batch``) and the plane returned for each
+  channel, let go before the next channel is read (#692). Only the chunks decoded are fetched
+  (#691).
 
 This bound is measured for deflate, LZMA and uncompressed TIFF pages (``tracemalloc``) and for
 LZW and JPEG pages (peak RSS); a page stored with any other codec
@@ -88,7 +89,7 @@ def xyc_plane_memory(
     (:attr:`.planes.PlaneLayout.memory_estimate`, the figure of ``planes_read_in_blocks``:
     one channel read and its histogram and image QC computed), so the two figures differ
     for the same plane: for the 30720 x 36864 x 3 ``uint16`` mosaic in 1024 x 1024 chunks,
-    about 14.8 GiB here and 38.0 GiB for the run (most of it the histogram's arrays).
+    about 8.6 GiB here and 14.8 GiB for the run (most of it the histogram's arrays).
 
     ``channel_count`` defaults to the image's channel count (1 without a channel axis). For
     TIFF the bound is of the pages holding the plane at ``z`` and ``t``, sized from their own
@@ -224,8 +225,11 @@ def _decode_memory(
 def _zarr_memory(layout: PlaneLayout, count: int) -> int:
     """Bound the memory of reading ``count`` channels of an OME-Zarr plane whole."""
     chunk = math.prod(layout.page_shape) * layout.dtype.itemsize
-    objects = window_memory.zarr_objects(layout.page_nbytes // chunk, chunk)
-    chunks = ZARR_COPIES * layout.page_nbytes + objects
+    touched = layout.page_nbytes // chunk
+    held = window_memory.zarr_batch(touched, chunk)
+    # Part of the plane: its pixels as zarr returns them, and a shard's output, beside the plane.
+    copies = ZARR_COPIES if held == touched else ZARR_COPIES + 2
+    chunks = copies * held * chunk + window_memory.zarr_objects(held, chunk)
     return (count + 1) * _plane_nbytes(layout) + chunks + OPEN_BYTES
 
 

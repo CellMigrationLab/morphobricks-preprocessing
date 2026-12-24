@@ -3,7 +3,7 @@
 The peak of :func:`.planes.iter_planes` with ``measure=False`` is measured with
 :mod:`tracemalloc` against the plan of :mod:`.plane_memory` and against the limit, for the ways a
 TIFF stores its pieces. A run's plans (with a histogram) choose the blocks its image QC values
-depend on, so their figures are checked to be the ones of before #798.
+depend on, so their figures are pinned.
 """
 
 from __future__ import annotations
@@ -131,11 +131,12 @@ def test_the_volume_check_lets_a_plane_go_before_it_reads_the_next(tmp_path, mon
     assert len(pages) == 4
 
 
-def test_a_runs_plan_of_a_tiff_plane_is_unchanged(tmp_path):
-    # The figures of main before #798: a run's blocks set the last bits of its QC (contract §19).
+def test_a_runs_plan_of_a_tiff_plane_is_kept(tmp_path):
+    # A run's blocks set the last bits of its QC (contract §19): these figures change only on
+    # purpose, last on 24 December 2026 (the histogram's memory as measured).
     data = np.zeros((1, 1024, 1024), np.uint16)
     path = write_data(tmp_path / "a.tif", data, axes="ZYX", compression="zlib", tile=(256, 256))
     whole = plane_layout(path, prefill_mapping("ZYX"))
     blocks = plane_layout(path, prefill_mapping("ZYX"), memory_limit=16 * MIB)
     found = (whole.memory_estimate, blocks.block_shape, blocks.block_memory_estimate)
-    assert found == (41732432, (256, 1024), 13259157)
+    assert found == (22858064, (512, 1024), 13881749)

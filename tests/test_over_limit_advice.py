@@ -31,7 +31,7 @@ MIB = 2**20
 GIB = 2**30
 YX = AxisMapping("YX", ("Y", "X"))
 SIDE = 1536  # more than one chunk of a copy along each side
-LIMIT = 48 * MIB
+LIMIT = 40 * MIB
 CODES = {"zlib": "plane_over_memory_limit", "zstd": "compression_not_bounded"}
 
 
@@ -107,14 +107,14 @@ def test_a_refused_conversion_names_a_limit_that_works_and_does_not_advise_conve
     assert convert(parse_size(found.action.partition("--memory-limit ")[2].split()[0])).written
 
 
-def test_a_plane_of_6144_x_6144_converts_at_the_default_limit_and_a_run_still_refuses_it(tmp_path):
-    # Blank pixels: the header alone decides. Measured with noise: 1341 MiB planned and 363 used
-    # by the run; 288 planned and 180 used by the conversion.
+def test_a_plane_a_run_refuses_at_the_default_limit_still_converts(tmp_path):
+    # Blank pixels: the header alone decides.
     path = tmp_path / "exp/ctrl/rep1/a.tif"
-    data = np.zeros((6144, 6144), np.uint16)
-    write_data(path, data, axes="YX", compression="zlib", rowsperstrip=6144)
-    assert not plane_layout(path, YX).fits
-    assert plane_layout(path, YX, measure=False).memory_estimate < 300 * MIB
+    for side, fits in ((6144, True), (10240, False)):  # 6144: refused before v0.12.0
+        data = np.zeros((side, side), np.uint16)
+        write_data(path, data, axes="YX", compression="zlib", rowsperstrip=side)
+        assert plane_layout(path, YX).fits == fits
+        assert plane_layout(path, YX, measure=False).memory_estimate < GIB
     issues = check_planes(tmp_path / "exp", {"ctrl/rep1/a.tif": YX})
     assert [issue.code for issue in issues] == ["plane_over_memory_limit"]
     assert not check_planes(tmp_path / "exp", {"ctrl/rep1/a.tif": YX}, measure=False)

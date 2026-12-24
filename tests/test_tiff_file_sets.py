@@ -164,7 +164,8 @@ def test_0_rows_per_strip_is_read_in_windows_and_blocks_as_whole(tmp_path, axes)
     channels = tuple(range(len(pixels)))
     window = read_window(path, mapping, bounds=(3, 20, 4, 9), channels=channels)
     np.testing.assert_array_equal(window, pixels[:, 3:20, 4:9])
-    for plane, wanted in zip(iter_planes(path, mapping, memory_limit=LIMIT), pixels, strict=True):
+    planes = iter_planes(path, mapping, memory_limit=2 * LIMIT)
+    for plane, wanted in zip(planes, pixels, strict=True):
         blocks = [block.pixels for block in plane.blocks()]
         assert plane.pixels is None and len(blocks) > 1
         np.testing.assert_array_equal(np.concatenate(blocks), wanted)
