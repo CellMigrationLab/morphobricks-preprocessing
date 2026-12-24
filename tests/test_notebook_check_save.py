@@ -25,6 +25,7 @@ from morphobricks_preprocessing.design import DESIGN_FILENAME
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import tag_by_hand, tag_each, tag_rest  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 
@@ -69,16 +70,8 @@ def exp(tmp_path):
 
 def opened(root, masks, out, *, axes=True):
     nb = PreprocessingNotebook(str(root), output_folder=str(out))
-    for step in (
-        nb.welcome,
-        nb.folder_step,
-        nb.axis_step,
-        nb.channels_step,
-        nb.masks_step,
-        nb.check_save_step,
-        nb.run_step,
-    ):
-        step()
+    nb.welcome()
+    nb.steps()
     nb.masks_folder.value = str(masks)
     nb.check_button.click()
     if axes:
@@ -88,23 +81,30 @@ def opened(root, masks, out, *, axes=True):
     return nb
 
 
-def tag(nb):
-    """Declare the labels (once) and tag every untagged cell and image type."""
+def pages(root, masks, out):
+    """Check the folder on the stacked pages other notebooks embed, with a picture per folder."""
+    nb = PreprocessingNotebook(str(root), output_folder=str(out))
+    for step in (nb.welcome, nb.folder_step, nb.axis_step, nb.run_step):
+        step()
+    nb.masks_folder.value = str(masks)
+    nb.check_button.click()
+    return nb
+
+
+def tag(nb, *, each=False):
+    """Declare the labels (once) and tag what is untagged (``each``: one row per unit, strict)."""
     card = nb.channel_labels
     if not card.confirmed:
         for row, text in zip(card.rows, TAGS, strict=True):
             row.id_box.value = text
         card.confirm.button.click()
-    for (_key, index), cell in list(nb.channel_grid.cells.items()):
-        if cell.value is None:
-            cell.value = TAGS[index]
-    for layout in nb.channel_grid.layouts:
-        if nb.channel_types.radios[layout.key].value is None:
-            nb.channel_types.radios[layout.key].value = "channels"
+    if each and not nb.channel_grid.complete:
+        assert tag_each(nb, TAGS)
+    tag_rest(nb, TAGS)
 
 
-def answer_all(nb):
-    tag(nb)
+def answer_all(nb, *, each=False):
+    tag(nb, each=each)
     question = nb.mask_card.questions.get("Nuclei")
     if question is not None and question.choice.value is None:
         question.choice.value = "instances"
@@ -157,7 +157,7 @@ def test_the_csv_is_written_only_at_save(exp):
 
 def test_pairing_shows_a_picture_of_each_folder_once_the_axis_roles_are_confirmed(exp):
     root, masks, out = exp
-    nb = opened(root, masks, out, axes=False)
+    nb = pages(root, masks, out)
     cell = nb.pairing_grid.children[1].children[1]
     assert "picture once the axis roles are confirmed" in cell.children[1].value
     nb.preview_checked.set(True)
@@ -178,6 +178,7 @@ def test_the_experiment_is_restated_in_words_with_one_question_per_replicate(exp
     nb.mask_card.questions["Nuclei"].choice.value = "instances"
     nb.reference_boxes["drug"].value = "ctrl"
     nb.reference_boxes["ctrl"].value = ""
+    nb.design_confirm.click()
     assert "drug is compared against ctrl." in nb.words.value
     assert "ctrl is compared against nothing." in nb.words.value
     assert sorted(nb.same_way) == ["rep1", "rep2"]
@@ -205,14 +206,12 @@ def test_save_says_saved_and_enables_run(exp):
 def test_a_label_some_units_lack_is_said_in_orange(exp):
     nb = opened(*exp)
     tag(nb)
-    grid = nb.channel_grid
     unit = ("drug", "rep2", "single")
     nb.channel_labels.confirm.button.click()  # change the labels: add an unused one
     nb.channel_labels.add_button.click()
     nb.channel_labels.rows[-1].id_box.value = "unused"
     nb.channel_labels.confirm.button.click()
-    grid.split(unit)  # tagged on its own, outside its block of identical headers
-    grid.cells[(unit, 2)].value = "unused"
+    assert tag_by_hand(nb, unit, ("DNA", "ACTIN", "unused"))
     box = [b for b in nb.replicates_box.children if "rep2" in b.children[0].value][0]
     assert "drug/rep2 has no PHASE" in box.children[-2].value
     assert "A_SCOPE_INCOMPLETE" in box.children[-2].value
@@ -226,7 +225,7 @@ def test_reopening_with_nothing_changed_folds_every_screen(exp):
     nb = opened(*exp)
     assert nb._folded and ui.is_visible(nb.fold_bar)
     assert "nothing changed" in nb.saved_line.value
-    for widget in (nb.design_card, nb.names_card, nb.channels_box, nb.masks_box, nb.check_card):
+    for widget in (nb.design_card, nb.names_card, nb.masks_box, nb.check_card):
         assert not ui.is_visible(widget)
     assert not nb.run_button.disabled  # saved and current: Run is enabled
     nb.change_saved.click()
@@ -293,6 +292,7 @@ def test_save_stays_blocked_for_an_id_edit_made_together_with_a_folder_answer(ex
     for toggle in list(nb.same_way.values()):
         if not toggle.value:
             toggle.button.click()
+    nb.design_confirm.click()
     (row,) = nb.removals_box.children
     assert "Every folder of drug is gone" in row.children[0].value
     row.children[1].click()  # the folder answer: Yes, remove
@@ -326,22 +326,19 @@ def test_the_draft_carries_the_pairing_across_a_reopen(tmp_path):
 # --- the pictures hold the right image ------------------------------------------------------------
 
 
-def test_each_replicate_row_shows_its_own_folders_picture(exp):
-    nb = opened(*exp)
-    tag(nb)
+def test_each_pairing_cell_shows_its_own_folders_picture(exp):
+    nb = pages(*exp)
+    nb.preview_checked.set(True)
+    nb.show_preview()
+    nb.confirm_button.click()
     layouts = {layout.key[:2]: layout for layout in nb._channel_layouts}
     seen = {}
-    for box in nb.replicates_box.children:
-        for row in box.children[1:-2]:
-            tile, text = row.children
-            picture = tile.children[0].children[0]  # the tile's thumbnail
-            folder = text.value.split("<b>")[1].split("</b>")[0]
-            key = tuple(folder.split("/"))
-            expected = nb._channel_thumbs.get(layouts[key], 0).png
-            assert bytes(picture.value) == expected  # the folder's own first image, channel 1
-            pixels = decode(bytes(picture.value))
-            assert pixels.shape[:2] == (64, 64) and pixels.std() > 0
-            seen[key] = pixels
+    for row, key in zip(nb.pairing_grid.children[1:], sorted(layouts), strict=True):
+        cell = row.children[1]
+        assert key[1] in cell.children[0].value
+        picture = bytes(cell.children[1].children[0].children[0].value)  # the tile's thumbnail
+        assert picture == nb._channel_thumbs.get(layouts[key], 0).png  # its own first image
+        seen[key] = decode(picture)
     assert len(seen) == 4
     assert not np.array_equal(seen[("ctrl", "rep1")], seen[("drug", "rep1")])
 

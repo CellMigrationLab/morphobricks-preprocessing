@@ -1,10 +1,8 @@
-"""Mount points below the experiment and masks folders are entered and reported (PP2).
+"""Mount points: read as any folder, refused where files are written; hard links warned.
 
-A Linux bind mount below the experiment is an ordinary folder to the walk, not a link. Since
-PP2 (20 December 2026) it is entered, and is the warning ``mounted_folder`` naming it; the
-files there are listed and a run with them is written. A mount point added after the run is
-refused when the run is opened. Hard-linked images and masks (a link count above 1) are a
-warning too.
+A Linux bind mount below the experiment is an ordinary folder to the walk, not a link. It is
+read with no warning (owner, 24 December 2026), and refused in the masks folder by what writes
+there. Hard-linked images and masks (a link count above 1) are a warning.
 
 The tests with a real bind mount need ``mount --bind`` (root on Linux) and are skipped by
 name otherwise; the others replace the mount table, so they always run.
@@ -13,7 +11,6 @@ name otherwise; the others replace the mount table, so they always run.
 import os
 import shutil
 import subprocess
-import types
 from pathlib import Path
 
 import numpy as np
@@ -22,14 +19,16 @@ import pytest
 from described_tree import main_described, run_described
 from morphobricks_preprocessing import (
     RunInputs,
-    RunInputsError,
     prefill_mapping,
 )
 from morphobricks_preprocessing import mounts as mounts_module
 from morphobricks_preprocessing.discovery import discover_experiment
-from morphobricks_preprocessing.mounts import MountCheck, mount_points
+from morphobricks_preprocessing.links import LinkRefusedError
+from morphobricks_preprocessing.mounts import MountCheck, mount_points, mounts_below
 from morphobricks_preprocessing.run import preflight
+from morphobricks_preprocessing.segmentation_handoff import SegmentationError, _paired
 from morphobricks_preprocessing.testing import make_clean_run
+from morphobricks_preprocessing.unrecorded import listed_masks
 from morphobricks_preprocessing.validation import Severity
 from tiff_tree import write_data
 
@@ -75,128 +74,55 @@ def mounted(monkeypatch):
     return mount
 
 
-def test_a_mounted_folder_in_the_experiment_is_entered_with_a_warning_naming_it(tree, mounted):
-    root, _ = tree
-    write_data(root / "drug/rep2/b.tif", np.zeros((4, 4), np.uint8), "YX")
-    mounted(root / "drug/rep2")
-    found = discover_experiment(root)
-    assert _errors(found.issues) == []
-    assert _warnings(found.issues) == ["mounted_folder"]
-    issue = _issue(found.issues, "mounted_folder")
-    assert issue.paths == ("drug/rep2",)  # the mount point once, not each file below it
-    assert "experiment folder" in issue.message and "mount point" in issue.message
-    assert "Entered:" in issue.message
-    assert "Nothing to do if the mount stays connected" in issue.action
-    assert "drug/rep2/b.tif" in found.images
-
-
-@pytest.mark.parametrize("what", ["file", "folder"])
-def test_a_link_to_another_file_system_is_reported_as_a_link_only(tree, monkeypatch, what):
-    """It was named twice: as a link, and as a mount point, which it is not."""
-    root, outside = tree
-    link, target = (
-        (root / "drug/rep1/far.tif", outside / "far.tif")
-        if what == "file"
-        else (root / "drug/rep2", outside)
-    )
-    try:
-        link.symlink_to(target, target_is_directory=what == "folder")
-    except (OSError, NotImplementedError):
-        pytest.skip("symbolic links cannot be made here")
-    real_stat = os.stat
-
-    def stat(path, *args, **kwargs):
-        found = real_stat(path, *args, **kwargs)
-        if not str(os.path.realpath(path)).startswith(str(outside)):
-            return found
-        fields = {k: getattr(found, k) for k in dir(found) if k.startswith("st_")}
-        return types.SimpleNamespace(**{**fields, "st_dev": found.st_dev + 1})
-
-    monkeypatch.setattr(os, "stat", stat)
-    found = discover_experiment(root)
-    assert _warnings(found.issues) == ["link_outside_folder"]
-    assert len(_issue(found.issues, "link_outside_folder").paths) == 1
-
-
-def test_the_experiment_folder_itself_may_be_a_mount_point(tree, mounted):
-    root, _ = tree
-    mounted(root)
-    found = discover_experiment(root)
-    assert found.ok and not found.issues
-
-
-def test_a_folder_reached_through_a_link_onto_a_mount_point_is_entered_with_a_warning(
-    tree, mounted
-):
-    root, _ = tree
-    try:
-        (root / "drug/rep2").symlink_to(root / ".hidden", target_is_directory=True)
-    except (OSError, NotImplementedError):
-        pytest.skip("symbolic links cannot be made here")
-    write_data(root / ".hidden/b.tif", np.zeros((4, 4), np.uint8), "YX")
-    mounted(root / ".hidden")
-    found = discover_experiment(root)
-    assert _issue(found.issues, "mounted_folder").paths == ("drug/rep2",)
-    assert _errors(found.issues) == []
-    assert "drug/rep2/b.tif" in found.images
-
-
-def test_check_and_run_accept_a_mounted_folder_with_a_warning(tree, mounted, tmp_path):
+def test_a_mounted_folder_is_read_as_any_other(tree, mounted, tmp_path):
     root, _ = tree
     mounted(root / "drug/rep1")
+    found = discover_experiment(root)
+    assert found.ok and not found.issues and "drug/rep1/a.tif" in found.images
     out = tmp_path / "out"
     assert main_described(["check", str(root), "--output", str(out)]) == 0
     result = run_described(root, prefill_mapping("YX"), output_folder=out)
-    assert result.written
-    assert "mounted_folder" not in _errors(result.issues)
-    assert "mounted_folder" in _warnings(result.issues)
-    assert (out / "plane_histograms.parquet").exists()
+    assert result.written and "mounted_folder" not in {issue.code for issue in result.issues}
+    RunInputs.open(out)
 
 
-def test_a_mounted_folder_in_the_masks_folder_is_entered_with_a_warning(tmp_path, mounted):
+def test_masks_are_not_written_into_a_masks_folder_with_a_mount_point(tmp_path, mounted):
     clean = make_clean_run(tmp_path / "run", axes="YX", shape=(16, 20), mask_types=("Cells",))
+    inputs = RunInputs.open(clean.output)
+    found = discover_experiment(clean.experiment)
+    assert listed_masks(clean.masks, found, found.images)
+    assert _paired(inputs, clean.masks, "Cells")
     mounted(clean.masks / "Cells/drug")
     pre = preflight(clean.experiment, clean.output, masks_folder=clean.masks)
-    issue = _issue(pre.masks.issues, "mounted_folder")
-    assert issue.severity == Severity.WARNING
-    assert issue.paths == ("Cells/drug",) and "masks folder" in issue.message
-    assert "Cells/drug/rep1/a.tif" in {mask.path for mask in pre.masks.files}
-    with pytest.raises(RunInputsError, match="mount point"):  # added since the run: refused
-        RunInputs.open(clean.output)
+    assert not pre.masks.issues  # read as any other folder
+    RunInputs.open(clean.output)
+    with pytest.raises(
+        LinkRefusedError, match=r"mount point[\s\S]*Cells/drug"
+    ):  # conversion helpers
+        listed_masks(clean.masks, found, found.images)
+    with pytest.raises(SegmentationError, match="mount point.*Cells/drug.*mounted_folder"):
+        _paired(inputs, clean.masks, "Cells")
 
 
-def test_run_inputs_refuse_a_folder_mounted_after_the_run(tmp_path, mounted):
-    clean = make_clean_run(tmp_path / "run", axes="YX", shape=(16, 20))
-    mounted(clean.experiment / "ctrl/rep1")
-    with pytest.raises(RunInputsError, match="ctrl/rep1"):
-        RunInputs.open(clean.output)
+def test_the_mount_points_below_a_folder_are_named_once(tmp_path, mounted, monkeypatch):
+    (tmp_path / "a/b/c").mkdir(parents=True)
+    (tmp_path / ".snapshot").mkdir()
+    assert mounts_below(tmp_path) == mounts_below(tmp_path / "missing") == []
+    mounted(tmp_path / "a/b")
+    mounted(tmp_path / ".snapshot")  # hidden: never read, never written
+    mounted(tmp_path)
+    assert mounts_below(tmp_path) == ["a/b"]
 
 
-def test_a_mounted_folder_inside_an_ome_zarr_store_is_entered_with_a_warning(tree, mounted):
-    pytest.importorskip("zarr")
-    from zarr_tree import write_ngff
-
-    root, _ = tree
-    store = write_ngff(root / "ctrl/rep1/z.ome.zarr", np.zeros((1, 1, 4, 4), np.uint8))
-    mounted(store / "0")
-    found = discover_experiment(root)
-    assert _issue(found.issues, "mounted_folder").paths == ("ctrl/rep1/z.ome.zarr/0",)
-    assert _errors(found.issues) == []
-    assert "ctrl/rep1/z.ome.zarr" in found.images
-
-
-def test_a_mounted_file_inside_an_ome_zarr_store_is_a_warning(tree, mounted):
-    # Review of #140: a store's plain files are looked up among the mount points too (a
-    # bind mount of one chunk file brings in another file's bytes).
-    pytest.importorskip("zarr")
-    from zarr_tree import write_ngff
-
-    root, _ = tree
-    store = write_ngff(root / "ctrl/rep1/z.ome.zarr", np.zeros((1, 1, 4, 4), np.uint8))
-    chunk = next(path for path in sorted(store.rglob("*")) if path.is_file() and "0" in path.parts)
-    mounted(chunk)
-    found = discover_experiment(root)
-    assert _issue(found.issues, "mounted_folder").paths == (chunk.relative_to(root).as_posix(),)
+def test_a_path_inside_a_mount_point_counts_as_one(tmp_path, mounted):
+    (tmp_path / "m/sub").mkdir(parents=True)
+    (tmp_path / "ctrl").mkdir()
+    mounted(tmp_path / "m")
+    root = Path(os.path.realpath(tmp_path))
+    check = MountCheck(root)
+    assert check.is_mounted_folder(root / "m/sub", os.lstat(root / "m/sub"))
+    assert check.in_mount(root / "m/sub/b.tif")
+    assert not check.is_mounted_folder(root / "ctrl", os.lstat(root / "ctrl"))
 
 
 def test_a_folder_on_another_device_is_a_mount_point(tmp_path, monkeypatch):
@@ -209,41 +135,6 @@ def test_a_folder_on_another_device_is_a_mount_point(tmp_path, monkeypatch):
     assert not check.is_mount(tmp_path / "sub", entry)
     check.device += 1  # the selected folder on another device than its subfolder
     assert check.is_mount(tmp_path / "sub", entry)
-
-
-class _OnAnotherDevice:
-    """A file's stat result as a file mounted on its own from another device gives it."""
-
-    def __init__(self, found):
-        self._found = found
-        self.st_dev = found.st_dev + 1
-
-    def __getattr__(self, name):
-        return getattr(self._found, name)
-
-
-def test_a_file_on_another_device_is_a_mount_point_and_is_listed(tree, monkeypatch):
-    # Review of rc5: the device rule held for folders only; a file's device comes from the
-    # one stat its walk takes (LinkGuard.claim), so a file mounted on its own is seen too.
-    monkeypatch.setattr(mounts_module, "mount_points", lambda *_: frozenset())
-    root, _ = tree
-    # Compared without resolving: os.path.realpath may itself call os.stat (Windows).
-    target, real_stat = os.path.normcase(os.path.abspath(root / "drug/rep1/a.tif")), os.stat
-
-    def stat(path, *args, **kwargs):
-        found = real_stat(path, *args, **kwargs)
-        same = isinstance(path, (str, os.PathLike)) and (
-            os.path.normcase(os.path.abspath(path)) == target
-        )
-        return _OnAnotherDevice(found) if same else found
-
-    assert _warnings(discover_experiment(root).issues) == []
-    monkeypatch.setattr(os, "stat", stat)
-    found = discover_experiment(root)
-    assert _errors(found.issues) == []
-    assert _warnings(found.issues) == ["mounted_folder"]
-    assert _issue(found.issues, "mounted_folder").paths == ("drug/rep1/a.tif",)
-    assert "drug/rep1/a.tif" in found.images
 
 
 def test_the_device_is_read_from_the_path_not_the_folder_entry(tmp_path, monkeypatch):
@@ -307,29 +198,14 @@ def bind():
         subprocess.run(["umount", str(target)], check=False)
 
 
-def test_a_real_bind_mount_of_the_same_file_system_is_entered_with_a_warning(tree, bind, tmp_path):
+def test_a_real_bind_mount_of_the_same_file_system_is_read_and_seen(tree, bind):
     root, outside = tree
     bind(outside, root / "drug/rep2")
     # The kernel's own checks see no mount point: same device, an inode of its own.
     assert not os.path.ismount(root / "drug/rep2")
     found = discover_experiment(root)
-    assert _issue(found.issues, "mounted_folder").paths == ("drug/rep2",)
-    assert "drug/rep2/far.tif" in found.images
-    out = tmp_path / "out"
-    assert main_described(["check", str(root), "--output", str(out)]) == 0
-    result = run_described(root, prefill_mapping("YX"), output_folder=out)
-    assert result.written and "mounted_folder" not in _errors(result.issues)
-
-
-def test_a_real_bind_mount_inside_an_ome_zarr_store_is_entered_with_a_warning(tree, bind):
-    pytest.importorskip("zarr")
-    from zarr_tree import write_ngff
-
-    root, outside = tree
-    store = write_ngff(root / "ctrl/rep1/z.ome.zarr", np.zeros((1, 1, 4, 4), np.uint8))
-    bind(outside, store / "extra")
-    found = discover_experiment(root)
-    assert _issue(found.issues, "mounted_folder").paths == ("ctrl/rep1/z.ome.zarr/extra",)
+    assert not found.issues and "drug/rep2/far.tif" in found.images
+    assert mounts_below(root) == ["drug/rep2"]
 
 
 # Hard-linked images and masks: a warning only ----------------------------------------------

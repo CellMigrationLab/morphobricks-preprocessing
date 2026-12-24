@@ -1,8 +1,7 @@
 """Audit batch 33, the notebook side: what is saved is what is shown, of the image checked.
 
-- B1: *Yes, these are right* saves exactly the tags the block shows; a proposal that is not
-  shown (its label is tagged elsewhere in the folder) is never saved, and a label is never
-  saved at two positions of a folder.
+- B1: a label is never saved at two positions of a folder, and a folder whose images differ is
+  never tagged with the others.
 - B3: tags saved for a 3-channel image are not published once the image has 2 channels: the
   save is refused before a new check (the image changed) and after it (the tags are stale),
   until the folder is tagged again.
@@ -22,10 +21,12 @@ from channel_images import write_channels
 from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME, DRAFT_FILENAME
 from morphobricks_preprocessing.run.lock import output_lock
 from test_notebook_channels import ACTIN, DNA, PHASE, open_screen, set_labels, tree
-from test_notebook_check_save import FOLDERS, KINDS, answer_all, exp, opened, tag  # noqa: F401
+from test_notebook_check_save import FOLDERS, KINDS, answer_all, exp, opened, pages, tag  # noqa: F401
 
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
+
+from guide_driver import set_types, tag_whole  # noqa: E402
 
 KEYS = [(*f.split("/"), "single") for f in FOLDERS]
 
@@ -40,41 +41,21 @@ def _rewrite(path: Path, names: list[str], seed: int) -> None:
 # --- B1 -----------------------------------------------------------------------------------------
 
 
-@pytest.mark.usefixtures("statement_off")  # a block test: the statement unticked
-def test_confirm_saves_only_the_tags_the_block_shows(tmp_path):
-    root = tree(tmp_path, lambda f: ["DNA", "ACTIN", "PHASE"])
-    nb = open_screen(root, tmp_path / "out")
-    set_labels(nb, [ACTIN, DNA, PHASE])
-    grid = nb.channel_grid
-    grid.cells[(KEYS[0], 1)].value = DNA  # the user tags C1 = DNA: the C0 proposal is hidden
-    shown, proposed = grid.effective(grid.layouts[0])
-    assert shown == (None, DNA, PHASE) and proposed == {2}
-    grid.confirm_buttons[0].click()
-    for key in KEYS:  # before the fix: (DNA, DNA, PHASE), a tag never shown
-        assert nb.draft_answers.units[key].channels == (None, DNA, PHASE)
-    assert b'"DNA", "DNA"' not in (tmp_path / "out" / DRAFT_FILENAME).read_bytes()
-    assert not grid.complete  # C0 stays to tag: the block is not answered
-    assert "1 channel(s) still to tag" not in grid.status.value  # one per folder, four in all
-    assert "4 channel(s) still to tag" in grid.status.value
-
-
-@pytest.mark.usefixtures("statement_off")  # a block test: the statement unticked
-def test_a_folder_whose_later_image_differs_is_never_grouped_on_its_first_image(tmp_path):
+def test_a_folder_whose_later_image_differs_is_never_tagged_with_the_others(tmp_path):
     root = tree(tmp_path, lambda f: ["DAPI", "Actin", "Ch3"])
     for i, folder in enumerate(FOLDERS):  # a second image per folder; one header disagrees
         names = ["DAPI", "Actin", "Phase"] if folder == "ctrl/rep2" else ["DAPI", "Actin", "Ch3"]
         write_channels(root / folder / "b.tif", names, KINDS, seed=i + 20)
     nb = open_screen(root, tmp_path / "out")
     set_labels(nb, [DNA, ACTIN, PHASE])
-    grid = nb.channel_grid
-    by_key = {u.key: u for u in grid.layouts}
+    by_key = {u.key: u for u in nb.channel_grid.layouts}
     assert not by_key[KEYS[1]].uniform and by_key[KEYS[0]].uniform
-    blocks = [[u.key for u in block] for block in grid.block_list()]
-    assert [KEYS[1]] in blocks  # alone, although its first image's header is the others'
-    assert [KEYS[0], KEYS[2], KEYS[3]] in blocks
-    assert "its images do not all have this header" in repr(grid.blocks.children)
-    grid.cells[(KEYS[0], 0)].value = DNA
-    assert KEYS[1] not in nb.draft_answers.units  # the block answer does not reach it
+    assert tag_whole(nb, (DNA, ACTIN, PHASE))
+    units = nb.draft_answers.units
+    assert all(units[k].channels == (DNA, ACTIN, PHASE) for k in KEYS if k != KEYS[1])
+    assert not any(units[KEYS[1]].channels)  # the row does not reach it
+    assert list(nb.channel_grid.by_repeat.listed()) == [KEYS[1]]
+    assert not nb.channel_grid.complete
 
 
 def test_a_label_at_two_positions_is_never_saved_whatever_writes_it(tmp_path):
@@ -143,7 +124,7 @@ def test_an_unanswered_image_type_keeps_save_and_run_closed_until_answered(exp):
     assert not (out / DESCRIPTION_FILENAME).exists() and not nb._run_allowed()
     radio = nb.channel_types.cell(next(u for u in nb._channel_layouts if u.key == KEYS[2]))
     assert radio is not None and nb.channel_types.radios[KEYS[2]].value is None
-    nb.channel_types.radios[KEYS[2]].value = "channels"  # the user's answer
+    set_types(nb, {KEYS[2]: "channels"})  # the user's answer
     nb._refresh_check_save()
     assert not nb.save_button.disabled and nb.save_experiment()
     assert (out / DESCRIPTION_FILENAME).exists() and nb._run_allowed()
@@ -167,7 +148,7 @@ def test_a_thumbnail_of_an_image_changed_after_the_check_is_refused(exp):  # noq
 
 def test_the_step_1_picture_of_an_image_changed_after_the_check_is_refused(exp):  # noqa: F811
     root = exp[0]
-    nb = opened(*exp, axes=False)
+    nb = pages(*exp)
     previews = nb.label_previews
     _rewrite(root / "ctrl/rep2/a.tif", ["DAPI", "Actin", "Ch3"], seed=12)
     previews.enlarge(previews._leaves["ctrl/rep2"])
@@ -220,11 +201,11 @@ def test_an_answer_refused_by_the_output_lock_is_not_acknowledged(tmp_path):
     out = tmp_path / "out"
     nb = open_screen(root, out)
     set_labels(nb, [DNA, ACTIN, PHASE])
+    set_types(nb)
     before, on_disk = nb.draft_answers, (out / DRAFT_FILENAME).read_bytes()
     with output_lock(out):
-        nb.channel_grid.cells[(KEYS[0], 0)].value = DNA
+        assert not tag_whole(nb, (DNA, ACTIN, PHASE))
     assert nb.draft_answers == before  # kept as it was: the answer was not saved
     assert (out / DRAFT_FILENAME).read_bytes() == on_disk
-    assert "Not saved" in nb.channel_grid.problem.value
-    assert "lock" in nb.channel_grid.problem.value
-    assert nb.channel_grid.cells[(KEYS[0], 0)].value is None  # the grid shows what is saved
+    said = nb.channel_grid.problem.value + nb.channel_grid.guide.message.value
+    assert "Not saved" in said and "lock" in said

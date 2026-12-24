@@ -293,8 +293,8 @@ sees two generations mixed.
 - **Manifest.** `manifest` (with `manifest_files`, `manifest_fields`, `manifest_versions`,
   `manifest_volume`, `manifest_checks`, `manifest_closed`) records the labels, axis roles, each image's size, pixel
   sizes and their source, settings, package versions, each file's fingerprint, the description's
-  digests, the table's digests and the run's warnings. Version 7 is written, and refused with any key it does not know; version 6 is read,
-  and version 5 too, but its table is refused where it would be used.
+  digests, the table's digests and the run's warnings. Version 8 is written, and refused with any key it does not know; versions 7 and 6 are read.
+  A run of an older version is replaced by the next run, with a warning.
 - **Report.** `discovery_report` writes `discovery_report.json` and `.txt` on every run,
   including runs that stop; a stopped run writes only its report.
 
@@ -388,5 +388,5 @@ what to look at before the analysis, then the sections in the design's reading o
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.
 
-`report` and `report_view` are the plain-language and formatted summaries the CLI and the notebook
-show; they read no image and write no file.
+`report` is the plain-language summary the CLI and the notebook show; it reads no image and
+writes no file.

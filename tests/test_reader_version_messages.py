@@ -34,7 +34,6 @@ from morphobricks_preprocessing.run_inputs_checks import read_records
 from strict_tree import TYX, write_experiment
 from test_convert_integrity import edit_record
 from test_convert_run import SWAPPED, swapped_experiment
-from test_manifest_version import as_version_5
 from test_run_inputs_stopped import REPORT, _report, _stopped_v29
 
 NEWER = (
@@ -98,7 +97,7 @@ def _set_manifest(out, **changes):
 @pytest.mark.parametrize(
     ("what", "found", "expected"),
     [
-        ("run manifest", "9", "8 or 7 or 6 or 5"),
+        ("run manifest", "9", "8 or 7 or 6"),
         ("histogram table", "7", "6"),
         ("conversion record", "5", "4"),
         ("run report", "2", "1"),
@@ -113,9 +112,9 @@ def test_a14_newer_any_file(what, found, expected):
 @pytest.mark.parametrize(
     ("what", "found", "expected", "template"),
     [
-        ("run manifest", "4", "8 or 7 or 6 or 5", MANIFEST_OR_REPORT),
-        ("run manifest", "6.5", "8 or 7 or 6 or 5", MANIFEST_OR_REPORT),  # not a whole number
-        ("run manifest", "²", "8 or 7 or 6 or 5", MANIFEST_OR_REPORT),  # a digit, not an ASCII one
+        ("run manifest", "4", "8 or 7 or 6", MANIFEST_OR_REPORT),
+        ("run manifest", "6.5", "8 or 7 or 6", MANIFEST_OR_REPORT),  # not a whole number
+        ("run manifest", "²", "8 or 7 or 6", MANIFEST_OR_REPORT),  # a digit, not an ASCII one
         ("run report", "0", "1", MANIFEST_OR_REPORT),
         ("histogram table", "5", "6", TABLE),
         ("conversion record", "3", "4", RECORD),
@@ -129,10 +128,8 @@ def test_a14_not_newer_by_file_kind(what, found, expected, template):
 
 
 def test_a_version_that_is_not_text_is_not_newer_and_shown_as_written():
-    refusal = family.run_folder_version("/out/f", "run manifest", 8, "8 or 7 or 6 or 5")
-    assert str(refusal) == _spec(
-        MANIFEST_OR_REPORT, "/out/f", "run manifest", 8, "8 or 7 or 6 or 5"
-    )
+    refusal = family.run_folder_version("/out/f", "run manifest", 8, "8 or 7 or 6")
+    assert str(refusal) == _spec(MANIFEST_OR_REPORT, "/out/f", "run manifest", 8, "8 or 7 or 6")
 
 
 def test_an_unknown_file_kind_is_refused():
@@ -154,11 +151,11 @@ def test_the_run_manifest_readers_give_a14s_message(tmp_path, found, template):
     with pytest.raises(RunInputsError) as raised:
         RunInputs.open(out)
     resolved = out.resolve() / MANIFEST
-    text = _spec(template, resolved, "run manifest", found, "8 or 7 or 6 or 5")
+    text = _spec(template, resolved, "run manifest", found, "8 or 7 or 6")
     _assert_version(raised.value, text, resolved, "run manifest", found)
     with pytest.raises(ManifestVersionError) as read:
         read_manifest(path)
-    assert str(read.value) == _spec(template, path, "run manifest", found, "8 or 7 or 6 or 5")
+    assert str(read.value) == _spec(template, path, "run manifest", found, "8 or 7 or 6")
     assert read.value.found == found and isinstance(read.value, ManifestFormatError)
 
 
@@ -182,17 +179,6 @@ def test_a_corrupt_or_missing_manifest_keeps_its_refusal(tmp_path, damage):
 
 
 # The histogram table (A14c) ---------------------------------------------------------------
-
-
-def test_a14c_a_version_5_table_gives_the_table_message(tmp_path):
-    out = _run(tmp_path)
-    old = as_version_5(out)
-    with pytest.raises(RunInputsError) as raised:
-        RunInputs.open(out)
-    _assert_version(
-        raised.value, _spec(TABLE, old.resolve(), "histogram table", "5", "6"), old.resolve(),
-        "histogram table", "5",
-    )  # fmt: skip
 
 
 @pytest.mark.parametrize(
@@ -248,5 +234,5 @@ def test_without_the_newer_branch_the_newer_case_fails(tmp_path, monkeypatch):
     with pytest.raises(RunInputsError) as raised:
         RunInputs.open(out)
     resolved = out.resolve() / MANIFEST
-    assert str(raised.value) != _spec(NEWER, resolved, "run manifest", "9", "8 or 7 or 6 or 5")
+    assert str(raised.value) != _spec(NEWER, resolved, "run manifest", "9", "8 or 7 or 6")
     assert "was written by another preprocessing" in str(raised.value)

@@ -328,7 +328,7 @@ class RunInputs(
         not called, and its statistics are refused when asked for (``run_inputs_statistics``).
         """
         manifest, digest = _manifest(output)
-        check_table_version(output, manifest)  # a version 5 run: refused with the fix
+        check_table_version(output, manifest)
         table = None  # a run of volumes only records no table: none is looked for (VC1, #801)
         if manifest.statistics_artifacts != ARTIFACTS_NOT_COMPUTED:
             table = published_path(output, OUTPUT_FILENAME, manifest.histogram_table_sha256)

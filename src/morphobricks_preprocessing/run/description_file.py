@@ -162,8 +162,8 @@ def check_mode_switch(old: Description | None, new: Description, switch_mode: bo
         before, after = ("fast", "strict") if old.fast_mode else ("strict", "fast")
         raise ModeSwitchRefused(
             f"the published description is in {before} mode and this one in {after} mode, but "
-            "no switch of mode was recorded: only you switch it (tick or untick “every imaging "
-            "unit has the same channels in the same order”, then save again)"
+            "no switch of mode was recorded: only you switch it (on the Channels step, answer “Is "
+            "the channel order the same for the whole dataset?” again and Submit, then save again)"
         )
     if switch_mode and not changed:
         raise ModeSwitchRefused("a switch of mode was recorded, but the mode does not change")

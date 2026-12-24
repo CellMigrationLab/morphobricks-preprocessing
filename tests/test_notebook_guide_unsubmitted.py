@@ -1,5 +1,5 @@
 """An answer of the guided channel step that is not submitted stays when the folder is checked
-again (owner decision D59 of 15 December 2026, as the fast tick of #688 in the per-unit grid).
+again (owner decision D59 of 15 December 2026).
 
 Nothing is saved before Submit, so the answer has no effect on anything until it is submitted.
 It is dropped, with a line in the card, only when the images read now no longer fit it (other
@@ -34,7 +34,7 @@ WHOLE_ROW = ("whole", 3)
 def _check_again(nb, layouts=None):
     """Open the grid on the units as another check reads them (equal, read again)."""
     grid = nb.channel_grid
-    grid.open(tuple(layouts if layouts is not None else list(grid.layouts)), grid.labels, None)
+    grid.open(tuple(layouts if layouts is not None else list(grid.layouts)), grid.labels)
 
 
 def _answered(tmp_path):
@@ -127,7 +127,7 @@ def test_a_submitted_answer_is_not_called_unsubmitted_later(tmp_path):
 def test_a_label_that_is_gone_drops_the_rows_that_use_it(tmp_path):
     exp, nb, guide = _answered(tmp_path)
     grid = nb.channel_grid
-    grid.open(tuple(list(grid.layouts)), ["DNA", "ACTIN", "EXTRA"], None)  # PHASE is gone
+    grid.open(tuple(list(grid.layouts)), ["DNA", "ACTIN", "EXTRA"])  # PHASE is gone
     assert guide.pending == {} and "no longer fit" in guide.draft_note.value
     assert guide.same.value == "yes"
 

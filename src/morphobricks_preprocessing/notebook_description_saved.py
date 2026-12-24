@@ -25,10 +25,8 @@ from .run.draft_file import UNUSED_PREFIX, new_answers, read_answers
 class _SavedDraft:
     """Resuming the saved draft file for the description cards."""
 
-    def _read_saved_draft(
-        self, output: Path
-    ) -> tuple[DraftAnswers | None, str, DraftAnswers | None]:
-        """Return the saved answers that still apply, a note, and the answers as read.
+    def _read_saved_draft(self, output: Path) -> tuple[DraftAnswers | None, str]:
+        """Return the saved answers that still apply, and a note.
 
         The folders and the design's pairing are the ones now: answers for what still exists
         are kept exactly (:meth:`_carried`), and the others are dropped and named in the note.
@@ -38,14 +36,14 @@ class _SavedDraft:
         try:
             saved = read_answers(output)
         except (DraftFileError, PublicationRefused) as exc:
-            return None, self._set_aside(str(exc)), None
+            return None, self._set_aside(str(exc))
         if saved is None:
-            return None, "", None
+            return None, ""
         try:
             answers, dropped, asked = self._carried(saved)
         except DraftError as exc:
-            return None, self._set_aside(str(exc)), saved
-        return answers, self._read_note(saved, dropped, asked), saved
+            return None, self._set_aside(str(exc))
+        return answers, self._read_note(saved, dropped, asked)
 
     def _carried(
         self, saved: DraftAnswers

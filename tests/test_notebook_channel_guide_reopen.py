@@ -67,7 +67,7 @@ def test_a_reopened_per_repeat_draft_stays_strict_and_publishes_each_repeat_s_or
     _per_repeat(exp)
     nb = _reopened(exp)
     assert _saved(exp).channel_layout is None  # never converted with no click
-    assert not nb.channel_grid.same_channels.value
+    assert not nb.channel_grid.same_channels
     guide = nb.channel_grid.guide
     assert (guide.same.value, guide.narrow.value) == ("no", "repeat")  # as the draft is
     assert "Pre-answered from your saved tags" in guide.draft_note.value
@@ -129,7 +129,7 @@ def test_a_reopened_fast_draft_stays_fast(tmp_path):
     choose(nb, ("whole", 3), TAGS3)
     assert nb.channel_grid.guide.submit()
     again = _reopened(exp)
-    assert again.channel_grid.same_channels.value
+    assert again.channel_grid.same_channels
     assert _saved(exp).channel_layout.channels == tuple(TAGS3)
     finish(again)
     assert again.save_experiment()
@@ -159,7 +159,7 @@ def test_a_reopened_draft_with_a_listed_unit_keeps_its_tags_and_says_so(tmp_path
         choose(nb, ("repeat", rep, 3), TAGS3)
     assert guide.submit() and set(nb.channel_grid.by_repeat.listed()) == {odd}
     again = _reopened(exp)
-    assert not again.channel_grid.same_channels.value  # strict: saved tags of its own
+    assert not again.channel_grid.same_channels  # strict: saved tags of its own
     assert set(again.channel_grid.by_repeat.listed()) == {odd}  # still listed
     assert again.channel_grid.guide.same.value is None  # not every unit tagged: asked
     assert "Saved per-unit tags are kept" in again.channel_grid.guide.draft_note.value
@@ -220,7 +220,7 @@ def test_opening_channels_on_a_reopened_draft_writes_no_byte(tmp_path, monkeypat
     nb = opened(*exp, [], typed=False)  # a new notebook on the draft, up to Channels
     assert writes == []  # no draft write at all, not even of the same bytes
     assert draft(exp[2]) == before
-    assert nb.channel_grid.guided and ui.is_visible(nb.channel_grid.widget)
+    assert ui.is_visible(nb.channel_grid.widget)
 
 
 def test_a_restored_per_repeat_draft_opens_strict_with_no_draft_write(tmp_path, monkeypatch):
@@ -249,7 +249,7 @@ def test_a_restored_per_repeat_draft_opens_strict_with_no_draft_write(tmp_path, 
     nb.confirm_button.click()  # the axes: the user's one click
     nb._stepper.go(2)  # Channels
     assert writes == [] and draft(exp[2]) == before
-    assert not nb.channel_grid.same_channels.value
+    assert not nb.channel_grid.same_channels
     guide = nb.channel_grid.guide
     assert (guide.same.value, guide.narrow.value) == ("no", "repeat")
     assert shown(nb) == {("repeat", rep, 3): tags for rep, tags in ORDERS.items()}

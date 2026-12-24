@@ -7,7 +7,6 @@
   and in the record. Running such a conversion again into a folder made by an earlier version stops
   with `copy_differs`: give a new folder.
 - `report.html` hides the whole of a private path that contains spaces, not only its first part.
-- A link that leads to another file system is reported as a link only, not as a mount point too.
 - The commands that `convert` prints are those the run takes for the copies: with
   `--missing-as-singleton` where it is needed, and none when no `--axes` fits. For copies that are
   still Z-stacks it leaves `check` and `run` to `describe`, which prints them with the choice to

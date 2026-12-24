@@ -230,7 +230,6 @@ def test_the_time_goes_on_while_the_one_image_is_opened(tmp_path, monkeypatch):
 # F2 (#517) -------------------------------------------------------------------------------------
 
 
-@pytest.mark.usefixtures("legacy_grid")
 def test_a_press_refused_for_its_settings_clears_the_earlier_result(tmp_path):
     from test_notebook_preprocessing_cellpose import ran_app
 

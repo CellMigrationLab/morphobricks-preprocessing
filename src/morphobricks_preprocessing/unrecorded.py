@@ -20,9 +20,9 @@ discovers them itself, so an image added after the run would be left out without
   instead of passing (owner, 2 November 2026);
 - links: a link that leads back to a folder holding it, or is a second path to a file, is
   never passed over: the check raises :class:`.links.LinkRefusedError` (issue #81), as the
-  run refuses it. A link leaving the folder, or a mount point, is followed as the run follows
-  it (PP2) when the run's report records it; one added since the run is refused (jf-B2); a
-  folder of the masks folder that cannot be listed raises
+  run refuses it. A link leaving the folder is followed as the run follows it (PP2) when the run's
+  report records it; one added since the run is refused (jf-B2); a folder of the masks folder
+  that cannot be listed raises
   :class:`.run_inputs_error.MasksFolderUnreadableError`
   (``masks_folder_unreadable``), never read as one without masks, unless it is inside the
   type folder of a mask type the run skipped (#763 item 2); a recorded masks folder that is
@@ -41,7 +41,7 @@ from pathlib import Path
 
 from .discovery import DiscoveryResult, discover_experiment
 from .ignored_masks import ignored_types
-from .links import refuse_links
+from .links import mount_issues, refuse_links
 from .manifest import RunManifest
 from .mask_lineage import conversion_outputs
 from .masks import FOLDER
@@ -98,9 +98,9 @@ def unrecorded_files(
     output_folder
         The run's output folder, never scanned as part of the experiment.
     followed
-        The links leaving the folders and the mount points the run followed, ``(code, path
-        line)`` (:func:`.run_inputs_stopped.followed_links`); any other is refused, as added
-        since the run (jf-B2).
+        The links leaving the folders the run followed, ``(code, path line)``
+        (:func:`.run_inputs_stopped.followed_links`); any other is refused, as added since the
+        run (jf-B2).
 
     Returns
     -------
@@ -171,13 +171,12 @@ def listed_masks(masks_root: Path, discovery: DiscoveryResult, images: Collectio
     the experiment or masks folder that cannot be listed could hold another tool's masks of
     the type, so it raises (:func:`refuse_unreadable`), never read as one without them. A
     link the run refuses raises too (:func:`refuse_links`, as the other two listings do), and
-    so does a link leaving the masks folder or a mount point in it, which the run follows with
-    a warning (PP2): one added since the run opened could lead conversion out of the masks
-    folder (jf-B2), and conversion writes there.
+    so does a link leaving the masks folder or a mount point in it: it could lead conversion,
+    which writes there, out of the masks folder (jf-B2).
     """
     found, issues = _folder_masks(masks_root, discovery, images)
     refuse_links(discovery.issues)
-    refuse_links(issues, followed=True)
+    refuse_links([*issues, *mount_issues(masks_root)], followed=True)
     refuse_unreadable([*discovery.issues, *issues])
     return found
 

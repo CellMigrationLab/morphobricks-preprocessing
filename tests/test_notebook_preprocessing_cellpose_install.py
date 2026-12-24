@@ -30,8 +30,6 @@ from morphobricks_preprocessing.notebook_preprocessing_cellpose import (  # noqa
 )
 from test_notebook_preprocessing_cellpose import ran_app  # noqa: E402
 
-pytestmark = pytest.mark.usefixtures("legacy_grid")
-
 
 @pytest.fixture
 def stub(monkeypatch, tmp_path):

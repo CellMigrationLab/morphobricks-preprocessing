@@ -38,10 +38,8 @@ from test_notebook_prerelease import (
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import tag_by_hand  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
-
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
 
 
 def _retag_swapped(exp, monkeypatch, gone=None):  # noqa: F811
@@ -50,10 +48,7 @@ def _retag_swapped(exp, monkeypatch, gone=None):  # noqa: F811
     ``gone`` is a folder deleted (images and masks) after the save, before reopening.
     """
     nb = _saved_long_ago(exp, monkeypatch, ["Actin", "DAPI", "Ch3"], gone)
-    for index in (0, 1):
-        nb.channel_grid.cells[(KEY, index)].value = None
-    nb.channel_grid.cells[(KEY, 0)].value = "ACTIN"
-    nb.channel_grid.cells[(KEY, 1)].value = "DNA"
+    assert tag_by_hand(nb, KEY, ("ACTIN", "DNA", "PHASE"))
     assert nb.draft_answers.units[KEY].channels == ("ACTIN", "DNA", "PHASE")
     return nb
 
@@ -126,10 +121,7 @@ def test_a_confirmation_covers_only_the_moves_shown_when_it_was_clicked(exp, mon
     nb.moves_confirm.button.click()
     assert not nb.save_button.disabled
     # Another order after the click is another change: asked again, Save disabled meanwhile.
-    for index in (1, 2):
-        nb.channel_grid.cells[(KEY, index)].value = None
-    nb.channel_grid.cells[(KEY, 1)].value = "PHASE"
-    nb.channel_grid.cells[(KEY, 2)].value = "DNA"
+    assert tag_by_hand(nb, KEY, ("ACTIN", "PHASE", "DNA"))
     assert nb.draft_answers.units[KEY].channels == ("ACTIN", "PHASE", "DNA")
     assert ui.is_visible(nb.moves_box) and not nb.moves_confirm.value
     assert "3 saved channels moved" in _text(nb.moves_list.value)

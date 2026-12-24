@@ -1,7 +1,7 @@
 """The notebook's *Check and save* screen (screen 5 of the natural design; Stage 1, PR 16).
 
 The experiment restated in sentences (what each condition is compared against, "compared
-against nothing" said in words), each replicate with its folders, image counts, pictures and
+against nothing" said in words), each replicate with its folders, image counts and
 channels (a label some acquisitions lack in orange), and beside it the one comparability
 question of that replicate ("Were these prepared and imaged the same way…?", the N35 answer, its
 date the day of the click). Then the short names that never change once saved, what the strict
@@ -68,7 +68,7 @@ INTRO = (
     "replicate, whether its folders were prepared and imaged the same way, read the short names "
     "(they never change once saved), then save. Nothing is saved for good before your click."
 )
-FOLDED = ("design_card", "names_card", "references_card", "channels_box", "masks_box")
+FOLDED = ("design_card", "names_card", "references_card", "masks_box")
 
 
 class _CheckSaveScreen(_ReplicateBoxes):
@@ -96,7 +96,6 @@ class _CheckSaveScreen(_ReplicateBoxes):
         self.folder_changes = widgets.HTML()
         self.words = widgets.HTML()
         self.replicates_box = widgets.VBox()
-        self.replicates_detail = widgets.VBox()  # a picture's Enlarge
         self.removals_box = widgets.VBox()
         self.short_names = widgets.HTML()
         self.todo = widgets.HTML()
@@ -116,7 +115,6 @@ class _CheckSaveScreen(_ReplicateBoxes):
                 self.folder_changes,
                 self.words,
                 self.replicates_box,
-                self.replicates_detail,
                 self.removals_box,
                 self.short_names,
                 self.todo,
@@ -126,14 +124,6 @@ class _CheckSaveScreen(_ReplicateBoxes):
                 self.save_status,
             ],
             visible=False,
-        )
-
-    def check_save_step(self, title: str | None = None) -> widgets.Widget:
-        """Return the *Check and save* screen."""
-        return ui.page(
-            "Check and save" if title is None else title,
-            "Check your experiment in words, confirm each replicate, then save.",
-            [ui.intro(INTRO), self.fold_bar, self.check_waiting, self.check_card],
         )
 
     # State -------------------------------------------------------------------------------
@@ -479,9 +469,7 @@ class _CheckSaveScreen(_ReplicateBoxes):
             self.save_status.value = ui.status("error", "Not saved.", [str(exc)])
             return False
         self._saved_on = date.today().isoformat()
-        before = self.draft_answers
-        self.draft_answers = replace(before, base_sha256=publication.sha256)
-        self._strict.follow(before, self.draft_answers, None)  # fast mode's strict page too
+        self.draft_answers = replace(self.draft_answers, base_sha256=publication.sha256)
         self._removals = {}
         self._forget_channel_clicks()
         self._draft_note = ""

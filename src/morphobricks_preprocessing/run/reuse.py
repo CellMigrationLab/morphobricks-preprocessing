@@ -37,11 +37,13 @@ from ..manifest import (
     read_manifest,
 )
 from ..manifest_closed import normalization_misfit
+from ..manifest_errors import ManifestVersionError
 from ..planes import format_bytes
 from ..validation import ValidationIssue, error
 from ..versions import recompute_reason, restart_text
 from .modes import FULL
 from .newer_run import newer_run_issues
+from .newer_run import older_run_issues as older_run_issues  # for the command line (G8)
 
 logger = logging.getLogger(__name__)
 
@@ -175,8 +177,11 @@ def read_previous(output: Path) -> tuple[RunManifest | None, str | None]:
         return None, "there is no earlier run in the output folder"
     try:
         return read_manifest(manifest_path), None
-    except ManifestFormatError:
-        logger.warning("Cannot read %s", manifest_path, exc_info=True)
+    except ManifestVersionError as exc:  # said once, by the folder check (older_run_issues)
+        logger.info("%s", exc)
+        return None, f"the earlier run is of another version (run manifest version {exc.found})"
+    except ManifestFormatError as exc:
+        logger.warning("Cannot read %s: %s", manifest_path, exc)
         return None, "the earlier run manifest could not be read"
 
 
@@ -239,7 +244,6 @@ def _load_previous(
     if mode == FULL:
         return {}, "a full run was asked for (mode full)"
     if manifest.schema_version != str(SCHEMA_VERSION):
-        # A version 5 run (plane_histograms.csv): every row is recomputed (ADR 0008 PQ7).
         return {}, "the earlier table uses a different format version"
     if reason := recompute_reason(manifest.versions):  # never recorded as this version's (#602)
         return {}, reason

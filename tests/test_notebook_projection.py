@@ -34,9 +34,6 @@ from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa
 from test_notebook_check_save import FOLDERS, answer_all  # noqa: E402
 from zarr_tree import write_ngff  # noqa: E402
 
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
-
 NAMES = ["DAPI", "Actin", "Ch3"]
 
 

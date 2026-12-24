@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from morphobricks_preprocessing.channel_labels import UnitLayout, tags_of
+from morphobricks_preprocessing.channel_labels import UnitLayout
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
 from morphobricks_preprocessing.repeat_tags import Override, header_names, override_holds
@@ -37,9 +37,10 @@ def test_pure_a_confirmation_holds_only_while_tags_and_the_units_own_header_are_
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import row, set_row  # noqa: E402
 from test_notebook_channels import set_labels  # noqa: E402
 from test_notebook_check_save import answer_all, opened  # noqa: E402
-from test_notebook_tag_by_repeat import TAGS, UNITS, _experiment, _set_row  # noqa: E402
+from test_notebook_tag_by_repeat import TAGS, UNITS, _experiment  # noqa: E402
 from test_notebook_tag_by_repeat_recheck import (  # noqa: E402
     _recheck,
     _rewrite_header,
@@ -54,8 +55,8 @@ def _listed(tmp_path):
     root, masks, out = _experiment(tmp_path, names=_two_odd)
     nb = opened(root, masks, out)
     set_labels(nb, [*TAGS, "EXTRA"])  # one more label, to change a tag without a duplicate
-    _set_row(nb, ("rep1", 3), TAGS)
-    _set_row(nb, ("rep2", 3), TAGS)
+    set_row(nb, ("rep1", 3), TAGS)
+    set_row(nb, ("rep2", 3), TAGS)
     rows = nb.channel_grid.by_repeat
     assert set(rows.listed()) == {GONE, KEPT}
     return nb, root, out, rows
@@ -89,9 +90,7 @@ def _confirm_gone(nb, rows):
     return ov
 
 
-def test_start_prefills_the_rows_tags_highlights_the_differences_and_saves_nothing(
-    tmp_path, statement_off
-):
+def test_start_prefills_the_rows_tags_highlights_the_differences_and_saves_nothing(tmp_path):
     nb, _, _, rows = _listed(tmp_path)
     grid, before = nb.channel_grid, nb.draft_answers
     ov = _open_editor(nb, rows)
@@ -112,9 +111,7 @@ def test_start_prefills_the_rows_tags_highlights_the_differences_and_saves_nothi
     )
 
 
-def test_no_button_for_a_unit_without_a_reference_and_cancel_drops_the_draft(
-    tmp_path, statement_off
-):
+def test_no_button_for_a_unit_without_a_reference_and_cancel_drops_the_draft(tmp_path):
     nb, _, _, rows = _listed(tmp_path)
     assert set(rows.override.buttons) == {GONE, KEPT}
     ov = _open_editor(nb, rows)
@@ -123,7 +120,7 @@ def test_no_button_for_a_unit_without_a_reference_and_cancel_drops_the_draft(
     assert GONE in rows.listed()
 
 
-def test_confirm_counts_the_unit_and_publishes_its_tags(tmp_path, statement_off):
+def test_confirm_counts_the_unit_and_publishes_its_tags(tmp_path):
     nb, _, out, rows = _listed(tmp_path)
     ov = _confirm_gone(nb, rows)
     assert GONE not in rows.listed() and KEPT in rows.listed()
@@ -144,30 +141,21 @@ def test_confirm_counts_the_unit_and_publishes_its_tags(tmp_path, statement_off)
     assert len(units) == len(UNITS) and all(u.channels == TAGS for u in units)
 
 
-def _fast_names(key):
-    if key[1] != "rep2":
-        return None
-    return ["P", "Q", "Ch3", "W"] if key == GONE else ["X", "Y", "Ch3", "W"]
-
-
-def test_fast_mode_confirm_marks_the_unit_as_tagged_on_its_own(tmp_path):
-    from test_notebook_tag_by_repeat import EXTRA
-
-    root, masks, out = _experiment(tmp_path, extra=True, names=_fast_names)
+def test_fast_mode_confirm_with_other_tags_marks_the_unit_as_tagged_on_its_own(tmp_path):
+    root, masks, out = _experiment(
+        tmp_path, names=lambda k: ["P", "Q", "Ch3"] if k == GONE else ["X", "Y", "Ch3"]
+    )
     nb = opened(root, masks, out)
-    set_labels(nb, list(EXTRA))
+    set_labels(nb, list(TAGS))
     grid = nb.channel_grid
-    assert grid.same_channels.value
-    for index, tag in enumerate(TAGS):
-        grid.matrix.template_cells[(("ctrl", "rep1", "t1"), index)].value = tag
+    assert row(nb, "whole", 3, tags=TAGS) and grid.same_channels
     rows = grid.by_repeat
-    _set_row(nb, ("rep2", 4), EXTRA)
     assert list(rows.listed()) == [GONE]
     ov = _open_editor(nb, rows)
-    assert [ov.cells[(GONE, i)].value for i in range(4)] == list(EXTRA)
+    assert [ov.cells[(GONE, i)].value for i in range(3)] == list(TAGS)
     ov.confirm_button.click()
     assert not rows.listed()
-    assert nb.draft_answers.units[GONE].channels == EXTRA
+    assert nb.draft_answers.units[GONE].channels == TAGS
     assert GONE in grid.matrix.own
     answer_all(nb)
     assert nb.draft_answers.units[GONE].channels_from == "unit"
@@ -175,7 +163,7 @@ def test_fast_mode_confirm_marks_the_unit_as_tagged_on_its_own(tmp_path):
 
 
 @pytest.mark.parametrize("draft", [("DNA", None, "PHASE"), ("DNA", "DNA", "PHASE")])
-def test_confirm_is_refused_on_an_incomplete_or_duplicate_draft(tmp_path, statement_off, draft):
+def test_confirm_is_refused_on_an_incomplete_or_duplicate_draft(tmp_path, draft):
     nb, _, _, rows = _listed(tmp_path)
     before = nb.draft_answers
     ov = _open_editor(nb, rows)
@@ -187,7 +175,7 @@ def test_confirm_is_refused_on_an_incomplete_or_duplicate_draft(tmp_path, statem
     assert "Tag every channel of the row" in rows.message
 
 
-def test_a_failed_save_confirms_nothing(tmp_path, statement_off, monkeypatch):
+def test_a_failed_save_confirms_nothing(tmp_path, monkeypatch):
     nb, _, _, rows = _listed(tmp_path)
     ov = _open_editor(nb, rows)
     monkeypatch.setattr(type(nb.channel_grid), "commit", lambda self, tags, cells, then=None: False)
@@ -195,24 +183,7 @@ def test_a_failed_save_confirms_nothing(tmp_path, statement_off, monkeypatch):
     assert not ov.confirmed and GONE in rows.listed()
 
 
-def test_editing_after_the_confirmation_voids_it(tmp_path, statement_off):
-    # the grid's own dropdown saves the new tag and the header name as its alias: the old
-    # confirmation no longer covers its tags, and that hand-tag of the unit is recorded as its
-    # new confirmation in the same write (review am, 23 Nov)
-    nb, _, _, rows = _listed(tmp_path)
-    ov = _confirm_gone(nb, rows)
-    grid = nb.channel_grid
-    layout = next(u for u in grid.layouts if u.key == GONE)
-    held = tags_of(layout, nb.draft_answers.units[GONE])
-    assert override_holds(ov.confirmed[GONE], layout, held)
-    grid.cells[(GONE, 0)].value = "EXTRA"
-    edited = tags_of(layout, nb.draft_answers.units[GONE])
-    assert edited[0] == "EXTRA"
-    assert not override_holds(Override(held, ov.confirmed[GONE].names), layout, edited)
-    assert ov.confirmed[GONE].tags == edited and GONE not in rows.listed()
-
-
-def test_a_recheck_that_changes_nothing_keeps_the_unit_unlisted(tmp_path, statement_off):
+def test_a_recheck_that_changes_nothing_keeps_the_unit_unlisted(tmp_path):
     nb, _, _, rows = _listed(tmp_path)
     _confirm_gone(nb, rows)
     _recheck(nb)
@@ -220,9 +191,7 @@ def test_a_recheck_that_changes_nothing_keeps_the_unit_unlisted(tmp_path, statem
     assert nb.draft_answers.units[GONE].channels == TAGS
 
 
-def test_a_changed_unit_header_voids_the_confirmation_but_keeps_the_saved_tags(
-    tmp_path, statement_off
-):
+def test_a_changed_unit_header_voids_the_confirmation_but_keeps_the_saved_tags(tmp_path):
     nb, root, _, rows = _listed(tmp_path)
     _confirm_gone(nb, rows)
     _rewrite_header(root, GONE, ["P", "R", "Ch3"])  # a name nobody confirmed
@@ -231,7 +200,7 @@ def test_a_changed_unit_header_voids_the_confirmation_but_keeps_the_saved_tags(
     assert nb.draft_answers.units[GONE].channels == TAGS
 
 
-def test_a_changed_reference_header_leaves_a_confirmed_unit_counted(tmp_path, statement_off):
+def test_a_changed_reference_header_leaves_a_confirmed_unit_counted(tmp_path):
     # saving the tags also saves the unit's header names as the labels' aliases, so its
     # names then say a label and no longer depend on the reference's header
     nb, root, _, rows = _listed(tmp_path)
@@ -242,7 +211,7 @@ def test_a_changed_reference_header_leaves_a_confirmed_unit_counted(tmp_path, st
     assert nb.draft_answers.units[GONE].channels == TAGS
 
 
-def test_a_removed_unit_drops_its_confirmation(tmp_path, statement_off):
+def test_a_removed_unit_drops_its_confirmation(tmp_path):
     import shutil
 
     nb, root, _, rows = _listed(tmp_path)
@@ -254,22 +223,22 @@ def test_a_removed_unit_drops_its_confirmation(tmp_path, statement_off):
     assert GONE not in rows.override.confirmed
 
 
-def test_a_row_save_that_fills_the_unit_drops_its_confirmation(tmp_path, statement_off):
+def test_a_row_save_that_fills_the_unit_drops_its_confirmation(tmp_path):
     nb, root, _, rows = _listed(tmp_path)
     _confirm_gone(nb, rows)
     _rewrite_header(root, GONE, [None, None, None])
     _recheck(nb)
     assert GONE in rows.override.confirmed or GONE not in rows.refused
-    _set_row(nb, ("rep2", 3), TAGS)
+    set_row(nb, ("rep2", 3), TAGS)
     assert GONE not in rows.override.confirmed
 
 
-def test_the_confirmation_survives_a_mode_switch_and_a_reopen(tmp_path, statement_off):
+def test_the_confirmation_survives_a_mode_switch_and_a_reopen(tmp_path):
     nb, _, _, rows = _listed(tmp_path)
     _confirm_gone(nb, rows)
     grid = nb.channel_grid
     for fast in (True, False):
-        grid.same_channels.value = fast
-        grid.open(grid.layouts, grid.labels, grid.rows.thumbs)
+        grid.same_channels = fast
+        grid.open(grid.layouts, grid.labels)
         assert GONE not in rows.listed(), fast
         assert nb.draft_answers.units[GONE].channels == TAGS, fast

@@ -46,7 +46,6 @@ from .notebook_description_view import (
     refusal_card,
 )
 from .notebook_names import _NameRows, _updated
-from .notebook_strict_draft import Change, _StrictDraft
 from .run import NewerRunRefused, OutputLockedError
 from .run.draft_file import (
     NO_DRAFT,
@@ -86,7 +85,7 @@ class AnswerNotSaved(DraftError):
         super().__init__(f"Not saved: {reason}.", ("not_saved",))
 
 
-class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
+class _DescriptionCard(_NameRows, _SavedDraft):
     """Step 1's names and references cards: the user's answers to the draft description."""
 
     def _build_description_cards(self) -> None:
@@ -155,7 +154,6 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
     # Opening, resuming and closing -------------------------------------------------------
 
     def _hide_description(self) -> None:
-        self._put_strict_aside()
         self.draft = self.draft_answers = self._draft_base = None
         ui.set_visible(self.names_card, False)
         ui.set_visible(self.references_card, False)
@@ -171,14 +169,13 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
         self._draft_base = self._base_draft()
         self._keep_old_draft = False
         output = self._design_output
-        answers, note, read = None, "", None
+        answers, note = None, ""
         self._draft_pin = None
         if output is not None:
             # pinned before the read: a file changed in between is another generation, and the
             # first write refuses (:meth:`_save_description`), never overwrites it
             self._draft_pin = (output.resolve(), self._generation_now(output))
-            answers, note, read = self._read_saved_draft(output)
-        self._carried_strict(read if answers is not None else None)
+            answers, note = self._read_saved_draft(output)
         self._draft_saved = answers is not None
         if answers is None:
             answers = self._new_answers(output)
@@ -194,10 +191,12 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
 
     # Answers -----------------------------------------------------------------------------
 
-    def _save_answers(self, answers: DraftAnswers, *, rebuild: bool = True) -> bool:
-        """Apply new answers to the draft and save them; False when they are refused.
+    def _reask(self, before: DraftAnswers | None, after: DraftAnswers) -> DraftAnswers:
+        """Return ``after`` as a save settles it (a described run asks "same way?" again)."""
+        return after
 
-        Every answer is saved through :meth:`._StrictDraft._answer`.
+    def _answer(self, answers: DraftAnswers, *, rebuild: bool = True) -> bool:
+        """Apply new answers to the draft and save them; False when they are refused.
 
         A refused answer changes nothing and is shown by the card that asked for it. An answer
         that cannot be saved (the output folder's lock, the draft file, a write error) is
@@ -206,6 +205,7 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
         keeps its focus). A save stopped by an interruption leaves the answers as the file holds
         them (:meth:`_stopped`).
         """
+        answers = self._reask(self.draft_answers, answers)
         try:
             draft = apply_answers(self._draft_base, answers)
         except DraftError as exc:
@@ -401,7 +401,7 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
             if not self._confirm_ids():
                 self.ids_confirmed.set(False, notify=False)
         else:
-            self._answer_change(lambda answers: _with_ids(answers, {}))
+            self._answer(_with_ids(self.draft_answers, {}))
         self._show_names_status()
 
     def _wanted_ids(self) -> dict[tuple[str, str], str]:
@@ -420,13 +420,13 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
     def _confirm_ids(self) -> bool:
         """Adopt every ID as shown, or none: each refusal is listed with the reader's reason."""
         wanted = self._wanted_ids()
-        return self._adopt_ids(wanted, lambda answers: _with_ids(answers, wanted))
+        return self._adopt_ids(wanted, _with_ids(self.draft_answers, wanted))
 
-    def _adopt_ids(self, wanted: dict[tuple[str, str], str], change: Change) -> bool:
-        """Save the ``change`` that adopts ``wanted`` in one answer, unless an ID is refused.
+    def _adopt_ids(self, wanted: dict[tuple[str, str], str], answers: DraftAnswers) -> bool:
+        """Save the ``answers`` that adopt ``wanted`` in one answer, unless an ID is refused.
 
         Each ID is first tried on its own, so every refusal is listed with the reader's
-        reason; then the change is saved once. Nothing is adopted when anything is refused.
+        reason; then the answers are saved once. Nothing is adopted when anything is refused.
         """
         problems = []
         for (kind, key), text in wanted.items():
@@ -435,7 +435,7 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
             except DraftError as exc:
                 problems.append((f"{KIND_NAMES[kind].capitalize()} {key}", exc))
         if not problems:
-            if self._answer_change(change):
+            if self._answer(answers):
                 return True
             problems.append(("These IDs together", self._refusal))
         self._names_refusal = refusal_card(
@@ -540,7 +540,7 @@ class _DescriptionCard(_NameRows, _SavedDraft, _StrictDraft):
         self._draft_note = ""
         change = partial(_updated, kind="conditions", key=condition, reference=target)
         # One refresh, of the cards as they are: the dropdown chosen in stays on the page.
-        if self._answer_change(change, rebuild=False):
+        if self._answer(change(self.draft_answers), rebuild=False):
             self._references_refusal = ""
         else:
             self._references_refusal = refusal_card(

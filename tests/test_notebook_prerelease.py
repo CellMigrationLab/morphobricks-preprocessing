@@ -27,6 +27,8 @@ from test_notebook_check_save import KINDS, answer_all, exp  # noqa: F401
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import tag_by_hand  # noqa: E402
+
 HEADER_REFUSAL = "R_FAST_LAYOUT_CONTRADICTION"
 """The notebook publishes fast mode by default (Spec ADR 0006): a header that contradicts the
 experiment list in a unit that follows it is this one refusal, not R_HEADER_CONTRADICTION."""
@@ -34,9 +36,6 @@ experiment list in a unit that follows it is this one refusal, not R_HEADER_CONT
 from morphobricks_preprocessing import notebook_check_save  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from test_notebook_axes_quick import stepper  # noqa: E402
-
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
 
 UNIT = UnitFolders("ctrl", "rep1", "single")
 KEY = ("ctrl", "rep1", "single")
@@ -46,11 +45,11 @@ def _text(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
 
 
-def _saved_then_rewritten(exp):  # noqa: F811
+def _saved_then_rewritten(exp, **how):  # noqa: F811
     """Save the experiment, then rewrite one header (swapped names; same file, shape, count)."""
     first = stepper(*exp)
     first.quick_confirm.click()
-    answer_all(first)
+    answer_all(first, **how)
     assert first.save_experiment()
     write_channels(exp[0] / "ctrl/rep1/a.tif", ["Actin", "DAPI", "Ch3"], KINDS, seed=1)
     return first
@@ -94,9 +93,10 @@ def _saved_long_ago(exp, monkeypatch, names, gone=None):  # noqa: F811
 
 
 def _tag(nb, index, label):
-    """Tag channel ``index`` of ctrl/rep1 by hand (through no tag, as a re-tag passes)."""
-    nb.channel_grid.cells[(KEY, index)].value = None
-    nb.channel_grid.cells[(KEY, index)].value = label
+    """Tag ctrl/rep1 again by hand, with ``label`` at channel ``index``."""
+    tags = list(nb.draft_answers.units[KEY].channels)
+    tags[index] = label
+    assert tag_by_hand(nb, KEY, tags)
 
 
 def _dates(nb):
@@ -164,11 +164,7 @@ def test_b_a_swap_resolved_by_the_unit_s_channel_order_reopens_only_that_repeat(
     rid = _repeat_of(nb, UNIT)
     other = next(label for label in _dates(nb) if label != rid)
     assert _dates(nb)[rid] == SAVED_ON  # the header change alone reopens nothing
-    nb.channel_grid.cells[(KEY, 0)].value = None
-    nb.channel_grid.cells[(KEY, 1)].value = None
-    assert _dates(nb)[rid] == SAVED_ON  # an untagged channel on the way declares no list
-    nb.channel_grid.cells[(KEY, 0)].value = "ACTIN"
-    nb.channel_grid.cells[(KEY, 1)].value = "DNA"
+    assert tag_by_hand(nb, KEY, ("ACTIN", "DNA", "PHASE"))
     assert nb.draft_answers.units[KEY].channels == ("ACTIN", "DNA", "PHASE")
     assert _dates(nb) == {rid: None, other: SAVED_ON}  # reopened: asked again
     assert not nb.same_way[rid].value and f"{rid}: answer" in _text(nb.todo.value)
@@ -288,9 +284,8 @@ def test_the_cli_says_nothing_changed_when_the_headers_are_as_saved(exp, capsys)
 # --- item 2: Save allowed, the refusal said beside the button -------------------------------------
 
 
-@pytest.mark.usefixtures("statement_off")  # strict mode: the owner decision of 10 November 2026
 def test_save_stays_allowed_beside_a_line_saying_the_run_will_stop_and_why(exp):  # noqa: F811
-    _saved_then_rewritten(exp)
+    _saved_then_rewritten(exp, each=True)  # strict (owner decision of 10 November 2026)
     nb = stepper(*exp)
     nb.quick_confirm.click()
     answer_all(nb)  # the user answers again, the replicate included

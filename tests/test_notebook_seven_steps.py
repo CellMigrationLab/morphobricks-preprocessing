@@ -25,6 +25,7 @@ pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
+from morphobricks_preprocessing.channel_answers import with_type  # noqa: E402
 from morphobricks_preprocessing.channel_labels import UnitLayout  # noqa: E402
 from morphobricks_preprocessing.draft_answers import DraftAnswers  # noqa: E402
 from morphobricks_preprocessing.notebook_channels_type import (  # noqa: E402
@@ -40,9 +41,6 @@ from morphobricks_preprocessing.notebook_image_type_line import (  # noqa: E402
 )
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
 from test_notebook_axes_quick import stepper  # noqa: E402
-
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
 
 FOLDERS = ["ctrl/rep1", "ctrl/rep2", "drug/rep1", "drug/rep2"]
 
@@ -91,7 +89,7 @@ def test_the_header_s_type_is_a_proposal_saved_only_by_the_click(exp):  # noqa: 
     assert line.choice.value == "channels" and line.suggestion() == "channels"
     said = _text(line.line.value)
     assert "Proposed from the image headers: separate channels in all 4 folders" in said
-    assert "Not saved until you click Use for all folders" in said
+    assert "Not saved until you click Validate" in said
     assert set(_types(nb).values()) <= {None} and not line.complete  # nothing was applied
     assert nb._stepper.states()[1].done  # Axes is done: the type is on Channels (12 Nov)
     assert not nb._stepper.states()[2].done and "image type" in nb._stepper.states()[2].text
@@ -99,7 +97,7 @@ def test_the_header_s_type_is_a_proposal_saved_only_by_the_click(exp):  # noqa: 
     line.apply.click()
     assert set(_types(nb).values()) == {"channels"} and len(_types(nb)) == 4 and line.complete
     assert "Image type: separate channels in all 4 folders." in _text(line.line.value)
-    assert not ui.is_visible(line.apply)  # nothing left to record
+    assert line.apply.disabled  # nothing left to record
     assert "separate channels (4 folders)" in nb._stepper.states()[2].text
 
 
@@ -112,6 +110,7 @@ def test_one_click_for_all_folders_records_what_each_folder_s_choice_records(exp
     each.quick_confirm.click()
     for radio in list(each.channel_types.radios.values()):
         radio.value = "channels"
+    each.type_line.apply.click()
     assert one.draft_answers.units == each.draft_answers.units
     assert one.draft_answers.channels == each.draft_answers.channels
 
@@ -178,13 +177,13 @@ def test_folders_answered_differently_are_said_at_once_with_the_refusal_to_come(
     for layout in line.types.layouts:
         if not layout.rgb:
             line.types.radios[layout.key].value = "channels"
-    line.types.confirm_header([u.key for u in line.types.layouts if u.rgb])  # the pre-tick
+    line.apply.click()  # Validate: the choices, and the header's pre-tick shown on the rest
     said = _text(line.line.value)
     assert "Image types differ: separate channels in 3 folders, colour (RGB) in 1" in said
     assert MIXED in said and line.complete
     one = _line(set())
-    key = one.types.layouts[0].key
-    one.types.radios[key].value = "channels"
+    one.types.store.update(with_type(one.types.store.saved, one.types.layouts[0], "channels"))
+    one.refresh()
     assert "Not finished: separate channels in 1 folder, 3 not answered" in _text(one.line.value)
 
 
@@ -206,7 +205,7 @@ def test_replacing_answers_already_given_asks_first(exp):  # noqa: F811
     assert ui.is_visible(line.apply)
     line.apply.click()
     assert ui.is_visible(line.replace_box) and nb.draft_answers == before  # nothing written yet
-    assert "4 folders answered otherwise" in _text(line.replace_text.value)
+    assert "Change the type of 4 folders already answered?" in _text(line.replace_text.value)
     line.replace_no.click()
     assert not ui.is_visible(line.replace_box) and nb.draft_answers == before
     line.apply.click()

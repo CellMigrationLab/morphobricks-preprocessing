@@ -17,16 +17,12 @@ from test_notebook_prerelease import KEY, UNIT, _repeat_of
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import tag_by_hand  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
-
-pytestmark = pytest.mark.usefixtures("legacy_grid")
 
 
 def _retag(nb):
-    for index in (0, 1):
-        nb.channel_grid.cells[(KEY, index)].value = None
-    nb.channel_grid.cells[(KEY, 0)].value = "ACTIN"
-    nb.channel_grid.cells[(KEY, 1)].value = "DNA"
+    assert tag_by_hand(nb, KEY, ("ACTIN", "DNA", "PHASE"))
 
 
 def test_a_confirmation_is_not_carried_to_another_output_folder(exp, monkeypatch):  # noqa: F811

@@ -34,6 +34,7 @@ from morphobricks_preprocessing.run import run_experiment
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import set_types  # noqa: E402
 from morphobricks_preprocessing import notebook_style as ui  # noqa: E402
 from morphobricks_preprocessing.notebook_channels_type import (  # noqa: E402
     ImageTypeColumn,
@@ -42,9 +43,6 @@ from morphobricks_preprocessing.notebook_channels_type import (  # noqa: E402
 from morphobricks_preprocessing.notebook_image_type_line import ImageTypeLine  # noqa: E402
 from morphobricks_preprocessing.notebook_rgb_override import CHOOSE_COLOUR, LABEL  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
-
-# the per-unit grid driven through the stepper (the guided step is pinned by its own tests)
-pytestmark = pytest.mark.usefixtures("legacy_grid")
 
 FOLDERS = ["ctrl/rep1", "ctrl/rep2", "drug/rep1", "drug/rep2"]
 OVERRIDE = b'image_type = "rgb"\nrgb_header_override = true\n'
@@ -166,13 +164,16 @@ def test_the_click_records_the_override_and_unticking_takes_it_back(tmp_path):
     _colour_for_all(nb)
     offer = nb.type_line.override
     offer.box.value = True
+    nb.type_line.apply.click()
     assert set(_overrides(nb).values()) == {True} and len(_overrides(nb)) == 4
     assert offer.box.value is True
     nb.type_line.per_folder.selected_index = 0
     assert "read as colour because you ticked it" in repr(nb.type_rows.rows.children)
     offer.box.value = False
+    nb.type_line.apply.click()
     assert set(_overrides(nb).values()) == {None}
     offer.box.value = True
+    nb.type_line.apply.click()
     nb.type_line.choice.value = "channels"  # back to separate channels drops the key
     nb.type_line.apply.click()
     nb.type_line.replace_yes.click()
@@ -189,20 +190,24 @@ def test_an_override_recorded_for_only_some_colour_folders_is_said_not_hidden(tm
     offer = nb.type_line.override
     radios = offer.types.radios
     first, *others = sorted(radios)
-    radios[first].value = "rgb"
+    set_types(nb, {first: "rgb"})
     offer.box.value = True
-    assert _overrides(nb) == {first: True}
+    nb.type_line.apply.click()
+    rest = {key: None for key in others}
+    assert _overrides(nb) == {first: True, **rest}
     assert offer.partial.value == ""  # every colour folder has it: the tick says it all
     for key in others:
-        radios[key].value = "rgb"
-    assert _overrides(nb) == {first: True, **{key: None for key in others}}
+        set_types(nb, {key: "rgb"})
+    assert _overrides(nb) == {first: True, **rest}
     assert offer.box.value is False  # not every colour folder has it: never ticked for them
     said = _text(offer.partial.value)
     assert "rgb_header_override = true is recorded for 1 of 4 of these folders" in said
     assert "ctrl / rep1" in said and "drug" not in said
     offer.box.value = True  # the user's click records it for all; the line goes
+    nb.type_line.apply.click()
     assert set(_overrides(nb).values()) == {True} and offer.partial.value == ""
     offer.box.value = False
+    nb.type_line.apply.click()
     assert set(_overrides(nb).values()) == {None} and offer.partial.value == ""
 
 
@@ -244,27 +249,24 @@ def _descendants(widget):
 # --- what is published and run ----------------------------------------------------------------
 
 
-@pytest.mark.usefixtures("statement_off")  # RH1 in a strict file (owner, 10 November)
 def test_the_published_file_is_a_hand_written_one_with_the_key_and_the_run_records_it(tmp_path):
-    plain = _notebook(tmp_path, out="plain")
-    _colour_for_all(plain)
-    _finish(plain)
-    assert plain.save_experiment()
-    without = (tmp_path / "plain" / DESCRIPTION_FILENAME).read_bytes()
-    refused = _run(tmp_path, "plain")
-    assert not refused.written
-    assert CONTRADICTS in {issue.code for issue in refused.issues}
-
     nb = _notebook(tmp_path, out="out")
     _colour_for_all(nb)
     nb.type_line.override.box.value = True
+    nb.type_line.apply.click()
     _finish(nb)
     assert nb.save_experiment()
     published = (tmp_path / "out" / DESCRIPTION_FILENAME).read_bytes()
-    # The same answers by hand: the key after each unit's image type, as RH1 writes it.
-    hand = without.replace(b'image_type = "rgb"\n', OVERRIDE)
-    assert hand.count(OVERRIDE) == 4
-    assert published == hand == canonical_bytes(description_from_bytes(hand))
+    # The key stands after each unit's image type, as RH1 writes it.
+    assert published.count(OVERRIDE) == 4
+    assert published == canonical_bytes(description_from_bytes(published))
+    # The same file by hand without the key is refused by the run.
+    (tmp_path / "plain").mkdir()
+    without = published.replace(OVERRIDE, b'image_type = "rgb"\n')
+    (tmp_path / "plain" / DESCRIPTION_FILENAME).write_bytes(without)
+    refused = _run(tmp_path, "plain")
+    assert not refused.written
+    assert {issue.code for issue in refused.issues} == {"R_FAST_LAYOUT_CONTRADICTION"}
     result = _run(tmp_path, "out")
     assert result.written, [(i.code, i.message) for i in result.issues]
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))

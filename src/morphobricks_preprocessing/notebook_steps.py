@@ -107,8 +107,7 @@ class _StepsFlow(
     def steps(self) -> widgets.Widget:
         """Return the notebook's 7 steps, one shown at a time, with a strip and Back/Next.
 
-        The shipped notebook shows this instead of the stacked
-        pages. Every answer is given and saved on the card that asks it, as on the pages;
+        Every answer is given and saved on the card that asks it;
         Next is never blocked, and the save and the run still refuse what is missing.
 
         Returns
@@ -118,16 +117,10 @@ class _StepsFlow(
         """
         if getattr(self, "_stepper", None) is not None:
             return self._stepper.widget
-        self.channel_grid.place_types = False  # the image type has its own card on Channels
-        self.channel_grid.guided = self.channel_grid.GUIDED  # a question, rows, Submit (25 Nov)
-        # the image type too: choices change a form, Validate saves them in one write (25 Nov)
-        self.channel_types.form = {} if self.channel_grid.guided else None
-        if ui.is_visible(self.channel_grid.widget):
-            self.channel_grid.refresh()
         for box in (self.folder_next, self.axis_next):
             ui.set_visible(box, False)  # Next and the strip say where to go
         self.type_rows = ImageTypeRows(self.channel_types, lambda: self._channel_thumbs)
-        self.type_rows.reopen = self.channel_grid.reopen = self._reopen_units
+        self.type_rows.reopen = self._reopen_units
         self.type_line = ImageTypeLine(self.channel_types, self.type_rows)
         self.overview_box = widgets.VBox()
         self.overview_fold = ui.accordion("Your answers, step by step", [self.overview_box])
@@ -388,7 +381,6 @@ class _StepsFlow(
     def _use_viewers(self) -> None:
         """Put the viewers where the steps showed their own pictures (one component)."""
         self._folder_pictures = False  # Images: the viewer, not a picture per folder
-        self.channel_grid.rows.pictures = False
         self.preview_card.children = [
             self.axes_viewer.widget,
             self.preview_caption,

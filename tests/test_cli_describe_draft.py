@@ -17,6 +17,7 @@ import pytest
 pytest.importorskip("ipywidgets")
 pytest.importorskip("matplotlib")
 
+from guide_driver import set_row, set_types  # noqa: E402
 from morphobricks_preprocessing import notebook_check_save  # noqa: E402
 from morphobricks_preprocessing.cli import main  # noqa: E402
 from morphobricks_preprocessing.description_file import (  # noqa: E402
@@ -26,7 +27,7 @@ from morphobricks_preprocessing.description_file import (  # noqa: E402
 from morphobricks_preprocessing.design import DESIGN_FILENAME  # noqa: E402
 from test_notebook_channels import set_labels  # noqa: E402
 from test_notebook_check_save import answer_all, opened  # noqa: E402
-from test_notebook_tag_by_repeat import TAGS, UNITS, _experiment, _set_row  # noqa: E402
+from test_notebook_tag_by_repeat import TAGS, UNITS, _experiment  # noqa: E402
 from test_notebook_tag_by_repeat_atomic import _draft  # noqa: E402
 
 SWAPPED = ("ACTIN", "DNA", "PHASE")
@@ -57,10 +58,9 @@ def _listing(folder):
 def _refuse_rep2(nb):
     """Strict mode: the rep2 row fills nothing and saves only the tag review's refusals."""
     rows = nb.channel_grid.by_repeat
-    assert not nb.channel_grid.same_channels.value
-    _set_row(nb, ("rep2", 3), SWAPPED)
+    set_row(nb, ("rep2", 3), SWAPPED)
     assert set(REP2) <= set(_draft(nb_output(nb)).tag_review.refused)
-    assert not any(nb.draft_answers.units.get(k) for k in REP2)
+    assert not any(any(nb.draft_answers.units[k].channels) for k in REP2)
     return rows
 
 
@@ -83,9 +83,7 @@ def _refused_and_untouched(root, out, capsys):
     assert not (out / DESCRIPTION_FILENAME).exists() and not (out / DESIGN_FILENAME).exists()
 
 
-def test_a_fresh_output_folder_without_a_draft_is_published_by_the_command(
-    tmp_path, capsys, statement_off
-):
+def test_a_fresh_output_folder_without_a_draft_is_published_by_the_command(tmp_path, capsys):
     root, _masks, _out = _experiment(tmp_path, names=_headers)
     fresh = tmp_path / "fresh"
     code, text = _describe(root, fresh, capsys)
@@ -94,9 +92,7 @@ def test_a_fresh_output_folder_without_a_draft_is_published_by_the_command(
 
 
 @pytest.mark.parametrize("state", ["refused", "confirmed"])
-def test_describe_publish_is_refused_over_a_saved_tag_review(
-    tmp_path, capsys, monkeypatch, statement_off, state
-):
+def test_describe_publish_is_refused_over_a_saved_tag_review(tmp_path, capsys, monkeypatch, state):
     root, masks, out = _experiment(tmp_path, names=_headers)
     nb = opened(root, masks, out)
     set_labels(nb, list(TAGS))
@@ -121,16 +117,14 @@ def test_describe_publish_is_refused_over_a_saved_tag_review(
         return real(*args, **kwargs)
 
     monkeypatch.setattr(notebook_check_save, "publish_saved_draft", spy)
-    _set_row(nb, ("rep1", 3), TAGS)
+    set_row(nb, ("rep1", 3), TAGS)
     answer_all(nb)
     assert nb.save_experiment()
     assert expected and expected[-1] is not None  # generation-checked publication
     assert (out / DESCRIPTION_FILENAME).exists() and not (out / DRAFT_FILENAME).exists()
 
 
-def test_describe_publish_is_refused_over_a_draft_a_second_notebook_holds_stale(
-    tmp_path, capsys, statement_off
-):
+def test_describe_publish_is_refused_over_a_draft_a_second_notebook_holds_stale(tmp_path, capsys):
     exp = _experiment(tmp_path, names=_headers)
     root, _masks, out = exp
     a = opened(*exp)
@@ -139,6 +133,6 @@ def test_describe_publish_is_refused_over_a_draft_a_second_notebook_holds_stale(
     _refuse_rep2(a)
     saved = (out / DRAFT_FILENAME).read_bytes()
     _refused_and_untouched(root, out, capsys)
-    _set_row(b, ("rep1", 3), TAGS)  # B's stale save is refused too (R_DRAFT_CHANGED)
+    set_types(b)  # B's stale save is refused too (R_DRAFT_CHANGED)
     assert (out / DRAFT_FILENAME).read_bytes() == saved
     assert not (out / DESCRIPTION_FILENAME).exists()

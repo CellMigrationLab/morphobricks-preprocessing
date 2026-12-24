@@ -31,8 +31,6 @@ from morphobricks_preprocessing.notebook_mask_register import (  # noqa: E402
 from morphobricks_preprocessing.notebook_register_progress import step_label  # noqa: E402
 from morphobricks_preprocessing.run.expected import NOT_SEGMENTED  # noqa: E402
 
-pytestmark = pytest.mark.usefixtures("legacy_grid")
-
 
 @pytest.fixture
 def stub(monkeypatch, tmp_path):
