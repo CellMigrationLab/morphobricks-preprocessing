@@ -29,13 +29,17 @@ GLASS = (
     "some pixels are at it in some colours only: tinted glass, or a strong stain whose colour is "
     "cut off. No image is flagged for either."
 )
-FEWER_BITS = (
-    "A camera with fewer bits than the files saturates below that value (a 12-bit camera at "
-    "4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these values "
-    "multiplied to fill 16 bits, but not in images kept as Z-stacks: look at the highest value of "
-    "each channel in Fiji too."
-)
-"""Said wherever the page speaks of the highest value a file can hold."""
+
+
+def _fewer_bits(inputs: PageInputs) -> str:
+    """Return what is said wherever the page speaks of the highest value a file can hold."""
+    kept = " (not in the Z-stacks)" if inputs.stacks != type(inputs.stacks)() else ""
+    return (
+        "A camera with fewer bits than the files saturates below that value (a 12-bit camera at "
+        "4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these "
+        f"values multiplied to fill 16 bits{kept}. Look at the highest value of each channel in "
+        "Fiji too."
+    )
 
 
 def _shares(inputs: PageInputs) -> tuple[list[tuple[float, str, str]], int]:
@@ -79,7 +83,7 @@ def saturation_line(inputs: PageInputs) -> str:
         if unknown:
             text += f", in the {len(found)} of {len(found) + unknown} image channels where this "
             text += "can be told"
-        return f"{text}. {FEWER_BITS}"
+        return f"{text}. {_fewer_bits(inputs)}"
     most = percent(share) if share < 1e-5 else f"at most {percent(share)}"
     text = (
         f"Saturated pixels: {most} of an image ({path.rsplit('/', 1)[-1]}, "
@@ -131,7 +135,7 @@ def saturation_html(inputs: PageInputs) -> str:
     if inputs.manifest.image_type == RGB:
         note += f" {GLASS if some else ''}".rstrip()
     else:
-        note += f" {FEWER_BITS}"
+        note += f" {_fewer_bits(inputs)}"
     if unknown:
         note += f" In {unknown:,} it cannot be told (decimal numbers, or no pixel value)."
     body = "<h3>Saturated pixels in every image</h3>"
