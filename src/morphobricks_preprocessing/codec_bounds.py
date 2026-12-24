@@ -41,10 +41,10 @@ second review): imagecodecs' compiled libjpeg decoder is called directly (``jpeg
 imagecodecs 2026.11, ``jpeg8_decode`` before), with tifffile's arguments and reshape, never
 through tifffile's ``TiffPage.decode`` (tifffile 2026.11) or imagecodecs' ``jpeg_decode``
 before 2026.11: both retry a stream libjpeg refuses with ``ljpeg_decode`` (liblj92), which
-reads the markers otherwise and can decode a hidden frame far larger than the one checked
-(``tiff_pieces.check_jpeg_piece``). A stream libjpeg refuses is refused (``PlaneReadError``);
-LJPEG is never measured and never decoded here. :func:`decoder_unmeasured` refuses an
-imagecodecs whose libjpeg decoder is not compiled (a Python wrapper may fall back).
+reads the markers otherwise and can decode another frame. A stream libjpeg refuses is refused
+(``PlaneReadError``); LJPEG is never measured and never decoded here.
+:func:`decoder_unmeasured` refuses an imagecodecs whose libjpeg decoder is not compiled (a
+Python wrapper may fall back).
 
 :data:`ZARR_MEASURED` lists the OME-Zarr codecs the same tests measure: the default
 compressors of the zarr versions the tests run under (``tests/zarr_tree.write_ngff``). It is

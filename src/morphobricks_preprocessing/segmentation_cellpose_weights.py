@@ -154,8 +154,7 @@ def file_identity(path: str | os.PathLike) -> tuple[int, ...]:
     (:func:`.segmentation_cellpose_model.load_model`): a file replaced, removed or written to
     in between is another file than the one hashed. The status-change time (ns) is part of it
     since v0.9.1 (review bc B6): a rewrite in place with the size and modification time set
-    back moves it on POSIX. What Cellpose loads is a private copy hashed as it is made
-    (:mod:`.segmentation_cellpose_guard`), so the identity is not the only evidence.
+    back moves it on POSIX.
 
     Raises
     ------

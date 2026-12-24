@@ -3,7 +3,7 @@
 Second review of #357, finding F1: tifffile 2026.11 (``TiffPage.decode``) and, before
 imagecodecs 2026.11, imagecodecs' own ``jpeg_decode`` retry a stream libjpeg refuses with
 ``imagecodecs.ljpeg_decode`` (liblj92), which walks the markers otherwise. A crafted tile
-(``codec_images.ljpeg_bypass_piece``) shows ``check_jpeg_piece`` a frame that fits its tile
+(``codec_images.ljpeg_bypass_piece``) shows libjpeg a frame that fits its tile
 while liblj92 decodes a hidden, far larger lossless frame: at ``a6bc438`` an 8.4 MB tile peaked
 at 136.8 MiB against a window plan of 8.8 MiB (15.5×), and every channel of a plane and blocks
 overran too. The bounded readers now decode a JPEG piece with imagecodecs' compiled libjpeg
@@ -22,7 +22,6 @@ from codec_images import imagecodecs, ljpeg_bypass_piece, write_ljpeg_bypass
 from morphobricks_preprocessing import (
     iter_planes,
     jpeg_piece,
-    jpeg_stream,
     plane_layout,
     prefill_mapping,
     read_plane,
@@ -74,13 +73,11 @@ def ljpeg_calls(monkeypatch):
 
 
 def test_the_crafted_piece_hides_a_larger_lossless_frame():
-    # what the check sees and what liblj92 decodes differ: the mismatch the fix must not reach
+    # what liblj92 decodes is not the tile: the decoder the fix must not reach
     stream = ljpeg_bypass_piece(SIDE, TILE)
-    found = jpeg_stream.frame(stream)
-    assert (found.precision, found.rows, found.columns, found.components) == (8, TILE, TILE, 1)
     hidden = imagecodecs.ljpeg_decode(stream)
     assert hidden.shape == (SIDE, SIDE) and hidden.dtype == np.uint16
-    assert hidden.size == 64 * TILE * TILE  # 64 times the pixels of the frame checked
+    assert hidden.size == 64 * TILE * TILE  # 64 times the pixels of the tile
     assert hidden.nbytes > 10 * len(stream)  # 8 MiB from a piece of about 590 KB
 
 

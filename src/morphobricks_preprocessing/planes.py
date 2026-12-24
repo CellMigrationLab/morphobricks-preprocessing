@@ -381,7 +381,7 @@ def iter_planes(
     """
     binning = Binning(bin_count, histogram_settings, histogram=measure)
     if is_zarr_store(path):
-        image = _open_zarr(path)
+        image = without_coalescing(_open_zarr(path))  # fetch only the chunks decoded (#693)
         layout = _zarr_layout(image, mapping, path, binning, memory_limit)
         _check_limit(layout, path)
         for position in _positions(layout, mapping):
@@ -437,7 +437,7 @@ def iter_xyc_planes(
         If the file cannot be read plane by plane under ``mapping``.
     """
     if is_zarr_store(path):
-        image = _open_zarr(path)
+        image = without_coalescing(_open_zarr(path))  # fetch only the chunks decoded (#693)
         layout = _zarr_layout(
             image, mapping, path, Binning(bin_count, histogram_settings), memory_limit
         )
@@ -1112,10 +1112,10 @@ def _zarr_layout(
     # zarr decodes every chunk a plane touches; each chunk may also hold other planes.
     chunks_per_plane = math.ceil(shape[y] / chunks[y]) * math.ceil(shape[x] / chunks[x])
     chunk_nbytes = math.prod(chunks) * dtype.itemsize
-    page_nbytes = chunk_nbytes * chunks_per_plane
     plane_nbytes = shape[y] * shape[x] * dtype.itemsize
     channels = _channel_count(shape, mapping)
-    work = zarr_read_work(plane_nbytes, chunks_per_plane, chunk_nbytes, binning.histogram)
+    held = plane_memory.zarr_flight(image.array, y, x)
+    work = zarr_read_work(plane_nbytes, chunks_per_plane, chunk_nbytes, binning.histogram, held)
     if binning.histogram:
         read = plane_memory.zarr_measured_read(plane_nbytes, chunks_per_plane, chunk_nbytes)
         work = max(read, work + binning.memory(shape[y], shape[x], dtype))
@@ -1126,7 +1126,7 @@ def _zarr_layout(
         plane_shape=(shape[y], shape[x]),
         plane_count=math.prod(n for d, n in enumerate(shape) if d not in (x, y)),
         page_shape=chunks,
-        page_nbytes=page_nbytes,
+        page_nbytes=chunk_nbytes * chunks_per_plane,
         encoded_nbytes=0,
         memory_estimate=memory,
         memory_limit=memory_limit,

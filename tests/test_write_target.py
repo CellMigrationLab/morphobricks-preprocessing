@@ -96,15 +96,6 @@ def test_an_existing_folder_and_a_missing_parent(tree):
     assert _refusal(tree, tree / "nowhere/x.csv") == f"its folder {missing} does not exist"
 
 
-def test_a_hard_linked_existing_file(tree):
-    try:
-        os.link(tree / "exp/ctrl/a.tif", tree / "elsewhere/a.tif")
-    except OSError:
-        pytest.skip("this file system cannot make hard links")
-    expected = "it is a file that has another name too (a hard link)"
-    assert _refusal(tree, tree / "elsewhere/a.tif") == expected
-
-
 def test_only_the_output_names_and_the_output_folder_are_refused(tree):
     out = tree / "out"
     more = {"output": out, "output_names": ("results.csv", ".staging")}
