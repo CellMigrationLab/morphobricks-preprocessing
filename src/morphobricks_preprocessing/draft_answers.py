@@ -147,7 +147,7 @@ class DraftAnswers:
     pairing: Mapping[tuple[str, str], str] = field(default_factory=dict)
     channel_layout: LayoutAnswer | None = None  # the fast-mode statement; None: strict
     switch_mode: bool = False  # only the user's switch of a published file's mode (section 10)
-    tag_review: TagReview | None = None  # refused/confirmed units of Tag by repeat (draft only)
+    tag_review: TagReview | None = None  # refused/confirmed units of the Channels step
 
 
 class DraftIncomplete(DraftError):

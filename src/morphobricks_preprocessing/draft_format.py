@@ -5,7 +5,7 @@ seven tables of the user's answers (``conditions``, ``technical_repeats``, ``rep
 ``pairing``, ``units``, ``channels``, ``masks``), the fast-mode statement ``channel_layout``
 (``null`` for a strict draft; version 4, Spec ADR 0006) and ``switch_mode`` (true only when the
 user switched a published file between fast and strict mode), every key required, and one
-optional key, ``tag_review`` (the units *Tag by repeat* refused and the user confirmed,
+optional key, ``tag_review`` (the units the *Channels* step refused and the user confirmed,
 :mod:`.repeat_review`; written only while not empty, so a draft without it is read as before,
 and a ``tag_review`` that is malformed is refused like any other key). Reading never
 repairs: bytes that are not UTF-8 JSON, a duplicate key, ``NaN``, an unknown ``version``, a key the

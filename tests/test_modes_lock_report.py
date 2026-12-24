@@ -497,6 +497,6 @@ def test_without_a_recorded_experiment_the_cli_names_what_is_missing(
     expected = {
         "none": "neither the experiment folder nor the output folder was given",
         "empty": "there is no earlier run in the output folder",
-        "version 1": "the earlier run manifest could not be read",
+        "version 1": "the earlier run is of another version (run manifest version 1)",
     }[folder]
     assert expected in text

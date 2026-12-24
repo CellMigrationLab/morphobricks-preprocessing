@@ -295,6 +295,7 @@ sees two generations mixed.
   sizes and their source, settings, package versions, each file's fingerprint, the description's
   digests, the table's digests and the run's warnings. Only version 8 is written and
   read; a key it does not know is refused.
+  A run of an older version is replaced by the next run, with a warning.
 - **Report.** `discovery_report` writes `discovery_report.json` and `.txt` on every run,
   including runs that stop; a stopped run writes only its report.
 
