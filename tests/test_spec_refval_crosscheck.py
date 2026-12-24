@@ -78,28 +78,20 @@ def _documents():
         yield number, dict(read_description_bytes(by_number[number].data).document)
 
 
-COVERED: set[str] = set()
-
-
-@pytest.mark.parametrize(
-    ("number", "doc"), list(_documents()), ids=lambda v: v if isinstance(v, str) else ""
-)
-def test_the_reader_and_the_oracle_agree_on_every_one_step_mutation(number, doc):
-    checked = 0
-    for label, mutated in mutations(doc):
-        phase, codes, pairs = oracle_document_verdict(mutated, DOCUMENT_PHASES)
-        got = _mine(mutated)
-        assert (got[0], set(got[1]), set(got[2])) == (phase, codes, pairs), f"{number}: {label}"
-        if not codes:
-            mine_warnings = {issue.code.value for issue in check_warnings(mutated).items}
-            assert mine_warnings == _oracle_warnings(mutated), f"{number}: {label}"
-            COVERED.add("PASS")
-        COVERED.update(codes)
-        checked += 1
-    assert checked > 1000
-
-
-def test_the_mutations_reach_every_error_code_of_phases_4_and_5():
-    # Runs after the mutation tests of this file (collection order): a rule the corpus never
-    # triggers would be a rule the cross-check never compared.
-    assert PHASE_4_AND_5 <= COVERED, sorted(PHASE_4_AND_5 - COVERED)
+def test_the_reader_and_the_oracle_agree_on_every_one_step_mutation():
+    # One test, so that the codes reached are counted whatever the order of the tests.
+    covered: set[str] = set()
+    for number, doc in _documents():
+        checked = 0
+        for label, mutated in mutations(doc):
+            phase, codes, pairs = oracle_document_verdict(mutated, DOCUMENT_PHASES)
+            got = _mine(mutated)
+            assert (got[0], set(got[1]), set(got[2])) == (phase, codes, pairs), f"{number}: {label}"
+            if not codes:
+                mine_warnings = {issue.code.value for issue in check_warnings(mutated).items}
+                assert mine_warnings == _oracle_warnings(mutated), f"{number}: {label}"
+            covered.update(codes)
+            checked += 1
+        assert checked > 1000, number
+    # A rule the mutations never trigger would be a rule the cross-check never compared.
+    assert PHASE_4_AND_5 <= covered, sorted(PHASE_4_AND_5 - covered)
