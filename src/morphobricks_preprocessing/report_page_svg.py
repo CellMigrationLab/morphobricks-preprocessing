@@ -393,10 +393,8 @@ def image_map(
     )
     panels = []
     for c in channels:
-        here = {item for i in intensity.warnings if i.channel == c for item in i.items}
-        some = (
-            f"; {len(here & set(flagged))} of them in {esc(c)}" if flagged and channels[1:] else ""
-        )
+        here = set(flagged) & set(intensity.flagged_images(c))
+        some = f"; {len(here)} of them in {esc(c)}" if flagged and channels[1:] else ""
         drawn = _one_map(inputs, intensity, (c, measured.get(c, MEDIAN)), flagged)
         panels.append((c, f"{scale}{some}</span></p>{drawn}"))
     return tabs_html("image-map", panels, "Channels")

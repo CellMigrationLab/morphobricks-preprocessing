@@ -169,8 +169,8 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
         return []
     paths = sorted({i.path for i in found})
     masks = sorted({mask for mask, _ in in_doubt(inputs)})
-    rest = {i.path for i in inputs.follows.found} - set(paths)
-    others = "the other image" if len(rest) == 1 else "most other images"
+    compared = max(len(inputs.follows.of(i.mask_id)) for i in found)
+    others = "the other image" if compared == 2 else "at least half of the other images"
     where = paths[0].rsplit("/", 1)[-1] if len(paths) == 1 else plural(len(paths), "image")
     lines = [
         _astray_line(inputs, i, {f.path for f in found if f.mask_id == i.mask_id}) for i in found

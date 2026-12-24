@@ -29,7 +29,7 @@ from morphobricks_preprocessing.report_page_films import (
     shown_films,
     unseen_films,
 )
-from morphobricks_preprocessing.report_page_front import KEEP, listed_time_points
+from morphobricks_preprocessing.report_page_front import LOOK, listed_time_points
 from morphobricks_preprocessing.report_page_groups import repeat_groups, with_times
 from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_pictures import read_pictures
@@ -186,7 +186,7 @@ def test_no_table_says_to_remove_a_listed_time_point(inputs):
     issues = [{**issue, "paths": [path], "action": remove}]
     page = replace(page, run_report={**(inputs.run_report or {}), "issues": issues})
     for section in (images_section(page), data_section(page)):
-        assert remove not in section.body and KEEP in section.body
+        assert remove not in section.body and LOOK in section.body
 
 
 def test_planes_and_kept_stacks_have_no_film(inputs):

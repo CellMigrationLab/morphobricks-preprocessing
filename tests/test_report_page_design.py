@@ -214,6 +214,9 @@ def test_technical_repeats_are_counted_only_where_folders_name_them(inputs):
 def test_the_image_type_is_what_was_described_not_the_kind_of_light(inputs):
     shown = data_section(inputs).body  # transmitted light and SHG are separate channels too
     assert "separate channels" in shown and "fluorescence" not in shown
+    files = tuple(replace(f, channel_ids=f.channel_ids[:1]) for f in inputs.manifest.files)
+    single = replace(inputs, manifest=replace(inputs.manifest, files=files))
+    assert "one channel per image" in data_section(single).body
     colour = replace(inputs, manifest=replace(inputs.manifest, image_type="rgb"))
     assert "colour (RGB)" in data_section(colour).body
 

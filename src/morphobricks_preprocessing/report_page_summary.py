@@ -179,7 +179,7 @@ def experiment_card(inputs: PageInputs) -> str:
         groups, small = outlier_groups(inputs.findings.intensity)
         alone = (
             " (too few images to compare them with each other)"
-            if groups and small == groups
+            if not flagged and groups and small == groups
             else ""
         )
         said.append(f"{plural(flagged, 'image') if flagged else 'no image'} flagged{alone}")
