@@ -2,7 +2,7 @@
 
 - :func:`copies_card`: neighbouring slices with exactly the same pixels (:mod:`.plane_copies`);
 - :func:`ends_card`: objects of the masks that the first or the last slice cuts, where they are
-  :data:`CUT_SHARE` of a condition's objects or more; :func:`ends_text` says it for every mask.
+  :data:`CUT_SHARE` of a condition's objects or more; :func:`objects_lines` says it for every mask.
 
 A stack is often cut on purpose, so that is told as a fact. Pure: no file is read.
 """
@@ -55,7 +55,7 @@ def copies_card(inputs: PageInputs) -> list[Action]:
         for name, c in channels.items():
             where = f"slices {c.z + 1} and {c.z + 2}"
             if times.get(path, 1) > 1:
-                where += f", time point {c.t}"
+                where += f", time point {c.t + 1}"
             rows.append((path, name, f"{c.same:,}", f"{c.pairs:,}", where))
     if not rows:
         return []

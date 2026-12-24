@@ -70,7 +70,13 @@ from .discovery import OutputFolderNeeded, default_output_folder
 from .log_target import open_log, run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
-from .printed_commands import axes_option, by_hand_text, placeholder_refusal, quote_word
+from .printed_commands import (
+    axes_option,
+    by_hand_text,
+    option_text,
+    placeholder_refusal,
+    quote_word,
+)
 from .report import (
     axis_check_summary,
     balance_summary,
@@ -469,12 +475,12 @@ def check_status(
         return f"Header check failed.{saved} Correct the errors above, then repeat the check."
     words = ["morphobricks-preprocessing run", quote_word(args.experiment)]
     if args.output:
-        words.append(f"--output {quote_word(args.output)}")
-    words += [f"--exclude {quote_word(item)}" for item in args.exclude]
+        words.append(option_text("--output", args.output))
+    words += [option_text("--exclude", item) for item in args.exclude]
     if args.masks:
-        words.append(f"--masks {quote_word(args.masks)}")
+        words.append(option_text("--masks", args.masks))
     stated = args.mask_axes or {}  # read by main into {type: roles}
-    words += [f"--mask-axes {quote_word(f'{kind}={value}')}" for kind, value in stated.items()]
+    words += [option_text("--mask-axes", f"{kind}={value}") for kind, value in stated.items()]
     options = " --missing-as-singleton" if missing else ""
     options += " --keep-z-stacks" if keep else ""
     command = " ".join(words)

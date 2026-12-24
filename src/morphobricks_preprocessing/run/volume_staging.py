@@ -8,8 +8,8 @@ rows' staging never reads them), one record per volume written last:
 
 - the **staging key** (:func:`volume_key`): the file's row key (its fingerprint, with the file
   inventory of an OME-Zarr store, its labels, axes, roles, read path and settings), the check's
-  algorithm :data:`..volume_check.CHECK_VERSION`, and the fingerprint of every mask the plane
-  choice read;
+  algorithm :data:`..volume_check.CHECK_VERSION`, the memory limit (pictures that do not fit it are
+  left out), and the fingerprint of every mask the plane choice read;
 - what the check found (sizes, planes read, chunk inventory, the plane shown and why, the
   neighbouring planes that are alike);
 - each picture's PNG file and its SHA-256.
@@ -70,13 +70,19 @@ class StagedVolume:
     pictures_left_out: str | None
 
 
-def volume_key(row_key: dict, masks: list[list[str]]) -> dict:
+def volume_key(row_key: dict, masks: list[list[str]], memory_limit: int) -> dict:
     """Return everything a volume's staged check depends on, as JSON data.
 
     ``row_key`` is the file's :func:`.staging.staging_key`; ``masks`` one ``[type, path,
-    fingerprint]`` per mask the plane choice read, sorted.
+    fingerprint]`` per mask the plane choice read, sorted; ``memory_limit`` the run's, which
+    decides whether the pictures are made.
     """
-    data = {"row_key": row_key, "volume_check": CHECK_VERSION, "masks": sorted(masks)}
+    data = {
+        "row_key": row_key,
+        "volume_check": CHECK_VERSION,
+        "masks": sorted(masks),
+        "memory_limit": memory_limit,
+    }
     return json.loads(json.dumps(data, sort_keys=True))
 
 

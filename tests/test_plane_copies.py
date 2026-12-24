@@ -61,4 +61,4 @@ def test_a_plane_read_in_blocks_or_not_contiguous_gives_the_same_answer():
 
 
 def test_a_check_kept_by_an_older_version_is_read_again():
-    assert volume_key({}, [])["volume_check"] == vc.CHECK_VERSION == "volume-read-check-2"
+    assert volume_key({}, [], 1)["volume_check"] == vc.CHECK_VERSION == "volume-read-check-2"
