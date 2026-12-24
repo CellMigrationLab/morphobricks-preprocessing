@@ -150,7 +150,8 @@ def workers_within_memory(
 
     One rule for every brick (owner, 24 December 2026): one worker per image, at most one per CPU
     this process may use, and all together at most half of the free memory
-    (:func:`default_max_ram`, a run's own default); always at least 1.
+    (:func:`default_max_ram`, a run's own default); always at least 1. A number the user gave is
+    used as is, without calling this.
 
     Parameters
     ----------
