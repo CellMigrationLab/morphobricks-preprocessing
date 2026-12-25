@@ -21,7 +21,7 @@ from .description_rules import SINGLE
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc
-from .report_page_data import calibrated
+from .report_page_data import unsized
 from .report_page_front import over_time
 from .report_page_model import Action, PageInputs, Picture, scrub
 from .report_page_svg import number
@@ -347,9 +347,9 @@ def control_card(inputs: PageInputs) -> list[Action]:
 
 
 def pixel_size_text(inputs: PageInputs) -> str:
-    """Return what a missing pixel size means and how to give it; empty when none is missing."""
+    """Return what a missing pixel size means and how to give it; empty when none is unknown."""
     files = inputs.manifest.files
-    missing = len(files) - calibrated(files)
+    missing = unsized(files)
     if not missing:
         return ""
     return (
