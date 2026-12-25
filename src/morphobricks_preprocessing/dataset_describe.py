@@ -432,8 +432,7 @@ def _checked_fast(
     read = {meta.relative_path for meta in headers}  # the others are excluded or damaged
     excluded = {image for image in base.scan.discovery.images if image not in read}
     headers_of = (candidate, base.scan.discovery, headers, excluded)
-    mappings = {} if review is None else review.file_mappings
-    roles = {path: found.roles for path, found in mappings.items()}
+    roles = {} if review is None else {p: f.roles for p, f in review.file_mappings.items()}
     report = check_physical(
         candidate, base.scan.discovery, headers, excluded=tuple(sorted(excluded)), roles=roles
     )
