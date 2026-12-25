@@ -32,7 +32,7 @@ from .image_files import missing_files, other_files, read_with_others, shared_im
 from .ome_header import ome_details
 from .physical_sizes import PhysicalSizes, _tiff_sizes
 from .pixel_size_checks import pixel_size_issues
-from .plane_errors import copy_stopped, not_the_file
+from .plane_errors import not_the_file
 from .size_checks import (
     breakdown,
     channel_count_issues,
@@ -48,6 +48,7 @@ from .tiff_axes import series_axes_from_metadata
 from .tiff_colour import colour_header
 from .tiff_incomplete import refuse_cut_stack
 from .validation import ValidationIssue, error, has_errors, plural
+from .zarr_damage import copy_stopped
 from .zarr_input import (
     is_zarr_name,
     open_ngff,
