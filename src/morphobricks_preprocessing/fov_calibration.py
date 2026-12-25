@@ -229,7 +229,7 @@ def recorded_fov_calibration(sizes: Mapping[str, RecordedSize]) -> FovCalibratio
     -------
     FovCalibration
         Its :meth:`FovCalibration.as_mapping` is the provider's mapping. A source recorded as
-        ``"unknown"`` (version 7) is None there, as calibration version 1 writes it.
+        ``"unknown"`` is None there, as calibration version 1 writes it.
 
     Raises
     ------

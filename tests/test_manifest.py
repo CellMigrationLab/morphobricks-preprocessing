@@ -26,7 +26,6 @@ from morphobricks_preprocessing.manifest import (
 )
 from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION
 from morphobricks_preprocessing.recorded_sizes import SIZE_ROLES, RecordedSize
-from older_manifests import as_version_6
 from tiff_tree import write_tiff
 
 
@@ -167,21 +166,16 @@ def test_position_id_round_trips(tmp_path):
     assert [f["position_id"] for f in data["files"]] == ["a", "b"]
 
 
-def test_image_type_round_trips_and_is_none_when_absent(tmp_path):
+def test_image_type_round_trips(tmp_path):
     original = manifest(image_type="rgb", channels_from_rgb_samples=True)
     path = write_manifest(original, tmp_path / "m.json")
     assert read_manifest(path) == original
     data = json.loads(path.read_bytes())
     assert (data["image_type"], data["channels_from_rgb_samples"]) == ("rgb", True)
     assert data["manifest_version"] == MANIFEST_VERSION
-    as_version_6(data)  # version 7 always records them
-    del data["image_type"], data["channels_from_rgb_samples"]  # written before P4
-    path.write_text(json.dumps(data), encoding="utf-8")
-    read = read_manifest(path)
-    assert read.image_type is None and read.channels_from_rgb_samples is None
 
 
-def test_intensity_check_limits_round_trip_and_are_none_when_absent(tmp_path):
+def test_intensity_check_limits_round_trip(tmp_path):
     from morphobricks_normalization.checks import IntensityCheckSettings
 
     limits = IntensityCheckSettings(outlier_limit=4.5, saturation_limit=0.02, min_images=3)
@@ -190,10 +184,6 @@ def test_intensity_check_limits_round_trip_and_are_none_when_absent(tmp_path):
     data = json.loads(path.read_bytes())
     assert data["intensity_checks"]["outlier_limit"] == 4.5
     assert "library_version" in data["intensity_checks"]
-    as_version_6(data)  # version 7 always records them
-    del data["intensity_checks"]  # written before P5
-    path.write_text(json.dumps(data), encoding="utf-8")
-    assert read_manifest(path).intensity_checks is None
 
 
 def test_histogram_settings_and_narrow_ranges_round_trip(tmp_path):

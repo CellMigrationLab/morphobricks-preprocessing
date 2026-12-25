@@ -9,7 +9,7 @@ the warnings ``different_sizes``, ``different_pixel_sizes``, ``missing_pixel_siz
   :data:`LARGER_AREA` times the smallest or more, else a note (owner decision D53);
 - some or no pixel size known: the same card asks for it, and says what is known in pixels.
 
-A run whose manifest has no image sizes (before version 7), or with a volume, keeps the general
+A run with a volume keeps the general
 cards of the first three. Pure: the manifest's entries, no image is read.
 """
 

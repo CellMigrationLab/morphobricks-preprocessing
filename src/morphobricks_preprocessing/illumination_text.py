@@ -53,12 +53,6 @@ WHY = {
     "camera or a background cut to zero, so the light cannot be measured there",
 }
 """Why a group is not assessed, by reason."""
-FEW_BEFORE = (
-    f"fewer than {MIN_IMAGES} images: this run was made by an earlier version, which judged none "
-    f"of these. With {LIGHT_FEWEST} images or more, uneven light can now be checked: run again and "
-    "recompute everything (command line: --mode full)"
-)
-"""The same for :data:`.illumination.FEW` in a report of version 1."""
 
 NOT_IN_RUN = "Not assessed in this run: its report holds no light check."
 NOTHING = (
@@ -248,8 +242,7 @@ def _observation(group: str, entries: Sequence[Mapping], repeat: str) -> Observa
 def not_assessed(data: Mapping) -> list[str]:
     """Return one line per reason for what was not assessed, naming the repeats and channels."""
     lines = []
-    before = {FEW: FEW_BEFORE} if data["version"] == "1" else {}
-    for reason, why in {**WHY, **before}.items():
+    for reason, why in WHY.items():
         entries = [entry for entry in data["groups"] if entry.get("reason") == reason]
         if entries:
             groups = sorted({entry["repeat_group"] for entry in entries})

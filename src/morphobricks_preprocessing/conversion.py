@@ -69,9 +69,9 @@ from .conversion_write import (
     OWNED,
     UNOWNED,
     ConversionFailed,
-    leftover_work_folders,
     owner_all_nul,
     remove_leftover,
+    work_folder_state,
     write_all,
 )
 from .dataset_axes import AxisAnswer, axes_for_run
@@ -315,12 +315,11 @@ def _locked_conversion(
     linked, unreadable = links_below(dest)
     refused = [links_issue(linked)] if linked else []
     refused += [unreadable_issue(unreadable)] if unreadable else []
-    leftovers = leftover_work_folders(dest)
-    for work in leftovers:
-        if work.state == UNOWNED:
-            refused.append(work_folder_issue(dest, work.path.name, owner_all_nul(work.path)))
-        if work.state == IN_USE and work.holder is not None:
-            refused.append(work_folder_in_use_issue(dest, work.path.name, work.holder))
+    work = work_folder_state(dest)
+    if work is not None and work.state == UNOWNED:
+        refused.append(work_folder_issue(dest, work.path.name, owner_all_nul(work.path)))
+    if work is not None and work.state == IN_USE and work.holder is not None:
+        refused.append(work_folder_in_use_issue(dest, work.path.name, work.holder))
     if refused:
         return ConversionResult(dest, False, (*refused, *issues))
     try:
@@ -328,13 +327,12 @@ def _locked_conversion(
     except ConversionRecordError as exc:
         return ConversionResult(dest, False, (record_issue(exc, dest),))
     reused, to_write, refusal = _compared(root, dest, planned, earlier, options)
-    owned = [work.path.name for work in leftovers if work.state == OWNED]
+    owned = work is not None and work.state == OWNED
     if refusal is not None and refusal.code == "copy_folder_not_empty" and owned:
         # killed while moving its copies into place (#482)
-        refusal = not_empty_issue(dest, list(refusal.paths), interrupted=owned[0])
-    if refusal is None:  # a killed conversion's work folder must not count against the space
-        removed = [remove_leftover(work) for work in leftovers]
-        refusal = next((issue for issue in removed if issue is not None), None)
+        refusal = not_empty_issue(dest, list(refusal.paths), interrupted=work.path.name)
+    if refusal is None and work is not None:  # its files must not count against the space
+        refusal = remove_leftover(work)
     refusal = refusal or _space_issue(dest, to_write)
     if refusal is not None:
         return ConversionResult(dest, False, (refusal, *issues))

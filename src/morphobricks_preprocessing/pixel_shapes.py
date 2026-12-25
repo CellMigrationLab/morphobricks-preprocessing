@@ -70,7 +70,7 @@ PIXEL_SHAPES = (SQUARE, NOT_SQUARE, PIXELS, UNKNOWN, PARTIAL)
 """The statuses of :func:`pixel_shape`; only :data:`PARTIAL` is always refused."""
 
 _LENGTH_SOURCES = (HEADER, STATED)
-_UNKNOWN_SOURCES = (None, "unknown")  # a version 6 run writes None, a version 7 run "unknown"
+_UNKNOWN_SOURCES = (None, "unknown")  # None in memory, "unknown" as recorded
 
 
 @dataclass(frozen=True)

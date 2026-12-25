@@ -57,14 +57,13 @@ from .ignored_masks import IGNORED_FILENAME, ignored_sha256
 from .links import LinkRefusedError
 from .manifest import (
     MANIFEST_FILENAME,
-    READ_VERSIONS_TEXT,
+    MANIFEST_VERSION,
     FileEntry,
     ManifestVersionError,
     RunManifest,
     parse_manifest,
 )
 from .manifest_volume import ARTIFACTS_NOT_COMPUTED
-from .mask_record import shared_mask_text
 from .masks import FOLDER
 from .open_checks import RELATIVE, Checking, counted, quiet
 from .recorded_sizes import RecordedSize
@@ -388,7 +387,7 @@ class RunInputs(
         ``"stated"`` (``calibration.csv``) or ``"pixels"`` (stated as deliberately
         uncalibrated, no value). A size nothing gives has no value and the source ``"unknown"``;
         ``reason`` is ``"W_AXIS_UNCALIBRATED"`` for an X or Y without a length (Spec ADR 0010
-        VC4). A version 6 run is given as written: None for both. Nothing is guessed.
+        VC4). Nothing is guessed.
         """
         return self._entry(fov).sizes_by_role()
 
@@ -406,7 +405,7 @@ class RunInputs(
     def _check_files(
         self, checking: Checking = quiet, memo: ContentMemo | None = None, verify: object = None
     ) -> None:
-        """Refuse changed or gone files, masks without axes or shared, unrecorded files."""
+        """Refuse changed or gone files, masks without axes, unrecorded files."""
         verify = verifying(self.manifest, self.output_folder, verify)
         images = counted(checking, "images", self.manifest.files, RELATIVE)
         changed = [e for e in images if not self._unchanged(e)]
@@ -429,9 +428,6 @@ class RunInputs(
         without_axes = [m["path"] for m in recorded if not m.get("axes") or not m.get("roles")]
         if without_axes:
             raise RunInputsError(_without_axes_text(without_axes))
-        shared = shared_mask_text(recorded)
-        if shared:
-            raise RunInputsError(shared)
         if verify:
             refuse_rewritten_masks(recorded, self._mask_path, memo)
         checking("unrecorded", 0, 0, "")
@@ -568,7 +564,7 @@ def _manifest(output: Path) -> tuple[RunManifest, str]:
     try:
         return parse_manifest(raw, path), hashlib.sha256(raw).hexdigest()
     except ManifestVersionError as exc:
-        raise run_folder_version(path, "run manifest", exc.found, READ_VERSIONS_TEXT) from exc
+        raise run_folder_version(path, "run manifest", exc.found, MANIFEST_VERSION) from exc
 
 
 def _fov(

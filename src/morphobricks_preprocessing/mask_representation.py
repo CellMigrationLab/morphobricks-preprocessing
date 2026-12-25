@@ -18,12 +18,7 @@ foreign status file means nothing was checked. A file that contradicts its repre
 never recorded as checked.
 
 The record of a ``binary`` mask carries the value rule its files were checked by,
-``"value_rule": "BM11"`` (:data:`BINARY_VALUE_RULE`). A ``binary`` record without it was
-written by a mask step that predates BM11 (v0.5.6 and earlier, whose rule was "at most two
-distinct values": {3, 7} split over two planes passed): its files are ``not yet checked`` until
-the mask step runs again (:func:`predates_value_rule`, Spec ADR 0002 AR10: an old form is
-refused with its fix named, never read leniently). ``instances`` and ``parent_labels`` records
-carry no rule and are unchanged.
+``"value_rule": "BM11"`` (:data:`BINARY_VALUE_RULE`); without it they are ``not yet checked``.
 
 ``instances`` files are recorded as checked once the mask step has read them: the step reads
 every mask of the experiment and refuses a label outside the integer range, and nothing more
@@ -382,19 +377,17 @@ def file_status(
     ``entry`` is the file's record (manifest ``masks.files`` entry or the like) with its
     ``path`` and fingerprint; it is checked only if the status file holds that path with the
     same fingerprint, for the same representation and source type, and, for a ``binary``
-    mask, by the current value rule (:func:`predates_value_rule`). ``folder`` is the masks
+    mask, by the current value rule. ``folder`` is the masks
     folder the run recorded (manifest ``masks.folder``): a status that names the folder it
-    was read from (v0.11.1) counts only for that folder, so a copy's check never stands for
-    the run's mask (ChatGPT ix B1). A status written before v0.11.1 (by v0.11.0) names no
-    folder and is not accepted: its masks are ``not yet checked`` (owner, 20 December 2026; see
-    :func:`written_by_older_version`), so the mask step is run once more. Never raises.
+    was read from counts only for that folder, so a copy's check never stands for the run's mask
+    (ChatGPT ix B1). Never raises.
     """
     found = table.get(mask_id)
     if (
         not isinstance(found, Mapping)
         or found.get("source_type") != source_type
         or found.get("representation") != representation
-        or predates_value_rule(table, mask_id, source_type, representation)
+        or (representation == BINARY and found.get(VALUE_RULE) != BINARY_VALUE_RULE)
     ):
         return NOT_CHECKED
     try:
@@ -402,63 +395,8 @@ def file_status(
             if item["path"] == entry["path"]:
                 same = Fingerprint.recorded(item) == Fingerprint.recorded(entry)
                 if entry.get("source", FOLDER) == FOLDER:
-                    # No folder recorded (v0.11.0): not grandfathered, checked again once.
-                    same = (
-                        same
-                        and "folder" in item
-                        and folder is not None
-                        and Path(item["folder"]) == Path(folder)
-                    )
+                    same = same and folder is not None and Path(item["folder"]) == Path(folder)
                 return CHECKED if same else NOT_CHECKED
     except (KeyError, TypeError, ValueError):
         return NOT_CHECKED
     return NOT_CHECKED
-
-
-LEGACY_NOTE = (
-    "the check on record was written by an older version (v0.11.0) and names no masks folder: "
-    "run the mask step again"
-)
-"""Why a file is ``not yet checked`` when its status names no folder (v0.11.0, owner, 20 Dec)."""
-
-
-def written_by_older_version(
-    table: Mapping[str, Mapping], mask_id: str, entry: Mapping, source_type: str | None = None
-) -> bool:
-    """Return True when the status holds the file's path with no ``folder`` (written by v0.11.0).
-
-    Only a masks-folder file counts (a label inside an OME-Zarr image names none); a record
-    that is malformed is False. It is a reason for ``not yet checked``, never an error.
-    """
-    found = table.get(mask_id)
-    if (
-        not isinstance(found, Mapping)
-        or entry.get("source", FOLDER) != FOLDER
-        or (source_type is not None and found.get("source_type") != source_type)
-    ):
-        return False
-    files = found.get("files", ())
-    return isinstance(files, list) and any(
-        isinstance(f, Mapping) and f.get("path") == entry.get("path") and "folder" not in f
-        for f in files
-    )
-
-
-def predates_value_rule(
-    table: Mapping[str, Mapping], mask_id: str, source_type: str, representation: str
-) -> bool:
-    """Return True when a ``binary`` mask's record was written before the value rule BM11.
-
-    The record is for the representation and source type declared now, and is ``binary``, but
-    does not name :data:`BINARY_VALUE_RULE`: a mask step older than BM11 wrote it, so none of
-    its files counts as checked (the refusal names the fix: run the mask step again).
-    ``instances`` and ``parent_labels`` records are never stale.
-    """
-    found = table.get(mask_id)
-    return (
-        representation == BINARY
-        and isinstance(found, Mapping)
-        and found.get("source_type") == source_type
-        and found.get("representation") == BINARY
-        and found.get(VALUE_RULE) != BINARY_VALUE_RULE
-    )

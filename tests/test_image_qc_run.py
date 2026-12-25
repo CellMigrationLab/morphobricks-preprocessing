@@ -34,7 +34,6 @@ from morphobricks_preprocessing.log_target import PROTECTED_OUTPUTS
 from morphobricks_preprocessing.planes import plane_layout
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run.staging import STAGING_FOLDER
-from older_manifests import as_version_6
 from qc_tree import (
     CTYX,
     IMAGES,
@@ -130,7 +129,6 @@ def test_a_changed_image_replaces_only_its_rows(tmp_path, experiment):
     [
         ("edit", "the image QC table was changed or replaced after the earlier run"),
         ("delete", "the image QC table was changed or replaced after the earlier run"),
-        ("unrecorded", "the earlier run has no image QC table (image_qc.csv)"),
         ("version", "the image QC metrics changed since the earlier run"),
     ],
 )
@@ -146,9 +144,6 @@ def test_rows_are_recomputed_when_the_earlier_table_cannot_be_reused(
         table.write_bytes(good.replace(b"measured", b"measured", 1) + b"\n")
     elif damage == "delete":
         table.unlink()
-    elif damage == "unrecorded":
-        data = as_version_6(data)  # version 7 always records it; an older run may not
-        del data["image_qc"]
     else:
         data["image_qc"]["qc_version"] = "0"
     manifest_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

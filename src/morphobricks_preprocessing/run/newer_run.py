@@ -26,7 +26,7 @@ from pathlib import Path
 
 from ..discovery import default_output_folder
 from ..manifest import MANIFEST_FILENAME
-from ..manifest_versions import MANIFEST_VERSION, READ_VERSIONS, READ_VERSIONS_TEXT, is_later
+from ..manifest_versions import MANIFEST_VERSION, is_later
 from ..required_description import is_published
 from ..run_folder_errors import GIVE_AGAIN, VERSION, run_folder_version_newer
 from ..validation import ValidationIssue, error, warning
@@ -73,9 +73,7 @@ def newer_run_issues(output: Path, installed: str | None = None) -> list[Validat
     if not is_later(found, MANIFEST_VERSION):
         return []
     manifest = Path(output) / MANIFEST_FILENAME
-    refusal = run_folder_version_newer(
-        manifest, "run manifest", found, READ_VERSIONS_TEXT, installed
-    )
+    refusal = run_folder_version_newer(manifest, "run manifest", found, MANIFEST_VERSION, installed)
     return [error(refusal.code, str(refusal), [manifest.as_posix()])]
 
 
@@ -101,7 +99,7 @@ class NewerRunRefused(ValueError):
 def older_run_issues(output: Path) -> list[ValidationIssue]:
     """Warn that the run in ``output`` is of a version no longer read: nothing is taken from it."""
     found = recorded_manifest_version(output)
-    if found is None or found in READ_VERSIONS or is_later(found, MANIFEST_VERSION):
+    if found is None or found == MANIFEST_VERSION or is_later(found, MANIFEST_VERSION):
         return []
     manifest = Path(output) / MANIFEST_FILENAME
     shown = found if isinstance(found, str) else repr(found)
@@ -109,7 +107,7 @@ def older_run_issues(output: Path) -> list[ValidationIssue]:
         warning(
             VERSION,
             f"{VERSION}: {manifest} was written by another preprocessing (run manifest version "
-            f"{shown}; this one reads {READ_VERSIONS_TEXT}). The axes, excluded images, masks "
+            f"{shown}; this one reads {MANIFEST_VERSION}). The axes, excluded images, masks "
             "folder and settings of that run are not taken over: an image it left out is analysed "
             "unless you exclude it again.",
             [manifest.as_posix()],

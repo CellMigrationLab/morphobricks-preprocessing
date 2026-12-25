@@ -276,17 +276,13 @@ def test_many_sizes_are_folded_smallest_first_and_names_are_escaped(inputs):
     assert "<details>" not in few
 
 
-def test_the_data_section_explains_a_note_and_says_no_untruth(inputs):
-    untrue = "not its plane size in pixels"
+def test_the_data_section_explains_a_note(inputs):
     explains = "What the warnings about the images&#x27; size mean: see the card"
     note = sized(inputs, (64, 64, 0.5), (32, 32, 1.0))
     body = data_section(note).body
-    assert untrue not in body and explains in body
+    assert explains in body
     assert explains not in data_section(replace(note, run_report=None)).body
     assert explains not in data_section(sized(inputs, (64, 64, 0.5), (32, 32, 0.5))).body
-    first, *rest = note.manifest.files
-    old = replace(note, manifest=replace(note.manifest, files=(replace(first, shape=None), *rest)))
-    assert untrue in data_section(old).body and explains not in data_section(old).body
 
 
 def run_of(folder, *images):

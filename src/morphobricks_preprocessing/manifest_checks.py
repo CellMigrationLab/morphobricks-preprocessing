@@ -1,4 +1,4 @@
-"""The run's recorded warnings: the version 7 manifest's ``checks`` (Spec ADR 0010 VC5).
+"""The run's recorded warnings: the manifest's ``checks`` (Spec ADR 0010 VC5).
 
 ``checks`` is derived from the included images' entries and their canonical identities, so that
 a warning of the run is part of its record and not only of its report:

@@ -15,10 +15,8 @@ import shutil
 import pytest
 
 from morphobricks_preprocessing import RunInputs
-from morphobricks_preprocessing.manifest import read_manifest
-from morphobricks_preprocessing.mask_representation import LEGACY_NOTE, REPRESENTATION_FILENAME
+from morphobricks_preprocessing.mask_representation import REPRESENTATION_FILENAME
 from morphobricks_preprocessing.mask_scan import MASK_REPORT_FILENAME
-from morphobricks_preprocessing.report_page_source import mask_page
 from morphobricks_preprocessing.run.mask_step import STATUS_KEPT, describe_masks, prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
 
@@ -72,22 +70,13 @@ def test_a_status_read_from_another_folder_does_not_count(clean, tmp_path):
     assert set(statuses(clean).values()) == {"not yet checked"}
 
 
-def test_a_v0_11_0_status_without_a_folder_is_not_yet_checked(clean):
-    """Not grandfathered (owner, 20 December 2026): the mask step is run once more."""
+def test_a_status_without_a_folder_is_not_yet_checked(clean):
     path = clean.output / REPRESENTATION_FILENAME
     status = json.loads(path.read_text())
     for item in status["masks"]["Cells"]["files"]:
-        del item["folder"]  # as written by v0.11.0
+        del item["folder"]
     path.write_text(json.dumps(status))
     assert set(statuses(clean).values()) == {"not yet checked"}
-    inputs = RunInputs.open(clean.output)
-    page = mask_page(
-        read_manifest(clean.output / "run_manifest.json"),
-        inputs.description(),
-        clean.output,
-        masks_root=clean.masks,
-    )
-    assert {(f.state, f.message) for f in page.files} == {("not yet checked", LEGACY_NOTE)}
     describe_masks(prepare_mask_step(clean.experiment, clean.output))
     assert set(statuses(clean).values()) == {"checked"}
 

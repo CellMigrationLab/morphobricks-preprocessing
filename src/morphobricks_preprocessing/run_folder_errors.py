@@ -181,7 +181,7 @@ def is_newer(found: object, expected: str) -> bool:
     """Return whether ``found`` is newer than every version of ``expected`` (Spec A14).
 
     Newer: a whole number, written as text, above every version read (``expected``, the
-    versions joined by " or ", ``"8 or 7 or 6"``). A lower number, and a value that is not a
+    versions joined by " or ", for example ``"8"``). A lower number, and a value that is not a
     version at all, are not newer.
     """
     return is_later(found, max(expected.split(" or "), key=int))
@@ -209,7 +209,7 @@ def run_folder_version(
     found
         The version the file records (shown with ``repr`` when it is not text).
     expected
-        The versions this preprocessing reads, joined by " or " (``"8 or 7 or 6"``).
+        The versions this preprocessing reads, joined by " or " (for example ``"8"``).
     release
         The installed preprocessing release; this package's version by default.
 

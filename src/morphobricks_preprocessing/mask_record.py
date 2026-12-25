@@ -15,7 +15,7 @@ image has its own fingerprint, left out of its image's (:func:`.inventory.source
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 
 from .fingerprint import Fingerprint
@@ -80,8 +80,8 @@ def mask_manifest(
 def same_masks(before: Mapping | None, now: Mapping | None) -> bool:
     """Return whether two recorded ``masks`` entries are of the same masks.
 
-    A content SHA-256 is compared only where both have it: a run made before version 8, or
-    with ``verify_content`` off, records none, which is no change of its masks.
+    A content SHA-256 is compared only where both have it: a run with
+    ``verify_content`` off records none, which is no change of its masks.
     """
     if before is None or now is None:
         return before is now
@@ -107,35 +107,3 @@ def recorded_roles(entry: Mapping) -> str | None:
     stored the roles in ``axes`` (ChatGPT ix S2).
     """
     return entry.get("roles", entry.get("axes"))
-
-
-def shared_mask_text(records: Iterable[Mapping]) -> str | None:
-    """Say why recorded masks shared by every plane of their image are refused, or None.
-
-    The v0.4.0 release candidates recorded a 2-D mask stated ``YX`` for its type as one
-    plane shared by every plane of its image (``shared: true``; main at #148 also without
-    a statement). The option was removed (owner decision of 5 November 2026): every mask
-    has its image's time points, so such a record is never trusted, stated or not.
-
-    Parameters
-    ----------
-    records
-        The manifest's mask entries (``masks["files"]``).
-
-    Returns
-    -------
-    str or None
-        The refusal, naming the masks, or None.
-    """
-    shared = [r for r in records if r.get("shared") is True]
-    if not shared:
-        return None
-    paths = ", ".join(str(r.get("path")) for r in shared)
-    return (
-        "The run recorded 2-D masks as shared by every plane of their image: "
-        f"{paths}. That option was removed: MorphoBricks v1 analyses 2-D planes, and a "
-        "mask must have the same time points (T) as its image. To use this output folder, "
-        "run preprocessing again without the statement (no --mask-axes TYPE=YX): a 2-D "
-        "mask of an image with one plane needs none, and for a time-lapse save one mask "
-        "plane per time point (TYX) first."
-    )

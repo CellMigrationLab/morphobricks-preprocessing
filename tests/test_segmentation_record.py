@@ -336,18 +336,11 @@ def test_the_purpose_is_recorded_and_checked(tmp_path):
         batch(purpose="Cells")
 
 
-def test_a_record_of_version_1_is_read_and_kept_when_a_batch_is_added(tmp_path):
-    """Version 1 has no purpose: it reads as not stated, never as the type's name (#666)."""
+def test_a_record_of_version_1_is_refused(tmp_path):
     old = SegmentationRecord("Cells", (batch(),)).to_dict()
     old["record_version"] = 1
-    del old["batches"][0]["purpose"]
     path = tmp_path / "Cells" / RECORD_FILENAME
     path.parent.mkdir()
     path.write_text(json.dumps(old), encoding="utf-8")
-    assert read_record(tmp_path, "Cells").batches == (batch(),)
-    write_record(tmp_path, "Cells", second(purpose="cells"))
-    assert [b.purpose for b in read_record(tmp_path, "Cells").batches] == [None, "cells"]
-    old["batches"][0]["purpose"] = "cells"  # not a key of version 1
-    path.write_text(json.dumps(old), encoding="utf-8")
-    with pytest.raises(SegmentationError, match="unknown purpose"):
+    with pytest.raises(SegmentationError, match="reads version 2 only. Segment again"):
         read_record(tmp_path, "Cells")

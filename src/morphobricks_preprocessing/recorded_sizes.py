@@ -41,10 +41,10 @@ class RecordedSize:
         Its unit as an OME-NGFF name (``"micrometer"``, ``"second"``), or None.
     source
         ``"header"`` or ``"stated"`` with a value; ``"pixels"`` (deliberately uncalibrated,
-        no value); None when nothing gives a size (``"unknown"`` from ``RunInputs.pixel_sizes``
-        of a version 7 run, Spec ADR 0010 VC4).
+        no value); None when nothing gives a size (``"unknown"`` from ``RunInputs.pixel_sizes``,
+        Spec ADR 0010 VC4).
     reason
-        From ``RunInputs.pixel_sizes`` of a version 7 run only: ``"W_AXIS_UNCALIBRATED"`` for a
+        From ``RunInputs.pixel_sizes`` only: ``"W_AXIS_UNCALIBRATED"`` for a
         space axis without a length (:func:`.manifest_volume.size_reason`), else None. Derived,
         and never written by :meth:`to_dict`, the conversion and projection records' form.
     """
