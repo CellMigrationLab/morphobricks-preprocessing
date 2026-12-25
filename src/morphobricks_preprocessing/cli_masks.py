@@ -23,8 +23,10 @@ from .dataset_masks import UNUSABLE, check_mask_step, no_masks_text
 from .mask_scan import DEFAULT_THRESHOLDS, mask_thresholds
 from .mask_text import mask_report_summary, mask_summary
 from .report import format_issues
-from .run.mask_step import MaskStepResult, prepare_mask_step
+from .run.mask_step import MaskStepResult, older_run_issues, prepare_mask_step
 from .validation import has_errors
+
+USABLE = "The checked masks can now be used in the next MorphoBricks analysis."
 
 THRESHOLD_HELP = {
     "inside_pixel_share": "share of a child's pixels in one parent for it to be inside",
@@ -159,8 +161,9 @@ def _report(result: MaskStepResult) -> int:
             "those masks."
         )
         return 1
+    old = older_run_issues(result.path.parent)  # no analysis opens such a run
     print(
-        f"Mask check completed. Relationships saved to {result.path}. The checked masks can "
-        "now be used in the next MorphoBricks analysis."
+        f"Mask check completed. Relationships saved to {result.path}. "
+        + ("Run preprocessing again before you use the masks in an analysis." if old else USABLE)
     )
     return 0

@@ -4,12 +4,11 @@ tifffile's ``TiffPage.decode`` (2026.11 and later) and, before 2026.11, imagecod
 ``jpeg_decode`` retry a stream libjpeg rejects ("Bogus Huffman table definition", "SOF type",
 "Unsupported JPEG data precision", "Unsupported color conversion") with
 ``imagecodecs.ljpeg_decode`` (liblj92). liblj92 walks the markers its own way (it reads a fill
-byte ``FF FF`` as a marker with a length), so a crafted piece can show
-``tiff_pieces.check_jpeg_piece`` a frame that fits the piece while liblj92 decodes a hidden,
-far larger lossless frame: the memory planned would not hold. The bounded readers therefore
-decode a JPEG piece here, through imagecodecs' libjpeg decoder called directly
+byte ``FF FF`` as a marker with a length) and can decode a frame libjpeg never sees. The bounded
+readers therefore decode a JPEG piece here, through imagecodecs' libjpeg decoder called directly
 (:func:`libjpeg_decoder`), with the arguments and the reshape tifffile uses; whatever libjpeg
-refuses is refused, and nothing else is tried.
+refuses is refused, and nothing else is tried. The decoded array must be 8-bit and fit the piece
+the TIFF header describes.
 
 The decoder is chosen by imagecodecs' version:
 
@@ -85,13 +84,15 @@ def decode_jpeg_piece(
     place: tuple[tuple[int, ...], tuple[int, ...]],
     tables: bytes | None,
     jfif: bool,
+    largest: tuple[int, int, int],
 ) -> np.ndarray:
     """Decode one strip or tile of a page with libjpeg alone, as (depth, rows, cols, samples).
 
     The same call and reshape as tifffile's own JPEG decoder (``TiffPage.decode``), without
     its fallback. ``place`` is where the piece goes in the page and its shape, as tifffile's
-    decoder gives them for no data (``decode(None, index)[1:]``). Raises ValueError for a
-    stream libjpeg refuses or a piece that does not fit.
+    decoder gives them for no data (``decode(None, index)[1:]``); ``largest`` the most rows,
+    columns and samples a piece of the page holds. Raises ValueError for a stream libjpeg
+    refuses or a piece that does not fit.
     """
     decoder = libjpeg_decoder()
     if decoder is None:  # codec_bounds.decoder_unmeasured refuses this before any read
@@ -99,18 +100,26 @@ def decode_jpeg_piece(
     where, shape = place
     colorspace, outcolorspace = colorspaces(keyframe, jfif)
     try:
-        array = decoder(
-            data,
-            tables=tables,
-            colorspace=colorspace,
-            outcolorspace=outcolorspace,
-            shape=shape[1:3],
+        array = np.asarray(
+            decoder(
+                data,
+                tables=tables,
+                colorspace=colorspace,
+                outcolorspace=outcolorspace,
+                shape=shape[1:3],
+            )
         )
     except Exception as exc:  # imagecodecs.JpegError (Jpeg8Error before 2026.11) and others
         raise ValueError(f"libjpeg cannot decode it ({exc})") from exc
+    found = (*array.shape, 1)[:3]
+    if array.dtype != np.uint8 or any(a > b for a, b in zip(found, largest, strict=True)):
+        raise ValueError(
+            f"it decodes to {array.dtype} pixels of {found[0]} × {found[1]} × {found[2]} (rows, "
+            f"columns, samples), not 8-bit ones within {largest[0]} × {largest[1]} × {largest[2]}"
+        )
     if keyframe.is_tiled:
-        return _tile(keyframe, np.asarray(array), where, shape)
-    return _strip(np.asarray(array), shape)
+        return _tile(keyframe, array, where, shape)
+    return _strip(array, shape)
 
 
 def _tile(

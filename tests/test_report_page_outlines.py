@@ -201,7 +201,7 @@ def test_a_faint_image_whose_threshold_splits_the_noise_is_not_compared(inputs, 
     )
     page = replace(page, qc_rows=rows)
     assert missing_outlines(page, ["Cells"]) == []
-    assert "Not compared: Cells and Nuclei in drug (0 of 6 images)." in render_page(
+    assert "could not be checked for Cells and Nuclei in drug (0 of 6 images)." in render_page(
         page, ()
     ).replace("Cells, Nuclei in", "Cells and Nuclei in")
 

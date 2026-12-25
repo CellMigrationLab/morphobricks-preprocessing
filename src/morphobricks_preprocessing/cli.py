@@ -40,7 +40,6 @@ import functools
 import logging
 import sys
 from collections.abc import Callable, Sequence
-from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -67,7 +66,7 @@ from .cli_settings import add_settings_parser, settings_command
 from .cli_tissue_mask import add_tissue_mask_parser, tissue_mask_command
 from .dataset_check import AxisAnswer, DatasetCheck, validate_dataset
 from .discovery import OutputFolderNeeded, default_output_folder
-from .log_target import open_log, run_log_refusal
+from .log_target import run_log_refusal
 from .mask_text import mask_summary
 from .masks import mask_axes_option
 from .printed_commands import (
@@ -76,6 +75,7 @@ from .printed_commands import (
     option_text,
     placeholder_refusal,
     quote_word,
+    stop_sentence,
 )
 from .report import (
     axis_check_summary,
@@ -199,7 +199,11 @@ _STANDALONE = {
 
 
 def _refusing_a_root(run: Callable[[Sequence[str] | None], int]) -> Callable[..., int]:
-    """Print :class:`.OutputFolderNeeded` (a drive or root, no ``--output``) as a refusal.
+    """Print what stops a command as one sentence, not as a traceback.
+
+    :class:`.OutputFolderNeeded` (a drive or root, no ``--output``), what
+    :func:`.printed_commands.stop_sentence` names and Ctrl+C. Any other error is raised as it
+    is.
 
     A command line still holding the placeholder ``<type the path by hand>`` of a printed
     Windows command is refused first, before anything is read or written (review cb, blocker
@@ -217,6 +221,14 @@ def _refusing_a_root(run: Callable[[Sequence[str] | None], int]) -> Callable[...
         except OutputFolderNeeded as exc:
             print(f"{exc} ({exc.code})")
             return 1
+        except (RuntimeError, FileNotFoundError) as exc:
+            if (sentence := stop_sentence(exc)) is None:
+                raise
+            print(sentence)
+            return 1
+        except KeyboardInterrupt:
+            print("Stopped before finishing: run the same command again.")
+            return 130
 
     return refusing
 
@@ -527,12 +539,10 @@ def _log_refusal(args: argparse.Namespace) -> str | None:
 
 def _attach_log(args: argparse.Namespace) -> logging.Handler | Literal[False]:
     """Send the package's messages to ``--log``; False after printing why it is refused."""
-    stream, refusal = open_log(args.log, partial(_log_refusal, args))
-    if stream is None:
+    if (refusal := _log_refusal(args)) is not None:
         print(refusal)
         return False
-    handler = logging.FileHandler(args.log, encoding="utf-8", delay=True)
-    handler.stream = stream
+    handler = logging.FileHandler(args.log, encoding="utf-8")
     handler.setLevel(logging.DEBUG)
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logger = logging.getLogger("morphobricks_preprocessing")

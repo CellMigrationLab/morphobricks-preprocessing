@@ -31,7 +31,7 @@ from morphobricks_preprocessing import (
     zarr_input,
 )
 from morphobricks_preprocessing import run as run_module
-from morphobricks_preprocessing.window_memory import ZARR_OPEN_BYTES, zarr_objects
+from morphobricks_preprocessing.window_memory import ZARR_CHUNK_BYTES, ZARR_OPEN_BYTES
 from morphobricks_preprocessing.zarr_input import ngff_axes
 from tiff_tree import write_data, write_file
 from zarr_tree import write_bioformats2raw, write_ngff, write_plate, zarr_major
@@ -617,7 +617,7 @@ def test_large_chunks_are_read_a_few_rows_at_a_time(tmp_path):
     mapping = prefill_mapping("ZYX")
     layout = plane_layout(path, mapping, memory_limit=smallest_limit(path, mapping))
     assert layout.block_shape[0] < 64
-    whole = layout.page_nbytes * 5 + zarr_objects(1, layout.page_nbytes) + ZARR_OPEN_BYTES
+    whole = layout.page_nbytes * 4 + ZARR_CHUNK_BYTES + ZARR_OPEN_BYTES  # its one chunk (#693)
     preview = read_plane(path, mapping, memory_limit=whole - 1, preview=True)
     assert preview.step >= 2
     np.testing.assert_array_equal(preview.pixels, data[0, :: preview.step, :: preview.step])

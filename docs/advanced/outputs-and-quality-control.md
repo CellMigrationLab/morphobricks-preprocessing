@@ -84,7 +84,8 @@ percentile).
 Read it as a description, not a verdict:
 
 - Each mask is drawn on the channel it follows best, chosen from the pixels: nuclei on the nuclear
-  stain, whatever its name. The page says which channel and why.
+  stain, whatever its name. The page says which channel and why. A mask that follows no channel clearly
+  is not drawn on a channel that another mask follows, when there is another one.
 - **"The outlines of … may not match the image"** means that no channel is clearly brighter or
   dimmer inside the outlines than outside in that image, although one is in most others. This is
   expected where the stain is absent (a negative control, a knock-out); otherwise the mask file may
@@ -93,8 +94,14 @@ Read it as a description, not a verdict:
   and outlines of another image that match by chance are not found, so look at the pictures too.
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
 - "Image quality not checked" at the top means that an empty list says nothing about the images:
-  Z-stacks kept in 3-D have no such check, and each movie is judged as a whole, and over time
-  only its brightness is checked: a blurred or shifted time point is not seen. Look at some of them yourself.
+  brightness, saturation, uneven light and dark or empty slices are not checked in Z-stacks kept in 3-D.
+  Make a maximum projection, run preprocessing on it and read that page first; then go through the
+  slices, as a projection can hide a lost one. Each movie is judged as a whole, and over time only its
+  brightness is checked: a blurred or shifted time point is not seen. "Before you compare" repeats
+  what was not looked at. Focus, debris, bleed-through and stitching (seams, empty tiles) are never checked.
+- "Not described" in place of a repeat means that nobody described one; `single` in the tables is the same.
+- For colour images the first card gives the level of the empty glass (255 is the highest value): the
+  pictures are stretched for display, so glass looks white in them also where it is darker.
 - The first card names the settings (image size, pixel size, Z step, slices, time points) that no
   image of one condition shares with any image of another. Such a difference can look like an
   effect of the condition. Image size, slices and time points are named only when all images of a
@@ -107,18 +114,21 @@ Read it as a description, not a verdict:
 - For **films**, a card shows the first, the middle and the last time point of up to 6 films (up to
   12 with more conditions), from as many conditions and repeats as possible, and the brightness at
   every time point; the other films are named. It says how much the brightest pixels change. A slow
-  change can be a dye still entering the cells, bleaching or the biology: do not compare brightness
+  change can be a dye still entering the sample, bleaching or the biology: do not compare brightness
   between time points until you know. Play each film from start to end.
-- **A time point much darker than the one before and after** has a "Please check" card: its brightest
+- **A time point darker than the one before and after** has a "Please check" card: its brightest
   pixels are below 85 % of both neighbours, and the drop is at least 5 times the usual step of the
   film. Every film of 9 time points or more is judged, shown or not. Not found: two dark time points
-  in a row, a dark first or last one, blur. The limits are provisional, and nothing is left out.
+  in a row, a dark first or last one, blur. In a projection, slices lost at other time points stay hidden:
+  go through the original stacks. Films with a dark time point are shown first (up to 12), at that time
+  point and the ones beside it. The limits are provisional, and nothing is left out.
 - **A film that grows brighter or fades throughout** has a "Please check" card from 2-fold, between its
   first and its last three time points, when the brightness goes the same way through the film. The
   images cannot say whether a dye was still entering, the signal bleached or the biology changed.
 - **Brightness cut off below the highest value of the files**: a 10-, 12- or 14-bit camera writes at most
   1,023, 4,095 or 16,383 into a 16-bit file. An image whose highest value is exactly one of these, with
-  many pixels at it, has a "Please check" card. Images kept as Z-stacks are not looked at. Provisional.
+  many pixels at it, has a "Please check" card, and the first card says so; "Images to check" lists the
+  highest value of each channel. Images kept as Z-stacks are not looked at. Provisional.
 - **Weak signal cut off at 0**: a card names images with 1 % or more of their pixels at exactly 0 and many
   just above it, and asks whether a part is empty, or was masked or stitched. Zeros with almost nothing just above
   them look filled in by a program: they are counted under "What was checked" and have no card. Provisional.
@@ -161,8 +171,9 @@ Read it as a description, not a verdict:
 - "Uneven light and fixed shadows" (and "Light" in `discovery_report.txt`): from 30 images per biological repeat and channel, it
   says whether the same place of every image is darker: a fixed shadow (dirt in the light path)
   or uneven light (corners more than 20 % darker than the centre). It says how strong, in which
-  channel, and what to do: clean the light path for a shadow; for dark corners, have the alignment
-  and the field stop checked, as cleaning does not cure them. When each repeat is one plate, such a shadow and the repeat cannot be
+  channel, which corners or side are darker, and what to do: clean the light path for a shadow; for dark
+  corners, have the alignment and the field stop checked, as cleaning does not cure them. A tilted
+  sample, or one with a structure of its own, can look the same. When each repeat is one plate, such a shadow and the repeat cannot be
   told apart. It is an observation: no image is corrected or left out, and the run goes on. With 10 to 29
   images it only looks for strong uneven light (a corner more than 30 % darker than the centre,
   provisional) and says that shadows were not judged. When the corners look over 75 % darker there, it says
@@ -372,10 +383,6 @@ The default output folder is next to the experiment folder:
   such a file is not recorded as checked and is left out of `mask_relationships.json`.
   An `instances` or `parent_labels` (grouped labels) file is recorded as checked once the step
   has read it: pixels cannot prove either.
-  A `binary` mask checked by the masks step of v0.5.6 or earlier (which allowed two different
-  values over the whole file) is `not yet checked` in this version: an analysis that reads it is
-  refused with `A_MASK_UNCHECKED`, whose message says the check predates the binary value rule;
-  run `masks` again on the output folder. `instances` and `parent_labels` masks keep their check.
 
 - **`mask_relationships.json`** (only from the `masks` command or the notebook's
   **Describe the masks**): each kind of mask, the

@@ -278,14 +278,14 @@ def _choice(inputs: PageInputs, mask: str, shots: Sequence[MaskShot]) -> str:
     if why != CONTRAST:
         return f"Shown on {channel}, the first channel: no channel could be compared; {how}."
     value = dict(inputs.follows.channels(mask))[channel]
-    text = f"Shown on {channel}, where inside and outside the outlines differ most; {how}."
-    if value < FOLLOWS:
-        covered = median(i.covered for i in inputs.follows.of(mask))
-        text += (
-            f" The difference is small in every channel (the outlines cover {covered:.0%} of the "
-            "image), so only your eyes can tell whether they fit."
-        )
-    return text
+    if value >= FOLLOWS:
+        return f"Shown on {channel}, where inside and outside the outlines differ most; {how}."
+    covered = median(i.covered for i in inputs.follows.of(mask))
+    return (
+        f"Shown on {channel}; {how}. Inside and outside the outlines differ little in every "
+        f"channel (they cover {covered:.0%} of the image), so only your eyes can tell whether "
+        "they fit. Look in the other channels too."
+    )
 
 
 def _compared(inputs: PageInputs) -> str:

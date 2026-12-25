@@ -20,6 +20,7 @@ from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_page_cores import core_shots
+from .report_page_film_checks import dark_points
 from .report_page_films import SIDE, film_key, shown_films
 from .report_page_findings import (
     SharedShift,
@@ -32,6 +33,7 @@ from .report_page_findings import (
 from .report_page_front import in_named_series, listed_time_points
 from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import PageInputs, Shot
+from .report_page_outlines import alone_shots
 from .signal_checks import FIELD
 
 SHIFTS = 3
@@ -175,11 +177,13 @@ def channel_shots(inputs: PageInputs, named: set[str]) -> list[Shot]:
 
 
 def film_shots(inputs: PageInputs) -> list[Shot]:
-    """Return the first, the middle and the last time point of the films the page shows."""
+    """Return the time points of the films the page shows: three of each (:attr:`.Film.shown`)."""
     entries, found = {e.relative_path: e for e in inputs.manifest.files}, []
-    shown = shown_films(inputs.manifest.files, listed_time_points(inputs))
+    shown = shown_films(inputs.manifest.files, listed_time_points(inputs), dark_points(inputs))
     for index, film in enumerate(shown):
         channels = _field_channel(inputs, entries[film.points[0][0]])
+        if film.dark is not None and inputs.manifest.image_type != RGB:
+            channels = (film.dark[1],)
         for place, (path, t) in enumerate(film.points[i] for i in film.shown):
             key, group = film_key(index, place), f"film-{index}"
             found.append(Shot(key, path, channels, group, side=SIDE, t=t))
@@ -211,7 +215,7 @@ def plan(inputs: PageInputs) -> list[Shot]:
     examples = [m.shot for m in masks if m.why not in IN_DOUBT and m.shot not in leading]
     if not masks:
         examples = [shot for _, shot in field_shots(inputs, named)]
-    others = [*shifts, *film_shots(inputs), *channel_shots(inputs, named)]
+    others = [*alone_shots(inputs), *shifts, *film_shots(inputs), *channel_shots(inputs, named)]
     return [*flagged, *leading, *core_shots(inputs), *others, *examples]
 
 

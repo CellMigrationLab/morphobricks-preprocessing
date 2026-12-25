@@ -28,6 +28,7 @@ from morphobricks_preprocessing.report_page_design import (
     shown_repeats,
 )
 from morphobricks_preprocessing.report_page_findings import flagged_measures, shared_shifts
+from morphobricks_preprocessing.report_page_front import quality_gap
 from morphobricks_preprocessing.report_page_imaging import in_text, setting_facts, unmeasured
 from morphobricks_preprocessing.report_page_masks import astray_card
 from morphobricks_preprocessing.report_page_model import Action
@@ -108,7 +109,8 @@ def test_kept_stacks_say_that_their_brightness_was_not_compared(inputs):
     kept = with_files(inputs, image_kind=VOLUME)
     kept = replace(kept, findings=replace(kept.findings, intensity=None))
     said = " ".join(setting_facts(kept))
-    assert "Brightness and background were not compared" in said and "make a projection" in said
+    assert "Brightness and background were not compared" in said
+    assert "Make a maximum projection" in quality_gap(kept)
     assert "brightness not compared between the conditions" in one_line(kept)
     issue = {"code": "x", "severity": "warning", "message": "M.", "paths": [], "action": "A."}
     kept = replace(kept, run_report={"issues": [issue]})
@@ -268,7 +270,7 @@ def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
     assert "Give the pixel size" in listed(page)  # some may show a larger area
     issue = {"code": "axes_not_named", "severity": "warning", "message": "M.", "paths": []}
     page = replace(inputs, run_report={"issues": [{**issue, "action": "A."}]})
-    assert "Axes not named" in [a.title for a in actions(page, ())]
+    assert "The files do not name their axes" in [a.title for a in actions(page, ())]
     assert "Axes not named" not in listed(page)
 
 

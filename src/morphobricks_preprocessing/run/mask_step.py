@@ -69,6 +69,7 @@ from .description_run import RunDescription, load_description
 from .lock import OutputLockedError, lock_issue, output_lock
 from .mask_records import MaskRecords
 from .newer_run import NewerRunRefused, newer_run_issues
+from .newer_run import older_run_issues as older_run_issues  # for the command line (G8)
 from .preflight import Preflight, preflight
 from .recorded import GivenInputs, InputChange, resolve_inputs, usable
 from .report_step import mark_page_pending, refresh_page

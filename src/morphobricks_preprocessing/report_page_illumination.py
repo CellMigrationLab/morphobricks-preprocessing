@@ -12,12 +12,16 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
+from .description_rules import SINGLE
 from .illumination import ASSESSED, FIELD, flagged
 from .illumination_text import (
+    EVERY,
     LIMITS,
     MEANING,
     NOT_IN_RUN,
+    dark_corners,
     few_images,
+    in_repeats,
     not_assessed,
     nothing,
     observations,
@@ -32,8 +36,8 @@ from .validation import plural
 KEY, TITLE = "light", "Uneven light and fixed shadows"
 INTRO = (
     "The usual brightness at each place of the image, over all the images of one biological repeat "
-    "and channel. Cells lie elsewhere in each image; dirt and uneven light stay. An observation: "
-    "no image is corrected or left out."
+    "and channel. The sample differs from image to image; dirt and uneven light stay. An "
+    "observation: no image is corrected or left out."
 )
 
 
@@ -73,14 +77,38 @@ def _what(light: Mapping, counted: bool = False) -> str:
     """
     names = zip(("uneven light", "a fixed shadow"), _found(light), strict=True)
     return " and ".join(
-        f"{name} in {plural(len(_repeats(entries)), 'repeat')}" if counted else name
+        f"{name} {_counted(_repeats(entries))}" if counted else name
         for name, entries in names
         if entries
     )
 
 
+def _counted(groups: Sequence[str]) -> str:
+    """Return in how many repeats, or that nobody described them."""
+    return f"over {EVERY}" if groups == [SINGLE] else f"in {plural(len(groups), 'repeat')}"
+
+
 def _repeats(entries: Sequence[Mapping]) -> list[str]:
     return sorted({entry["repeat_group"] for entry in entries})
+
+
+def _where(entries: Sequence[Mapping]) -> str:
+    """Return the repeats of ``entries``, a few by name, or that nobody described them."""
+    groups = _repeats(entries)
+    return f"over {EVERY}" if groups == [SINGLE] else f"in repeat {named(groups)}"
+
+
+def _place(uneven: Sequence[Mapping], worst: Mapping) -> str:
+    """Return which part of the image is dark, where that is the same in every repeat named.
+
+    Only the pictured channels are known by side: without ``worst``, the channel named, among
+    them, no side is said.
+    """
+    known = {dark_corners(entry) for entry in uneven if entry.get("picture")}
+    pictured = {entry["repeat_group"] for entry in uneven if entry.get("picture")}
+    if worst.get("picture") and len(known) == 1 and pictured == set(_repeats(uneven)):
+        return known.pop()
+    return dark_corners({})
 
 
 def light_card(inputs: PageInputs) -> list[Action]:
@@ -93,23 +121,23 @@ def light_card(inputs: PageInputs) -> list[Action]:
     if uneven:
         worst = min(uneven, key=lambda entry: entry["darkest_corner"])
         text += (
-            f"The corners are darker than the centre in repeat {named(_repeats(uneven))}: down to "
+            f"{_place(uneven, worst)} darker than the centre {_where(uneven)}: down to "
             f"{worst['darkest_corner']:.2f} times the centre ({worst['channel']}). "
         )
     if shadows:
         worst = max(shadows, key=lambda entry: entry["shadow_depth"])
         text += (
-            f"One or more areas are always darker in repeat {named(_repeats(shadows))}: up to "
+            f"One or more areas are always darker {_where(shadows)}: up to "
             f"{100 * worst['shadow_depth']:.0f} % darker than their surroundings "
             f"({worst['channel']}). "
         )
-    text += f"{MEANING[0]} An intensity measured per cell then depends on where the cell lies."
+    text += MEANING[0]
     if any(entry["shadow"] is None for entry in uneven):
         text = " ".join([text, *few_images(light)])
     return [
         Action(
             "check",
-            f"{what.capitalize()}: a cell looks dimmer at some places of the image",
+            f"{what.capitalize()}: the sample looks dimmer at some places of the image",
             text,
             what_to_do(" of the pattern (link below)", light),
             f'<p><a href="#{KEY}">Go to the pictures and the values</a></p>',
@@ -121,7 +149,7 @@ def light_short(inputs: PageInputs) -> str:
     """Return the finding in a few words, for one line; empty without one."""
     light = _light(inputs)
     what = "" if light is None else _what(light, counted=True)
-    return f"{what}, which changes the intensities measured per cell" if what else ""
+    return f"{what}, which changes the intensities you measure" if what else ""
 
 
 def light_text(inputs: PageInputs) -> str:
@@ -145,7 +173,9 @@ def illumination_overview(inputs: PageInputs) -> tuple[str, str, str]:
     """Return ``(key, title, markup)`` of the card, as the page's other overview cards."""
     light = _light(inputs)
     body = _note(NOT_IN_RUN) if light is None else _body(light)
-    markup = f'<section class="card overview" id="{KEY}"><h2>{esc(TITLE)}</h2>{_note(INTRO)}{body}'
+    shown = light is not None and any("shadow" in entry for entry in light["groups"])
+    intro = _note(INTRO) if shown else ""  # nothing assessed: nothing to explain
+    markup = f'<section class="card overview" id="{KEY}"><h2>{esc(TITLE)}</h2>{intro}{body}'
     return KEY, TITLE, markup + "</section>"
 
 
@@ -186,14 +216,16 @@ def _row(entry: Mapping) -> tuple[object, ...]:
     if entry["shadow"]:
         shadow = (f"{100 * entry['shadow_depth']:.0f} %", f"{100 * entry['shadow_area']:.1f} %")
     corner = f"{entry['darkest_corner']:.2f}"
-    return (entry["repeat_group"], entry["channel"], entry["images_used"], corner, *shadow)
+    group = "all images" if entry["repeat_group"] == SINGLE else entry["repeat_group"]
+    return (group, entry["channel"], entry["images_used"], corner, *shadow)
 
 
 def _picture(picture: Mapping, group: str, channel: str) -> str:
     """Return the pattern's picture with what black and white stand for."""
+    where = in_repeats([group])
     caption = (
-        f"Repeat {group}, {channel}: usual brightness at each place. Black is {picture['low']:g} "
-        f"and white {picture['high']:g} times the centre."
+        f"{where[0].upper()}{where[1:]}, {channel}: usual brightness at each place. Black is "
+        f"{picture['low']:g} and white {picture['high']:g} times the centre."
     )
     return (
         f'<figure class="shown"><img src="data:image/png;base64,{esc(picture["png"])}" '

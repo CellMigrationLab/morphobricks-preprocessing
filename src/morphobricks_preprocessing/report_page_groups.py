@@ -114,7 +114,8 @@ def with_times(
     """Return ``groups`` with what single planes say of an image, from the rows of every one.
 
     The summary of each time point of the films ``paths``, the images cut off at a camera's
-    limit (:mod:`.camera_limit`) and those with many pixels at 0 (:mod:`.zero_cut`).
+    limit and each channel's highest value (:mod:`.camera_limit`), and those with many pixels
+    at 0 (:mod:`.zero_cut`).
     """
     planes: dict[str, list[PlaneRecord]] = {path: [] for path in sorted(paths)}
     limits, zeros = CameraLimits(), ZeroCuts()
@@ -126,7 +127,9 @@ def with_times(
     times: Mapping[str, tuple[ImageSummary, ...]] = {
         path: time_summaries(found) for path, found in planes.items() if found
     }
-    return replace(groups, times=times, limits=limits.found(), zeros=zeros.found())
+    return replace(
+        groups, times=times, limits=limits.found(), zeros=zeros.found(), highest=limits.highest()
+    )
 
 
 def _curve(condition: str, repeat: str, pooled: object) -> Curve:

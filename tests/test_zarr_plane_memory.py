@@ -13,6 +13,9 @@ chunks in larger shards (EBI S-BIAD1083). The peak is measured with ``tracemallo
 process (``zarr_plane_peaks``) and must never be over the plan, nor the plan over the limit. The
 values stay zarr's: a whole plane equals the array's plane, a preview its ``[::step, ::step]``.
 
+A plane in many small chunks counts only the chunks zarr decodes at once (#693): its peak stays
+under a plan far below the one that counted every chunk.
+
 A run's layout (with a histogram) is pinned below: its blocks set the last digits of the QC values
 of 32-bit images (contract §19).
 """
@@ -21,14 +24,19 @@ import hashlib
 import json
 import subprocess
 import sys
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from morphobricks_preprocessing import iter_planes, plane_layout, prefill_mapping
-from window_peaks import _peak
-from zarr_tree import write_ngff, write_sharded_ngff
+from morphobricks_preprocessing.plane_errors import PlaneMemoryError
+from morphobricks_preprocessing.plane_memory import zarr_flight
+from morphobricks_preprocessing.planes import read_plane
+from morphobricks_preprocessing.zarr_input import open_ngff
+from window_peaks import _peak, in_child
+from zarr_tree import Unwritten, write_ngff, write_sharded_ngff
 
 PEAKS = Path(__file__).resolve().parent / "zarr_plane_peaks.py"
 MIB = 2**20
@@ -82,6 +90,119 @@ def _store(tmp_path, name):
     else:
         write_sharded_ngff(path, data, axes, chunks=chunks, shards=shards)
     return path, axes.upper(), data
+
+
+SIDE, CHUNK = 2048, 128
+"""A plane of 256 chunks of 32 KiB: 8.4 MB of pixels, planned 42.7 MB when every chunk counted
+three times and the result twice."""
+EVERY_CHUNK = 42_729_472
+
+
+def _many_chunks(tmp_path, shard=None, channels=1, codec="auto", dtype="uint16"):
+    """Write an image of pixels that do not compress, in many small chunks, with ``codec``."""
+    zarr = pytest.importorskip("zarr", minversion="3")
+    codecs = pytest.importorskip("zarr.codecs")
+    data = np.random.default_rng(693).integers(0, 2**16, (channels, SIDE, SIDE)).astype(dtype)
+    path = tmp_path / "a.zarr"
+    chunks, shards = (1, CHUNK, CHUNK), None if shard is None else (1, shard, shard)
+    version = "0.4" if codec == "auto" and shard is None else "0.5"
+    write_ngff(path, Unwritten(data.shape, data.dtype), "cyx", version=version, chunks=chunks)
+    chosen = {
+        "auto": "auto",
+        "none": None,
+        "zstd": codecs.ZstdCodec(),
+        "gzip": codecs.GzipCodec(),
+        "blosc": codecs.BloscCodec(cname="lz4"),
+    }[codec]
+    array = zarr.open_group(str(path), mode="a").create_array(
+        "0", data=data, chunks=chunks, shards=shards, compressors=chosen, overwrite=True
+    )
+    assert array.shards == shards
+    return path, data
+
+
+MANY = [  # shard side, channels, codec, pixel type, zarr's own settings
+    (None, 1, "auto", "uint16", {}),
+    (None, 3, "auto", "uint16", {}),
+    (None, 1, "auto", ">u2", {}),  # copied to native byte order once read
+    (None, 1, "none", "uint16", {}),
+    (None, 1, "gzip", "uint16", {}),
+    (None, 1, "blosc", "uint16", {}),
+    (None, 1, "auto", "uint16", {"ZARR_THREADING__MAX_WORKERS": "1"}),
+    (None, 1, "auto", "uint16", {"ZARR_ASYNC__CONCURRENCY": "1"}),
+    (None, 1, "auto", "uint16", {"ZARR_ASYNC__CONCURRENCY": "64"}),
+    (256, 1, "zstd", "uint16", {}),
+    (256, 3, "zstd", "uint16", {}),
+    (512, 1, "none", "uint16", {}),
+    (SIDE, 1, "zstd", "uint16", {}),
+    (SIDE, 1, "zstd", "uint16", {"ZARR_THREADING__MAX_WORKERS": "1"}),
+]
+
+
+@pytest.mark.parametrize(("shard", "channels", "codec", "dtype", "settings"), MANY)
+def test_a_plane_in_many_small_chunks_counts_only_those_decoded_at_once(
+    tmp_path, monkeypatch, shard, channels, codec, dtype, settings
+):
+    for name, value in settings.items():
+        monkeypatch.setenv(name, value)
+    path, data = _many_chunks(tmp_path, shard, channels, codec, dtype)
+    measured = _measured(path, "CYX", 2**30, False)
+    assert measured["peak"] <= measured["plan"] < 0.8 * EVERY_CHUNK, measured
+    if shard is None and dtype == "uint16" and "ZARR_ASYNC__CONCURRENCY" not in settings:
+        assert measured["plan"] < 0.35 * EVERY_CHUNK, measured
+    expected = data[0].astype("uint16")
+    assert measured["sha256"] == hashlib.sha256(expected.tobytes()).hexdigest()
+    # Every channel at once: the same plan of one channel's read, beside the result.
+    [[what, peak, plan, _]] = in_child(
+        PEAKS.with_name("zarr_shard_peaks.py"), {"path": str(path), "axes": "CYX", "windows": []}
+    )
+    assert peak <= plan, (what, peak, plan)
+
+
+def test_the_plan_counts_what_zarr_keeps_for_each_of_thousands_of_chunks(tmp_path):
+    data = np.random.default_rng(693).integers(0, 2**16, (4096, 4096), dtype=np.uint16)
+    path = write_ngff(tmp_path / "a.zarr", data, "yx", version="0.5", chunks=(64, 64))
+    measured = _measured(path, "YX", 2**30, False)
+    assert measured["peak"] <= measured["plan"], measured
+    assert measured["sha256"] == hashlib.sha256(data.tobytes()).hexdigest()
+
+
+def test_the_plan_bounds_the_planes_of_a_stack_whose_chunks_lie_apart_in_a_shard(tmp_path):
+    """One Z slice decodes chunks that lie apart: none of those between them is fetched."""
+    noise = np.random.default_rng(693).integers(0, 2**16, (32, 1024, 1024), dtype=np.uint16)
+    path, mapping = tmp_path / "a.zarr", prefill_mapping("ZYX")
+    write_sharded_ngff(path, noise, "zyx", chunks=(4, 64, 64), shards=(32, 512, 512))
+    plan = plane_layout(path, mapping, measure=False).memory_estimate
+
+    def read():
+        planes = iter_planes(path, mapping, measure=False)
+        for z, plane in enumerate(islice(planes, 2)):  # every slice is read alike
+            assert plane.pixels[0, 0] == noise[z, 0, 0]
+
+    read()  # first-use state
+    assert _peak(read) <= plan
+
+
+def test_a_plane_in_many_small_chunks_that_fits_is_shown_whole(tmp_path):
+    path, data = _many_chunks(tmp_path)
+    mapping, limit = prefill_mapping("CYX"), 16 * MIB
+    assert limit < EVERY_CHUNK  # it was reduced, and refused without a preview
+    assert read_plane(path, mapping, memory_limit=limit, preview=True).step == 1
+    whole = read_plane(path, mapping, memory_limit=limit)
+    np.testing.assert_array_equal(whole.pixels, data[0])
+
+
+def test_every_chunk_counts_when_zarr_reads_in_another_way(tmp_path):
+    path, _ = _many_chunks(tmp_path)
+    array = open_ngff(path).array
+    config = pytest.importorskip("zarr").config
+    assert zarr_flight(array, 1, 2) is not None
+    with config.set({"codec_pipeline.path": "another.Pipeline"}):
+        assert zarr_flight(array, 1, 2) is None
+    with config.set({"async.concurrency": None}):  # no limit: every chunk at once
+        assert zarr_flight(array, 1, 2) is None
+        with pytest.raises(PlaneMemoryError):
+            read_plane(path, prefill_mapping("CYX"), memory_limit=EVERY_CHUNK - 1)
 
 
 def _measured(path, axes, limit, preview):
