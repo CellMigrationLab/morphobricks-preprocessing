@@ -3,7 +3,8 @@
 An image whose header cannot be read is left out by the folder check
 (:func:`without_damaged_headers`). One whose pixels cannot be read is found while the images are
 read: the run then starts again without it (:func:`without_damaged`), with the headers and the
-rows it already has, so nothing is read twice and every check sees the same images. What the entries hold: :mod:`..damaged_images`.
+rows it already has, so nothing is read twice and every check sees the same images. What the
+entries hold: :mod:`..damaged_images`.
 """
 
 from __future__ import annotations
