@@ -12,8 +12,9 @@ import pytest
 
 from consumer_tree import manifest_text, write_bundle
 from described_tree import check_masks, run_described
-from morphobricks_preprocessing import AxisMapping, report_page, report_page_volumes
+from morphobricks_preprocessing import AxisMapping, RunInputs, report_page, report_page_volumes
 from morphobricks_preprocessing import report_page_volume_pictures as pictures
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
 from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.mask_text import PER_PLANE, mask_report_summary, mask_type_rows
@@ -437,3 +438,52 @@ def test_every_number_of_objects_in_a_z_stack_says_it_is_counted_by_plane(tmp_pa
 def test_masks_of_planes_do_not_mention_z_stacks(tmp_path):
     clean = make_clean_run(tmp_path, mask_types=("Cells",))
     assert PER_PLANE not in (clean.output / "report.html").read_text(encoding="utf-8")
+
+
+STEP_LINE = "Z step in pixels, as you stated; depths cannot be compared in micrometres."
+ASK_STEP = "Give the Z step"
+PIXELS_LINE = "measured in pixels, as you stated; lengths cannot be compared in micrometres."
+
+
+@pytest.mark.parametrize(
+    ("statements", "said", "asked"),
+    [
+        ([(".", "XYZ")], f"2 of 2 images are {PIXELS_LINE}", False),
+        ([(".", "Z")], f"2 of 2 Z-stacks have their {STEP_LINE}", False),
+        ([(A, "Z")], f"1 of 2 Z-stacks has its {STEP_LINE}", True),
+    ],
+    ids=["all in pixels", "Z only in pixels", "one in pixels, one unknown"],
+)
+def test_a_z_step_stated_in_pixels_is_one_line(tmp_path, statements, said, asked):
+    images = {A: stack((5, 32, 32)), B: stack((5, 32, 32), 1)}
+    _, before = page_of(tmp_path, images, sizes=NO_Z)
+    assert ASK_STEP in before
+    page = stated(tmp_path, statements)
+    assert page.count(said) == 2  # at the top and in The data
+    assert (ASK_STEP in page) is asked
+    told = section(page, "stacks")
+    assert f"{A} 32 × 32" in told and "in pixels stated by you" in told
+    assert ("A Z step that is not known" in told) is asked
+    if not asked:
+        assert "The Z step is not known" not in text(page)
+        assert "pixel size is not known" not in text(page)
+
+
+def stated(tmp_path, statements):
+    """State axes in pixels with ``calibrate``, run again and return the new page."""
+    root, out = str(tmp_path / "exp"), str(tmp_path / "out")
+    for target, axes in statements:
+        assert main(["calibrate", root, "--output", out, "--pixels", target, axes]) == 0
+    assert main(["run", root, "--output", out]) == 0
+    return (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
+
+
+def test_z_steps_in_pixels_beside_micrometres_keep_the_warning_card(tmp_path):
+    images = {A: stack((5, 32, 32)), B: stack((5, 32, 32), 1)}
+    out, _ = page_of(tmp_path, images)
+    page = stated(tmp_path, [(A, "Z")])
+    assert f"1 of 2 Z-stacks has its {STEP_LINE}" in page
+    assert ASK_STEP not in page
+    found = RunInputs.open(out, tmp_path / "exp").report_findings().findings
+    codes = {f.code for f in found}
+    assert "missing_pixel_size" in codes and "W_AXIS_UNCALIBRATED" not in codes

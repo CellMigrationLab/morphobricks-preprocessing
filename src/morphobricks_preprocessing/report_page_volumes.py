@@ -23,7 +23,7 @@ from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .recorded_sizes import STATED
 from .report_kit import esc, json_island, table_html
-from .report_page_data import calibrated, declared_channels_html
+from .report_page_data import calibrated, declared_channels_html, step_in_pixels
 from .report_page_depth import copies_card, copies_text
 from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
 from .report_page_model import About, Action, PageInputs
@@ -58,6 +58,8 @@ def _z_step(entry: FileEntry) -> tuple[str, str]:
         if size.role == "Z" and size.micrometers() is not None:
             source = "stated by you" if size.source == STATED else "image file"
             return f"{size.value:g} {size.unit}", source
+    if step_in_pixels(entry):
+        return "in pixels", "stated by you"
     return "not known", "-"
 
 
@@ -214,7 +216,10 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
     if lacking := _without_z_step(stacks):
         found.append(_z_step_card(lacking, len(stacks)))
         told.add(AXIS_UNCALIBRATED)  # missing X or Y sizes have their own card (report_page_size)
-        if calibrated(inputs.manifest.files) == len(inputs.manifest.files):
+        # Z steps in pixels beside Z steps in µm keep the warning that they cannot be compared.
+        pixels = sum(map(step_in_pixels, stacks))
+        mixed = pixels and pixels + len(lacking) < len(stacks)
+        if not mixed and calibrated(inputs.manifest.files) == len(inputs.manifest.files):
             told.add("missing_pixel_size")  # only a Z step is missing: this card asks for it
     if both := _mixed(inputs):
         said, step = mixed_text(both)
