@@ -40,6 +40,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .discovery import DiscoveryResult, discover_experiment
+from .fingerprint import Fingerprint, current_fingerprint
 from .ignored_masks import ignored_types
 from .links import mount_issues, refuse_links
 from .manifest import RunManifest
@@ -127,6 +128,11 @@ def unrecorded_files(
     refuse_links(discovery.issues, recorded=followed)
     refuse_unreadable(discovery.issues)
     images = set(discovery.images) - recorded - set(manifest.settings.exclude)
+    # A damaged image the run named and left out; once the file changes, it is a new image.
+    for entry in manifest.damaged_images:
+        now = current_fingerprint(experiment_root / entry["relative_path"])
+        if now == Fingerprint.recorded(entry):
+            images.discard(entry["relative_path"])
     recorded_masks = {m["path"] for m in (manifest.masks or {}).get("files", ())}
     ignored = ignored_types(manifest)  # skipped by the run as ignored_masks.toml lists them
     masks = _folder_mask_paths(masks_root, discovery, recorded, ignored, followed) | _label_paths(

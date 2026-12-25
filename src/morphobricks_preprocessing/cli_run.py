@@ -247,6 +247,10 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
     )
 
 
+DAMAGED_LEFT_OUT = 3
+"""The exit code of a run that is written without its damaged images."""
+
+
 def run_command(args: argparse.Namespace) -> int:
     """Print the plan of the run (:func:`.plan_preprocessing`), run it, and print what it did.
 
@@ -294,7 +298,9 @@ def run_command(args: argparse.Namespace) -> int:
         print(f"\n{channel_identity_text(result.channel_identity)}")
     if result.written:
         print(f"\n{completed_text(result.output_folder, warned=_warned(result))}")
-    return 0 if result.written else 1
+    if not result.written:
+        return 1
+    return DAMAGED_LEFT_OUT if result.damaged else 0
 
 
 def _warned(result: object) -> bool:

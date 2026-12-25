@@ -104,6 +104,7 @@ def write_generation(
         lab_links=None if run.lab_links is None else run.lab_links.to_dict(),
         image_qc=None if tables[2] is None else image_qc_entry(tables[2]),
         ignored_masks=pre.ignored.to_manifest(),
+        damaged_images=pre.damaged,
         consumer_check=run.consumer.record,  # Spec ADR 0009; the unchecked form without a pick
         checks=tuple(compute_checks(checked_images(described.description, entries))),
         statistics_artifacts=artifacts_state(kinds),

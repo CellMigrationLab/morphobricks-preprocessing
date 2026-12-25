@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .chunk_counts import MissingChunks
+from .damaged_images import KEY as DAMAGED_KEY
 from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_unnamed import listed_units, text_lines
 from .frame_intervals import interval_lines
@@ -228,7 +229,7 @@ def build_report(
         "conversion": _conversion(pre),
         "output_folder": output.as_posix(),
         "masks_folder": _masks_folder(pre),
-        "excluded": list(pre.excluded),
+        "excluded": list(pre.chosen_exclusions),
         "groups": _groups(pre),
         **_channels(pre, review),
         "images": _images(pre, review),
@@ -238,6 +239,7 @@ def build_report(
         "image_type": image_type,
         "masks": _masks(pre),
     }
+    data |= {DAMAGED_KEY: list(pre.damaged)} if pre.damaged else {}
     if review is not None:  # only with frames or a stack: others are unchanged (#749, #750)
         data |= step_fields(pre, review.file_mappings)
     if unit_records is not None:
@@ -307,8 +309,7 @@ def _masks_folder(pre: Preflight) -> str | None:
 
 def _groups(pre: Preflight) -> list[dict]:
     """Return one entry per leaf folder: its labels, position identifiers and image count."""
-    excluded = set(pre.excluded)
-    groups = []
+    excluded, groups = set(pre.excluded), []
     for leaf in pre.discovery.leaves:
         kept = [image for image in leaf.images if image not in excluded]
         groups.append(
@@ -578,8 +579,8 @@ def _outcome_lines(outcome: RunOutcome) -> list[str]:
         f"  Changed {c.name}: {c.recorded} -> {c.given} ({c.effect})" for c in outcome.changes
     )
     for rel, texts in outcome.unreadable.items():
-        lines.append(f"  Unreadable: {plural(len(texts), 'failure')} in {rel}")
-        lines.extend(f"    {text}" for text in texts)
+        head = f"  Unreadable: {plural(len(texts), 'failure')} in {rel}"
+        lines += [head, *(f"    {text}" for text in texts)]
     return lines
 
 

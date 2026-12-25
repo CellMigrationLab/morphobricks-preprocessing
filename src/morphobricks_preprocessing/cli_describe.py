@@ -50,6 +50,7 @@ from pathlib import Path
 from .cli_consumer import consumer_keywords, consumer_options_given
 from .cli_describe_options import add_describe_parser as add_describe_parser
 from .cli_next_steps import NO_AXES, SINGLE_PLANES, SPLIT, next_steps
+from .damaged_images import DAMAGED_CODE
 from .dataset_describe import (
     CHANNEL_ORDER_DIFFERS,
     DatasetDescription,
@@ -332,7 +333,7 @@ def describe_fast(
             raise
         refused = exc
     if result is None:  # publication refused: the unit and its names are still printed
-        key, header_names, _ = tagged_headers(scan, draft)
+        key, header_names, *_ = tagged_headers(scan, draft)
     else:
         key, header_names = result.tagged_unit, result.header_names
     names = list(header_names)
@@ -380,6 +381,7 @@ def _fast_published(result: DatasetDescription | None, refused: Exception | None
         print(f"Not published: {result.refusal}")
         return False
     if result.issues:
+        _print_order(result)
         print(format_issues(result.issues))
         if result.override_fits:
             print(OVERRIDE_CLI)
@@ -403,8 +405,9 @@ def _fast_published(result: DatasetDescription | None, refused: Exception | None
 
 
 def _print_order(result: DatasetDescription) -> bool:
-    """Print the warning that the headers name the channels in another order, if there is one."""
-    found = [issue for issue in result.warnings if issue.code == CHANNEL_ORDER_DIFFERS]
+    """Print that the headers name the channels in another order, and any damaged image."""
+    told = (CHANNEL_ORDER_DIFFERS, DAMAGED_CODE)
+    found = [issue for issue in result.warnings if issue.code in told]
     if found:
         print(format_issues(found))
     return bool(found)

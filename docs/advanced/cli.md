@@ -1163,6 +1163,7 @@ Every command uses the same statuses:
 | 0 | Completed. Warnings, intensity and channel warnings included, never change it |
 | 1 | Refused or stopped: an error was reported (no published description, a locked folder, an invalid statement, a blocking image or mask problem). The message says what was and was not written |
 | 2 | The command line could not be read: an unknown option, a missing required option, an invalid value such as `--memory-limit 1.5`, or options that cannot be combined (`--exclude` with `--no-exclude`, `--z-range` without `--project`) |
+| 3 | `run` only: completed without the images that are damaged. The message names each one and why (`damaged_images_left_out`) |
 
 Read the command's final message before proceeding. The meaning of each code it prints is in
 [Every message code](user_guide.md#reference-g-every-message-code), and common fixes are on

@@ -405,7 +405,12 @@ Run the notebook or `run` again after adding, changing or removing images:
 - changing only the image type reads nothing again: the histograms are the same for both
   types, and only the manifest records the new type.
 
-To leave out images, for example a damaged file, list them under **Exclude images** (one per
+**A damaged image never stops a run.** It is left out and named in the messages, on the report page and
+in the manifest (`damaged_images`), and `run` ends with exit code 3 (`RunResult.damaged` in Python). The
+next run tries it again. It is missing from every result, and is never counted as a field without
+objects.
+
+To leave out other images, list them under **Exclude images** (one per
 line) or pass `--exclude`. Excluded images are not read, are listed in the messages and the
 manifest, and their earlier rows are removed. Remove them from the list to analyse them
 again.

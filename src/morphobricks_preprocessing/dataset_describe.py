@@ -41,6 +41,7 @@ from .channel_order import CHANNEL_ORDER_DIFFERS as CHANNEL_ORDER_DIFFERS
 from .channel_order import agreement, header_order_issues
 from .consumer_describe import describe_gate, gated, rechecked
 from .consumer_request import BundledManifests, ConsumerRequest, request_from
+from .damaged_images import damaged_issues
 from .dataset_axes import AxisAnswer, axes_for_run
 from .dataset_scan import DatasetScan, id_list, require_bool
 from .describe_ids import apply_ids
@@ -53,6 +54,7 @@ from .image_consistency import ARRANGED_DIFFERENTLY
 from .metadata import MetadataReport, header_depth_slices, inspect_images
 from .physical_check import check_physical
 from .run.check_step import missing_answered
+from .run.damaged_step import without_damaged_headers
 from .run.description_file import Publication, publish_description
 from .run.description_run import without_global_channel_checks
 from .size_checks import Z_STACK_CODE
@@ -266,7 +268,9 @@ def override_units(
 
 
 def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
-    """Return the tagged unit, its header channel names and every image's header (no pixel).
+    """Return the tagged unit, its header channel names, every image's header, the damaged ones.
+
+    No pixel is read. The damaged images (:mod:`.damaged_images`) are not among the headers.
 
     Fast mode's channel list is in the tagged unit's order (the first unit in folder order);
     the command line names the unit and its header names also when publication is refused.
@@ -275,12 +279,13 @@ def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
     images = [image for image in scan.discovery.images if image not in scan.excluded]
     # Describing asks for no choice about Z-stacks: the run does (ADR 0010 VZ1, VZ32).
     inspected = inspect_images(scan.discovery.root, images, allow_z=True)
+    inspected, damaged = without_damaged_headers(scan.discovery.root, inspected, {}, allow_z=True)
     units = {image: leaf.labels for leaf in scan.discovery.leaves for image in leaf.images}
     tagged = next(
         (m for m in inspected.files if key is not None and units.get(m.relative_path) == key),
         None,
     )
-    return key, (() if tagged is None else tuple(tagged.raw_channel_names)), inspected
+    return key, (() if tagged is None else tuple(tagged.raw_channel_names)), inspected, damaged
 
 
 def _roles_given(
@@ -328,8 +333,9 @@ def describe_fast(
         draft, refused = name_ids(_new_draft(scan), statements.ids)
         if refused:
             return DatasetDescription(scan, blockers=tuple(refused))
-    key, names, inspected = tagged_headers(scan, draft)
-    base = DatasetDescription(scan, tagged_unit=key, header_names=names)
+    key, names, inspected, damaged = tagged_headers(scan, draft)
+    left_out = damaged_issues(damaged)
+    base = DatasetDescription(scan, tagged_unit=key, header_names=names, warnings=left_out)
     channels = list(statements.channels)
     override, unknown = override_units(statements.rgb_header_override, scan, draft)
     answers, blockers = fast_answers(
@@ -419,15 +425,13 @@ def _checked_fast(
         candidate = description_from_draft(draft, base.answers)
     except DraftError as exc:
         return replace(base, refusal=str(exc))
-    headers_of = (candidate, base.scan.discovery, headers, set(base.scan.excluded))
+    read = {meta.relative_path for meta in headers}  # the others are excluded or damaged
+    excluded = {image for image in base.scan.discovery.images if image not in read}
+    headers_of = (candidate, base.scan.discovery, headers, excluded)
     mappings = {} if review is None else review.file_mappings
     roles = {path: found.roles for path, found in mappings.items()}
     report = check_physical(
-        candidate,
-        base.scan.discovery,
-        headers,
-        excluded=base.scan.excluded,
-        roles=roles,
+        candidate, base.scan.discovery, headers, excluded=tuple(sorted(excluded)), roles=roles
     )
     found = replace(
         base,
@@ -435,7 +439,7 @@ def _checked_fast(
         issues=tuple(physical_issues(report.issues)),
         unchecked=tuple(report.unchecked),
         override_fits=any(issue.override_fits for issue in report.issues),
-        warnings=tuple(header_order_issues(*headers_of)),
+        warnings=(*base.warnings, *header_order_issues(*headers_of)),
         agreement=agreement(*headers_of),
     )
     gate = describe_gate(

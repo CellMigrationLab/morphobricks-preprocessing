@@ -214,8 +214,11 @@ def preflight_summary(pre: Preflight, *, given: bool = False) -> str:
             f"Formats: {len(metadata.files) - zarr:,} TIFF, {zarr:,} OME-Zarr "
             "(OME-Zarr axes come from their metadata)"
         )
-    if pre.excluded:
-        lines.append(f"Excluded at your request: {plural(len(pre.excluded), 'image')}")
+    if pre.chosen_exclusions:
+        excluded = plural(len(pre.chosen_exclusions), "image")
+        lines.append(f"Excluded at your request: {excluded}")
+    if pre.damaged:
+        lines.append(f"Damaged, left out: {plural(len(pre.damaged), 'image')}")
     for issue in discovery.issues:
         if issue.code in _SKIPPED_CODES:
             lines.append(f"Skipped: {plural(len(issue.paths), *_SKIPPED_CODES[issue.code])}")
@@ -273,6 +276,7 @@ def run_summary(result: RunResult) -> str:
         ("Unchanged (rows kept)", () if result.rebuild_reason else result.unchanged),
         ("Removed from the table", result.removed),
         ("Excluded", result.excluded),
+        ("Damaged, left out", result.damaged),
     ):
         if files:
             lines.append(f"{label}: {plural(len(files), 'image')}")

@@ -6,10 +6,10 @@ as soon as it is read. Whether a file stayed the file the run checked is decided
 fingerprint (issue #90): its manifest entry records the fingerprint taken when its header
 was read (between two fingerprints that must agree), and the file must still have it just
 after its pixels are read. A file that changed is never staged or published: it is listed, and the
-run stops with ``source_changed_during_run`` (:func:`changed_issue`). In a ``verify_content``
-run the row key also holds the file's content SHA-256, so staged rows are resumed only for the
-same content; the content is compared once more right before the commit (:mod:`.pipeline`), not
-after each read (owner decision of 22 December 2026).
+run stops with ``source_changed_during_run`` (:func:`.changed_sources.changed_issue`). In a
+``verify_content`` run the row key also holds the file's content SHA-256, so staged rows are
+resumed only for the same content; the content is compared once more right before the commit
+(:mod:`.pipeline`), not after each read (owner decision of 22 December 2026).
 
 Files may be read in worker threads, one file per worker (issue #107, :mod:`.workers`): a
 worker only reads its file and checks it after the read (:func:`_read_checked`); the calling
@@ -33,8 +33,9 @@ from ..fingerprint import Fingerprint, RowKey, current_fingerprint
 from ..image_qc_table import QcRow
 from ..manifest import FileEntry, NarrowRange, RunSettings
 from ..manifest_volume import VOLUME
+from ..plane_errors import image_at_fault
 from ..planes import PlaneReadError
-from ..validation import ValidationIssue, error, plural
+from ..validation import ValidationIssue
 from ..versions import versions_known
 from .preflight import Preflight
 from .rows import ChannelReadError, _read_file
@@ -51,8 +52,6 @@ from .volume_staging import (
 from .workers import WorkerPlan, Workers, plan_workers, serial_plan
 
 logger = logging.getLogger(__name__)
-
-SOURCE_CHANGED = "source_changed_during_run"
 
 
 @dataclass
@@ -74,6 +73,9 @@ class NewRows:
     failures
         ``{file: what failed}`` for each failed file: every plane and channel that could not
         be measured, with the cause (Spec ADR 0003 HV3), or the file and the cause.
+    damaged
+        The failed files that are themselves the cause (:func:`..plane_errors.image_at_fault`),
+        not the computer: a run leaves them out.
     changed
         The files that changed while the run checked or read them.
     discarded
@@ -100,6 +102,7 @@ class NewRows:
     resumed: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     failures: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    damaged: list[str] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
     discarded: dict[str, str] = field(default_factory=dict)
     workers: int = 1
@@ -125,6 +128,9 @@ class FileJob:
         The output folder (holding the staging folder).
     full
         A ``full`` run: no staged row is reused.
+    already_read
+        But those of the images this very run read, before it started again without a damaged
+        one (:mod:`.damaged_step`): they count as read, not as resumed.
     """
 
     pre: Preflight
@@ -133,6 +139,7 @@ class FileJob:
     entries: Mapping[str, FileEntry]
     output: Path
     full: bool
+    already_read: frozenset[str] = frozenset()
 
 
 def changed_during_check(job: FileJob) -> list[str]:
@@ -289,7 +296,8 @@ def _resumed(
     if volume and earlier.pictures_left_out is None:  # complete: the same at any memory limit
         staged = {**staged, "memory_limit": key.get("memory_limit")}
     same = staged == key and versions_known()  # an unknown version equals none
-    if not job.full and same and unchanged and volume == _is_volume(job, rel):
+    full = job.full and rel not in job.already_read
+    if not full and same and unchanged and volume == _is_volume(job, rel):
         if volume:
             found.volumes[rel] = earlier
         else:
@@ -297,9 +305,9 @@ def _resumed(
             found.narrow.extend(earlier.narrow)
             found.qc.extend(earlier.qc)
             found.light[rel] = earlier.light
-        found.resumed.append(rel)
+        (found.read if rel in job.already_read else found.resumed).append(rel)
         return True
-    found.discarded[rel] = _why_any_discarded(earlier.key, key, job.full, unchanged)
+    found.discarded[rel] = _why_any_discarded(earlier.key, key, full, unchanged)
     (discard_staged_volume if volume else discard_staged)(job.output, rel)
     return False
 
@@ -396,6 +404,8 @@ class FileRead:
         the file and the cause when it could not be read plane by plane.
     light
         Its reduced channels for the light check (:mod:`..illumination`); empty unless read.
+    damaged
+        When failed: whether the file is the cause, not the computer.
     """
 
     relative_path: str
@@ -406,6 +416,7 @@ class FileRead:
     qc: tuple[QcRow, ...] = ()
     volume: StagedVolume | None = None
     light: Mapping[str, np.ndarray | None] = field(default_factory=dict)
+    damaged: bool = False
 
 
 def _read_checked(job: FileJob, rel: str) -> FileRead:
@@ -442,23 +453,32 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
         )
     except ChannelReadError as exc:
         logger.warning("Cannot read the planes of %s", rel, exc_info=True)
-        return FileRead(rel, FAILED, failures=tuple(f.text(rel) for f in exc.failures))
+        return _failed(job, rel, tuple(f.text(rel) for f in exc.failures), image_at_fault(exc))
     except PlaneReadError as exc:
         logger.warning("Cannot read the planes of %s", rel, exc_info=True)
-        return FileRead(rel, FAILED, failures=(f"{rel}: {str(exc).replace(str(root / rel), rel)}",))
+        cause = f"{rel}: {str(exc).replace(str(root / rel), rel)}"
+        return _failed(job, rel, (cause,), image_at_fault(exc))
     if current_fingerprint(root / rel) != expected:
         return FileRead(rel, CHANGED)
     return FileRead(rel, READ, tuple(rows), tuple(ranges), qc=tuple(qc), light=light)
+
+
+def _failed(job: FileJob, rel: str, failures: tuple[str, ...], damaged: bool) -> FileRead:
+    """Return a file that could not be read; one that changed meanwhile is changed, not damaged."""
+    expected = Fingerprint.recorded(job.entries[rel])
+    if damaged and current_fingerprint(job.pre.discovery.root / rel) != expected:
+        return FileRead(rel, CHANGED)
+    return FileRead(rel, FAILED, failures=failures, damaged=damaged)
 
 
 def _read_volume_between(job: FileJob, rel: str, expected: Fingerprint) -> FileRead:
     """Check one volume, and that it did not change while it was read (as a file's rows)."""
     root = job.pre.discovery.root
     mapping, entry = job.review.file_mappings[rel], job.entries[rel]
-    check, failure = read_volume(job.pre, rel, mapping, entry, job.settings.memory_limit)
+    check, failure, damaged = read_volume(job.pre, rel, mapping, entry, job.settings.memory_limit)
     if check is None:
         logger.warning("Cannot read the planes of the volume %s: %s", rel, failure)
-        return FileRead(rel, FAILED, failures=(failure,))
+        return _failed(job, rel, (failure,), damaged)
     if current_fingerprint(root / rel) != expected:
         return FileRead(rel, CHANGED)
     key = _staging_key(job, rel, job.pre.metadata.dtype.name)
@@ -486,6 +506,8 @@ def _add(result: FileRead, found: NewRows) -> None:
     if result.status == FAILED:
         found.failed.append(rel)
         found.failures[rel] = result.failures
+        if result.damaged:
+            found.damaged.append(rel)
     elif result.status == CHANGED:
         found.changed.append(rel)
     elif result.volume is not None:
@@ -497,28 +519,6 @@ def _add(result: FileRead, found: NewRows) -> None:
         found.qc.extend(result.qc)
         found.light[rel] = result.light
         found.read.append(rel)
-
-
-def changed_since(entries: Mapping[str, FileEntry], root: Path) -> list[str]:
-    """Return the images whose fingerprint now is not their entry's (gone ones included).
-
-    Parameters
-    ----------
-    entries
-        The run's manifest entries, as fingerprinted when the run checked the images.
-    root
-        The experiment folder.
-
-    Returns
-    -------
-    list of str
-        The changed or missing images, sorted.
-    """
-    return sorted(
-        rel
-        for rel, entry in entries.items()
-        if current_fingerprint(root / rel) != Fingerprint.recorded(entry)
-    )
 
 
 def _why_discarded(staged: dict, now: dict, full: bool, unchanged: bool) -> str:
@@ -550,44 +550,3 @@ def _why_discarded(staged: dict, now: dict, full: bool, unchanged: bool) -> str:
     if limits[0] != limits[1]:
         return "its planes' block layout (the memory limit) changed since its rows were staged"
     return "its axis roles, labels, folder or row settings changed since its rows were staged"
-
-
-CHANGE_TEXTS = {
-    "fingerprint": "their size, time or files are no longer those the run started with",
-    "fingerprint or content": (
-        "their size, time, files or content (SHA-256) are no longer those the run started with"
-    ),
-    "content": (
-        "their content (SHA-256) is no longer the one the run checked, even if their size "
-        "and time are"
-    ),
-}
-"""What changed, by what the run compared (:func:`changed_issue`)."""
-
-
-def changed_issue(paths: list[str], compared: str = "fingerprint") -> ValidationIssue:
-    """Return the error naming the images that changed while the run checked or read them.
-
-    Parameters
-    ----------
-    paths
-        The images, sorted.
-    compared
-        What was compared, a key of :data:`CHANGE_TEXTS`: ``"fingerprint"`` (size, time,
-        files), ``"fingerprint or content"`` (an image read in a ``verify_content`` run, whose
-        content the check before the commit compares) or ``"content"`` (that last check).
-
-    Returns
-    -------
-    ValidationIssue
-        ``source_changed_during_run``.
-    """
-    return error(
-        SOURCE_CHANGED,
-        f"{plural(len(paths), 'image')} changed or went missing while the run was checking "
-        f"or reading them ({CHANGE_TEXTS[compared]}), so their rows would not describe "
-        "them. Nothing was published.",
-        paths,
-        "Wait until nothing is writing to these images (an acquisition or a copy still "
-        "running), then run again: the images already read resume from their staged rows.",
-    )

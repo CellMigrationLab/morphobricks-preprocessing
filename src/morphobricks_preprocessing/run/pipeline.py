@@ -23,6 +23,7 @@ from morphobricks_normalization.ranges import HistogramSettings
 from ..axes import AxisMapping
 from ..axis_check import ConfirmedAxes
 from ..channel_identity import ChannelIdentityReport, check_channel_identity
+from ..damaged_images import damaged_paths
 from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import (
     WRITTEN,
@@ -33,9 +34,7 @@ from ..discovery_report import (
 )
 from ..fingerprint import Fingerprint
 from ..intensity import IntensityReport, check_intensities
-from ..manifest import (
-    RunSettings,
-)
+from ..manifest import RunSettings
 from ..mask_binding import (
     changed_masks,
     content_changed_masks,
@@ -49,7 +48,9 @@ from ..validation import ValidationIssue, has_errors, warning
 from ..zarr_missing import left_out
 from .arguments import check_arguments as _check_arguments
 from .arguments import masks_argument as _masks_argument
+from .changed_sources import changed_issue, changed_since
 from .consumer_step import consumer_recheck, with_consumer
+from .damaged_step import every_source, without_damaged
 from .description_run import load_description, run_checks, unit_entries
 from .execution import execution_record, write_execution
 from .expected import expected_issues
@@ -69,7 +70,7 @@ from .recorded import (
 )
 from .report_step import write_run_page
 from .result import RunResult
-from .resume import changed_issue, changed_since, discard_rows
+from .resume import discard_rows
 from .reuse import (
     blocked_run_issues,
     earlier_report,
@@ -286,6 +287,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         mask_axes=inputs.mask_axes or None,
         bind_headers=True,
         progress=options.checking,  # minutes on a large experiment: it is reported (v0.9.0)
+        recorded=options.headers,
     )
     links = options.lab_links  # provenance only (experiment-v1 9.3): checked, never a key
     header = partial(header_checks, pre, inputs, output, memory_limit=options.memory_limit)
@@ -317,14 +319,16 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         checked.bins,
         options.memory_limit,
         inputs.missing_as_singleton,
-        pre.excluded,
+        pre.chosen_exclusions,
         histogram=inputs.histogram_settings,
         verify_content=inputs.verify_content,
     )
-    reporting = Reporting(options.progress, options.checking, options.memo)
+    reporting = Reporting(options.progress, options.checking, options.memo, options.already_read)
     rows = compute_rows(
         pre, checked, settings, output, previous, options.mode, reporting, options.workers
     )
+    if (rest := without_damaged(options, pre, rows)) is not None:
+        return _locked_run(given, output, rest)  # once more, with what was read, without them
     checked.issues.extend(_read_issues(rows, settings, options, inputs))
     if rows.refused or rows.changed or rows.failed or has_errors(checked.issues):
         return _stop(run, base, rows)
@@ -446,7 +450,8 @@ def _stop(run: RunState, base: RunOutcome, rows: Rows | None) -> RunResult:
         run.output,
         False,
         _sorted(run.checked.issues),
-        excluded=run.pre.excluded,
+        excluded=run.pre.chosen_exclusions,
+        damaged=damaged_paths(run.pre.damaged),
         mode=run.mode,
         input_changes=run.inputs.changes,
         report_written=True,
@@ -487,7 +492,7 @@ def _publish(
                 run, rows, settings, records, (masks, intensity, identity), staged
             )
             write_execution(execution, sha256, staged)  # operational: not in the manifest
-            changed = changed_since(rows.entries, pre.discovery.root)
+            changed = changed_since(every_source(pre, rows), pre.discovery.root)
             if changed:
                 raise SourcesChangedError(changed)
             # Every mask still the one whose header the run checked (issue #160).
@@ -505,17 +510,14 @@ def _publish(
         return _stop(run, base, rows)
     clear_staging(output)
     kept.write_follows()
-    logger.info(
-        "Wrote %d planes (%d files read, %d resumed)",
-        len(records),
-        len(rows.read),
-        len(rows.resumed),
-    )
+    sizes = map(len, (records, rows.read, rows.resumed))
+    logger.info("Wrote %d planes (%d files read, %d resumed)", *sizes)
     return RunResult(
         output,
         True,
         _sorted(run.checked.issues),
-        excluded=pre.excluded,
+        excluded=pre.chosen_exclusions,
+        damaged=damaged_paths(pre.damaged),
         plane_count=len(records),
         design=design,
         image_type=run.inputs.image_type,
@@ -559,7 +561,7 @@ def _final_content_check(run: RunState, rows: Rows, settings: RunSettings) -> Ca
             changed = [] if masks is None else content_changed_masks(masks, root, run.mask_content)
             if changed:
                 raise SourcesChangedError(changed, "content", masks=True)
-        changed = changed_since(rows.entries, root)
+        changed = changed_since(every_source(run.pre, rows), root)
         if changed:
             raise SourcesChangedError(changed)
 

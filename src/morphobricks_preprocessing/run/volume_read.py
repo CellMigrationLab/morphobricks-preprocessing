@@ -20,7 +20,8 @@ from ..fingerprint import current_fingerprint
 from ..manifest import FileEntry
 from ..masks.model import MaskFile
 from ..masks.read import read_mask_plane
-from ..volume_check import VolumeCheck, VolumeCheckError, check_volume
+from ..plane_errors import image_at_fault
+from ..volume_check import CHECK_MEMORY, VolumeCheck, VolumeCheckError, check_volume
 from ..volume_pictures import VolumeMask
 from .preflight import Preflight
 
@@ -61,11 +62,12 @@ def _volume_mask(pre: Preflight, mask: MaskFile, memory_limit: int) -> VolumeMas
 
 def read_volume(
     pre: Preflight, rel: str, mapping: AxisMapping, entry: FileEntry, memory_limit: int
-) -> tuple[VolumeCheck | None, str | None]:
-    """Check one volume; return ``(check, None)`` or ``(None, failure text)``.
+) -> tuple[VolumeCheck | None, str | None, bool]:
+    """Check one volume; return ``(check, None, False)`` or ``(None, failure text, damaged)``.
 
     The failure names the file, ``t``, ``z`` and channel, with the code of
-    :class:`..volume_check.VolumeCheckError`.
+    :class:`..volume_check.VolumeCheckError`. ``damaged``: whether it is the image's fault
+    (:func:`..plane_errors.image_at_fault`).
     """
     root = pre.discovery.root
     masks = [_volume_mask(pre, mask, memory_limit) for mask in _depth_masks(pre, rel)]
@@ -79,5 +81,6 @@ def read_volume(
         )
     except VolumeCheckError as exc:
         message = str(exc).replace(str(root / rel), rel)
-        return None, f"{rel}: {exc.code}: {message}"
-    return check, None
+        damaged = exc.code != CHECK_MEMORY and image_at_fault(exc)
+        return None, f"{rel}: {exc.code}: {message}", damaged
+    return check, None, False

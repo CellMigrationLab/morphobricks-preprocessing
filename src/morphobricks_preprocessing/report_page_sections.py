@@ -24,6 +24,7 @@ from morphobricks_normalization.issues import (
 
 from .channel_identity_text import channel_identity_summary, not_compared_text
 from .channel_identity_text import describe_settings as identity_limits
+from .damaged_images import KEY as DAMAGED_KEY
 from .discovery_report import left_out_lines
 from .intensity import IMAGE_CODES, IntensityReport, RepeatBox, describe_settings, repeat_boxes
 from .report_kit import esc, table_html, tabs_html
@@ -270,6 +271,16 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     if excluded:
         body += "<h3>Files left out</h3>" + table_html(
             ("file",), [(scrub(str(e), inputs.roots),) for e in excluded]
+        )
+    if damaged := report.get(DAMAGED_KEY, []):
+        rows = [
+            (scrub(str(e["relative_path"]), inputs.roots), scrub(str(e["reason"]), inputs.roots))
+            for e in damaged
+        ]
+        body += "<h3>Damaged images, left out</h3>" + table_html(("file", "why"), rows)
+        body += _note(
+            "These images are missing from every result. They are never counted as fields "
+            "without objects."
         )
     body += _left_out(report) + step_tables_html(report)
     headline = found + (f"{plural(len(issues), 'warning')}" if issues else "no warning")

@@ -46,6 +46,9 @@ class RunResult:
         reading their pixels (design v0.4 §1).
     excluded
         Images the user excluded.
+    damaged
+        Damaged images the run left out (:mod:`..damaged_images`): the ``run`` command then ends
+        with exit code 3.
     rebuild_reason
         Why every row was recomputed, or None when the earlier table was updated.
     plane_count
@@ -123,6 +126,7 @@ class RunResult:
     manifest_sha256: str | None = None
     mask_missing_chunks: tuple[MissingChunks, ...] = ()
     image_chunks_left_out: tuple[MissingChunks, ...] = ()
+    damaged: tuple[str, ...] = ()
 
     @property
     def ok(self) -> bool:

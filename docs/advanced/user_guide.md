@@ -175,7 +175,8 @@ folder. See [Google Colab](installation.md#google-colab).
    change a role under **Axes of this image**. What you leave there is only a proposal.
 4. Click **Looks right: read all image headers**. Every header is read and the proposal is
    checked against every image.
-5. To leave out a damaged file, list it under **Exclude images**.
+5. A damaged file is left out by itself, and named. To leave out another image, list it under
+   **Exclude images**.
 
 If the output folder already holds earlier work, **Scan the folders** restores it (the headers
 it read, your saved answers, a finished run) and says what it restored. **Start fresh** forgets
@@ -703,8 +704,8 @@ Use a tissue mask as `region_mask` in the next brick's settings, never as cell l
 ## 13. Running again, and excluding images
 
 Run the notebook again after adding, changing or removing images: press **Compute histograms**
-in step 7. To leave out images, for example a damaged file, list them under **Exclude images**
-in step 1 (one per line); remove them from the list to analyse them again. What a new run
+in step 7. A damaged file is left out by itself. To leave out other images, list them under
+**Exclude images** in step 1 (one per line); remove them from the list to analyse them again. What a new run
 reuses, recomputes and removes, and what an upgrade requires, is in
 [Running again](python.md#running-again-and-excluding-images); it is the same for every route.
 
@@ -1585,7 +1586,8 @@ continues.
 | `folder_too_deep` | Error | Folders below the technical repeat. Move the images up, or select a lower folder as the experiment. |
 | `output_inside_experiment` | Error | The output folder is inside the experiment. Choose another. `calibrate` refuses it too, before it creates the folder or writes `calibration.csv` (`OutputInsideExperimentError` from `write_calibration` and `update_calibration`). Without an experiment given or recorded in the output folder it cannot be checked: `calibrate` then prints a one-line note on stderr and goes on. |
 | `no_images` | Error | No images to analyse (or all excluded). Check the folder. |
-| `unreadable_tiff` | Error | A TIFF file cannot be opened, or its end is missing (an interrupted copy or download). Copy or export it again, or exclude it. |
+| `damaged_images_left_out` | Warning | These images cannot be read: the file is damaged, incomplete or stored in a way that cannot be read. The run leaves them out, says why for each, and goes on; `run` then ends with exit code 3. They are missing from every result, never counted as fields without objects. Copy or export them again and run again. |
+| `unreadable_tiff` | Error | TIFF files cannot be opened, and it is not one damaged file among others: no image can be read, or the computer is the cause (memory, disk, permission). `convert` reports each damaged file this way. Copy or export it again, or exclude it. |
 | `unreadable_ome_zarr` | Error | A `.zarr` folder is not an OME-Zarr image that can be read; the message says why. That includes an image whose metadata do not name its axes (OME-NGFF 0.3 to 0.5 require them), and every OME-NGFF 0.1 or 0.2 store (their metadata never name the axes): the axes are never guessed. Re-save an 0.1 or 0.2 store as OME-NGFF 0.4 or later. Export it again as OME-Zarr (OME-NGFF 0.4 or 0.5) with its axes, or exclude it. |
 | `ome_zarr_axes_mismatch` | Error | An OME-Zarr image declares an axis with several planes that the experiment has no role for (or has no X/Y), or the confirmed roles give one of its axes another role than its metadata declares (for example its depth `z` confirmed as time `T`); the message names each image with its declared axes and the confirmed roles. An OME-Zarr image is read only with the roles it declares. Check the axis roles, or process it separately. |
 | `multiple_series` | Error | A file or OME-Zarr folder holds several images (positions, scenes, series, wells or fields). Export them separately, or exclude it. An Aperio SVS slide (`.svs`) is not refused for its thumbnail, label and macro images (see `svs_baseline_only`). |
@@ -1613,7 +1615,7 @@ continues.
 | `plane_over_memory_limit` | Error (a warning in `check`) | An image is too large to open within the memory limit, usually because each plane was saved compressed in one piece, which can only be read whole. The message gives the `convert --store ome-zarr` command to run once (in the notebook, the button): it only reads the planes, with less memory than a run, so it names a higher memory limit only where the default one is too low. Preprocessing then reads the copies in pieces within the default limit; a later program that needs a whole image at once still needs the memory for it. It says so when this computer has too little free memory: use one with the memory it names, or export tiled TIFF files. `run` with a higher `--memory-limit` also reads the images as they are. In `convert`, only the higher limit is named; OME-Zarr images with too large chunks need it too, or an export with smaller chunks. |
 | `compression_not_bounded` | Error (a warning in `check`) | Planes too large to read whole within the memory limit are stored with a TIFF compression whose decoding memory has not been measured (old-style JPEG, PackBits, Zstandard, WebP, JPEG 2000, ..., or JPEG in another form than 8-bit greyscale, RGB or YCbCr), so they are not read in blocks: only uncompressed, deflate (zlib), LZW, LZMA and 8-bit greyscale, RGB or YCbCr JPEG TIFF images are (decoded by imagecodecs, a required dependency: an image is also refused when the installed imagecodecs is missing, older than 2024.12.30 or, for JPEG, not built on libjpeg-turbo 3, and the message says so). The message names the compression. The message gives the `convert --store ome-zarr` command to run once (in the notebook, the button), as for `plane_over_memory_limit`: a conversion reads these planes whole. Or save the images again as uncompressed, deflate, LZW or LZMA TIFF files (tiled, for large images), or raise the memory limit so that their planes are read whole. The same refusal, from the header and before any pixel is read, stops window reads and `RunInputs.read_plane` of such an image whatever its size. |
 | `unsupported_layout` | Error | The image cannot be read one plane at a time. Check the axis roles or export again. |
-| `unreadable_planes` | Error | Pixel data cannot be decoded. The message names each plane that failed (its T, Z and C index and the channel ID) and why, at most 20 per image followed by "and N more"; the run report lists every one (`unreadable_planes`; in the notebook's run report, under *Unreadable planes*, one folded list per image); no `plane_histograms.parquet` is written, since one channel that cannot be measured fails the whole table. Export again, or exclude the image. |
+| `unreadable_planes` | Error | Pixel data cannot be read in any image, or the computer is the cause (memory, disk, permission); a damaged image among good ones is `damaged_images_left_out`. The message names each plane that failed (its T, Z and C index and the channel ID) and why, at most 20 per image followed by "and N more"; the run report lists every one (`unreadable_planes`; in the notebook's run report, under *Unreadable planes*, one folded list per image); no `plane_histograms.parquet` is written. Export again, or exclude the image. |
 | `image_over_max_ram` | Error | `--workers auto --max-ram`: an image needs more working memory to read than the budget leaves (estimated from its header). Nothing was read. Raise `--max-ram`, or lower `--memory-limit` so its planes are read in smaller blocks. |
 | `invalid_bin_count` | Error | Bin count outside the allowed range. Use the default or a value in range. |
 | `experiment_not_recorded` | Error | `run` was given no experiment folder, and the output folder holds no v0.4.0 run that records one (or no output folder was given). Give the experiment folder. |

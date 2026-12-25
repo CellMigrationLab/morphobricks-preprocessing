@@ -230,11 +230,15 @@ class Reporting:
         image's content SHA-256 in a ``verify_content`` run.
     memo
         As :attr:`.modes.RunMode.memo`: the SHA-256s one notebook press already took.
+    already_read
+        The images this very run read and staged before it started again without a damaged one
+        (:mod:`.damaged_step`): their rows are taken from there, in a ``full`` run too.
     """
 
     reading: Callable[[int, int, str], None] | None = None
     checking: Callable[[str, int, int, str], None] | None = None
     memo: ContentMemo | None = None
+    already_read: frozenset[str] = frozenset()
 
     def contents(self, done: int, total: int, path: str) -> None:
         """Report the content SHA-256 of image ``done`` of ``total`` (phase ``contents``)."""
@@ -262,6 +266,8 @@ class Rows:
         Files whose pixels could not be read.
     failures
         ``{file: what failed}`` for each failed file (:attr:`.resume.NewRows.failures`).
+    damaged
+        The failed files that are themselves the cause (:attr:`.resume.NewRows.damaged`).
     entries
         The manifest entry of every analysed file, as it is now.
     resumed
@@ -293,6 +299,7 @@ class Rows:
     reason: str | None
     failed: tuple[str, ...] = ()
     failures: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    damaged: tuple[str, ...] = ()
     entries: dict[str, FileEntry] = field(default_factory=dict)
     resumed: tuple[str, ...] = ()
     changed: tuple[str, ...] = ()
@@ -369,7 +376,8 @@ def compute_rows(
         qc.extend(earlier_qc.get(rel, ()))
         # Kept rows keep the range checks they were written with.
         narrow.extend(entry for entry in previous[0].narrow_ranges if entry.relative_path == rel)
-    job = FileJob(pre, review, settings, entries, output, mode == FULL)
+    already = reporting.already_read
+    job = FileJob(pre, review, settings, entries, output, mode == FULL, already)
     changed = changed_during_check(job)
     to_read = [
         rel
@@ -392,7 +400,8 @@ def compute_rows(
         reason,
         tuple(sorted({*unhashed, *new.failed})),
         {**{rel: (f"{rel}: {UNHASHED}",) for rel in unhashed}, **new.failures},
-        entries,
+        damaged=tuple(sorted(new.damaged)),
+        entries=entries,
         resumed=tuple(new.resumed),
         changed=tuple(sorted({*changed, *new.changed})),
         discarded=dict(sorted(new.discarded.items())),
