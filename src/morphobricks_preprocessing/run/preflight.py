@@ -300,11 +300,9 @@ def preflight(
     report("acquisitions", 1, total, ACQUISITION_PARTS[1])
     dataset = check_dataset(discovery, excluded=excluded)
     report("acquisitions", 2, total, ACQUISITION_PARTS[2])
+    images = [meta.relative_path for meta in metadata.files]  # without the damaged ones
     conversion = review_conversion(
-        root,
-        discovery.images,
-        [f.relative_path for f in metadata.files],
-        [(m.image, m.path) for m in _mask_files(masks)],
+        root, discovery.images, images, [(m.image, m.path) for m in _mask_files(masks)]
     )
     result = Preflight(
         discovery=discovery,

@@ -90,6 +90,7 @@ from .steps import (
     Rows,
     compute_rows,
     counts,
+    first_outcome,
     header_checks,
     outcome_of,
     unreadable_issue,
@@ -299,13 +300,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         RunState(output, pre, inputs, options.mode, checked, previous, found, {}, described, links),
         options.consumer,
     )
-    recorded = usable(previous[0])
-    base = RunOutcome(
-        step="run",
-        mode=options.mode,
-        previous_root=None if recorded is None else Path(recorded.experiment_root).as_posix(),
-        changes=inputs.changes,
-    )
+    base = first_outcome(options.mode, usable(previous[0]), inputs.changes)
     checked.issues.extend(_not_expected(options, inputs, pre.header_fingerprints))  # bc B2
     if has_errors(checked.issues):
         return _stop(run, base, None)

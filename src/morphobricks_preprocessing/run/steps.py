@@ -8,7 +8,7 @@ module holds the header checks (:func:`header_checks`), reading the rows
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
@@ -376,8 +376,7 @@ def compute_rows(
         qc.extend(earlier_qc.get(rel, ()))
         # Kept rows keep the range checks they were written with.
         narrow.extend(entry for entry in previous[0].narrow_ranges if entry.relative_path == rel)
-    already = reporting.already_read
-    job = FileJob(pre, review, settings, entries, output, mode == FULL, already)
+    job = FileJob(pre, review, settings, entries, output, mode == FULL, reporting.already_read)
     changed = changed_during_check(job)
     to_read = [
         rel
@@ -470,6 +469,12 @@ def unreadable_issue(
         failed,
         "Export the images again, or exclude them from the run to continue without them.",
     )
+
+
+def first_outcome(mode: str, earlier: RunManifest | None, changes: Sequence) -> RunOutcome:
+    """Return a run's outcome before any image is read: its mode, earlier root, input changes."""
+    root = None if earlier is None else Path(earlier.experiment_root).as_posix()
+    return RunOutcome(step="run", mode=mode, previous_root=root, changes=changes)
 
 
 def outcome_of(rows: Rows | None, base: RunOutcome) -> RunOutcome:
