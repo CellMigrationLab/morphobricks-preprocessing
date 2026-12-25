@@ -29,7 +29,6 @@ from morphobricks_preprocessing.physical_check import (
     UNIT_NOT_HOMOGENEOUS,
     UnitKey,
     check_physical,
-    layout_groups,
 )
 from morphobricks_preprocessing.preview import channel_strip
 from spec_pin import fixtures
@@ -253,8 +252,7 @@ def test_p06_swapped_fluorophores_in_unnamed_units_pass_and_each_unit_needs_its_
     ctrl, drug = UnitKey("CTRL", "rep1", "single"), UnitKey("DrugA", "rep1", "single")
     assert report.layouts[ctrl] == report.layouts[drug]
     assert (report.layouts[ctrl].channels, report.layouts[ctrl].names) == (2, ())
-    (group,) = layout_groups(report.layouts)
-    assert group.units == (ctrl, drug) and not group.batch_confirmable  # Q3: one look per unit
+    assert not report.layouts[ctrl].named  # Q3: one look per unit
     mapping = AxisMapping("CYX", "CYX")
     shown = {}
     for condition in ("CTRL", "DrugA"):
@@ -409,27 +407,21 @@ def test_an_unreadable_image_and_an_unnamed_axis_are_listed_not_passed(tmp_path)
 # Q3 -------------------------------------------------------------------------------------
 
 
-def test_q3_unnamed_layouts_are_not_batch_confirmable(tmp_path):
+def test_q3_a_layout_is_named_only_when_the_header_names_every_channel(tmp_path):
     description = model("v11")
     root = build(tmp_path / "exp", description)  # two named units, same names
-    report = check(root, description)
-    (group,) = layout_groups(report.layouts)
-    assert len(group.units) == 2 and group.batch_confirmable
+    first, second = check(root, description).layouts.values()
+    assert first == second and first.named
     for path in (root / "CTRL" / "rep1" / "acquisition_2").glob("*.tif"):
         write_plane(path, None)
-    other = check(root, description)
-    groups = layout_groups(other.layouts)
-    assert [g.batch_confirmable for g in groups] == [False, True] or [
-        g.batch_confirmable for g in groups
-    ] == [True, False]
-    unnamed = next(g for g in groups if not g.batch_confirmable)
-    assert unnamed.units == (UnitKey("CTRL", "rep1", "acquisition_2"),)
-    assert not unnamed.layout.named
+    layouts = check(root, description).layouts
+    unnamed = UnitKey("CTRL", "rep1", "acquisition_2")
+    assert [key for key, layout in layouts.items() if not layout.named] == [unnamed]
 
 
-def test_header_names_group_exactly_as_read(tmp_path):
+def test_layouts_compare_header_names_exactly_as_read(tmp_path):
     description = model("v11")
     root = build(tmp_path / "exp", description)
     rewrite_unit(root / "CTRL" / "rep1" / "acquisition_2", ["Hoechst 33342", "ACTIN"])
-    groups = layout_groups(check(root, description).layouts)
-    assert len(groups) == 2 and all(g.batch_confirmable for g in groups)
+    first, second = check(root, description).layouts.values()
+    assert first != second and first.named and second.named

@@ -8,7 +8,6 @@ from . import (
     entry_identity,
     fov_calibration,
     pixel_shapes,
-    resolver_versions,
     settings,
     workflow,
 )
@@ -595,6 +594,6 @@ __all__ += [  # the entry kit (.cross_brick_names), two namespaces, and what bri
     "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
     "resolver_part", "run_folder_part", "source_part", "EntryRecordError", "MASK_DAMAGED",
     "image_at_fault", "entry_identity", "fov_calibration", "project_stack", "MEMORY_FIGURES",
-    "process_memory", "path_lengths", "edge_distances", "pixel_shapes", "resolver_versions",
+    "process_memory", "path_lengths", "edge_distances", "pixel_shapes",
     "MovedSettings", "definition_sha256", "workers_within_memory", "validate_dataset", "workflow",
 ]  # fmt: skip

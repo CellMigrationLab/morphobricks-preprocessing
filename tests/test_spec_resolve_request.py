@@ -52,6 +52,7 @@ from morphobricks_preprocessing import (
 from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run_inputs_request import (
+    RESOLVER_CONTRACT_VERSION,
     PlaneSelection,
     plane_selections,
 )
@@ -460,6 +461,7 @@ def test_provenance_is_the_manifests_record_and_the_request_with_its_device(tmp_
     resolved = inputs.resolve_request(request)
     recorded = read_manifest(run.output / "run_manifest.json").experiment_description
     assert resolved.provenance.resolver_version == RESOLVER_VERSION == 5
+    assert RESOLVER_CONTRACT_VERSION == (5, 0)
     assert resolved.provenance.description_sha256 == recorded["sha256"]
     assert dict(resolved.provenance.section_digests) == recorded["section_digests"]
     assert resolved.provenance.request == request and resolved.provenance.request.device == "cuda"
