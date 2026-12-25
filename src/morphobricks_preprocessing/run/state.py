@@ -1,5 +1,6 @@
 """What one run works with: its options and, once its header checks are done, its state.
 
+A run that finds damaged images starts again without them (:func:`without_damaged`).
 Moved from :mod:`.pipeline`, which holds the run's steps; :mod:`.outputs` writes what the state
 describes.
 """
@@ -7,7 +8,7 @@ describes.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ..consumer_check import ConsumerOutcome
@@ -15,14 +16,15 @@ from ..consumer_request import ConsumerRequest
 from ..content_memo import ContentMemo
 from ..fingerprint import Fingerprint
 from ..lab_links import LabLinks
-from ..manifest import RunManifest
+from ..manifest import FileEntry, RunManifest
 from ..mask_record import mask_manifest
 from ..metadata import TiffMetadata
+from .damaged_step import damaged_headers
 from .description_run import RunDescription
 from .expected import ExpectedSources
 from .preflight import Preflight
 from .recorded import ResolvedInputs
-from .steps import Checked
+from .steps import Checked, Rows
 from .workers import Workers
 
 
@@ -95,3 +97,35 @@ class SourcesChangedError(Exception):
         self.paths = paths
         self.compared = compared  # a key of changed_sources.CHANGE_TEXTS (mask_binding's for masks)
         self.masks = masks
+
+
+def without_damaged(options: RunOptions, pre: Preflight, rows: Rows) -> RunOptions | None:
+    """Return the options of the same run without the images just found damaged.
+
+    None when there is none, when no other image is left, or when anything else stops the run:
+    another image that changed or that the computer could not read.
+    """
+    if not rows.damaged or rows.refused or rows.changed or set(rows.failed) != set(rows.damaged):
+        return None
+    if len(rows.damaged) == len(pre.metadata.files):
+        return None
+    bound = pre.header_fingerprints
+    headers = {f.relative_path: (bound[f.relative_path], f) for f in pre.metadata.files}
+    found = [
+        {
+            "relative_path": rel,
+            "reason": "; ".join(rows.failures[rel]),
+            **headers[rel][0].to_data(),
+        }
+        for rel in rows.damaged
+    ]
+    return replace(
+        options,
+        headers={**options.headers, **headers, **damaged_headers(found)},
+        already_read=options.already_read | set(rows.read),
+    )
+
+
+def every_source(pre: Preflight, rows: Rows) -> dict[str, FileEntry | Mapping]:
+    """Return what the run recorded of every image it read, the damaged ones too."""
+    return {**rows.entries, **{entry["relative_path"]: entry for entry in pre.damaged}}

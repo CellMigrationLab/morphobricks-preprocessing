@@ -360,8 +360,11 @@ def _alone(header: TiffMetadata) -> bool:
     """Return whether a header depends on its own file only, so that it can be reused.
 
     An image stored over several files does not, nor one that other files could join, nor one that
-    did not open: what it needs may be there now (#733).
+    did not open: what it needs may be there now (#733). A damaged one is kept, so that a run that
+    starts again without it does not try it again.
     """
+    if header.damaged:
+        return True
     return header.readable and not header.stored_in and not header.read_with_others
 
 

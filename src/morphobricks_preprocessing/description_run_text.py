@@ -42,7 +42,7 @@ FIX = (
     "Open the experiment description in the notebook, correct it, publish it again, and run again."
 )
 _ACTIONS = {
-    UNIT_NOT_FOUND: "Remove that acquisition from the description or restore its folder.",
+    UNIT_NOT_FOUND: "Restore its images, or remove that acquisition from the description.",
     UNIT_NOT_DECLARED: "Add the acquisition to the description, or exclude its images.",
 }
 _DECLARE = (
@@ -103,7 +103,7 @@ def _what(issue: PhysicalIssue) -> str:
     """Say in plain words what one physical refusal found."""
     where = unit_text(issue.unit)
     if issue.code == UNIT_NOT_FOUND:
-        return f"The description lists {where}, but the experiment has no images there."
+        return f"The description lists {where}, but the experiment has no images there to analyse."
     if issue.code == UNIT_NOT_DECLARED:
         return f"The experiment has images in {where}, which the description does not list."
     if issue.code == MASK_TYPE_NOT_DECLARED:

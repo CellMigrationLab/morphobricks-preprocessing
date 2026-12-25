@@ -19,7 +19,6 @@ from morphobricks_preprocessing import RunMode, metadata, prefill_mapping
 from morphobricks_preprocessing.discovery_report import REPORT_FILENAME
 from morphobricks_preprocessing.plane_channels import read_xyc_plane, xyc_plane_memory
 from morphobricks_preprocessing.planes import PlaneReadError, iter_planes, plane_layout, read_plane
-from morphobricks_preprocessing.run.staging import STAGING_FOLDER
 from morphobricks_preprocessing.tiff_runs import page_to_read, stored_page
 from morphobricks_preprocessing.windows import read_window
 
@@ -106,35 +105,33 @@ def cut_after_the_check(monkeypatch):
 @pytest.mark.parametrize("kind", ["uncompressed", "zlib"])
 @pytest.mark.usefixtures("cut_after_the_check")
 def test_a_run_names_the_cut_image_and_reads_the_others(tmp_path, kind, workers):
-    """As any image that cannot be read: ``unreadable_planes``, no table, the others read."""
+    """As any damaged image: it is left out, the others are read."""
     root, out = tmp_path / "exp", tmp_path / "out"
     good, bad, also_good = (f"ctrl/rep1/{name}.tif" for name in "abc")
     write_stack(root / good, 1, **KINDS[kind])
     write_stack(root / also_good, 2, **KINDS[kind])
     cut(root / bad, write_stack(root / bad, 3, **KINDS[kind])[3])
     result = run_described(root, TYX, output_folder=out, mode=RunMode(workers=workers))
-    assert not result.written
-    (found,) = [issue for issue in result.issues if issue.is_error]
-    assert (found.code, found.paths) == ("unreadable_planes", (bad,))
+    assert result.written and result.damaged == (bad,)
+    (found,) = [issue for issue in result.issues if issue.code == "damaged_images_left_out"]
     assert f"Page 3 of {bad} is missing from the file" in found.message
     assert good not in found.message and also_good not in found.message
     assert str(root) not in found.message
     report = json.loads((out / REPORT_FILENAME).read_text(encoding="utf-8"))
-    assert list(report["unreadable_planes"]) == [bad]
-    assert result.read == (good, also_good)
-    assert len(list((out / STAGING_FOLDER).glob("*.json"))) == 2  # kept for the next run
+    assert [entry["relative_path"] for entry in report["damaged_images"]] == [bad]
+    assert sorted(result.read) == [good, also_good]
 
 
-def test_a_run_stops_at_the_check_on_a_stack_cut_inside_its_last_pixels(tmp_path):
+def test_the_check_leaves_out_a_stack_cut_inside_its_last_pixels(tmp_path):
     root, out = tmp_path / "exp", tmp_path / "out"
     good, bad = "ctrl/rep1/a.tif", "ctrl/rep1/b.tif"
     write_stack(root / good, 1, **KINDS["zlib"])
     write_stack(root / bad, 2, **KINDS["zlib"])
     cut(root / bad, (root / bad).stat().st_size - 100)
     result = run_described(root, TYX, output_folder=out)
-    assert not result.written
-    (found,) = [issue for issue in result.issues if issue.is_error]
-    assert (found.code, found.paths) == ("unreadable_tiff", (bad,))
+    assert result.written and result.damaged == (bad,)
+    (found,) = [issue for issue in result.issues if issue.code == "damaged_images_left_out"]
+    assert found.paths == (bad,)
 
 
 @pytest.mark.usefixtures("cut_after_the_check")

@@ -261,12 +261,12 @@ def test_the_mask_step_names_a_damaged_label_image(experiment, capsys, limit):
     assert "It is damaged or incomplete: copy it again from the original" in said
 
 
-def test_a_run_names_a_damaged_image(experiment):
+def test_a_run_leaves_out_and_names_a_damaged_image(experiment):
     root, out = experiment
     damage(pieces(root / "ctrl/rep1/a.ome.zarr")[1], "cut")
     result = run_described(root, prefill_mapping("CYX"), output_folder=out)
-    assert not result.written
-    (issue,) = [i for i in result.issues if i.code == "unreadable_planes"]
+    assert result.written and result.damaged == ("ctrl/rep1/a.ome.zarr",)
+    (issue,) = [i for i in result.issues if i.code == "damaged_images_left_out"]
     assert "a.ome.zarr cannot be read: " in issue.message
     assert "It is damaged or incomplete: copy it again" in issue.message
 

@@ -50,7 +50,6 @@ from .arguments import check_arguments as _check_arguments
 from .arguments import masks_argument as _masks_argument
 from .changed_sources import changed_issue, changed_since
 from .consumer_step import consumer_recheck, with_consumer
-from .damaged_step import every_source, without_damaged
 from .description_run import load_description, run_checks, unit_entries
 from .execution import execution_record, write_execution
 from .expected import expected_issues
@@ -83,7 +82,13 @@ from .reuse import (
 from .rows import _pixel_issues, _range_issues, _row_order
 from .signal_step import signal_step
 from .staging import clear_staging
-from .state import RunOptions, RunState, SourcesChangedError
+from .state import (
+    RunOptions,
+    RunState,
+    SourcesChangedError,
+    every_source,
+    without_damaged,
+)
 from .steps import (
     Checked,
     Reporting,
