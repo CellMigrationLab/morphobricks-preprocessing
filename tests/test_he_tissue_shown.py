@@ -21,7 +21,6 @@ from he_tissue_tiles_tree import IMAGE, he_like  # noqa: E402
 from he_tissue_tree import identities, rgb_run, synthetic_he  # noqa: E402
 from morphobricks_preprocessing import he_tissue_inspection as pictures  # noqa: E402
 from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
-from morphobricks_preprocessing import he_tissue_shown as shown  # noqa: E402
 from morphobricks_preprocessing import inspection_key as keyed  # noqa: E402
 from morphobricks_preprocessing.he_tissue_route import TileGeometry, he_tissue_mask  # noqa: E402
 from morphobricks_preprocessing.he_tissue_tiled import (  # noqa: E402
@@ -77,98 +76,30 @@ def picture(run, name, mask_id="HET"):
 @pytest.mark.parametrize("route", ["whole_plane", "tiled"])
 def test_the_excluded_picture_colours_exactly_what_the_mask_leaves_out(tmp_path, route):
     run = rgb_run(tmp_path, {"a.tif": synthetic_he()[0]})
-    preview = run.preview_he_tissue_mask(IMAGE, rule="he_tissue_v2")
-    make(run, route, rule="he_tissue_v2")
+    preview = run.preview_he_tissue_mask(IMAGE)
+    make(run, route)
     pixels, band, entry = picture(run, "excluded.png")
     green = np.repeat(preview.rgb[1][..., None], 3, axis=2)
     assert np.array_equal((pixels == green).all(axis=2), preview.components.keep)
     parts = preview.components
-    for name, colour in (("nuclei", 1), ("red_cells", 5), ("background", 3)):
-        inside = getattr(parts, name)
-        assert inside.any()
-        outlined = (pixels == OVERLAY_PALETTE[colour]).all(axis=2)
-        assert outlined.any() and not (outlined & ~inside).any()
-        assert (band == OVERLAY_PALETTE[colour]).all(axis=2).any()  # in the legend
-    assert entry["source"]["regions"] == ["nuclei", "red_cells", "background"]
+    outlined = (pixels == OVERLAY_PALETTE[3]).all(axis=2)
+    assert outlined.any() and not (outlined & ~parts.background).any()
+    assert (band == OVERLAY_PALETTE[3]).all(axis=2).any()  # in the legend
+    assert entry["source"]["regions"] == ["background"]
     assert (entry["source"]["mask"], entry["source"]["channel_index"]) == ("HET", 1)
 
 
 @pytest.mark.parametrize("route", ["whole_plane", "tiled"])
-def test_the_stain_maps_show_the_signals_the_rule_compared(tmp_path, route):
+def test_the_stain_maps_show_the_stain_signals(tmp_path, route):
     run = rgb_run(tmp_path, {"a.tif": he_like((200, 260), seed=4)})
-    preview = run.preview_he_tissue_mask(IMAGE, rule="he_tissue_v2")
-    make(run, route, rule="he_tissue_v2")
+    preview = run.preview_he_tissue_mask(IMAGE)
+    make(run, route)
     for name, signal in (("stain_hematoxylin", preview.H), ("stain_eosin", preview.E)):
         pixels, _band, entry = picture(run, f"{name}.png")
         grey, limits = colour_map(reduce_array(signal)[0], "display_only")
         assert np.array_equal(pixels[..., 0], grey) and entry["colour_scale"] == "display_only"
         assert np.allclose(entry["limits"], limits, atol=1e-8)
-        assert entry["source"]["rule"] == "he_tissue_v2"
-
-
-def test_the_limit_is_the_rule_record_s_and_marked_only_on_the_scale():
-    plane = np.linspace(0, 0.2, 900, dtype=np.float32).reshape(30, 30)
-    none = np.zeros((30, 30), bool)
-    parts = helper.TissueComponents(none, none, none, ~none)
-    rule = helper.current_rule("he_tissue_v2")
-    orange = OVERLAY_PALETTE[0]
-    for limit, words, marked in ((0.05, "0.05 or more (orange mark)", True),
-                                 (0.5, "0.5 or more (off this scale)", False)):  # fmt: skip
-        rule["components"][0]["pixel"][0][2] = limit
-        sums = shown.plane_shown(np.zeros((3, 30, 30), np.uint8), plane, plane, parts)
-        made = shown.shown_pictures(sums, rule)["stain_hematoxylin"]()
-        assert made.key.lines[0] == f"Nuclei: {words}."
-        assert (decoded(made.png) == orange).all(axis=2).any() == marked
-
-
-def test_the_eosin_caption_gives_the_red_cells_own_eosin_and_hematoxylin_limits():
-    plane = np.linspace(0, 0.04, 900, dtype=np.float32).reshape(30, 30)
-    none = np.zeros((30, 30), bool)
-    parts = helper.TissueComponents(none, none, none, ~none)
-    sums = shown.plane_shown(np.zeros((3, 30, 30), np.uint8), plane, plane, parts)
-    made = shown.shown_pictures(sums, helper.current_rule("he_tissue_v2"))["stain_eosin"]()
-    assert made.key.lines == (
-        "Red blood cells: 0.06 or more (off this scale),",
-        "strongly red, little hematoxylin (under 0.03).",
-        "Limits are for single pixels; points are averages.",
-        "Brighter = more stain. Scale set for this image.",
-    )
-
-
-@pytest.mark.parametrize(
-    ("pair", "top"),
-    [(("nuclei", "red_cells"), 5), (("nuclei", "background"), 3), (("red_cells", "background"), 3)],
-)
-def test_empty_space_is_drawn_on_top_then_red_cells(pair, top):
-    area = np.zeros((30, 30), bool)
-    area[10:20, 10:20] = True
-    none = np.zeros((30, 30), bool)
-    parts = {n: area if n in pair else none for n in ("nuclei", "red_cells", "background")}
-    plane = np.zeros((30, 30), np.float32)
-    sums = shown.plane_shown(np.full((3, 30, 30), 128, np.uint8), plane, plane,
-                             helper.TissueComponents(**parts, keep=~area))  # fmt: skip
-    made = shown.shown_pictures(sums, helper.current_rule("he_tissue_v2"))["excluded"]()
-    assert tuple(decoded(made.png)[10, 10]) == OVERLAY_PALETTE[top]  # the shared outline
-
-
-def test_the_legend_says_when_no_red_blood_cell_was_found(monkeypatch):
-    names = []
-    original = shown.render_named_regions
-
-    def watched(reduced, regions, *rest):
-        names.append([name for name, *_ in regions])
-        return original(reduced, regions, *rest)
-
-    monkeypatch.setattr(shown, "render_named_regions", watched)
-    one, none = np.zeros((30, 30), bool), np.zeros((30, 30), bool)
-    one[3, 3] = True
-    plane = np.zeros((30, 30), np.float32)
-    for red in (none, one):
-        parts = helper.TissueComponents(none, red, none, ~red)
-        sums = shown.plane_shown(np.zeros((3, 30, 30), np.uint8), plane, plane, parts)
-        shown.shown_pictures(sums, helper.current_rule("he_tissue_v2"))["excluded"]()
-    assert names == [["Nuclei", "Red blood cells (none)", "Empty space"],
-                     ["Nuclei", "Red blood cells", "Empty space"]]  # fmt: skip
+        assert entry["source"]["rule"] == "he_tissue_v3"
 
 
 def test_a_tiled_plan_over_the_budget_says_how_to_need_less_memory(tmp_path):
@@ -189,7 +120,7 @@ def test_every_route_budget_and_worker_count_writes_the_same_files(tmp_path):
     # Factors 2 (the channels) and 3 (the pictures with a legend) split the 300 px windows.
     shape = (1900, 1100)
     run = rgb_run(tmp_path, {"a.tif": he_like(shape, seed=8)})
-    small = whole_plane_estimate(shape, white=True, inspection=True) - 1
+    small = whole_plane_estimate(shape, inspection=True) - 1
     found = []
     for options in (
         {"route": "whole_plane"},
@@ -224,7 +155,7 @@ def test_a_folder_with_the_six_earlier_pictures_takes_new_images_and_is_not_chan
         earlier.setattr(
             pictures, "INVENTORY", {k: pictures.INVENTORY[k] for k in ("input", "tissue")}
         )
-        earlier.setattr(pictures, "shown_pictures", lambda sums, rule: {})
+        earlier.setattr(pictures, "shown_pictures", lambda sums: {})
         pictures.declaration.cache_clear()
         make(run)
     pictures.declaration.cache_clear()

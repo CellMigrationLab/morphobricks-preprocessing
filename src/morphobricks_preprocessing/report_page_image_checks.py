@@ -19,7 +19,7 @@ from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_depth import ROWS, first_rows
 from .report_page_design import condition_text, named
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .report_page_objects import percent_text
 from .validation import plural
 
@@ -67,6 +67,11 @@ def zero_card(inputs: PageInputs) -> list[Action]:
             "provisional. A film counts as one image.</p>",
             ("images",),
             f"weak signal may be cut off at 0 in {images}",
+            about=About(
+                "signal_cut_at_zero",
+                images=tuple(z.path for z in found),
+                channels=tuple(z.channel for z in found),
+            ),
         )
     ]
 
@@ -169,6 +174,7 @@ def twice_card(inputs: PageInputs) -> list[Action]:
             f"<ul>{items}</ul>",
             ("images",),
             title[0].lower() + title[1:],
+            about=About("same_image_twice", images=tuple(p for paths in found for p in paths)),
         )
     ]
 

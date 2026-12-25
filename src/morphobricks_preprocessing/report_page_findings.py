@@ -12,18 +12,18 @@ no cause is stated.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from statistics import median
 
 import numpy as np
-from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
+from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER, REPEAT_INTENSITY_SHIFT
 from morphobricks_normalization.repeat_comparison import RepeatComparison
 from morphobricks_normalization.summaries import ImageSummary
 
 from .channel_identity_model import ChannelFinding
 from .intensity import IntensityReport
-from .report_page_model import PageInputs
+from .report_page_model import About, PageInputs
 from .report_page_repeats import HIGH, MEDIAN, by_measurement, dimmest_repeat, percentile_name
 
 UNLIKE_OTHERS = "channel_unlike_others"
@@ -267,6 +267,12 @@ def standing_out(intensity: IntensityReport) -> list[StandOut]:
     return sorted(found, key=lambda m: (-m.change, m.path))
 
 
+def repeats_about(found: Iterable[RepeatComparison]) -> About:
+    """Return differences between repeats as data."""
+    channels, conditions = zip(*((c.channel, c.condition) for c in found), strict=True)
+    return About(REPEAT_INTENSITY_SHIFT, channels=channels, conditions=conditions)
+
+
 def explained_by(
     finding: ChannelFinding, shifts: Sequence[SharedShift], inputs: PageInputs
 ) -> bool:
@@ -292,6 +298,7 @@ __all__ = [
     "near_zero",
     "other_differences",
     "recorded_value",
+    "repeats_about",
     "same_repeat",
     "shared_shifts",
     "standing_out",

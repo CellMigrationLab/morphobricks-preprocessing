@@ -377,7 +377,7 @@ what to look at before the analysis, then the sections in the design's reading o
   `report_page.failure_page` and the publication goes on. `refresh_page` rewrites it after the
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
-  `report_page.render_page` renders it: the first card (`report_page_summary`,
+  `report_page.render_report` renders it: the first card (`report_page_summary`,
   `report_page_front`, `report_page_imaging`, `report_page_listed`), the action cards
   (`report_page_actions`; the one on the size of the images is `report_page_size`, the one on few
   whole outlines `report_page_objects`, those on outlines that may be missing or wrong
@@ -386,6 +386,9 @@ what to look at before the analysis, then the sections in the design's reading o
   by `report_page_pictures`, which also compares each mask with each channel, `mask_follow`), the Z-stacks (`report_page_volumes`; their pictures, made by the run,
   `report_page_volume_pictures`) and the sections in `report_page_*.py` and the shared
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
+- `report_findings` turns the cards to solve first into data, with the page's texts on what was not checked. The page draws its list "solve these
+  first" from it, `run/report_step.py` writes it beside the page (`report_findings.json`), and
+  `RunInputs.report_findings` (`run_inputs_findings`) reads it.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.
 
 `report` is the plain-language summary the CLI and the notebook show; it reads no image and

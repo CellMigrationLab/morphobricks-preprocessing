@@ -1,9 +1,9 @@
-"""The per-pixel stage of the H&E tissue rules, shared by both routes (Spec ADR 0005 BM15, TM4).
+"""The per-pixel stage of the H&E tissue rule, shared by both routes (Spec ADR 0005 BM15, TM4).
 
 One plane (the whole-plane route) or one window (the tiled route) goes through the same calls:
-:func:`.he_tissue_rule.measured_pixels` (v2 and v3: the rescaling to the plane's white, given),
+:func:`.he_tissue_rule.measured_pixels` (the rescaling to the plane's white, given),
 :func:`colour_maths` (normalization's ``stain.to_scalar(..., preset="he_eosin")`` and
-``optical_density``, never reimplemented) and :func:`.he_tissue_rule.pixel_components`. Every
+``optical_density``, never reimplemented) and :func:`.he_tissue_rule.background_pixels`. Every
 value of this stage depends on its own pixel only, so a window gives the plane's values on its
 pixels; that the library code computes them bit for bit alike on a plane and on a window is a
 tested property of the installed code identity (TM4), which is why a window is always passed as
@@ -24,7 +24,7 @@ from morphobricks_normalization.optical_density import check_white, optical_dens
 from morphobricks_normalization.scalar_inputs import rgb_yxc
 
 from .he_tissue_glass import glass_share
-from .he_tissue_rule import measured_pixels, pixel_components
+from .he_tissue_rule import background_pixels, measured_pixels
 
 PRESET = "he_eosin"
 PRESET_VERSION = 1
@@ -62,20 +62,20 @@ def colour_maths(measured: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarr
     return scalar.image, scalar.exclusion, od, floored
 
 
-def window_components(
+def window_background(
     pixels: np.ndarray,
     record: Mapping[str, Any],
-    white: tuple[float, float, float] | None,
+    white: tuple[float, float, float],
     stains: Callable[[np.ndarray, np.ndarray], None] | None = None,
-) -> tuple[dict[str, np.ndarray], float]:
-    """Return each component's pixel rule on one window, and the window's floored fraction.
+) -> tuple[np.ndarray, float]:
+    """Return the rule's pixel comparison on one window, and the window's floored fraction.
 
     ``pixels`` is a C-contiguous ``uint8`` ``(3, h, w)`` window of the plane, ``white`` the
-    plane's white (v2 and v3, from the whole plane's joint histogram) or None (v1). The values are
-    the plane's on the window's pixels (TM4); nothing here looks past the window.
+    plane's white (from the whole plane's joint histogram). The values are the plane's on the
+    window's pixels (TM4); nothing here looks past the window.
     ``stains`` is given ``E`` and ``H``, for the run's inspection pictures.
     """
-    E, H, od, floored = colour_maths(measured_pixels(pixels, white))
+    E, H, _od, floored = colour_maths(measured_pixels(pixels, white))
     if stains is not None:
         stains(E, H)
-    return pixel_components(E, H, od, record, glass_share(pixels, white, record)), floored
+    return background_pixels(glass_share(pixels, white), record), floored

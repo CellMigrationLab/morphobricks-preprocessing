@@ -22,7 +22,7 @@ from .report_kit import esc, table_html
 from .report_page_design import named
 from .report_page_findings import near_zero, recorded_value
 from .report_page_listed import LISTED_FOLD
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import HIGH, LOW, MEDIAN, TISSUE_ONLY, pixels_of
 from .report_page_svg import number
 from .validation import plural
@@ -271,6 +271,11 @@ def background_card(inputs: PageInputs) -> list[Action]:
             + table_html(headers, rows, numeric=(2, 3, 4))
             + f'<p class="note">{esc(note)}</p>',
             ("conditions",),
+            about=About(
+                "background_differs",
+                channels=tuple(b.channel for b in found),
+                conditions=tuple(c for b in found for c in b.dark),
+            ),
         )
     ]
 

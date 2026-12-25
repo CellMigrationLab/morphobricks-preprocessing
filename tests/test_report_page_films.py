@@ -18,7 +18,6 @@ from morphobricks_normalization.summaries import image_summaries
 
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.manifest_volume import VOLUME
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_films import (
     CONDITIONS,
@@ -39,7 +38,7 @@ from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_svg import time_graph
 from morphobricks_preprocessing.run_inputs import RunInputs
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import SPREAD, card, intensity, with_findings
+from report_page_fixtures import SPREAD, card, intensity, render_page, with_findings
 
 TIMES = 5
 

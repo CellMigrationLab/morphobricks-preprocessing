@@ -453,8 +453,7 @@ codes. Complete tested examples, in Python and on the command line, are on the
 
 `wf.generate_tissue_masks(out, mask_id="HETissue", rule="he_tissue_v3")` writes a binary tissue
 region for each 8-bit RGB image of a run (the `he-mask` extra). `he_tissue_v3` (the
-default) aims to keep every kind of tissue; `he_tissue_v2` and `he_tissue_v1` also leave out nuclei and red blood
-cells, for fibre measurements. All are provisional: inspect the masks, declare them `binary`, run again
+default, and the only rule) aims to keep every kind of tissue. It is provisional: inspect the masks, declare them `binary`, run again
 and validate, and use them as a region in the next tool, never as cells. The complete example
 is on the [masks page](masks.md#he-tissue-masks).
 

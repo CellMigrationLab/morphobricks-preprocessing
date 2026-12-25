@@ -25,7 +25,6 @@ from morphobricks_preprocessing.channel_identity_model import (
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_findings import (
     AT_LEAST,
@@ -46,7 +45,7 @@ from morphobricks_preprocessing.report_page_shots import (
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import DIM_DAY, ODD, SPREAD, card, intensity, with_findings
+from report_page_fixtures import DIM_DAY, ODD, SPREAD, card, intensity, render_page, with_findings
 
 
 @pytest.fixture(scope="module")

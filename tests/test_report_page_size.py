@@ -15,11 +15,13 @@ import pytest
 import tifffile
 
 from described_tree import run_described
-from morphobricks_preprocessing import AxisMapping
+from morphobricks_preprocessing import AxisMapping, RunInputs
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
 from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_data import pixels_line
 from morphobricks_preprocessing.report_page_sections import data_section
-from morphobricks_preprocessing.report_page_size import size_card, told_codes
+from morphobricks_preprocessing.report_page_size import settled_codes, size_card, told_codes
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 
@@ -40,7 +42,7 @@ def inputs(tmp_path_factory):
 
 
 def sized(inputs, *images):
-    """The run's images with these ``(height, width, pixel size in µm or (Y, X) or None)``."""
+    """The run's images: ``(height, width, pixel size in µm, (Y, X), None or "pixels")``."""
     files = []
     for k, (y, x, size) in enumerate(images):
         base = inputs.manifest.files[k % len(inputs.manifest.files)]
@@ -48,6 +50,8 @@ def sized(inputs, *images):
         pixel_sizes = tuple(
             RecordedSize(role, None, None, None)
             if value is None
+            else RecordedSize(role, None, None, "pixels")
+            if value == "pixels"
             else RecordedSize(role, value, "micrometer", "header")
             for role, value in (("X", both[1]), ("Y", both[0]))
         )
@@ -264,6 +268,48 @@ def test_a_size_that_gives_no_area_keeps_the_general_cards(inputs):
     assert (size_card(found), told_codes(found)) == ([], set())
 
 
+PIXELS_LINE = "measured in pixels, as you stated; lengths cannot be compared in micrometres."
+
+
+def test_images_stated_in_pixels_are_one_line_and_no_card(inputs):
+    found = sized(inputs, (64, 64, "pixels"), (64, 64, "pixels"))
+    line = f"2 of 2 images are {PIXELS_LINE}"
+    assert size_card(found) == []
+    assert told_codes(found) == {NO_SIZE}
+    assert pixels_line(found.manifest.files) == line
+    section = data_section(found)
+    assert line in section.body
+    assert "missing" not in section.headline and "The pixel size is missing" not in section.body
+    assert not any(NO_SIZE in a.body or a.title.startswith(GIVE) for a in actions(found, ()))
+
+
+def test_the_statement_leaves_the_warnings_that_say_something_else(inputs):
+    """Other sizes stay a warning of their own; the one the user settled is a note."""
+    found = sized(inputs, (64, 64, "pixels"), (32, 32, "pixels"), (64, 64, 0.5))
+    assert size_card(found) == []
+    shown = " ".join(a.body for a in actions(found, ()))
+    assert "In the tables: different_sizes." in shown
+    assert "In the tables: missing_pixel_size." in shown and NO_SIZE not in shown
+    headline = data_section(found).headline
+    assert "3 warnings and 1 note recorded" in headline
+
+
+def test_an_image_without_any_statement_is_still_asked_for(inputs):
+    found = sized(inputs, (64, 64, "pixels"), (64, 64, None), (64, 64, ("pixels", None)))
+    assert only(found).title == f"{GIVE}2 of 3 images have none"  # one axis is no statement
+    assert pixels_line(found.manifest.files) == f"1 of 3 images is {PIXELS_LINE}"
+    assert told_codes(found) == {NO_SIZE}
+    assert pixels_line(sized(inputs, (64, 64, None), (64, 64, 0.5)).manifest.files) == ""
+
+
+def test_a_stack_without_a_z_step_keeps_its_warnings(inputs):
+    found = sized(inputs, (64, 64, "pixels"), (64, 64, 0.5))
+    first, *rest = found.manifest.files
+    files = (replace(first, image_kind="volume"), *rest)
+    stack = replace(found, manifest=replace(found.manifest, files=files))
+    assert told_codes(stack) == settled_codes(stack) == set()  # the Z step's card speaks
+
+
 def test_many_sizes_are_folded_smallest_first_and_names_are_escaped(inputs):
     found = sized(inputs, *((100, 100 + 10 * k, 0.5) for k in range(11, -1, -1)))
     first, *rest = found.manifest.files
@@ -313,3 +359,41 @@ def test_a_run_with_a_missing_pixel_size_has_one_card_for_its_four_warnings(tmp_
     assert {*CODES, NO_SIZE} <= codes
     assert page.count(f"<h2>{GIVE}1 of 3 images has none, and the images differ in size</h2>") == 1
     assert page.count('<section class="card action"') == 2  # and the channels' names
+
+
+def test_a_run_stated_in_pixels_says_so_in_one_line(tmp_path):
+    """From ``calibrate --pixels`` to the page: no card, the line at the top and in the data."""
+    run_of(tmp_path, (64, None), (64, None))
+    folder, output = str(tmp_path / "images"), str(tmp_path / "out")
+    assert main(["calibrate", folder, "--output", output, "--pixels", ".", "XY"]) == 0
+    assert main(["run", folder, "--output", output]) == 0
+    page = (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
+    assert "Give the pixel size" not in page and "pixel size is not known" not in page
+    assert page.count(f"2 of 2 images are {PIXELS_LINE}") == 2
+
+
+BOTH = ("ctrl/rep0/a.ome.tif", "ctrl/rep1/a.ome.tif")
+DIFFER = ", and the images differ in size"
+
+
+@pytest.mark.parametrize(
+    ("second", "stated", "expected"),
+    [
+        (None, ".", []),
+        (None, None, [(f"{GIVE}2 of 2 images have none{DIFFER}", BOTH)]),
+        (None, BOTH[0], [(f"{GIVE}1 of 2 images has none{DIFFER}", BOTH[1:])]),
+        (0.5, BOTH[0], [("Missing pixel size", BOTH[:1])]),
+    ],
+    ids=["all in pixels", "all unknown", "pixels and unknown", "pixels and a size"],
+)
+def test_the_findings_ask_no_size_of_images_stated_in_pixels(tmp_path, second, stated, expected):
+    """What a later program reads (``report_findings.json``) asks only what the page asks."""
+    run_of(tmp_path, (64, None), (32, second))
+    folder, output = tmp_path / "images", tmp_path / "out"
+    if stated is not None:
+        command = ["calibrate", str(folder), "--output", str(output), "--pixels", stated, "XY"]
+        assert main(command) == 0
+        assert main(["run", str(folder), "--output", str(output)]) == 0
+    found = RunInputs.open(output, folder).report_findings().findings
+    about_size = [f for f in found if f.code in ("missing_pixel_size", NO_SIZE)]
+    assert [(f.title, f.images) for f in about_size] == expected

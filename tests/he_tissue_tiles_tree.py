@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from he_tissue_tree import NUCLEUS, PINK, RED_CELL, WHITE, _region, rgb_run
+from he_tissue_tree import NUCLEUS, PINK, WHITE, _region, rgb_run
 from morphobricks_preprocessing.he_tissue_route import TileGeometry, he_tissue_mask
 
 IMAGE = "CTRL/rep1/a.tif"
@@ -90,7 +90,7 @@ def place(rgb: np.ndarray, part: np.ndarray, colour) -> np.ndarray:
 
 
 def background_piece(shape, top: int, left: int, size: int) -> np.ndarray:
-    """Return a near-white piece of exactly ``size`` px (980 to 1008) an opening keeps whole."""
+    """Return a near-white piece of exactly ``size`` px (794 to 815) an opening keeps whole."""
     return _region(shape, top, left, size)
 
 
@@ -117,13 +117,6 @@ def bar(shape, row: int, left: int, length: int) -> np.ndarray:
     return part
 
 
-def column(shape, top: int, col: int, length: int) -> np.ndarray:
-    """Return a one-pixel-wide vertical bar of ``length`` px."""
-    part = np.zeros(shape, bool)
-    part[top : top + length, col] = True
-    return part
-
-
 def diagonal(shape, top: int, left: int, length: int) -> np.ndarray:
     """Return an 8-connected diagonal line of ``length`` px (one pixel per row)."""
     part = np.zeros(shape, bool)
@@ -132,11 +125,17 @@ def diagonal(shape, top: int, left: int, length: int) -> np.ndarray:
     return part
 
 
+def grain(rgb: np.ndarray, where: np.ndarray) -> None:
+    """Vary the colours at ``where``, as tissue's do: flat paint is one colour, like glass."""
+    noise = np.random.default_rng(5).integers(-12, 13, rgb.shape) * where[..., None]
+    rgb[:] = np.clip(rgb + noise, 0, 255)
+
+
 def pink(shape) -> np.ndarray:
-    """Return a uniform eosin-pink plane (kept by both rules)."""
+    """Return a uniform eosin-pink plane."""
     rgb = np.empty((*shape, 3), np.uint8)
     rgb[...] = PINK
     return rgb
 
 
-__all__ = ["NUCLEUS", "RED_CELL", "WHITE"]
+__all__ = ["NUCLEUS", "WHITE"]

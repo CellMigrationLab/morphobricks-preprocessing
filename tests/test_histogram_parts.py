@@ -29,10 +29,10 @@ from morphobricks_preprocessing.histogram_parts import (
     record_parts,
 )
 from morphobricks_preprocessing.histogram_pools import PoolBuilder, PoolOrderError
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_model import RECOMPUTED
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
+from report_page_fixtures import render_page
 
 TABLE = "plane_histograms.parquet"
 

@@ -48,7 +48,6 @@ from typing import TYPE_CHECKING, Any, TypeVar
 import numpy as np
 
 from .entry_declaration import EntryDeclaration, read_declaration
-from .he_tissue_rule import component_names
 from .he_tissue_shown import (
     EOSIN,
     EXCLUDED,
@@ -331,7 +330,7 @@ def sources(line: Mapping[str, Any]) -> dict[str, dict[str, object]]:
         "mask_sha256": output["content_sha256"],
     }
     stain = {**image, "rule": mask["rule"]}
-    excluded = {**mask, **image, "channel_index": GREEN, "regions": list(component_names(rule))}
+    excluded = {**mask, **image, "channel_index": GREEN, "regions": ["background"]}
     return {
         "input": image,
         "tissue": {**mask, **image},
@@ -346,7 +345,7 @@ def _write(
 ) -> None:
     """Write the pictures with a legend, then each channel's, then ``inspection.json``."""
     key, source = ImageKey(found.key), sources(line)
-    for item, render in shown_pictures(pictures.shown, line["rule"]).items():
+    for item, render in shown_pictures(pictures.shown).items():
         writer.keyed(key, item, render, source=source[item])  # first: each frees its sums
     for channel, reduced in zip(found.channel_ids, pictures.channels, strict=True):
         writer.channel(key, "input", reduced, source=source["input"], colour_scale=MEASURED,

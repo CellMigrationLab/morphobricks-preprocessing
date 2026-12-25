@@ -16,7 +16,8 @@ from morphobricks_preprocessing import links
 from morphobricks_preprocessing.description import Repeat
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.mask_scan import PairRelation
-from morphobricks_preprocessing.report_page import _checked_card, render_page
+from morphobricks_preprocessing.report_findings import findings_of
+from morphobricks_preprocessing.report_page import _checked_card
 from morphobricks_preprocessing.report_page_design import (
     ENOUGH,
     NOTE_CODES,
@@ -30,7 +31,7 @@ from morphobricks_preprocessing.report_page_design import (
     short_comparison,
     sort_issues,
 )
-from morphobricks_preprocessing.report_page_model import Action
+from morphobricks_preprocessing.report_page_model import About, Action
 from morphobricks_preprocessing.report_page_more import (
     _share,
     conditions_section,
@@ -45,7 +46,7 @@ from morphobricks_preprocessing.report_page_sections import (
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import intensity, with_findings
+from report_page_fixtures import intensity, render_page, with_findings
 
 
 @pytest.fixture(scope="module")
@@ -276,7 +277,7 @@ def test_names_from_folders_are_escaped_in_the_first_lines_and_the_conditions(in
     name = "<b>A & co"
     found = _design(inputs, {"r1": {name: "x", "B": "x"}, "r2": {"B": "y"}})
     assert name in comparison_text(found)
-    first = _checked_card(found, [], [])
+    first = _checked_card(found, [], [], ())
     body = conditions_section(found, Figures([], 0, [])).body
     for html in (first, body):
         assert "Can conditions be compared?" in html
@@ -286,20 +287,22 @@ def test_names_from_folders_are_escaped_in_the_first_lines_and_the_conditions(in
 def test_the_cards_to_solve_come_with_the_answer_on_the_repeats(inputs):
     found = _design(inputs, NINE)
     kinds = ("problem", "observe", "check", "know", "look")
-    cards = [Action(kind, f"card {kind}", "", ()) for kind in kinds]
-    card = _checked_card(found, [], cards)
+    cards = [Action(kind, f"card {kind}", "", (), about=About(kind)) for kind in kinds]
+
+    def checked(page, some, linked=True):
+        return _checked_card(page, [], some, findings_of(page, some), linked)
+
+    card = checked(found, cards)
     first = card[card.index("Before you compare") :]
     assert '<a href="#action-1">card problem</a>' in first
     assert '<a href="#action-3">card check</a>' in first
     assert "card know" not in card and "card look" not in card
-    assert "#action" not in _checked_card(found, [], cards, False)
-    assert "the checks that were made found nothing to solve first" in _checked_card(
-        found, [], cards[3:]
-    )
+    assert "#action" not in checked(found, cards, False)
+    assert "the checks that were made found nothing to solve first" in checked(found, cards[3:])
     alike = [replace(card, compare=False) for card in cards]
-    assert "#action" not in _checked_card(found, [], alike)
+    assert "#action" not in checked(found, alike)
     one = _design(inputs, {"r1": {"A": "x"}})
-    assert "Before you compare" not in _checked_card(one, [], cards)
+    assert "Before you compare" not in checked(one, cards)
 
 
 def test_a_condition_is_shown_by_its_described_name_when_no_other_has_it(inputs):

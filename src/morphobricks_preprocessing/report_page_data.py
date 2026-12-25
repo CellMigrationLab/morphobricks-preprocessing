@@ -16,8 +16,10 @@ from .frame_intervals import (
     interval_rows,
 )
 from .manifest_files import FileEntry
+from .recorded_sizes import PIXELS
 from .report_kit import esc, table_html
 from .report_page_model import PageInputs
+from .validation import agree, plural
 from .z_steps import EVEN_TOLERANCE, Z_STEP_TOLERANCE, z_step_lines, z_step_rows
 
 MAX_ROWS = 500
@@ -70,6 +72,26 @@ def step_tables_html(report: Mapping) -> str:
 def calibrated(files: Sequence[FileEntry]) -> int:
     """Return how many images have a recorded pixel size for both X and Y."""
     return sum(1 for f in files if "not recorded" not in (_size(f, "X")[0], _size(f, "Y")[0]))
+
+
+def stated_in_pixels(entry: FileEntry) -> bool:
+    """Return True for an image whose X and Y the user stated as measured in pixels."""
+    return {s.role for s in entry.pixel_sizes if s.source == PIXELS} >= {"X", "Y"}
+
+
+def unsized(files: Sequence[FileEntry]) -> int:
+    """Return how many images lack a pixel size nobody stated: neither a size nor "pixels"."""
+    return len(files) - calibrated(files) - sum(map(stated_in_pixels, files))
+
+
+def pixels_line(files: Sequence[FileEntry]) -> str:
+    """Return the one line on the images stated as measured in pixels; empty without any."""
+    if not (stated := sum(map(stated_in_pixels, files))):
+        return ""
+    return (
+        f"{stated} of {plural(len(files), 'image')} {agree(range(stated), 'is', 'are')} measured "
+        "in pixels, as you stated; lengths cannot be compared in micrometres."
+    )
 
 
 def calibration_table(files: Sequence[FileEntry]) -> str:
@@ -150,5 +172,8 @@ __all__ = [
     "channels_table",
     "declared_channels_html",
     "dimensions_table",
+    "pixels_line",
+    "stated_in_pixels",
     "technical_table",
+    "unsized",
 ]
