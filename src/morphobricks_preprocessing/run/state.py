@@ -95,9 +95,7 @@ class SourcesChangedError(Exception):
     ) -> None:
         super().__init__(", ".join(paths))
         self.paths = paths
-        self.compared = (
-            compared  # a key of CHANGE_TEXTS (mask_binding's for masks)
-        )
+        self.compared = compared  # a key of CHANGE_TEXTS (mask_binding's for masks)
         self.masks = masks
 
 
