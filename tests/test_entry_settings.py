@@ -155,7 +155,9 @@ def test_every_problem_is_listed_in_one_invalid_refusal(inputs):
 
 
 def test_an_unknown_key_and_a_structure_refusal_are_invalid(tmp_path):
-    with pytest.raises(errors.EntryError, match="common.patch_sise: not a setting"):
+    with pytest.raises(
+        errors.EntryError, match="patch_sise: not a setting.*use one of: .*common.patch_size"
+    ):
         resolve_settings(_declaration(), {"common": {"patch_sise": 1}})
     with pytest.raises(errors.EntryError, match="no section|unknown|section"):
         resolve_settings(_declaration(), {"nowhere": {"x": 1}})

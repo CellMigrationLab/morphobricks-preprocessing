@@ -291,8 +291,10 @@ def given_values(
         for name, value in entries.items():
             if name not in known:
                 extra[f"{section}.{name}"] = value
+    names = {f"{s}.{k}" for s, keys in declaration.defaults.items() for k in keys}
+    known = ", ".join(sorted(names | set(declaration.settings)))
     problems = [
-        InvalidSetting(key, "not a setting of this brick", "Remove it, or check its spelling.")
+        InvalidSetting(key, "not a setting of this brick", f"Remove it, or use one of: {known}.")
         for key in sorted(extra)
         if key not in declaration.settings
     ]
