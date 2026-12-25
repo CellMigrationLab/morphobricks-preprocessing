@@ -35,6 +35,7 @@ from typing import Literal, TypedDict, Unpack
 
 from .axes import AxisMapping, AxisReview
 from .axis_check import ConfirmedAxes
+from .axis_check import only_suggested
 from .axis_review import review_axes
 from .dataset_axes import AXES_MISFIT, AXES_TEXT, AxisAnswer, axes_for_run, resolve_axes
 from .dataset_scan import path_list
@@ -399,6 +400,8 @@ def _as_run(
         review = review_axes(
             pre.metadata, answer.mapping, missing_as_singleton=missing_as_singleton
         )
+    if review is not None:
+        review = replace(review, issues=only_suggested(review.issues))
     codes = {issue.code for issue in (*pre.metadata.issues, *said)}
     codes |= set() if review is None else {issue.code for issue in review.axis_errors}
     said = (*said, *(i for i in answer.refused if i.code not in codes))

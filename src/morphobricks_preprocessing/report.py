@@ -173,12 +173,12 @@ def mapping_summary(mapping: AxisMapping, files: Iterable = ()) -> str:
     return "\n".join(lines)
 
 
-def axis_check_summary(review: AxisReview) -> str:
+def axis_check_summary(review: AxisReview, *, given: bool = True) -> str:
     """Say in one line how the axis check went (contract §2), for the CLI.
 
     The success message names what was checked. With axis errors it says how many images
     cannot be read and that the errors (with the likely cause and the two fixes) are listed;
-    with plain stacks, that their roles are recorded as confirmed.
+    with plain stacks, that their roles are recorded as confirmed (``given``) or only suggested.
     """
     if review.axis_errors:
         n = plural(len(review.axis_error_files), "image")
@@ -188,9 +188,10 @@ def axis_check_summary(review: AxisReview) -> str:
         )
     if review.confirmed_files:
         n = plural(len(review.confirmed_files), "image")
+        roles = "recorded as confirmed by you" if given else "only suggested: nothing is confirmed"
         return (
             f"Axes checked: the roles agree with every header; {n} do not name their axes, "
-            "so their roles are recorded as confirmed by you (see the warning)."
+            f"so their roles are {roles} (see the warning)."
         )
     return (
         "Axes checked: every image names its axes in its metadata, and the roles agree with them."

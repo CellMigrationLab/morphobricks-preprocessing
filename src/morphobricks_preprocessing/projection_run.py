@@ -352,8 +352,8 @@ def masks_issue(projection: RunProjection) -> list[ValidationIssue]:
             MASKS_WARNING,
             f"{plural(count, 'mask')} {'is' if count == 1 else 'are'} paired with images that "
             f"are {method} projections of Z-stacks. Masks are never projected: they are used "
-            f"as they are, and nothing says they were drawn on the {method} projection. Each "
-            "is a 2-D mask; a label image has no meaningful maximum, mean or sum, so a mask "
+            f"as they are, and nothing says they were drawn on the {method} projection. "
+            "A label image has no meaningful maximum, mean or sum, so a mask "
             "made on the stack would not describe these images.",
             projection.masks_paired,
             f"Check that the masks were made on, or for, the {method} projections. The "

@@ -143,6 +143,9 @@ Read it as a description, not a verdict:
   in one folder) are time points of one recording. Those far from the others of their repeat are
   a note, not images that may be faulty: a sample changes with time. The run still records the
   warning for each.
+- Images whose names differ only in a slice (`embryo1_z01`, `embryo1_z02`; three or more in one
+  folder) are said to be slices of one Z-stack. Each still counts as an image of its own, here and
+  in the later programs: to keep a stack together, save it as one file.
 - When the images do not have the same size, one card says whether they show the same area, in
   µm². If they do not, compare numbers and totals per area, not per image. Without the pixel size
   of every image, the card asks for it and speaks of pixels: the area is then not known.

@@ -294,6 +294,17 @@ def test_a_plain_stack_runs_with_a_warning(tmp_path):
     assert result.written and one(result.issues, "axes_not_named").paths == ("ctrl/a.tif",)
 
 
+@pytest.mark.parametrize("axes", [None, "TYX"])
+def test_check_calls_roles_confirmed_only_when_given(tmp_path, capsys, axes):
+    root = tmp_path / "exp"
+    plain(root / "ctrl/a.tif", data((3, 6, 8)))
+    main_described(["check", str(root), *(["--axes", axes] if axes else [])])
+    text = " ".join(capsys.readouterr().out.split())
+    assert "do not name their axes" in text or "does not name" in text
+    assert ("confirmed by you" in text) is (axes is not None)
+    assert ("only suggested" in text and "header IYX, suggested -YX" in text) is (axes is None)
+
+
 def test_a_clean_run_is_unchanged(tmp_path):
     root = tmp_path / "exp"
     write_data(root / "ctrl/a.tif", data((2, 6, 8)), "CYX")
@@ -369,8 +380,8 @@ def test_cli_check_reports_plain_stacks(tmp_path, capsys):
     # A warning: 'run' reads the stack with the roles given in --axes.
     assert main_described(["check", str(root)]) == 0
     out = capsys.readouterr().out
-    assert "1 image do not name their axes, so their roles are recorded as confirmed" in out
-    assert "do not name their axes in their metadata (header IYX, confirmed -YX" in out
+    assert "1 image do not name their axes, so their roles are only suggested" in out
+    assert "do not name their axes in their metadata (header IYX, suggested -YX" in out
 
 
 def test_cli_check_and_run_say_the_axes_are_correct(tmp_path, capsys):

@@ -115,6 +115,14 @@ def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():
     assert series_facts(inputs) == ["By their names, 3 images are time points of 1 recording."]
 
 
+def test_slices_saved_one_per_file_are_said_to_be_counted_as_images():
+    names = [f"{c}/f1_z{z:02d}.tif" for c in "ab" for z in range(4)]
+    others = ["a/f2_z1.tif", "a/f2_z2.tif", "a/plate_z.tif"]
+    (said,) = series_facts(_inputs([_file(p) for p in names + others]))
+    assert said.startswith("By their names, 8 images are slices of 2 Z-stacks. Each counts as an")
+    assert named_series(_inputs([_file(p) for p in names])) == []  # not a film
+
+
 def test_movies_and_stacks_are_said_and_are_never_an_all_clear():
     movie = _inputs([_file("a/m.tif", z=5, t=7)])
     assert series_facts(movie)[0] == "The image is a movie: 7 time points."

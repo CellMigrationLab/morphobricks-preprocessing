@@ -63,7 +63,7 @@ from .dataset_run import plan_preprocessing, preprocess_dataset, resolve_axes
 from .dataset_scan import DatasetScan, scan_dataset
 from .discovery import LeafFolder
 from .draft_answers import DraftAnswers
-from .field_files import FieldRefused, place, stated, unchanged
+from .field_files import FieldRefused, keep_projection, place, stated, unchanged
 from .field_fit import experiment_issues, zero_planes
 from .field_masks import FieldMasks, check_masks, declared_masks, stated_mask_axes
 from .links import is_inside
@@ -516,6 +516,7 @@ def register_field(
     files |= {root / f: folder / MASKS / f for paths in found.values() for f in paths}
     try:
         seen = place(files, settle_seconds)
+        keep_projection(source.root, relative, folder / IMAGES)
         result = _run(source, wanted, folder)
         unchanged(seen)
         record = _record(source, wanted, _seen(wanted, seen, path, root), folder)
