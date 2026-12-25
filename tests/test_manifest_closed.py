@@ -23,7 +23,6 @@ from morphobricks_preprocessing.manifest import ManifestFormatError, RunManifest
 from morphobricks_preprocessing.manifest_closed import MASK_FILE, _differences
 from morphobricks_preprocessing.mask_declare import ignore_masks
 from morphobricks_preprocessing.run.modes import RunMode
-from older_manifests import as_version_6
 from test_run_projection import projected_run
 from volume_tree import CALIBRATED, manifest_data, stack, write_manifest_data, write_ome
 from zarr_tree import write_labels, write_ngff
@@ -279,9 +278,6 @@ def test_a_key_written_twice_is_refused(real):
         twice = text.replace(f'"{key}":', f'"{key}": 5, "{key}":', 1)
         with pytest.raises(ManifestFormatError, match=f"holds the key {key} twice"):
             parse_manifest(twice.encode("utf-8"), "run_manifest.json")
-    older = json.dumps(as_version_6(copy.deepcopy(data)))
-    twice = older.replace('"bin_count":', '"bin_count": 5, "bin_count":', 1)
-    assert parse_manifest(twice.encode("utf-8"), "x").settings.bin_count == 65536
 
 
 def test_the_records_of_a_description_are_checked(real):
@@ -298,15 +294,6 @@ def test_small_copies_is_required_and_null(real):
     assert data["small_copies"] is None
     assert "small_copies" in refusal({k: v for k, v in data.items() if k != "small_copies"})
     assert "small_copies is not null" in refusal({**data, "small_copies": {"file": "a"}})
-    older = as_version_6(copy.deepcopy(data))
-    RunManifest.from_dict(older)
-    assert "version 6 but holds small_copies" in refusal({**older, "small_copies": None})
-
-
-def test_a_version_6_manifest_is_read_as_written_whatever_else_it_holds(real):
-    _, data, _, _ = real
-    older = as_version_6(copy.deepcopy(data))
-    assert RunManifest.from_dict({**older, "later": 1}).manifest_version == "6"
 
 
 def test_the_contract_lists_every_key(real):

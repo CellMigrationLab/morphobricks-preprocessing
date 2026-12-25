@@ -210,9 +210,6 @@ def test_a_smaller_image_is_said_only_when_height_or_width_differ(inputs):
     other = replace(same, manifest=replace(same.manifest, files=tuple(channels)))
     assert said not in only(other).found  # another number of channels is not another size
     assert only(counted(inputs, counts, shapes=[(64, 64), (64, 64), (32, 64)])).found.endswith(said)
-    unknown = [replace(f, shape=None) for f in same.manifest.files]
-    older = replace(same, manifest=replace(same.manifest, files=tuple(unknown)))
-    assert said not in only(older).found
 
 
 def test_masks_without_a_cut_outline_are_said_at_the_top(inputs):

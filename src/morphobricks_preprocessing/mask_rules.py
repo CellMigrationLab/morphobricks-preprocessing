@@ -39,7 +39,6 @@ __all__ = [
     "check_binary_values",
     "refuse_binary_values",
     "refuse_not_instances",
-    "stale_check_message",
     "unchecked_message",
 ]
 
@@ -207,21 +206,6 @@ def check_binary_values(values: Iterable[int], *, dtype: object, path: str) -> N
         raise refuse_binary_values(path, values=sorted(v for v in found if v != 0))
 
 
-def stale_check_message(mask_id: str, scope: str) -> str:
-    """Return the ``A_MASK_UNCHECKED`` message of a ``binary`` check older than BM11.
-
-    ``scope`` says which files: ``"for k of n files"`` (the resolver) or ``"({path})"`` (one
-    file read). The record carries no ``value_rule``
-    (:func:`.mask_representation.predates_value_rule`); the fix is to run the mask step again.
-    """
-    return (
-        f"The mask {mask_id!r} is declared binary and its check {scope} was recorded by a "
-        "masks step older than the binary value rule (Spec ADR 0005 BM11: one positive value "
-        "over all the planes of a file), so it is not checked. Run the masks step again on "
-        "this output folder (A_MASK_UNCHECKED)."
-    )
-
-
 UNCHECKED_FIX = (
     "If the masks folder was moved without the experiment, first run preprocessing again with "
     "--masks naming the new folder. Then, or if nothing was moved, run the masks step on this "
@@ -233,7 +217,8 @@ UNCHECKED_FIX = (
 def unchecked_message(mask_id: str, scope: str) -> str:
     """Return the ``A_MASK_UNCHECKED`` message of a mask the mask step has not checked.
 
-    ``scope`` says which files, as for :func:`stale_check_message`. The message ends
+    ``scope`` says which files: ``"for k of n files"`` (the resolver) or ``"({path})"`` (one
+    file read). The message ends
     with :data:`UNCHECKED_FIX`: after a move of the masks folder, a new preprocessing run comes
     first, because the masks step alone then finds no masks (#813).
     """

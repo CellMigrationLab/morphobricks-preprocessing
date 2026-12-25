@@ -183,13 +183,6 @@ def _note(text: str) -> str:
 def _source_note(inputs: PageInputs) -> str:
     """Say where the intensity and identity findings come from."""
     findings = inputs.findings
-    if findings.source == RECOMPUTED and "repeat_fold_limit" in findings.defaulted:
-        return _note(
-            "Recomputed when this page was written, from the recorded histogram table, with the "
-            "current fold-based repeat check (default limit 1.5, not recorded by this run, "
-            "which used the earlier repeat-spread rule) and the run's other recorded settings. "
-            "The repeat findings are not the original run's."
-        )
     if findings.source == RECOMPUTED:
         return _note(
             "Recomputed when this page was written, from the recorded histogram table with the "
@@ -228,10 +221,6 @@ def data_section(inputs: PageInputs) -> Section:
     body += table_html(("", "recorded"), data_facts(inputs))
     body += "<h3>Pixel sizes</h3>" + calibration_table(files)
     body += "<h3>Dimensions</h3>" + dimensions_table(files)
-    if any(f.shape is None for f in files):  # before manifest version 7
-        body += _note(
-            "The run manifest records each image's axes and planes, not its plane size in pixels."
-        )
     body += technical_table(inputs, units)
     body += _declared_counts(inputs, units)
     warnings, chips, headline = _run_warnings(inputs)

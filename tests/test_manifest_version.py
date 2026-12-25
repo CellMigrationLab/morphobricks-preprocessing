@@ -1,18 +1,11 @@
-"""Manifest version "8" is written; "8", "7" and "6" are read (Spec ADR 0008-0010; #609).
+"""Only manifest version "8" is written and read (Spec ADR 0008-0010; #609).
 
-Version 8 is version 7 with each mask's content SHA-256 (``test_mask_content_recorded.py``).
-Version 7 is version 6 with the required ``consumer_check`` record (Spec ADR 0009) and the
-fields of planes and volumes (Spec ADR 0010: ``test_volume_record_runs.py``); a version 6
-manifest is read as written, without them, and never holds one. Version 6 records the histogram
-table's two digests, ``histogram_table_sha256`` (file bytes) and
-``histogram_table_content_sha256`` (content, PQ6), both mandatory, and never ``csv_sha256``.
-Every run is described, so its manifest carries
-``experiment_description``; content verification is ``settings.verify_content`` with a
-``content_sha256`` in every entry exactly when it is true. An older manifest ("1" before
-v0.4.0, "2" and "3" of the undescribed runs, "4" of v0.5.1, "5" of v0.5.2 to v0.9 with
-its ``plane_histograms.csv``) is
-refused with "run preprocessing again", never converted; a later one too. A refused manifest is
-replaced by the next run, which reads every image again.
+It records the histogram table's two digests, ``histogram_table_sha256`` (file bytes) and
+``histogram_table_content_sha256`` (content, PQ6), the ``consumer_check`` (Spec ADR 0009), its
+``experiment_description``, and ``settings.verify_content`` with a ``content_sha256`` in every
+entry exactly when it is true. A manifest of any other version is refused, never converted: an
+older one with "run preprocessing again", and the next run, which reads every image again,
+replaces it.
 """
 
 import json
@@ -32,7 +25,6 @@ from morphobricks_preprocessing import (
 )
 from morphobricks_preprocessing.manifest import ManifestFormatError, file_sha256
 from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION, check_version
-from older_manifests import as_version_6
 from strict_tree import IMAGES, STRICT, TYX, write_experiment
 
 
@@ -50,7 +42,7 @@ def _write(out, data):
 
 
 @pytest.mark.parametrize("verify_content", [True, False])
-def test_every_run_writes_version_7_with_its_description(experiment, verify_content):
+def test_every_run_writes_version_8_with_its_description(experiment, verify_content):
     root, out = experiment
     mode = RunMode("restart", verify_content=verify_content)
     assert run_described(root, TYX, output_folder=out, mode=mode).written
@@ -78,7 +70,7 @@ def test_turning_content_verification_off_recomputes_every_row(experiment):
     assert _data(out)["manifest_version"] == MANIFEST_VERSION
 
 
-@pytest.mark.parametrize("version", ["1", "2", "3", "4", "9", "²"])
+@pytest.mark.parametrize("version", ["1", "5", "6", "7", "9", "²"])
 def test_any_other_version_is_refused_naming_the_fix(experiment, version):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
@@ -99,8 +91,7 @@ def test_a_refused_older_manifest_is_replaced_by_the_next_run(experiment):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
     data = _data(out)
-    data["manifest_version"] = "2"
-    del data["experiment_description"]
+    data["manifest_version"] = "7"
     _write(out, data)
     again = run_described(root, TYX, output_folder=out)
     assert again.written and again.read == tuple(IMAGES)  # nothing reused from it
@@ -110,13 +101,13 @@ def test_a_refused_older_manifest_is_replaced_by_the_next_run(experiment):
 @pytest.mark.parametrize(
     "change, match",
     [
-        ({"csv_sha256": "0" * 64}, "holds csv_sha256"),  # no alias in version 6 or 7
+        ({"csv_sha256": "0" * 64}, "holds csv_sha256"),
         ({"histogram_table_content_sha256": None}, "must be SHA-256 digests"),
         ({"histogram_table_content_sha256": ...}, "has no 'histogram_table_content_sha256'"),
         ({"histogram_table_sha256": ...}, "has no 'histogram_table_sha256'"),
     ],
 )
-def test_a_version_7_manifest_needs_both_digests_and_no_csv_sha256(experiment, change, match):
+def test_a_manifest_needs_both_digests_and_no_csv_sha256(experiment, change, match):
     _refused_when_changed(experiment, change, match)
 
 
@@ -135,9 +126,9 @@ def _refused_when_changed(experiment, change, match):
         read_manifest(out / "run_manifest.json")
 
 
-def as_version_5(out):
+def _as_version_5(out):
     """Rewrite a run folder as a version 5 run: its manifest and a plane_histograms.csv."""
-    data = as_version_6(_data(out))
+    data = _data(out)
     table = out / "plane_histograms.parquet"
     old = out / "plane_histograms.csv"
     old.write_bytes((DATA / "golden_float32.csv").read_bytes())
@@ -152,14 +143,14 @@ def as_version_5(out):
 def test_a_version_5_run_is_refused_with_the_fix_then_recomputed(experiment):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
-    old = as_version_5(out)
+    old = _as_version_5(out)
     with pytest.raises(ManifestFormatError, match="version 5; .* again into the same"):
         read_manifest(out / "run_manifest.json")
     with pytest.raises(RunInputsError) as refused:
         RunInputs.open(out)
     assert refused.value.code == "RUN_FOLDER_VERSION"
     message = str(refused.value)
-    assert "run manifest version 5; this one reads 8 or 7 or 6" in message
+    assert "run manifest version 5; this one reads 8" in message
     assert "again into the same output folder" in message
     again = run_described(root, TYX, output_folder=out)
     assert again.written and again.read == tuple(IMAGES)  # every row recomputed
@@ -195,40 +186,21 @@ def test_the_content_hashes_must_match_verify_content(experiment, tmp_path):
 
 
 def test_check_version():
-    for version in ("8", "7", "6"):
-        check_version(version, True, [("a.tif", "0" * 64)])
-        check_version(version, False, [("a.tif", None)])
-        with pytest.raises(ValueError, match="'a.tif'"):
-            check_version(version, False, [("a.tif", "0" * 64)])
-        with pytest.raises(ValueError, match="lacks it"):
-            check_version(version, False, [], described=False)
-    with pytest.raises(ValueError, match="'5' is not supported"):  # v0.5.2 to v0.9
-        check_version("5", True, [("a.tif", "0" * 64)])
-    with pytest.raises(ValueError, match="'4' is not supported"):  # v0.5.1, table version 4
-        check_version("4", True, [("a.tif", "0" * 64)])
-    with pytest.raises(ValueError, match="'3' is not supported"):
-        check_version("3", True, [("a.tif", "0" * 64)])
-
-
-def test_a_version_6_manifest_is_read_as_written_without_a_consumer_check(experiment):
-    # Spec ADR 0009: version 6 stays readable; nothing adds a consumer_check to it.
-    root, out = experiment
-    assert run_described(root, TYX, output_folder=out).written
-    data = as_version_6(_data(out))
-    _write(out, data)
-    manifest = read_manifest(out / "run_manifest.json")
-    assert (manifest.manifest_version, manifest.consumer_check) == ("6", None)
-    assert RunInputs.open(out).manifest.manifest_version == "6"
-    again = run_described(root, TYX, output_folder=out)
-    assert again.written and again.read == ()  # its rows are reused: the same table version
-    assert _data(out)["manifest_version"] == MANIFEST_VERSION
+    check_version("8", True, [("a.tif", "0" * 64)])
+    check_version("8", False, [("a.tif", None)])
+    with pytest.raises(ValueError, match="'a.tif'"):
+        check_version("8", False, [("a.tif", "0" * 64)])
+    with pytest.raises(ValueError, match="lacks it"):
+        check_version("8", False, [], described=False)
+    for version in ("7", "6", "5"):
+        with pytest.raises(ValueError, match=f"'{version}' is not supported"):
+            check_version(version, True, [("a.tif", "0" * 64)])
 
 
 @pytest.mark.parametrize(
     "change, match",
     [
-        ({"manifest_version": "6"}, "holds consumer_check"),  # version 6 never holds it
-        ({"consumer_check": ...}, "has no 'consumer_check'"),  # required in version 7
+        ({"consumer_check": ...}, "has no 'consumer_check'"),
         ({"consumer_check": {"consumer": None}}, "consumer_check is malformed"),
         ({"consumer_check": {"consumer": None, "available": ["b", "a"]}}, "unique and sorted"),
         ({"consumer_check": {"consumer": "toolx"}}, "exactly the keys"),
@@ -238,21 +210,10 @@ def test_the_consumer_check_is_read_strictly(experiment, change, match):
     _refused_when_changed(experiment, change, match)
 
 
-def test_a_version_7_manifest_is_never_written_without_its_consumer_check(experiment, tmp_path):
+def test_a_manifest_is_never_written_without_its_consumer_check(experiment, tmp_path):
     root, out = experiment
     assert run_described(root, TYX, output_folder=out).written
     manifest = read_manifest(out / "run_manifest.json")
     with pytest.raises(ValueError, match="and its consumer_check is written"):
         write_manifest(replace(manifest, consumer_check=None), tmp_path / "m.json")
     assert not (tmp_path / "m.json").exists()
-
-
-@pytest.mark.parametrize("digest", ["histogram_table_sha256", "histogram_table_content_sha256"])
-def test_a_version_6_manifest_needs_both_digests(experiment, digest):
-    root, out = experiment
-    assert run_described(root, TYX, output_folder=out).written
-    data = as_version_6(_data(out))
-    del data[digest]
-    _write(out, data)
-    with pytest.raises(ManifestFormatError, match=f"has no '{digest}'"):
-        read_manifest(out / "run_manifest.json")

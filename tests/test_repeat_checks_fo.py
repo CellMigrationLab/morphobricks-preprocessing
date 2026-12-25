@@ -1,7 +1,6 @@
 """The repeat check's settings, provenance, printed ratios and coverage (ChatGPT review fo of #699).
 
 - F1: the notebook never clamps or rewrites a valid limit, and keeps each unedited one exactly;
-- F2: a run older than the fold check is not presented as recording its limit;
 - F3: a printed ratio never contradicts whether it was named, and the limit is shown exactly;
 - F4: a condition counts as compared only with a ratio; measurements without one are listed.
 """
@@ -10,17 +9,13 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
-from types import SimpleNamespace
 
 import pytest
 from morphobricks_normalization.repeat_comparison import RepeatComparison
 from morphobricks_normalization.summaries import ImageSummary
 
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
-from morphobricks_preprocessing.intensity_defaults import defaulted_limits as _defaulted
-from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.notebook_plots import IntensityPanel
-from morphobricks_preprocessing.report_page_model import RECOMPUTED, Findings
 from morphobricks_preprocessing.report_page_repeats import (
     comparisons_table,
     coverage,
@@ -29,9 +24,8 @@ from morphobricks_preprocessing.report_page_repeats import (
     limit_text,
     shared_differences,
 )
-from morphobricks_preprocessing.report_page_sections import Figures, _source_note, repeats_section
+from morphobricks_preprocessing.report_page_sections import Figures, repeats_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.run_request import _recorded_applied
 from morphobricks_preprocessing.testing import make_clean_run
 
 # F1 ---------------------------------------------------------------------------------------
@@ -69,35 +63,6 @@ def test_a_limit_out_of_range_is_refused_not_clamped(widget, value):
         panel.settings()
 
 
-# F2 ---------------------------------------------------------------------------------------
-
-
-@pytest.fixture(scope="module")
-def clean(tmp_path_factory):
-    return make_clean_run(tmp_path_factory.mktemp("fo"), axes="CYX", shape=(2, 32, 32))
-
-
-def test_a_run_without_the_fold_limit_says_it_was_defaulted(clean):
-    manifest = read_manifest(clean.output / "run_manifest.json")
-    assert manifest.intensity_defaulted == ()  # this run records every limit
-    checks = manifest.to_dict()["intensity_checks"]
-    assert _defaulted(checks) == ()
-    del checks["repeat_fold_limit"]  # as a run older than the fold check wrote it
-    assert _defaulted(checks) == ("repeat_fold_limit",) and _defaulted(None) == ()
-    old = {**manifest.to_dict(), "intensity_checks": checks}  # as a version 6 reader sees it
-    legacy = replace(manifest, manifest_version="6")._as_recorded(old)
-    assert legacy.intensity_defaulted == ("repeat_fold_limit",)
-    applied = _recorded_applied(SimpleNamespace(recorded=legacy, preflight=None))
-    assert "repeat_fold_limit" not in applied and "outlier_limit" in applied  # not "recorded"
-    assert "repeat_fold_limit" in _recorded_applied(
-        SimpleNamespace(recorded=manifest, preflight=None)
-    )
-    page = SimpleNamespace(findings=Findings(RECOMPUTED, defaulted=legacy.intensity_defaulted))
-    note = _source_note(page)
-    assert "not the original run" in note and "earlier repeat-spread rule" in note
-    assert "same package versions" in _source_note(SimpleNamespace(findings=Findings(RECOMPUTED)))
-
-
 # F3 ---------------------------------------------------------------------------------------
 
 
@@ -133,6 +98,11 @@ def test_the_limit_is_shown_exactly(limit):
 
 
 # F4 ---------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def clean(tmp_path_factory):
+    return make_clean_run(tmp_path_factory.mktemp("fo"), axes="CYX", shape=(2, 32, 32))
 
 
 @pytest.fixture(scope="module")
@@ -217,26 +187,6 @@ def test_a_saturation_limit_comes_back_exactly_when_another_box_is_edited():
 def test_a_ratio_of_more_than_eighteen_whole_digits_is_written_out():
     text, named = shown(1e20, 1.5)
     assert named and "e" not in text and float(text) == 1e20
-
-
-def test_a_recomputed_page_of_a_run_without_the_fold_limit_says_so(clean, monkeypatch):
-    from morphobricks_preprocessing.run_inputs import RunInputs
-
-    real = RunInputs._read.__func__
-
-    def legacy(cls, *args, **kwargs):
-        found = real(cls, *args, **kwargs)
-        checks = found.manifest.to_dict()["intensity_checks"]
-        del checks["repeat_fold_limit"]  # as a run older than the fold check wrote it
-        old = {**found.manifest.to_dict(), "intensity_checks": checks}
-        manifest = replace(found.manifest, manifest_version="6")._as_recorded(old)
-        return replace(found, manifest=replace(manifest, manifest_version="7"))
-
-    monkeypatch.setattr(RunInputs, "_read", classmethod(legacy))
-    found = recorded_page_inputs(clean.output, clean.experiment, ((), (None, "")))
-    assert found.findings.source == RECOMPUTED
-    assert found.findings.defaulted == ("repeat_fold_limit",)
-    assert "not the original run" in _source_note(found)
 
 
 def test_the_fold_map_never_rounds_a_named_ratio_below_the_limit(inputs):

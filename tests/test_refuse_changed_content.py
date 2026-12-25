@@ -5,7 +5,6 @@ once more after its last read (:meth:`RunInputs.refuse_changed_content`). What w
 stays accepted: masks declared after a first run, and a mask step run twice.
 """
 
-import json
 import os
 
 import numpy as np
@@ -20,7 +19,6 @@ from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.run import RunMode
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run_folder_errors import RunFolderError
-from older_manifests import as_version_7
 
 YX = prefill_mapping("YX")
 MASK = "Cells/ctrl/a.tif"
@@ -129,17 +127,6 @@ def test_a_run_without_content_checks_compares_sizes_and_times_only(tree):
     inputs.refuse_changed_content()
     (tree[0] / "ctrl/a.tif").unlink()
     assert _refused(inputs.refuse_changed_content).reasons == {"ctrl/a.tif": "fingerprint"}
-
-
-def test_a_version_7_run_recorded_no_mask_content_and_opens_as_before(tree):
-    out = _run(tree)
-    data = as_version_7(json.loads((out / "run_manifest.json").read_text("utf-8")))
-    (out / "run_manifest.json").write_text(json.dumps(data, indent=2), "utf-8")
-    _rewrite(tree[1] / MASK)
-    inputs = RunInputs.open(out)
-    inputs.refuse_changed_content()
-    _rewrite(tree[0] / "ctrl/a.tif")  # its images are compared
-    assert _refused(inputs.refuse_changed_content).reasons == {"ctrl/a.tif": "content"}
 
 
 def test_masks_declared_after_a_first_run_and_a_mask_step_run_twice_are_accepted(tree):

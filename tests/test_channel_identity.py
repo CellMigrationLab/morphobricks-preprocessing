@@ -320,23 +320,15 @@ def test_the_limits_are_typed_and_recorded_exactly():
     assert check_channel_identity(found, loose).findings == ()
 
 
-def test_limits_recorded_without_pair_tolerance_read_as_the_earlier_constant():
-    """Owner decision of 24 November 2026: absent ``pair_tolerance`` is 0.5, documented.
-
-    Earlier code used 0.5 as a constant and no released version recorded these limits, so the
-    absent key is read as that constant; every other key is still required, and an unknown or
-    invalid one is refused.
-    """
+def test_recorded_limits_are_read_strictly():
     entry = settings_entry(ChannelIdentitySettings(outlier_limit=4))
     assert entry is not None
-    del entry["pair_tolerance"]
-    read = recorded_settings(entry)
-    assert read == ChannelIdentitySettings(outlier_limit=4, pair_tolerance=0.5)
-    assert read.pair_tolerance == 0.5 and isinstance(read.pair_tolerance, float)
+    assert recorded_settings(entry) == ChannelIdentitySettings(outlier_limit=4)
     assert ChannelIdentitySettings(pair_tolerance=0).pair_tolerance == 0.0  # exact ties only
     for bad in (
-        {k: v for k, v in entry.items() if k != "partner_ratio"},  # only pair_tolerance may lack
-        {**entry, "pair_tolerance": 0.5, "pair_rule": 1},
+        {k: v for k, v in entry.items() if k != "partner_ratio"},
+        {k: v for k, v in entry.items() if k != "pair_tolerance"},
+        {**entry, "pair_rule": 1},
         {**entry, "pair_tolerance": -1},
         {**entry, "pair_tolerance": float("nan")},
         {**entry, "pair_tolerance": None},

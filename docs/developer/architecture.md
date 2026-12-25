@@ -293,7 +293,8 @@ sees two generations mixed.
 - **Manifest.** `manifest` (with `manifest_files`, `manifest_fields`, `manifest_versions`,
   `manifest_volume`, `manifest_checks`, `manifest_closed`) records the labels, axis roles, each image's size, pixel
   sizes and their source, settings, package versions, each file's fingerprint, the description's
-  digests, the table's digests and the run's warnings. Version 8 is written, and refused with any key it does not know; versions 7 and 6 are read.
+  digests, the table's digests and the run's warnings. Only version 8 is written and
+  read; a key it does not know is refused.
   A run of an older version is replaced by the next run, with a warning.
 - **Report.** `discovery_report` writes `discovery_report.json` and `.txt` on every run,
   including runs that stop; a stopped run writes only its report.

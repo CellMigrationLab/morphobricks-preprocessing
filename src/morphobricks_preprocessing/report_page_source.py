@@ -38,14 +38,11 @@ from .manifest_volume import ARTIFACTS_NOT_COMPUTED
 from .mask_representation import (
     BINARY,
     BINARY_VALUE_RULE,
-    LEGACY_NOTE,
     REPRESENTATION_FILENAME,
     VALUE_RULE,
     file_status,
-    predates_value_rule,
     read_checked,
     trusted_folder,
-    written_by_older_version,
 )
 from .mask_rules import MASK_CONTRADICTS_REPRESENTATION as BINARY_CONTRADICTION
 from .mask_scan import MASK_REPORT_FILENAME, MaskReport
@@ -207,14 +204,6 @@ def mask_page(
             issue = refused.get(entry["path"])
             if state != CHECKED and issue is not None and _concerns(issue, mask.representation):
                 state, message, changed = REFUSED, issue.message, False
-            elif (
-                state != CHECKED
-                and _unchanged(manifest, entry, (experiment_root, masks_root))
-                and not predates_value_rule(table, mask_id, mask.source_type, mask.representation)
-                and written_by_older_version(table, mask_id, entry, mask.source_type)
-            ):
-                # A v0.11.0 status names no folder: not yet checked (not grandfathered).
-                state, message = NOT_CHECKED, LEGACY_NOTE
             elif state != CHECKED:
                 # A mask step does not list a deleted file, so its record alone would not say so.
                 changed = not _unchanged(manifest, entry, (experiment_root, masks_root))
@@ -509,7 +498,7 @@ def _findings(manifest: object, rows: _Rows, report: Mapping | None) -> Findings
     intensity = rows.intensity(manifest.intensity_checks)
     identity = check_channel_identity(intensity.summaries, manifest.channel_identity)
     intensity = with_signal(intensity, (report or {}).get(FIELD))
-    return Findings(RECOMPUTED, intensity, identity, defaulted=manifest.intensity_defaulted)
+    return Findings(RECOMPUTED, intensity, identity)
 
 
 __all__ = [

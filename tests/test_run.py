@@ -24,7 +24,6 @@ from morphobricks_preprocessing import (
 )
 from morphobricks_preprocessing import planes as planes_module
 from morphobricks_preprocessing import run as run_module
-from older_manifests import as_version_6
 from plane_table_rows import edit_table
 from run_files import only_the_report
 from simulation import simulate_plane
@@ -527,9 +526,10 @@ def test_unreadable_manifest_is_rebuilt(experiment):
 
 def test_table_with_missing_rows_rereads_the_file(experiment, reads):
     first = run_described(experiment, TYX)
-    # Make a version 6 manifest claim more planes than the table holds for one file.
-    data = as_version_6(read_manifest(first.manifest_path).to_dict())
-    data["files"][0]["plane_count"] = 3
+    # Make the manifest claim more planes than the table holds for one file.
+    data = read_manifest(first.manifest_path).to_dict()
+    more = {"shape": [3, *data["files"][0]["shape"][1:]], "t_count": 3}
+    data["files"][0].update(more, plane_count=3, statistics_rows=3)
     first.manifest_path.write_text(json.dumps(data), encoding="utf-8")
     reads.clear()
     result = run_described(experiment, TYX)

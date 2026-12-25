@@ -39,7 +39,7 @@ from test_convert_run import SWAPPED, codes, swapped_experiment
 from test_links import _can_link
 
 WORK = ".mbconv"
-LEGACY = ".morphobricks-conversion.partial"  # the work folder's name before #482
+
 STORES = [
     pytest.param("ome-tiff", "ctrl/r1/a.tif", id="ome-tiff"),
     pytest.param("ome-zarr", "ctrl/r1/a.ome.zarr", id="ome-zarr"),
@@ -176,9 +176,9 @@ def _holder(pid=None, host=None, token="0123456789abcdef0123456789abcdef"):
     }
 
 
-def _leftover(copies, owner, extra=None, name=WORK):
+def _leftover(copies, owner, extra=None):
     """A work folder holding one written copy, its owner file and maybe ``extra``."""
-    work = copies / name
+    work = copies / WORK
     mine = work / "files/ctrl/r1/a.tif"
     mine.parent.mkdir(parents=True)
     mine.write_bytes(b"mine")
@@ -356,23 +356,6 @@ def test_the_copies_are_written_in_the_short_work_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(write_module, "write_named_copy", written)
     assert not convert_experiment(exp, SWAPPED, copies).written
     assert seen == [".mbconv/files/ctrl/r1/a.tif"]
-
-
-def test_a_work_folder_of_a_conversion_before_482_is_recovered(tmp_path):
-    exp, copies = swapped_experiment(tmp_path / "exp"), tmp_path / "copies"
-    _leftover(copies, {"kind": KIND, "holder": _holder()}, name=LEGACY)
-    result = convert_experiment(exp, SWAPPED, copies)
-    assert result.written and not (copies / LEGACY).exists() and not (copies / WORK).exists()
-
-
-def test_a_forged_work_folder_under_the_name_before_482_is_refused_and_kept(tmp_path):
-    exp, copies = swapped_experiment(tmp_path / "exp"), tmp_path / "copies"
-    _leftover(copies, {"kind": KIND}, name=LEGACY)
-    before = _tree(copies)
-    result = convert_experiment(exp, SWAPPED, copies)
-    assert not result.written and codes(result.issues) == ["conversion_work_folder_unowned"]
-    assert result.issues[0].paths == (LEGACY,)
-    assert _tree(copies) == before
 
 
 @pytest.mark.parametrize(("store", "copy"), STORES)
