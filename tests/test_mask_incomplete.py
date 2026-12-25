@@ -187,7 +187,8 @@ def test_the_run_and_the_mask_step_refuse_an_incomplete_mask(tmp_path, when):
 @pytest.mark.parametrize("how", [{"truncate": True}, {"volumetric": True, "tile": (1, 16, 16)}])
 def test_a_mask_cut_during_the_read_is_an_error_naming_it(tmp_path, monkeypatch, how):
     # A mapped file would end Python here (a bus error); a read gives an error.
-    path = _write(tmp_path / "m.tif", **how)
+    # Larger than what Python 3.14 reads ahead (128 KiB): else the cut file is already read.
+    path = _write(tmp_path / "m.tif", data=np.tile(DATA, (1, 4, 4)), **how)
     mask = _mask(tmp_path)
     done = []
 

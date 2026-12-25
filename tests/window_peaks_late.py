@@ -32,8 +32,8 @@ def make_workers_late(seconds):
     """Make every pool worker hold each call it ran for ``seconds`` before letting it go."""
     run = pool_threads._WorkItem.run
 
-    def late_run(self):
-        run(self)
+    def late_run(self, *args):  # Python 3.14 passes the worker's context
+        run(self, *args)
         if threading.current_thread() is not threading.main_thread():
             LATE_CALLS[0] += 1
             time.sleep(seconds)
