@@ -7,6 +7,7 @@ They live on their own so that the TIFF piece reader (:mod:`.tiff_pieces`), whic
 from __future__ import annotations
 
 import gzip
+from pathlib import Path
 from typing import ClassVar
 
 from .run_inputs_error import RunInputsError
@@ -53,6 +54,21 @@ def not_the_file(error: BaseException) -> bool:
             return True
         cause = cause.__cause__
     return False
+
+
+def copy_stopped(path: Path, error: BaseException) -> bool:
+    """Return whether an OME-Zarr folder is there without a metadata file it needs.
+
+    ``zarr`` says "not found", as for a folder that is gone or on a lost disk: the folder must
+    still be there and be listed.
+    """
+    cause: BaseException | None = error
+    while cause is not None and not isinstance(cause, FileNotFoundError):
+        cause = cause.__cause__
+    try:
+        return cause is not None and any(path.iterdir())
+    except OSError:
+        return False
 
 
 def image_at_fault(error: BaseException) -> bool:

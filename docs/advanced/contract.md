@@ -161,7 +161,8 @@ There is no converter (PQ7).
 replaces "fails the whole table" for the image's own fault). A failed channel measurement fails its
 whole image (HV3): none of its rows is in the table, never a part of them. The image is named in the
 warning `damaged_images_left_out`, on the report page and in the manifest's `damaged_images`, and
-`run` exits with status 3. So is an image whose header cannot be read. `image_at_fault` (§21) says
+`run` exits with status 3. So is an image whose header cannot be read.
+An OME-Zarr folder without a metadata file it needs is a copy that stopped, so it is damaged too. `image_at_fault` (§21) says
 whose fault it is. These still stop the run: too little memory, a disk or permission error or a
 missing package (`unreadable_tiff`, `unreadable_ome_zarr`, `unreadable_planes`), an image that
 changed after the run first read it (`source_changed_during_run`, checked for the damaged ones too,
