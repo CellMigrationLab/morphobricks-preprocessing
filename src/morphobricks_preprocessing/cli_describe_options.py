@@ -25,8 +25,9 @@ and save it (morphobricks.toml in the output folder); every check, run and masks
 command needs a published description.
 
 Fast publication from the command line creates a new description for an
-experiment with one shared channel list. Use the notebook to edit an existing
-description, change repeat pairing or describe acquisitions with different
+experiment with one shared channel list. The same command given again adds the
+folders that joined since. Use the notebook to edit an existing description,
+change repeat pairing or describe acquisitions with different
 channel lists or orders.""",
         epilog="""\
 Example (two fluorescence channels stored in the order collagen, fibronectin):
@@ -70,6 +71,20 @@ true. Then check and run preprocessing.""",
         "When a question is still open, exit with status 1 and list it",
     )
     return describe
+
+
+def _add_planned(describe: argparse.ArgumentParser) -> None:
+    """Add ``--planned``: folders whose images are still to come (:mod:`.added_folders`)."""
+    describe.add_argument(
+        "--planned",
+        action="append",
+        default=[],
+        metavar="FOLDER",
+        help="a folder you will add later, for example control/day2/A01 (repeatable), so that a "
+        "live session can measure its images as soon as they are saved. Give it with the other "
+        "options and --publish. Once its images are there, give the same command again to add "
+        "the folder to the description",
+    )
 
 
 def _add_dimension_options(describe: argparse.ArgumentParser) -> None:
@@ -146,3 +161,4 @@ def _add_fast_options(describe: argparse.ArgumentParser) -> None:
     )
     _add_dimension_options(describe)
     add_consumer_options(describe)  # Spec ADR 0009 (O7): fast-mode publication only
+    _add_planned(describe)

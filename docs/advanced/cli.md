@@ -107,7 +107,8 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 - Give `--comparable` only if the samples of each biological repeat were prepared and acquired
   comparably. Never give it just to get past the question.
 - `--confirmed-on` is the day of your statements; it is never read from the clock.
-- Fast publication creates a new description only. Use the notebook to edit an existing
+- The same command given again [adds folders that joined since](#a-well-a-condition-or-a-day-added-later).
+  Use the notebook to edit an existing
   description, change repeat pairing or describe acquisitions with different channel lists or
   orders, tagging those acquisitions on their own (see [Different channel
   layouts](describe-your-experiment.md#different-channel-layouts-strict-answers)).
@@ -128,6 +129,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 | `--image-type channels\|rgb` | `channels`: separate stains or markers; `rgb`: colour images (then `--channels R,G,B`). Never inferred | none |
 | `--accept-ids` | Accept every proposed ID; review them with a preview first | off |
 | `--id FOLDER=ID` | Give a folder an ID without renaming it (repeatable) | none |
+| `--planned FOLDER` | A folder you will add later, such as `control/day2/A01` (repeatable) | none |
 | `--comparable` | Your statement that each biological repeat's folders were prepared and acquired comparably | off |
 | `--confirmed-on YYYY-MM-DD` | The date of your statements | none |
 | `--rgb-header-override [FOLDER]` | The three interleaved samples are R, G, B although the TIFF header does not say RGB (repeatable with a folder) | off |
@@ -186,7 +188,7 @@ morphobricks-preprocessing describe my_experiment --channels R,G,B --image-type 
 
 ### When a description is already published
 
-`describe` never changes a published description. It compares it with the folders instead: how
+Without the options of a new description, `describe` changes nothing in a published one. It compares it with the folders instead: how
 many acquisitions are as published, which are new or gone, which image counts changed, which
 units' image headers no longer fit their published channels and which repeats must be confirmed
 again. The headers are compared as the notebook compares them on reopening, so a header
@@ -210,6 +212,38 @@ tagging the channels again; a saved header name that a new tag drops is confirme
 | `--publish`, published description no longer matches the folders | The new, gone or changed folders; the file is left as it is | 1 |
 | Fast-mode options (`--channels`, `--image-type`, `--accept-ids`, `--comparable`, `--confirmed-on`) or `--id` with a published description | Refused | 1 |
 | An error (experiment folder not found, unreadable description, refused ID) | The error | 1 |
+
+### A well, a condition or a day added later
+
+Give the whole command that described the experiment again, with the day on which you confirm the new
+folders:
+
+```bash
+morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type channels \
+    --accept-ids --comparable --confirmed-on 2026-12-05 --publish
+morphobricks-preprocessing run my_experiment
+```
+
+- New folders are added. Every published answer stays, with its date.
+- `--comparable` and `--confirmed-on` confirm the repeats that a folder joined, on the same day too.
+- The new folders must have the same channels in the same order. If not, describe them in the notebook.
+- An ID that is already published cannot be changed this way.
+
+**Planned folders.** During an acquisition, name the folders before their images exist:
+
+```bash
+morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type channels \
+    --accept-ids --comparable --confirmed-on 2026-12-04 --publish \
+    --planned control/day2/A01 --planned drug/day2/B01
+```
+
+- They are kept in `planned_folders.json` in the output folder, not in the description. The plan you give
+  last replaces the one before.
+- You can plan at any time, also on a later day: give the whole command with the day of the plan. The
+  description and its dates stay as they are. Without `--publish`, nothing is saved.
+- A live session can then measure their images as soon as they are saved, provisionally.
+- When the acquisition ends, give the command again without `--planned`. It adds the folders and confirms
+  their repeats, now that you have seen the images. `run` refuses folders that were not added.
 
 ## Declaring existing masks or adding new masks (`declare-masks`)
 

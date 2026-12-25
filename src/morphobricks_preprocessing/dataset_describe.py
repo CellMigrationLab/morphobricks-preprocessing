@@ -37,6 +37,7 @@ from pathlib import Path
 
 from ._damaged_images import DAMAGED_CODE as DAMAGED_CODE
 from ._damaged_images import damaged_issues
+from .added_folders import _with_published
 from .axes import AxisMapping, AxisReview, prefill_experiment_mapping, reference_axes
 from .axis_review import review_axes
 from .channel_order import CHANNEL_ORDER_DIFFERS as CHANNEL_ORDER_DIFFERS
@@ -325,8 +326,8 @@ def describe_fast(
     (Spec ADR 0009, O7), with the roles the headers name; a refused check publishes nothing.
     ``missing_as_singleton``: the user's answer that an image lacking some of the axes has one
     plane along them, judged by the roles the headers suggest, as ``check`` does.
-    For a scan with a published description (give ``draft``, the draft of a new one) nothing is
-    ever written: ``unchanged`` says whether the statements are the published ones.
+    For a scan with a published description (give ``draft``) only folders that joined since are
+    published (:mod:`.added_folders`); ``unchanged``: the statements are the published ones.
     """
     if not isinstance(consumer, ConsumerRequest):
         consumer = request_from(consumer, consumer_manifests, no_consumer=no_consumer)
@@ -350,6 +351,8 @@ def describe_fast(
         rgb_override=override,
     )
     blockers += unknown
+    if answers is not None and scan.published is not None and scan.reconciliation.new:
+        answers, blockers = _with_published(answers, draft, scan.published)
     axes, misfit = _roles_given(statements.axes, inspected)
     if misfit is not None:
         blockers.append(misfit)
@@ -375,9 +378,9 @@ def describe_fast(
     if refused:  # an image whose header cannot be read is never published unchecked
         return replace(base, answers=answers, issues=tuple(refused))
     gate = (consumer, statements.image_type)
-    made = _checked_fast(
-        replace(base, answers=answers), draft, inspected.files, publish, gate, (axes, review)
-    )
+    base = replace(base, answers=answers)
+    day = statements.confirmed_on if publish else None
+    made = _checked_fast(base, draft, inspected.files, day, gate, (axes, review))
     done = made.published or made.unchanged
     return _with_z_question(made, inspected, axes) if done else made
 
@@ -413,11 +416,11 @@ def _checked_fast(
     base: DatasetDescription,
     draft: Draft,
     headers: list,
-    publish: bool,
+    publish: str | None,
     consumer: tuple[ConsumerRequest | None, str] = (None, ""),
     confirmed: tuple[AxisMapping | None, AxisReview | None] = (None, None),
 ) -> DatasetDescription:
-    """Build the candidate, check every image against it, then publish when asked.
+    """Build the candidate, check every image against it, then publish on the day ``publish``.
 
     ``confirmed``: the axis roles the user gave and their review, or None for both.
     """
@@ -429,8 +432,7 @@ def _checked_fast(
     read = {meta.relative_path for meta in headers}  # the others are excluded or damaged
     excluded = {image for image in base.scan.discovery.images if image not in read}
     headers_of = (candidate, base.scan.discovery, headers, excluded)
-    mappings = {} if review is None else review.file_mappings
-    roles = {path: found.roles for path, found in mappings.items()}
+    roles = {} if review is None else {p: f.roles for p, f in review.file_mappings.items()}
     report = check_physical(
         candidate, base.scan.discovery, headers, excluded=tuple(sorted(excluded)), roles=roles
     )
@@ -447,17 +449,20 @@ def _checked_fast(
         consumer[0], base.scan, axes=axes, image_type=consumer[1], issues=found.issues
     )
     found = gated(found, gate)
-    if base.scan.published is not None:  # described before: the same again, or a change
+    sha = base.answers.base_sha256  # "absent", or that of the description new folders join
+    if base.scan.published is not None and sha == "absent":  # the same again, or a change
         if not found.ready or not _same_statements(candidate, base.scan.published.description):
             return found
         return replace(found, unchanged=True, run_axes=_run_axes(headers, axes))
-    if not publish or not found.ready:
+    if publish is None or not found.ready:
         return found
     if (refused := rechecked(found, gate)) is not None:  # just before publication
         return refused
     output = base.scan.output_folder
     output.mkdir(parents=True, exist_ok=True)
-    publication = publish_description(output, candidate, base_sha256="absent", write_design=True)
+    publication = publish_description(
+        output, candidate, base_sha256=sha, recorded_on=publish, write_design=True
+    )
     return replace(found, publication=publication, run_axes=_run_axes(headers, axes))
 
 

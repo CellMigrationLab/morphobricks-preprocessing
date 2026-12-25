@@ -47,6 +47,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from .added_folders import differences, ids_there, plan_folders, write_plan
 from .cli_consumer import consumer_keywords, consumer_options_given
 from .cli_describe_options import add_describe_parser as add_describe_parser
 from .cli_next_steps import NO_AXES, SINGLE_PLANES, SPLIT, next_steps
@@ -75,7 +76,7 @@ from .draft import Draft, draft_from_discovery
 from .draft_answers import valid_day
 from .report import format_issues
 from .run.description_file import PublicationRefused
-from .validation import has_errors
+from .validation import has_errors, plural
 
 FAST_HINT = (
     "\nFast mode is the default for a new description (one channel list for the experiment, "
@@ -112,9 +113,9 @@ AXES_ONLY_FAST = (
 )
 PUBLISHED_UNCHANGED = (
     "{options} would change the published description in {output}, which describe never "
-    "changes. Nothing was written. To check the experiment against it, repeat the command "
-    "without these options. To change it, use the notebook's step 6 (Check and save); or publish a "
-    "new description into another output folder (--output)."
+    "changes; it only adds new folders. Nothing was written. To check the experiment against "
+    "it, repeat the command without these options. To change it, use the notebook's step 6 "
+    "(Check and save); or publish a new description into another output folder (--output)."
 )
 NOT_IN_DRAFT = (
     "the channels of each acquisition, the image type and the meaning of the masks are not "
@@ -154,14 +155,18 @@ PREVIEW_NOTE = (
 
 PUBLISHED_NOTE = (
     "This experiment already has a published description. The command displays it but does "
-    "not change its channel list or experimental design. To edit it, open the existing "
-    "description in the notebook and use Check and save."
+    "not change its channel list or experimental design. To add new folders, give the whole "
+    "command that made it again, with --publish. To edit it, open the existing description in "
+    "the notebook and use Check and save."
 )
 """Said whenever describe shows an existing description (review P1.4)."""
 
 
-def _scan_refused(scan: DatasetScan) -> bool:
-    """Print what the scan found; return True when it stops the command."""
+def _refused(args: argparse.Namespace, scan: DatasetScan) -> bool:
+    """Print what the scan found, or a plan's missing options; return True when it stops."""
+    if args.planned and (args.strict or args.channels is None or not args.publish):
+        print(_PLAN_NEEDS_ALL)
+        return True
     if has_errors(scan.issues):
         print(format_issues(scan.issues))
         return True
@@ -175,7 +180,7 @@ def _scan_refused(scan: DatasetScan) -> bool:
 def describe_command(args: argparse.Namespace) -> int:
     """Print the draft (or the comparison with the published description); return the status."""
     scan = scan_dataset(args.experiment, args.output, exclude=args.exclude)
-    if _scan_refused(scan):
+    if _refused(args, scan):
         return 1
     root, output = scan.experiment, scan.output_folder
     found = scan.published
@@ -233,7 +238,12 @@ def _described_again(args: argparse.Namespace, scan: DatasetScan) -> int | None:
     """
     if args.strict or args.channels is None:
         return None
-    draft, refusals = apply_ids(draft_from_discovery(scan.discovery, scan.excluded), args.id)
+    if scan.reconciliation is not None and scan.reconciliation.new:
+        return _folders_added(args, scan)
+    if args.planned:
+        return _planned_alone(args, scan)
+    draft = draft_from_discovery(scan.discovery, scan.excluded)
+    draft, refusals = apply_ids(draft, args.id)
     if refusals:
         return None
     result = describe_fast_dataset(
@@ -250,6 +260,56 @@ def _described_again(args: argparse.Namespace, scan: DatasetScan) -> int | None:
     if args.publish:
         _print_next(args, scan, result)
     return 0
+
+
+def _planned_alone(args: argparse.Namespace, scan: DatasetScan) -> int:
+    """Plan folders while the description stays as it is; return the status."""
+    draft = _named(args, scan.draft)
+    if draft is None:
+        return 1
+    if differ := differences(_statements(args), draft, scan.published):
+        print(_NOT_PLANNED)
+        print("\n".join(f"  - {item}" for item in differ))
+        return 1
+    return 0 if _planned(args, scan) else 1
+
+
+def _folders_added(args: argparse.Namespace, scan: DatasetScan) -> int:
+    """Add the folders that joined since the publication; print what happens; return the status."""
+    draft = _named(args, scan.draft)
+    if draft is None:
+        return 1
+    lines = reconciliation_lines(scan.reconciliation, scan.output_folder)
+    return describe_fast(args, scan, draft, lines)
+
+
+def _planned(args: argparse.Namespace, scan: DatasetScan) -> bool:
+    """Keep the planned folders beside the published description; return False when refused."""
+    if not args.planned:
+        return True
+    found = (scan.discovery, scan.excluded, scan.draft)
+    plan, problems = plan_folders(args.planned, args.id, args.confirmed_on, found)
+    if problems:
+        print(_NOT_PLANNED)
+        print("\n".join(f"  - {item}" for item in problems))
+        return False
+    path = write_plan(scan.output_folder, plan)
+    print(_PLANNED.format(count=plural(len(plan.folders), "planned folder"), path=path))
+    print("\n".join(f"  {folder}" for folder in plan.folders))
+    return True
+
+
+_NOT_PLANNED = "The planned folders were not saved:"
+_PLAN_NEEDS_ALL = (
+    f"{_NOT_PLANNED} --planned goes with the whole command that describes the experiment "
+    "(--channels, --image-type, --accept-ids, --comparable, --confirmed-on) and --publish. "
+    "Nothing was written."
+)
+_PLANNED = (
+    "{count} saved to {path}. A live session can measure their images as soon as they are saved. "
+    "Before the final run, give this command again without --planned: it adds the folders and "
+    "confirms their repeats."
+)
 
 
 def _ignored_options(args: argparse.Namespace, *, published: bool, output: Path) -> str | None:
@@ -274,7 +334,7 @@ def _named(args: argparse.Namespace, draft: Draft) -> Draft | None:
     if args.id and args.strict:
         print(ID_ONLY_NEW)
         return None
-    named, refusals = apply_ids(draft, args.id)
+    named, refusals = apply_ids(draft, ids_there(args.id, args.planned, draft))
     if refusals:
         print("Nothing was written. These IDs cannot be used:")
         print("\n".join(f"  - {item}" for item in refusals))
@@ -358,7 +418,7 @@ def describe_fast(
             print()
         print(PREVIEW_NOTE)
         return 0
-    if not _fast_published(result, refused):
+    if not _fast_published(result, refused) or not _planned(args, scan):
         return 1
     _print_next(args, scan, result)
     return 0

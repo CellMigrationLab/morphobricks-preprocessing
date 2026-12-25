@@ -331,7 +331,8 @@ A refusal raises `workflow.FieldRefused` with its `code`, and nothing of the ima
 |---|---|
 | `field_still_written` | Its size or modification time changed: try again when it is saved. |
 | `field_not_readable` | It is incomplete or damaged. |
-| `field_not_described` | Its folder is not in the published description: add it there first. |
+| `field_not_described` | Its folder is not in the published description, and not planned: [add it](cli.md#a-well-a-condition-or-a-day-added-later). |
+| `plan_not_readable` | The file of planned folders was changed by hand: plan them again. |
 | `field_has_empty_planes` | Every pixel of a plane is 0: it may not be saved yet. If zeros are what was measured, say so with `allow_zero_planes=True`. |
 | `field_excluded` | You excluded it from the experiment's run. |
 | `field_does_not_fit`, `field_not_accepted` | The description, the experiment's own run or the small run would refuse it: read `issues`. |

@@ -1,0 +1,2 @@
+- **A new well, condition or day can be added from the command line.** Give the `describe` command that described the experiment again: it adds the folders that joined since, and keeps every published answer. Before, this took the notebook.
+- **Planned folders.** `describe ... --planned control/day2/A01` names folders before their images exist. `register_field` then takes their first image at once, provisionally. The folders join the description, and their repeats are confirmed, once the images are there.
