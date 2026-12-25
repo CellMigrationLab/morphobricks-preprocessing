@@ -47,7 +47,8 @@ def test_check_exits_with_0_on_warnings(experiment, tmp_path, capsys):
 
 
 def test_check_and_run_exit_with_1_on_an_error(experiment, tmp_path, capsys):
-    write_file(experiment / "ctrl" / "day1" / "bad.tif", b"garbage")
+    for image in experiment.rglob("*.tif"):  # not one good image is left
+        write_file(image, b"garbage")
     output = tmp_path / "out"
     assert main_described(["check", str(experiment), "--output", str(output)]) == 1
     assert main_described(["run", str(experiment), "--output", str(output), "--axes", "YX"]) == 1
