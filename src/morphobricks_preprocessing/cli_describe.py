@@ -113,9 +113,9 @@ AXES_ONLY_FAST = (
 )
 PUBLISHED_UNCHANGED = (
     "{options} would change the published description in {output}, which describe never "
-    "changes; it only adds new folders. Nothing was written. To check the experiment against it, "
-    "repeat the command without these options. To change it, use the notebook's step 6 (Check and save); or publish a "
-    "new description into another output folder (--output)."
+    "changes; it only adds new folders. Nothing was written. To check the experiment against "
+    "it, repeat the command without these options. To change it, use the notebook's step 6 "
+    "(Check and save); or publish a new description into another output folder (--output)."
 )
 NOT_IN_DRAFT = (
     "the channels of each acquisition, the image type and the meaning of the masks are not "
