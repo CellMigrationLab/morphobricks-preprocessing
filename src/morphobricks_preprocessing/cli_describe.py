@@ -50,9 +50,9 @@ from pathlib import Path
 from .cli_consumer import consumer_keywords, consumer_options_given
 from .cli_describe_options import add_describe_parser as add_describe_parser
 from .cli_next_steps import NO_AXES, SINGLE_PLANES, SPLIT, next_steps
-from .damaged_images import DAMAGED_CODE
 from .dataset_describe import (
     CHANNEL_ORDER_DIFFERS,
+    DAMAGED_CODE,
     DatasetDescription,
     FastStatements,
     tagged_headers,

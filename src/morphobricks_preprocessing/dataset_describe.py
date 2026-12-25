@@ -41,6 +41,7 @@ from .channel_order import CHANNEL_ORDER_DIFFERS as CHANNEL_ORDER_DIFFERS
 from .channel_order import agreement, header_order_issues
 from .consumer_describe import describe_gate, gated, rechecked
 from .consumer_request import BundledManifests, ConsumerRequest, request_from
+from .damaged_images import DAMAGED_CODE as DAMAGED_CODE
 from .damaged_images import damaged_issues
 from .dataset_axes import AxisAnswer, axes_for_run
 from .dataset_scan import DatasetScan, id_list, require_bool
