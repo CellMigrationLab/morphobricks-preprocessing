@@ -237,3 +237,15 @@ def test_a_folder_whose_only_image_is_damaged_is_named(tmp_path, experiment, cap
     status, printed = described(experiment, tmp_path / "out", capsys)
     assert status == 1 and "Not published" not in printed
     assert f"2 images cannot be read and were left out: {GOOD[0]}" in printed
+
+
+def test_a_damaged_image_is_named_and_does_not_block_the_run(experiment):
+    from test_notebook_ui import confirmed
+
+    cut_short(experiment / BAD)
+    nb = confirmed(experiment)
+    assert "Ready, with 1 warning to read" in nb.folder_status.value
+    assert BAD in nb.folder_issues.value
+    assert "left out" in nb.folder_issues.value
+    result = nb.run()
+    assert result.written and result.damaged == (BAD,)
