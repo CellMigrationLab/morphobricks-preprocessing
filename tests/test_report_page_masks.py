@@ -157,7 +157,7 @@ def test_an_image_in_doubt_keeps_the_row_that_says_fit_was_not_checked(inputs):
     page = replace(inputs, masks=replace(inputs.masks, files=files))
     section = more.masks_section(page)
     assert section.chips == ("check", "format")
-    row = _checked_card(page, [section], [])  # the other masks were not checked for their fit
+    row = _checked_card(page, [section], [], ())  # the other masks were not checked for their fit
     assert "Not checked, or only in part" in row and "Fit not checked" in row
     assert "in 1 image the outlines may not match" in row
     fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
@@ -172,7 +172,7 @@ def test_partly_checked_masks_keep_both_statements(inputs):
     page = replace(inputs, masks=replace(inputs.masks, files=files))
     section = more.masks_section(page)
     assert section.chips == ("check", "partial")
-    row = _checked_card(page, [section], [])
+    row = _checked_card(page, [section], [], ())
     assert "1 not checked yet" in row and "in 1 image the outlines may not match" in row
 
 

@@ -24,7 +24,7 @@ from morphobricks_preprocessing import prefill_mapping, report_kit, report_page_
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.image_qc import METRICS
 from morphobricks_preprocessing.notebook_report_link import report_link_html
-from morphobricks_preprocessing.report_page import MAX_PAGE_BYTES, failure_page, render_page
+from morphobricks_preprocessing.report_page import MAX_PAGE_BYTES, failure_page
 from morphobricks_preprocessing.report_page_model import CHECKED, NO_LONGER, RECOMPUTED, scrub
 from morphobricks_preprocessing.report_page_qc import QC_METRICS, metric_info
 from morphobricks_preprocessing.report_page_source import (
@@ -35,6 +35,7 @@ from morphobricks_preprocessing.report_page_source import (
 from morphobricks_preprocessing.run import mask_step, pipeline, report_step
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.testing import make_clean_run
+from report_page_fixtures import render_page
 
 ASSETS = Path(report_kit.__file__).parent / "report_assets"
 BUNDLE_SHA256 = "79542150855a52c567260e3137095dbe2b744e6d702a5cabe67da246942fba7a"

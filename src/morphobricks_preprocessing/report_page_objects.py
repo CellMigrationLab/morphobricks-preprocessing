@@ -28,7 +28,7 @@ from .manifest_files import FileEntry
 from .report_kit import esc, table_html
 from .report_page_design import MIN_REPRODUCIBLE, named
 from .report_page_mask_shots import CONDITIONS
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .report_page_outlines import (
     missing_outlines,
     missing_steps,
@@ -250,7 +250,12 @@ def objects_card(inputs: PageInputs) -> list[Action]:
         if found:
             body += f"<h3>{esc(few[0])}</h3><p>{esc(few[1])}</p>{few[2]}"
         title, text = missing_title(inputs, missing), missing_text(inputs, missing)
-        return [Action("check", title, text, steps, body, ("masks",))]
+        about = About(
+            "outlines_missing",
+            masks=tuple(m.mask for m in missing),
+            conditions=tuple(c for m in missing for c in m.conditions),
+        )
+        return [Action("check", title, text, steps, body, ("masks",), about=about)]
     return [Action("know", few[0], few[1], few_steps, few[2], ("masks",))] if found else []
 
 

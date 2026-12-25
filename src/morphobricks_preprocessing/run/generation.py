@@ -59,6 +59,7 @@ from ..discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEX
 from ..image_qc_record import IMAGE_QC_FILENAME
 from ..manifest import MANIFEST_FILENAME, file_sha256, manifest_bytes
 from ..mask_scan import MASK_REPORT_FILENAME
+from ..report_findings import FINDINGS_FILENAME
 from .execution import EXECUTION_FILENAME
 
 logger = logging.getLogger(__name__)
@@ -77,6 +78,7 @@ MOVED_IN_ORDER = (
     EXECUTION_FILENAME,
     REPORT_TEXT_FILENAME,
     REPORT_FILENAME,
+    FINDINGS_FILENAME,
     REPORT_HTML_FILENAME,
 )
 """The files moved into place after the commit, in this order (the manifest is the commit)."""

@@ -17,7 +17,6 @@ from morphobricks_preprocessing.illumination_text import EVERY, dark_corners
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.mask_follow import Follows, ImageFollow, Separation
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_film_checks import dark_points, odd_card
 from morphobricks_preprocessing.report_page_films import CONDITIONS, films_overview, shown_films
@@ -35,7 +34,7 @@ from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_unread import importance
 from morphobricks_preprocessing.signal_checks import FIELD, SIGNAL_CHECKS_VERSION
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import intensity, with_findings
+from report_page_fixtures import intensity, render_page, with_findings
 from test_illumination import FLAT, SIDE, group, only
 from test_report_page_film_checks import EVEN, dimmed, movies
 from test_report_page_outlines import EACH, experiment, pairs

@@ -26,6 +26,7 @@ FILES = (
     "discovery_report.json",
     "discovery_report.txt",
     "report.html",
+    "report_findings.json",
     "run_execution.json",
     "check_headers.json",
     "experiment_design.csv",

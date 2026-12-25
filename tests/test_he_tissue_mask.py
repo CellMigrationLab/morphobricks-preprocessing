@@ -22,7 +22,6 @@ import tifffile
 
 pytest.importorskip("skimage")
 
-from morphobricks_normalization import stain  # noqa: E402
 from morphobricks_normalization.optical_density import check_white, optical_density  # noqa: E402
 from morphobricks_normalization.regions import check_region  # noqa: E402
 from morphobricks_normalization.scalar_inputs import rgb_yxc  # noqa: E402
@@ -106,11 +105,10 @@ def test_it_writes_the_region_and_the_exact_bm15_line(run, verified):
     )
     rgb, _ = synthetic_he()
     pixels = np.ascontiguousarray(np.moveaxis(rgb, -1, 0))
-    scalar = stain.to_scalar(pixels, axes="CYX", preset="he_eosin")
-    od, floored = optical_density(rgb_yxc(pixels, "CYX"), check_white((255, 255, 255)))
+    _, floored = optical_density(rgb_yxc(pixels, "CYX"), check_white((255, 255, 255)))
     record = json.loads(lineage(run))
     brightness = rgb.sum(axis=-1) / (3 * 240)  # the glass of the image is (240, 240, 240)
-    expected = tissue_components(scalar.image, scalar.exclusion, od, record["rule"], brightness)
+    expected = tissue_components(brightness, record["rule"])
     written = tifffile.imread(run.masks_root / OUT)
     assert written.dtype == np.uint8 and np.array_equal(written, expected.keep.astype(np.uint8))
     assert tuple(record) == BM15_LINE_KEYS
@@ -172,7 +170,7 @@ def test_the_preview_writes_nothing_and_matches_the_written_file(run, verified):
 
 
 def test_an_all_zero_mask_is_written_as_a_valid_empty_region(tmp_path, verified):
-    white = np.full((48, 48, 3), 250, np.uint8)  # all background: 2304 px >= 1000
+    white = np.full((48, 48, 3), 250, np.uint8)  # all background: 2304 px >= 800
     run = rgb_run(tmp_path, {"a.tif": white})
     result = run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     assert result.fractions["kept"] == 0.0
@@ -293,17 +291,13 @@ def test_other_refusals_before_any_read(run, monkeypatch, tmp_path):
     no_reads(monkeypatch)
     with pytest.raises(RunInputsError, match="CTRL/rep1/z.tif is not an image of this run"):
         run.he_tissue_mask(f"{UNIT}/z.tif", output_mask_id="HETissue")
-    with pytest.raises(
-        ValueError, match="known rules are he_tissue_v1, he_tissue_v2, he_tissue_v3"
-    ):
+    with pytest.raises(ValueError, match="known rules are he_tissue_v3"):
         run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule="he_tissue_v4")
     # A list of rules is a clear TypeError, not an unhashable one (issue #345).
-    with pytest.raises(
-        TypeError, match="a str such as he_tissue_v1, he_tissue_v2, he_tissue_v3; got list"
-    ):
-        run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule=["he_tissue_v1"])
+    with pytest.raises(TypeError, match="a str such as he_tissue_v3; got list"):
+        run.he_tissue_mask(IMAGE, output_mask_id="HETissue", rule=["he_tissue_v3"])
     with pytest.raises(TypeError, match="The rule is one ID, a str"):
-        run.preview_he_tissue_mask(IMAGE, rule=["he_tissue_v1"])
+        run.preview_he_tissue_mask(IMAGE, rule=["he_tissue_v3"])
     monkeypatch.setitem(__import__("sys").modules, "skimage", None)  # a blocked import
     monkeypatch.setattr(helper, "hed_matrix", helper.hed_matrix.__wrapped__)
     with pytest.raises(ImportError, match=r'pip install "morphobricks-preprocessing\[he-mask\]"'):

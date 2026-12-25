@@ -34,8 +34,7 @@ snapshot of the table), and opens files only to read them.
 
 The derived ``experiment_design.csv`` is an output only (Spec ADR 0002 AR11 (3)): its SHA-256
 is checked at open with the other outputs, but it is not read back. A brick takes the repeat
-groups from the published description (``Fov.repeat_group``, :meth:`RunInputs.resolve_request`);
-``RunInputs.design()`` was removed in v0.5.1 (SWEEP-PP).
+groups from the published description (``Fov.repeat_group``, :meth:`RunInputs.resolve_request`).
 """
 
 from __future__ import annotations
@@ -97,6 +96,7 @@ from .run_inputs_checks import (
 from .run_inputs_consumer import ConsumerInputs
 from .run_inputs_error import DescriptionRequiredError, ZarrNotInstalledError
 from .run_inputs_error import RunInputsError as RunInputsError  # re-exported (moved)
+from .run_inputs_findings import FindingInputs
 from .run_inputs_groups import GroupInputs
 from .run_inputs_image import LazyImage as LazyImage  # re-exported (moved)
 from .run_inputs_mask import MaskInputs, given_masks_root
@@ -210,6 +210,7 @@ class Fov:
 class RunInputs(
     SemanticInputs,
     ConsumerInputs,
+    FindingInputs,
     GroupInputs,
     ProjectionInputs,
     ResolvingInputs,

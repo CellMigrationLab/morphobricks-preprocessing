@@ -8,7 +8,7 @@ Keikhosravi (2021), doi 10.5281/zenodo.4550300, licensed CC-BY-4.0
 the file's. It spans the core's edge: grey glass on the left, stroma with nuclei and a lumen on the
 right. The scanner's glass is near (127, 135, 145), not white, and the file's photometric tag says
 MINISBLACK although its three samples are R, G, B (the run reads it with the RGB header override):
-the images on which ``he_tissue_v1`` kept 0 % (issue of 3 December 2026).
+the images on which a rule with a fixed white kept 0 % (issue of 3 December 2026).
 
 Run once, from the repository root, with the record's ``validation2.zip`` downloaded:
 

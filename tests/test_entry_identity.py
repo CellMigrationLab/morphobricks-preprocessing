@@ -69,9 +69,10 @@ def test_another_egg_info_library_stays_uncertain_and_the_fix_names_it(tmp_path,
     )
 
 
-def test_the_fix_for_the_brick_itself_is_the_adrs():
+def test_the_fix_for_the_brick_itself_names_only_what_is_checked():
+    """No installed file is hashed (ADR 0007, 25 December 2026): the fix does not ask for it."""
     assert uncertain_code_fix("fakepkg") == (
-        "Install a released fakepkg (not editable, its files as its RECORD lists them), or give "
+        "Install a released fakepkg with pip (not editable, with its RECORD file), or give "
         "another --output."
     )
     editable = uncertain_code_fix("fakepkg", ("lib", "1.0", "editable install"))

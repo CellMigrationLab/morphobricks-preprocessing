@@ -233,6 +233,17 @@ def not_looked_at(inputs: PageInputs) -> str:
     return "; ".join(found)
 
 
+def not_looked_text(inputs: PageInputs) -> str:
+    """Return :func:`not_looked_at` as the page's sentence; empty when there is nothing."""
+    gap = not_looked_at(inputs)
+    return f"Not looked at: {gap}." if gap else ""
+
+
+def not_checked(inputs: PageInputs) -> tuple[str, ...]:
+    """Return the page's texts on what was not checked, for the record beside it."""
+    return tuple(text for text in (quality_gap(inputs), not_looked_text(inputs)) if text)
+
+
 def quality_gap(inputs: PageInputs) -> str:
     """Return which images had no check of quality or brightness; empty when all had."""
     files = inputs.manifest.files
@@ -270,7 +281,9 @@ __all__ = [
     "is_projection",
     "listed_time_points",
     "named_series",
+    "not_checked",
     "not_looked_at",
+    "not_looked_text",
     "over_time",
     "quality_gap",
     "series_card",

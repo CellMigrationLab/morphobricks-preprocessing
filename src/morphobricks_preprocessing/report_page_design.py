@@ -21,7 +21,7 @@ from .description_rules import SINGLE
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc
-from .report_page_data import calibrated
+from .report_page_data import unsized
 from .report_page_front import over_time
 from .report_page_model import Action, PageInputs, Picture, scrub
 from .report_page_svg import number
@@ -241,11 +241,13 @@ def comparison_text(inputs: PageInputs) -> str:
 
 def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]:
     """Return one sentence per channel imaged in fewer repeats than its condition has."""
-    return [text for _, text in gaps_by_channel(inputs, found)]
+    return [text for _, text, _ in gaps_by_channel(inputs, found)]
 
 
-def gaps_by_channel(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[tuple[str, str]]:
-    """Return the channels of :func:`channel_gaps`, each with its sentences."""
+def gaps_by_channel(
+    inputs: PageInputs, found: Mapping[str, set[str]]
+) -> list[tuple[str, str, tuple[str, ...]]]:
+    """Return the channels of :func:`channel_gaps`, each with a sentence and its conditions."""
     ids = inputs.repeat_names
     having: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for entry in inputs.manifest.files:
@@ -259,15 +261,16 @@ def gaps_by_channel(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[t
         fewer = {
             inputs.condition(c): (n, total) for c, (n, total) in counts.items() if 0 < n < total
         }
+        lacking = tuple(c for c, (n, total) in counts.items() if n < total)
         if absent:
             those = "that" if len(absent) == 1 else "those"
             text = (
                 f"Channel {channel} was not imaged in {named(absent)}, so it cannot be compared "
                 f"between {those} and the other conditions."
             )
-            lines.append((channel, text))
+            lines.append((channel, text, lacking))
         if fewer:
-            lines.append((channel, _fewer_repeats(channel, fewer, len(found))))
+            lines.append((channel, _fewer_repeats(channel, fewer, len(found)), lacking))
     return lines
 
 
@@ -347,9 +350,9 @@ def control_card(inputs: PageInputs) -> list[Action]:
 
 
 def pixel_size_text(inputs: PageInputs) -> str:
-    """Return what a missing pixel size means and how to give it; empty when none is missing."""
+    """Return what a missing pixel size means and how to give it; empty when none is unknown."""
     files = inputs.manifest.files
-    missing = len(files) - calibrated(files)
+    missing = unsized(files)
     if not missing:
         return ""
     return (

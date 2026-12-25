@@ -9,6 +9,11 @@ the warnings ``different_sizes``, ``different_pixel_sizes``, ``missing_pixel_siz
   :data:`LARGER_AREA` times the smallest or more, else a note (owner decision D53);
 - some or no pixel size known: the same card asks for it, and says what is known in pixels.
 
+Images the user stated as measured in pixels are not asked for: one plain line says how many there
+are (:func:`.report_page_data.pixels_line`; owner decision, 25 December 2026). When no other image
+lacks a size there is no such card; ``different_sizes``, ``different_pixel_sizes`` and
+``missing_pixel_size`` then keep their general ones.
+
 A run with a volume keeps the general
 cards of the first three. Pure: the manifest's entries, no image is read.
 """
@@ -26,9 +31,9 @@ from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .physical_sizes import same_pixel_size
 from .report_kit import esc, table_html
-from .report_page_data import calibrated
+from .report_page_data import calibrated, stated_in_pixels, unsized
 from .report_page_design import channel_orders, named, projection_text
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .size_checks import role_size
 from .validation import plural
 
@@ -56,12 +61,16 @@ OPEN_ROWS = 10
 
 @dataclass(frozen=True)
 class _Image:
-    """One plane image: its height and width in pixels and its pixel size (Y, X) in µm."""
+    """One plane image: its height and width in pixels and its pixel size (Y, X) in µm.
+
+    ``stated``: the user stated it as measured in pixels, so its size is not asked for.
+    """
 
     path: str
     condition: str
     pixels: tuple[int, int]
     size: tuple[float, float] | None
+    stated: bool = False
 
     @property
     def count(self) -> int:
@@ -82,6 +91,13 @@ class _Sizes:
 
     images: tuple[_Image, ...]
     known: tuple[_Image, ...]
+
+    @property
+    def unknown(self) -> str:
+        """Say that a pixel size nobody stated is not known; empty when there is none."""
+        if all(i.stated or i.size is not None for i in self.images):
+            return ""
+        return f" The pixel size is not known{' for all' if self.known else ''}."
 
     @property
     def pixels_differ(self) -> bool:
@@ -121,7 +137,11 @@ def _measured(files: Sequence[FileEntry], stacks: bool = False) -> _Sizes | None
             return None
         try:
             image = _Image(
-                f.relative_path, f.labels[0], role_size(f.shape, f.roles), pixel_micrometres(f)
+                f.relative_path,
+                f.labels[0],
+                role_size(f.shape, f.roles),
+                pixel_micrometres(f),
+                stated_in_pixels(f),
             )
         except ValueError:  # no Y or X role, or a length that is no number in µm
             return None
@@ -131,9 +151,26 @@ def _measured(files: Sequence[FileEntry], stacks: bool = False) -> _Sizes | None
     return _Sizes(tuple(images), tuple(i for i in images if i.size is not None))
 
 
-def told_codes(inputs: PageInputs) -> set[str]:
-    """Return the recorded warnings :func:`size_card` answers for."""
+def settled_codes(inputs: PageInputs) -> set[str]:
+    """Return the warning that only says what the user stated: images measured in pixels.
+
+    None while another image lacks a size, or a Z-stack its Z step: those are still asked for.
+    ``missing_pixel_size`` stays: images in pixels beside others in µm cannot be compared in size.
+    """
     files = inputs.manifest.files
+    asked = unsized(files) or any(
+        f.image_kind == VOLUME and z_micrometres(f) is None for f in files
+    )
+    if asked or calibrated(files) == len(files):
+        return set()
+    return {AXIS_UNCALIBRATED}
+
+
+def told_codes(inputs: PageInputs) -> set[str]:
+    """Return the recorded warnings :func:`size_card`, or the line on pixels, answers for."""
+    files = inputs.manifest.files
+    if calibrated(files) < len(files) and not unsized(files):
+        return settled_codes(inputs)
     sizes = _measured(files)
     asked = {AXIS_UNCALIBRATED} if calibrated(files) < len(files) else set()
     if sizes is None:
@@ -146,12 +183,18 @@ def told_codes(inputs: PageInputs) -> set[str]:
     return asked | {code for code, said in told.items() if said}
 
 
+MAGNIFICATION = "The magnification could still differ between the images."
+"""Said when no image has a pixel size, although all have the same number of pixels."""
+
+
 def size_card(inputs: PageInputs) -> list[Action]:
     """Return the card on the size of the images; nothing when all are known and the same."""
     files = inputs.manifest.files
     sizes = _measured(files)
-    if missing := len(files) - calibrated(files):
+    if missing := unsized(files):
         return [_give_pixel_size(inputs, missing, sizes)]
+    if calibrated(files) < len(files):  # the others are stated in pixels: no area to compare
+        return []
     if sizes is None or not (sizes.pixels_differ or sizes.size_differs):
         return []
     larger = sizes.ratio >= LARGER_AREA
@@ -163,8 +206,21 @@ def size_card(inputs: PageInputs) -> list[Action]:
             _steps(sizes, larger),
             _table(inputs, sizes),
             ("data",),
+            about=About("different_pixel_sizes" if sizes.size_differs else "different_sizes"),
         )
     ]
+
+
+def size_gap(inputs: PageInputs) -> str:
+    """Return what stays unknown when the card on a missing size is not one to solve first.
+
+    That is when no image has a pixel size and all have the same number of pixels. Empty
+    otherwise, and for a single image.
+    """
+    for card in size_card(inputs):
+        if not card.compare and MAGNIFICATION in card.found:
+            return f"{card.title}. {MAGNIFICATION}"
+    return ""
 
 
 def size_note(inputs: PageInputs) -> str:
@@ -185,7 +241,7 @@ def size_text(inputs: PageInputs) -> str:
         return ""
     text = f"{_pixels(sizes.images)}."
     if len(sizes.known) < len(sizes.images):
-        return f"{text} The pixel size is not known{' for all' if sizes.known else ''}."
+        return text + sizes.unknown
     if sizes.size_differs or sizes.pixels_differ:
         return f"{text} The area they show differs or may differ: see the card on their size."
     one = sizes.known[0]
@@ -203,7 +259,7 @@ def _stacks_text(files: Sequence[FileEntry]) -> str:
         return ""
     text, one = f"{_pixels(sizes.images)}.", sizes.known[0] if sizes.known else None
     if len(sizes.known) < len(sizes.images):
-        text += f" The pixel size is not known{' for all' if sizes.known else ''}."
+        text += sizes.unknown
     elif sizes.size_differs or sizes.pixels_differ:
         text += " The area they show differs or may differ: the table under Z-stacks lists each."
     else:
@@ -327,12 +383,16 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
         "calibrate FOLDER --size . XY 0.5 um (with your folder and number).",
         "Run preprocessing again. No pixel value changes.",
     )
+    lacking = tuple(f.relative_path for f in inputs.manifest.files if unsized([f]))
     if sizes is None or not (sizes.pixels_differ or sizes.known):
         stacked = _measured(inputs.manifest.files, stacks=True)
         same = stacked is not None and not stacked.pixels_differ and not stacked.known
         if len(inputs.manifest.files) > 1:
-            found += " The magnification could still differ between the images."
-        return Action("check", title, found, steps, sections=("data",), compare=not same)
+            found += f" {MAGNIFICATION}"
+        about = About("missing_pixel_size", paths=lacking)  # no list of them on this card
+        return Action(
+            "check", title, found, steps, sections=("data",), compare=not same, about=about
+        )
     if sizes.pixels_differ:
         title += ", and the images differ in size"
         low, high = _ends(sizes.images, "count")
@@ -359,7 +419,8 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
         steps += (_BINNED,)
     found += f" {unknown}"
     steps += (f"Until then, do not compare numbers or totals per image: some {may}.",)
-    return Action("check", title, found, steps, _table(inputs, sizes), ("data",))
+    about = About("missing_pixel_size", images=lacking)
+    return Action("check", title, found, steps, _table(inputs, sizes), ("data",), about=about)
 
 
 # Words and the table -------------------------------------------------------------------------
@@ -485,7 +546,9 @@ __all__ = [
     "LARGER_AREA",
     "SAME_AREA",
     "pixel_micrometres",
+    "settled_codes",
     "size_card",
+    "size_gap",
     "size_cells",
     "size_note",
     "size_text",

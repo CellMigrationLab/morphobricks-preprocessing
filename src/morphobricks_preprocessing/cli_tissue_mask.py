@@ -5,17 +5,16 @@ whose unit is declared ``rgb`` (or only the ``--image`` paths given, repeatable)
 mask as the new ``binary`` region mask ``NEW_ID`` (``RunInputs.he_tissue_mask``, rule
 ``he_tissue_v3`` by default, provisional; ``--route`` auto by default: the whole image at once when
 it fits the memory budget, else by tiles, the same mask either way, and the route printed per
-image): empty space left out (``he_tissue_v2`` and ``he_tissue_v1``: nuclei and red blood cells
-too), sizes in pixels. The outputs go to the
-run's masks folder, each with its line of ``mask_lineage.jsonl``; the image is never changed and
-nothing is overwritten. A same call again is a no-op, unless a code identity is unverified: such a
-mask is written but never reused, so a retry is refused. The command prints what it wrote, the kept
-share, and the next steps (declare the mask ``binary``, run preprocessing and the masks step again,
-use it as a region: ``region_mask`` in the next brick's settings). A run with no masks folder gets
-one first (``<experiment>_masks`` beside the experiment, or ``--masks FOLDER``), recorded as ``run
---masks`` records it (:mod:`.tissue_masks_folder`), said in one line. It stops at the first refusal
-(exit status 1), naming it; the images written before it stay written. Without scikit-image it
-names the extra to install and writes nothing (exit status 1).
+image): empty space left out, sizes in pixels. The outputs go to the run's masks folder, each with
+its line of ``mask_lineage.jsonl``; the image is never changed and nothing is overwritten. A same
+call again is a no-op, unless a code identity is unverified: such a mask is written but never
+reused, so a retry is refused. The command prints what it wrote, the kept share, and the next steps
+(declare the mask ``binary``, run preprocessing and the masks step again, use it as a region:
+``region_mask`` in the next brick's settings). A run with no masks folder gets one first
+(``<experiment>_masks`` beside the experiment, or ``--masks FOLDER``), recorded as ``run --masks``
+records it (:mod:`.tissue_masks_folder`), said in one line. It stops at the first refusal (exit
+status 1), naming it; the images written before it stay written. Without scikit-image it names the
+extra to install and writes nothing (exit status 1).
 """
 
 from __future__ import annotations
@@ -65,9 +64,8 @@ def add_tissue_mask_parser(commands: argparse._SubParsersAction) -> argparse.Arg
 Create a binary region mask for each selected 8-bit RGB H&E image in a
 completed preprocessing run. A provisional fixed rule aims to keep every
 kind of tissue and to leave out empty glass; it kept 98.7 % of the tissue
-outlined on the cores used for development. (For fibre measurements,
---rule he_tissue_v2 also leaves out nuclei and red blood cells.) Inspect the
-masks before you use them.
+outlined on the cores used for development. Inspect the masks
+before you use them.
 
 The step is optional: without it, no tissue mask is used, and you can use a mask
 of your own instead.
@@ -114,10 +112,8 @@ the next commands to run.""",
     tissue.add_argument(
         "--rule",
         default=DEFAULT_RULE,
-        help=f"the fixed rule (default {DEFAULT_RULE}: every kind of tissue, only empty space "
-        "meant to be left out; "
-        "he_tissue_v2: the tissue between the nuclei, for fibre measurements; he_tissue_v1: "
-        "he_tissue_v2 with the white fixed at 255; all provisional)",
+        help=f"the fixed rule ({DEFAULT_RULE}, the only one: every kind of tissue, only empty "
+        "space meant to be left out; provisional)",
     )
     return _with_route(tissue)
 

@@ -28,6 +28,7 @@ def test_a_written_run_names_its_own_manifest_sha256(out):
         "discovery_report.json": [digest],
         "discovery_report.txt": [digest],
         "run_execution.json": [digest],  # the execution record names its generation (decision 51)
+        "report_findings.json": [digest],
         "report.html": [digest] * 2,  # the page's <meta> and its provenance table
     }
 
