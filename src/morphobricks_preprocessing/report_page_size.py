@@ -9,10 +9,10 @@ the warnings ``different_sizes``, ``different_pixel_sizes``, ``missing_pixel_siz
   :data:`LARGER_AREA` times the smallest or more, else a note (owner decision D53);
 - some or no pixel size known: the same card asks for it, and says what is known in pixels.
 
-Images the user stated as measured in pixels are not asked for: one plain line says how many there
-are (:func:`.report_page_data.pixels_line`; owner decision, 25 December 2026). When no other image
-lacks a size there is no such card; ``different_sizes``, ``different_pixel_sizes`` and
-``missing_pixel_size`` then keep their general ones.
+Images the user stated as measured in pixels, and Z steps stated so, are not asked for: one plain
+line says how many there are (:func:`.report_page_data.pixels_line`; owner decision, 25 December
+2026). When no other image lacks a size there is no such card; ``different_sizes``,
+``different_pixel_sizes`` and ``missing_pixel_size`` then keep their general ones.
 
 A run with a volume keeps the general
 cards of the first three. Pure: the manifest's entries, no image is read.
@@ -31,7 +31,7 @@ from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .physical_sizes import same_pixel_size
 from .report_kit import esc, table_html
-from .report_page_data import calibrated, stated_in_pixels, unsized
+from .report_page_data import calibrated, stated_in_pixels, step_in_pixels, unsized
 from .report_page_design import channel_orders, named, projection_text
 from .report_page_model import About, Action, PageInputs
 from .size_checks import role_size
@@ -152,16 +152,17 @@ def _measured(files: Sequence[FileEntry], stacks: bool = False) -> _Sizes | None
 
 
 def settled_codes(inputs: PageInputs) -> set[str]:
-    """Return the warning that only says what the user stated: images measured in pixels.
+    """Return the warning that only says what the user stated: sizes or Z steps in pixels.
 
     None while another image lacks a size, or a Z-stack its Z step: those are still asked for.
     ``missing_pixel_size`` stays: images in pixels beside others in µm cannot be compared in size.
     """
     files = inputs.manifest.files
     asked = unsized(files) or any(
-        f.image_kind == VOLUME and z_micrometres(f) is None for f in files
+        f.image_kind == VOLUME and z_micrometres(f) is None and not step_in_pixels(f) for f in files
     )
-    if asked or calibrated(files) == len(files):
+    stated = any(stated_in_pixels(f) or step_in_pixels(f) for f in files)
+    if asked or not stated:
         return set()
     return {AXIS_UNCALIBRATED}
 
@@ -172,7 +173,7 @@ def told_codes(inputs: PageInputs) -> set[str]:
     if calibrated(files) < len(files) and not unsized(files):
         return settled_codes(inputs)
     sizes = _measured(files)
-    asked = {AXIS_UNCALIBRATED} if calibrated(files) < len(files) else set()
+    asked = {AXIS_UNCALIBRATED} if calibrated(files) < len(files) else settled_codes(inputs)
     if sizes is None:
         return asked
     told = {
@@ -267,7 +268,8 @@ def _stacks_text(files: Sequence[FileEntry]) -> str:
     steps = [z_micrometres(f) for f in files]
     known = [step for step in steps if step is not None]
     if not known:
-        return f"{text} The Z step is not known."
+        # A Z step stated in pixels is said by ``pixels_line``, not asked about here.
+        return text if all(map(step_in_pixels, files)) else f"{text} The Z step is not known."
     low, high = min(known), max(known)
     span = f"{low:.4g}" if f"{low:.4g}" == f"{high:.4g}" else f"{low:.4g} to {high:.4g}"
     some = "" if len(known) == len(steps) else f", where it is known ({len(known)} of {len(steps)})"

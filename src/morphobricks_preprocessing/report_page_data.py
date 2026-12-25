@@ -16,6 +16,7 @@ from .frame_intervals import (
     interval_rows,
 )
 from .manifest_files import FileEntry
+from .manifest_volume import VOLUME
 from .recorded_sizes import PIXELS
 from .report_kit import esc, table_html
 from .report_page_model import PageInputs
@@ -84,14 +85,33 @@ def unsized(files: Sequence[FileEntry]) -> int:
     return len(files) - calibrated(files) - sum(map(stated_in_pixels, files))
 
 
-def pixels_line(files: Sequence[FileEntry]) -> str:
-    """Return the one line on the images stated as measured in pixels; empty without any."""
-    if not (stated := sum(map(stated_in_pixels, files))):
-        return ""
-    return (
-        f"{stated} of {plural(len(files), 'image')} {agree(range(stated), 'is', 'are')} measured "
-        "in pixels, as you stated; lengths cannot be compared in micrometres."
+def step_in_pixels(entry: FileEntry) -> bool:
+    """Return True for a Z-stack whose Z step the user stated as measured in pixels."""
+    return entry.image_kind == VOLUME and any(
+        s.role == "Z" and s.source == PIXELS for s in entry.pixel_sizes
     )
+
+
+def pixels_line(files: Sequence[FileEntry]) -> str:
+    """Return the line on what the user stated as measured in pixels; empty without any.
+
+    Images stated so in X and Y are one sentence; Z-stacks stated so along Z only are another,
+    because their lengths in X and Y can still be in micrometres.
+    """
+    found = []
+    if stated := sum(map(stated_in_pixels, files)):
+        found.append(
+            f"{stated} of {plural(len(files), 'image')} {agree(range(stated), 'is', 'are')} "
+            "measured in pixels, as you stated; lengths cannot be compared in micrometres."
+        )
+    if steps := sum(step_in_pixels(f) and not stated_in_pixels(f) for f in files):
+        stacks = sum(f.image_kind == VOLUME for f in files)
+        found.append(
+            f"{steps} of {plural(stacks, 'Z-stack')} "
+            f"{agree(range(steps), 'has its Z step', 'have their Z step')} in pixels, as you "
+            "stated; depths cannot be compared in micrometres."
+        )
+    return " ".join(found)
 
 
 def calibration_table(files: Sequence[FileEntry]) -> str:
@@ -174,6 +194,7 @@ __all__ = [
     "dimensions_table",
     "pixels_line",
     "stated_in_pixels",
+    "step_in_pixels",
     "technical_table",
     "unsized",
 ]
