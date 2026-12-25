@@ -65,7 +65,7 @@ from ..open_checks import Checking
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from ..required_description import description_required_issue, is_published
 from ..validation import ValidationIssue, has_errors, plural, warning
-from .damaged_step import damaged_headers
+from ._damaged_step import damaged_headers
 from .description_run import RunDescription, load_description
 from .lock import OutputLockedError, lock_issue, output_lock
 from .mask_records import MaskRecords

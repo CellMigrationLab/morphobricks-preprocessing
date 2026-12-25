@@ -25,8 +25,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ._damaged_images import KEY as DAMAGED_KEY
 from .chunk_counts import MissingChunks
-from .damaged_images import KEY as DAMAGED_KEY
 from .description_unnamed import FIELD as UNNAMED_FIELD
 from .description_unnamed import listed_units, text_lines
 from .frame_intervals import interval_lines
@@ -229,7 +229,7 @@ def build_report(
         "conversion": _conversion(pre),
         "output_folder": output.as_posix(),
         "masks_folder": _masks_folder(pre),
-        "excluded": list(pre.chosen_exclusions),
+        "excluded": list(pre._chosen_exclusions),
         "groups": _groups(pre),
         **_channels(pre, review),
         "images": _images(pre, review),
@@ -239,7 +239,7 @@ def build_report(
         "image_type": image_type,
         "masks": _masks(pre),
     }
-    data |= {DAMAGED_KEY: list(pre.damaged)} if pre.damaged else {}
+    data |= {DAMAGED_KEY: list(pre._damaged)} if pre._damaged else {}
     if review is not None:  # only with frames or a stack: others are unchanged (#749, #750)
         data |= step_fields(pre, review.file_mappings)
     if unit_records is not None:

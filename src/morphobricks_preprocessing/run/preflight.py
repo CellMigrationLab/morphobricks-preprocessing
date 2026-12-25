@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 
+from .._damaged_images import damaged_issues, damaged_paths
 from ..axes import (
     AxisMapping,
     AxisReview,
@@ -23,7 +24,6 @@ from ..axes import (
 from ..calibration import CalibrationReview, fit_to_roles, review_calibration
 from ..calibration_io import load_calibration
 from ..conversion_record import ConversionReview, review_conversion
-from ..damaged_images import damaged_issues, damaged_paths
 from ..dataset import DatasetReport, check_dataset
 from ..discovery import DiscoveryResult, default_output_folder, discover_experiment
 from ..fingerprint import Fingerprint, current_fingerprint
@@ -53,7 +53,7 @@ from ..planes import (
 )
 from ..projection_run import MASKS_WARNING, masks_issue, with_masks
 from ..validation import ValidationIssue, error, has_errors
-from .damaged_step import without_damaged_headers
+from ._damaged_step import without_damaged_headers
 from .exclusions import exclusion_issues
 from .newer_run import older_run_issues
 from .recorded import normalise_relative_path
@@ -119,13 +119,13 @@ class Preflight:
     headers_reused: tuple[str, ...] = ()
     ignored: IgnoredMasks = field(default_factory=IgnoredMasks)
     ignored_issues: tuple[ValidationIssue, ...] = ()
-    damaged: tuple[dict, ...] = ()
-    """The damaged images left out, as the manifest records them (:mod:`..damaged_images`)."""
+    _damaged: tuple[dict, ...] = ()
+    """The damaged images left out, as the manifest records them (:mod:`.._damaged_images`)."""
 
     @property
-    def chosen_exclusions(self) -> tuple[str, ...]:
+    def _chosen_exclusions(self) -> tuple[str, ...]:
         """The images the user excluded: :attr:`excluded` without the damaged ones."""
-        damaged = set(damaged_paths(self.damaged))
+        damaged = set(damaged_paths(self._damaged))
         return tuple(path for path in self.excluded if path not in damaged)
 
     @property
@@ -253,7 +253,7 @@ def preflight(
         (:mod:`.check_record`), already checked to be of this experiment and this code. An
         image whose fingerprint now equals the recorded one keeps its recorded header and is
         not opened (:attr:`Preflight.headers_reused`); every other image is read. Implies
-        ``bind_headers``. An image recorded as damaged (:func:`.damaged_step.damaged_headers`)
+        ``bind_headers``. An image recorded as damaged (:func:`._damaged_step.damaged_headers`)
         is left out the same way.
 
     Returns
@@ -318,7 +318,7 @@ def preflight(
         headers_reused=reused,
         ignored=ignored,
         ignored_issues=ignored_issues,
-        damaged=broken,
+        _damaged=broken,
     )
     report("acquisitions", total, total, "")
     return result
@@ -363,7 +363,7 @@ def _alone(header: TiffMetadata) -> bool:
     did not open: what it needs may be there now (#733). A damaged one is kept, so that a run that
     starts again without it does not try it again.
     """
-    if header.damaged:
+    if header._damaged:
         return True
     return header.readable and not header.stored_in and not header.read_with_others
 

@@ -47,7 +47,7 @@ class RunResult:
     excluded
         Images the user excluded.
     damaged
-        Damaged images the run left out (:mod:`..damaged_images`): the ``run`` command then ends
+        Damaged images the run left out (:mod:`.._damaged_images`): the ``run`` command then ends
         with exit code 3.
     rebuild_reason
         Why every row was recomputed, or None when the earlier table was updated.

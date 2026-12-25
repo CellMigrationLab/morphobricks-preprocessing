@@ -214,11 +214,11 @@ def preflight_summary(pre: Preflight, *, given: bool = False) -> str:
             f"Formats: {len(metadata.files) - zarr:,} TIFF, {zarr:,} OME-Zarr "
             "(OME-Zarr axes come from their metadata)"
         )
-    if pre.chosen_exclusions:
-        excluded = plural(len(pre.chosen_exclusions), "image")
+    if pre._chosen_exclusions:
+        excluded = plural(len(pre._chosen_exclusions), "image")
         lines.append(f"Excluded at your request: {excluded}")
-    if pre.damaged:
-        lines.append(f"Damaged, left out: {plural(len(pre.damaged), 'image')}")
+    if pre._damaged:
+        lines.append(f"Damaged, left out: {plural(len(pre._damaged), 'image')}")
     for issue in discovery.issues:
         if issue.code in _SKIPPED_CODES:
             lines.append(f"Skipped: {plural(len(issue.paths), *_SKIPPED_CODES[issue.code])}")

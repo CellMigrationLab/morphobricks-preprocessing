@@ -22,7 +22,7 @@ def changed_since(entries: Mapping[str, FileEntry | Mapping], root: Path) -> lis
     ----------
     entries
         The run's manifest entries, as fingerprinted when the run checked the images, and those
-        of the damaged images it leaves out (:mod:`..damaged_images`).
+        of the damaged images it leaves out (:mod:`.._damaged_images`).
     root
         The experiment folder.
 

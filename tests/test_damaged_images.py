@@ -113,7 +113,7 @@ def test_an_experiment_without_one_good_image_stops(tmp_path, experiment, damage
         damage(experiment / rel)
     pre = preflight(experiment, tmp_path / "out")
     if damage is cut_short:
-        assert not pre.damaged and "unreadable_tiff" in {i.code for i in pre.issues}
+        assert not pre._damaged and "unreadable_tiff" in {i.code for i in pre.issues}
         return
     result = run_described(experiment, YX, output_folder=tmp_path / "out")
     assert not result.written and "unreadable_planes" in {i.code for i in result.issues}
@@ -162,7 +162,7 @@ def test_a_header_the_system_refuses_is_not_damage(experiment, tmp_path, monkeyp
 
     monkeypatch.setattr(metadata.tifffile, "TiffFile", refused)
     pre = preflight(experiment, tmp_path / "out")
-    assert not pre.damaged and "unreadable_tiff" in {i.code for i in pre.issues}
+    assert not pre._damaged and "unreadable_tiff" in {i.code for i in pre.issues}
 
 
 def test_a_damaged_image_that_changes_during_the_run_stops_it(tmp_path, experiment, monkeypatch):
@@ -269,13 +269,13 @@ def test_an_ome_zarr_copy_that_stopped_before_its_metadata_is_left_out(tmp_path,
 
 def test_an_ome_zarr_folder_that_is_gone_or_refused_is_no_damage(tmp_path, monkeypatch):
     gone = tmp_path / "gone.ome.zarr"
-    assert not metadata.inspect_image(gone).damaged
+    assert not metadata.inspect_image(gone)._damaged
     gone.mkdir()
     (gone / "0").mkdir()
-    assert metadata.inspect_image(gone).damaged
+    assert metadata.inspect_image(gone)._damaged
 
     def refused(path):
         raise PermissionError(13, "no permission", str(path))
 
     monkeypatch.setattr(type(gone), "iterdir", refused)
-    assert not metadata.inspect_image(gone).damaged
+    assert not metadata.inspect_image(gone)._damaged

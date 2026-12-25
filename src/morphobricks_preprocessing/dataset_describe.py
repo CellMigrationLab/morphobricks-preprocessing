@@ -35,15 +35,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .added_folders import with_published
+from ._added_folders import with_published
+from ._damaged_images import DAMAGED_CODE as DAMAGED_CODE
+from ._damaged_images import damaged_issues
 from .axes import AxisMapping, AxisReview, prefill_experiment_mapping, reference_axes
 from .axis_review import review_axes
 from .channel_order import CHANNEL_ORDER_DIFFERS as CHANNEL_ORDER_DIFFERS
 from .channel_order import agreement, header_order_issues
 from .consumer_describe import describe_gate, gated, rechecked
 from .consumer_request import BundledManifests, ConsumerRequest, request_from
-from .damaged_images import DAMAGED_CODE as DAMAGED_CODE
-from .damaged_images import damaged_issues
 from .dataset_axes import AxisAnswer, axes_for_run
 from .dataset_scan import DatasetScan, id_list, require_bool
 from .describe_ids import apply_ids
@@ -55,8 +55,8 @@ from .fast_answers import fast_answers, tagged_unit
 from .image_consistency import ARRANGED_DIFFERENTLY
 from .metadata import MetadataReport, header_depth_slices, inspect_images
 from .physical_check import check_physical
+from .run._damaged_step import without_damaged_headers
 from .run.check_step import missing_answered
-from .run.damaged_step import without_damaged_headers
 from .run.description_file import Publication, publish_description
 from .run.description_run import without_global_channel_checks
 from .size_checks import Z_STACK_CODE
@@ -272,7 +272,7 @@ def override_units(
 def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
     """Return the tagged unit, its header channel names, every image's header, the damaged ones.
 
-    No pixel is read. The damaged images (:mod:`.damaged_images`) are not among the headers.
+    No pixel is read. The damaged images (:mod:`._damaged_images`) are not among the headers.
 
     Fast mode's channel list is in the tagged unit's order (the first unit in folder order);
     the command line names the unit and its header names also when publication is refused.
@@ -327,7 +327,7 @@ def describe_fast(
     ``missing_as_singleton``: the user's answer that an image lacking some of the axes has one
     plane along them, judged by the roles the headers suggest, as ``check`` does.
     For a scan with a published description (give ``draft``) only folders that joined since are
-    published (:mod:`.added_folders`); ``unchanged``: the statements are the published ones.
+    published (:mod:`._added_folders`); ``unchanged``: the statements are the published ones.
     """
     if not isinstance(consumer, ConsumerRequest):
         consumer = request_from(consumer, consumer_manifests, no_consumer=no_consumer)

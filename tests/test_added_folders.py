@@ -107,6 +107,7 @@ def test_a_day_is_planned_after_another_day_was_added(given, tmp_path, capsys):
     save(root, "control/day2/A01", 1)
     assert main([*command, "2026-12-22"]) == 0
     before = (out / "morphobricks.toml").read_bytes()
+    save(root, "control/day1/A01", 5)  # more images of a described folder
     assert main(["run", str(root), "--output", str(out)]) == 0
     for day in (DAY, "2026-12-22", "2026-12-23"):  # any date: it is the plan's
         assert main([*command, day, "--planned", "control/day3/A01"]) == 0

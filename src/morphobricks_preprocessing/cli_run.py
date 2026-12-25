@@ -247,7 +247,7 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
     )
 
 
-DAMAGED_LEFT_OUT = 3
+_DAMAGED_LEFT_OUT = 3
 """The exit code of a run that is written without its damaged images."""
 
 
@@ -304,7 +304,7 @@ def _completed(result: RunResult) -> int:
     if not result.written:
         return 1
     print(f"\n{completed_text(result.output_folder, warned=_warned(result))}")
-    return DAMAGED_LEFT_OUT if result.damaged else 0
+    return _DAMAGED_LEFT_OUT if result.damaged else 0
 
 
 def _warned(result: object) -> bool:

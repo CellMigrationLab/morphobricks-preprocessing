@@ -20,10 +20,10 @@ from typing import Literal
 from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.ranges import HistogramSettings
 
+from .._damaged_images import damaged_paths
 from ..axes import AxisMapping
 from ..axis_check import ConfirmedAxes
 from ..channel_identity import ChannelIdentityReport, check_channel_identity
-from ..damaged_images import damaged_paths
 from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import (
     WRITTEN,
@@ -46,9 +46,9 @@ from ..required_description import is_published, undescribed_issues
 from ..source_content import content_changed
 from ..validation import ValidationIssue, has_errors, warning
 from ..zarr_missing import left_out
+from ._changed_sources import changed_issue, changed_since
 from .arguments import check_arguments as _check_arguments
 from .arguments import masks_argument as _masks_argument
-from .changed_sources import changed_issue, changed_since
 from .consumer_step import consumer_recheck, with_consumer
 from .description_run import load_description, run_checks, unit_entries
 from .execution import execution_record, write_execution
@@ -86,16 +86,16 @@ from .state import (
     RunOptions,
     RunState,
     SourcesChangedError,
-    every_source,
-    without_damaged,
+    _every_source,
+    _without_damaged,
 )
 from .steps import (
     Checked,
     Reporting,
     Rows,
+    _first_outcome,
     compute_rows,
     counts,
-    first_outcome,
     header_checks,
     outcome_of,
     unreadable_issue,
@@ -222,7 +222,7 @@ def run_experiment(  # noqa: PLR0913
         # Nothing is written inside the experiment or the masks: not the lock, not the report.
         pre = preflight(root, output, exclude=exclude or ())
         issues = _sorted([*pre.issues, *inside_masks])
-        return RunResult(output, False, issues, excluded=pre.chosen_exclusions)
+        return RunResult(output, False, issues, excluded=pre._chosen_exclusions)
     if blocked := blocked_run_issues(output):  # nothing written, not even the lock
         return RunResult(output, False, tuple(blocked), mode=mode)
     given = GivenInputs(
@@ -293,7 +293,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         mask_axes=inputs.mask_axes or None,
         bind_headers=True,
         progress=options.checking,  # minutes on a large experiment: it is reported (v0.9.0)
-        recorded=options.headers,
+        recorded=options._headers,
     )
     links = options.lab_links  # provenance only (experiment-v1 9.3): checked, never a key
     header = partial(header_checks, pre, inputs, output, memory_limit=options.memory_limit)
@@ -305,7 +305,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         RunState(output, pre, inputs, options.mode, checked, previous, found, {}, described, links),
         options.consumer,
     )
-    base = first_outcome(options.mode, usable(previous[0]), inputs.changes)
+    base = _first_outcome(options.mode, usable(previous[0]), inputs.changes)
     checked.issues.extend(_not_expected(options, inputs, pre.header_fingerprints))  # bc B2
     if has_errors(checked.issues):
         return _stop(run, base, None)
@@ -319,15 +319,15 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         checked.bins,
         options.memory_limit,
         inputs.missing_as_singleton,
-        pre.chosen_exclusions,
+        pre._chosen_exclusions,
         histogram=inputs.histogram_settings,
         verify_content=inputs.verify_content,
     )
-    reporting = Reporting(options.progress, options.checking, options.memo, options.already_read)
+    reporting = Reporting(options.progress, options.checking, options.memo, options._already_read)
     rows = compute_rows(
         pre, checked, settings, output, previous, options.mode, reporting, options.workers
     )
-    if (rest := without_damaged(options, pre, rows)) is not None:
+    if (rest := _without_damaged(options, pre, rows)) is not None:
         return _locked_run(given, output, rest)  # once more, with what was read, without them
     checked.issues.extend(_read_issues(rows, settings, options, inputs))
     if rows.refused or rows.changed or rows.failed or has_errors(checked.issues):
@@ -450,8 +450,8 @@ def _stop(run: RunState, base: RunOutcome, rows: Rows | None) -> RunResult:
         run.output,
         False,
         _sorted(run.checked.issues),
-        excluded=run.pre.chosen_exclusions,
-        damaged=damaged_paths(run.pre.damaged),
+        excluded=run.pre._chosen_exclusions,
+        damaged=damaged_paths(run.pre._damaged),
         mode=run.mode,
         input_changes=run.inputs.changes,
         report_written=True,
@@ -492,7 +492,7 @@ def _publish(
                 run, rows, settings, records, (masks, intensity, identity), staged
             )
             write_execution(execution, sha256, staged)  # operational: not in the manifest
-            changed = changed_since(every_source(pre, rows), pre.discovery.root)
+            changed = changed_since(_every_source(pre, rows), pre.discovery.root)
             if changed:
                 raise SourcesChangedError(changed)
             # Every mask still the one whose header the run checked (issue #160).
@@ -516,8 +516,8 @@ def _publish(
         output,
         True,
         _sorted(run.checked.issues),
-        excluded=pre.chosen_exclusions,
-        damaged=damaged_paths(pre.damaged),
+        excluded=pre._chosen_exclusions,
+        damaged=damaged_paths(pre._damaged),
         plane_count=len(records),
         design=design,
         image_type=run.inputs.image_type,
@@ -561,7 +561,7 @@ def _final_content_check(run: RunState, rows: Rows, settings: RunSettings) -> Ca
             changed = [] if masks is None else content_changed_masks(masks, root, run.mask_content)
             if changed:
                 raise SourcesChangedError(changed, "content", masks=True)
-        changed = changed_since(every_source(run.pre, rows), root)
+        changed = changed_since(_every_source(run.pre, rows), root)
         if changed:
             raise SourcesChangedError(changed)
 

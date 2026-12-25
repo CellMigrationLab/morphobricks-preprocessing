@@ -36,6 +36,21 @@ def metadata_problem(problem: str, exc: Exception) -> str:
     return f"{said}; {COPY_AGAIN}"
 
 
+def _copy_stopped(path: Path, error: BaseException) -> bool:
+    """Return whether an OME-Zarr folder is there without a metadata file it needs.
+
+    ``zarr`` says "not found", as for a folder that is gone or on a lost disk: the folder must
+    still be there and be listed.
+    """
+    cause: BaseException | None = error
+    while cause is not None and not isinstance(cause, FileNotFoundError):
+        cause = cause.__cause__
+    try:
+        return cause is not None and any(path.iterdir())
+    except OSError:
+        return False
+
+
 @contextmanager
 def reading_pixels(array: object, selection: tuple) -> Iterator[None]:
     """Turn what a read of ``selection`` raises into one error that says what to do.

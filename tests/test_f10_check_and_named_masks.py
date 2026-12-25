@@ -171,7 +171,9 @@ def test_check_suggests_the_option_only_for_images_lacking_axes(tmp_path, capsys
     assert "Suggested option for 'run': --axes TCYX (axes" in capsys.readouterr().out
 
 
-def test_check_keeps_the_other_errors_of_a_confirmed_mixed_experiment(mixed, tmp_path, capsys):
+def test_check_keeps_the_other_errors_of_a_confirmed_mixed_experiment(
+    mixed, tmp_path, capsys, disk_fault
+):
     root, masks = mixed
     (root / "drug/r1/broken.tif").write_bytes(b"not a TIFF file")
     checked, ran = tmp_path / "checked", tmp_path / "ran"
