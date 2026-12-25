@@ -116,7 +116,7 @@ def test_warnings_are_shown_with_paths_and_actions(experiment):
     assert nb.issue_details.selected_index is None
 
 
-def test_errors_and_warnings_remain_counted_when_messages_are_collapsed(experiment):
+def test_errors_and_warnings_remain_counted_when_messages_are_collapsed(experiment, disk_fault):
     write_file(experiment / "ctrl/notes.txt")
     write_file(experiment / "ctrl/rep1/bad.tif", b"garbage")
     nb = checked(experiment)
@@ -191,7 +191,17 @@ def test_different_channel_counts_are_an_error_in_the_consistency_panel(experime
     assert "fix any errors" in nb.readiness.value
 
 
-def test_unreadable_image_can_be_excluded(experiment):
+def test_a_damaged_image_is_named_and_does_not_block_the_run(experiment):
+    write_file(experiment / "ctrl/rep1/bad.tif", b"garbage")
+    nb = confirmed(experiment)
+    assert "Ready, with 1 warning to read" in nb.folder_status.value
+    assert "ctrl/rep1/bad.tif" in nb.folder_issues.value
+    assert "left out" in nb.folder_issues.value
+    result = nb.run()
+    assert result.written and result.damaged == ("ctrl/rep1/bad.tif",)
+
+
+def test_unreadable_image_can_be_excluded(experiment, disk_fault):
     write_file(experiment / "ctrl/rep1/bad.tif", b"garbage")
     nb = checked(experiment)
     assert "Action required" in nb.folder_status.value
@@ -376,7 +386,9 @@ def test_missing_axes_card(tmp_path):
 
 
 @pytest.mark.parametrize("blocking_file", [False, True])
-def test_confirmed_missing_axes_allow_running_unless_other_errors_remain(tmp_path, blocking_file):
+def test_confirmed_missing_axes_allow_running_unless_other_errors_remain(
+    tmp_path, blocking_file, disk_fault
+):
     root = tmp_path / "exp"
     write_data(root / "a/a.tif", np.zeros((2, 1, 8, 8), np.uint8), axes="TCYX")  # was ZTYX
     write_data(root / "b/b.tif", np.zeros((2, 8, 8), np.uint8), axes="TYX")  # own unit
@@ -823,7 +835,7 @@ def test_full_run_and_statistics(experiment, tmp_path):
     nb.statistics_button.click()
 
 
-def test_run_with_errors_shows_what_to_do(experiment, monkeypatch):
+def test_run_with_errors_shows_what_to_do(experiment, disk_fault):
     nb = confirmed(experiment)
     nb.run()  # a failed rerun must remove the earlier success guidance
     assert nb.run_next.value

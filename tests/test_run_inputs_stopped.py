@@ -101,7 +101,7 @@ def test_v29_open_raises_run_stopped_with_the_reports_issues_byte_equal(tmp_path
     assert package.RunReportUnreadableError is RunReportUnreadableError
 
 
-def test_several_errors_with_paths_are_carried_in_the_reports_order(tmp_path):
+def test_several_errors_with_paths_are_carried_in_the_reports_order(tmp_path, disk_fault):
     # A described run stopped on two errors with paths: images that cannot be read and a
     # calibration statement for a target that does not exist.
     root, out, images = _tree(tmp_path, "v01")
@@ -208,7 +208,7 @@ def test_a_draft_refusal_is_unchanged(tmp_path):
         RunInputs.open(out)
 
 
-def test_stale_files_keep_their_refusals_also_after_a_later_run_stopped(tmp_path):
+def test_stale_files_keep_their_refusals_also_after_a_later_run_stopped(tmp_path, disk_fault):
     root, out, images = _tree(tmp_path, "v01")
     assert run_described(root, MAPPING, output_folder=out).written
     RunInputs.open(out)
