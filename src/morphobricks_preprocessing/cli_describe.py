@@ -47,7 +47,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from ._added_folders import differences, ids_there, plan_folders, write_plan
+from .added_folders import differences, ids_there, plan_folders, write_plan
 from .cli_consumer import consumer_keywords, consumer_options_given
 from .cli_describe_options import add_describe_parser as add_describe_parser
 from .cli_next_steps import NO_AXES, SINGLE_PLANES, SPLIT, next_steps
@@ -162,8 +162,11 @@ PUBLISHED_NOTE = (
 """Said whenever describe shows an existing description (review P1.4)."""
 
 
-def _scan_refused(scan: DatasetScan) -> bool:
-    """Print what the scan found; return True when it stops the command."""
+def _refused(args: argparse.Namespace, scan: DatasetScan) -> bool:
+    """Print what the scan found, or a plan's missing options; return True when it stops."""
+    if args.planned and (args.strict or args.channels is None or not args.publish):
+        print(_PLAN_NEEDS_ALL)
+        return True
     if has_errors(scan.issues):
         print(format_issues(scan.issues))
         return True
@@ -176,11 +179,8 @@ def _scan_refused(scan: DatasetScan) -> bool:
 
 def describe_command(args: argparse.Namespace) -> int:
     """Print the draft (or the comparison with the published description); return the status."""
-    if args.planned and (args.strict or args.channels is None or not args.publish):
-        print(_PLAN_NEEDS_ALL)
-        return 1
     scan = scan_dataset(args.experiment, args.output, exclude=args.exclude)
-    if _scan_refused(scan):
+    if _refused(args, scan):
         return 1
     root, output = scan.experiment, scan.output_folder
     found = scan.published

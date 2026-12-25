@@ -74,7 +74,7 @@ true. Then check and run preprocessing.""",
 
 
 def _add_planned(describe: argparse.ArgumentParser) -> None:
-    """Add ``--planned``: folders whose images are still to come (:mod:`._added_folders`)."""
+    """Add ``--planned``: folders whose images are still to come (:mod:`.added_folders`)."""
     describe.add_argument(
         "--planned",
         action="append",

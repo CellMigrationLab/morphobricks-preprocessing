@@ -13,7 +13,7 @@ images already there, and the new image takes over **your published answers**:
 
 - its identity: it is copied to the same relative path, so its condition, repeats and position are
   those of the experiment. Its acquisition folder must be in the published description, or
-  planned (:mod:`._added_folders`: the channels of the others), else ``field_not_described``;
+  planned (:mod:`.added_folders`: the channels of the others), else ``field_not_described``;
 - the comparability of its repeat, with the date you confirmed it. You gave that
   answer for the whole repeat, and the small run holds one image of it, so it carries the date
   **provisionally** (owner decision, 22 December 2026), for use during the acquisition only. Its
@@ -47,7 +47,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from ._added_folders import PlanError, planned_answers, read_plan
+from .added_folders import _PlanError, _planned_answers, _read_plan
 from .axes import AxisMapping
 from .calibration import Calibration
 from .calibration_io import (
@@ -236,12 +236,12 @@ def _inherited(scan: DatasetScan, source: _Source, image: str) -> DraftAnswers:
 
 
 def _planned(scan: DatasetScan, source: _Source, leaf: LeafFolder) -> DraftAnswers | None:
-    """Return the answers of an image in a planned folder (:mod:`._added_folders`), else None."""
+    """Return the answers of an image in a planned folder (:mod:`.added_folders`), else None."""
     try:
-        plan = read_plan(source.output)
-    except PlanError as error:
+        plan = _read_plan(source.output)
+    except _PlanError as error:
         raise FieldRefused("plan_not_readable", str(error), "") from error
-    return None if plan is None else planned_answers(plan, leaf, scan.draft, source.described)
+    return None if plan is None else _planned_answers(plan, leaf, scan.draft, source.described)
 
 
 def _state_sizes(source: _Source, image: str, output: Path) -> None:

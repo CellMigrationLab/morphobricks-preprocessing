@@ -5,11 +5,11 @@ condition or a day follows. Two steps, both on the ``describe`` command that mad
 description (owner decision, 25 December 2026):
 
 - **Added.** The same command given again publishes the folders that joined since
-  (:func:`with_published`). Every published answer is kept, with its date. ``--comparable`` and
+  (:func:`_with_published`). Every published answer is kept, with its date. ``--comparable`` and
   ``--confirmed-on`` confirm only the repeats that a folder joined.
 - **Planned.** ``--planned CONDITION/REPEAT/WELL`` names a folder that has no image yet
   (:func:`plan_folders`). It is not part of the description, which holds folders with images only.
-  It is kept beside it, in :data:`PLAN_FILENAME`, and lets a new image be registered as soon as it
+  It is kept beside it, in :data:`_PLAN_FILENAME`, and lets a new image be registered as soon as it
   is saved (:func:`.dataset_field.register_field`), provisionally. The folder is added to the
   description, and its repeat confirmed, once its images are there.
 
@@ -38,22 +38,22 @@ from .run.description_run import RunDescription
 if TYPE_CHECKING:
     from .dataset_describe import FastStatements
 
-PLAN_FILENAME = "planned_folders.json"
+_PLAN_FILENAME = "planned_folders.json"
 """The planned folders, in the output folder beside the description."""
-PLAN_FORMAT = 1
-NOTEBOOK = "describe the new folders in the notebook (Check and save)"
-OTHER_CHANNELS = (
+_PLAN_FORMAT = 1
+_NOTEBOOK = "describe the new folders in the notebook (Check and save)"
+_OTHER_CHANNELS = (
     "the folders described so far do not all have the same channels, so a new folder's are not "
-    f"known: {NOTEBOOK}"
+    f"known: {_NOTEBOOK}"
 )
 
 
-class PlanError(ValueError):
+class _PlanError(ValueError):
     """Raised when the file of planned folders cannot be read."""
 
 
 @dataclass(frozen=True)
-class PlannedFolders:
+class _PlannedFolders:
     """The folders you plan: ``{folder: its IDs}``, and the day you said so.
 
     The IDs are the condition's, the biological repeat's and the technical repeat's.
@@ -70,7 +70,7 @@ def _channels(published: Description) -> UnitAnswer | None:
     return found.pop() if len(found) == 1 else None
 
 
-def with_published(
+def _with_published(
     stated: DraftAnswers, draft: Draft, described: RunDescription
 ) -> tuple[DraftAnswers | None, list[str]]:
     """Return the published answers with the new folders' as stated, or None and why not.
@@ -88,7 +88,7 @@ def with_published(
     published = described.description
     like = _channels(published)
     if like is None:
-        return None, [OTHER_CHANNELS]
+        return None, [_OTHER_CHANNELS]
     layout = stated.channel_layout
     if layout is None or (tuple(layout.channels), layout.image_type) != (
         tuple(like.channels),
@@ -144,7 +144,7 @@ def differences(statements: FastStatements, draft: Draft, described: RunDescript
         comparable=statements.comparable,
         confirmed_on=statements.confirmed_on,
     )
-    return missing if stated is None else with_published(stated, draft, described)[1]
+    return missing if stated is None else _with_published(stated, draft, described)[1]
 
 
 def plan_folders(
@@ -152,7 +152,7 @@ def plan_folders(
     ids: Sequence[str],
     day: str,
     found: tuple[DiscoveryResult, Sequence[str], Draft],
-) -> tuple[PlannedFolders, list[str]]:
+) -> tuple[_PlannedFolders, list[str]]:
     """Return the planned folders with their IDs, and every reason one cannot be planned.
 
     Parameters
@@ -191,7 +191,7 @@ def plan_folders(
     )
     problems += [*refused, *missing]
     if stated is None or problems:
-        return PlannedFolders(day, {}), problems
+        return _PlannedFolders(day, {}), problems
     kept = {
         leaf.relative_path: (
             stated.conditions[leaf.condition].id,
@@ -200,7 +200,7 @@ def plan_folders(
         )
         for leaf in planned
     }
-    return PlannedFolders(day, kept), []
+    return _PlannedFolders(day, kept), []
 
 
 def ids_there(ids: Sequence[str], planned: Sequence[str], draft: Draft) -> list[str]:
@@ -210,43 +210,43 @@ def ids_there(ids: Sequence[str], planned: Sequence[str], draft: Draft) -> list[
     return [i for i in ids if i.rpartition("=")[0].rpartition(":")[2] not in later]
 
 
-def write_plan(output: Path, plan: PlannedFolders) -> Path:
+def write_plan(output: Path, plan: _PlannedFolders) -> Path:
     """Write the planned folders beside the description, instead of those planned before."""
     content = {
         "record": "morphobricks-preprocessing planned folders",
-        "format": PLAN_FORMAT,
+        "format": _PLAN_FORMAT,
         "stated_on": plan.stated_on,
         "folders": {folder: list(ids) for folder, ids in sorted(plan.folders.items())},
     }
     text = json.dumps(content, indent=2, ensure_ascii=False) + "\n"
-    return write_text_atomic(output / PLAN_FILENAME, text)
+    return write_text_atomic(output / _PLAN_FILENAME, text)
 
 
-def read_plan(output: Path) -> PlannedFolders | None:
+def _read_plan(output: Path) -> _PlannedFolders | None:
     """Return the planned folders of an output folder; None without any.
 
     Raises
     ------
-    PlanError
+    _PlanError
         When the file is not one this package writes.
     """
-    path = output / PLAN_FILENAME
+    path = output / _PLAN_FILENAME
     if not path.exists():
         return None
     try:
         content = json.loads(path.read_text(encoding="utf-8"))
-        if content["format"] != PLAN_FORMAT:
+        if content["format"] != _PLAN_FORMAT:
             raise ValueError(f"format {content['format']}")
         folders = {str(f): tuple(map(str, ids)) for f, ids in content["folders"].items()}
         if any(len(ids) != len(LEVELS) for ids in folders.values()):
             raise ValueError("a folder without its three IDs")
-        return PlannedFolders(str(content["stated_on"]), folders)
+        return _PlannedFolders(str(content["stated_on"]), folders)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        raise PlanError(f"{path} cannot be read ({error}). Plan the folders again.") from error
+        raise _PlanError(f"{path} cannot be read ({error}). Plan the folders again.") from error
 
 
-def planned_answers(
-    plan: PlannedFolders, leaf: LeafFolder, draft: Draft, described: RunDescription
+def _planned_answers(
+    plan: _PlannedFolders, leaf: LeafFolder, draft: Draft, described: RunDescription
 ) -> DraftAnswers | None:
     """Return the answers of one image in a planned folder, or None when it is not planned.
 
@@ -270,18 +270,12 @@ def planned_answers(
     if stated is None:
         return None
     alone = {folder: replace(c, reference="") for folder, c in stated.conditions.items()}
-    return with_published(replace(stated, conditions=alone), draft, described)[0]
+    return _with_published(replace(stated, conditions=alone), draft, described)[0]
 
 
 __all__ = [
-    "PLAN_FILENAME",
-    "PlanError",
-    "PlannedFolders",
     "differences",
     "ids_there",
     "plan_folders",
-    "planned_answers",
-    "read_plan",
-    "with_published",
     "write_plan",
 ]

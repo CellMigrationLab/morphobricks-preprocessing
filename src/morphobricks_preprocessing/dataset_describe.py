@@ -35,9 +35,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from ._added_folders import with_published
 from ._damaged_images import DAMAGED_CODE as DAMAGED_CODE
 from ._damaged_images import damaged_issues
+from .added_folders import _with_published
 from .axes import AxisMapping, AxisReview, prefill_experiment_mapping, reference_axes
 from .axis_review import review_axes
 from .channel_order import CHANNEL_ORDER_DIFFERS as CHANNEL_ORDER_DIFFERS
@@ -327,7 +327,7 @@ def describe_fast(
     ``missing_as_singleton``: the user's answer that an image lacking some of the axes has one
     plane along them, judged by the roles the headers suggest, as ``check`` does.
     For a scan with a published description (give ``draft``) only folders that joined since are
-    published (:mod:`._added_folders`); ``unchanged``: the statements are the published ones.
+    published (:mod:`.added_folders`); ``unchanged``: the statements are the published ones.
     """
     if not isinstance(consumer, ConsumerRequest):
         consumer = request_from(consumer, consumer_manifests, no_consumer=no_consumer)
@@ -352,7 +352,7 @@ def describe_fast(
     )
     blockers += unknown
     if answers is not None and scan.published is not None and scan.reconciliation.new:
-        answers, blockers = with_published(answers, draft, scan.published)
+        answers, blockers = _with_published(answers, draft, scan.published)
     axes, misfit = _roles_given(statements.axes, inspected)
     if misfit is not None:
         blockers.append(misfit)
