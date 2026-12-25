@@ -25,8 +25,9 @@ and save it (morphobricks.toml in the output folder); every check, run and masks
 command needs a published description.
 
 Fast publication from the command line creates a new description for an
-experiment with one shared channel list. Use the notebook to edit an existing
-description, change repeat pairing or describe acquisitions with different
+experiment with one shared channel list. The same command given again adds the
+folders that joined since. Use the notebook to edit an existing description,
+change repeat pairing or describe acquisitions with different
 channel lists or orders.""",
         epilog="""\
 Example (two fluorescence channels stored in the order collagen, fibronectin):
@@ -63,6 +64,16 @@ true. Then check and run preprocessing.""",
         "them in the notebook. By default, one channel list is used for the whole experiment",
     )
     _add_fast_options(describe)
+    describe.add_argument(
+        "--planned",
+        action="append",
+        default=[],
+        metavar="FOLDER",
+        help="a folder you will add later, for example control/day2/A01 (repeatable), so that a "
+        "live session can measure its images as soon as they are saved. Give it with the other "
+        "options and --publish. Once its images are there, give the same command again to add "
+        "the folder to the description",
+    )
     describe.add_argument(
         "--publish",
         action="store_true",

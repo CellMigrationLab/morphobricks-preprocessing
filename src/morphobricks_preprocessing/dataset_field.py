@@ -12,8 +12,8 @@ Nothing is asked or guessed here. The experiment is described and preprocessed f
 images already there, and the new image takes over **your published answers**:
 
 - its identity: it is copied to the same relative path, so its condition, repeats and position are
-  those of the experiment. Its acquisition folder must be in the published description
-  (``field_not_described`` otherwise), with the channels stated for it;
+  those of the experiment. Its acquisition folder must be in the published description, or
+  planned (:mod:`.added_folders`: the channels of the others), else ``field_not_described``;
 - the comparability of its repeat, with the date you confirmed it. You gave that
   answer for the whole repeat, and the small run holds one image of it, so it carries the date
   **provisionally** (owner decision, 22 December 2026), for use during the acquisition only. Its
@@ -47,6 +47,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from .added_folders import PlanError, planned_answers, read_plan
 from .axes import AxisMapping
 from .calibration import Calibration
 from .calibration_io import (
@@ -60,6 +61,7 @@ from .dataset_describe import register_dataset
 from .dataset_masks import validate_masks
 from .dataset_run import plan_preprocessing, preprocess_dataset, resolve_axes
 from .dataset_scan import DatasetScan, scan_dataset
+from .discovery import LeafFolder
 from .draft_answers import DraftAnswers
 from .field_files import FieldRefused, place, stated, unchanged
 from .field_fit import experiment_issues, zero_planes
@@ -214,20 +216,32 @@ def _inherited(scan: DatasetScan, source: _Source, image: str) -> DraftAnswers:
             (*scan.issues, *scan.description_issues),
         )
     published = source.described.description
-    unit = scan.discovery.leaves[0].labels
-    if unit not in published_answers(published, "").units:
+    leaf = scan.discovery.leaves[0]
+    if leaf.labels in published_answers(published, "").units:
+        answers = reopen(scan.draft, published, source.described.sha256).answers
+    elif (answers := _planned(scan, source, leaf)) is None:
         raise FieldRefused(
             "field_not_described",
-            f"The acquisition folder of {image} ({' / '.join(unit)}) is not in the published "
-            f"description of {source.output}.",
+            f"The acquisition folder of {image} ({' / '.join(leaf.labels)}) is not in the "
+            f"published description of {source.output}, and it is not planned.",
             "Add the folder to the experiment's description, then register the image again.",
         )
-    answers = reopen(scan.draft, published, source.described.sha256).answers
     repeats = {
         label: replace(answer, confirmed_on=published.repeats[label].confirmed_on)
+        if label in published.repeats
+        else answer
         for label, answer in answers.repeats.items()
     }
     return replace(answers, base_sha256="absent", repeats=repeats)
+
+
+def _planned(scan: DatasetScan, source: _Source, leaf: LeafFolder) -> DraftAnswers | None:
+    """Return the answers of an image in a planned folder (:mod:`.added_folders`), else None."""
+    try:
+        plan = read_plan(source.output)
+    except PlanError as error:
+        raise FieldRefused("plan_not_readable", str(error), "") from error
+    return None if plan is None else planned_answers(plan, leaf, scan.draft, source.described)
 
 
 def _state_sizes(source: _Source, image: str, output: Path) -> None:
