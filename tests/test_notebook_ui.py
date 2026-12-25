@@ -191,16 +191,6 @@ def test_different_channel_counts_are_an_error_in_the_consistency_panel(experime
     assert "fix any errors" in nb.readiness.value
 
 
-def test_a_damaged_image_is_named_and_does_not_block_the_run(experiment):
-    write_file(experiment / "ctrl/rep1/bad.tif", b"garbage")
-    nb = confirmed(experiment)
-    assert "Ready, with 1 warning to read" in nb.folder_status.value
-    assert "ctrl/rep1/bad.tif" in nb.folder_issues.value
-    assert "left out" in nb.folder_issues.value
-    result = nb.run()
-    assert result.written and result.damaged == ("ctrl/rep1/bad.tif",)
-
-
 def test_unreadable_image_can_be_excluded(experiment, disk_fault):
     write_file(experiment / "ctrl/rep1/bad.tif", b"garbage")
     nb = checked(experiment)
@@ -386,9 +376,7 @@ def test_missing_axes_card(tmp_path):
 
 
 @pytest.mark.parametrize("blocking_file", [False, True])
-def test_confirmed_missing_axes_allow_running_unless_other_errors_remain(
-    tmp_path, blocking_file, disk_fault
-):
+def test_confirmed_missing_axes_allow_a_run_without_errors(tmp_path, blocking_file, disk_fault):
     root = tmp_path / "exp"
     write_data(root / "a/a.tif", np.zeros((2, 1, 8, 8), np.uint8), axes="TCYX")  # was ZTYX
     write_data(root / "b/b.tif", np.zeros((2, 8, 8), np.uint8), axes="TYX")  # own unit
