@@ -367,7 +367,7 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
         "calibrate FOLDER --size . XY 0.5 um (with your folder and number).",
         "Run preprocessing again. No pixel value changes.",
     )
-    lacking = tuple(f.relative_path for f in inputs.manifest.files if not calibrated([f]))
+    lacking = tuple(f.relative_path for f in inputs.manifest.files if unsized([f]))
     if sizes is None or not (sizes.pixels_differ or sizes.known):
         stacked = _measured(inputs.manifest.files, stacks=True)
         same = stacked is not None and not stacked.pixels_differ and not stacked.known
