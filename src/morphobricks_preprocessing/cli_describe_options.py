@@ -64,6 +64,18 @@ true. Then check and run preprocessing.""",
         "them in the notebook. By default, one channel list is used for the whole experiment",
     )
     _add_fast_options(describe)
+    _add_planned(describe)
+    describe.add_argument(
+        "--publish",
+        action="store_true",
+        help="validate and save the description; without --publish, show a preview only. "
+        "When a question is still open, exit with status 1 and list it",
+    )
+    return describe
+
+
+def _add_planned(describe: argparse.ArgumentParser) -> None:
+    """Add ``--planned``: folders whose images are still to come (:mod:`.added_folders`)."""
     describe.add_argument(
         "--planned",
         action="append",
@@ -74,13 +86,6 @@ true. Then check and run preprocessing.""",
         "options and --publish. Once its images are there, give the same command again to add "
         "the folder to the description",
     )
-    describe.add_argument(
-        "--publish",
-        action="store_true",
-        help="validate and save the description; without --publish, show a preview only. "
-        "When a question is still open, exit with status 1 and list it",
-    )
-    return describe
 
 
 def _add_dimension_options(describe: argparse.ArgumentParser) -> None:
