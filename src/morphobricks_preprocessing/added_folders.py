@@ -23,6 +23,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ._io import write_text_atomic
 from .describe_ids import LEVELS, apply_ids
@@ -33,6 +34,9 @@ from .draft_answers import DraftAnswers, UnitAnswer
 from .fast_answers import fast_answers
 from .published_answers import published_answers, reopen
 from .run.description_run import RunDescription
+
+if TYPE_CHECKING:
+    from .dataset_describe import FastStatements
 
 PLAN_FILENAME = "planned_folders.json"
 """The planned folders, in the output folder beside the description."""
@@ -123,6 +127,24 @@ def with_published(
         ),
         [],
     )
+
+
+def differences(statements: FastStatements, draft: Draft, described: RunDescription) -> list[str]:
+    """Return why a command's statements are not those of the published description.
+
+    For a plan alone: the channels, the image type and the IDs must be the published ones. The day
+    is that of the plan, so it may be later than every published one.
+    """
+    stated, missing = fast_answers(
+        draft,
+        tuple(statements.channels),
+        statements.image_type or "",
+        (),
+        accept_ids=statements.accept_ids,
+        comparable=statements.comparable,
+        confirmed_on=statements.confirmed_on,
+    )
+    return missing if stated is None else with_published(stated, draft, described)[1]
 
 
 def plan_folders(
@@ -255,6 +277,7 @@ __all__ = [
     "PLAN_FILENAME",
     "PlanError",
     "PlannedFolders",
+    "differences",
     "ids_there",
     "plan_folders",
     "planned_answers",

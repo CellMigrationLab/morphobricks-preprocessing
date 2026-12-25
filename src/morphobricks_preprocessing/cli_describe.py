@@ -47,7 +47,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .added_folders import ids_there, plan_folders, write_plan
+from .added_folders import differences, ids_there, plan_folders, write_plan
 from .cli_consumer import consumer_keywords, consumer_options_given
 from .cli_describe_options import add_describe_parser as add_describe_parser
 from .cli_next_steps import NO_AXES, SINGLE_PLANES, SPLIT, next_steps
@@ -176,6 +176,9 @@ def _scan_refused(scan: DatasetScan) -> bool:
 
 def describe_command(args: argparse.Namespace) -> int:
     """Print the draft (or the comparison with the published description); return the status."""
+    if args.planned and (args.strict or args.channels is None or not args.publish):
+        print(PLAN_NEEDS_ALL)
+        return 1
     scan = scan_dataset(args.experiment, args.output, exclude=args.exclude)
     if _scan_refused(scan):
         return 1
@@ -237,8 +240,10 @@ def _described_again(args: argparse.Namespace, scan: DatasetScan) -> int | None:
         return None
     if scan.reconciliation is not None and scan.reconciliation.new:
         return _folders_added(args, scan)
+    if args.planned:
+        return _planned_alone(args, scan)
     draft = draft_from_discovery(scan.discovery, scan.excluded)
-    draft, refusals = apply_ids(draft, ids_there(args.id, args.planned, draft))
+    draft, refusals = apply_ids(draft, args.id)
     if refusals:
         return None
     result = describe_fast_dataset(
@@ -253,10 +258,20 @@ def _described_again(args: argparse.Namespace, scan: DatasetScan) -> int | None:
         return None
     print(UNCHANGED.format(path=scan.output_folder / "morphobricks.toml"))
     if args.publish:
-        if not _planned(args, scan):
-            return 1
         _print_next(args, scan, result)
     return 0
+
+
+def _planned_alone(args: argparse.Namespace, scan: DatasetScan) -> int:
+    """Plan folders while the description stays as it is; return the status."""
+    draft = _named(args, scan.draft)
+    if draft is None:
+        return 1
+    if differ := differences(_statements(args), draft, scan.published):
+        print(NOT_PLANNED)
+        print("\n".join(f"  - {item}" for item in differ))
+        return 1
+    return 0 if _planned(args, scan) else 1
 
 
 def _folders_added(args: argparse.Namespace, scan: DatasetScan) -> int:
@@ -275,7 +290,7 @@ def _planned(args: argparse.Namespace, scan: DatasetScan) -> bool:
     found = (scan.discovery, scan.excluded, scan.draft)
     plan, problems = plan_folders(args.planned, args.id, args.confirmed_on, found)
     if problems:
-        print("The planned folders were not saved:")
+        print(NOT_PLANNED)
         print("\n".join(f"  - {item}" for item in problems))
         return False
     path = write_plan(scan.output_folder, plan)
@@ -284,6 +299,12 @@ def _planned(args: argparse.Namespace, scan: DatasetScan) -> bool:
     return True
 
 
+NOT_PLANNED = "The planned folders were not saved:"
+PLAN_NEEDS_ALL = (
+    f"{NOT_PLANNED} --planned goes with the whole command that describes the experiment "
+    "(--channels, --image-type, --accept-ids, --comparable, --confirmed-on) and --publish. "
+    "Nothing was written."
+)
 PLANNED = (
     "{count} saved to {path}. A live session can measure their images as soon as they are saved. "
     "Before the final run, give this command again without --planned: it adds the folders and "

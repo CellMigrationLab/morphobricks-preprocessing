@@ -239,6 +239,8 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 
 - They are kept in `planned_folders.json` in the output folder, not in the description. The plan you give
   last replaces the one before.
+- You can plan at any time, also on a later day: give the whole command with the day of the plan. The
+  description and its dates stay as they are. Without `--publish`, nothing is saved.
 - A live session can then measure their images as soon as they are saved, provisionally.
 - When the acquisition ends, give the command again without `--planned`. It adds the folders and confirms
   their repeats, now that you have seen the images. `run` refuses folders that were not added.
