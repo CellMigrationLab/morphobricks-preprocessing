@@ -543,15 +543,17 @@ def test_table_with_missing_rows_rereads_the_file(experiment, reads):
 def test_errors_write_nothing_and_keep_earlier_output(experiment):
     first = run_described(experiment, TYX)
     table, manifest = csv_bytes(first), first.manifest_path.read_bytes()
-    write_file(experiment / "control/bio_rep1/tech_rep1/bad.tif", b"garbage")
+    for rel in IMAGES:  # one damaged image is left out; without a good one nothing is written
+        write_file(experiment / rel, b"garbage")
     result = run_described(experiment, TYX)
     assert not result.written and not result.ok
-    assert issue(result.issues, "unreadable_tiff").paths == ("control/bio_rep1/tech_rep1/bad.tif",)
+    assert sorted(issue(result.issues, "unreadable_tiff").paths) == sorted(IMAGES)
     assert csv_bytes(first) == table and first.manifest_path.read_bytes() == manifest
 
 
 def test_first_run_with_errors_writes_only_the_report(experiment):
-    write_file(experiment / "control/bio_rep1/tech_rep1/bad.tif", b"garbage")
+    for rel in IMAGES:
+        write_file(experiment / rel, b"garbage")
     result = run_described(experiment, TYX)
     assert not result.written and only_the_report(result.output_folder)
 
@@ -596,7 +598,7 @@ def test_planes_over_the_memory_limit_are_read_in_blocks(experiment, tmp_path):
     assert not any(f.read_in_blocks for f in read_manifest(again.manifest_path).files)
 
 
-def test_pixel_data_that_cannot_be_decoded_blocks(experiment, monkeypatch):
+def test_an_image_that_cannot_be_decoded_is_left_out(experiment, monkeypatch):
     original = planes_module._read_page
 
     def broken(series, index, layout, path):
@@ -607,14 +609,11 @@ def test_pixel_data_that_cannot_be_decoded_blocks(experiment, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(planes_module, "_read_page", broken)
         result = run_described(experiment, TYX)
-    found = issue(result.issues, "unreadable_planes")
-    assert found.paths == ("control/bio_rep1/tech_rep1/img_02.tif",)
-    assert "exclude" in found.action
-    assert not result.written and only_the_report(result.output_folder, staged=True)
-    # The images that could be read were staged: the next run resumes them (PP-12).
-    again = run_described(experiment, TYX)
-    assert again.written and again.read == ("control/bio_rep1/tech_rep1/img_02.tif",)
-    assert len(again.resumed) == len(IMAGES) - 1
+    bad = "control/bio_rep1/tech_rep1/img_02.tif"
+    found = issue(result.issues, "damaged_images_left_out")
+    assert found.paths == (bad,) and "Page 0 cannot be decoded" in found.message
+    assert result.written and result.damaged == (bad,)
+    assert sorted(result.read) == sorted(rel for rel in IMAGES if rel != bad)
 
 
 def test_missing_axes_need_confirmation(tmp_path):
@@ -761,7 +760,7 @@ def test_preflight_suggests_a_mapping(experiment):
 
 def test_preflight_leaves_excluded_files_out(experiment):
     write_file(experiment / "control/bio_rep1/tech_rep1/bad.tif", b"garbage")
-    assert "unreadable_tiff" in codes(preflight(experiment).issues)
+    assert "damaged_images_left_out" in codes(preflight(experiment).issues)
     result = preflight(experiment, exclude=["control/bio_rep1/tech_rep1/bad.tif"])
     assert result.ok and other_codes(result.issues) == ["excluded_images"]
 

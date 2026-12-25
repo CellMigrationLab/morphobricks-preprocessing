@@ -221,9 +221,7 @@ def errors(result):
 
 
 @pytest.mark.parametrize("workers", [1, 3])
-def test_an_unreadable_image_stops_the_run_as_without_workers(
-    tmp_path, experiment, monkeypatch, workers
-):
+def test_a_damaged_image_is_left_out_as_without_workers(tmp_path, experiment, monkeypatch, workers):
     read = run_module.resume._read_file
 
     def unreadable(path, rel, *args):
@@ -234,11 +232,8 @@ def test_an_unreadable_image_stops_the_run_as_without_workers(
     monkeypatch.setattr(run_module.resume, "_read_file", unreadable)
     out = tmp_path / "out"
     result = run_described(experiment, TYX, output_folder=out, mode=mode(workers))
-    assert not result.written
-    assert errors(result) == [("unreadable_planes", (IMAGES[1],))]
+    assert result.written and result.damaged == (IMAGES[1],) and errors(result) == []
     assert result.read == tuple(rel for rel in IMAGES if rel != IMAGES[1])
-    assert "plane_histograms.parquet" not in outputs(out)
-    assert len(list((out / STAGING_FOLDER).glob("*.json"))) == len(IMAGES) - 1
 
 
 def test_an_image_changed_while_a_worker_reads_it_is_never_staged(
