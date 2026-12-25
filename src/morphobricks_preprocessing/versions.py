@@ -34,7 +34,7 @@ ROW_VALUES_SINCE = {ROW_PACKAGES[0]: "0.12.0", ROW_PACKAGES[1]: "0.12.1"}
 """The first version of each package whose rows have the values of this code. A change of any row
 value (a histogram or an image QC metric) raises the first to the release that makes it. Up to
 v0.11.3 the version recorded with kept rows could be a later one than theirs (#823)."""
-NORMALIZATION_TESTED = "0.12.1"
+NORMALIZATION_TESTED = "0.13.0a1"
 """The latest normalization the reference values were compared with: the pinned one."""
 OLDEST_ROWS = "{} (oldest kept rows)"
 """The name, in the manifest's ``versions``, of the oldest version of a package of

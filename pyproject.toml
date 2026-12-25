@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "morphobricks-preprocessing"
-version = "0.12.0a1"
+version = "0.12.0a2"
 description = "MorphoBricks preprocessing brick: per-plane intensity histograms and normalization methods for microscopy TIFFs."
 readme = "README.md"
 license = "MIT"
@@ -33,9 +33,8 @@ dependencies = [
     "imagecodecs>=2024.12.30",
     # Per-plane histograms, the plane-histogram table, pooling and normalization, pinned to a
     # release tag; what each pin brought is in CHANGELOG.md. Pinned to the full commit of
-    # normalization's main of 24 December 2026, made after normalization v0.12.1 and still carrying
-    # that version number; a tagged commit again at the release.
-    "morphobricks-normalization @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@618045636d2c6cbd60fda0f7fad8c79ef2f3a900",
+    # the alpha normalization v0.13.0a1.
+    "morphobricks-normalization @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@de3e2a9dca42a7fd12e7f2dbd9742230a388bca2",
     # plane_histograms.parquet (Spec ADR 0008 PQ8): the floor normalization requires, stated
     # here too; no upper bound (the release gate runs the floor and the latest pyarrow).
     "pyarrow>=18",
@@ -53,7 +52,7 @@ zarr = [
 # BM15): scikit-image through normalization's histology extra, spelled with exactly the core
 # requirement's URL (pip refuses two direct URLs for one package).
 he-mask = [
-    "morphobricks-normalization[histology] @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@618045636d2c6cbd60fda0f7fad8c79ef2f3a900",
+    "morphobricks-normalization[histology] @ git+https://github.com/CellMigrationLab/morphobricks-normalization.git@de3e2a9dca42a7fd12e7f2dbd9742230a388bca2",
     # Normalization's histology extra allows scikit-image 0.22, which does not import with
     # NumPy 2 (checked); 0.24 is the first release that does.
     "scikit-image>=0.24",
