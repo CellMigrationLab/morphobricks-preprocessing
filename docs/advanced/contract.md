@@ -1178,8 +1178,8 @@ When an image has no X or Y size in a length unit (none known, or stated in pixe
 report has one warning, `W_AXIS_UNCALIBRATED` (Spec ADR 0010 VZ30): how many images lack each axis,
 every such image, and the fix (state the size in `calibration.csv` and run again). It is the
 `checks` object of the run manifest (§9) in words, and it blocks nothing. The report page shows it
-as its card *Give the pixel size*; the notebook, when there is nothing else, as *no problems found,
-no pixel size in micrometres*. The terminal shows it before the other messages and names the first
+as its card *Give the pixel size*, or as one plain line when the images are stated in pixels; the
+notebook, when there is nothing else, as *no problems found, no pixel size in micrometres*. The terminal shows it before the other messages and names the first
 three images only; the reports name every one. `check` says in one line how many images have no size
 in micrometres, so that it can be stated before the run.
 
@@ -1266,6 +1266,7 @@ their messages and *The data*'s table of warnings stay as they are.
 |---|---|
 | Every pixel size known | The areas in µm². *Please check* when the largest area is at least 1.25 times the smallest, else a note. The words tell apart the same pixels with another pixel size, the same area with other numbers of pixels, and another area. Areas within 1 % are called about the same; other pixels with one recorded pixel size can also be binned images whose pixel size was left as it was, so the card asks to check that first; pixel sizes are compared by `same_pixel_size` (§16). |
 | Some or no pixel size known | The card *Give the pixel size* says it too: the sizes in pixels, and the area only of images that have a pixel size. There is no second card for any of the four warnings. |
+| Images stated in pixels (`calibration.csv`, §9.3) | Not asked for (owner decision, 25 December 2026): one plain line, "12 of 12 images are measured in pixels, as you stated; lengths cannot be compared in micrometres", at the top and in *The data*. When no other image lacks a size there is no card for `W_AXIS_UNCALIBRATED`, which *The data* lists as a note; `different_sizes`, `different_pixel_sizes` and `missing_pixel_size` (some images in pixels, others with a size) keep their general cards. An image with neither a size nor a statement still gets *Give the pixel size*. |
 | A volume, or a size that gives no finite area | Not compared: *Give the pixel size* only asks for a missing size (`W_AXIS_UNCALIBRATED`), and each of the other three warnings keeps its own general card. |
 
 The page compares the pixels inside and outside the outlines of each mask in every channel
