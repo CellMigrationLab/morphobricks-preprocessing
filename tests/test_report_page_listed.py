@@ -7,7 +7,6 @@ import pytest
 
 import morphobricks_preprocessing.report_page_listed as listing
 from morphobricks_preprocessing.notebook_report_link import warnings_summary
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_findings import standing_out
 from morphobricks_preprocessing.report_page_listed import (
     listed,
@@ -17,7 +16,7 @@ from morphobricks_preprocessing.report_page_listed import (
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import intensity
+from report_page_fixtures import intensity, render_page
 
 SAME = [(1000 + i, 5000 + i) for i in range(12)]
 

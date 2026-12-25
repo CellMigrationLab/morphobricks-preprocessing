@@ -7,12 +7,12 @@ that is missing from the run: it has a card of its own. Pure: no file is read.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import PurePosixPath
 
 from .intensity import CHECK_TITLES
 from .report_page_design import messages_html
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .validation import plural
 
 LEFT_OUT_FILES = "non_tiff_file"
@@ -49,6 +49,7 @@ def unread_card(inputs: PageInputs) -> list[Action]:
             messages_html(images, inputs.roots),
             ("data",),
             f"{count} not read",
+            about=About(LEFT_OUT_FILES, paths=tuple(images)),
         )
     ]
 
@@ -78,4 +79,11 @@ def importance(code: str, paths: Iterable[str]) -> tuple[str, str]:
     return "know" if beside else "check", title
 
 
-__all__ = ["IMAGE_ENDINGS", "LEFT_OUT_FILES", "importance", "unread_card"]
+def issues_about(inputs: PageInputs, code: str, issues: Iterable[Mapping]) -> About:
+    """Return recorded warnings of one code as data: the images they name, else their files."""
+    paths = {str(p) for i in issues for p in i["paths"]}
+    images = paths & {f.relative_path for f in inputs.manifest.files}
+    return About(code, images=tuple(images), paths=tuple(paths - images))
+
+
+__all__ = ["IMAGE_ENDINGS", "LEFT_OUT_FILES", "importance", "issues_about", "unread_card"]

@@ -13,7 +13,6 @@ from morphobricks_normalization.records import PlaneRecord
 from described_tree import run_described
 from morphobricks_preprocessing import prefill_mapping
 from morphobricks_preprocessing.image_type import RGB
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_image_checks import (
     copies,
@@ -23,6 +22,7 @@ from morphobricks_preprocessing.report_page_image_checks import (
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.zero_cut import ZeroCuts, zeros
+from report_page_fixtures import render_page
 from tiff_tree import write_data
 
 CYX = prefill_mapping("CYX")

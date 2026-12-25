@@ -10,7 +10,7 @@ from __future__ import annotations
 from .report_kit import table_html
 from .report_page_design import condition_text, picture_html
 from .report_page_mask_shots import drawn_mask, mask_channel, mask_files
-from .report_page_model import Action, PageInputs, Shot
+from .report_page_model import About, Action, PageInputs, Shot
 from .validation import plural
 
 OVERVIEWS = 4
@@ -91,6 +91,9 @@ def core_cards(inputs: PageInputs) -> list[Action]:
                     ("image", "condition", "cores", "cut by the image border"), rows, numeric=(2, 3)
                 ),
                 ("masks",),
+                about=About(
+                    "numbered_cores", images=tuple(i for i, *_ in counts), masks=(mask_id,)
+                ),
             )
         )
     return cards

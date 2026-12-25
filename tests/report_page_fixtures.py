@@ -7,6 +7,7 @@ from dataclasses import replace
 from morphobricks_normalization.summaries import ImageSummary
 
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
+from morphobricks_preprocessing.report_page import render_report
 from morphobricks_preprocessing.report_page_actions import actions
 
 
@@ -24,6 +25,11 @@ def intensity(values, channels=("DNA",), **settings):
         for i, (median, high) in enumerate(images)
     ]  # fmt: skip
     return summaries_report(summaries, IntensityCheckSettings(**settings))
+
+
+def render_page(inputs, outputs):
+    """The page's text alone, without the findings recorded beside it."""
+    return render_report(inputs, outputs).page
 
 
 def with_findings(inputs, found, identity=None):

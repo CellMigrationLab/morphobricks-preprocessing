@@ -324,7 +324,7 @@ def uncertain_code_fix(
         )
     if library is None:
         return (
-            f"Install a released {brick} (not editable, its files as its RECORD lists them), "
+            f"Install a released {brick} with pip (not editable, with its RECORD file), "
             "or give another --output."
         )
     name, version, why = library

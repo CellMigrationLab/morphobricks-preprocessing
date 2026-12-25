@@ -17,7 +17,7 @@ from .image_type import RGB
 from .intensity import SATURATED_SIGNAL
 from .report_kit import esc, table_html
 from .report_page_design import named
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .signal_checks import FIELD, recorded_tissue
 from .validation import plural
 
@@ -268,6 +268,11 @@ def saturation_card(inputs: PageInputs) -> list[Action]:
             ),
             f"<ul>{items}</ul>",
             ("images",),
+            about=About(
+                SATURATED_SIGNAL,
+                images=tuple(path for path, _ in named),
+                channels=tuple(channel for _, channel in named if channel),
+            ),
         )
     ]
 
@@ -306,6 +311,11 @@ def camera_card(inputs: PageInputs) -> list[Action]:
             "kept as Z-stacks are not looked at.</p>",
             ("images",),
             f"{images} may be cut off at the highest value of the camera",
+            about=About(
+                "cut_at_camera_limit",
+                images=tuple(f.path for f in found),
+                channels=tuple(f.channel for f in found),
+            ),
         )
     ]
 

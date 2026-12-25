@@ -17,7 +17,6 @@ from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.mask_follow import Follows, ImageFollow, Separation
 from morphobricks_preprocessing.mask_scan import MaskReport, PairRelation
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_mask_shots import (
     DOUBTED,
@@ -48,7 +47,7 @@ from morphobricks_preprocessing.whole_objects import (
     PlaneObjects,
     image_partners,
 )
-from report_page_fixtures import intensity, with_findings
+from report_page_fixtures import intensity, render_page, with_findings
 
 EACH = 6
 OUTLINES = ">outlines</th>"

@@ -47,6 +47,7 @@ from .report_page_findings import (
     StandOut,
     explained_by,
     other_differences,
+    repeats_about,
     same_repeat,
     shared_shifts,
     standing_out,
@@ -57,7 +58,7 @@ from .report_page_image_checks import twice_card, zero_card
 from .report_page_imaging import background_card
 from .report_page_listed import LISTED_FOLD
 from .report_page_masks import mask_cards
-from .report_page_model import ALL_IMAGES, NO_REPEATS, Action, PageInputs, Picture, scrub
+from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs, Picture, scrub
 from .report_page_objects import beside, object_counts, objects_card
 from .report_page_outlines import alone_card, empty_times_card
 from .report_page_repeats import (
@@ -81,7 +82,7 @@ from .report_page_shots import (
 from .report_page_size import size_card, told_codes
 from .report_page_summary import names_card
 from .report_page_svg import number, ranked_bars, ratio_text, repeat_strip
-from .report_page_unread import LEFT_OUT_FILES, importance, unread_card
+from .report_page_unread import LEFT_OUT_FILES, importance, issues_about, unread_card
 from .report_page_volumes import stacks_cards
 from .validation import plural
 
@@ -163,6 +164,7 @@ def _shift_action(
     return Action(
         "check", title, found, steps, body, ("repeats", "identity" if same else "repeats"),
         f"{shift.repeat} is the dimmest repeat in {shift.channel}",
+        about=repeats_about(shift.comparisons),
     )  # fmt: skip
 
 
@@ -206,6 +208,7 @@ def _other_repeats(
             "<ul>" + "".join(f"<li>{esc(i)}</li>" for i in items) + "</ul>",
             ("repeats",),
             f"repeats {'also ' if shifts else ''}differ in {more}",
+            about=repeats_about(others),
         )
     ]
 
@@ -315,7 +318,9 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         "program adds --exclude IMAGE to the describe, check and run commands.",
         "If the difference is real, for example little stained material, keep the image.",
     )
-    return Action("check", title, text, steps, body, ("images",))
+    channels = tuple(c for f in found for c in f.channels)
+    about = About(IMAGE_INTENSITY_OUTLIER, tuple(f.path for f in found), channels)
+    return Action("check", title, text, steps, body, ("images",), about=about)
 
 
 def _identity_actions(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list[Action]:
@@ -345,6 +350,11 @@ def _identity_actions(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list
                 [i.message for i in finding_issues(left, identity.settings)], inputs.roots
             ),
             ("identity",),
+            about=About(
+                next((f.code for f in left if f.code != UNLIKE_OTHERS), UNLIKE_OTHERS),
+                channels=tuple(channels),
+                conditions=tuple(f.unit[0] for f in left),
+            ),
         )
     ]
 
@@ -354,19 +364,24 @@ def _channels(inputs: PageInputs, codes: set[str]) -> list[Action]:
     gaps = gaps_by_channel(inputs, repeats_by_condition(inputs))
     if not gaps:
         return []
-    channels = list(dict.fromkeys(channel for channel, _ in gaps))
+    channels = list(dict.fromkeys(channel for channel, *_ in gaps))
     title = f"{named(channels)} {'is' if len(channels) == 1 else 'are'} not in every repeat"
     return [
         Action(
             "check" if MISSING_CHANNEL in codes else "know",
             title,
-            " ".join(text for _, text in gaps),
+            " ".join(text for _, text, _ in gaps),
             (
                 "If it was imaged there, check that the files were exported with all channels.",
                 "If it was not, use this channel only where it exists.",
             ),
             sections=("data",),
             short=title,
+            about=About(
+                MISSING_CHANNEL,
+                channels=tuple(channels),
+                conditions=tuple(c for *_, conditions in gaps for c in conditions),
+            ),
         )
     ]
 
@@ -467,6 +482,7 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
                 + f'{pictures}<p class="note">In the tables: {esc(code)}.</p>',
                 ("data", "images", "identity"),
                 compare=code not in ALIKE,
+                about=issues_about(inputs, code, issues),
             )
         )
     return cards
@@ -525,9 +541,8 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
         if s.key not in {*answered, "data"} and {"check", "problem"} & set(s.chips):
             kind = "problem" if "problem" in s.chips else "check"
             steps = (f"Open “{s.title}” under All the details.",)
-            found.append(
-                Action(kind, f"{s.title}: something to check", s.headline, steps, "", (s.key,))
-            )
+            title, about = f"{s.title}: something to check", About(f"section_{s.key}")
+            found.append(Action(kind, title, s.headline, steps, "", (s.key,), about=about))
     order = {"problem": 0, "observe": 1, "check": 2, "know": 3, "look": 4}
     return sorted(found, key=lambda a: order[a.kind])
 
