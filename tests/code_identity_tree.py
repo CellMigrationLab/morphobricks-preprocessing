@@ -19,7 +19,7 @@ def _hash(data):
     return "sha256=" + base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-def install(site, files=FILES, *, editable=False, unhashed=(), commit=COMMIT, requires=()):
+def install(site, files=FILES, *, editable=False, commit=COMMIT, requires=()):
     """Install ``files`` as the distribution ``fakepkg`` 1.0 under ``site``; return it.
 
     ``requires`` are its ``Requires-Dist`` lines.
@@ -35,10 +35,7 @@ def install(site, files=FILES, *, editable=False, unhashed=(), commit=COMMIT, re
     url = {"url": "file:///src/fakepkg"}
     url |= {"dir_info": {"editable": True}} if editable else {"vcs_info": {"commit_id": commit}}
     (info / "direct_url.json").write_text(json.dumps(url), encoding="utf-8")
-    rows = [
-        f"{name},{'' if name in unhashed else _hash(data)},{len(data)}"
-        for name, data in files.items()
-    ]
+    rows = [f"{name},{_hash(data)},{len(data)}" for name, data in files.items()]
     for name in ("METADATA", "direct_url.json"):
         rows.append(f"fakepkg-1.0.dist-info/{name},{_hash((info / name).read_bytes())},1")
     rows.append("fakepkg-1.0.dist-info/RECORD,,")
@@ -65,16 +62,10 @@ def modules_of(site, names=("fakepkg", "fakepkg.mod")):
 
 def broken_identity(site, kind):
     """Return the identity of an installation broken as ``kind`` names (never verified)."""
-    dist = install(
-        site, editable=kind == "editable", unhashed=("fakepkg/mod.py",) if kind == "no_hash" else ()
-    )
+    dist = install(site, editable=kind == "editable")
     modules = modules_of(site)
     if kind == "record_missing":
         (site / "fakepkg-1.0.dist-info" / "RECORD").unlink()
-    elif kind == "hash_differs":
-        (site / "fakepkg" / "mod.py").write_bytes(b"Y = 3\n")
-    elif kind == "not_in_record":
-        (site / "fakepkg" / "added.py").write_bytes(b"Z = 1\n")
     elif kind == "source_tree":
         modules["fakepkg"] = SimpleNamespace(__file__=str(site.parent / "tree" / "__init__.py"))
     return code_identity(dist, modules)

@@ -156,10 +156,7 @@ def unmeasured(inputs: PageInputs) -> str:
             "compared."
         )
     these = "the images are" if stacks == len(files) else f"{stacks} of {len(files)} images are"
-    return (
-        f"Brightness and background were not compared between the conditions: {these} Z-stacks. To "
-        "check them, make a projection of the Z-stacks and run preprocessing on it."
-    )
+    return f"Brightness and background were not compared between the conditions: {these} Z-stacks."
 
 
 @dataclass(frozen=True)

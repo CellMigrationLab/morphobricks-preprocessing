@@ -25,6 +25,8 @@ python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellM
 
 For optional dependencies, including OME-Zarr support, see [Installation in detail](advanced/installation.md).
 
+In one environment, install and update all MorphoBricks programs together. On Windows, keep the images and results in a short folder path.
+
 ## Prepare your inputs
 
 **Step 2 — Gather the information about your experiment.**

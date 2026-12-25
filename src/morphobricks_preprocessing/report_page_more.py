@@ -432,7 +432,7 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
         mine = [f for f in files if f.labels[0] == condition]
         rows.append(
             (
-                names.get(condition, condition),
+                names.get(condition) or inputs.condition(condition),
                 reference.get(condition, ""),
                 repeats[condition],
                 technical_repeats(mine),

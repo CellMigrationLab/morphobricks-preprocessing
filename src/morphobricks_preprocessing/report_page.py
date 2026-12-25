@@ -20,9 +20,10 @@ from .manifest_volume import VOLUME
 from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
+from .report_page_film_checks import dark_points
 from .report_page_films import films_overview
 from .report_page_findings import flagged_measures, shared_shifts, standing_out
-from .report_page_front import quality_gap
+from .report_page_front import not_looked_at, quality_gap
 from .report_page_illumination import (
     has_light_pictures,
     illumination_overview,
@@ -80,10 +81,15 @@ def _first(inputs: PageInputs, found: Sequence[Action], linked: bool) -> str:
     those = [(i, a) for i, a in enumerate(found, 1) if a.kind in TO_CHECK and a.compare]
     if len({f.labels[0] for f in inputs.manifest.files}) < 2:
         return ""
+    gap, every = not_looked_at(inputs), quality_gap(inputs).startswith("Image quality not checked")
+    unread = f" Not looked at: {gap}." if gap else ""
+    if every:
+        unread = " This page cannot say that nothing is wrong: see “Before you analyse” for what "
+        unread += "was not checked."
     if not those:
         return (
-            "<p><strong>Before you compare:</strong> nothing was found that has to be solved "
-            "first. Look at what could not be checked, below.</p>"
+            "<p><strong>Before you compare:</strong> the checks that were made found nothing to "
+            f"solve first.{esc(unread)}</p>"
         )
     items = "".join(
         f'<li><a href="#action-{i}">{esc(a.title)}</a></li>'
@@ -94,6 +100,7 @@ def _first(inputs: PageInputs, found: Sequence[Action], linked: bool) -> str:
     return (
         "<p><strong>Before you compare, solve these first.</strong> Each can look like a "
         f"difference between conditions, or hide one:</p><ul>{items}</ul>"
+        + (f"<p>{esc(unread.strip())}</p>" if every else "")
     )
 
 
@@ -126,8 +133,8 @@ def _checked_card(
     body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
     body += image_checks_html(inputs)
     body += (
-        "<p><strong>Not judged in any image:</strong> focus, debris, and bleed-through of one "
-        "stain into another channel.</p>"
+        "<p><strong>Not judged in any image:</strong> focus, debris, bleed-through of one stain "
+        "into another channel, and stitching (seams, empty tiles).</p>"
     )
     if skipped := not_compared(inputs, [c.name for c in object_counts(inputs)[0]]):
         body += f"<p><strong>Cells without an outline:</strong> {esc(skipped)}</p>"
@@ -151,7 +158,7 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
     found = []
     if stacks := stacks_overview(inputs):
         found.append((*stacks[:2], _overview(*stacks)))
-    if films := films_overview(inputs):
+    if films := films_overview(inputs, dark_points(inputs)):
         found.append((*films[:2], _overview(*films)))
     light_at = len(found)
     intensity = inputs.findings.intensity

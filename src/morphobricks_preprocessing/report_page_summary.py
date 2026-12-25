@@ -52,7 +52,7 @@ from .report_page_outlines import (
     row_marks,
 )
 from .report_page_repeats import outlier_groups
-from .report_page_saturation import saturation_line
+from .report_page_saturation import glass_line, saturation_line
 from .report_page_size import size_text
 from .validation import plural
 
@@ -151,6 +151,8 @@ def _facts(inputs: PageInputs) -> list[str]:
     if not inputs.masks.files:
         found.append("No mask is recorded in this run.")
     found += series_facts(inputs) + setting_facts(inputs)
+    if glass := glass_line(inputs):
+        found.append(glass)
     if saturated := saturation_line(inputs):
         found.append(saturated)
     return found

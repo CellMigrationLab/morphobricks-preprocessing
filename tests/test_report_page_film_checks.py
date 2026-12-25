@@ -79,7 +79,9 @@ def test_what_the_card_says_is_not_covered_is_not_covered():
 def test_the_card_names_the_film_the_channel_and_the_time_point(inputs):
     page = movies(inputs, EVEN, dimmed(EVEN, 4, 0.5))
     (found,) = odd_card(page)
-    assert found.kind == "check" and "1 time point much darker" in found.title
+    assert (
+        found.kind == "check" and "1 time point darker than the one before and after" in found.title
+    )
     assert "film1.tif" in found.body and "film0.tif" not in found.body
     assert ">5</td>" in found.body and ">50 %</td>" in found.body  # counted from 1
     assert NOT_SEEN in found.body and "provisional" in found.body

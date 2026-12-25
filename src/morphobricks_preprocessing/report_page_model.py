@@ -23,9 +23,10 @@ from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 from morphobricks_normalization.summaries import ImageSummary
 
-from .camera_limit import CameraLimit
+from .camera_limit import CameraLimit, Highest
 from .channel_identity_model import ChannelIdentityReport
 from .description import Description
+from .description_rules import SINGLE
 from .image_qc_table import QcRow
 from .intensity import IntensityReport
 from .manifest import RunManifest
@@ -250,8 +251,8 @@ class RepeatGroups:
     the thinned cumulative distribution of each repeat, by channel ID. ``note`` says why
     either is empty. ``times`` is, by path, the image summary of each time point of the
     films (:mod:`.report_page_films`), in their order. ``limits`` are the images cut off at a
-    camera's highest value (:mod:`.camera_limit`), ``zeros`` those with many pixels at 0
-    (:mod:`.zero_cut`).
+    camera's highest value (:mod:`.camera_limit`), ``highest`` each channel's highest value,
+    ``zeros`` those with many pixels at 0 (:mod:`.zero_cut`).
     """
 
     summaries: tuple = ()
@@ -260,6 +261,16 @@ class RepeatGroups:
     times: Mapping[str, tuple[ImageSummary, ...]] = field(default_factory=dict)
     limits: tuple[CameraLimit, ...] = ()
     zeros: tuple[ZeroCut, ...] = ()
+    highest: tuple[Highest, ...] = ()
+
+
+ALL_IMAGES, NO_REPEATS = "all images", "not described"
+"""Said in place of a condition and a biological repeat that nobody described."""
+_UNNAMED = (
+    (f"condition '{SINGLE}', biological repeat '{SINGLE}'", "this run"),
+    (f", biological repeat '{SINGLE}'", ""),
+)
+"""How the recorded messages name them, and what the page says instead."""
 
 
 @dataclass(frozen=True)
@@ -339,12 +350,23 @@ class PageInputs:
         }
 
     def condition(self, folder: str) -> str:
-        """Return how a condition is shown: its described name, else its folder."""
-        return self.condition_ids.get(folder, folder)
+        """Return how a condition is shown: its described name, folder or :data:`ALL_IMAGES`."""
+        shown = self.condition_ids.get(folder, folder)
+        return ALL_IMAGES if shown == SINGLE else shown
 
     def repeat(self, condition: str, folder: str) -> str:
-        """Return how a biological-repeat folder is shown: its declared ID, else the folder."""
-        return self.repeat_names.get((condition, folder), folder)
+        """Return how a biological-repeat folder is shown: its declared ID, else the folder.
+
+        :data:`NO_REPEATS` where nobody described one.
+        """
+        shown = self.repeat_names.get((condition, folder), folder)
+        return NO_REPEATS if shown == SINGLE else shown
+
+    def place(self, labels: tuple[str, str, str]) -> tuple[str, str, str]:
+        """Return how a condition, biological and technical repeat are shown in a table."""
+        condition, repeat, technical = labels
+        last = NO_REPEATS if technical == SINGLE else technical
+        return self.condition(condition), self.repeat(condition, repeat), last
 
     def repeat_order(self, condition: str, folder: str) -> tuple:
         """Return a repeat's sort key: condition, declared ID in natural order, then folder."""
@@ -366,8 +388,11 @@ def scrub(text: str, roots: Sequence[str]) -> str:
     The longest folder first, so a folder inside another keeps its own name; both separators
     are matched, so a Windows path is scrubbed too. Any other absolute path left (a library's
     message naming a file outside these folders, a home folder) is then written ``<path>``:
-    the known roots keep their names, an unknown location is never shown.
+    the known roots keep their names, an unknown location is never shown. A condition or repeat
+    that nobody described is not called ``single`` either.
     """
+    for recorded, shown in _UNNAMED:
+        text = text.replace(recorded, shown)
     # A relative root would match ordinary words: callers give resolved, absolute folders.
     found = {root for root in roots if root and _absolute(root)}
     for root in sorted(found, key=len, reverse=True):

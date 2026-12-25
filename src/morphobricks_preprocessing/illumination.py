@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import zlib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -282,6 +283,27 @@ def picture(pattern: np.ndarray) -> dict:
     return {"low": _PICTURE_LOW, "high": _PICTURE_HIGH, "png": base64.b64encode(png).decode()}
 
 
+def picture_corners(entry: Mapping) -> dict[str, float]:
+    """Return the brightness of each corner over the centre, read back from an entry's picture.
+
+    As :func:`_corner` measures it, on the smooth surface, but to the picture's grey steps: for
+    naming the dark corners, never a value of the report. Empty without a picture.
+    """
+    if not (shown := entry.get("picture")):
+        return {}
+    png = base64.b64decode(shown["png"])
+    at = png.index(b"IDAT")  # the one data chunk of :func:`.preview_render.png_bytes`
+    rows = zlib.decompress(png[at + 4 : at + 4 + int.from_bytes(png[at - 4 : at], "big")])
+    grey = np.frombuffer(rows, np.uint8).reshape(GRID, GRID + 1)[:, 1:] / 255
+    light = np.exp(_split(shown["low"] + grey * (shown["high"] - shown["low"]))[0])
+    centre, ends = light[_CENTRE, _CENTRE].mean(), (slice(0, _CORNER), slice(-_CORNER, None))
+    return {
+        f"{row} {column}": float(light[a, b].mean() / centre)
+        for row, a in zip(("top", "bottom"), ends, strict=True)
+        for column, b in zip(("left", "right"), ends, strict=True)
+    }
+
+
 def flagged(entry: Mapping) -> bool:
     """Return whether an entry of the report has something to tell the user."""
     return bool(entry.get("shadow") or entry.get("uneven"))
@@ -400,5 +422,6 @@ __all__ = [
     "measure",
     "one_image",
     "packed",
+    "picture_corners",
     "unpacked",
 ]

@@ -4,8 +4,6 @@ Before the fix the log was opened, created or appended to, before anything was c
 the experiment folder, over a source image, or over an output file of the run.
 """
 
-import os
-
 import pytest
 
 from described_tree import main_described
@@ -145,17 +143,20 @@ def test_a_log_in_a_missing_folder_or_naming_a_folder_is_refused(clean, capsys, 
         assert "was not opened" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("command", [_run, _masks])
-def test_a_log_hard_linked_to_a_source_image_leaves_it_unchanged(clean, capsys, tmp_path, command):
-    image = clean.experiment / "ctrl/rep1/a.ome.tif"
-    before = image.read_bytes()
-    log = tmp_path / "elsewhere.log"
-    try:
-        os.link(image, log)
-    except (OSError, NotImplementedError):
-        pytest.skip("hard links cannot be made here")
-    assert main_described(command(clean, "--log", str(log))) == 1
-    assert "hard link" in _refused(capsys, image, before)
+def test_an_existing_log_is_appended_to_also_through_a_link(clean, tmp_path):
+    log, link = tmp_path / "run.log", tmp_path / "link.log"
+    log.write_text("one é\n", encoding="utf-8")
+    link.symlink_to(log)
+    assert main_described(_run(clean, "--log", str(link))) == 0
+    text = log.read_text(encoding="utf-8")
+    assert text.startswith("one é\n") and len(text) > len("one é\n")
+
+
+def test_a_log_named_below_a_file_of_the_run_is_refused_not_a_traceback(clean, capsys):
+    report = clean.output / "report.html"
+    before = report.read_bytes()
+    assert main_described(_run(clean, "--log", str(report / "run.log"))) == 1
+    _refused(capsys, report, before)
 
 
 def test_an_output_named_in_another_case_is_refused(clean, capsys):

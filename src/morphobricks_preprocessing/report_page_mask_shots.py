@@ -9,7 +9,7 @@ the page has room. Pure and deterministic: :mod:`.report_page_pictures` reads th
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -89,8 +89,26 @@ def mask_channel(inputs: PageInputs, mask_id: str, entry: FileEntry) -> tuple[tu
     sources = (declared[mask_id].source_channels or ()) if mask_id in declared else ()
     if among := [c for c in sources if c in ids]:
         return (inputs.follows.channel(mask_id, among) or among[0],), DECLARED
-    found = inputs.follows.channel(mask_id, ids)
+    found = _own_channel(inputs, mask_id, ids)
     return ((found,), CONTRAST) if found else (ids[:1], UNKNOWN)
+
+
+def _own_channel(inputs: PageInputs, mask_id: str, ids: Sequence[str]) -> str | None:
+    """Return the channel of an image a mask differs most in; None when nothing was compared.
+
+    A mask that follows no channel clearly (:data:`.mask_follow.FOLLOWS`), as cells that fill the
+    image, is not drawn on one that another mask does follow, when there is another: outlines of
+    cells cannot be judged on a nuclear stain.
+    """
+    follows = inputs.follows
+    order = [(c, value) for c, value in follows.channels(mask_id) if c in ids]
+    if not order or order[0][1] >= FOLLOWS:
+        return order[0][0] if order else None
+    others = {
+        follows.channels(m)[0] for m in drawn_masks(inputs) if m != mask_id and follows.channels(m)
+    }
+    taken = {channel for channel, value in others if value >= FOLLOWS}
+    return next((c for c, _ in order if c not in taken), order[0][0])
 
 
 def _planes(inputs: PageInputs) -> list[FileEntry]:
@@ -281,6 +299,7 @@ __all__ = [
     "LEAST",
     "NONE_FOLLOWED",
     "MaskShot",
+    "drawn_mask",
     "drawn_masks",
     "in_doubt",
     "edge_window",

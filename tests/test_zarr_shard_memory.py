@@ -16,7 +16,15 @@ from pathlib import Path
 
 import numpy as np
 
-from morphobricks_preprocessing import plane_channels, prefill_mapping, windows, zarr_input
+from morphobricks_preprocessing import (
+    iter_planes,
+    iter_xyc_planes,
+    plane_channels,
+    planes,
+    prefill_mapping,
+    windows,
+    zarr_input,
+)
 from morphobricks_preprocessing.masks.window import read_mask_window
 from morphobricks_preprocessing.plane_channels import read_xyc_plane
 from morphobricks_preprocessing.window_reader import WindowReader
@@ -94,7 +102,7 @@ def test_every_partial_read_fetches_only_the_chunks_it_decodes(tmp_path, monkeyp
         asked.append(image.dataset_path)
         return zarr_input.without_coalescing(image)
 
-    for module in (windows, plane_channels):
+    for module in (windows, plane_channels, planes):
         monkeypatch.setattr(module, "without_coalescing", recorded)
     mapping, bounds = prefill_mapping("CYX"), (3, 40, 5, 50)
     np.testing.assert_array_equal(
@@ -103,6 +111,10 @@ def test_every_partial_read_fetches_only_the_chunks_it_decodes(tmp_path, monkeyp
     assert asked.count("0") == 1
     np.testing.assert_array_equal(read_xyc_plane(path, mapping), data)
     assert asked.count("0") == 2
+    for read in (iter_planes, iter_xyc_planes):  # plane by plane (#693)
+        asked.clear()
+        assert len(list(read(path, mapping))) == (2 if read is iter_planes else 1)
+        assert asked == ["0"], read.__name__
     with WindowReader(path, mapping, cache_bytes=2**16) as reader:
         asked.clear()
         reader.read_window(bounds=bounds, channels=[0])

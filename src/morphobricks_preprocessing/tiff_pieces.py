@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import tifffile
 
-from . import jpeg_piece, jpeg_stream
+from . import jpeg_piece
 from .piece_threads import sum_pieces
 from .plane_errors import PlaneReadError
 from .tiff_runs import (
@@ -322,9 +322,9 @@ def _decode_segment(
 ) -> np.ndarray | None:
     """Decode one compressed strip or tile whole, as (depth, rows, columns, samples).
 
-    The piece is read under ``lock`` (default: the file handle's own). A JPEG piece is checked
-    (:func:`check_jpeg_piece`), then decoded by libjpeg alone (:mod:`.jpeg_piece`): never by
-    tifffile's decoder, which retries a stream libjpeg refuses with another decoder (#356, F1).
+    The piece is read under ``lock`` (default: the file handle's own). A JPEG piece is decoded,
+    and its size checked, by :mod:`.jpeg_piece` (libjpeg alone): never by tifffile's decoder,
+    which retries a stream libjpeg refuses with another decoder (#356, F1).
     """
     keyframe = page.keyframe
     fh = page.parent.filehandle
@@ -349,11 +349,16 @@ def _decode_segment(
             "The file is incomplete or its header is damaged: copy it again from the original."
         )
     if jpeg:
-        check_jpeg_piece(data, page.jpegtables, piece_decode(keyframe), index, path)
+        piece = piece_decode(keyframe)
         _, where, shape = decode(None, index)  # no data: nothing is decoded
         try:
             return jpeg_piece.decode_jpeg_piece(
-                keyframe, data, (where, shape), page.jpegtables, jfif
+                keyframe,
+                data,
+                (where, shape),
+                page.jpegtables,
+                jfif,
+                largest=(piece.rows, piece.columns, piece.samples),
             )
         except ValueError as exc:  # refused by libjpeg, with nothing else tried
             raise PlaneReadError(f"Part {index} of a page of {path} cannot be read: {exc}") from exc
@@ -437,37 +442,6 @@ def _edge_nbytes(
     inside = (min(depth - where[1], shape[0]), min(length - where[2], shape[1]))
     columns = (min(width - where[3], shape[2]), shape[2])
     return tuple(_stored_nbytes(keyframe, (*inside, n, shape[3])) for n in columns)
-
-
-def check_jpeg_piece(
-    data: bytes,
-    tables: bytes | None,
-    decode: PieceDecode,
-    index: int,
-    path: str | os.PathLike,
-) -> None:
-    """Refuse a JPEG piece whose stream declares more than the piece, before decoding it.
-
-    libjpeg sizes its buffers and the decoded array from the stream's frame header, not from
-    the TIFF header; the memory planned is the TIFF piece's (``window_memory``). The frame is
-    the one libjpeg reads (:mod:`.jpeg_stream`); a stream it could read otherwise is refused.
-    """
-    try:
-        if tables is not None:
-            jpeg_stream.check_tables(bytes(tables))
-        found = jpeg_stream.frame(data)
-    except jpeg_stream.JpegStreamError as exc:
-        raise PlaneReadError(f"Part {index} of a page of {path} cannot be read: {exc}.") from exc
-    piece = (decode.rows, decode.columns, decode.samples)
-    sizes = (found.rows, found.columns, found.components)
-    if found.precision == 8 and all(0 < a <= b for a, b in zip(sizes, piece, strict=True)):
-        return
-    raise PlaneReadError(
-        f"Part {index} of a page of {path} cannot be read: its JPEG stream declares "
-        f"{found.precision}-bit samples, {found.rows} × {found.columns} pixels and "
-        f"{found.components} components, not 8-bit samples within the piece's "
-        f"{decode.rows} × {decode.columns} pixels and {decode.samples} samples."
-    )
 
 
 def _check_piece_extent(

@@ -91,7 +91,7 @@ def dimensions_table(files: Sequence[FileEntry]) -> str:
     )
 
 
-def channels_table(files: Sequence[FileEntry]) -> str:
+def channels_table(inputs: PageInputs) -> str:
     """Return the channels each technical repeat's images were read with, in stored order.
 
     One row per technical repeat and distinct assignment (channel IDs and header names), so
@@ -99,11 +99,11 @@ def channels_table(files: Sequence[FileEntry]) -> str:
     """
     found = Counter(
         (
-            *f.labels,
+            *inputs.place(f.labels),
             ", ".join(f.channel_ids),
             ", ".join(name or "-" for name in f.channel_names) or "-",
         )
-        for f in files
+        for f in inputs.manifest.files
     )
     rows = [(*key, n) for key, n in sorted(found.items())]
     headers = ("condition", "biological repeat", "technical repeat", "channel IDs", "header names")
@@ -136,6 +136,13 @@ def declared_channels_html(inputs: PageInputs) -> str:
     return table_html(("channel ID", "declared name", "names in the image headers"), rows)
 
 
+def technical_table(inputs: PageInputs, units: Mapping[tuple[str, str, str], int]) -> str:
+    """Return the images of each technical repeat; what nobody described is called that."""
+    rows = [(*inputs.place(unit), n) for unit, n in sorted(units.items())]
+    headers = ("condition", "biological repeat", "technical repeat", "images")
+    return "<h3>Images per technical repeat</h3>" + table_html(headers, rows, numeric=(3,))
+
+
 __all__ = [
     "MAX_ROWS",
     "calibrated",
@@ -143,4 +150,5 @@ __all__ = [
     "channels_table",
     "declared_channels_html",
     "dimensions_table",
+    "technical_table",
 ]

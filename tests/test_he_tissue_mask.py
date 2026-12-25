@@ -334,10 +334,7 @@ def test_a_foreign_file_and_an_existing_file_are_refused_before_any_read(run, mo
 # Code identity (B1) ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "kind",
-    ["editable", "record_missing", "hash_differs", "not_in_record", "no_hash", "source_tree"],
-)
+@pytest.mark.parametrize("kind", ["editable", "record_missing", "source_tree"])
 def test_an_unverified_identity_writes_a_mask_that_is_never_reused(
     run, monkeypatch, tmp_path, kind
 ):
@@ -498,9 +495,6 @@ def test_a_non_editable_install_is_verified_and_reused_for_real(tmp_path):
         "direct_url.json") or "{}")  # fmt: skip
     if direct.get("dir_info", {}).get("editable"):
         pytest.skip("preprocessing is an editable install here: it is never verified")
-    from morphobricks_preprocessing import code_identity
-
-    code_identity._identity_once.cache_clear()
     run = rgb_run(tmp_path)
     first = run.he_tissue_mask(IMAGE, output_mask_id="HETissue")
     code = first.record["code"]

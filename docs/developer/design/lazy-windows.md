@@ -123,19 +123,13 @@ library's memory to its terms 0.98 (a progressive 1024-px tile's coefficients) a
 table on 2026.3). Lowering any of these terms to zero fails a test; lowering the previous
 piece's libjpeg buffers (2 to 1) fails none, as that allocator state is rare. A JPEG page is read only in the
 measured form (`codec_bounds.jpeg_unmeasured`: 8-bit samples, greyscale or interleaved RGB or
-YCbCr, subsampled at most 2 × 2, no NDPI header); a JPEG piece whose stream declares more pixels
-than its tile is refused before libjpeg sees it, by every read of a JPEG TIFF (windows,
-blocks, every channel of a plane, a whole plane): `jpeg_stream` walks the piece's markers as
-libjpeg does (fill bytes, `FF 00`, lone markers, lengths, scans), takes the one frame header
-libjpeg reads and refuses any stream libjpeg could read otherwise (garbage or `FF 00` where a
-marker is expected, a second frame header, a frame type other than Huffman DCT, tables holding
-more than tables); a JPEG page is decoded piece by piece, each checked first
-(`tiff_pieces.read_page_pieces`), never by tifffile's `asarray` (review of this PR, B1: one fill
-byte before a 40000² frame had let a 16² frame after the EOI pass a looser check), and decoded
-by libjpeg alone (`jpeg_piece`: imagecodecs' compiled libjpeg decoder called directly), never
-retried with LJPEG, whose own marker walk can find a hidden frame far larger than the one
-checked (second review, F1: 8192² behind a 256² frame, 15.5 times a window's plan). A YCbCr-subsampled
-JPEG is read in windows and blocks (the decoder upsamples a piece whole).
+YCbCr, subsampled at most 2 × 2, no NDPI header); every read of a JPEG TIFF
+(windows, blocks, every channel of a plane, a whole plane) decodes it piece by piece
+(`tiff_pieces.read_page_pieces`) with libjpeg alone (`jpeg_piece`: imagecodecs' compiled libjpeg
+decoder called directly), never retried with LJPEG, and refuses a piece that decodes to more
+pixels than its tile or strip holds, or to other than 8-bit ones. (Until v0.12 the markers of
+each piece were also walked before decoding, to refuse a stream made to hide a larger frame.)
+A YCbCr-subsampled JPEG is read in windows and blocks (the decoder upsamples a piece whole).
 
 **One measured decoder: imagecodecs** (review of #357, B2; owner decision of 18 November 2026).
 imagecodecs is a required dependency, and tifffile then decodes every compressed codec of the

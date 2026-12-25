@@ -494,6 +494,8 @@ the image fingerprint again after the read, as `_read_source` does (`mask_conver
   includes equal pixels from another source, another code identity, another NumPy, scikit-image
   or SciPy version, another rule record (provisional against frozen included), and any line with
   `reusable` `false`.
+- **Superseded in part (owner, 24 December 2026):** the installed files are no longer hashed again;
+  see contract §15.3 for the checks of a code identity that remain.
 - **Code identity (Spec BM15, owner decision on Q7; review w2 B1).** For
   `morphobricks-preprocessing` and `morphobricks-normalization` the helper records
   `{"distribution", "version", "verified", "record_sha256", "vcs_commit", "reason"}` (keys exactly

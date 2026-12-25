@@ -14,7 +14,7 @@ Pure, and descriptive only: no condition is compared with another and no test is
 from __future__ import annotations
 
 from .report_kit import esc, table_html, tabs_html
-from .report_page_model import PageInputs
+from .report_page_model import NO_REPEATS, PageInputs
 from .report_page_plots import Cluster, Point, figure_block
 from .report_page_repeats import WITH_GLASS, pixels_of
 
@@ -44,7 +44,8 @@ def _summaries(inputs: PageInputs, channel: str) -> list:
 def _label(inputs: PageInputs, summary: object) -> str:
     """Return a repeat's name in a figure: its condition and declared ID."""
     condition, folder = summary.labels[0], summary.labels[1]
-    return f"{inputs.condition(condition)} · {inputs.repeat(condition, folder)}"
+    repeat = inputs.repeat(condition, folder)
+    return inputs.condition(condition) + (f" · {repeat}" if repeat != NO_REPEATS else "")
 
 
 def _value(value: float | None) -> str:

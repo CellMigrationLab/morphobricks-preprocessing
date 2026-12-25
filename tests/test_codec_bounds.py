@@ -325,34 +325,6 @@ def test_jpeg_rgb_reads_bitwise_with_its_tables_in_the_header(tmp_path, kind, st
     _bitwise(path, "YXS", [2, 0, 1])
 
 
-def test_a_jpeg_piece_declaring_more_pixels_is_refused_before_it_is_decoded(tmp_path, monkeypatch):
-    # libjpeg sizes its buffers from the stream, not from the TIFF header: a stream declaring
-    # a larger image than its tile is refused before libjpeg sees it (windows and blocks).
-    pytest.importorskip("imagecodecs")
-    import imagecodecs
-
-    from morphobricks_preprocessing.plane_errors import PlaneReadError
-
-    big = imagecodecs.jpeg8_encode(np.zeros((TILE * 4, TILE), np.uint8), level=90)
-    pieces = [bytes(big)] * ((H // TILE) * -(-W // TILE))
-    path = tmp_path / "big.tif"
-    tifffile.imwrite(
-        path,
-        iter(pieces),
-        shape=(H, W),
-        dtype=np.uint8,
-        tile=(TILE, TILE),
-        compression=7,
-        photometric="minisblack",
-    )
-    decoded = []
-    monkeypatch.setattr(tifffile.TiffPage, "decode", property(lambda self: decoded.append(1)))
-    monkeypatch.setattr(tiff_pieces.jpeg_piece, "decode_jpeg_piece", lambda *a: decoded.append(2))
-    with pytest.raises(PlaneReadError, match=r"declares 8-bit samples, 128 × 32 pixels"):
-        read_window(path, prefill_mapping("YX"), bounds=(0, 8, 0, 8), channels=[0])
-    assert decoded == [1]  # tifffile's decoder fetched (never called), libjpeg never reached
-
-
 JPEG_FORMS = {  # a JPEG page in a form whose memory is not measured, and its refusal
     "separate planes": (
         {"photometric": "rgb", "planarconfig": "separate", "compression": "jpeg"},

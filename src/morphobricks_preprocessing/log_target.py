@@ -1,33 +1,18 @@
 """Where the command line's ``--log`` may write (issue #99; owner, 2 November 2026).
 
-The log is checked before it is opened, and it is opened only once the command's arguments
-are checked, so an invalid command writes nothing (design v0.4 §1: sources are never
-touched). A log is refused:
-
-- inside the experiment folder or the masks folder, given or recorded by the earlier run in
-  the output folder (it would become a source, or change one);
-- inside the folder of named-axis copies of ``convert`` (every file there is a copy, and
-  the conversion refuses files it did not write);
-- as, or inside, a file or folder the run writes or keeps in its output folder
-  (:data:`PROTECTED_OUTPUTS`, the lock and the staging folders). Any other name in the
-  output folder is fine;
-- when it is a folder, or its folder does not exist.
-
-Paths are compared resolved, so a link to a protected file is refused as the file, and by
-device and inode where they exist, so another spelling of a folder (case on macOS and
-Windows) is refused as the folder; output names are compared ignoring case. An existing file
-with another name (a hard link) is refused: it may be a source or an output under that name.
-The rule is the shared :func:`.write_target.write_target_refusal` (owner, 3 November 2026),
-which other bricks apply to the files their users name; this module gives it the folders,
-files and output names of a command and words the refusal for ``--log``.
+The log is checked before it is opened, once the command's arguments are checked, so an
+invalid command writes nothing. It may not be in the experiment or masks folder (given, or
+recorded by the earlier run) or ``convert``'s folder of copies, nor be, or be inside, a file or
+folder this brick writes or keeps in its output folder (:data:`PROTECTED_OUTPUTS`,
+:data:`PROTECTED_PREFIXES`). The rule is :func:`.write_target.write_target_refusal`; this module
+gives it the folders and names of a command and words the refusal.
 """
 
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
-from typing import TextIO
 
 from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FILENAME
 
@@ -54,7 +39,7 @@ from .run.mask_records import RECORDS_FOLDER
 from .run.recorded import recorded_masks_folder, usable
 from .run.reuse import read_previous
 from .run.staging import STAGING_FOLDER
-from .write_target import CHANGED_MEANWHILE, open_checked, output_parts, write_target_refusal
+from .write_target import output_parts, write_target_refusal
 
 PROTECTED_OUTPUTS = frozenset(
     {
@@ -98,36 +83,15 @@ def log_refusal(
     log: str | os.PathLike,
     folders: Mapping[str, str | os.PathLike | None],
     output: str | os.PathLike | None = None,
-    *,
-    files: Mapping[str, str | os.PathLike | None] | None = None,
 ) -> str | None:
-    """Return why a log cannot be written at ``log``, or None when it can.
+    """Return why a log cannot be written at ``log`` (the message for the user), or None.
 
-    The rule is :func:`.write_target.write_target_refusal`'s, with the output folder's
-    :data:`PROTECTED_OUTPUTS`.
-
-    Parameters
-    ----------
-    log
-        The log file asked for.
-    folders
-        Folders the log may not be in, by what they are (``"experiment folder"``); None
-        values are left out.
-    output
-        The command's output folder, where only :data:`PROTECTED_OUTPUTS` and the staging
-        folders are refused; None when the command has none.
-    files
-        Files the log may not be, by what they are; None values are left out.
-
-    Returns
-    -------
-    str or None
-        The message for the user, naming the log and what it would touch.
+    ``folders`` (the log may not be in one) are named by what they are, None values left out;
+    ``output`` is the command's output folder, where only this brick's names are refused.
     """
     why = write_target_refusal(
         log,
         protected_folders=folders,
-        protected_files=files or {},
         output=output,
         output_names=PROTECTED_OUTPUTS | _prefixed(log, output),
     )
@@ -137,9 +101,8 @@ def log_refusal(
 def _prefixed(log: str | os.PathLike, output: str | os.PathLike | None) -> frozenset[str]:
     """Return the name in ``output`` that ``log`` is (or is inside) when it has a protected prefix.
 
-    The names of :data:`PROTECTED_PREFIXES` vary (numbered ``-1``, ``-2``...; a projection's
-    method and range), so they are matched by their beginning, ignoring case, resolved and as
-    written (:func:`.write_target.output_parts`); an empty set otherwise.
+    The names of :data:`PROTECTED_PREFIXES` vary, so they are matched by their beginning,
+    ignoring case, resolved and as written; an empty set otherwise.
     """
     found = () if output is None else output_parts(log, Path(output))
     prefixes = tuple(prefix.casefold() for prefix in PROTECTED_PREFIXES)
@@ -159,26 +122,9 @@ def run_log_refusal(
     """Return why the log of ``run``, ``masks`` or ``convert`` cannot be written, or None.
 
     The experiment and masks folders recorded by the earlier run in ``output`` are refused
-    too, as the given ones (the manifest is only read). When that manifest is there but cannot
-    be read, they are not known: only a log directly in the output folder is allowed.
-
-    Parameters
-    ----------
-    log
-        The log file asked for.
-    experiment
-        The experiment folder given (or the recorded one).
-    output
-        The output folder.
-    masks
-        The masks folder given, or None.
-    also
-        Other folders the log may not be in, by what they are (``convert``'s copies).
-
-    Returns
-    -------
-    str or None
-        As :func:`log_refusal`.
+    too, as the given ones. When its manifest is there but cannot be read, they are not known:
+    only a log directly in the output folder is allowed. ``also`` names other folders the log
+    may not be in (``convert``'s copies).
     """
     recorded = usable(read_previous(Path(output).resolve())[0])
     folders = {"experiment folder": experiment, "masks folder": masks, **(also or {})}
@@ -194,18 +140,6 @@ def run_log_refusal(
             f"directly in the output folder {Path(output).resolve()}, for example run.log there",
         )
     return log_refusal(log, folders, output)
-
-
-def open_log(
-    log: str | os.PathLike, refusal: Callable[[], str | None]
-) -> tuple[TextIO | None, str | None]:
-    """Open the log to append to it, or return the message why it was not opened.
-
-    ``refusal`` is the command's check (:func:`run_log_refusal`), asked before the log is
-    opened and again before anything is written (:func:`.write_target.open_checked`, #151).
-    """
-    stream, why = open_checked(log, refusal)
-    return stream, _refused(log, why) if why == CHANGED_MEANWHILE else why
 
 
 def _at_top(log: str | os.PathLike, output: str | os.PathLike) -> bool:
