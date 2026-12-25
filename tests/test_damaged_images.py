@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -159,7 +160,7 @@ def test_a_header_the_system_refuses_is_not_damage(experiment, tmp_path, monkeyp
     real = metadata.tifffile.TiffFile
 
     def refused(path, *args, **kwargs):
-        if str(path).endswith(BAD):
+        if Path(path).as_posix().endswith(BAD):
             raise PermissionError(13, "Permission denied")
         return real(path, *args, **kwargs)
 

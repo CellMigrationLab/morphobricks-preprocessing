@@ -265,7 +265,7 @@ def test_a_model_file_of_ones_own_that_changes_while_loading_is_refused(stub, tm
     from cellpose_stub import custom_model
 
     path = custom_model(tmp_path)
-    stub.on_construct = lambda _r: path.write_bytes(b"retrained meanwhile")
+    stub.on_construct = lambda _r: path.write_bytes(b"retrained meanwhile, longer")
     with pytest.raises(SegmentationError, match="changed after it was checked"):
         cp.load_model(str(path), "cpu")
 
