@@ -125,3 +125,11 @@ def mixed_run(tmp_path):
     from cellpose_stub import mixed_run as build
 
     return build(tmp_path)
+
+
+@pytest.fixture
+def disk_fault(monkeypatch):
+    """A header that cannot be read is the computer's fault, which stops a run (not damage)."""
+    from morphobricks_preprocessing import metadata
+
+    monkeypatch.setattr(metadata, "not_the_file", lambda exc: True)

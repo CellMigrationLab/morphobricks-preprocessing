@@ -13,7 +13,7 @@ import pytest
 
 from described_tree import main_described, run_described
 from morphobricks_preprocessing import (
-    PlaneReadError,
+    PlaneMemoryError,
     RunInputs,
     RunInputsError,
     RunMode,
@@ -109,7 +109,7 @@ def test_staged_rows_are_resumed_only_for_the_same_content(experiment, monkeypat
 
     def unreadable(path, rel, *args):
         if rel == IMAGES[-1]:
-            raise PlaneReadError("simulated")
+            raise PlaneMemoryError("simulated")
         return read(path, rel, *args)
 
     with monkeypatch.context() as patch:
@@ -131,7 +131,7 @@ def test_staged_rows_of_the_other_mode_are_discarded_with_the_reason(experiment,
 
     def unreadable(path, rel, *args):
         if rel == IMAGES[-1]:
-            raise PlaneReadError("simulated")
+            raise PlaneMemoryError("simulated")
         return read(path, rel, *args)
 
     with monkeypatch.context() as patch:
