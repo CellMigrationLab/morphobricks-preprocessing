@@ -75,6 +75,7 @@ from .printed_commands import (
     option_text,
     placeholder_refusal,
     quote_word,
+    stop_sentence,
 )
 from .report import (
     axis_check_summary,
@@ -198,7 +199,11 @@ _STANDALONE = {
 
 
 def _refusing_a_root(run: Callable[[Sequence[str] | None], int]) -> Callable[..., int]:
-    """Print :class:`.OutputFolderNeeded` (a drive or root, no ``--output``) as a refusal.
+    """Print what stops a command as one sentence, not as a traceback.
+
+    :class:`.OutputFolderNeeded` (a drive or root, no ``--output``), what
+    :func:`.printed_commands.stop_sentence` names and Ctrl+C. Any other error is raised as it
+    is.
 
     A command line still holding the placeholder ``<type the path by hand>`` of a printed
     Windows command is refused first, before anything is read or written (review cb, blocker
@@ -216,6 +221,14 @@ def _refusing_a_root(run: Callable[[Sequence[str] | None], int]) -> Callable[...
         except OutputFolderNeeded as exc:
             print(f"{exc} ({exc.code})")
             return 1
+        except (RuntimeError, FileNotFoundError) as exc:
+            if (sentence := stop_sentence(exc)) is None:
+                raise
+            print(sentence)
+            return 1
+        except KeyboardInterrupt:
+            print("Stopped before finishing: run the same command again.")
+            return 130
 
     return refusing
 

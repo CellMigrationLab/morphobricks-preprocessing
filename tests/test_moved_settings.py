@@ -51,9 +51,12 @@ def test_an_old_section_without_keys_is_refused_only_when_it_is_gone(empty):
     assert line.startswith("run: the section [run] is now [entry]. Rename or remove [run]. `brick")
 
 
-def test_the_command_line_gets_the_set_to_write():
+def test_the_command_line_gets_the_set_to_write(monkeypatch):
     old = {"run": {"masks": [{"mask_id": "Cells", "keep": True}], "seed": 3}}
-    assert _lines(old, command_line=True) == [
+    with monkeypatch.context() as patch:  # POSIX quoting; Windows' is tested below
+        patch.setattr("os.name", "posix")
+        lines = _lines(old, command_line=True)
+    assert lines == [
         "run.masks: masks is now entry.masks. Write --set 'entry.masks="
         '[{mask_id = "Cells", keep = true}]\' instead.',
         "run.seed: seed is now entry.seed. Write --set entry.seed=3 instead.",

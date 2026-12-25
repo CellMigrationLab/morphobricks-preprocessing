@@ -5,6 +5,7 @@ command, and that command, typed as printed, gives a copy that runs at the same 
 conversion only reads the planes, so it needs less than the run: its peak stays under its plan.
 """
 
+import os
 import shlex
 
 import numpy as np
@@ -58,6 +59,8 @@ def refusal(result, code="plane_over_memory_limit"):
 
 def command_in(action):
     (line,) = [line for line in action.splitlines() if "morphobricks-preprocessing convert" in line]
+    if os.name == "nt":  # Windows quoting: a backslash is part of the path
+        return [word.strip('"') for word in shlex.split(line, posix=False)]
     return shlex.split(line)
 
 

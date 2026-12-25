@@ -59,7 +59,8 @@ def process_memory(
     -------
     int or None
         ``"available"``: Linux's ``MemAvailable``, lowered to what each control group still allows
-        (its limit minus its usage, never below 0); Windows' available physical memory; elsewhere
+        (its limit minus its usage, the reclaimable disk
+        cache not counted, never below 0); Windows' available physical memory; elsewhere
         (macOS) the physical memory, as no available figure is offered.
         ``"total"``: the physical memory (Linux's ``MemTotal``, Windows' total, else
         ``SC_PHYS_PAGES``), lowered to each control group's limit.
@@ -117,9 +118,28 @@ def _cgroup_limits(cgroup: Path, membership: Path, *, less_usage: bool) -> list[
         for group in _cgroup_folders(mount, _cgroup_path(membership, kind)):
             cap = _whole_number(group / limit)
             used = _whole_number(group / usage) if less_usage else 0
+            if less_usage and used is not None:
+                used = max(used - _inactive_file(group, kind), 0)
             if cap is not None and used is not None and cap < _NO_LIMIT:
                 found.append(max(cap - used, 0))
     return found
+
+
+def _inactive_file(group: Path, kind: str) -> int:
+    """Return the group's disk cache Linux frees when memory is needed, or 0 if not said.
+
+    The usage file counts it, but it does not take memory away from the process.
+    """
+    field = "inactive_file" if kind == "v2" else "total_inactive_file"  # v1: with subgroups
+    try:
+        lines = (group / "memory.stat").read_text(encoding="ascii").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return 0
+    for line in lines:
+        name, _, value = line.partition(" ")
+        if name == field and value.isdigit():
+            return int(value)
+    return 0
 
 
 def _whole_number(path: Path) -> int | None:
