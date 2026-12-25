@@ -1248,7 +1248,7 @@ missing, cannot be read, is of another version or names another manifest than th
 `RunInputsError` that says which: never an empty result. No finding means only that the checks that
 were made found nothing to solve first: read `not_checked` with it. A brick that passes the record on
 writes it with `report_findings.findings_json` (the same bytes), and one that has no run folder reads it with
-`report_findings.parse_findings`: there is no second reader or format. What no run checks (focus, debris,
+`parse_findings` (exported by the package): there is no second reader or format. What no run checks (focus, debris,
 bleed-through, stitching), and a check made on part of the images (such as uneven light in a repeat with
 few images), is said on the page only.
 
@@ -2837,6 +2837,7 @@ copy. `write_entry_record` of a record whose `brick` is
 | An image that cannot be read | `image_at_fault(error)`, `MASK_DAMAGED` (§21.1) |
 | Settings that moved (Spec ADR 0013) | `MovedSettings(moved, hint, kept=(), unrecorded={})`: a brick gives its table `{old <section>.<key>: new <section>.<key>}`. `problems(source, *, command_line=False)` names every old key a settings file, mapping or `--set` still uses, with the line to write; `refuse(...)` raises them as `ENTRY_SETTING_INVALID`; `message(problems)` is their text for a brick's own error; `renamed(recorded)` and `renamed_sections(settings)` read an earlier output's settings under today's names |
 | A feature's definition | `definition_sha256(content)`: the SHA-256 of the fields as canonical JSON (sorted keys, compact, UTF-8, a tuple as a list, an enum member as its value); the rule never changes, because recorded hashes depend on it |
+| preprocessing's findings | `parse_findings(content)`: the manifest's SHA-256 and the `ReportFindings` of the bytes of a findings file that a brick passed on (§9.5) |
 | How many images at once | `workers_within_memory(images, bytes_each, *, most=None)` -> `(workers, sentence)`: one worker per image, at most one per CPU (or `most`), and all together at most half of the free memory (§16, "Memory of this process"), at least 1. A number the user gave is used as is, without calling this. The sentence says why when memory lowered the number, else `""`. `bytes_each` is the brick's own measured estimate for the largest image: what a worker holds before it reads, plus bytes per pixel value times height x width x channels |
 | A file's digest | `file_sha256(path)`: the lower-case hexadecimal SHA-256 of the file's bytes, read in blocks of 1 MiB, so its size does not matter; the one file digest of every manifest and record |
 
