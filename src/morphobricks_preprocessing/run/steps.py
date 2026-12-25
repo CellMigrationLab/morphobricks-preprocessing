@@ -183,7 +183,7 @@ def _plane_issues(
         root,
         confirmation_of(inputs.mapping)[0].roles_string,
         output,
-        pre.excluded,
+        pre.chosen_exclusions,  # convert names a damaged image itself
         inputs.missing_as_singleton,
     )
     how = {"bin_count": bins, "histogram_settings": inputs.histogram_settings}

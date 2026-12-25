@@ -10,6 +10,7 @@ import tifffile
 from described_tree import check_masks, describe_tree, main_described, run_described
 from morphobricks_preprocessing import (
     RunMode,
+    metadata,
     planes,
     prefill_mapping,
     preflight,
@@ -18,6 +19,7 @@ from morphobricks_preprocessing import (
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.manifest import RunManifest
 from morphobricks_preprocessing.run_inputs import RunInputs
+from zarr_tree import write_ngff
 
 YX = prefill_mapping("YX")
 GOOD = ("ctrl/rep1/a.tif", "drug/rep1/a.tif", "drug/rep1/b.tif")
@@ -249,3 +251,31 @@ def test_a_damaged_image_is_named_and_does_not_block_the_run(experiment):
     assert "left out" in nb.folder_issues.value
     result = nb.run()
     assert result.written and result.damaged == (BAD,)
+
+
+@pytest.mark.parametrize("version, left", [("0.4", "0/.zarray"), ("0.4", ""), ("0.5", "")])
+def test_an_ome_zarr_copy_that_stopped_before_its_metadata_is_left_out(tmp_path, version, left):
+    """``zarr`` says "not found": the folder is there, so the copy is not whole."""
+    root, names = tmp_path / "exp", {".zgroup", ".zattrs", ".zarray", "zarr.json"}
+    for number, name in enumerate(("a", "b")):
+        pixels = np.random.default_rng(number).integers(0, 900, (32, 32), dtype=np.uint16)
+        write_ngff(root / f"ctrl/rep1/{name}.ome.zarr", pixels, "yx", version=version)
+    bad = root / "ctrl/rep1/b.ome.zarr"
+    for path in [bad / left] if left else [p for p in bad.rglob("*") if p.name in names]:
+        path.unlink()
+    result = run_described(root, YX, output_folder=tmp_path / "out")
+    assert result.written and result.damaged == ("ctrl/rep1/b.ome.zarr",)
+
+
+def test_an_ome_zarr_folder_that_is_gone_or_refused_is_no_damage(tmp_path, monkeypatch):
+    gone = tmp_path / "gone.ome.zarr"
+    assert not metadata.inspect_image(gone).damaged
+    gone.mkdir()
+    (gone / "0").mkdir()
+    assert metadata.inspect_image(gone).damaged
+
+    def refused(path):
+        raise PermissionError(13, "no permission", str(path))
+
+    monkeypatch.setattr(type(gone), "iterdir", refused)
+    assert not metadata.inspect_image(gone).damaged

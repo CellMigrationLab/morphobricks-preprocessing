@@ -303,7 +303,8 @@ def _planes_over_memory(
     skip = {*review.axis_error_files, *small}
     mappings = {path: m for path, m in review.file_mappings.items() if path not in skip}
     root, roles = pre.discovery.root, review.mapping.roles_string
-    command = ConvertCommand(root, roles, output, pre.excluded, missing_as_singleton)
+    left_out = pre.chosen_exclusions  # convert names a damaged image itself
+    command = ConvertCommand(root, roles, output, left_out, missing_as_singleton)
     found = [i for i in check_planes(root, mappings) if i.code in ADVISED]
     advised = with_advice(found, root, mappings, command, DEFAULT_MEMORY_LIMIT)
     return [warning(i.code, i.message, i.paths, i.action) for i in advised]

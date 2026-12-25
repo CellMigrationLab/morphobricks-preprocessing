@@ -222,7 +222,7 @@ def run_experiment(  # noqa: PLR0913
         # Nothing is written inside the experiment or the masks: not the lock, not the report.
         pre = preflight(root, output, exclude=exclude or ())
         issues = _sorted([*pre.issues, *inside_masks])
-        return RunResult(output, False, issues, excluded=pre.excluded)
+        return RunResult(output, False, issues, excluded=pre.chosen_exclusions)
     if blocked := blocked_run_issues(output):  # nothing written, not even the lock
         return RunResult(output, False, tuple(blocked), mode=mode)
     given = GivenInputs(

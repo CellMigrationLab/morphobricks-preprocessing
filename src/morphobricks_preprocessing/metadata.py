@@ -32,7 +32,7 @@ from .image_files import missing_files, other_files, read_with_others, shared_im
 from .ome_header import ome_details
 from .physical_sizes import PhysicalSizes, _tiff_sizes
 from .pixel_size_checks import pixel_size_issues
-from .plane_errors import not_the_file
+from .plane_errors import copy_stopped, not_the_file
 from .size_checks import (
     breakdown,
     channel_count_issues,
@@ -369,7 +369,7 @@ def inspect_ome_zarr(path: str | os.PathLike, relative_path: str | None = None) 
             readable=False,
             error=f"{type(exc).__name__}: {exc}",
             kind=OME_ZARR,
-            damaged=not not_the_file(exc),
+            damaged=not not_the_file(exc) or copy_stopped(path, exc),
         )
 
 
