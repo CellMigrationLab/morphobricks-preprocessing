@@ -15,16 +15,27 @@ from html import unescape
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 import morphobricks_preprocessing as mp
+from described_tree import run_described
+from morphobricks_preprocessing import AxisMapping
 from morphobricks_preprocessing import report_findings as record
-from morphobricks_preprocessing.report_findings import FINDINGS_FILENAME, ReportFinding
+from morphobricks_preprocessing.manifest_volume import VOLUME
+from morphobricks_preprocessing.report_findings import (
+    FINDINGS_FILENAME,
+    ReportFinding,
+    ReportFindings,
+)
+from morphobricks_preprocessing.report_page_illumination import _about
 from morphobricks_preprocessing.report_page_model import About, Action
 from morphobricks_preprocessing.run import mask_step, report_step
 from morphobricks_preprocessing.run.generation import PUBLISH_FOLDER
+from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run_inputs_error import RunInputsError
 from morphobricks_preprocessing.testing import make_clean_run
+from volume_tree import CALIBRATED, write_ome
 
 SOURCE = Path(mp.__file__).parent
 CONTRACT = Path(__file__).parents[1] / "docs/advanced/contract.md"
@@ -67,7 +78,7 @@ def _change(run, change):
 
 
 def test_the_page_lists_what_the_record_holds(run):
-    found = mp.RunInputs.open(run.output).report_findings()
+    found = mp.RunInputs.open(run.output).report_findings().findings
     twice = next(f for f in found if f.code == "same_image_twice")
     assert twice.conditions == ("ctrl",)  # of two: not the whole run
     assert twice.images == ("ctrl/rep1/a.ome.tif", "ctrl/rep1/b.ome.tif")
@@ -79,7 +90,7 @@ def test_the_mask_step_writes_the_record_again(run):
     (run.output / FINDINGS_FILENAME).write_text("{}", encoding="utf-8")
     step = mask_step.prepare_mask_step(run.experiment, run.output)
     assert mask_step.describe_masks(step).report is not None
-    found = mp.RunInputs.open(run.output).report_findings()
+    found = mp.RunInputs.open(run.output).report_findings().findings
     assert [f.title for f in found] == _listed(run.output)
 
 
@@ -125,6 +136,9 @@ def test_the_record_of_an_unfinished_publication_is_read_where_it_is(run):
         (lambda d: d.update(findings_version="2"), "it is of version '2'"),
         (lambda d: d.pop("findings_version"), "no findings version"),
         (lambda d: d.pop("findings"), "its keys are not those"),
+        (lambda d: d.pop("not_checked"), "its keys are not those"),
+        (lambda d: d.update(not_checked="nothing"), "not of the type"),
+        (lambda d: d.update(not_checked=[1]), "not text"),
         (lambda d: d["findings"][0].pop("images"), "exactly the keys"),
         (lambda d: d["findings"][0].update(conditions="ctrl"), "no list"),
         (lambda d: d["findings"][0].update(title=None), "not text"),
@@ -137,8 +151,59 @@ def test_a_record_of_another_shape_is_refused(run, change, why):
 
 
 def test_an_empty_record_is_read_as_empty():
-    text = record.findings_json((), "a" * 64)
-    assert record.parse_findings(text.encode()) == ("a" * 64, ())
+    empty = ReportFindings((), ())
+    text = record.findings_json(empty, "a" * 64)
+    assert record.parse_findings(text.encode()) == ("a" * 64, empty)
+
+
+def test_kept_stacks_without_a_finding_are_recorded_as_not_checked(tmp_path):
+    """One condition is all saturated, but no check reads the brightness of a kept Z-stack."""
+    root, out = tmp_path / "exp", tmp_path / "out"
+    square = {**CALIBRATED, "PhysicalSizeY": CALIBRATED["PhysicalSizeX"]}
+    rng = np.random.default_rng(0)
+    for i in range(2):
+        write_ome(
+            root / f"a/r1/{i}.ome.tif", rng.integers(0, 200, (4, 32, 32), "u1"), "ZYX", **square
+        )
+        write_ome(root / f"b/r1/{i}.ome.tif", np.full((4, 32, 32), 255, "u1"), "ZYX", **square)
+    mode = RunMode("restart", workers=1, keep_z_stacks=True)
+    assert run_described(root, AxisMapping("ZYX", "ZYX"), output_folder=out, mode=mode).written
+    found = mp.RunInputs.open(out).report_findings()
+    assert found.findings == ()
+    quality, unread = found.not_checked
+    assert quality.startswith("Image quality not checked: these are Z-stacks kept in 3-D")
+    assert unread.startswith("Not looked at: brightness, saturation, uneven light")
+    page = unescape((out / "report.html").read_text(encoding="utf-8"))
+    assert (
+        quality.removesuffix(".") in page and "This page cannot say that nothing is wrong" in page
+    )
+
+
+def test_uneven_light_names_the_conditions_of_its_channel_and_size():
+    """The check groups by repeat, image size and channel; the repeat is shared by all here."""
+
+    def image(condition, channels, side=64, kind="planes"):
+        return SimpleNamespace(
+            labels=(condition, "r1", "t"), channel_ids=channels, image_kind=kind,
+            shape=(len(channels), side, side), roles="CYX",
+        )  # fmt: skip
+
+    files = [
+        image("a", ("DNA",)),
+        image("b", ("DNA", "Actin")),
+        image("c", ("DNA", "Actin"), 32),
+        image("d", ("Actin",), kind=VOLUME),
+    ]
+    inputs = SimpleNamespace(manifest=SimpleNamespace(files=files), repeat_names={})
+
+    def conditions(channel, side=64, repeat="r1"):
+        entry = {"repeat_group": repeat, "size": [side, side], "channel": channel}
+        return _about(inputs, [entry]).conditions
+
+    assert conditions("Actin") == ("b",)
+    assert conditions("Actin", 32) == ("c",)
+    assert conditions("DNA") == ("a", "b")
+    assert conditions("DNA", repeat="r2") == ()
 
 
 FILES = {"ctrl/r/1.tif": "ctrl", "drug/r/1.tif": "drug", "other/r/1.tif": "other"}

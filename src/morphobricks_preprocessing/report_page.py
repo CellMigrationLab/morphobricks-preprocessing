@@ -1,6 +1,6 @@
 """The preprocessing report as one HTML page (``docs/developer/design/html-report.md``).
 
-:func:`render_page` turns one :class:`.report_page_model.PageInputs` into ``report.html``: what
+:func:`render_report` turns one :class:`.report_page_model.PageInputs` into ``report.html``: what
 to look at before the analysis, what was checked, a card per thing to look at, the overview
 plots, then the sections in the design's reading order, folded, the figures' specifications and the
 plotly.js bundle MorphoCoverage vendors (``report_assets/``), all inside the page.
@@ -17,14 +17,14 @@ from pathlib import Path
 
 from .discovery_report import REPORT_HTML_FILENAME
 from .manifest_volume import VOLUME
-from .report_findings import ReportFinding, findings_of, is_to_solve
+from .report_findings import ReportFinding, ReportFindings, findings_of, is_to_solve
 from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
 from .report_page_film_checks import dark_points
 from .report_page_films import films_overview
 from .report_page_findings import flagged_measures, shared_shifts, standing_out
-from .report_page_front import not_looked_at, quality_gap
+from .report_page_front import not_checked, not_looked_text, quality_gap
 from .report_page_illumination import (
     has_light_pictures,
     illumination_overview,
@@ -77,10 +77,10 @@ def plotly_js() -> str:
 
 @dataclass(frozen=True)
 class Report:
-    """The page, and the findings its list of what to solve first was drawn from."""
+    """The page, and what is recorded beside it: the findings its list was drawn from."""
 
     page: str
-    findings: tuple[ReportFinding, ...]
+    findings: ReportFindings
 
 
 def _first(
@@ -95,8 +95,11 @@ def _first(
     those = list(zip(places, findings, strict=True))
     if len({f.labels[0] for f in inputs.manifest.files}) < 2:
         return ""
-    gap, every = not_looked_at(inputs), quality_gap(inputs).startswith("Image quality not checked")
-    unread = f" Not looked at: {gap}." if gap else ""
+    gap, every = (
+        not_looked_text(inputs),
+        quality_gap(inputs).startswith("Image quality not checked"),
+    )
+    unread = f" {gap}" if gap else ""
     if every:
         unread = " This page cannot say that nothing is wrong: see “Before you analyse” for what "
         unread += "was not checked."
@@ -284,11 +287,6 @@ def _with_room(
     return report
 
 
-def render_page(inputs: PageInputs, outputs: Sequence[str]) -> str:
-    """Return the report page of ``inputs`` (:func:`render_report`)."""
-    return render_report(inputs, outputs).page
-
-
 def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
     """Return the page of ``inputs`` and its findings; ``outputs`` are the output files' names.
 
@@ -333,7 +331,8 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "
     sections = _sections(inputs, outputs, figures)
     found = actions(inputs, sections)
     findings = findings_of(inputs, found)
-    return Report(_html(inputs, (sections, figures), found, findings, shown, extra), findings)
+    page = _html(inputs, (sections, figures), found, findings, shown, extra)
+    return Report(page, ReportFindings(findings, not_checked(inputs)))
 
 
 def _html(
@@ -429,6 +428,5 @@ __all__ = [
     "REPORT_HTML_FILENAME",
     "failure_page",
     "plotly_js",
-    "render_page",
     "render_report",
 ]

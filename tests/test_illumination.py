@@ -35,7 +35,6 @@ from morphobricks_preprocessing.illumination_text import (
 from morphobricks_preprocessing.image_check_limits import LIGHT_FEWEST
 from morphobricks_preprocessing.preview_render import png_pixels
 from morphobricks_preprocessing.report_kit import esc
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_illumination import (
     NO_ROOM,
@@ -46,6 +45,7 @@ from morphobricks_preprocessing.report_page_illumination import (
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import resume
 from morphobricks_preprocessing.run.modes import RunMode
+from report_page_fixtures import render_page
 from tiff_tree import write_data
 
 SIDE = 192
@@ -172,7 +172,7 @@ def test_a_group_of_few_images_is_worded_without_a_word_on_shadows_found_or_not(
     many = group(FLAT, images=30, repeat="r2")
     for pattern in (FLAT, VIGNETTE):
         data = illumination_data([*group(pattern, images=12), *many])
-        page = SimpleNamespace(run_report={FIELD: data})
+        page = SimpleNamespace(run_report={FIELD: data}, manifest=SimpleNamespace(files=()))
         shown, lines = illumination_overview(page)[2], "\n".join(light_lines({FIELD: data}))
         assert esc(FEW_IMAGES) in shown and FEW_IMAGES in lines
         assert "not judged" in shown and NOTHING not in lines and esc(NOTHING) not in shown

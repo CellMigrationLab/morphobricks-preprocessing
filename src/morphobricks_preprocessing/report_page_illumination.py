@@ -28,9 +28,12 @@ from .illumination_text import (
     weak_limits,
     what_to_do,
 )
+from .manifest_files import FileEntry
+from .manifest_volume import VOLUME
 from .report_kit import esc, table_html
 from .report_page_design import named
 from .report_page_model import About, Action, PageInputs
+from .size_checks import role_size
 from .validation import plural
 
 KEY, TITLE = "light", "Uneven light and fixed shadows"
@@ -147,15 +150,27 @@ def light_card(inputs: PageInputs) -> list[Action]:
 
 
 def _about(inputs: PageInputs, entries: Sequence[Mapping]) -> About:
-    """Return the finding as data: the conditions are those with an image of a repeat named."""
-    repeats, names = set(_repeats(entries)), inputs.repeat_names
+    """Return the finding as data: the conditions are those with an image in a group named.
+
+    The groups are the check's (:func:`.illumination.illumination_data`): the images of one
+    repeat and size that have the channel, Z-stacks kept in 3-D apart (never assessed).
+    """
     conditions = [
-        f.labels[0]
-        for f in inputs.manifest.files
-        if names.get(f.labels[:2], f.labels[1]) in repeats
+        f.labels[0] for f in inputs.manifest.files if any(_is_in(inputs, f, e) for e in entries)
     ]
     channels = tuple(entry["channel"] for entry in entries)
     return About("uneven_light", channels=channels, conditions=tuple(conditions))
+
+
+def _is_in(inputs: PageInputs, file: FileEntry, entry: Mapping) -> bool:
+    """Return whether an image is one of those a group of the check was measured on."""
+    known = file.shape is not None and file.roles is not None
+    return (
+        file.image_kind != VOLUME
+        and inputs.repeat_names.get(file.labels[:2], file.labels[1]) == entry["repeat_group"]
+        and entry["channel"] in file.channel_ids
+        and (not known or role_size(file.shape, file.roles) == tuple(entry["size"]))
+    )
 
 
 def light_short(inputs: PageInputs) -> str:

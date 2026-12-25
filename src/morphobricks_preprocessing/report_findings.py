@@ -3,15 +3,16 @@
 The report page lists what to solve before conditions are compared ("Before you compare, solve
 these first"). That list is one :class:`ReportFinding` per entry, made here from the page's own
 cards; the page draws its list from it (:mod:`.report_page`) and the same findings are written
-beside the page (:mod:`.run.report_step`). There is no second list of rules: no check, limit or
-sentence is here. A later brick reads the file through ``RunInputs.report_findings``
+beside the page (:mod:`.run.report_step`), with the page's own texts on what was not checked, so
+that an empty list is not read as "nothing is wrong". There is no second list of rules: no check,
+limit or sentence is here. A later brick reads the file through ``RunInputs.report_findings``
 (:mod:`.run_inputs_findings`). Pure: no file is read or written here.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 
 from .report_page_model import About, Action, PageInputs
@@ -45,6 +46,9 @@ class ReportFinding:
     images
         The images of the run its card names, by path, sorted (all of them, also where the card
         shortens a long list); empty when the card names none.
+
+    The lists are separate, not pairs: a finding on two channels in two conditions does not say
+    which channel is concerned in which condition.
     """
 
     code: str
@@ -53,6 +57,23 @@ class ReportFinding:
     masks: tuple[str, ...] = ()
     channels: tuple[str, ...] = ()
     images: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ReportFindings:
+    """What the report page says before conditions are compared.
+
+    Attributes
+    ----------
+    findings
+        What to solve first, in the page's order. Empty means that the checks that were made
+        found nothing: read ``not_checked`` too.
+    not_checked
+        The page's own texts on what was not checked or looked at; empty when it has none.
+    """
+
+    findings: tuple[ReportFinding, ...]
+    not_checked: tuple[str, ...]
 
 
 def is_to_solve(action: Action) -> bool:
@@ -98,18 +119,18 @@ def _folder(path: str, of_image: Mapping[str, str], every: Iterable[str]) -> str
     return next((c for c in every if path == c or path.startswith(f"{c}/")), None)
 
 
-def findings_json(findings: Sequence[ReportFinding], manifest_sha256: str) -> str:
-    """Return the record of ``findings``, naming the run manifest it belongs to."""
+def findings_json(found: ReportFindings, manifest_sha256: str) -> str:
+    """Return the record of ``found``, naming the run manifest it belongs to."""
     record = {
         "findings_version": FINDINGS_VERSION,
         "manifest_sha256": manifest_sha256,
-        "findings": [asdict(finding) for finding in findings],
+        **asdict(found),
     }
     return json.dumps(record, indent=2, ensure_ascii=False) + "\n"
 
 
-def parse_findings(data: bytes) -> tuple[str, tuple[ReportFinding, ...]]:
-    """Return the manifest SHA-256 a record names, and its findings.
+def parse_findings(data: bytes) -> tuple[str, ReportFindings]:
+    """Return the manifest SHA-256 a record names, and what it holds.
 
     Raises
     ------
@@ -127,10 +148,14 @@ def parse_findings(data: bytes) -> tuple[str, tuple[ReportFinding, ...]]:
             f"it is of version {version!r}, and this version of preprocessing reads "
             f"{FINDINGS_VERSION!r}"
         )
-    sha256, findings = record.get("manifest_sha256"), record.get("findings")
-    if len(record) != 3 or not isinstance(sha256, str) or not isinstance(findings, list):
+    if record.keys() != {"findings_version", "manifest_sha256", "findings", "not_checked"}:
         raise FindingsFormatError("its keys are not those of a findings record")
-    return sha256, tuple(_parsed(finding) for finding in findings)
+    sha256, findings, unread = (record[k] for k in ("manifest_sha256", "findings", "not_checked"))
+    if not (isinstance(sha256, str) and isinstance(findings, list) and isinstance(unread, list)):
+        raise FindingsFormatError("a value is not of the type a findings record holds")
+    if not all(isinstance(text, str) for text in unread):
+        raise FindingsFormatError("what was not checked holds a value that is not text")
+    return sha256, ReportFindings(tuple(_parsed(finding) for finding in findings), tuple(unread))
 
 
 def _parsed(finding: object) -> ReportFinding:
@@ -158,6 +183,7 @@ __all__ = [
     "FINDINGS_VERSION",
     "FindingsFormatError",
     "ReportFinding",
+    "ReportFindings",
     "findings_json",
     "findings_of",
     "is_to_solve",

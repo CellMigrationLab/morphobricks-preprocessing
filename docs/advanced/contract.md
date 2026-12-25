@@ -1217,18 +1217,23 @@ you compare, solve these first" (with one condition the page has no such list; t
 same findings). The page draws its list from these findings (`report_findings.findings_of`), so the
 two cannot differ. It is staged with the page and moved just before it; the mask step removes it
 where it marks the page as possibly outdated, and writes it again with the page. A page that cannot be
-built has none. It is not in the manifest, nor in the page's list of output files.
+built is published without a record; an earlier one then stays only when the rerun is identical (the
+same manifest, so the same findings), and otherwise names another manifest and is refused. It is not in the manifest, nor in the page's list of output files.
 
 | Key | Meaning |
 |---|---|
 | `findings_version` | `"1"`, a string. |
 | `manifest_sha256` | The SHA-256 of the `run_manifest.json` it belongs to. |
+| `not_checked` | The page's own texts on what was not checked: which images had no check of quality or brightness, and what no check of this run looked at ("Not looked at: ..."; the page shows this one only beside an empty list). Empty when neither applies. |
 | `findings` | One object per finding, in the page's order, with exactly the keys below. |
 | `code` | What kind of finding it is: the code of the recorded warning it is about, else one of the page's own (below). Several findings can have one code. |
 | `title` | The title on the page. |
 | `conditions` | The IDs of the conditions it concerns (`Fov.condition_id`), sorted; `null` when it concerns the whole run: every condition, or nothing that names one. |
 | `masks`, `channels` | The mask and channel IDs it is about, sorted; empty when it is about none in particular. |
 | `images` | The images of the run its card names, by relative path, sorted, all of them also where the card shortens a long list; empty when the card names none. |
+
+The lists of one finding are separate, not pairs: saturation in one channel of `ctrl` and in another
+of `drug` is one finding with both conditions and both channels, and does not say which goes with which.
 
 The page's own codes: `same_image_twice`, `outlines_missing`, `objects_cut_by_stack`, `dark_time_point`,
 `background_differs`, `uneven_light` (uneven light or a fixed shadow), `steady_brightness_change`,
@@ -1237,11 +1242,13 @@ The page's own codes: `same_image_twice`, `outlines_missing`, `objects_cut_by_st
 `mask_to_check_again`, `mask_changed`, `mask_without_outline`, and `section_` with a section's key for
 a section that has something to check and no card.
 
-`RunInputs.report_findings()` returns them as `ReportFinding` objects (tuples for the lists, None for
-`null`). `RunInputs.open` does not look at the file, and a run without it can be used. A record that is
+`RunInputs.report_findings()` returns a `ReportFindings` with both parts: `findings` (`ReportFinding`
+objects, tuples for the lists, None for `null`) and `not_checked`. `RunInputs.open` does not look at the file, and a run without it can be used. A record that is
 missing, cannot be read, is of another version or names another manifest than the one opened is a
-`RunInputsError` that says which: never an empty result. An empty result means that the checks that
-were made found nothing to solve first; what was not checked is said on the page only.
+`RunInputsError` that says which: never an empty result. No finding means only that the checks that
+were made found nothing to solve first: read `not_checked` with it. What no run checks (focus, debris,
+bleed-through, stitching), and a check made on part of the images (such as uneven light in a repeat with
+few images), is said on the page only.
 
 A run with volumes (Spec ADR 0010) also has a section *Z-stacks* and the orientation pictures the run
 made (one plane and the maximum over Z per channel, within the picture limits above). No picture

@@ -11,7 +11,7 @@ from __future__ import annotations
 from .report_findings import (
     FINDINGS_FILENAME,
     FindingsFormatError,
-    ReportFinding,
+    ReportFindings,
     parse_findings,
 )
 from .run.generation import PUBLISH_FOLDER
@@ -27,11 +27,11 @@ _UNKNOWN = (
 class FindingInputs:
     """``RunInputs.report_findings``, mixed into ``RunInputs``."""
 
-    def report_findings(self) -> tuple[ReportFinding, ...]:
-        """Return the findings the report page lists under "solve these first", in its order.
+    def report_findings(self) -> ReportFindings:
+        """Return what the report page asks to solve first, and what it says was not checked.
 
-        Empty means that the checks that were made found nothing to solve first; what was not
-        checked is said on the page only.
+        Two parts: ``findings``, in the page's order, and ``not_checked``, the page's texts. No
+        finding means only that the checks that were made found nothing to solve first.
 
         Raises
         ------
@@ -44,13 +44,13 @@ class FindingInputs:
         # The second place: a publication that was interrupted after its commit (contract §9.4).
         for place in (path, self.output_folder / PUBLISH_FOLDER / FINDINGS_FILENAME):
             try:
-                sha256, findings = parse_findings(place.read_bytes())
+                sha256, found = parse_findings(place.read_bytes())
             except FileNotFoundError:
                 continue
             except (OSError, FindingsFormatError) as exc:
                 raise RunInputsError(f"{place} cannot be read: {exc}. {_UNKNOWN}") from exc
             if sha256 == self.manifest_sha256:
-                return findings
+                return found
             others = True
         why = "belongs to another run than the one opened" if others else "is missing"
         raise RunInputsError(f"{path} {why}. {_UNKNOWN}")

@@ -12,7 +12,6 @@ from morphobricks_preprocessing import report_page
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import actions, picture_html
 from morphobricks_preprocessing.report_page_model import DrawnMask, MaskPage, Picture, Shot
 from morphobricks_preprocessing.report_page_sections import images_section
@@ -20,7 +19,7 @@ from morphobricks_preprocessing.report_page_shots import plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_summary import flagged_images
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import ODD, intensity, with_findings
+from report_page_fixtures import ODD, intensity, render_page, with_findings
 from test_preview_render import decode
 
 

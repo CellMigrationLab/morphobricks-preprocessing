@@ -17,7 +17,7 @@ from morphobricks_preprocessing.description import Repeat
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.mask_scan import PairRelation
 from morphobricks_preprocessing.report_findings import findings_of
-from morphobricks_preprocessing.report_page import _checked_card, render_page
+from morphobricks_preprocessing.report_page import _checked_card
 from morphobricks_preprocessing.report_page_design import (
     ENOUGH,
     NOTE_CODES,
@@ -46,7 +46,7 @@ from morphobricks_preprocessing.report_page_sections import (
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import intensity, with_findings
+from report_page_fixtures import intensity, render_page, with_findings
 
 
 @pytest.fixture(scope="module")
