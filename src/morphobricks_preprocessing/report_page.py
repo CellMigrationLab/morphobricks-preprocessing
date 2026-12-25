@@ -28,6 +28,7 @@ from .report_page_front import not_checked, not_looked_text, quality_gap
 from .report_page_illumination import (
     has_light_pictures,
     illumination_overview,
+    light_gap,
     light_text,
     without_light_pictures,
 )
@@ -53,6 +54,7 @@ from .report_page_sections import (
     repeats_section,
 )
 from .report_page_shots import channel_shots, field_shots
+from .report_page_size import size_gap
 from .report_page_summary import ID as SUMMARY
 from .report_page_summary import channels_overview, experiment_card, flagged_images
 from .report_page_svg import fold_map, image_map
@@ -332,7 +334,9 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "
     found = actions(inputs, sections)
     findings = findings_of(inputs, found)
     page = _html(inputs, (sections, figures), found, findings, shown, extra)
-    return Report(page, ReportFindings(findings, not_checked(inputs)))
+    gaps = (size_gap(inputs), light_gap(inputs))
+    unread = (*not_checked(inputs), *(gap for gap in gaps if gap))
+    return Report(page, ReportFindings(findings, unread))
 
 
 def _html(

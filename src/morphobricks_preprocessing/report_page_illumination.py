@@ -13,7 +13,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from .description_rules import SINGLE
-from .illumination import ASSESSED, FIELD, flagged
+from .illumination import ASSESSED, COLOUR, FIELD, flagged
+from .illumination import VOLUME as Z_STACKS
 from .illumination_text import (
     EVERY,
     LIMITS,
@@ -197,6 +198,19 @@ def light_text(inputs: PageInputs) -> str:
     return f"{part}{short[0].upper()}{short[1:]}: see the card on it."
 
 
+def light_gap(inputs: PageInputs) -> str:
+    """Return the page's lines on light not assessed, or only in part; empty when all was.
+
+    Z-stacks kept in 3-D and colour images are left to
+    :func:`.report_page_front.not_looked_at`, which names them with the other checks.
+    """
+    if (light := _light(inputs)) is None:
+        return f"{TITLE}: {NOT_IN_RUN}"
+    rest = [e for e in light["groups"] if e.get("reason") not in (COLOUR, Z_STACKS)]
+    lines = [*few_images({"groups": rest}), *not_assessed({"groups": rest})]
+    return f"{TITLE}: {' '.join(lines)}" if lines else ""
+
+
 def illumination_overview(inputs: PageInputs) -> tuple[str, str, str]:
     """Return ``(key, title, markup)`` of the card, as the page's other overview cards."""
     light = _light(inputs)
@@ -268,6 +282,7 @@ __all__ = [
     "has_light_pictures",
     "illumination_overview",
     "light_card",
+    "light_gap",
     "light_short",
     "light_text",
     "without_light_pictures",

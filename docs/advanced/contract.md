@@ -1224,7 +1224,7 @@ same manifest, so the same findings), and otherwise names another manifest and i
 |---|---|
 | `findings_version` | `"1"`, a string. |
 | `manifest_sha256` | The SHA-256 of the `run_manifest.json` it belongs to. |
-| `not_checked` | The page's own texts on what was not checked: which images had no check of quality or brightness, and what no check of this run looked at ("Not looked at: ..."; the page shows this one only beside an empty list). Empty when neither applies. |
+| `not_checked` | The page's own texts on what was not checked: which images had no check of quality or brightness, what no check of this run looked at ("Not looked at: ..."; the page shows this one only beside an empty list), that no image has a pixel size although all have the same number of pixels ("The magnification could still differ between the images."), and which repeats and channels had no check of uneven light or only a part of it. Empty when none applies. |
 | `findings` | One object per finding, in the page's order, with exactly the keys below. |
 | `code` | What kind of finding it is: the code of the recorded warning it is about, else one of the page's own (below). Several findings can have one code. |
 | `title` | The title on the page. |
@@ -1249,8 +1249,7 @@ missing, cannot be read, is of another version or names another manifest than th
 were made found nothing to solve first: read `not_checked` with it. A brick that passes the record on
 writes it with `report_findings.findings_json` (the same bytes), and one that has no run folder reads it with
 `parse_findings` (exported by the package): there is no second reader or format. What no run checks (focus, debris,
-bleed-through, stitching), and a check made on part of the images (such as uneven light in a repeat with
-few images), is said on the page only.
+bleed-through, stitching) is said on the page only.
 
 A run with volumes (Spec ADR 0010) also has a section *Z-stacks* and the orientation pictures the run
 made (one plane and the maximum over Z per channel, within the picture limits above). No picture

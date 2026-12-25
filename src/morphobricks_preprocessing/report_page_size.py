@@ -183,6 +183,10 @@ def told_codes(inputs: PageInputs) -> set[str]:
     return asked | {code for code, said in told.items() if said}
 
 
+MAGNIFICATION = "The magnification could still differ between the images."
+"""Said when no image has a pixel size, although all have the same number of pixels."""
+
+
 def size_card(inputs: PageInputs) -> list[Action]:
     """Return the card on the size of the images; nothing when all are known and the same."""
     files = inputs.manifest.files
@@ -205,6 +209,18 @@ def size_card(inputs: PageInputs) -> list[Action]:
             about=About("different_pixel_sizes" if sizes.size_differs else "different_sizes"),
         )
     ]
+
+
+def size_gap(inputs: PageInputs) -> str:
+    """Return what stays unknown when the card on a missing size is not one to solve first.
+
+    That is when no image has a pixel size and all have the same number of pixels. Empty
+    otherwise, and for a single image.
+    """
+    for card in size_card(inputs):
+        if not card.compare and MAGNIFICATION in card.found:
+            return f"{card.title}. {MAGNIFICATION}"
+    return ""
 
 
 def size_note(inputs: PageInputs) -> str:
@@ -372,7 +388,7 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
         stacked = _measured(inputs.manifest.files, stacks=True)
         same = stacked is not None and not stacked.pixels_differ and not stacked.known
         if len(inputs.manifest.files) > 1:
-            found += " The magnification could still differ between the images."
+            found += f" {MAGNIFICATION}"
         about = About("missing_pixel_size", paths=lacking)  # no list of them on this card
         return Action(
             "check", title, found, steps, sections=("data",), compare=not same, about=about
@@ -532,6 +548,7 @@ __all__ = [
     "pixel_micrometres",
     "settled_codes",
     "size_card",
+    "size_gap",
     "size_cells",
     "size_note",
     "size_text",

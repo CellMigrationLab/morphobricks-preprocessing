@@ -17,11 +17,13 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import tifffile
 
 import morphobricks_preprocessing as mp
 from described_tree import run_described
 from morphobricks_preprocessing import AxisMapping
 from morphobricks_preprocessing import report_findings as record
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.report_findings import (
     FINDINGS_FILENAME,
@@ -180,6 +182,32 @@ def test_kept_stacks_without_a_finding_are_recorded_as_not_checked(tmp_path):
     assert (
         quality.removesuffix(".") in page and "This page cannot say that nothing is wrong" in page
     )
+
+
+@pytest.mark.parametrize("stated", [None, "a/r1/0.tif"], ids=["no size", "one in pixels"])
+def test_few_images_without_a_pixel_size_are_recorded_as_not_checked(tmp_path, stated):
+    """Nothing to solve first, but the page says that two things are not known: so does the file."""
+    root, out = tmp_path / "exp", tmp_path / "out"
+    rng = np.random.default_rng(0)
+    for condition in "ab":
+        (root / condition / "r1").mkdir(parents=True)
+        for i in range(2):
+            image = rng.integers(100, 4000, (128, 128), "u2")
+            tifffile.imwrite(root / condition / "r1" / f"{i}.tif", image)
+    assert run_described(root, AxisMapping("YX", "YX"), output_folder=out).written
+    if stated is not None:
+        command = ["calibrate", str(root), "--output", str(out), "--pixels", stated, "XY"]
+        assert main(command) == main(["run", str(root), "--output", str(out)]) == 0
+    found = mp.RunInputs.open(out, root).report_findings()
+    assert found.findings == ()
+    size, light = found.not_checked
+    title, magnification = size.split(". ")
+    assert title == f"Give the pixel size: {4 if stated is None else 3} of 4 images have none"
+    assert magnification == "The magnification could still differ between the images."
+    assert light.startswith("Uneven light and fixed shadows: Not assessed (")
+    assert "fewer than 10 images" in light
+    page = unescape((out / "report.html").read_text(encoding="utf-8"))
+    assert title in page and magnification in page and light.split(": ", 1)[1] in page
 
 
 def test_uneven_light_names_the_conditions_of_its_channel_and_size():
