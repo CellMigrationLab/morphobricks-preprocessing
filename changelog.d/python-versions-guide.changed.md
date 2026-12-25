@@ -1,0 +1,1 @@
+- The installation guide names the supported Python versions, 3.11 to 3.14 (before: "3.11 or newer").
