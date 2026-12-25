@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import itertools
 import os
+import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -36,19 +37,24 @@ def metadata_problem(problem: str, exc: Exception) -> str:
     return f"{said}; {COPY_AGAIN}"
 
 
-def _copy_stopped(path: Path, error: BaseException) -> bool:
-    """Return whether an OME-Zarr folder is there without a metadata file it needs.
+def _store_damaged(path: Path, error: BaseException) -> bool:
+    """Return whether an OME-Zarr folder that did not open is damaged.
 
-    ``zarr`` says "not found", as for a folder that is gone or on a lost disk: the folder must
-    still be there and be listed.
+    zarr's versions say "not found" with different errors, for a folder that is gone and for one
+    without a metadata file it needs. So the disk is asked first: a folder that is gone, empty or
+    not reachable is not damaged. Only then is missing metadata a copy that stopped.
     """
+    try:
+        inside = {entry: entry.stat() for entry in path.iterdir()}
+        for entry, found in inside.items():
+            if stat.S_ISDIR(found.st_mode):
+                next(entry.iterdir(), None)
+    except OSError:
+        return False
     cause: BaseException | None = error
     while cause is not None and not isinstance(cause, FileNotFoundError):
         cause = cause.__cause__
-    try:
-        return cause is not None and any(path.iterdir())
-    except OSError:
-        return False
+    return bool(inside) and (cause is not None or not not_the_file(error))
 
 
 @contextmanager
