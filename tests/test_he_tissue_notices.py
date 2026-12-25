@@ -42,7 +42,7 @@ from morphobricks_preprocessing.notebook_tissue_advanced import in_card_words  #
 MIB = 2**20
 SLIDE = (32914, 46000)  # CMU-1's plane; the reads below are its header's
 READS = {"band": 36 * MIB, "block": 5 * MIB, "output": 4 * MIB, "cache": 128 * MIB}
-HOW = {"white": True, "tile": 4096, "sub_window": 1024}
+HOW = {"tile": 4096, "sub_window": 1024}
 
 
 def slide_plan(workers=1, limit=DEFAULT_MEMORY_LIMIT, inspection=126 * MIB):
@@ -223,7 +223,6 @@ def test_more_white_than_the_glass_taken_is_warned_of_on_both_routes(tmp_path, g
 
 def test_the_array_function_and_the_preview_warn_too(tmp_path):
     assert he_tissue_mask_array(tissue()).warnings
-    assert not he_tissue_mask_array(tissue(), rule="he_tissue_v1").warnings  # its white is fixed
     run = rgb_run(tmp_path, {"a.tif": tissue()})
     assert run.preview_he_tissue_mask(IMAGE).warnings == he_tissue_mask_array(tissue()).warnings
 
@@ -254,7 +253,7 @@ def test_a_small_gap_in_a_small_image_is_still_tissue():
 # The notebook card ------------------------------------------------------------------------------
 
 
-def test_the_card_warns_and_forgets_the_picture_of_another_rule(tmp_path):
+def test_the_card_warns_on_the_preview_and_the_written_mask(tmp_path):
     pytest.importorskip("ipywidgets")
     from morphobricks_preprocessing.notebook_tissue_mask import TissueMaskCard
 
@@ -264,8 +263,6 @@ def test_the_card_warns_and_forgets_the_picture_of_another_rule(tmp_path):
     card.preview()
     assert card.picture.layout.display != "none"
     assert "No clear area of bare glass" in html.unescape(card.numbers.value)
-    card.advanced.rule.value = "he_tissue_v2"
-    assert card.picture.layout.display == "none" and card.numbers.value == ""
     card.positions.value = card.positions.options
     card.name.value = "HET"
     card.advanced.route.value = "tiled"
@@ -275,6 +272,3 @@ def test_the_card_warns_and_forgets_the_picture_of_another_rule(tmp_path):
         "No clear area of bare glass" in text and "tiled route with 1 worker" in card.result.value
     )
     assert card.picture.layout.display != "none"
-    card.advanced.rule.value = "he_tissue_v3"
-    assert card.picture.layout.display == "none" and "The picture shows" not in card.numbers.value
-    assert card.status.value  # what was written stays said

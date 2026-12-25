@@ -32,16 +32,17 @@ from .report_page_mask_shots import (
     mask_files,
     mask_shots,
 )
-from .report_page_model import NO_LONGER, REFUSED, Action, PageInputs
+from .report_page_model import NO_LONGER, REFUSED, About, Action, PageInputs
 from .report_page_more import empty_object_lines, mask_content_lines
 from .report_page_objects import DEPTH, object_counts
 from .report_page_svg import number
 from .validation import plural
 
-_MASK_STATES = (  # state, changed, kind, title, steps
+_MASK_STATES = (  # state, changed, code, kind, title, steps
     (
         REFUSED,
         False,
+        "mask_refused",
         "problem",
         "{} refused",
         ("Read the reason below and correct the mask files.", "Run the mask step again."),
@@ -49,6 +50,7 @@ _MASK_STATES = (  # state, changed, kind, title, steps
     (
         NO_LONGER,
         False,
+        "mask_to_check_again",
         "check",
         "{} to check again",
         ("Run the mask step again: the files are the ones this run recorded.",),
@@ -56,6 +58,7 @@ _MASK_STATES = (  # state, changed, kind, title, steps
     (
         NO_LONGER,
         True,
+        "mask_changed",
         "check",
         "{} no longer as recorded",
         (
@@ -74,7 +77,7 @@ _WHY = {
 def _mask_states(inputs: PageInputs) -> list[Action]:
     """Return a card for the refused masks, those to check again and those that changed."""
     files, found = inputs.masks.files, []
-    for state, changed, kind, title, steps in _MASK_STATES:
+    for state, changed, code, kind, title, steps in _MASK_STATES:
         those = [f for f in files if (f.state, f.changed) == (state, changed)]
         if those:
             found.append(
@@ -85,6 +88,11 @@ def _mask_states(inputs: PageInputs) -> list[Action]:
                     steps,
                     messages_html([f"{f.path}: {f.message}" for f in those], inputs.roots),
                     ("masks",),
+                    about=About(
+                        code,
+                        masks=tuple(f.mask_id for f in those),
+                        paths=tuple(f.image for f in those),
+                    ),
                 )
             )
     return found
@@ -107,6 +115,7 @@ def _empty_card(inputs: PageInputs) -> list[Action]:
                 "preprocessing and the mask step again.",
             ),
             sections=("masks",),
+            about=About("mask_without_outline", masks=tuple(empty)),
         )
     ]
 
@@ -205,6 +214,7 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
             ),
             body,
             ("masks",),
+            about=About("outlines_may_not_match", tuple(paths), masks=tuple(masks)),
         )
     ]
 

@@ -38,7 +38,7 @@ def test_the_help_names_the_command_and_its_options(capsys):
     with pytest.raises(SystemExit):
         main(["tissue-mask", "--help"])
     text = capsys.readouterr().out
-    for part in ("--output FOLDER", "--to NEW_ID", "--image PATH", "--rule RULE", "he_tissue_v1"):
+    for part in ("--output FOLDER", "--to NEW_ID", "--image PATH", "--rule RULE", "he_tissue_v3"):
         assert part in text
     assert "tissue-mask" in build_parser().format_help()
 

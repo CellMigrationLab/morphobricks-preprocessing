@@ -8,12 +8,15 @@ preprocessing and the masks step, so the helper is called on a real run.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import numpy as np
 import tifffile
 
 from morphobricks_preprocessing import RunInputs, prefill_mapping
+from morphobricks_preprocessing.he_tissue_mask import current_rule
+from morphobricks_preprocessing.he_tissue_rule import DEFAULT_RULE
 from morphobricks_preprocessing.testing_described import publish_and_run
 
 PINK = (240, 150, 200)  # eosin-stained stroma: kept (H < 0.05, not red-cell, max OD >= 0.08)
@@ -21,6 +24,13 @@ NUCLEUS = (60, 40, 120)  # hematoxylin: H = 0.155
 RED_CELL = (200, 30, 40)  # E = 0.094, H = 0, OD_G - OD_R = 0.82, OD_B - OD_R = 0.70
 WHITE = (240, 240, 240)  # max OD = 0.026: background colour
 UNIT = "CTRL/rep1"
+
+
+def earlier_rule(rule: str = DEFAULT_RULE) -> dict:
+    """Return the record of the rule as an earlier version: another rule for every comparison."""
+    return {**current_rule(rule), "version": 2}
+
+
 IDENTITY_PATCH = "morphobricks_preprocessing.he_tissue_mask.code_identities"
 
 
@@ -76,7 +86,7 @@ def declared(data: bytes, mask_id: str = "HETissue") -> bytes:
     block = (
         f'\n[masks.{mask_id}]\nsource_type = "{mask_id}"\nrepresentation = "binary"\n'
         'source_channels = ["R", "G", "B"]\n'
-        f'display_name = "H&E tissue (he_tissue_v1)"\n'
+        f'display_name = "H&E tissue (he_tissue_v3)"\n'
     )
     return data.replace(b"{declared}", block.encode("utf-8"))
 
@@ -177,23 +187,6 @@ def boundary_image() -> np.ndarray:
     return rgb
 
 
-# The 8-bit colours nearest each pixel threshold of he_tissue_v1, on each side (found by an
-# exhaustive search of all 2**24 colours with normalization's E, H and OD; issue #345). Each is
-# in no other component, so moving that one threshold past the colour flips the mask.
-ON_THRESHOLD = {
-    # name: (in the component, out of it), with the value compared in float64
-    "nuclei H >= 0.05": ((176, 243, 254), (157, 51, 211)),  # H 0.0500000082 / 0.0499999970
-    "red E >= 0.06": ((243, 94, 150), (242, 67, 68)),  # E 0.0600000918 / 0.0599999353
-    "red H < 0.03": ((87, 11, 25), (136, 9, 103)),  # H 0.0299998578 / 0.0300001409
-    "red OD_G-OD_R >= 0.40": ((211, 84, 155), (216, 86, 156)),  # 0.4000031692 / 0.3999553
-    "red OD_B-OD_R >= 0.10": ((141, 0, 112), (248, 0, 197)),  # 0.1000010900 / 0.0999854547
-    "background max OD < 0.08": ((213, 213, 213), (212, 212, 212)),  # 0.0781605770 / 0.0802043
-}
-"""No 8-bit colour has a max OD in (0.07816, 0.08020): the background threshold can move
-anywhere in that gap without changing any mask (0.08 to 0.0801, say); the record's pinned values
-(``test_he_tissue_rule.py``) catch such a change."""
-
-
 def _disk(radius):
     yy, xx = np.mgrid[-radius : radius + 1, -radius : radius + 1]
     return xx * xx + yy * yy <= radius * radius
@@ -209,63 +202,11 @@ def _grown(core, radius):
 
 
 def _region(shape, top, left, size):
-    """Return a region of exactly ``size`` px (980 to 1008) that an opening by disk(2) keeps."""
+    """Return a region of exactly ``size`` px (794 to 815) that an opening by disk(2) keeps."""
     core = np.zeros(shape, bool)
-    core[top + 2 : top + 29, left + 2 : left + 30] = True
+    core[top + 2 : top + 24, left + 2 : left + 29] = True
     core[top + 1, left + 4 : left + 4 + size - int(_grown(core, 2).sum())] = True
     return _grown(core, 2)
-
-
-def threshold_image():
-    """Return a 100 x 220 image whose parts sit on every threshold of ``he_tissue_v1``.
-
-    Not square, so a Y/X swap changes the mask's shape. On uniform pink stroma (kept):
-
-    - for each pixel threshold, a 6 x 6 block of the colour just inside and one just outside
-      (:data:`ON_THRESHOLD`; the background pair as regions of 1144 px that the opening by
-      disk(2) keeps, over the 1000 px minimum);
-    - one-pixel-wide nucleus and red-cell bars of 14 and 15 px (pieces under 15 px removed);
-    - white regions of exactly 999 and 1000 px that the opening by disk(2) keeps (background
-      pieces under 1000 px removed).
-
-    Returns the image and its parts (boolean masks before clean-up), named
-    ``"<threshold> in"``/``"<threshold> out"``, ``"nuclei 14"`` ... and ``"background 999"``.
-    """
-    shape = (100, 220)
-    rgb = np.empty((*shape, 3), np.uint8)
-    rgb[...] = PINK
-    parts = {}
-
-    def put(name, rows, cols):
-        part = np.zeros(shape, bool)
-        part[rows, cols] = True
-        parts[name] = part
-
-    for index, name in enumerate(ON_THRESHOLD):
-        if name.startswith("background"):
-            for side, left in (("in", 4), ("out", 46)):  # 1144 px each, kept by the opening
-                core = np.zeros(shape, bool)
-                core[36:66, left + 2 : left + 32] = True
-                parts[f"{name} {side}"] = _grown(core, 2)
-            continue
-        for side, offset in (("in", 0), ("out", 12)):
-            left = 4 + 24 * index + offset
-            put(f"{name} {side}", slice(4, 10), slice(left, left + 6))
-    for row, name in ((18, "nuclei"), (24, "red_cells")):
-        put(f"{name} 14", row, slice(4, 18))
-        put(f"{name} 15", row, slice(30, 45))
-    for size, left in ((999, 96), (1000, 150)):
-        parts[f"background {size}"] = _region(shape, 34, left, size)
-    colours = {
-        f"{n} {s}": c
-        for n, pair in ON_THRESHOLD.items()
-        for s, c in zip(("in", "out"), pair, strict=True)
-    }
-    colours.update({"nuclei 14": NUCLEUS, "nuclei 15": NUCLEUS, "red_cells 14": RED_CELL})
-    colours.update({"red_cells 15": RED_CELL, "background 999": WHITE, "background 1000": WHITE})
-    for name, part in parts.items():
-        rgb[part] = colours[name]
-    return rgb, parts
 
 
 def write_rgb(path: Path, rgb: np.ndarray, *, scanner: bool = False) -> None:
@@ -361,3 +302,19 @@ def channels_run(tmp_path: Path) -> RunInputs:
     data = undeclared(description(1, channels=True))
     publish_and_run(tmp_path, experiment, masks_root, prefill_mapping("CYX"), data)
     return RunInputs.open(tmp_path / "output")
+
+
+CROP = Path(__file__).parent / "data" / "he_core_1B_D9_crop.npz"
+CROP_SHA256 = "1d6f85da792938f00b9d64f61016e9a4fbc0cd5981240bf37d6de3f6353dfd14"
+
+
+def core_crop():
+    rgb = np.load(CROP)["rgb"]
+    assert hashlib.sha256(rgb.tobytes()).hexdigest() == CROP_SHA256
+    return rgb
+
+
+def blank(colour, noise, seed=0):
+    rng = np.random.default_rng(seed)
+    pixels = rng.normal(colour, noise, (256, 256, 3)) if noise else np.full((256, 256, 3), colour)
+    return np.clip(np.rint(pixels), 0, 255).astype(np.uint8)

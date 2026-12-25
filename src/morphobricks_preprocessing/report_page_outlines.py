@@ -29,7 +29,7 @@ from .report_kit import esc, table_html
 from .report_page_design import condition_text, named, picture_html
 from .report_page_listed import LISTED_FOLD
 from .report_page_mask_shots import COLOURS, drawn_mask, in_doubt, mask_channel, mask_files
-from .report_page_model import Action, PageInputs, Shot
+from .report_page_model import About, Action, PageInputs, Shot
 from .report_page_saturation import percent
 from .validation import plural
 from .whole_objects import ImagePartners
@@ -399,6 +399,12 @@ def _alone(inputs: PageInputs, pair: _Pair, index: int, conditions: Mapping[str,
         f"<h3>The images with the largest share</h3>{table}",
         ("masks",),
         f"{percent(share)} of the {outer} outlines have no {inner} inside",
+        about=About(
+            "outlines_without_partner",
+            images=tuple(p.image for p in pair.worst[:WORST]),
+            masks=(outer, inner),
+            conditions=tuple(c for c, (*_, s) in pair.shares.items() if s >= LARGE_SHARE),
+        ),
     )
 
 
@@ -425,7 +431,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
     if report is None:
         return []
     movies = {f.relative_path for f in inputs.manifest.files if f.t_count > 1}
-    titles, lines = [], []
+    titles, lines, masks, images = [], [], [], []
     for name, source, _ in inputs.masks.declared:
         numbers = {
             o.image: o.volume or tuple(p.objects for p in o.planes or ())
@@ -438,6 +444,8 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
         if 0 < none < every:
             titles.append(f"{name} in {none:,} of {plural(every, 'time point')}")
             lines += [f"{name}, {path}: time points {_spans(t)}" for path, t in empty.items() if t]
+            masks.append(name)
+            images += [path for path, t in empty.items() if t]
     if not titles:
         return []
     listed = "".join(f"<li>{esc(line)}</li>" for line in lines)
@@ -459,6 +467,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
             body,
             ("masks",),
             "no outline at some time points",
+            about=About("time_points_without_outline", tuple(images), masks=tuple(masks)),
         )
     ]
 

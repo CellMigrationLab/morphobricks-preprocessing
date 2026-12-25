@@ -93,6 +93,9 @@ def _outputs(out):
         meta = rb'name="morphobricks-run-manifest-sha256" content="([0-9a-f]{64})"'
         digest = re.search(meta, page)
         found["report.html"] = page.replace(digest.group(1), b"<manifest>") if digest else page
+        # The page's findings as data name the manifest too, and nothing else may differ.
+        findings = found["report_findings.json"]
+        found["report_findings.json"] = findings.replace(digest.group(1), b"<manifest>")
     return manifest, report, text, found
 
 

@@ -30,8 +30,8 @@ def test_copied_slices_are_named_and_kept_by_the_mask_step(tmp_path):
 
 
 def test_stacks_without_copies_say_so_and_an_older_page_says_not_known(tmp_path, monkeypatch):
-    kept, real = [], report_step.render_page
-    monkeypatch.setattr(report_step, "render_page", lambda *a: kept.append(a) or real(*a))
+    kept, real = [], report_step.render_report
+    monkeypatch.setattr(report_step, "render_report", lambda *a: kept.append(a) or real(*a))
     _, page = page_of(tmp_path, {A: stack((3, 16, 16))})
     assert "exactly the same pixels: in no Z-stack" in section(page, "stacks")
     ((inputs, _),) = kept
@@ -89,7 +89,7 @@ def test_each_time_point_has_its_own_ends_and_the_record_keeps_them():
 
 
 def test_nothing_is_said_without_masks_of_z_stacks(tmp_path, monkeypatch):
-    kept, real = [], report_step.render_page
-    monkeypatch.setattr(report_step, "render_page", lambda *a: kept.append(a) or real(*a))
+    kept, real = [], report_step.render_report
+    monkeypatch.setattr(report_step, "render_report", lambda *a: kept.append(a) or real(*a))
     page_of(tmp_path, {A: stack((3, 16, 16))})
     assert ends_card(kept[0][0]) == []

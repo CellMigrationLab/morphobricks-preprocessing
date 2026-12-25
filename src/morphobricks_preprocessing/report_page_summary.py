@@ -20,6 +20,7 @@ from .image_type import RGB
 from .intensity import IMAGE_CODES, IMAGE_INTENSITY_OUTLIER
 from .manifest_volume import VOLUME
 from .report_kit import esc, table_html
+from .report_page_data import pixels_line
 from .report_page_design import (
     NO_CONDITION,
     channel_orders,
@@ -131,6 +132,8 @@ def _facts(inputs: PageInputs) -> list[str]:
     """Return the images' size, their channels in stored order and the most saturated image."""
     count = plural(len(inputs.manifest.files), "image")
     found = [f"{count}. {size_text(inputs)}".rstrip()]
+    if line := pixels_line(inputs.manifest.files):
+        found.append(line)
     orders = channel_orders(inputs)
     if len(orders) == 1:
         ids = orders[0]

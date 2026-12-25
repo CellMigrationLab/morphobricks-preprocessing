@@ -13,7 +13,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from .description_rules import SINGLE
-from .illumination import ASSESSED, FIELD, flagged
+from .illumination import ASSESSED, COLOUR, FIELD, flagged
+from .illumination import VOLUME as Z_STACKS
 from .illumination_text import (
     EVERY,
     LIMITS,
@@ -28,9 +29,12 @@ from .illumination_text import (
     weak_limits,
     what_to_do,
 )
+from .manifest_files import FileEntry
+from .manifest_volume import VOLUME
 from .report_kit import esc, table_html
 from .report_page_design import named
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
+from .size_checks import role_size
 from .validation import plural
 
 KEY, TITLE = "light", "Uneven light and fixed shadows"
@@ -141,8 +145,33 @@ def light_card(inputs: PageInputs) -> list[Action]:
             text,
             what_to_do(" of the pattern (link below)", light),
             f'<p><a href="#{KEY}">Go to the pictures and the values</a></p>',
+            about=_about(inputs, [*uneven, *shadows]),
         )
     ]
+
+
+def _about(inputs: PageInputs, entries: Sequence[Mapping]) -> About:
+    """Return the finding as data: the conditions are those with an image in a group named.
+
+    The groups are the check's (:func:`.illumination.illumination_data`): the images of one
+    repeat and size that have the channel, Z-stacks kept in 3-D apart (never assessed).
+    """
+    conditions = [
+        f.labels[0] for f in inputs.manifest.files if any(_is_in(inputs, f, e) for e in entries)
+    ]
+    channels = tuple(entry["channel"] for entry in entries)
+    return About("uneven_light", channels=channels, conditions=tuple(conditions))
+
+
+def _is_in(inputs: PageInputs, file: FileEntry, entry: Mapping) -> bool:
+    """Return whether an image is one of those a group of the check was measured on."""
+    known = file.shape is not None and file.roles is not None
+    return (
+        file.image_kind != VOLUME
+        and inputs.repeat_names.get(file.labels[:2], file.labels[1]) == entry["repeat_group"]
+        and entry["channel"] in file.channel_ids
+        and (not known or role_size(file.shape, file.roles) == tuple(entry["size"]))
+    )
 
 
 def light_short(inputs: PageInputs) -> str:
@@ -167,6 +196,19 @@ def light_text(inputs: PageInputs) -> str:
     if not (short := light_short(inputs)):
         return " ".join([part + nothing(light), *few_images(light)])
     return f"{part}{short[0].upper()}{short[1:]}: see the card on it."
+
+
+def light_gap(inputs: PageInputs) -> str:
+    """Return the page's lines on light not assessed, or only in part; empty when all was.
+
+    Z-stacks kept in 3-D and colour images are left to
+    :func:`.report_page_front.not_looked_at`, which names them with the other checks.
+    """
+    if (light := _light(inputs)) is None:
+        return f"{TITLE}: {NOT_IN_RUN}"
+    rest = [e for e in light["groups"] if e.get("reason") not in (COLOUR, Z_STACKS)]
+    lines = [*few_images({"groups": rest}), *not_assessed({"groups": rest})]
+    return f"{TITLE}: {' '.join(lines)}" if lines else ""
 
 
 def illumination_overview(inputs: PageInputs) -> tuple[str, str, str]:
@@ -240,6 +282,7 @@ __all__ = [
     "has_light_pictures",
     "illumination_overview",
     "light_card",
+    "light_gap",
     "light_short",
     "light_text",
     "without_light_pictures",

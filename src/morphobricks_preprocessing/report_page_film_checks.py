@@ -27,7 +27,7 @@ from .report_kit import table_html
 from .report_page_films import SLOW_CHANGE, Film, films, summaries_of
 from .report_page_findings import near_zero, recorded_value, unbound_fold
 from .report_page_front import is_projection
-from .report_page_model import Action, PageInputs
+from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import HIGH
 from .report_page_svg import number, times
 from .validation import plural
@@ -196,6 +196,11 @@ def odd_card(inputs: PageInputs) -> list[Action]:
             f"film. These limits are provisional. {NOT_SEEN}</p>",
             ("images",),
             f"{plural(points, 'time point')} darker than the ones before and after",
+            about=About(
+                "dark_time_point",
+                images=tuple(o.film.points[o.place][0] for o in found),
+                channels=tuple(o.channel for o in found),
+            ),
         )
     ]
 
@@ -218,7 +223,7 @@ def steady_fold(values: Sequence[float]) -> float | None:
 
 def steady_card(inputs: PageInputs) -> list[Action]:
     """Return the card on the films whose brightness grows or fades throughout; none without."""
-    every, rows, names, ways = set(), [], set(), set()
+    every, rows, names, ways, images = set(), [], set(), set(), []
     for film, channel, values, summaries in _brightest(inputs):
         every.add(film.name)
         fold = steady_fold(values)
@@ -231,6 +236,7 @@ def steady_card(inputs: PageInputs) -> list[Action]:
         ways.add(way)
         rows.append((film.name, channel, number(first), number(last), way, size))
         names.add(film.name)
+        images += [path for path, _ in film.points]
     if not rows:
         return []
     way = " or ".join(sorted(ways))
@@ -257,6 +263,11 @@ def steady_card(inputs: PageInputs) -> list[Action]:
             "provisional.</p>",
             ("images",),
             f"{len(names)} of {plural(len(every), 'film')} steadily {way} over time",
+            about=About(
+                "steady_brightness_change",
+                images=tuple(images),
+                channels=tuple(channel for _, channel, *_ in rows),
+            ),
         )
     ]
 

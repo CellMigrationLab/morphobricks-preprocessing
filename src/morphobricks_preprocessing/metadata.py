@@ -48,7 +48,7 @@ from .tiff_axes import series_axes_from_metadata
 from .tiff_colour import colour_header
 from .tiff_incomplete import refuse_cut_stack
 from .validation import ValidationIssue, error, has_errors, plural
-from .zarr_damage import _copy_stopped
+from .zarr_damage import _store_damaged
 from .zarr_input import (
     is_zarr_name,
     open_ngff,
@@ -370,7 +370,7 @@ def inspect_ome_zarr(path: str | os.PathLike, relative_path: str | None = None) 
             readable=False,
             error=f"{type(exc).__name__}: {exc}",
             kind=OME_ZARR,
-            _damaged=not not_the_file(exc) or _copy_stopped(path, exc),
+            _damaged=_store_damaged(path, exc),
         )
 
 

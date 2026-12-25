@@ -2,7 +2,7 @@
 
 Usage::
 
-    python tools/benchmark_tissue_tiles.py [--folder DIR] [--side 6000] [--rule he_tissue_v2]
+    python tools/benchmark_tissue_tiles.py [--folder DIR] [--side 6000] [--rule he_tissue_v3]
         [--routes whole_plane tiled] [--workers 1] [--tile 4096] [--sub-window 1024]
     python tools/benchmark_tissue_tiles.py --stages
 
@@ -92,7 +92,7 @@ def _peak_rss() -> int:
 def stages(rule: str) -> dict:
     """Return the measured bytes per pixel of the plan's constants."""
     from he_tissue_tiles_tree import he_like
-    from morphobricks_preprocessing.he_tissue_compute import window_components
+    from morphobricks_preprocessing.he_tissue_compute import window_background
     from morphobricks_preprocessing.he_tissue_mask import current_rule, rule_on_plane
     from morphobricks_preprocessing.he_tissue_rule import clean_up
 
@@ -102,7 +102,7 @@ def stages(rule: str) -> dict:
     plane = np.ascontiguousarray(np.moveaxis(he_like((2048, 2048)), -1, 0))
     background = np.random.default_rng(0).random((4096, 4096)) < 0.3
     for name, call, pixels in (
-        ("b_pixel", lambda: window_components(window, record, (250.0, 249.0, 251.0)), 1024**2),
+        ("b_pixel", lambda: window_background(window, record, (250.0, 249.0, 251.0)), 1024**2),
         ("b_clean", lambda: clean_up(background, record["components"][-1]["cleanup"]), 4096**2),
         ("b_whole_rule", lambda: rule_on_plane(plane, record, image="bench"), 2048**2),
     ):
@@ -118,7 +118,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--folder", type=Path, default=Path("benchmark_tissue_tiles"))
     parser.add_argument("--side", type=int, default=6000)
-    parser.add_argument("--rule", default="he_tissue_v2")
+    parser.add_argument("--rule", default="he_tissue_v3")
     parser.add_argument("--routes", nargs="+", default=["whole_plane", "tiled"])
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--tile", type=int, default=4096)

@@ -389,8 +389,8 @@ def test_a_run_of_planes_has_nothing_about_stacks(tmp_path, monkeypatch):
     for i in range(2):
         write_ome(root / f"ctrl/rep1/{i}.ome.tif", stack((16, 16), i), "YX", **SQUARE)
     kept = []
-    real = report_step.render_page
-    monkeypatch.setattr(report_step, "render_page", lambda *a: kept.append(a) or real(*a))
+    real = report_step.render_report
+    monkeypatch.setattr(report_step, "render_report", lambda *a: kept.append(a) or real(*a))
     assert run_described(root, AxisMapping("YX", "YX"), output_folder=out).written
     page = (out / "report.html").read_text(encoding="utf-8")
     assert "stack-picture-data" not in page and 'id="stacks"' not in page

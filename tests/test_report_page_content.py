@@ -319,7 +319,7 @@ def test_a_failure_message_naming_another_folder_leaks_no_path(monkeypatch, tmp_
     def broken(*args, **kwargs):
         raise OSError("cannot open /home/maya/private/other.tif")
 
-    monkeypatch.setattr(report_step, "render_page", broken)
+    monkeypatch.setattr(report_step, "render_report", broken)
     clean = make_clean_run(tmp_path, axes="CYX", shape=(2, 32, 32))
     page = _page(clean.output)
     assert "could not be built" in page

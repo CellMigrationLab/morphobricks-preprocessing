@@ -23,7 +23,6 @@ from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.planes import PlaneMemoryError
 from morphobricks_preprocessing.preview_render import outline
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_actions import picture_html
 from morphobricks_preprocessing.report_page_mask_shots import mask_shots
 from morphobricks_preprocessing.report_page_model import (
@@ -48,7 +47,7 @@ from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mas
 from morphobricks_preprocessing.testing import make_clean_run
 from morphobricks_preprocessing.validation import error
 from morphobricks_preprocessing.windows import WindowLayoutError
-from report_page_fixtures import SPREAD, card, intensity, with_findings
+from report_page_fixtures import SPREAD, card, intensity, render_page, with_findings
 
 
 @pytest.fixture(scope="module")

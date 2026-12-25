@@ -277,7 +277,7 @@ def _image_group(path: str | os.PathLike) -> tuple[str, Any, dict, int]:
         raise NgffError(
             "it is stored in Zarr format 3 (OME-NGFF 0.5), which needs zarr 3 "
             "(Python 3.11 or newer)"
-        )
+        ) from ImportError("zarr 3 is not installed")  # so it is not called damage
     try:
         group = zarr.open_group(str(path), mode="r")
     except Exception as exc:  # zarr raises many types for damaged or foreign folders

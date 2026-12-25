@@ -29,13 +29,14 @@ from .discovery_report import left_out_lines
 from .intensity import IMAGE_CODES, IntensityReport, RepeatBox, describe_settings, repeat_boxes
 from .report_kit import esc, table_html, tabs_html
 from .report_page_data import (
-    calibrated,
     calibration_table,
     channels_table,
     declared_channels_html,
     dimensions_table,
+    pixels_line,
     step_tables_html,
     technical_table,
+    unsized,
 )
 from .report_page_design import (
     NOT_DESCRIBED,
@@ -70,7 +71,7 @@ from .report_page_repeats import (
     pixels_of,
 )
 from .report_page_saturation import saturation_html
-from .report_page_size import data_facts, size_note
+from .report_page_size import data_facts, settled_codes, size_note
 from .validation import plural
 
 IDENTITY_TITLE = "Are the stains in the right order?"
@@ -219,6 +220,7 @@ def data_section(inputs: PageInputs) -> Section:
     )
     missing = pixel_size_text(inputs)
     body = counts + (f"<p><strong>{esc(missing)}</strong></p>" if missing else "")
+    body += _note(line) if (line := pixels_line(files)) else ""
     body += table_html(("", "recorded"), data_facts(inputs))
     body += "<h3>Pixel sizes</h3>" + calibration_table(files)
     body += "<h3>Dimensions</h3>" + dimensions_table(files)
@@ -241,15 +243,18 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     files = inputs.manifest.files
     report = inputs.run_report
     found = f"{plural(len(files), 'image')}; {design_text(inputs)}; "
-    missing = len(files) - calibrated(files)
-    unsized = f" Pixel size missing for {plural(missing, 'image')}." if missing else ""
+    missing = unsized(files)
+    after = f" Pixel size missing for {plural(missing, 'image')}." if missing else ""
     if inputs.manifest.projection:
-        unsized += projection_headline(inputs)
+        after += projection_headline(inputs)
     if report is None:
         body = "<h3>The run's warnings</h3>" + _note(inputs.run_report_note)
         chips = findings_chips(missing, coverage="partial")
-        return body, chips, f"{found}the run's own warnings are not available.{unsized}"
+        return body, chips, f"{found}the run's own warnings are not available.{after}"
     issues, notes = sort_issues(report.get("issues", []))
+    settled = settled_codes(inputs)  # the user's own statement: nothing is asked
+    notes = [*notes, *(i for i in issues if i.get("code") in settled)]
+    issues = [i for i in issues if i.get("code") not in settled]
     smaller = inputs.findings.smaller
     issues = pairing_advice(listed_issues(issues, smaller))
     issues = time_point_advice(issues, in_named_series(inputs))
@@ -294,7 +299,7 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     chips = findings_chips(
         len(issues) - errors + missing, errors, "partial" if quality_gap(inputs) else "full"
     )
-    return body, chips, headline + unsized
+    return body, chips, headline + after
 
 
 def _left_out(report: Mapping) -> str:

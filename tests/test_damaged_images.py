@@ -15,10 +15,13 @@ from morphobricks_preprocessing import (
     prefill_mapping,
     preflight,
     run_experiment,
+    zarr_input,
 )
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.manifest import RunManifest
 from morphobricks_preprocessing.run_inputs import RunInputs
+from test_links import _can_link
+from tiff_tree import write_file
 from zarr_tree import write_ngff
 
 YX = prefill_mapping("YX")
@@ -279,3 +282,22 @@ def test_an_ome_zarr_folder_that_is_gone_or_refused_is_no_damage(tmp_path, monke
 
     monkeypatch.setattr(type(gone), "iterdir", refused)
     assert not metadata.inspect_image(gone)._damaged
+
+
+def test_an_ome_zarr_folder_with_a_part_that_cannot_be_reached_is_no_damage(tmp_path):
+    """A dead link (its disk is gone), and an empty folder where a disk was mounted."""
+    if not _can_link(tmp_path):
+        pytest.skip("symbolic links cannot be made here (Windows without the privilege)")
+    linked, empty = tmp_path / "linked.ome.zarr", tmp_path / "empty.ome.zarr"
+    linked.mkdir()
+    empty.mkdir()
+    (linked / "0").symlink_to(tmp_path / "lost", target_is_directory=True)
+    assert not metadata.inspect_image(linked)._damaged
+    assert not metadata.inspect_image(empty)._damaged
+
+
+def test_an_ome_zarr_that_needs_a_newer_zarr_is_no_damage(tmp_path, monkeypatch):
+    write_file(tmp_path / "new.ome.zarr/zarr.json")
+    monkeypatch.setattr(zarr_input, "_zarr_major", lambda: 2)
+    found = metadata.inspect_image(tmp_path / "new.ome.zarr")
+    assert "needs zarr 3" in found.error and not found._damaged

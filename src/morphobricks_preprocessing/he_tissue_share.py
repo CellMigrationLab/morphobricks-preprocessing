@@ -55,7 +55,7 @@ def tissue_share(joint: np.ndarray, channels: Sequence[str]) -> TissueShare:
     """
     if joint.shape != (3, SUMS, LEVELS) or len(channels) != 3 or not joint[0].any():
         raise ValueError("the joint histogram of the red, green and blue of an image is needed")
-    glass, found = plane_white(joint, _RULE)
+    glass, found = plane_white(joint)
     dark = np.arange(SUMS) / np.float64(sum(glass)) < GLASS_FROM
     dark[0] = False  # exact black: filling, as in the mask
     tissue = joint[:, dark].sum(axis=1)

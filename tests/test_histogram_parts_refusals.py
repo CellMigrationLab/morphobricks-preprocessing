@@ -39,7 +39,6 @@ from morphobricks_preprocessing.histogram_parts import PartsUnusable, record_par
 from morphobricks_preprocessing.histogram_pools import RepeatPools
 from morphobricks_preprocessing.intensity import check_intensities
 from morphobricks_preprocessing.manifest import read_manifest
-from morphobricks_preprocessing.report_page import render_page
 from morphobricks_preprocessing.report_page_groups import PARTIAL, pooled_groups, repeat_groups
 from morphobricks_preprocessing.report_page_model import RECOMPUTED
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
@@ -47,6 +46,7 @@ from morphobricks_preprocessing.report_page_table import scan_table
 from morphobricks_preprocessing.run_inputs_checks import read_records
 from morphobricks_preprocessing.run_inputs_error import RunInputsError
 from morphobricks_preprocessing.testing import make_clean_run
+from report_page_fixtures import render_page
 
 TABLE = "plane_histograms.parquet"
 SETTINGS = IntensityCheckSettings()
