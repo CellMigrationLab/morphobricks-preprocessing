@@ -754,7 +754,7 @@ def test_unreadable_store_can_be_excluded(tmp_path):
     write_ngff(root / "a.ome.zarr", random_data((2, 8, 8), "uint8"), "tyx")
     (root / "bad.ome.zarr").mkdir()
     write_file(root / "bad.ome.zarr" / "junk.txt")
-    assert "unreadable_ome_zarr" in codes(preflight(root).issues)
+    assert "damaged_images_left_out" in codes(preflight(root).issues)
     result = run_described(root, prefill_mapping("TYX"), exclude=["bad.ome.zarr"])
     assert result.written and result.excluded == ("bad.ome.zarr",)
 

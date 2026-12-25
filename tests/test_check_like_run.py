@@ -47,9 +47,11 @@ def test_a_tiff_header_without_a_page_is_a_damaged_file(root, capsys, header):
     said(capsys, 0, "describe", root, *PUBLISH)
     (root / IMAGES[0]).write_bytes(header)
     convert = ("convert", "--axes", "CYX", "--to", str(root.parent / "copies"))
-    for command, *options in (("check",), ("run", "--axes", "CYX"), convert):
-        out = said(capsys, 1, command, root, *options)
-        assert "1 image could not be opened as TIFF files" in out and IMAGES[0] in out
+    for status, command, *options in ((0, "check"), (3, "run", "--axes", "CYX")):
+        out = said(capsys, status, command, root, *options)
+        assert "1 image cannot be read and was left out" in out and IMAGES[0] in out
+    out = said(capsys, 1, *convert[:1], root, *convert[1:])  # it copies every image
+    assert "1 image could not be opened as TIFF files" in out and IMAGES[0] in out
 
 
 @pytest.mark.parametrize("header", NO_PAGE.values(), ids=NO_PAGE)

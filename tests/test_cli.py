@@ -55,10 +55,10 @@ def test_check_prints_summary_and_suggested_axes(experiment, capsys):
     )
 
 
-def test_check_exits_with_1_on_errors(experiment, capsys):
+def test_check_names_a_damaged_image_and_exits_with_0(experiment, capsys):
     write_file(experiment / "ctrl/rep1/bad.tif", b"garbage")
-    assert main_described(["check", str(experiment)]) == 1
-    assert "Error: 1 image could not be opened" in capsys.readouterr().out
+    assert main_described(["check", str(experiment)]) == 0
+    assert "Warning: 1 image cannot be read and was left out: ctrl/" in capsys.readouterr().out
     assert main_described(["check", str(experiment), "--exclude", "ctrl/rep1/bad.tif"]) == 0
 
 

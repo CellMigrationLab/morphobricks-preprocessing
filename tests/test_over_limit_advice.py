@@ -14,7 +14,7 @@ import zarr
 from morphobricks_normalization.parquet_io import read_plane_histograms
 
 import morphobricks_preprocessing.over_limit_advice as advice
-from described_tree import run_described
+from described_tree import main_described, run_described
 from morphobricks_preprocessing import (
     AxisMapping,
     check_planes,
@@ -93,6 +93,27 @@ def test_the_command_a_refused_run_names_gives_a_copy_that_runs_at_the_same_limi
     whole = run_described(experiment, YX, output_folder=tmp_path / "whole", memory_limit=GIB)
     assert copied.written and whole.written
     assert histograms(copied) == histograms(whole)
+
+
+@pytest.mark.parametrize("command", ["run", "check"])
+def test_the_command_excludes_what_you_excluded_and_never_a_damaged_image(
+    command, tmp_path, capsys
+):
+    """Else a damaged image would be your own exclusion from then on, never tried again."""
+    root = tmp_path / "exp"
+    side = 10240  # over the default limit; blank, so the header alone decides
+    large = np.zeros((side, side), np.uint16)
+    write_data(root / "ctrl/rep1/a.tif", large, "YX", compression="zlib", rowsperstrip=side)
+    write_data(root / "ctrl/rep1/mine.tif", np.ones((8, 8), np.uint16), "YX")
+    (root / "ctrl/rep1/damaged.tif").write_bytes(b"II*")
+    argv = [command, str(root), "--output", str(tmp_path / "out"), "--axes", "YX"]
+    main_described([*argv, "--exclude", "ctrl/rep1/mine.tif"])
+    words = command_in(capsys.readouterr().out.replace("Suggested action: ", "\n"))
+    assert [words[i + 1] for i, word in enumerate(words) if word == "--exclude"] == [
+        "ctrl/rep1/mine.tif"
+    ]
+    assert main(words[words.index("convert") :]) == 1  # it copies every image, so it stops
+    assert "damaged.tif" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("compression", sorted(CODES))

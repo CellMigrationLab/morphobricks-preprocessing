@@ -98,7 +98,8 @@ def write_check_record(
     """Write the headers of ``files`` bound to their fingerprint to ``output`` (atomically).
 
     An image whose fingerprint is None (it changed while its header was read) is left out,
-    and so is one whose header cannot be written exactly (a size that is not finite).
+    and so is one that is damaged (it is tried again) or whose header cannot be written exactly
+    (a size that is not finite).
 
     Parameters
     ----------
@@ -120,7 +121,7 @@ def write_check_record(
     for meta in files:
         bound = fingerprints.get(meta.relative_path)
         data = _header_data(meta)
-        if bound is not None and data is not None:
+        if bound is not None and data is not None and not meta._damaged:
             headers[meta.relative_path] = {"fingerprint": bound.to_data(), "header": data}
     record = {
         "record": RECORD_KIND,

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 
+from .._damaged_images import damaged_issues, damaged_paths
 from ..axes import (
     AxisMapping,
     AxisReview,
@@ -52,6 +53,7 @@ from ..planes import (
 )
 from ..projection_run import MASKS_WARNING, masks_issue, with_masks
 from ..validation import ValidationIssue, error, has_errors
+from ._damaged_step import without_damaged_headers
 from .exclusions import exclusion_issues
 from .newer_run import older_run_issues
 from .recorded import normalise_relative_path
@@ -70,9 +72,9 @@ class Preflight:
     metadata
         Image headers of the images to analyse (excluded images left out).
     excluded
-        Images the user excluded, sorted.
+        Images left out, sorted: those the user excluded and the damaged ones.
     exclusion_issues
-        Warnings about excluded images, and an error if nothing is left.
+        Warnings about excluded images and damaged ones, and an error if nothing is left.
     suggested_mapping
         Axis mapping prefilled from the headers, or None if the images'
         dimensions conflict.
@@ -117,6 +119,14 @@ class Preflight:
     headers_reused: tuple[str, ...] = ()
     ignored: IgnoredMasks = field(default_factory=IgnoredMasks)
     ignored_issues: tuple[ValidationIssue, ...] = ()
+    _damaged: tuple[dict, ...] = ()
+    """The damaged images left out, as the manifest records them (:mod:`.._damaged_images`)."""
+
+    @property
+    def _chosen_exclusions(self) -> tuple[str, ...]:
+        """The images the user excluded: :attr:`excluded` without the damaged ones."""
+        damaged = set(damaged_paths(self._damaged))
+        return tuple(path for path in self.excluded if path not in damaged)
 
     @property
     def issues(self) -> tuple[ValidationIssue, ...]:
@@ -243,7 +253,8 @@ def preflight(
         (:mod:`.check_record`), already checked to be of this experiment and this code. An
         image whose fingerprint now equals the recorded one keeps its recorded header and is
         not opened (:attr:`Preflight.headers_reused`); every other image is read. Implies
-        ``bind_headers``.
+        ``bind_headers``. An image recorded as damaged (:func:`._damaged_step.damaged_headers`)
+        is left out the same way.
 
     Returns
     -------
@@ -261,10 +272,13 @@ def preflight(
     discovery = replace(discovery, issues=(*discovery.issues, *more))
     report("folders", 1, 1, "")
     excluded = tuple(sorted({normalise_relative_path(path) for path in exclude}))
-    discovery = _without_excluded_masks(discovery, excluded)
     images = [path for path in discovery.images if path not in excluded]
     bind_headers = bind_headers or recorded is not None
     inspected, bound, reused = _inspected(root, images, bind_headers, progress, recorded or {})
+    left_out = exclusion_issues(discovery, excluded)
+    inspected, broken = without_damaged_headers(root, inspected, bound)
+    excluded = tuple(sorted({*excluded, *damaged_paths(broken)}))
+    discovery = _without_excluded_masks(discovery, excluded)
     metadata, calibration = _calibrated(inspected, discovery.images, output)
     report("masks", 0, 1, "")
     ignored, ignored_issues = _ignored(output)
@@ -286,6 +300,7 @@ def preflight(
     report("acquisitions", 1, total, ACQUISITION_PARTS[1])
     dataset = check_dataset(discovery, excluded=excluded)
     report("acquisitions", 2, total, ACQUISITION_PARTS[2])
+    images = [meta.relative_path for meta in metadata.files]  # without the damaged ones
     conversion = review_conversion(
         root, discovery.images, images, [(m.image, m.path) for m in _mask_files(masks)]
     )
@@ -293,7 +308,7 @@ def preflight(
         discovery=discovery,
         metadata=metadata,
         excluded=excluded,
-        exclusion_issues=tuple(exclusion_issues(discovery, excluded)),
+        exclusion_issues=(*left_out, *damaged_issues(broken)),
         suggested_mapping=suggested,
         dataset=dataset,
         masks=masks,
@@ -303,6 +318,7 @@ def preflight(
         headers_reused=reused,
         ignored=ignored,
         ignored_issues=ignored_issues,
+        _damaged=broken,
     )
     report("acquisitions", total, total, "")
     return result
@@ -344,8 +360,11 @@ def _alone(header: TiffMetadata) -> bool:
     """Return whether a header depends on its own file only, so that it can be reused.
 
     An image stored over several files does not, nor one that other files could join, nor one that
-    did not open: what it needs may be there now (#733).
+    did not open: what it needs may be there now (#733). A damaged one is kept, so that a run that
+    starts again without it does not try it again.
     """
+    if header._damaged:
+        return True
     return header.readable and not header.stored_in and not header.read_with_others
 
 

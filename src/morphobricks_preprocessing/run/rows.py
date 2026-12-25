@@ -26,7 +26,7 @@ from ..manifest import (
     NarrowRange,
     RunSettings,
 )
-from ..plane_errors import PlaneReadError
+from ..plane_errors import PlaneReadError, image_at_fault
 from ..planes import (
     Plane,
     iter_xyc_planes,
@@ -48,6 +48,9 @@ class ChannelFailure:
         Its canonical channel ID, from the description.
     cause
         Why it could not be measured, with the image named by its relative path.
+    damaged
+        Whether that is the image's fault (:func:`..plane_errors.image_at_fault`), not the
+        computer's.
     """
 
     t: int | None
@@ -55,6 +58,7 @@ class ChannelFailure:
     c: int
     channel: str
     cause: str
+    _damaged: bool = True
 
     def text(self, rel: str) -> str:
         """Return ``"<rel>, plane t=1, z=0, c=1 (channel GFP): <cause>"`` (absent axes left out)."""
@@ -69,6 +73,7 @@ class ChannelReadError(PlaneReadError):
     def __init__(self, failures: tuple[ChannelFailure, ...]) -> None:
         super().__init__("; ".join(f"t={f.t}, z={f.z}, c={f.c}: {f.cause}" for f in failures))
         self.failures = failures
+        self.of_the_image = all(f._damaged for f in failures)
 
 
 def _read_file(
@@ -111,7 +116,8 @@ def _read_file(
                 # Measure on, so that the error names every failed plane (HV3); none of
                 # this image's rows is used.
                 cause = str(exc).replace(str(path), rel)
-                failed.append(ChannelFailure(plane.t, plane.z, c, channels[c], cause))
+                damaged = image_at_fault(exc)
+                failed.append(ChannelFailure(plane.t, plane.z, c, channels[c], cause, damaged))
         if failed:
             continue
         record = PlaneRecord(

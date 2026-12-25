@@ -74,7 +74,7 @@ def test_a_stack_cut_at_any_byte_is_refused_or_read_right(tmp_path, kind, way):
 
 @pytest.mark.parametrize("page", [2, 3, 4])
 @pytest.mark.parametrize("kind", ["plain", "ome"])
-def test_a_run_stops_on_a_stack_cut_between_two_planes(tmp_path, kind, page):
+def test_a_run_leaves_out_a_stack_cut_between_two_planes(tmp_path, kind, page):
     root = tmp_path / "exp"
     pixels = np.concatenate([PIXELS, PIXELS])[:5]
     good, bad = "ctrl/rep1/a.tif", "ctrl/rep1/b.tif"
@@ -85,10 +85,10 @@ def test_a_run_stops_on_a_stack_cut_between_two_planes(tmp_path, kind, page):
     axes = "TYX" if kind == "ome" else "IYX"
     mapping = AxisMapping(axes=axes, roles=("T", "Y", "X"))
     result = run_described(root, mapping, output_folder=tmp_path / "out")
-    assert not result.written
-    (found,) = [issue for issue in result.issues if issue.code == "unreadable_tiff"]
-    assert found.is_error and found.paths == (bad,)
-    assert "incomplete" in found.message and "Copy the images again" in found.action
+    assert result.written and result.damaged == (bad,)
+    (found,) = [issue for issue in result.issues if issue.code == "damaged_images_left_out"]
+    assert found.paths == (bad,)
+    assert "incomplete" in found.message and "Copy or export" in found.action
     # The header's own message, which the notebook shows for one image, says what is wrong.
     assert "is missing or cut and the end of the file is missing" in inspect_tiff(root / bad).error
 
@@ -114,8 +114,8 @@ def test_a_check_names_every_cut_stack_at_once(tmp_path):
     for rel in cut:
         path = write(root / rel, "tifffile", "zlib", pixels)
         path.write_bytes(path.read_bytes()[: path.stat().st_size * int(rel[-6:-4]) // 100])
-    found = [issue for issue in preflight(root).issues if issue.is_error]
-    assert [(issue.code, sorted(issue.paths)) for issue in found] == [("unreadable_tiff", cut)]
+    found = [issue for issue in preflight(root).issues if issue.code.startswith("damaged")]
+    assert [sorted(issue.paths) for issue in found] == [cut]
 
 
 @pytest.mark.parametrize("way", ["strips", "zlib"])

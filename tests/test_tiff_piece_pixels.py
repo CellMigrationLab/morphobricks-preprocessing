@@ -99,12 +99,12 @@ def test_every_image_route_refuses_a_short_piece(tmp_path, route):
         read(_write(tmp_path / "a.tif"))
 
 
-def test_a_run_stops_at_an_image_with_a_short_piece(tmp_path):
+def test_a_run_leaves_out_an_image_with_a_short_piece(tmp_path):
     _write(tmp_path / "exp/c/a.tif", short=False)
     _write(tmp_path / "exp/c/b.tif")
     result = run_described(tmp_path / "exp", YX)
-    (issue,) = [issue for issue in result.issues if issue.severity == "error"]
-    assert issue.code == "unreadable_planes"
+    assert result.written and result.damaged == ("c/b.tif",)
+    (issue,) = [issue for issue in result.issues if issue.code == "damaged_images_left_out"]
     assert "b.tif" in str(issue) and "a.tif" not in str(issue)
 
 

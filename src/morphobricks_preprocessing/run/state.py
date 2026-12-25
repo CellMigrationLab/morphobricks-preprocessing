@@ -1,5 +1,6 @@
 """What one run works with: its options and, once its header checks are done, its state.
 
+A run that finds damaged images starts again without them (:func:`_without_damaged`).
 Moved from :mod:`.pipeline`, which holds the run's steps; :mod:`.outputs` writes what the state
 describes.
 """
@@ -7,20 +8,23 @@ describes.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ..consumer_check import ConsumerOutcome
 from ..consumer_request import ConsumerRequest
 from ..content_memo import ContentMemo
+from ..fingerprint import Fingerprint
 from ..lab_links import LabLinks
-from ..manifest import RunManifest
+from ..manifest import FileEntry, RunManifest
 from ..mask_record import mask_manifest
+from ..metadata import TiffMetadata
+from ._damaged_step import damaged_headers
 from .description_run import RunDescription
 from .expected import ExpectedSources
 from .preflight import Preflight
 from .recorded import ResolvedInputs
-from .steps import Checked
+from .steps import Checked, Rows
 from .workers import Workers
 
 
@@ -43,6 +47,11 @@ class RunOptions:
     """The earlier run the settings were resolved against (``RunMode.recorded_manifest``)."""
     consumer: ConsumerRequest | None = None
     """The consumer pick and bundles (``RunMode.consumer``, Spec ADR 0009); None: no check."""
+    _headers: Mapping[str, tuple[Fingerprint, TiffMetadata]] = field(default_factory=dict)
+    """The headers this run already read, when it started again without the images it found
+    damaged when it read them (:mod:`._damaged_step`)."""
+    _already_read: frozenset[str] = frozenset()
+    """The images whose rows this run already read and staged, likewise."""
 
 
 @dataclass(frozen=True)
@@ -86,5 +95,37 @@ class SourcesChangedError(Exception):
     ) -> None:
         super().__init__(", ".join(paths))
         self.paths = paths
-        self.compared = compared  # a key of resume.CHANGE_TEXTS (mask_binding's for masks)
+        self.compared = compared  # a key of CHANGE_TEXTS (mask_binding's for masks)
         self.masks = masks
+
+
+def _without_damaged(options: RunOptions, pre: Preflight, rows: Rows) -> RunOptions | None:
+    """Return the options of the same run without the images just found damaged.
+
+    None when there is none, when no other image is left, or when anything else stops the run:
+    another image that changed or that the computer could not read.
+    """
+    if not rows._damaged or rows.refused or rows.changed or set(rows.failed) != set(rows._damaged):
+        return None
+    if len(rows._damaged) == len(pre.metadata.files):
+        return None
+    bound = pre.header_fingerprints
+    headers = {f.relative_path: (bound[f.relative_path], f) for f in pre.metadata.files}
+    found = [
+        {
+            "relative_path": rel,
+            "reason": "; ".join(rows.failures[rel]),
+            **headers[rel][0].to_data(),
+        }
+        for rel in rows._damaged
+    ]
+    return replace(
+        options,
+        _headers={**options._headers, **headers, **damaged_headers(found)},
+        _already_read=options._already_read | set(rows.read),
+    )
+
+
+def _every_source(pre: Preflight, rows: Rows) -> dict[str, FileEntry | Mapping]:
+    """Return what the run recorded of every image it read, the damaged ones too."""
+    return {**rows.entries, **{entry["relative_path"]: entry for entry in pre._damaged}}

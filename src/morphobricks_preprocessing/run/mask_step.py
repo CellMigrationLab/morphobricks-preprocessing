@@ -65,6 +65,7 @@ from ..open_checks import Checking
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from ..required_description import description_required_issue, is_published
 from ..validation import ValidationIssue, has_errors, plural, warning
+from ._damaged_step import damaged_headers
 from .description_run import RunDescription, load_description
 from .lock import OutputLockedError, lock_issue, output_lock
 from .mask_records import MaskRecords
@@ -285,6 +286,7 @@ def prepare_mask_step(
         masks_folder=resolved.masks_folder,
         mask_axes=resolved.mask_axes,
         bind_headers=True,
+        recorded=damaged_headers(() if previous is None else previous.damaged_images),
     )
     pre = replace(pre, masks=pre.masks or MaskInventory(folder=None))  # none found
     mask_issues = _binary_pixel_types(pre.masks, load_description(output.resolve())[0])

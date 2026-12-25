@@ -57,7 +57,7 @@ from .report import (
     run_summary,
 )
 from .required_description import description_required_issue, is_published
-from .run import FULL, MODES, Preflight
+from .run import FULL, MODES, Preflight, RunResult
 from .run.reuse import blocked_run_issues, newer_run_issues, recorded_experiment_root
 from .run_request import (
     WORKER_KEYS,
@@ -247,6 +247,10 @@ def _run_inputs(run: argparse.ArgumentParser) -> None:
     )
 
 
+_DAMAGED_LEFT_OUT = 3
+"""The exit code of a run that is written without its damaged images."""
+
+
 def run_command(args: argparse.Namespace) -> int:
     """Print the plan of the run (:func:`.plan_preprocessing`), run it, and print what it did.
 
@@ -292,9 +296,15 @@ def run_command(args: argparse.Namespace) -> int:
         print(intensity_text(result.intensity))
     if result.channel_identity is not None:
         print(f"\n{channel_identity_text(result.channel_identity)}")
-    if result.written:
-        print(f"\n{completed_text(result.output_folder, warned=_warned(result))}")
-    return 0 if result.written else 1
+    return _completed(result)
+
+
+def _completed(result: RunResult) -> int:
+    """Say where the results are, if they were written; return the exit code."""
+    if not result.written:
+        return 1
+    print(f"\n{completed_text(result.output_folder, warned=_warned(result))}")
+    return _DAMAGED_LEFT_OUT if result.damaged else 0
 
 
 def _warned(result: object) -> bool:

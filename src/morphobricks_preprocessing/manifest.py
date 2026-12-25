@@ -29,6 +29,8 @@ from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.ranges import HistogramSettings
 from morphobricks_normalization.table_format import SCHEMA_VERSION
 
+from ._damaged_images import KEY as DAMAGED_KEY
+from ._damaged_images import recorded_damaged
 from ._io import file_sha256 as file_sha256  # re-exported (moved)
 from ._io import write_text_atomic
 from .axes import AxisMapping
@@ -199,6 +201,9 @@ class RunManifest:
     ignored_masks
         The mask types the run skipped and the SHA-256 of ``ignored_masks.toml``
         (:mod:`.ignored_masks`, v0.10.1); None (key left out) when the run skipped none.
+    damaged_images
+        The images the run left out because they are damaged (:mod:`._damaged_images`): the path,
+        the reason and the fingerprint of each; empty (key left out) without any.
     consumer_check
         The consumer check (Spec ADR 0009, :mod:`.consumer_record`): the checked form when the
         run was checked for a consumer, else ``{"consumer": None, "available": [...]}``.
@@ -239,6 +244,7 @@ class RunManifest:
     image_qc: dict | None = None
     ignored_masks: dict | None = None
     consumer_check: dict | None = None
+    damaged_images: tuple[dict, ...] = ()
     checks: tuple[dict, ...] | None = None
     statistics_artifacts: dict | None = None
     z_handling: str | dict | None = None
@@ -324,6 +330,7 @@ class RunManifest:
         optional[PROJECTION_KEY] = self.projection
         optional[LAB_LINKS_KEY] = recorded_lab_links(self.lab_links)
         optional[IGNORED_KEY] = recorded_ignored(self.ignored_masks)
+        optional[DAMAGED_KEY] = list(recorded_damaged(self.damaged_images)) or None
         data.update({key: value for key, value in optional.items() if value is not None})
         data[CONSUMER_KEY] = recorded_consumer_check(self.consumer_check)  # required (ADR 0009)
         data[IMAGE_QC_KEY] = recorded_image_qc(self.image_qc)  # null without a table (VC1)
@@ -415,6 +422,7 @@ class RunManifest:
                 projection=recorded_projection(data.get(PROJECTION_KEY)),
                 lab_links=recorded_lab_links(data.get(LAB_LINKS_KEY)),
                 ignored_masks=recorded_ignored(data.get(IGNORED_KEY)),
+                damaged_images=recorded_damaged(data.get(DAMAGED_KEY)),
                 **_spec_fields(data),
                 schema_version=str(data["schema_version"]),
                 manifest_version=str(data["manifest_version"]),

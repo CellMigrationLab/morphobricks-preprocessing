@@ -57,6 +57,7 @@ from .planned_copy import PlannedCopy
 from .projection import Projection
 from .projection_masks import projection_mask_issues
 from .projection_plan import plan_projection
+from .run._damaged_step import refused_damaged
 from .run.preflight import Preflight, preflight
 from .size_checks import Z_STACK_CODE
 from .svs_slide import is_svs_name
@@ -150,6 +151,8 @@ def _plan(
     unsettled = sorted(rel for rel, bound in pre.header_fingerprints.items() if bound is None)
     if unsettled:
         return (), [header_changed_issue(unsettled)]
+    if pre._damaged:  # every image is copied: none is left out
+        return (), list(refused_damaged(pre))
     review = review_axes(pre.metadata, mapping, missing_as_singleton=missing_as_singleton)
     others = [issue for issue in pre.issues if issue not in pre.metadata.issues]
     issues = [*others, *review.combined_issues(pre.metadata)]

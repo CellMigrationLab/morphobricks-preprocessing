@@ -1,7 +1,8 @@
-"""A channel that cannot be measured fails the whole table, naming the plane (Spec ADR 0003 HV3).
+"""A channel that cannot be measured leaves its whole image out, naming the plane.
 
-The run stops with ``unreadable_planes``; its message and the report name every failed plane by
-its T, Z and C index, the channel ID of the description and the cause (contract §6).
+No channel of a damaged image reaches a table (Spec ADR 0003 HV3). The warning, the manifest and
+the report name every failed plane by its T, Z and C index, the channel ID of the description and
+the cause (contract §6).
 """
 
 import json
@@ -9,12 +10,16 @@ import json
 import numpy as np
 import pytest
 import tifffile
+from morphobricks_normalization.parquet_io import read_plane_histograms
 
 from described_tree import run_described
-from morphobricks_preprocessing import PlaneReadError, RunMode, planes, prefill_mapping
+from morphobricks_preprocessing import (
+    PlaneReadError,
+    RunMode,
+    planes,
+    prefill_mapping,
+)
 from morphobricks_preprocessing.discovery_report import REPORT_FILENAME
-from morphobricks_preprocessing.run.staging import STAGING_FOLDER
-from run_files import only_the_report
 
 TCYX = prefill_mapping("TCYX")
 GOOD, BAD = "ctrl/rep1/a.tif", "ctrl/rep1/b.tif"
@@ -52,39 +57,38 @@ def experiment(tmp_path):
 
 
 @pytest.mark.parametrize("workers", [1, 2])
-def test_a_channel_that_cannot_be_measured_names_its_plane_and_fails_the_table(
+def test_a_channel_that_cannot_be_measured_names_its_plane_and_leaves_its_image_out(
     tmp_path, experiment, workers
 ):
     out = tmp_path / "out"
     result = run_described(experiment, TCYX, output_folder=out, mode=RunMode(workers=workers))
-    assert not result.written
-    (found,) = [issue for issue in result.issues if issue.is_error]
-    assert found.code == "unreadable_planes" and found.paths == (BAD,)
+    assert result.written and result.damaged == (BAD,)
+    (found,) = [issue for issue in result.issues if issue.code == "damaged_images_left_out"]
+    assert found.paths == (BAD,)
     # The plane (T, Z, C index), the channel ID of the description and the cause; only it.
     assert f"{BAD}, plane t=1, c=1 (channel GFP): Page 3 of {BAD} cannot be decoded" in (
         found.message
     )
     assert found.message.count("plane t=") == 1 and "DNA" not in found.message
     assert str(experiment) not in found.message  # the experiment's relative paths only
-    # The report says the same; no table, manifest or design is written.
+    # The report says the same.
     report = json.loads((out / REPORT_FILENAME).read_text(encoding="utf-8"))
     assert [issue["message"] for issue in report["issues"] if issue["code"] == found.code] == [
         found.message
     ]
-    assert only_the_report(out, staged=True)
-    # Nothing else changes: the readable image is read and staged as before; the failed one
-    # is neither (the next run reads it again).
+    # Not one channel of the damaged image is in the table.
     assert result.read == (GOOD,)
-    assert len(list((out / STAGING_FOLDER).glob("*.json"))) == 1
+    rows = read_plane_histograms(result.csv_path)
+    assert {row.source_relative_path for row in rows} == {GOOD}
 
 
 def test_every_failed_plane_is_named(tmp_path, experiment):
     corrupt_page(experiment / BAD, 0)  # t=0, c=0: DNA, too
     result = run_described(experiment, TCYX, output_folder=tmp_path / "out")
-    (found,) = [issue for issue in result.issues if issue.is_error]
+    (found,) = [issue for issue in result.issues if issue.code == "damaged_images_left_out"]
     # Worker threads name the same planes, in the same words.
     other = run_described(experiment, TCYX, output_folder=tmp_path / "w", mode=RunMode(workers=3))
-    assert [issue for issue in other.issues if issue.is_error] == [found]
+    assert [issue for issue in other.issues if issue.code == found.code] == [found]
     assert f"{BAD}, plane t=0, c=0 (channel DNA): Page 0 of {BAD}" in found.message
     assert f"{BAD}, plane t=1, c=1 (channel GFP): Page 3 of {BAD}" in found.message
     assert found.message.count("plane t=") == 2
