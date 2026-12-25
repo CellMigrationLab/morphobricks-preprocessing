@@ -20,7 +20,12 @@ import numpy as np
 import pytest
 
 from described_tree import main_described, run_described
-from morphobricks_preprocessing import PlaneReadError, prefill_mapping, read_manifest
+from morphobricks_preprocessing import (
+    PlaneMemoryError,
+    PlaneReadError,
+    prefill_mapping,
+    read_manifest,
+)
 from morphobricks_preprocessing import run as run_module
 from morphobricks_preprocessing.cli import build_parser
 from morphobricks_preprocessing.manifest import RunSettings
@@ -299,7 +304,7 @@ def test_staged_images_are_not_read_again_by_workers(tmp_path, experiment, monke
 
     def unreadable(path, rel, *args):
         if rel == IMAGES[-1]:
-            raise PlaneReadError("simulated")
+            raise PlaneMemoryError("simulated")  # the computer's fault: the run stops
         return read(path, rel, *args)
 
     out = tmp_path / "out"

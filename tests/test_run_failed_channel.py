@@ -10,6 +10,7 @@ import json
 import numpy as np
 import pytest
 import tifffile
+from morphobricks_normalization.parquet_io import read_plane_histograms
 
 from described_tree import run_described
 from morphobricks_preprocessing import (
@@ -17,7 +18,6 @@ from morphobricks_preprocessing import (
     RunMode,
     planes,
     prefill_mapping,
-    read_plane_histograms,
 )
 from morphobricks_preprocessing.discovery_report import REPORT_FILENAME
 

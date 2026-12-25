@@ -117,6 +117,22 @@ def test_an_experiment_without_one_good_image_stops(tmp_path, experiment, damage
     assert not result.written and "unreadable_planes" in {i.code for i in result.issues}
 
 
+@DAMAGE
+def test_a_described_folder_without_one_good_image_stops_and_names_both(
+    tmp_path, experiment, damage
+):
+    """The description promises the folder, so a run without it is refused (experiment-v1 §8)."""
+    out = tmp_path / "out"
+    describe_tree(experiment, out, YX)
+    damage(experiment / GOOD[0])
+    damage(experiment / BAD)
+    result = run_experiment(experiment, YX, output_folder=out)
+    assert not result.written
+    said = {i.code: i for i in result.issues}
+    assert said["damaged_images_left_out"].paths == (GOOD[0], BAD)
+    assert "no images there to analyse" in said["R_UNIT_NOT_FOUND"].message
+
+
 def test_an_error_of_the_computer_stops_the_run(tmp_path, experiment, monkeypatch):
     out = tmp_path / "out"
     describe_tree(experiment, out, YX)

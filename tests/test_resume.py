@@ -19,7 +19,7 @@ from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
 from described_tree import describe_tree, main_described, run_described
 from morphobricks_preprocessing import (
-    PlaneReadError,
+    PlaneMemoryError,
     RunInputs,
     prefill_mapping,
     read_manifest,
@@ -191,7 +191,7 @@ def test_a_stopped_run_keeps_its_staged_rows_and_a_published_run_removes_them(
 
     def unreadable(path, rel, *args):
         if rel == IMAGES[-1]:
-            raise PlaneReadError("simulated")
+            raise PlaneMemoryError("simulated")  # the computer's fault: the run stops
         return read(path, rel, *args)
 
     with monkeypatch.context() as patch:

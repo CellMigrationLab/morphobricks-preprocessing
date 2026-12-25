@@ -131,7 +131,7 @@ def test_tables_of_an_earlier_plane_run_are_removed_when_it_becomes_all_volumes(
 
 def test_a_volume_with_a_damaged_last_plane_is_left_out_naming_it(tmp_path, gate):
     root = tmp_path / "exp"
-    _write(root, (A,))
+    _write(root, (A, "drug/rep1/c.ome.tif"))
     path = write_data(root / B, np.ones((5, 16, 16), np.uint16), axes="ZYX", compression="zlib")
     with tifffile.TiffFile(path) as tif:
         page = tif.pages[len(tif.pages) - 1]
