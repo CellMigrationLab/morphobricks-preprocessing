@@ -1125,7 +1125,7 @@ consuming bricks use: `RunInputs`'s public methods and their signatures (`open` 
 `read_mask_window`, `mask_window_plan`, `read_objects`, `objects_read_plan`, `histograms`,
 `description`, `section_digests`, `images_without_header_channel_names`, `channel_index`,
 `references`, `mask_semantics`, `mask_check_status`, `require_checked`, `resolve_request`,
-`check_consumer` and `check_consumer_file` (Spec ADR 0010 VC10, §9.6), `refuse_changed_content` (§21.1),
+`check_consumer` and `check_consumer_file` (Spec ADR 0010 VC10, §9.6), `report_findings` (§9.5), `refuse_changed_content` (§21.1),
 `repeat_groups` (Spec ADR 0012), and the Spec ADR 0005 helpers `binary_to_instances`,
 `classes_to_binary` (§15.2), `he_tissue_mask` and `preview_he_tissue_mask` (§15.3)), its two
 properties `files` (the manifest entries) and `projection`, and no other public name (there is
@@ -1246,7 +1246,9 @@ a section that has something to check and no card.
 objects, tuples for the lists, None for `null`) and `not_checked`. `RunInputs.open` does not look at the file, and a run without it can be used. A record that is
 missing, cannot be read, is of another version or names another manifest than the one opened is a
 `RunInputsError` that says which: never an empty result. No finding means only that the checks that
-were made found nothing to solve first: read `not_checked` with it. What no run checks (focus, debris,
+were made found nothing to solve first: read `not_checked` with it. A brick that passes the record on
+writes it with `report_findings.findings_json` (the same bytes), and one that has no run folder reads it with
+`report_findings.parse_findings`: there is no second reader or format. What no run checks (focus, debris,
 bleed-through, stitching), and a check made on part of the images (such as uneven light in a repeat with
 few images), is said on the page only.
 

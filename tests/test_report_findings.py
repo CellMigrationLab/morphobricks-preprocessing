@@ -84,6 +84,9 @@ def test_the_page_lists_what_the_record_holds(run):
     assert twice.images == ("ctrl/rep1/a.ome.tif", "ctrl/rep1/b.ome.tif")
     assert (twice.masks, twice.channels) == ((), ())
     assert [f.title for f in found] == _listed(run.output)
+    written = (run.output / FINDINGS_FILENAME).read_bytes()  # a brick passing it on writes this
+    sha256, read = record.parse_findings(written)
+    assert record.findings_json(read, sha256).encode() == written
 
 
 def test_the_mask_step_writes_the_record_again(run):
