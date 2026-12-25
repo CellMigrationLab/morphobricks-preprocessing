@@ -16,7 +16,7 @@ This guide assumes that your images have correct metadata and the same channels 
 
 The provided notebook installs the package automatically. If you are using the notebook, skip to step 2.
 
-For standalone Python or command-line use, install into a Python 3.11 or newer environment with Git:
+For standalone Python or command-line use, install into a new environment with Python 3.11 to 3.14 and Git:
 
 ```bash
 python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.3"

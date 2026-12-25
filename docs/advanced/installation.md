@@ -5,7 +5,7 @@ optional extras, the development install and how the notebooks set themselves up
 PyTorch are not dependencies of the package: the Cellpose notebooks install them when you ask
 ([Masks: Cellpose](masks.md#cellpose)).
 
-You need Python 3.11 or newer, Git and an internet connection. We recommend installing into a
+You need Python 3.11 to 3.14, Git and an internet connection. We recommend installing into a
 new Python virtual environment. JupyterLab is not required for command-line use.
 
 ```bash
