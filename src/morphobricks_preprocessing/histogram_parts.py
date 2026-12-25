@@ -38,7 +38,7 @@ from pathlib import Path
 
 from morphobricks_normalization import content_digest, parquet_io, table_format, table_rows
 
-REVIEWED_NORMALIZATION = "0.12.1"
+REVIEWED_NORMALIZATION = "0.13.0a1"
 """The morphobricks-normalization version whose row checks, digest serialiser and merging
 (``pooling.merge_counts``) this module and :mod:`.histogram_pools` were reviewed against."""
 

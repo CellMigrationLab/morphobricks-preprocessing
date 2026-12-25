@@ -38,8 +38,8 @@ The histograms, the table format (`plane_histograms.parquet`, schema version 6, 
 identified by their canonical IDs so that acquisitions may hold different channels), pooled
 group statistics and normalisation methods belong to the
 [normalization package](https://github.com/CellMigrationLab/morphobricks-normalization)
-(`morphobricks_normalization`). It is installed with preprocessing, pinned to a full
-commit made after its release v0.12.1, `6180456`. Import these functions
+(`morphobricks_normalization`). It is installed with preprocessing, pinned to the full
+commit of its alpha v0.13.0a1, `de3e2a9`. Import these functions
 from `morphobricks_normalization`; the older paths through `morphobricks_preprocessing` were
 removed in v0.4.0. Since v0.10.0 the table replaces `plane_histograms.csv`: run preprocessing
 again to update an older output folder.
