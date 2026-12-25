@@ -151,7 +151,7 @@ def test_an_identical_rerun_whose_final_check_fails_discards_its_publication(
 
 
 def test_the_change_named_by_what_the_run_compared():
-    from morphobricks_preprocessing.run.changed_sources import changed_issue
+    from morphobricks_preprocessing.run._changed_sources import changed_issue
 
     default = changed_issue(["a.tif"]).message
     assert "(their size, time or files are no longer those the run started with)" in default

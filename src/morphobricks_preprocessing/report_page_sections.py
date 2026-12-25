@@ -22,9 +22,9 @@ from morphobricks_normalization.issues import (
     SATURATION_NOT_ASSESSABLE,
 )
 
+from ._damaged_images import KEY as DAMAGED_KEY
 from .channel_identity_text import channel_identity_summary, not_compared_text
 from .channel_identity_text import describe_settings as identity_limits
-from .damaged_images import KEY as DAMAGED_KEY
 from .discovery_report import left_out_lines
 from .intensity import IMAGE_CODES, IntensityReport, RepeatBox, describe_settings, repeat_boxes
 from .report_kit import esc, table_html, tabs_html

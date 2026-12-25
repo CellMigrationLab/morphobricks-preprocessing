@@ -36,7 +36,7 @@ def metadata_problem(problem: str, exc: Exception) -> str:
     return f"{said}; {COPY_AGAIN}"
 
 
-def copy_stopped(path: Path, error: BaseException) -> bool:
+def _copy_stopped(path: Path, error: BaseException) -> bool:
     """Return whether an OME-Zarr folder is there without a metadata file it needs.
 
     ``zarr`` says "not found", as for a folder that is gone or on a lost disk: the folder must

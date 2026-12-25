@@ -58,7 +58,7 @@ class ChannelFailure:
     c: int
     channel: str
     cause: str
-    damaged: bool = True
+    _damaged: bool = True
 
     def text(self, rel: str) -> str:
         """Return ``"<rel>, plane t=1, z=0, c=1 (channel GFP): <cause>"`` (absent axes left out)."""
@@ -73,7 +73,7 @@ class ChannelReadError(PlaneReadError):
     def __init__(self, failures: tuple[ChannelFailure, ...]) -> None:
         super().__init__("; ".join(f"t={f.t}, z={f.z}, c={f.c}: {f.cause}" for f in failures))
         self.failures = failures
-        self.of_the_image = all(f.damaged for f in failures)
+        self.of_the_image = all(f._damaged for f in failures)
 
 
 def _read_file(

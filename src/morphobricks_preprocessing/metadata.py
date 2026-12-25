@@ -48,7 +48,7 @@ from .tiff_axes import series_axes_from_metadata
 from .tiff_colour import colour_header
 from .tiff_incomplete import refuse_cut_stack
 from .validation import ValidationIssue, error, has_errors, plural
-from .zarr_damage import copy_stopped
+from .zarr_damage import _copy_stopped
 from .zarr_input import (
     is_zarr_name,
     open_ngff,
@@ -138,9 +138,9 @@ class TiffMetadata:
         True when other files can change how this one opens (:func:`.image_files.read_with_others`).
     missing_files
         Files its header names for planes, not there (:func:`.image_files.missing_files`).
-    damaged
+    _damaged
         Not readable, and the file is the cause (:func:`.plane_errors.not_the_file`), not the
-        computer: a run leaves the image out (:mod:`.damaged_images`).
+        computer: a run leaves the image out (:mod:`._damaged_images`).
     """
 
     relative_path: str
@@ -165,7 +165,7 @@ class TiffMetadata:
     stored_in: tuple[str, ...] = ()
     read_with_others: bool = False
     missing_files: tuple[str, ...] = ()
-    damaged: bool = False
+    _damaged: bool = False
 
     def length(self, axis: str) -> int:
         """Return the length of the dimension labelled ``axis``, 1 if there is none."""
@@ -331,7 +331,7 @@ def inspect_tiff(path: str | os.PathLike, relative_path: str | None = None) -> T
             relative_path=relative_path,
             readable=False,
             error=f"{type(exc).__name__}: {exc}",
-            damaged=not not_the_file(exc),
+            _damaged=not not_the_file(exc),
         )
 
 
@@ -370,7 +370,7 @@ def inspect_ome_zarr(path: str | os.PathLike, relative_path: str | None = None) 
             readable=False,
             error=f"{type(exc).__name__}: {exc}",
             kind=OME_ZARR,
-            damaged=not not_the_file(exc) or copy_stopped(path, exc),
+            _damaged=not not_the_file(exc) or _copy_stopped(path, exc),
         )
 
 

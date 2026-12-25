@@ -29,14 +29,14 @@ from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.ranges import HistogramSettings
 from morphobricks_normalization.table_format import SCHEMA_VERSION
 
+from ._damaged_images import KEY as DAMAGED_KEY
+from ._damaged_images import recorded_damaged
 from ._io import file_sha256 as file_sha256  # re-exported (moved)
 from ._io import write_text_atomic
 from .axes import AxisMapping
 from .channel_identity_model import ChannelIdentitySettings, recorded_settings, settings_entry
 from .consumer_record import KEY as CONSUMER_KEY
 from .consumer_record import ConsumerRecordError, canonical_sha256, recorded_consumer_check
-from .damaged_images import KEY as DAMAGED_KEY
-from .damaged_images import recorded_damaged
 from .description_record import KEY as DESCRIPTION_KEY
 from .description_record import SectionDigestsError, UnitRecordError, recorded_description
 from .ignored_masks import MANIFEST_KEY as IGNORED_KEY
@@ -202,7 +202,7 @@ class RunManifest:
         The mask types the run skipped and the SHA-256 of ``ignored_masks.toml``
         (:mod:`.ignored_masks`, v0.10.1); None (key left out) when the run skipped none.
     damaged_images
-        The images the run left out because they are damaged (:mod:`.damaged_images`): the path,
+        The images the run left out because they are damaged (:mod:`._damaged_images`): the path,
         the reason and the fingerprint of each; empty (key left out) without any.
     consumer_check
         The consumer check (Spec ADR 0009, :mod:`.consumer_record`): the checked form when the

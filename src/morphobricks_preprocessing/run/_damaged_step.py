@@ -2,9 +2,9 @@
 
 An image whose header cannot be read is left out by the folder check
 (:func:`without_damaged_headers`). One whose pixels cannot be read is found while the images are
-read: the run then starts again without it (:func:`.state.without_damaged`), with the headers and
+read: the run then starts again without it (:func:`.state._without_damaged`), with the headers and
 the rows it already has, so nothing is read twice and every check sees the same images. What the
-entries hold: :mod:`..damaged_images`.
+entries hold: :mod:`.._damaged_images`.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..damaged_images import DAMAGED_CODE, damaged_paths
+from .._damaged_images import DAMAGED_CODE, damaged_paths
 from ..fingerprint import Fingerprint, current_fingerprint
 from ..metadata import OME_ZARR, TIFF, MetadataReport, TiffMetadata, check_metadata
 from ..validation import ValidationIssue
@@ -39,7 +39,7 @@ def without_damaged_headers(
     found = []
     for meta in inspected.files:
         rel = meta.relative_path
-        if not meta.damaged:
+        if not meta._damaged:
             continue
         now = bound[rel] if rel in bound else current_fingerprint(root / rel)
         if now is not None:
@@ -75,7 +75,7 @@ def damaged_headers(
                 readable=False,
                 error=entry["reason"],
                 kind=OME_ZARR if is_zarr_name(entry["relative_path"]) else TIFF,
-                damaged=True,
+                _damaged=True,
             ),
         )
         for entry in entries
@@ -84,9 +84,9 @@ def damaged_headers(
 
 def refused_damaged(pre: Preflight) -> tuple[ValidationIssue, ...]:
     """Return the check's issues with each damaged image an error, for a copy of every image."""
-    if not pre.damaged:
+    if not pre._damaged:
         return pre.issues
-    errors = check_metadata([meta for _, meta in damaged_headers(pre.damaged).values()])
+    errors = check_metadata([meta for _, meta in damaged_headers(pre._damaged).values()])
     return (*(issue for issue in pre.issues if issue.code != DAMAGED_CODE), *errors)
 
 

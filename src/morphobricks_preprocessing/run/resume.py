@@ -6,7 +6,7 @@ as soon as it is read. Whether a file stayed the file the run checked is decided
 fingerprint (issue #90): its manifest entry records the fingerprint taken when its header
 was read (between two fingerprints that must agree), and the file must still have it just
 after its pixels are read. A file that changed is never staged or published: it is listed, and the
-run stops with ``source_changed_during_run`` (:func:`.changed_sources.changed_issue`). In a
+run stops with ``source_changed_during_run`` (:func:`._changed_sources.changed_issue`). In a
 ``verify_content`` run the row key also holds the file's content SHA-256, so staged rows are
 resumed only for the same content; the content is compared once more right before the commit
 (:mod:`.pipeline`), not after each read (owner decision of 22 December 2026).
@@ -102,7 +102,7 @@ class NewRows:
     resumed: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     failures: dict[str, tuple[str, ...]] = field(default_factory=dict)
-    damaged: list[str] = field(default_factory=list)
+    _damaged: list[str] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
     discarded: dict[str, str] = field(default_factory=dict)
     workers: int = 1
@@ -128,9 +128,9 @@ class FileJob:
         The output folder (holding the staging folder).
     full
         A ``full`` run: no staged row is reused.
-    already_read
+    _already_read
         But those of the images this very run read, before it started again without a damaged
-        one (:mod:`.damaged_step`): they count as read, not as resumed.
+        one (:mod:`._damaged_step`): they count as read, not as resumed.
     """
 
     pre: Preflight
@@ -139,7 +139,7 @@ class FileJob:
     entries: Mapping[str, FileEntry]
     output: Path
     full: bool
-    already_read: frozenset[str] = frozenset()
+    _already_read: frozenset[str] = frozenset()
 
 
 def changed_during_check(job: FileJob) -> list[str]:
@@ -296,7 +296,7 @@ def _resumed(
     if volume and earlier.pictures_left_out is None:  # complete: the same at any memory limit
         staged = {**staged, "memory_limit": key.get("memory_limit")}
     same = staged == key and versions_known()  # an unknown version equals none
-    full = job.full and rel not in job.already_read
+    full = job.full and rel not in job._already_read
     if not full and same and unchanged and volume == _is_volume(job, rel):
         if volume:
             found.volumes[rel] = earlier
@@ -305,7 +305,7 @@ def _resumed(
             found.narrow.extend(earlier.narrow)
             found.qc.extend(earlier.qc)
             found.light[rel] = earlier.light
-        (found.read if rel in job.already_read else found.resumed).append(rel)
+        (found.read if rel in job._already_read else found.resumed).append(rel)
         return True
     found.discarded[rel] = _why_any_discarded(earlier.key, key, full, unchanged)
     (discard_staged_volume if volume else discard_staged)(job.output, rel)
@@ -416,7 +416,7 @@ class FileRead:
     qc: tuple[QcRow, ...] = ()
     volume: StagedVolume | None = None
     light: Mapping[str, np.ndarray | None] = field(default_factory=dict)
-    damaged: bool = False
+    _damaged: bool = False
 
 
 def _read_checked(job: FileJob, rel: str) -> FileRead:
@@ -468,7 +468,7 @@ def _failed(job: FileJob, rel: str, failures: tuple[str, ...], damaged: bool) ->
     expected = Fingerprint.recorded(job.entries[rel])
     if damaged and current_fingerprint(job.pre.discovery.root / rel) != expected:
         return FileRead(rel, CHANGED)
-    return FileRead(rel, FAILED, failures=failures, damaged=damaged)
+    return FileRead(rel, FAILED, failures=failures, _damaged=damaged)
 
 
 def _read_volume_between(job: FileJob, rel: str, expected: Fingerprint) -> FileRead:
@@ -506,8 +506,8 @@ def _add(result: FileRead, found: NewRows) -> None:
     if result.status == FAILED:
         found.failed.append(rel)
         found.failures[rel] = result.failures
-        if result.damaged:
-            found.damaged.append(rel)
+        if result._damaged:
+            found._damaged.append(rel)
     elif result.status == CHANGED:
         found.changed.append(rel)
     elif result.volume is not None:

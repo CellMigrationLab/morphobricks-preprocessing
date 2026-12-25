@@ -183,7 +183,7 @@ def _plane_issues(
         root,
         confirmation_of(inputs.mapping)[0].roles_string,
         output,
-        pre.chosen_exclusions,  # convert names a damaged image itself
+        pre._chosen_exclusions,  # convert names a damaged image itself
         inputs.missing_as_singleton,
     )
     how = {"bin_count": bins, "histogram_settings": inputs.histogram_settings}
@@ -230,15 +230,15 @@ class Reporting:
         image's content SHA-256 in a ``verify_content`` run.
     memo
         As :attr:`.modes.RunMode.memo`: the SHA-256s one notebook press already took.
-    already_read
+    _already_read
         The images this very run read and staged before it started again without a damaged one
-        (:mod:`.damaged_step`): their rows are taken from there, in a ``full`` run too.
+        (:mod:`._damaged_step`): their rows are taken from there, in a ``full`` run too.
     """
 
     reading: Callable[[int, int, str], None] | None = None
     checking: Callable[[str, int, int, str], None] | None = None
     memo: ContentMemo | None = None
-    already_read: frozenset[str] = frozenset()
+    _already_read: frozenset[str] = frozenset()
 
     def contents(self, done: int, total: int, path: str) -> None:
         """Report the content SHA-256 of image ``done`` of ``total`` (phase ``contents``)."""
@@ -267,7 +267,7 @@ class Rows:
     failures
         ``{file: what failed}`` for each failed file (:attr:`.resume.NewRows.failures`).
     damaged
-        The failed files that are themselves the cause (:attr:`.resume.NewRows.damaged`).
+        The failed files that are themselves the cause (:attr:`.resume.NewRows._damaged`).
     entries
         The manifest entry of every analysed file, as it is now.
     resumed
@@ -299,7 +299,7 @@ class Rows:
     reason: str | None
     failed: tuple[str, ...] = ()
     failures: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    damaged: tuple[str, ...] = ()
+    _damaged: tuple[str, ...] = ()
     entries: dict[str, FileEntry] = field(default_factory=dict)
     resumed: tuple[str, ...] = ()
     changed: tuple[str, ...] = ()
@@ -376,7 +376,7 @@ def compute_rows(
         qc.extend(earlier_qc.get(rel, ()))
         # Kept rows keep the range checks they were written with.
         narrow.extend(entry for entry in previous[0].narrow_ranges if entry.relative_path == rel)
-    job = FileJob(pre, review, settings, entries, output, mode == FULL, reporting.already_read)
+    job = FileJob(pre, review, settings, entries, output, mode == FULL, reporting._already_read)
     changed = changed_during_check(job)
     to_read = [
         rel
@@ -399,7 +399,7 @@ def compute_rows(
         reason,
         tuple(sorted({*unhashed, *new.failed})),
         {**{rel: (f"{rel}: {UNHASHED}",) for rel in unhashed}, **new.failures},
-        damaged=tuple(sorted(new.damaged)),
+        _damaged=tuple(sorted(new._damaged)),
         entries=entries,
         resumed=tuple(new.resumed),
         changed=tuple(sorted({*changed, *new.changed})),
@@ -471,7 +471,7 @@ def unreadable_issue(
     )
 
 
-def first_outcome(mode: str, earlier: RunManifest | None, changes: Sequence) -> RunOutcome:
+def _first_outcome(mode: str, earlier: RunManifest | None, changes: Sequence) -> RunOutcome:
     """Return a run's outcome before any image is read: its mode, earlier root, input changes."""
     root = None if earlier is None else Path(earlier.experiment_root).as_posix()
     return RunOutcome(step="run", mode=mode, previous_root=root, changes=changes)

@@ -301,7 +301,7 @@ def test_a_draft_file_of_version_3_is_refused_as_an_unknown_version():
     assert refused.value.code == "unknown_version"
 
 
-def test_p40a_an_image_whose_header_cannot_be_read_is_never_published(tmp_path, capsys):
+def test_p40a_an_image_whose_header_cannot_be_read_is_never_published(tmp_path, capsys, disk_fault):
     """Re-review of #362: inspect_images' issues refuse the one-command path."""
     from morphobricks_preprocessing.cli import main
 
