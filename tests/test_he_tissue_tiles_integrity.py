@@ -26,7 +26,7 @@ import tifffile
 pytest.importorskip("skimage")
 
 from he_tissue_tiles_tree import IMAGE, he_like, pink  # noqa: E402
-from he_tissue_tree import identities, rgb_run, tree  # noqa: E402
+from he_tissue_tree import WHITE, identities, rgb_run, tree  # noqa: E402
 from morphobricks_preprocessing import (
     RunInputs,  # noqa: E402
     he_tissue_tiles,  # noqa: E402
@@ -35,6 +35,7 @@ from morphobricks_preprocessing import he_tissue_mask as helper  # noqa: E402
 from morphobricks_preprocessing import he_tissue_route as route_module  # noqa: E402
 from morphobricks_preprocessing.he_tissue_route import TileGeometry, he_tissue_mask  # noqa: E402
 from morphobricks_preprocessing.he_tissue_rule import (  # noqa: E402
+    DEFAULT_RULE,
     LEVELS,
     SUMS,
     clean_up,
@@ -44,7 +45,6 @@ from morphobricks_preprocessing.he_tissue_rule import (  # noqa: E402
 from morphobricks_preprocessing.he_tissue_tiled import (  # noqa: E402
     B_CLEAN,
     B_WHOLE,
-    JOINT_BYTES,
     SUB_WINDOW,
     TILE,
     TiledRouteRefused,
@@ -174,10 +174,10 @@ def test_r1_the_thumbnail_refuses_a_stored_file_of_another_shape(tmp_path):
 # M1: the whole-plane plan counts the fixed histogram ------------------------------------------
 
 
-def test_m1_the_whole_plane_plan_counts_v2s_fixed_histogram(tmp_path, monkeypatch):
+def test_m1_the_whole_plane_plan_counts_the_fixed_histogram(tmp_path, monkeypatch):
     run = rgb_run(tmp_path, {"a.tif": pink((80, 90))})
     per_pixel = 80 * 90 * B_WHOLE
-    estimate = whole_plane_estimate((80, 90), white=1.0)
+    estimate = whole_plane_estimate((80, 90))
     assert estimate >= per_pixel + 3 * SUMS * LEVELS * 8  # the joint histogram alone
     no_whole_reads(monkeypatch)
     for budget in (per_pixel, per_pixel + (1 << 20), estimate - 1):  # once accepted by main
@@ -205,11 +205,6 @@ def test_m1_the_whole_plane_plan_counts_v2s_fixed_histogram(tmp_path, monkeypatc
     assert result.published and result.execution["memory_estimate"] == estimate
 
 
-def test_m1_v1_has_no_histogram_so_its_plan_is_per_pixel_only():
-    assert whole_plane_estimate((80, 90), white=False) == 80 * 90 * B_WHOLE
-    assert whole_plane_estimate((80, 90), white=1.0) > 80 * 90 * B_WHOLE + JOINT_BYTES
-
-
 def test_m1_auto_plans_the_tiled_route_when_only_the_histogram_is_over(tmp_path, monkeypatch):
     run = rgb_run(tmp_path, {"a.tif": he_like((300, 310), seed=8)})
     budget = 300 * 310 * B_WHOLE + (1 << 20)  # main took the whole plane here
@@ -219,7 +214,7 @@ def test_m1_auto_plans_the_tiled_route_when_only_the_histogram_is_over(tmp_path,
     assert caught.value.reason == "memory" and not (run.masks_root / "HET").exists()
 
 
-def test_m1_the_measured_peak_of_a_small_v2_plane_is_within_its_plan(tmp_path):
+def test_m1_the_measured_peak_of_a_small_plane_is_within_its_plan(tmp_path):
     # 200 x 200 px: main planned 4.5 MB and the route peaked at 7.5 MB, the histogram's 6.3 MB
     # uncounted. (On a plane of a few thousand pixels the reader's own fixed buffers dominate:
     # test_he_tissue_read_plan.py.)
@@ -237,8 +232,8 @@ def test_m1_the_measured_peak_of_a_small_v2_plane_is_within_its_plan(tmp_path):
 # M2: the tiled plan counts what is live -------------------------------------------------------
 
 
-def _plan(run, geometry, white=1.0):
-    ready = helper.prepared(run, IMAGE, "HET", "he_tissue_v2" if white else "he_tissue_v1")
+def _plan(run, geometry):
+    ready = helper.prepared(run, IMAGE, "HET", DEFAULT_RULE)
     plan, reader = route_module._planned_tiles(run, ready, BIG, geometry)
     return ready, plan, reader
 
@@ -250,7 +245,7 @@ def test_m2_the_source_passes_stay_within_their_planned_terms(tmp_path):
         gc.collect()
         tracemalloc.start()
         try:
-            he_tissue_tiles.source_passes(run, ready.found, reader, plan, rule=ready.record)
+            he_tissue_tiles.source_passes(run, ready.found, reader, plan)
             peak = tracemalloc.get_traced_memory()[1]
         finally:
             tracemalloc.stop()
@@ -263,7 +258,7 @@ def test_m2_the_plan_counts_the_bookkeeping_that_grows_with_the_windows():
     shape = (120_000, 90_000)  # a large slide's header; nothing is read
     reads = {"band": 0, "block": 0, "output": 0, "cache": 0}
     plan = tiled_plan(
-        shape, {"nuclei": 16, "red_cells": 15, "background": 1003}, white=True, tile=TILE,
+        shape, {"background": 1002}, tile=TILE,
         sub_window=SUB_WINDOW, workers=1, reads=reads, memory_limit=BIG,
     )  # fmt: skip
     gc.collect()
@@ -281,8 +276,8 @@ def test_m2_the_plan_counts_the_bookkeeping_that_grows_with_the_windows():
     del windows, floored, cores, digests, found, check
     assert plan.parts["bookkeeping"] >= held, (plan.parts["bookkeeping"], held)
     bigger = tiled_plan(
-        (2 * shape[0], 2 * shape[1]), {"nuclei": 16, "red_cells": 15, "background": 1003},
-        white=True, tile=TILE, sub_window=SUB_WINDOW, workers=1, reads=reads, memory_limit=BIG,
+        (2 * shape[0], 2 * shape[1]), {"background": 1002},
+        tile=TILE, sub_window=SUB_WINDOW, workers=1, reads=reads, memory_limit=BIG,
     )  # fmt: skip
     assert bigger.parts["bookkeeping"] > 3 * plan.parts["bookkeeping"]  # it is in the plan
 
@@ -303,12 +298,12 @@ def test_m2_a_tile_keeps_only_its_cores_not_their_contexts(tmp_path, monkeypatch
         cache = he_tissue_tiles._PixelCache(
             plan.block_cache_blocks,
             lambda b: he_tissue_tiles._grid_cell(
-                reader, tuple(ready.found.channel_ids), ready.record, None, b
+                reader, tuple(ready.found.channel_ids), ready.record, WHITE, b
             ),
         )
-        cleaned = he_tissue_tiles._cores(cache, plan, ready.record, (128, 192, 128, 192))
-    for result in kept:  # every context result may be freed once its core is taken
-        assert all(not np.shares_memory(core, result) for core in cleaned.values())
+        core = he_tissue_tiles._background(cache, plan, ready.record, (128, 192, 128, 192))
+    (result,) = kept  # the context may be freed once its core is taken
+    assert core.shape == (64, 64) and not np.shares_memory(core, result)
 
 
 def test_m2_the_clean_up_of_isolated_pieces_stays_within_b_clean():
@@ -316,16 +311,17 @@ def test_m2_the_clean_up_of_isolated_pieces_stays_within_b_clean():
     side = 1024
     mask = np.zeros((side, side), bool)
     mask[::2, ::2] = True
-    record = helper.current_rule("he_tissue_v2")
-    for component in record["components"]:
-        gc.collect()
-        tracemalloc.start()
-        try:
-            clean_up(mask, component["cleanup"])
-            peak = tracemalloc.get_traced_memory()[1]
-        finally:
-            tracemalloc.stop()
-        assert peak <= side * side * B_CLEAN, (component["name"], peak / side / side)
+    (background,) = helper.current_rule(DEFAULT_RULE)["components"]
+    for step in background["cleanup"]:
+        for shape in (mask, ~mask):  # the pieces a step removes are those of the map or its gaps
+            gc.collect()
+            tracemalloc.start()
+            try:
+                clean_up(shape, [step])
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+            assert peak <= side * side * B_CLEAN, (step, peak / side / side)
 
 
 # N1: the white's histogram boundary ------------------------------------------------------------
@@ -342,7 +338,7 @@ def test_n1_negative_counts_balanced_by_positive_ones_are_refused():
     joint[:, 12, 4] += 1  # every channel still totals count
     assert joint.min() < 0
     with pytest.raises(ValueError, match="negative"):
-        white_from_histogram(joint, count)
+        white_from_histogram(joint, count, 1.0)
 
 
 def test_n1_channels_whose_sum_counts_disagree_are_refused():
@@ -352,7 +348,7 @@ def test_n1_channels_whose_sum_counts_disagree_are_refused():
     joint[1, s, v] -= 1
     joint[1, s + 1, v] += 1  # the channel's total is kept, not its R + G + B counts
     with pytest.raises(ValueError, match="R \\+ G \\+ B"):
-        white_from_histogram(joint, count)
+        white_from_histogram(joint, count, 1.0)
 
 
 def test_n1_a_value_no_sum_can_hold_is_refused():
@@ -363,20 +359,20 @@ def test_n1_a_value_no_sum_can_hold_is_refused():
         joint[c, s, v] -= 1
         joint[c, 0, 255] += 1
     with pytest.raises(ValueError, match="cannot hold"):
-        white_from_histogram(joint, count)
+        white_from_histogram(joint, count, 1.0)
 
 
 @pytest.mark.parametrize("count", [2**53, True, 1.0])
 def test_n1_a_pixel_count_outside_the_exact_range_is_refused(count):
     joint, _ = _histogram()
     with pytest.raises(ValueError):
-        white_from_histogram(joint, count)
+        white_from_histogram(joint, count, 1.0)
 
 
 def test_n1_real_histograms_are_still_accepted():
     for seed in range(5):
         joint, count = _histogram(seed)
-        assert len(white_from_histogram(joint, count)) == 3
+        assert len(white_from_histogram(joint, count, 1.0)) == 3
 
 
 # N2: the command line's words for a reused mask ----------------------------------------------

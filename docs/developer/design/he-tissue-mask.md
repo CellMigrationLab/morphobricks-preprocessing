@@ -1,9 +1,10 @@
 # Design: an opt-in H&E tissue mask helper
 
 > **Current status (December 2026).** Implemented as `tissue-mask`, `generate_tissue_masks` and
-> the notebook card. The default rule is `he_tissue_v3` (every kind of tissue) since v0.12.0; `he_tissue_v2` and
-> `he_tissue_v1` (the tissue between the nuclei, for fibre measurements) stay available. The rules
-> are **provisional** and the validation requirements below are still open. How to use it is in
+> the notebook card. The rule is `he_tissue_v3` (every kind of tissue) since v0.12.0.
+> `he_tissue_v1`, designed below, and `he_tissue_v2`, both for fibre measurements between the
+> nuclei, were removed in v0.12.0 (owner decision of 24 December 2026). The rule
+> is **provisional** and the validation requirements below are still open. How to use it is in
 > [Masks](../../advanced/masks.md#he-tissue-masks). The status lines below record the design
 > as it was decided. The tiled route for whole slides (roadmap B4, Spec ADR 0005 BM15 amendment
 > of 13 December 2026) is implemented: same file and lineage line as the whole-plane route,

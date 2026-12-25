@@ -22,7 +22,7 @@ import pytest
 pytest.importorskip("skimage")
 
 from he_tissue_tiles_tree import IMAGE, both_routes, he_like, pink  # noqa: E402
-from he_tissue_tree import WHITE, rgb_run, tree  # noqa: E402
+from he_tissue_tree import WHITE, core_crop, rgb_run, tree  # noqa: E402
 from morphobricks_preprocessing import (  # noqa: E402
     RunInputs,
     RunInputsError,
@@ -44,7 +44,6 @@ from morphobricks_preprocessing.he_tissue_tiled import (  # noqa: E402
 )
 from morphobricks_preprocessing.run_inputs_window import RunWindowReader  # noqa: E402
 from morphobricks_preprocessing.windows import WindowLayoutError, WindowMemoryError  # noqa: E402
-from test_he_tissue_v2 import core_crop  # noqa: E402
 
 SMALL = TileGeometry(64, 50)
 BIG = 8 << 30
@@ -100,14 +99,13 @@ def tc4_planes():
     }
 
 
-@pytest.mark.parametrize("rule", ["he_tissue_v2", "he_tissue_v3"])
 @pytest.mark.parametrize("case", list(tc4_planes()))
-def test_tc4_the_tiled_white_and_mask_equal_the_whole_planes(tmp_path, monkeypatch, case, rule):
+def test_tc4_the_tiled_white_and_mask_equal_the_whole_planes(tmp_path, monkeypatch, case):
     rgb = tc4_planes()[case]
     whites = white_watch(monkeypatch)
-    found = both_routes(tmp_path, rgb, rule, SMALL)
+    found = both_routes(tmp_path, rgb, "he_tissue_v3", SMALL)
     pixels = np.ascontiguousarray(np.moveaxis(rgb, -1, 0))
-    white, _glass = plane_white(joint_histogram(pixels), helper.current_rule(rule))
+    white, _glass = plane_white(joint_histogram(pixels))
     assert whites == [white]  # floats equal, from the same function
     assert found["whole_plane"][0] == found["tiled"][0]
     assert found["whole_plane"][1] == found["tiled"][1]
@@ -196,10 +194,10 @@ def test_tc7_the_measured_peak_is_within_the_plan_and_does_not_grow_with_the_are
 CURRENT_RULE = helper.current_rule
 
 
-def fill_holes(rule="he_tissue_v2"):
-    """A test record, not offered: v2 with hole filling added to the background's clean-up."""
-    record = CURRENT_RULE(rule)
-    record["components"][2]["cleanup"].append(["fill_holes", 1])
+def fill_holes():
+    """A test record, not offered: the rule with hole filling added to its clean-up."""
+    record = CURRENT_RULE("he_tissue_v3")
+    record["components"][0]["cleanup"].append(["fill_holes", 1])
     return record
 
 
@@ -220,7 +218,7 @@ def test_tc8a_a_step_without_an_exact_tiled_method_is_refused(tmp_path, monkeypa
     monkeypatch.setattr(helper, "current_rule", lambda rule: fill_holes())
     error = _refused(run, monkeypatch, geometry=SMALL)
     assert error.reason == "rule_step" and isinstance(error, ValueError)
-    assert "fill_holes" in str(error)
+    assert "the rule record is not a known one" in str(error)
 
 
 def test_tc8b_a_plan_over_the_budget_is_refused_never_lowered(tmp_path, monkeypatch):
@@ -337,9 +335,7 @@ def test_auto_takes_the_tiled_route_over_the_budget_decided_from_the_header(tmp_
     rgb = he_like((300, 310), seed=8)
     run = rgb_run(tmp_path, {"a.tif": rgb})
     no_whole_reads(monkeypatch)
-    budget = (
-        whole_plane_estimate((300, 310), white=True) - 1
-    )  # the whole-plane plan is just over it
+    budget = whole_plane_estimate((300, 310)) - 1  # the whole-plane plan is just over it
     result = he_tissue_mask(
         run, IMAGE, output_mask_id="HET", memory_limit=budget, geometry=SMALL, inspection="none"
     )  # the pictures' memory: test_he_tissue_registered.py
@@ -369,7 +365,7 @@ def test_the_preview_is_whole_plane_and_refuses_a_plane_over_the_budget(tmp_path
 def test_white_glass_is_white(tmp_path):
     rgb = pink((50, 60))
     rgb[:5] = WHITE
-    found = both_routes(tmp_path, rgb, "he_tissue_v2", SMALL)
+    found = both_routes(tmp_path, rgb, "he_tissue_v3", SMALL)
     assert found["whole_plane"][1] == found["tiled"][1]
 
 

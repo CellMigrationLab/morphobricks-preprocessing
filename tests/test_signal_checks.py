@@ -443,7 +443,7 @@ def test_the_recorded_tissue_needs_the_same_version_rule_limit_and_channels():
     assert recorded_tissue(json.loads(json.dumps(data)), images) == recorded_tissue(data, images)
     assert recorded_tissue(data, {"a.tif": ("R", "G", "X")}) == recorded_tissue(data, {}) == {}
     assert recorded_tissue(None, images) == recorded_tissue({**data, "version": "0"}, images) == {}
-    for other in ({"rule": "he_tissue_v2"}, {"glass_from": 0.5}):
+    for other in ({"rule": "another_rule"}, {"glass_from": 0.5}):
         assert recorded_tissue({**data, "tissue": {**data["tissue"], **other}}, images) == {}
 
 

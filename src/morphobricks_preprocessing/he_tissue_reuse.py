@@ -28,7 +28,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from .he_tissue_rule import OPERATION, RULES, rule_record
+from .he_tissue_rule import OPERATION
 from .inspection_append import HeldFolder, drop_pending
 from .lineage_schema import BM15_LINE_KEYS, is_earlier_bm15, rule_sha256
 from .mask_lineage import LINEAGE_FILENAME, LineageLine, published_lines, without_line
@@ -126,7 +126,7 @@ def collision(relative: str, found: list[str]) -> ValueError:
 def refuse_other_rule(run: RunInputs, mask_id: str, rule: Mapping[str, Any]) -> None:
     """Refuse a mask type holding tissue masks of another rule record than ``rule``.
 
-    The refusal names the rule that continues the ID, when one known rule does, and a free ID.
+    The refusal names a free ID.
 
     Raises
     ------
@@ -142,14 +142,6 @@ def refuse_other_rule(run: RunInputs, mask_id: str, rule: Mapping[str, Any]) -> 
         return
     names = sorted({_rule_name(found) for found in held.values()})
     advice = f"Use a new mask ID, for example --to {free_id(run, mask_id, rule)}"
-    if len(held) == 1 and names[0] in RULES:
-        matrix = rule["colour"]["hed_matrix"]
-        now = rule_record(names[0], hed_source=matrix["source"], hed_sha256=matrix["sha256"])
-        if rule_sha256(now) in held:
-            advice += (
-                f"; or, to continue {mask_id} with its own rule, add --rule {names[0]} "
-                f'(in Python, rule="{names[0]}")'
-            )
     other = "another version of the rule" if names == [_rule_name(rule)] else "another rule"
     raise ValueError(
         f"The mask ID {mask_id} already holds tissue masks made with {other} "

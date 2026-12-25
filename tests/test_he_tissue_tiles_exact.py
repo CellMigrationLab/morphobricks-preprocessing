@@ -3,7 +3,7 @@
 "Equal" is the amendment's: ``numpy.array_equal`` on the output pixels, equal
 ``output.content_sha256`` and the two lineage lines equal as parsed JSON in every key
 (``fractions`` included); here the files and the lines are also equal byte for byte. The planes
-are larger than ``T + 2 * 1003`` px in each direction, so the background's halo is clipped by
+are larger than ``T + 2 * 1002`` px in each direction, so the background's halo is clipped by
 tiles and not only by the plane, and the per-pixel windows are not aligned with the tiles.
 """
 
@@ -21,6 +21,7 @@ pytest.importorskip("skimage")
 
 from he_tissue_tiles_tree import both_routes, he_like  # noqa: E402
 from morphobricks_preprocessing.he_tissue_route import TileGeometry  # noqa: E402
+from morphobricks_preprocessing.he_tissue_rule import HE_TISSUE_V3 as V3  # noqa: E402
 
 SHAPE = (2600, 2700)
 
@@ -54,24 +55,22 @@ def assert_equal_routes(found, rgb):
     return record
 
 
-@pytest.mark.parametrize("rule", ["he_tissue_v1", "he_tissue_v2"])
 @pytest.mark.parametrize(("tile", "sub_window", "workers"), [(512, 1024, 2), (97, 100, 4)])
 def test_tc1_the_tiled_route_equals_the_whole_plane_route(
-    tmp_path, plane, rule, tile, sub_window, workers
+    tmp_path, plane, tile, sub_window, workers
 ):
     geometry = TileGeometry(tile, sub_window)
-    found = both_routes(tmp_path, plane, rule, geometry, workers=workers)
+    found = both_routes(tmp_path, plane, V3, geometry, workers=workers)
     record = assert_equal_routes(found, plane)
     execution = found["tiled"][2].execution
-    assert execution["halos"] == {"nuclei": 16, "red_cells": 15, "background": 1003}
+    assert execution["halos"] == {"background": 1002}
     assert (execution["tile"], execution["sub_window"]) == (tile, sub_window)
-    assert 0.2 < record["fractions"]["kept"] < 0.95  # every component is present
-    assert record["fractions"]["background"] > 0.05 and record["fractions"]["nuclei"] > 0
+    assert 0.2 < record["fractions"]["kept"] < 0.95
 
 
-def test_tc1_grey_glass_v2_equals_the_whole_plane_route(tmp_path):
+def test_tc1_grey_glass_equals_the_whole_plane_route(tmp_path):
     rgb = he_like(SHAPE, seed=2, grey=True)
-    found = both_routes(tmp_path, rgb, "he_tissue_v2", TileGeometry(512, 300), workers=2)
+    found = both_routes(tmp_path, rgb, V3, TileGeometry(512, 300), workers=2)
     record = assert_equal_routes(found, rgb)
     assert record["fractions"]["kept"] > 0.2  # the grey glass is the white
 
@@ -80,7 +79,7 @@ def test_tc10_any_number_of_workers_writes_the_same_mask(tmp_path, plane):
     lines, files = set(), set()
     for workers in (1, 2, 4):
         found = both_routes(
-            tmp_path / str(workers), plane, "he_tissue_v2", TileGeometry(512, 1024), workers=workers
+            tmp_path / str(workers), plane, V3, TileGeometry(512, 1024), workers=workers
         )
         assert found["tiled"][2].execution["workers"] == workers
         lines |= {found["tiled"][1], found["whole_plane"][1]}

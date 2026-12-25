@@ -39,7 +39,7 @@ from .he_tissue_mask import (
     whole_plane_mask,
 )
 from .he_tissue_reuse import BatchChecks, collision, differences, refuse_other_rule
-from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE, estimates_white
+from .he_tissue_rule import COMPONENT_NAMES, DEFAULT_RULE
 from .he_tissue_run_facts import whole_plane_plan
 from .he_tissue_shown import shown_sums
 from .he_tissue_tiled import (
@@ -147,8 +147,7 @@ def write_tissue_mask(
     ready = prepared(run, fov, output_mask_id, rule, inspection, checks)
     image = ready.found.relative_path
     inspect = ready.existing is None and ready.inspection != NONE
-    white = estimates_white(ready.record)
-    whole = whole_plane_plan(run, image, white=white, inspection=inspect)
+    whole = whole_plane_plan(run, image, inspection=inspect)
     chosen, why = choose_route(choice.route, whole, memory_limit)
     if chosen == WHOLE_PLANE:
         if whole > memory_limit:
@@ -202,7 +201,6 @@ def _planned_tiles(
             tiled_plan,
             shape,
             halos,
-            white=estimates_white(record),
             tile=geometry.tile,
             sub_window=geometry.sub_window,
             memory_limit=memory_limit,
@@ -268,7 +266,7 @@ def _tiled_mask(
     image = found.relative_path
     inspect = ready.existing is None and ready.inspection != NONE
     sums = shown_sums(plan.shape) if inspect else None
-    facts = source_passes(run, found, reader, plan, rule=record, sums=sums)
+    facts = source_passes(run, found, reader, plan, sums=sums)
     height, width = plan.shape
     planned = ready.planned
     source = {"root": EXPERIMENT_ROOT, "image": found.relative_path, "axes": SOURCE_AXES}

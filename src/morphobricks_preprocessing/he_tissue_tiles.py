@@ -7,16 +7,16 @@ read **only** by window, through one ``RunInputs.window_reader`` of the source (
 1. **Source passes (TM3, TM7).** Full-width row bands, top to bottom, once per channel: the
    source digest (BM12's ``content_sha256`` of the ``CYX`` plane) is fed the canonical header,
    then every row of R, of G, of B, in that order, never holding a whole channel. The first pass
-   reads the three channels and, for v2 and v3, adds each band's exact joint histogram: the white is
+   reads the three channels and adds each band's exact joint histogram: the white is
    :func:`.he_tissue_glass.plane_white` of the sum, the one implementation both routes
    call. The image's fingerprint is checked before the first pass and after each pass.
 2. **Computing pass (TM4-TM6).** Core tiles in row-major order, each on its context window.
    The per-pixel stage runs on the windows of a fixed grid (each read as its own C-contiguous
-   array, :func:`.he_tissue_compute.window_components`); its results are kept, packed in one
-   byte per pixel, in a bounded cache, so a grid window shared by neighbouring tiles is not
-   always computed again (a recomputation gives the same bits). Each component is cleaned on
-   its own context window (the tile grown by its halo) with :func:`.he_tissue_rule.clean_up`
-   and only the core is kept. Counts are integers: the kept pixels and each component's are
+   array, :func:`.he_tissue_compute.window_background`); its results are kept, one byte per
+   pixel, in a bounded cache, so a grid window shared by neighbouring tiles is not
+   always computed again (a recomputation gives the same bits). The background is cleaned on
+   its context window (the tile grown by its halo) with :func:`.he_tissue_rule.clean_up`
+   and only the core is kept. Counts are integers: the kept and the background pixels are
    summed over the cores, and normalization's floored fraction of each grid window is turned
    back into its count once per window. Tiles may run in threads; their results are written
    in tile order, so the output is the same for any number of workers.
@@ -51,15 +51,15 @@ import numpy as np
 import tifffile
 
 from .axes import AxisMapping
-from .he_tissue_compute import window_components
+from .he_tissue_compute import window_background
 from .he_tissue_file import check_scratch, check_written, write_mask
 from .he_tissue_glass import GlassFound, plane_white
 from .he_tissue_inspection import reduced_channel
 from .he_tissue_rule import (
     COMPONENT_NAMES,
+    LEVELS,
+    SUMS,
     clean_up,
-    component_names,
-    estimates_white,
     joint_histogram,
 )
 from .he_tissue_shown import GREEN, Sums, add_stains
@@ -75,22 +75,20 @@ if TYPE_CHECKING:
 
 OUTPUT_MAPPING = AxisMapping("YX", "YX")
 """How the written ``(Y, X)`` mask is read back by window."""
-BITS = {name: bit for bit, name in enumerate(COMPONENT_NAMES)}
-"""Each component's bit in the per-pixel cache's packed bytes."""
 
 
 @dataclass(frozen=True)
 class SourceFacts:
     """What the source passes give: the source digest, the white and each channel reduced.
 
-    ``white`` and ``glass`` (:func:`.he_tissue_glass.plane_white`) are None for v1;
-    ``channels`` None unless the run writes inspection pictures.
+    ``white`` and ``glass`` are :func:`.he_tissue_glass.plane_white`'s; ``channels`` is
+    None unless the run writes inspection pictures.
     """
 
     content_sha256: str
-    white: tuple[float, float, float] | None
+    white: tuple[float, float, float]
+    glass: GlassFound
     channels: tuple[Reduced, ...] | None = None
-    glass: GlassFound = None
 
 
 @dataclass(frozen=True)
@@ -120,12 +118,9 @@ def source_passes(
     reader: RunWindowReader,
     plan: TiledPlan,
     *,
-    rule: Mapping[str, Any],
     sums: Sums | None = None,
 ) -> SourceFacts:
     """Read the source by full-width row bands once per channel: its digest and its white.
-
-    ``rule`` is the rule's record; one with a fixed white (v1) needs no histogram.
 
     With ``sums`` (a run that writes inspection pictures), each channel's bands are also reduced
     for its thumbnail as they are read (never read again), and the green ones added to ``sums``.
@@ -133,17 +128,17 @@ def source_passes(
     height, width = plan.shape
     ids = tuple(found.channel_ids)
     digest = digest_start("CYX", "|u1", (3, height, width))
-    joint = np.zeros((3, 766, 256), np.int64) if estimates_white(rule) else None
+    joint = np.zeros((3, SUMS, LEVELS), np.int64)
     reduced = []
     check_unchanged(run, found, "since the run")
 
     def bands(channel: int) -> Iterator[tuple[int, np.ndarray]]:
-        asked = list(ids) if channel == 0 and joint is not None else [ids[channel]]
+        asked = list(ids) if channel == 0 else [ids[channel]]
         for y0 in range(0, height, plan.band_rows):
             bounds = (y0, min(y0 + plan.band_rows, height), 0, width)
             band = reader.read_window(t=0, z=0, bounds=bounds, channels=asked)
             digest.update(band[0].tobytes())
-            if joint is not None and channel == 0:
+            if channel == 0:
                 joint[...] += joint_histogram(band)
             if sums is not None and channel == GREEN:
                 sums["green"].add(bounds, band[0])
@@ -156,12 +151,12 @@ def source_passes(
             for _ in bands(channel):
                 pass
         check_unchanged(run, found, "while it was read")
-    found_white, glass = plane_white(joint, rule)
-    return SourceFacts(digest.hexdigest(), found_white, tuple(reduced) if reduced else None, glass)
+    found_white, glass = plane_white(joint)
+    return SourceFacts(digest.hexdigest(), found_white, glass, tuple(reduced) if reduced else None)
 
 
 class _PixelCache:
-    """The per-pixel stage's results by grid window, packed one byte per pixel, bounded.
+    """The per-pixel stage's results by grid window, one byte per pixel, bounded.
 
     Thread-safe. Each grid window's floored count is recorded the first time it is computed,
     so every window of the plane counts once, however often it is computed again.
@@ -174,85 +169,75 @@ class _PixelCache:
         self._lock = threading.Lock()
 
     def get(self, bounds: Bounds) -> np.ndarray:
-        """Return one grid window's packed results, computing them when not held."""
+        """Return one grid window's background pixels, computing them when not held."""
         with self._lock:
             if bounds in self._held:
                 self._held.move_to_end(bounds)
                 return self._held[bounds]
-        packed, floored = self._compute(bounds)
+        inside, floored = self._compute(bounds)
         with self._lock:
             self.floored.setdefault(bounds, floored)
-            self._held[bounds] = packed
+            self._held[bounds] = inside
             self._held.move_to_end(bounds)
             while len(self._held) > self._capacity:
                 self._held.popitem(last=False)
-        return packed
+        return inside
 
 
 def _grid_cell(
     reader: RunWindowReader,
     ids: tuple[str, ...],
     record: Mapping[str, Any],
-    white: tuple[float, float, float] | None,
+    white: tuple[float, float, float],
     bounds: Bounds,
     sums: Sums | None = None,
 ) -> tuple[np.ndarray, int]:
-    """Return the per-pixel stage of one grid window: packed components and floored count.
+    """Return the per-pixel stage of one grid window: background pixels and floored count.
 
     With ``sums``, the window's stain signals are added to them (once, however often computed).
     """
     pixels = reader.read_window(t=0, z=0, bounds=bounds, channels=list(ids))
     stains = None if sums is None else functools.partial(add_stains, sums, bounds)
-    components, floored = window_components(pixels, record, white, stains)
-    packed = np.zeros(pixels.shape[1:], np.uint8)
-    for name, inside in components.items():
-        packed |= inside.view(np.uint8) << BITS[name]
+    inside, floored = window_background(pixels, record, white, stains)
     # normalization's fraction of this window back to its count: exact below 2**51 (TM6)
-    return packed, int(np.rint(floored * pixels.shape[1] * pixels.shape[2]))
+    return inside, int(np.rint(floored * pixels.shape[1] * pixels.shape[2]))
 
 
 def _assembled(cache: _PixelCache, plan: TiledPlan, bounds: Bounds) -> np.ndarray:
-    """Return the packed per-pixel results of one context window, from the grid's windows."""
+    """Return the background pixels of one context window, from the grid's windows."""
     y0, y1, x0, x1 = bounds
     side = plan.sub_window
-    out = np.empty((y1 - y0, x1 - x0), np.uint8)
+    out = np.empty((y1 - y0, x1 - x0), bool)
     for gy in range(y0 // side * side, y1, side):
         for gx in range(x0 // side * side, x1, side):
             cell = (gy, min(gy + side, plan.shape[0]), gx, min(gx + side, plan.shape[1]))
-            packed = cache.get(cell)
+            held = cache.get(cell)
             ty0, ty1, tx0, tx1 = (
                 max(y0, cell[0]),
                 min(y1, cell[1]),
                 max(x0, cell[2]),
                 min(x1, cell[3]),
             )
-            out[ty0 - y0 : ty1 - y0, tx0 - x0 : tx1 - x0] = packed[
+            out[ty0 - y0 : ty1 - y0, tx0 - x0 : tx1 - x0] = held[
                 ty0 - gy : ty1 - gy, tx0 - gx : tx1 - gx
             ]
     return out
 
 
-def _cores(
+def _background(
     cache: _PixelCache, plan: TiledPlan, record: Mapping[str, Any], core: Bounds
-) -> dict[str, np.ndarray]:
-    """Return each component cleaned on its context window, cropped to the core (a copy).
+) -> np.ndarray:
+    """Return the background cleaned on its context window, cropped to the core (a copy).
 
-    The copy lets each context's result be freed as soon as its core is taken: a view would keep
+    The copy lets the context's result be freed as soon as its core is taken: a view would keep
     the whole context alive until the tile ends, which the memory plan does not count.
     """
-    widest = context_bounds(core, max(plan.halos.values()), plan.shape)
-    packed = _assembled(cache, plan, widest)
+    (part,) = record["components"]
+    window = context_bounds(core, plan.halos[part["name"]], plan.shape)
+    cleaned = clean_up(_assembled(cache, plan, window), part["cleanup"])
     y0, y1, x0, x1 = core
-    cleaned = {}
-    for component in record["components"]:
-        name = component["name"]
-        cy0, cy1, cx0, cx1 = context_bounds(core, plan.halos[name], plan.shape)
-        window = packed[cy0 - widest[0] : cy1 - widest[0], cx0 - widest[2] : cx1 - widest[2]]
-        mask = np.ascontiguousarray((window >> BITS[name]) & 1).view(bool)
-        result = clean_up(mask, component["cleanup"])
-        cleaned[name] = result[y0 - cy0 : y1 - cy0, x0 - cx0 : x1 - cx0].copy()
-        del mask, result
-    return cleaned
+    top, left = window[0], window[2]
+    return cleaned[y0 - top : y1 - top, x0 - left : x1 - left].copy()
 
 
 def _tile(
@@ -264,14 +249,13 @@ def _tile(
 ) -> tuple[np.ndarray, dict[str, int], str]:
     """Compute one core tile: the ``uint8`` kept pixels, its counts and the core's digest.
 
-    With ``sums``, the cleaned components of the core are added to them.
+    With ``sums``, the cleaned background of the core is added to them.
     """
-    cleaned = _cores(cache, plan, record, core)
-    names = component_names(record)
-    for name in names if sums is not None else ():
-        sums[name].add(core, cleaned[name])
-    keep = ~np.logical_or.reduce([cleaned[name] for name in names])
-    counts = {"kept": int(keep.sum()), **{name: int(cleaned[name].sum()) for name in names}}
+    background = _background(cache, plan, record, core)
+    if sums is not None:
+        sums["background"].add(core, background)
+    keep = ~background
+    counts = {"kept": int(keep.sum()), "background": int(background.sum())}
     output = np.ascontiguousarray(keep, dtype=np.uint8)
     return output, counts, hashlib.sha256(output.tobytes()).hexdigest()
 
@@ -307,7 +291,7 @@ def write_tiles(
     found: Fov,
     record: Mapping[str, Any],
     plan: TiledPlan,
-    white: tuple[float, float, float] | None,
+    white: tuple[float, float, float],
     sums: Sums | None = None,
 ) -> TileTotals:
     """Compute every core tile and write it in place in ``temporary`` (the computing pass).

@@ -1878,36 +1878,19 @@ the code identities and `white`, the white the plane was rescaled to, `None` und
 (`he_tissue_mask`) are imported only when a method is called, never by `import
 morphobricks_preprocessing`, `RunInputs.open` or another command.
 
-**The rule `he_tissue_v1` is provisional** (rule record `status` `"provisional"`) until the
-acceptance report of the design is accepted; freezing gives a new record and so a new mask under
-a new output mask ID, never a relabelled one. On one `uint8` RGB plane, with `E` and `H` from
-`stain.to_scalar(rgb, axes="CYX", preset="he_eosin")` (`image`, `exclusion`) and `od, od_floored
-= optical_density(rgb_yxc(rgb, "CYX"), check_white((255, 255, 255)))` (normalization contract
-§3.6), it excludes, each comparison made in float64 as written: nuclei `H >= 0.05` (pieces under
-15 px removed, then dilated by a disk of radius 2); red blood cells `E >= 0.06`, `H < 0.03`,
-`OD_G - OD_R >= 0.40`, `OD_B - OD_R >= 0.10` (pieces under 15 px removed, then dilated by a disk of
-radius 1); background `max(OD) < 0.08` (opened by a disk of radius 2, then pieces under 1000 px
-removed). `keep = not (nuclei or red_cells or background)`. Pieces are 8-connected, "under N"
-means fewer than N pixels, a disk is `x*x + y*y <= r*r`, the structuring element is clipped by
-the image border (never padded or wrapped; the opening's erosion counts only pixels inside the
-image), and every size is in pixels: no pixel size is read or used.
+**One rule is known, `he_tissue_v3`, and it is provisional** (rule record `status`
+`"provisional"`) until the acceptance report of the design is accepted; freezing gives a new
+record and so a new mask under a new output mask ID, never a relabelled one. `he_tissue_v1` and
+`he_tissue_v2`, which left out nuclei and red blood cells for fibre measurements, were removed in
+v0.12.0 (owner decision of 24 December 2026): they are refused as unknown rules, and the lineage
+lines and masks they wrote are still read. Pieces are 8-connected, "under N" means fewer than N
+pixels, a disk is `x*x + y*y <= r*r`, the structuring element is clipped by the image border
+(never padded or wrapped; the opening's erosion counts only pixels inside the image), and every
+size is in pixels: no pixel size is read or used. `od_floored` is
+`optical_density(rgb_yxc(rgb, "CYX"), check_white((255, 255, 255)))`'s count (normalization
+contract §3.6).
 
-**The rule `he_tissue_v2` (the default up to v0.11.3; also provisional)** is `he_tissue_v1` on the plane
-rescaled to its own white. v1's white is fixed at 255, so on a scan whose glass is grey (the
-Zenodo 4550300 TMA cores, glass near (127, 135, 145)) every pixel reads as stained and v1 keeps
-0 %. v2 estimates the white per channel as the median of the pixels whose `R + G + B` is at or
-above the 99.9th percentile of `R + G + B` (NumPy, method `linear`), at least 1; rescales the plane
-with normalization's `rescale_to_white` (`clip(rint(I * 255 / white), 0, 255)` as `uint8`); and
-applies v1's components, thresholds and clean-up unchanged to the rescaled plane (`E`, `H` and
-`od` are then the rescaled plane's). When the plane's brightest pixels are white (255) the
-rescaling is the identity and v2 equals v1. The white is read from the plane, so a plane with no
-glass or empty space takes its brightest tissue as white. The rule record (version 2,
-`input.white` `"estimated"`, a `white` entry stating the estimate and the rescaling) is written in
-the lineage like v1's; the white itself is not a lineage key (it follows from the source content
-digest and the rule record). v1 and v2 leave out nuclei and red blood cells on purpose, for fibre
-measurements: their kept share is not the tissue area. Both stay offered, unchanged.
-
-**The rule `he_tissue_v3` (the default since v0.12.0; also provisional)** aims to keep every kind of
+**The rule `he_tissue_v3`** aims to keep every kind of
 tissue: nuclei, dense epithelium, pale stroma, red blood cells and folds. It does not keep all of it:
 of the tissue outlined by eye on eight 512 px areas of the seven public cores it was developed on, it
 keeps 98.7 % (94.6 to 100 % per core), and 0.5 % of the glass outlined there. A pixel
@@ -1938,14 +1921,14 @@ are not comparable.
 
 **One mask ID, one rule.** A mask type holding a published tissue mask of another rule record
 (another rule, version or status) is refused before any pixel is read and before anything is
-written (`ValueError`), naming the rule that continues it, when one known rule does, and a free ID.
+written (`ValueError`), naming a free ID.
 
 **Warnings, never refusals.** `warnings` (on `TissueMaskResult`, `TissueMaskPreview`,
 `TissueMaskArray` and, with each image, `TissueMasks`) holds plain sentences, printed by the
 command and shown by the notebook card, also for a reused mask: when `fractions["kept"]` is at
-least 0.95 (any rule), and, under v2 and v3, when the plane shows no bare glass (`glass_found`
+least 0.95, when the plane shows no bare glass (`glass_found`
 False: the search above found neither a level nor pure white; from the joint histogram, so the same
-on both routes; v2's own white is unchanged), and, under v3, when pure white holds more pixels than
+on both routes), and when pure white holds more pixels than
 the level taken as the glass (`glass_found` `"unsure"`): white filling round a pale glass and pale
 tissue on clipped glass cannot be told apart. None is recorded in the lineage line, and none changes the mask.
 
@@ -1983,25 +1966,23 @@ route is an execution choice, never part of an identity: the rule record, `rule_
 lineage keys are those of either route, and a mask written on one route is reused by the same
 call on the other. `generate_tissue_masks(..., route=...)` takes a route or a
 `RouteChoice(route, memory_limit, workers, inspection)` (the command's `--route`, `--memory-limit`, read as
-`run`'s, and `--workers`). The notebook card offers the same four, and the rule, in a closed **Advanced** section
-(issue #680: **Rule**, **Route**, **Memory budget**, **Workers**, **Inspection pictures**), built from the
+`run`'s, and `--workers`). The notebook card offers the same four in a closed **Advanced** section
+(issue #680: **Route**, **Memory budget**, **Workers**, **Inspection pictures**), built from the
 same `RouteChoice` values, `parse_size` and `parse_threads` and refusing a wrong value in the card
 before anything is read, its refusals naming those controls; untouched, its call is the defaults'. An unknown route or a budget or worker count that is not a whole number
 of at least 1 is refused before anything is written. `route="auto"` (the default) takes the
-whole-plane route when its plan (`Y * X * 112` bytes, plus about 6.3 MB under v2 and v3 for the joint
+whole-plane route when its plan (`Y * X * 112` bytes, plus about 6.3 MB for the joint
 histogram and its counting buffer, whatever the plane's size) fits `memory_limit`, else the tiled route, decided
 from the header before any pixel is read; `"whole_plane"` and `"tiled"` choose one. A route
 whose plan is over the budget is refused naming the other route, and **no route switches to the
 other by itself** after a refusal. The tiled route reads the plane by windows (`RunInputs`
 window reads, ADR 0013): three row-band passes, one per channel, give the source
-`content_sha256` (C order over `CYX`, as the whole-plane digest) and, under v2 and v3, one exact
+`content_sha256` (C order over `CYX`, as the whole-plane digest) and one exact
 integer joint histogram of `R + G + B` and each channel, from which the white is taken by the
 one function both routes call (`he_tissue_rule.white_from_histogram`, NumPy's `linear`
 percentile and median reproduced on counts); the existing output is compared after these passes.
-The mask is then computed by core tiles of 4096 px: the per-pixel stage (rescaling, `E`, `H`,
-`od`) on fixed 1024 px grid windows, each component's clean-up on the core tile with a halo
-taken from the rule record (v1, v2: nuclei 16, red cells 15, background 1003 px; v3: background
-1002 px; clipped by the image
+The mask is then computed by core tiles of 4096 px: the per-pixel stage on fixed 1024 px grid windows, the background's clean-up on the core tile with a halo
+taken from the rule record (1002 px; clipped by the image
 border, never padded), and only the core written. A rule step whose reach is not in the reach
 table, a plan that cannot be made to fit `memory_limit` (below), a source layout the window reader cannot plan, or a context
 window, grid window or band of 2^51 pixels or more is refused (`TiledRuleRefused`,
@@ -2012,9 +1993,9 @@ the call and nothing is published. **Memory (TM9).** Per worker, the tiled plan 
 of two stages that never overlap within one worker: the per-pixel stage `A + S^2 * (b_pixel + 3)`
 plus one window's read, and the clean-up `A * (b_clean + 2) + 2 T^2` (`A` the largest context
 window's area, `T` the tile; a tile keeps copies of its cores, never their contexts). The plan is
-then the largest of the passes' own terms (the bands, two live at once, with v2's and v3's per-pixel
+then the largest of the passes' own terms (the bands, two live at once, with their per-pixel
 histogram buffers; the workers, the per-pixel cache and the tiles waiting to be written; the
-output re-read with its 1 MiB cache), plus what lives through every pass: under v2 and v3 two joint
+output re-read with its 1 MiB cache), plus what lives through every pass: two joint
 histograms (the sum and one band's) and their counting buffer, the source reader's cache, and
 the bookkeeping, a fixed 1 KiB for each grid window, core tile and band (their bounds, floored
 counts and digests). The bookkeeping grows with the plane's area, so the plan does too, slowly
@@ -2025,7 +2006,7 @@ smaller, down to a quarter; then one worker fewer is tried, again from the full 
 worker may go without a cache. The budget is never raised, nor the tile size or the pictures
 changed. What still does not fit is refused, the message starting with the `--memory-limit` that
 is enough. The constants are measured, not guessed: `tools/benchmark_tissue_tiles.py --stages` measured
-the per-pixel stage at 89.07, the clean-up at 13.0 (v2; v3: 14.0) and the whole-plane rule at 89.02 bytes per
+the per-pixel stage at 89.07, the clean-up at 14.0 and the whole-plane rule at 89.02 bytes per
 pixel; the plan uses `b_pixel = 96`, `b_clean = 16` and, for the whole-plane route, 112 bytes per
 pixel (`he_tissue_tiled.B_PIXEL`, `B_CLEAN`, `B_WHOLE`). The clean-up's piece sizes are at most
 one `int64` per 2 x 2 pixels (the most 8-connected pieces a map can hold), within `b_clean`. A
@@ -2110,12 +2091,11 @@ a boolean region, over that channel). That is the declared inventory
 (`he_tissue_inspection.declaration()`, declared in the code: with no entry there is no
 `entry_settings.json` to hold it, ADR 0015 I1a; IC1 checks an image's pictures before its mask is
 published). Once an image, with a legend (§23), `he_tissue_shown` adds `stain_hematoxylin.png` and
-`stain_eosin.png` (kind `transform`: the `H` and `E` the rule compared, `colour_scale`
-`"display_only"`, the rule record's limit for nuclei and for red cells marked on the scale or
-said to be off it; v3 compares neither, so nothing is marked and the caption says so) and
-`excluded.png` (kind `region`: the rule's components, nuclei, red cells and background or under v3 background only, after
-clean-up, together exactly the mask's 0, in `OVERLAY_PALETTE` 1, 5 and 3 over the green channel;
-`source` names the `regions` in drawing order and the `channel_index`). So an image has nine
+`stain_eosin.png` (kind `transform`: the `H` and `E` signals, `colour_scale`
+`"display_only"`; the rule compares neither, and the caption says so) and
+`excluded.png` (kind `region`: the rule's one component, the background, after
+clean-up, together exactly the mask's 0, in `OVERLAY_PALETTE` 3 over the green channel;
+`source` names the `regions` and the `channel_index`). So an image has nine
 pictures. None is declared `full`: the mask file is the full-resolution region, and full-resolution
 stain maps and regions, which ADR 0015 I2 and IC4 require, are missing (#714), so `"full"` writes the same
 pictures (`inspection.json` records `"full"`). `"none"` renders and writes nothing but the mask.
@@ -2189,17 +2169,12 @@ object at any depth is refused in both schemas.
 `he_tissue_mask_array(rgb, *, rule="he_tissue_v3") -> TissueMaskArray` (owner decision of
 17 November 2026: in preprocessing) computes §15.3's rule on one image array in memory, for
 users who have pixels but no MorphoBricks run (a script, another brick's folder command). **The
-rules are the same provisional `he_tissue_v3` (the default), `he_tissue_v2` and `he_tissue_v1`**, and the computation is the run route's own: the
+rule is the same provisional `he_tissue_v3`**, and the computation is the run route's own: the
 array is moved to `(3, Y, X)` and given to the one function `RunInputs.he_tissue_mask` and
 `preview_he_tissue_mask` call after their read (`he_tissue_mask.rule_on_plane`), never a copy,
 so the mask is bitwise equal to the file the run route writes for the same pixels (tested on the
-synthetic image of the design, four PI-style images, the §1 boundary colours, and a 100 x 220
-image whose parts sit on every threshold of the rule: for each pixel comparison the 8-bit colours
-nearest it on both sides, and pieces of 14/15 and 999/1000 px; its mask is also checked against
-the mask its parts specify, so moving any threshold past the nearest 8-bit colour, or a size or
-radius by one, fails a test (issue #345). No 8-bit colour has a maximum OD between 0.07816 and
-0.08020, so the background threshold can move within that gap with no mask changed; the rule
-record's values are pinned by the tests themselves).
+synthetic image of the design, four PI-style images, the §1 boundary colours and a crop of a real core). The rule's limits are
+tested on both sides (`test_he_tissue_v3.py`, `test_he_tissue_rule.py`).
 
 **Inputs, refused before any computation**, nothing converted and no axis guessed: an input that
 is not a plain `numpy.ndarray` (a subclass such as a masked array, a list, `None`: `TypeError`;
@@ -2210,8 +2185,7 @@ a pixel type other than `uint8`, or a shape other than `(Y, X, 3)` (R, G, B last
 (`ImportError` naming `pip install "morphobricks-preprocessing[he-mask]"`). The input checks
 import nothing of the extra; scikit-image, normalization's `stain` module and the helper's
 module are imported only past them, never by `import morphobricks_preprocessing`. Like the run
-route it takes no pixel size (sizes are pixels), no white (fixed at 255 under v1, estimated from
-the plane under v2 and v3) and no thresholds.
+route it takes no pixel size (sizes are pixels), no white (found from the plane) and no thresholds.
 
 **Result.** `TissueMaskArray` (frozen): `mask`, boolean `(Y, X)`, `True` kept (a region, BM3;
 being boolean, an in-memory consumer refuses it as an object set, BM4); and `record`, a frozen
@@ -3040,7 +3014,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Channel-identity check (offsets, limits, pairs) | — | §9, §14.1 | `test_channel_identity.py`, `test_channel_identity_pairs.py`, `test_channel_identity_run.py`; gates G3, G6 (`OFFSET_FRACTION`, `PAIR_TOLERANCE`); Review: the simulation rates | `channel_identity.py`, `channel_identity_model.py`, `channel_identity_text.py` |
 | Masks: discovery, headers, strict binary, scan & relationships | ADR 0005 BM11 | §15, §15.1 | `test_masks.py`, `test_masks_v040.py`, `test_mask_lossy_codec.py`, `test_binary_check_rule.py`, `test_spec_binary_masks.py`, `test_mask_scan.py`, `test_mask_ties.py`, `test_mask_hierarchy_cycles.py`, `test_ignored_masks.py`; gates G3, G6 (`INSIDE_*`, `SAME_OBJECTS_*`, `GROUPED_*`, `CONNECTIVITY`) | `masks/`, `mask_checks.py`, `mask_rules.py`, `mask_scan.py`, `mask_pairs.py`, `mask_pieces.py` |
 | Mask conversion helpers & lineage | ADR 0005 BM12 | §15.2, §16 | `test_spec_mask_conversion.py`, `test_spec_class_conversion.py`, `test_lineage_reader_dispatch.py`, `test_cli_convert_mask.py`, `test_notebook_mask_conversion.py` | `mask_conversion.py`, `mask_lineage.py`, `lineage_schema.py`, `dataset_mask_convert.py` |
-| H&E tissue mask (run and array routes) | ADR 0005 BM15; ADR 0015 | §15.3, §15.4 | `test_he_tissue_rule.py`, `test_he_tissue_mask.py`, `test_he_tissue_v2.py`, `test_he_tissue_v3.py`, `test_he_tissue_array.py`, `test_he_tissue_core_only.py`, `test_he_tissue_consumer_gate.py`, `test_he_tissue_white.py`, `test_he_tissue_tiles_exact.py`, `test_he_tissue_tiles_pieces.py`, `test_he_tissue_tiles_route.py`, `test_he_tissue_tiles_integrity.py`, `test_he_tissue_registered.py` (ADR 0015 I1-I3: compression, `purpose`, inspection, earlier masks), `test_he_tissue_inspection_folder.py` (the shared `inspection/`), `test_code_identity.py`; gate G6 (`WHITE_PERCENTILE`) | `he_tissue_rule.py`, `he_tissue_compute.py`, `he_tissue_mask.py`, `he_tissue_reuse.py`, `he_tissue_file.py`, `he_tissue_inspection.py`, `he_tissue_tiled.py`, `he_tissue_tiles.py`, `he_tissue_route.py`, `he_tissue_thumbnail.py`, `he_tissue_array.py`, `run_inputs_tissue.py`, `code_identity.py` |
+| H&E tissue mask (run and array routes) | ADR 0005 BM15; ADR 0015 | §15.3, §15.4 | `test_he_tissue_rule.py`, `test_he_tissue_mask.py`, `test_he_tissue_v3.py`, `test_he_tissue_array.py`, `test_he_tissue_core_only.py`, `test_he_tissue_consumer_gate.py`, `test_he_tissue_white.py`, `test_he_tissue_tiles_exact.py`, `test_he_tissue_tiles_pieces.py`, `test_he_tissue_tiles_route.py`, `test_he_tissue_tiles_integrity.py`, `test_he_tissue_registered.py` (ADR 0015 I1-I3: compression, `purpose`, inspection, earlier masks), `test_he_tissue_inspection_folder.py` (the shared `inspection/`), `test_code_identity.py`; gate G6 (`WHITE_PERCENTILE`) | `he_tissue_rule.py`, `he_tissue_compute.py`, `he_tissue_mask.py`, `he_tissue_reuse.py`, `he_tissue_file.py`, `he_tissue_inspection.py`, `he_tissue_tiled.py`, `he_tissue_tiles.py`, `he_tissue_route.py`, `he_tissue_thumbnail.py`, `he_tissue_array.py`, `run_inputs_tissue.py`, `code_identity.py` |
 | Segmentation hand-off & Cellpose | ADR 0015 | §15.5 | `test_segmentation_handoff.py`, `test_segmentation_record.py`, `test_segmentation_case_folder.py`, `test_segmentation_cellpose*.py` (stubbed); Review: real-Cellpose behaviour (not run by default) | `segmentation_handoff.py`, `segmentation_record.py`, `segmentation_cellpose*.py` |
 | Shared rules for other bricks (owned here, not copied) | ADR 0014; ADR 0005 | §16, §20 | Ownership rule `RESERVED_NAMES` (`tools/check.py --rules`), `test_brick_api_surface.py`, `test_header_axes.py`, `test_check_sources.py`, `test_label_binary.py`; Review: names not in `RESERVED_NAMES` (`label_binary`, `border_labels`, `fit_scaling`, `mask_name_issues`) | `physical_sizes.py`, `masks/labels.py`, `masks/binary.py`, `metadata.py`, `sources.py`, `run_inputs_error.py` |
 | Named-axis copies (`convert`, record v4, projection) | — | §17 | `test_convert.py`, `test_convert_integrity.py`, `test_convert_links.py`, `test_convert_partials.py`, `test_conversion_record_v4.py`, `test_ome_zarr_copy.py`, `test_projection_record_strict.py`, `test_run_projection.py`; Review: Windows long paths and non-POSIX liveness | `conversion*.py`, `copy_axes.py`, `ome_zarr_copy.py`, `projection*.py`, `run_inputs_projection.py` |

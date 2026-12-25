@@ -14,7 +14,7 @@ import pytest
 pytest.importorskip("skimage")
 
 from he_tissue_tiles_tree import he_like  # noqa: E402
-from he_tissue_tree import identities, rgb_run  # noqa: E402
+from he_tissue_tree import earlier_rule, identities, rgb_run  # noqa: E402
 from morphobricks_preprocessing import (  # noqa: E402
     RunInputs,
     he_tissue_inspection,
@@ -255,7 +255,9 @@ def test_masks_another_call_wrote_meanwhile_with_another_rule_refuse_this_one(ru
         return original(*args)
 
     monkeypatch.setattr(helper, "stage", stage)
-    made = generate_tissue_masks(run, mask_id="HET", rule="he_tissue_v2", images=[A])
+    real, older = helper.current_rule, earlier_rule()
+    monkeypatch.setattr(helper, "current_rule", lambda rule: real(rule) if called else older)
+    made = generate_tissue_masks(run, mask_id="HET", images=[A])
     assert called and not made.written and made.failed[0] == A
     assert "never mixes them" in made.failed[1]
     lines = mask_lineage.read_lineage(run.masks_root / "HET")
