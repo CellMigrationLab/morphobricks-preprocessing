@@ -57,8 +57,10 @@ def without_damaged_headers(
 
 
 def _reason(root: Path, meta: TiffMetadata) -> str:
-    """Return why a header or the pixels cannot be read, with the experiment's own paths."""
-    return str(meta.error).replace(str(root / meta.relative_path), meta.relative_path)
+    """Return why an image cannot be read, without the kind of error, with relative paths."""
+    said = str(meta.error).replace(str(root / meta.relative_path), meta.relative_path)
+    kind, _, message = said.partition(": ")
+    return message if message and kind.isidentifier() else said
 
 
 def damaged_headers(
