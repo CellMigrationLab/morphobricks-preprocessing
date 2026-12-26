@@ -189,9 +189,10 @@ def _change(limits: ReportLimits, film: Film, channel: str, found: Sequence[Imag
     (first, start, one), (last, end, other) = known[0], known[-1]
     low, high = min(known, key=lambda k: k[0]), max(known, key=lambda k: k[0])
     fold = unbound_fold(limits, one, first, other, last)
+    change = "" if fold is None else f" ({times(fold, limits.film_change_fold_limit)})"
     return (
         f"{channel}, brightest pixels: {number(first)} at time point {start} and {number(last)} at "
-        f"time point {end}{'' if fold is None else f' ({times(fold)})'}. Lowest "
+        f"time point {end}{change}. Lowest "
         f"{number(low[0])} (time point {low[1]}), highest {number(high[0])} (time point {high[1]})."
     )
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace as Fake
 
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
+from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import _unpaired, todo_card
 from morphobricks_preprocessing.report_page_front import (
     in_named_series,
@@ -44,6 +45,7 @@ def _inputs(files, intensity=NO_VALUES, relationships=None, declared=(), project
     return Fake(
         manifest=Fake(files=files, projection=projection),
         findings=Fake(intensity=intensity),
+        limits=ReportLimits(),
         qc_rows=(),
         run_report=None,
         description=None,

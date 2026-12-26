@@ -305,11 +305,12 @@ def test_more_repeats_than_shown_are_said_and_the_dimmest_is_always_there(inputs
 
 
 def test_ratios_are_written_without_powers_of_ten():
-    assert [svg.times(r) for r in (325.4, 17.3, 2.5, 1.004, 0.23, None)] == [
+    assert [svg.times(r, 2) for r in (325.4, 17.3, 2.5, 1.004, 0.23, None)] == [
         "325×", "17×", "2.5×", "1.00×", "0.23×", "no ratio: a value is 0 or below",
     ]  # fmt: skip
-    assert [svg.times(r) for r in (1.99, 2.0, 0.503, 0.5)] == ["1.99×", "2×", "0.503×", "0.5×"]
-    assert svg.times(1.03) == "1.03×" and svg.times(float("inf")) == "∞×"
+    assert [svg.times(r, 2) for r in (1.99, 2.0, 0.503, 0.5)] == ["1.99×", "2×", "0.503×", "0.5×"]
+    assert [svg.times(r, 3) for r in (2.96, 3.0, 1.99)] == ["2.96×", "3×", "2×"]  # its own limit
+    assert svg.times(1.03, 2) == "1.03×" and svg.times(float("inf"), 2) == "∞×"
 
 
 def test_an_empty_channel_among_others_outranks_any_ratio(inputs):

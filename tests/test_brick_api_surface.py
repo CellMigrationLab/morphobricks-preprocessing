@@ -409,6 +409,8 @@ def test_the_run_workers_are_a_run_mode_option():
         ("consumer", "ConsumerRequest | None", None),  # the user's pick (Spec ADR 0009, C1)
         ("keep_z_stacks", "bool | None", None),  # the 3-D stacks kept (Spec ADR 0010, VZ32)
         ("page", "bool", True),  # False: no report page, for the small run of one image
+        # From which size the report page names something; None: as recorded (26 Dec 2026)
+        ("report_limits", "ReportLimits | None", None),
     ]
     assert package.RunMode is RunMode
     parameters = inspect.signature(run_experiment).parameters

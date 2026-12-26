@@ -231,7 +231,9 @@ def steady_card(inputs: PageInputs) -> list[Action]:
         if fold is None or near_zero(limits, summaries[0], first, last):
             continue
         saturated = unbound_fold(limits, summaries[0], first, summaries[-1], last) is None
-        size = ("at least " if saturated else "") + times(max(fold, 1 / fold))
+        size = ("at least " if saturated else "") + times(
+            max(fold, 1 / fold), limits.film_change_fold_limit
+        )
         way = "brighter" if fold > 1 else "dimmer"
         ways.add(way)
         rows.append((film.name, channel, number(first), number(last), way, size))

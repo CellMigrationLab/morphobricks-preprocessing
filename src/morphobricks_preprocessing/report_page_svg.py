@@ -58,11 +58,15 @@ def ratio_text(item: StandOut) -> str:
     """Return how an image compares with the others of its repeat, for a label."""
     if item.near_zero:
         return f"{number(item.value)} against {number(item.reference)}, both close to zero"
-    return f"{item.bound} {times(item.ratio)}" if item.bound and item.ratio else times(item.ratio)
+    text = times(item.ratio, item.limits.image_fold_limit)
+    return f"{item.bound} {text}" if item.bound and item.ratio else text
 
 
-def times(ratio: float | None) -> str:
-    """Return a ratio for a label: 2 digits, 3 near 1 and whole from 100; "no ratio" for None."""
+def times(ratio: float | None, limit: float) -> str:
+    """Return a ratio for a label: 2 digits, 3 near 1 and whole from 100; "no ratio" for None.
+
+    Rounding never takes it over ``limit``, the fold from which the page names a difference.
+    """
     if ratio is None:
         return "no ratio: a value is 0 or below"
     if math.isinf(ratio):
@@ -70,13 +74,13 @@ def times(ratio: float | None) -> str:
     if ratio >= 99.5:
         return f"{ratio:,.0f}×" if ratio < 1e9 else f"{ratio:.1e}×"
     short = f"{ratio:.2f}" if 0.95 < ratio < 1.05 else f"{ratio:.2g}"
-    if ratio > 0 and _twofold(float(short)) != _twofold(ratio):
+    if ratio > 0 and _reaches(float(short), limit) != _reaches(ratio, limit):
         short = f"{ratio:.4g}"  # 1.99 is never written as 2: the page counts it as less
     return f"{short}×"
 
 
-def _twofold(ratio: float) -> bool:
-    return abs(math.log2(ratio)) >= 1
+def _reaches(ratio: float, limit: float) -> bool:
+    return abs(math.log2(ratio)) >= math.log2(limit)
 
 
 def _tip(*lines: str) -> str:

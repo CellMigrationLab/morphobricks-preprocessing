@@ -61,7 +61,7 @@ class ReportLimitBoxes:
             shown += [box, ui.help_text(f"{text} Default {defaults[key]:g}.")]
         intro = ui.help_text(
             "From which size the report page names something. No measured value changes, and no "
-            "image is read again."
+            "image is read again. The run records them in <b>run_execution.json</b>."
         )
         self.fold = ui.accordion(TITLE, [widgets.VBox([intro, *shown])])
 
