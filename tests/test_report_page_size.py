@@ -18,6 +18,7 @@ from described_tree import run_described
 from morphobricks_preprocessing import AxisMapping, RunInputs
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
+from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_data import pixels_line
 from morphobricks_preprocessing.report_page_sections import data_section
@@ -81,6 +82,12 @@ def test_images_of_one_size_have_no_card(inputs):
     same = sized(inputs, (64, 64, 0.5), (64, 64, 0.5004))  # within 0.1 %: one size
     assert size_card(same) == []
     assert told_codes(same) == set()
+
+
+def test_the_users_limit_decides_from_which_area_the_card_says_please_check(inputs):
+    page = sized(inputs, (64, 64, 0.5), (64, 72, 0.5))  # 1.125 times the area
+    assert only(page).kind == "know"
+    assert only(replace(page, limits=ReportLimits(image_area_fold_limit=1.1))).kind == "check"
 
 
 def test_another_magnification_is_the_same_pixels_and_another_area(inputs):

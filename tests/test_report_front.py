@@ -41,11 +41,11 @@ def _file(path, z=1, t=1, shape=(8, 9), step=None, kind="plane"):
 NO_VALUES = Fake(summaries=())
 
 
-def _inputs(files, intensity=NO_VALUES, relationships=None, declared=(), projection=None):
+def _inputs(files, intensity=NO_VALUES, relationships=None, declared=(), projection=None, **limits):
     return Fake(
         manifest=Fake(files=files, projection=projection),
         findings=Fake(intensity=intensity),
-        limits=ReportLimits(),
+        limits=ReportLimits(**limits),
         qc_rows=(),
         run_report=None,
         description=None,
@@ -72,11 +72,11 @@ def _levels(low, high, step=1, dtype="uint16"):
 def test_a_background_that_differs_between_conditions_is_imaged_differently():
     files = [_file(f"{c}/{i}.tif") for c in "ab" for i in range(6)]
 
-    def said(low, high, step=1, dtype="uint16"):
+    def said(low, high, step=1, dtype="uint16", **limits):
         levels = _levels(
             dict(zip("ab", low, strict=True)), dict(zip("ab", high, strict=True)), step, dtype
         )
-        return " ".join(setting_facts(_inputs(files, intensity=levels)))
+        return " ".join(setting_facts(_inputs(files, intensity=levels, **limits)))
 
     found = said((100, 300), (1000, 40000))
     assert found.startswith("The background differs between conditions, because of the imaging or")
@@ -86,6 +86,7 @@ def test_a_background_that_differs_between_conditions_is_imaged_differently():
     assert said((100, 140), (1000, 1000)) == ""  # under 1.5-fold
     assert said((100, 100), (1000, 4000)) == ""  # brightness alone can be the condition
     assert said((1, 5), (1000, 1000)) == ""  # a few grey levels
+    assert said((1, 5), (100, 100), 0) == "" != said((1, 5), (100, 100), 0, near_zero_limit=5)
     assert said((-100, 300), (1000, 1000)) == ""  # no ratio with a value below 0
     assert "a 0, b 300" in said((0, 300), (1000, 1000), 0)
     assert "a 0, b 30;" in said((0, 30), (200, 200), 0, "uint8")
@@ -97,9 +98,9 @@ def test_a_background_that_differs_between_conditions_is_imaged_differently():
 def test_a_background_the_existing_limit_names_has_a_card_with_advice():
     files = [_file(f"{c}/{i}.tif") for c in "ab" for i in range(6)]
 
-    def card(low):
+    def card(low, **limits):
         levels = _levels(dict(zip("ab", low, strict=True)), {"a": 9000, "b": 9000})
-        return background_card(_inputs(files, intensity=levels))
+        return background_card(_inputs(files, intensity=levels, **limits))
 
     (found,) = card((100, 300))
     assert found.kind == "check"
@@ -110,6 +111,10 @@ def test_a_background_the_existing_limit_names_has_a_card_with_advice():
     assert "only where you can see a part of the image without sample" in found.steps[2]
     assert "at least 1.5 times brighter" in found.body and "fewer than 5 images" in found.body
     assert card((100, 140)) == []  # the same limit as the line on the first card
+    assert card((300, 420)) == []
+    (lower,) = card((300, 420), background_fold_limit=1.3)
+    assert "at least 1.3 times brighter" in lower.body
+    assert card((100, 300), background_fold_limit=3) == []
 
 
 def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():

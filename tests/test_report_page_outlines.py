@@ -17,6 +17,7 @@ from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.mask_follow import Follows, ImageFollow, Separation
 from morphobricks_preprocessing.mask_scan import MaskReport, PairRelation
+from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_mask_shots import (
     DOUBTED,
@@ -188,6 +189,18 @@ def test_nothing_is_said_of_missing_outlines_without_the_evidence(inputs, change
     page = experiment(inputs, **changed)
     assert missing_outlines(page, ["Cells", "Nuclei"]) == []
     assert objects_card(page) == [] and OUTLINES not in experiment_card(page)
+
+
+def test_the_users_limits_decide_what_is_clear_and_what_is_not_outlined(inputs):
+    page = experiment(inputs, {"ctrl": 1.1, "drug": 1.7}, clear=0.6)
+    assert missing_outlines(page, ["Cells"]) == []
+    clear = replace(page, limits=ReportLimits(clear_stain_limit=0.5))
+    assert [m.conditions for m in missing_outlines(clear, ["Cells"])] == [("drug",)]
+    assert "at least 1.5, and at least 1.5 times the lowest" in render_page(clear, ())
+    higher = replace(page, limits=replace(clear.limits, outlined_area_fold_limit=1.8))
+    assert missing_outlines(higher, ["Cells"]) == []
+    lower = replace(page, limits=replace(clear.limits, outlined_area_fold_limit=1.4))
+    assert "at least 1.4, and at least 1.4 times the lowest" in render_page(lower, ())
 
 
 @pytest.mark.parametrize("clear", [0.45, 0.62, None])
@@ -366,7 +379,10 @@ def test_many_cells_without_a_nucleus_have_a_card_with_the_worst_images(inputs):
 def test_few_outlines_without_a_partner_or_a_partner_that_is_not_expected_have_none(inputs):
     page = experiment(inputs, {"ctrl": 1.1, "drug": 1.1})
     assert page.limits.unmatched_outlines_limit == 0.2
-    assert alone_card(pairs(page, {"ctrl": [0] * EACH, "drug": [1, 5, 2, 0, 2, 1]})) == []
+    few = pairs(page, {"ctrl": [0] * EACH, "drug": [1, 5, 2, 0, 2, 1]})
+    assert alone_card(few) == []
+    (card,) = alone_card(replace(few, limits=ReportLimits(unmatched_outlines_limit=0.15)))
+    assert card.about.conditions == ("drug",)
     many = {"ctrl": [5] * EACH, "drug": [5] * EACH}
     assert alone_card(pairs(page, many))
     assert alone_card(pairs(page, many, one=10, several=50)) == []  # as nucleoli in nuclei

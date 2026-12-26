@@ -450,6 +450,7 @@ the run (`rgb_not_possible`).
 | `--saturation-limit FRACTION` | Fraction of saturated pixels above which an image is reported | `0.01` (1 %) |
 | `--min-images N` | Fewest images the image comparison needs | `5` |
 | `--repeat-fold-limit N` | Report two biological repeats of a condition when the brightest is N times the dimmest or more; above 1 | `1.5` |
+| `--image-fold-limit N` and 14 more | From which size the report page names something: one option for each of the [report page limits](settings.md#report-page-limits), its name with dashes | the limit's own default |
 | `--log FILE` | Write technical details to a file ([rules](#locks-logs-and-pasted-commands)) | none |
 | `--remove-stale-lock` | Remove the lock of a stopped run ([locks](#locks-logs-and-pasted-commands)) | off |
 

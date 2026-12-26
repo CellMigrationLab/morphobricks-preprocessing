@@ -105,7 +105,9 @@ The run records them in `run_execution.json`, not in `run_manifest.json`: a run 
 is the same measurement, so the results of later tools stay valid. A page made again (the mask
 step) uses the recorded ones. In Python they are `report_limits.ReportLimits`, given as
 `RunMode(report_limits=...)`; in the notebook they
-are under **Check settings**, **Advanced: limits of the report page**.
+are under **Check settings**, **Advanced: limits of the report page**. For example, to have only
+images 3-fold or more brighter or dimmer stand out, put `image_fold_limit = 3` under `[common]` in
+the settings file, or add `--image-fold-limit 3` to the `run` command.
 
 | Setting | Default | Unit | What it does, and when to change it | Affects |
 |---|---|---|---|---|
@@ -113,8 +115,8 @@ are under **Check settings**, **Advanced: limits of the report page**.
 | `saturated_image_fold_limit` | `1.5` | ratio | The same for an image where saturated pixels hide how large the difference is; above 1. If `image_fold_limit` is smaller, that one is used. | report page |
 | `background_fold_limit` | `1.5` | ratio | Conditions are named when the background (the darkest pixels) of one is this many times that of another; above 1. | report page |
 | `outlined_area_fold_limit` | `1.5` | ratio | Cells may have no outline in a condition when its bright area is this many times the outlined area, and this many times what it is in the lowest condition; above 1. | report page |
-| `saturated_signal_limit` | `0.05` | fraction | An image is named when more than this share of its signal (the pixels brighter than its own threshold) is saturated; between 0 and 1 (0.05 is 5 %). | report page |
-| `lost_tissue_limit` | `0.5` | fraction | A colour (H&E) image has lost most of its tissue when it has less than this share of the tissue of the other images of its repeat; between 0 and 1. | report page |
+| `saturated_signal_limit` | `0.05` | fraction | An image is named when more than this share of its signal (the pixels brighter than its own threshold) is saturated; between 0 and 1 (0.05 is 5 %). | report page, warnings |
+| `lost_tissue_limit` | `0.5` | fraction | A colour (H&E) image has lost most of its tissue when it has less than this share of the tissue of the other images of its repeat; between 0 and 1. | report page, warnings |
 | `dark_time_point_limit` | `0.85` | fraction | A time point is dark when its brightest pixels are below this share of those before and after it; between 0 and 1. Works together with `dark_time_point_steps`: both must hold. | report page |
 | `dark_time_point_steps` | `5.0` | usual changes | A time point is dark only when the drop is also this many times the usual change from one time point to the next in that film; at least 0. Works together with `dark_time_point_limit`. | report page |
 | `film_change_fold_limit` | `2.0` | ratio | A film grows brighter or dimmer when its last time points are this many times brighter or dimmer than its first; above 1. Works together with `film_trend_limit`: both must hold. | report page |

@@ -8,6 +8,7 @@ from dataclasses import replace
 import numpy as np
 
 from morphobricks_preprocessing.mask_image_sums import ImageSums
+from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_depth import copies_card, copies_text, ends_card
 from morphobricks_preprocessing.run import report_step
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
@@ -66,11 +67,15 @@ def test_objects_on_an_end_slice_have_a_card_with_count_and_share(tmp_path):
     assert "only if an object keeps its label from slice to slice" in told
 
 
-def test_a_small_share_is_a_line_and_no_card(tmp_path):
+def test_a_small_share_is_a_line_and_no_card(tmp_path, monkeypatch):
+    kept, real = [], report_step.render_report
+    monkeypatch.setattr(report_step, "render_report", lambda *a: kept.append(a[0]) or real(*a))
     inside = [(2, 5)] * 9
     told = after_masks(tmp_path, {A: boxes((0, 3), *inside[1:]), B: boxes(*inside)})
     assert "The first or last slice cuts objects" in told  # 1 of 9 in one condition: 11 %
     assert "the first or last slice cuts 1 of 18 (6 %)" in told
+    limits = ReportLimits(cut_objects_limit=0.12)
+    assert ends_card(kept[-1]) and ends_card(replace(kept[-1], limits=limits)) == []
     clean = after_masks(tmp_path / "clean", {A: boxes(*inside), B: boxes(*inside)})
     assert "The first or last slice cuts objects" not in clean
     assert "the first or last slice cuts 0 of 18 (0 %)" in clean

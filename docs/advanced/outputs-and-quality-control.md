@@ -118,12 +118,13 @@ Read it as a description, not a verdict:
   change can be a dye still entering the sample, bleaching or the biology: do not compare brightness
   between time points until you know. Play each film from start to end.
 - **A time point darker than the one before and after** has a "Please check" card: its brightest
-  pixels are below 85 % of both neighbours, and the drop is at least 5 times the usual step of the
-  film. Every film of 9 time points or more is judged, shown or not. Not found: two dark time points
+  pixels are below 85 % (`dark_time_point_limit`) of both neighbours, and the drop is at least 5
+  times (`dark_time_point_steps`) the usual step of the film. Every film of 9 time points or more is judged, shown or not. Not found: two dark time points
   in a row, a dark first or last one, blur. In a projection, slices lost at other time points stay hidden:
   go through the original stacks. Films with a dark time point are shown first (up to 12), at that time
   point and the ones beside it. The limits are provisional, and nothing is left out.
-- **A film that grows brighter or fades throughout** has a "Please check" card from 2-fold, between its
+- **A film that grows brighter or fades throughout** has a "Please check" card from 2-fold
+  (`film_change_fold_limit`), between its
   first and its last three time points, when the brightness goes the same way through the film. The
   images cannot say whether a dye was still entering, the signal bleached or the biology changed.
 - **Brightness cut off below the highest value of the files**: a 10-, 12- or 14-bit camera writes at most
@@ -245,8 +246,8 @@ image and never stops a run. Preprocessing records histograms; it does not norma
 | `image_intensity_outlier` | An image lies far from the other images of its condition and biological repeat. | Focus, exposure, an empty field or debris. |
 | `repeat_intensity_shift` | The brightest biological repeat of a condition is at least `repeat_fold_limit` times the dimmest. It does not say which of the two is unusual. | Staining, acquisition settings, the day's preparation; whether the same repeat differs in every condition. |
 | `saturated_image` | More pixels than `saturation_limit` are saturated. | Exposure; saturated intensities cannot be recovered. |
-| `saturated_signal` | More than 5 % of the signal, the pixels above the image's own threshold, are saturated. A stain that covers little of the image can lose its brightest part while `saturated_image` stays silent. | Exposure; do not compare intensities in that image. |
-| `tissue_mostly_lost` | A colour image has less than half the tissue of the other images of its repeat. | Tissue torn off, folded or out of the field. |
+| `saturated_signal` | More than 5 % (`saturated_signal_limit`) of the signal, the pixels above the image's own threshold, are saturated. A stain that covers little of the image can lose its brightest part while `saturated_image` stays silent. | Exposure; do not compare intensities in that image. |
+| `tissue_mostly_lost` | A colour image has less than half (`lost_tissue_limit`) the tissue of the other images of its repeat. | Tissue torn off, folded or out of the field. |
 | `no_intensity_spread` | An image has no intensity spread in a channel. | A blank or failed channel. |
 | `channel_unlike_others`, `possible_channel_swap`, `ambiguous_channel_swap` | A channel does not look like the same channel elsewhere, or two channels look exchanged. | The channel order of that acquisition and your channel list. |
 | `narrow_histogram_range` | A channel's central range (1st to 99.8th percentile) covers fewer bins than `min_central_bins`; only for histograms that are not exact. | The bit depth, the exposure and the `histogram_range` setting. |
