@@ -28,7 +28,7 @@ from .mask_follow import FOLLOWS, WITHIN
 from .mask_text import counted_per_plane
 from .report_kit import esc, table_html
 from .report_page_design import condition_text, named, picture_html
-from .report_page_listed import LISTED_FOLD
+from .report_page_listed import CONDITION_FOLD
 from .report_page_mask_shots import COLOURS, drawn_mask, in_doubt, mask_channel, mask_files
 from .report_page_model import About, Action, PageInputs, Shot
 from .report_page_saturation import percent
@@ -93,7 +93,7 @@ class Missing:
     @property
     def covers(self) -> bool:
         """True when the outlines cover their stain in one condition or more."""
-        return min(self.ratios.values(), default=LISTED_FOLD) < LISTED_FOLD
+        return min(self.ratios.values(), default=CONDITION_FOLD) < CONDITION_FOLD
 
 
 def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
@@ -101,7 +101,7 @@ def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
 
     The bright area is the image QC's ``foreground_fraction`` of the channel the mask follows
     best, the outlined area what :mod:`.mask_follow` measured. A condition is named when the first
-    is :data:`.report_page_listed.LISTED_FOLD` times the second or more, and as many times what it
+    is `CONDITION_FOLD` times the second or more, and as many times what it
     is in the lowest condition, where it is under that limit: there the outlines do cover the
     stain. Images without a clear stain (:data:`CLEAR`) are left out, and conditions with fewer
     images than the image check needs are not compared (:func:`not_compared`).
@@ -129,9 +129,9 @@ def outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
                 ratios.setdefault(conditions[image.path], []).append(area / image.covered)
         least = intensity.settings.min_images
         middle = {c: median(r) for c, r in sorted(ratios.items()) if len(r) >= least}
-        low, most = min(middle.values(), default=LISTED_FOLD), ()
-        if low < LISTED_FOLD:
-            most = tuple(c for c, r in middle.items() if r >= LISTED_FOLD * max(1.0, low))
+        low, most = min(middle.values(), default=CONDITION_FOLD), ()
+        if low < CONDITION_FOLD:
+            most = tuple(c for c, r in middle.items() if r >= CONDITION_FOLD * max(1.0, low))
         used = {c: len(r) for c, r in ratios.items()}
         lacking = tuple(sorted(set(every) - set(middle)))
         found.append(Missing(mask, channel, middle, most, lacking, used, every))
@@ -139,7 +139,7 @@ def outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
 
 
 LIMIT = (
-    f"Please check: at least {LISTED_FOLD:g}, and at least {LISTED_FOLD:g} times the lowest "
+    f"Please check: at least {CONDITION_FOLD:g}, and at least {CONDITION_FOLD:g} times the lowest "
     "condition. No warning: under this limit, so a smaller part of the cells can still be "
     "without an outline."
 )
@@ -165,7 +165,7 @@ def uncovered_line(inputs: PageInputs, masks: Iterable[str]) -> str:
     elif any(m.left_out for m in found):
         where += " that could be checked"
     return (
-        f"In {where}, the bright area is much larger (at least {LISTED_FOLD:g} times) than the "
+        f"In {where}, the bright area is much larger (at least {CONDITION_FOLD:g} times) than the "
         f"outlines of {named([m.mask for m in found])}. This can be normal (a stain larger than "
         "the outline), or cells are missed everywhere: look at a few images."
     )

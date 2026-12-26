@@ -1,4 +1,4 @@
-"""Only differences of 1.5-fold or more between images are listed; the others are counted."""
+"""Only differences of 2-fold or more between images are listed; the others are counted."""
 
 from dataclasses import replace
 from types import SimpleNamespace as Fake
@@ -29,9 +29,9 @@ def _paths(report):
     return [i.path[-6:-4] for i in standing_out(report)]
 
 
-def test_a_difference_is_listed_from_one_and_a_half_fold_either_way():
-    # The middle of the others is about 1006: 1.6-fold, 1.4-fold, then the same downwards.
-    found = _found((1610, 5005), (1410, 5005), (629, 5005), (719, 5005))
+def test_a_difference_is_listed_from_two_fold_either_way():
+    # The middle of the others is about 1006: 2.1-fold, 1.9-fold, then the same downwards.
+    found = _found((2120, 5005), (1910, 5005), (479, 5005), (530, 5005))
     assert sorted(_paths(found)) == ["12", "13", "14", "15"]
     shown, smaller = listed(found)
     assert sorted(_paths(shown)) == ["12", "14"]
@@ -39,12 +39,20 @@ def test_a_difference_is_listed_from_one_and_a_half_fold_either_way():
     assert found.issues != shown.issues and shown.summaries == found.summaries
 
 
+def test_a_difference_a_saturated_value_hides_is_listed_from_one_and_a_half_fold():
+    others = [(1000, v) for v in (34000, 34100, 34200, 34300, 34400)]
+    shown, smaller = listed(intensity({"A": {"day1": [*others, (1000, 65535)]}}))
+    assert _paths(shown) == ["05"] and smaller == ()  # 1.9-fold at least: it can be 2-fold
+    shown, smaller = listed(intensity({"A": {"day1": [*others, (1000, 65000)]}}))
+    assert _paths(shown) == [] and len(smaller) == 1  # not saturated: 1.9-fold it is
+
+
 def test_the_limit_is_one_constant(monkeypatch):
-    found = _found((1610, 5005), (2100, 5005))
+    found = _found((2500, 5005), (3500, 5005))
     assert len(listed(found)[1]) == 0
-    monkeypatch.setattr(listing, "LISTED_FOLD", 2)
+    monkeypatch.setattr(listing, "LISTED_FOLD", 3)
     shown, smaller = listed(found)
-    assert _paths(shown) == ["13"] and "less than 2-fold" in smaller_text(smaller)
+    assert _paths(shown) == ["13"] and "less than 3-fold" in smaller_text(smaller)
 
 
 def test_an_empty_image_is_listed_and_two_values_near_zero_are_not():
@@ -88,7 +96,7 @@ def test_the_page_says_how_many_are_not_listed_and_where_they_are(inputs):
         run_report={**(inputs.run_report or {}), "issues": issues},
     )
     page = render_page(given, ())
-    line = "1 image differs less than 1.5-fold from the others of the same repeat"
+    line = "1 image differs less than 2-fold from the others of the same repeat"
     assert line in page and "discovery_report.txt" in page
     assert "no image flagged" in page and "stands out" not in page
     assert "Each warning is in a card above" not in page
@@ -97,7 +105,7 @@ def test_the_page_says_how_many_are_not_listed_and_where_they_are(inputs):
 
 
 def test_the_notebook_lists_the_same_images():
-    found = _found((1610, 5005), (1410, 5005))
+    found = _found((2120, 5005), (1910, 5005))
     shown = warnings_summary(Fake(intensity=found, channel_identity=None))
     assert "A/day1/12.tif" in shown and "A/day1/13.tif" not in shown
-    assert "1 image differs less than 1.5-fold" in shown
+    assert "1 image differs less than 2-fold" in shown

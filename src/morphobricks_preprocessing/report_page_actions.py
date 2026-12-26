@@ -243,27 +243,18 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
     return f'<div class="pairs">{"".join(pairs)}</div>'
 
 
-def _strongly(count: int, strong: int) -> str:
-    """Return in how many of ``count`` images the difference is large, as the start of a line."""
-    if count == 1:
-        return f"The difference is {'' if strong else 'not '}".rstrip()
-    return f"{f'In {strong}' if strong else 'In none'} of them the difference is"
-
-
 def _images_text(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> str:
-    """Return how many images stand out, and how many of them by 2-fold or more."""
-    strong = sum(f.twofold is True for f in found)
+    """Return how many images stand out, and in how many a saturated value hides how much."""
     unsure = sum(f.twofold is None for f in found)
     without = sum(f.ratio is None for f in found)
     text = (
         f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
         f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
-        f"({LISTED_FOLD:g}-fold or more, and outside the usual spread of these). "
-        f"{_strongly(len(found), strong)} {'certainly ' if unsure else ''}2-fold or more."
+        f"({LISTED_FOLD:g}-fold or more, and outside the usual spread of these)."
     )
     if unsure:
-        where = "It" if len(found) == 1 else f"In {unsure} it"
-        text += f" {where} can be: a value is the highest the files can hold."
+        where = "This" if len(found) == 1 else f"In {unsure} of them this"
+        text += f" {where} is not certain: a value is the highest the files can hold."
     if without:
         text += f" {without} {'has' if without == 1 else 'have'} no ratio: a value is 0 or below."
     if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):

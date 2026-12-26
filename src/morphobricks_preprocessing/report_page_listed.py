@@ -1,4 +1,4 @@
-"""Which differences between images the page and the notebook list (owner, 22 December 2026).
+"""Which differences between images the page and the notebook list (owner, 22 and 26 December 2026).
 
 The outlier check names every image far from the others of its repeat, however small the
 difference is. People are shown only those of :data:`LISTED_FOLD` or more, with the number of
@@ -20,19 +20,27 @@ from .report_page_findings import StandOut, standing_out
 from .report_page_model import Findings
 from .validation import plural
 
-LISTED_FOLD = 1.5
-"""An image this many times brighter or dimmer than the others of its repeat is listed."""
+LISTED_FOLD = 2
+"""An image this many times brighter or dimmer than the others of its repeat is listed.
+
+With 1.5 and images that vary by 15 %, about a third of the normal repeats of 5 images named one;
+with 2 almost none, and an image 3-fold too dim is still found (owner, 26 December 2026)."""
+
+CONDITION_FOLD = 1.5
+"""Conditions whose background, or whose outlined part, differs this many times are named."""
 
 
 def is_listed(item: StandOut) -> bool:
     """Return True for a difference of :data:`LISTED_FOLD` or more, either way.
 
     An image without a ratio because a value is 0 or below (an empty image) is listed: its
-    difference has no size. Two values that are both close to zero are not.
+    difference has no size. Two values that are both close to zero are not. A saturated value can
+    hide how large a difference is: such an image is listed from :data:`CONDITION_FOLD`.
     """
     if item.near_zero:
         return False
-    return item.ratio is None or item.change >= math.log2(LISTED_FOLD) - 1e-9
+    fold = CONDITION_FOLD if item.twofold is None else LISTED_FOLD
+    return item.ratio is None or item.change >= math.log2(fold) - 1e-9
 
 
 def listed(report: IntensityReport) -> tuple[IntensityReport, tuple[str, ...]]:
@@ -83,6 +91,7 @@ def smaller_text(smaller: Collection[str]) -> str:
 
 
 __all__ = [
+    "CONDITION_FOLD",
     "LISTED_FOLD",
     "is_listed",
     "listed",
