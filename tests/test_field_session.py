@@ -18,9 +18,12 @@ import tifffile
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import field_session, field_source
 from morphobricks_preprocessing import workflow as wf
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.field_files import FieldRefused
 from morphobricks_preprocessing.field_session import FieldSession
 from morphobricks_preprocessing.run import resume
+from test_added_folders import DAY, save
+from test_added_folders import given as given
 from test_dataset_field import NEW, _experiment, _files, _image, _register
 from test_field_masks import _mask, _masked
 from test_field_segment import CELLS, NUCLEI, _refused, _segmented
@@ -159,6 +162,20 @@ def test_the_description_is_read_again_when_it_changed(tmp_path, monkeypatch):
     _image(root / image, 5)
     _same(session, out, tmp_path, image)
     assert len(reads) == 2
+
+
+def test_a_well_added_during_the_session_is_registered(given, tmp_path):
+    """Refused until it is described and the experiment is run again, by the same session."""
+    root, out, command = given
+    run = ["run", str(root), "--output", str(out)]
+    assert main([*command, DAY]) == 0 and main(run) == 0
+    session = FieldSession(out)
+    save(root, "control/day1/A02", 1)
+    image, new = "control/day1/A02/f1.ome.tif", tmp_path / "new"
+    _refused(lambda: session.register(image, new, settle_seconds=0), "field_not_described")
+    assert main([*command, DAY]) == 0 and main(run) == 0
+    save(root, "control/day1/A02", 2)
+    _same(session, out, tmp_path, "control/day1/A02/f2.ome.tif")
 
 
 def test_an_experiment_that_cannot_be_read_refuses_until_it_can(tmp_path):
