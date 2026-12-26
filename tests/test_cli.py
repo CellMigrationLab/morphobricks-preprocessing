@@ -135,7 +135,7 @@ def bright_tree(root):
     """Six 2-channel images in ctrl/rep1, one far brighter in C0, and drug/rep1 brighter."""
     rng = np.random.default_rng(3)
     second = np.clip(rng.normal(60, 10, (16, 16)), 0, 254).astype(np.uint8)
-    levels = {"ctrl/rep1": [100, 102, 98, 101, 99, 180], "drug/rep1": [200, 202, 198]}
+    levels = {"ctrl/rep1": [100, 102, 98, 101, 99, 230], "drug/rep1": [200, 202, 198]}
     for folder, values in levels.items():
         for i, level in enumerate(values):
             first = np.clip(rng.normal(level, 10, (16, 16)), 0, 254).astype(np.uint8)
