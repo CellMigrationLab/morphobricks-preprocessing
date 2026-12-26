@@ -323,7 +323,8 @@ channels, the date you confirmed its repeat, the pixel sizes stated for it and t
 Nothing new is asked or guessed. The run is **provisional**: it carries
 the date you gave for the whole repeat, for use during the acquisition only, and its
 `registered_field.json` says so. An image whose header does not name its axes needs `axes="CYX"`.
-The image is copied; the experiment and its run are not changed.
+The image is copied; the experiment and its run are not changed. The small run has no report page
+(`report.html`): that comes with the run of the whole experiment.
 
 A refusal raises `workflow.FieldRefused` with its `code`, and nothing of the image is kept:
 

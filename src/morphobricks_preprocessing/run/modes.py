@@ -138,6 +138,10 @@ class RunMode:
         QC metric of it is computed. False: not kept, a run with Z-stacks is refused
         (``z_stacks_not_chosen``). None (the default): as the earlier run recorded
         (``z_handling`` ``"kept"``), else no choice was made and it is refused.
+    page
+        False: the report page and its pictures are not made, for the small run of one image
+        (:func:`..dataset_field.register_field`); its findings (``report_findings.json``) are.
+        Not recorded.
     """
 
     name: str = RESTART
@@ -151,6 +155,7 @@ class RunMode:
     recorded_manifest: str | None = field(default=None, compare=False)
     consumer: ConsumerRequest | None = field(default=None, compare=False)
     keep_z_stacks: bool | None = None
+    page: bool = field(default=True, compare=False)
 
 
 def run_mode(mode: object) -> RunMode:

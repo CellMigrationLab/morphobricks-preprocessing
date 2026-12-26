@@ -58,7 +58,7 @@ from .calibration_io import (
 )
 from .dataset_check import taken_over
 from .dataset_describe import register_dataset
-from .dataset_masks import validate_masks
+from .dataset_masks import check_mask_step
 from .dataset_run import plan_preprocessing, preprocess_dataset, resolve_axes
 from .dataset_scan import DatasetScan, scan_dataset
 from .discovery import LeafFolder
@@ -71,9 +71,10 @@ from .manifest import RunManifest
 from .published_answers import published_answers, reopen
 from .run import RunResult, preflight
 from .run.description_run import RunDescription, load_description
+from .run.mask_step import prepare_mask_step
 from .run.recorded import recorded_masks_folder
 from .run.reuse import read_previous, recorded_generation
-from .run_request import recorded_values
+from .run_request import recorded_values, resolve_run_request
 from .settings import COMMON
 from .tiff_incomplete import header_values_lost
 from .validation import ValidationIssue, has_errors
@@ -349,7 +350,10 @@ def _run(source: _Source, wanted: _Wanted, folder: Path) -> RunResult:
         found = plan.preflight.masks.issues
         check_masks(image, found, not has_errors(found))
     values = recorded_values(replace(plan, recorded=source.recorded))
-    result = preprocess_dataset(plan, settings={COMMON: values})
+    # Nobody opens the page of one image; a Z-stack's findings are kept in it.
+    page, request = bool(used.keep_z_stacks), resolve_run_request(plan, {COMMON: values})
+    request = replace(request, mode=replace(request.mode, page=page))
+    result = preprocess_dataset(plan, settings=request)
     if not result.written:
         raise FieldRefused(
             "field_not_accepted",
@@ -358,7 +362,7 @@ def _run(source: _Source, wanted: _Wanted, folder: Path) -> RunResult:
             result.issues,
         )
     if types:  # their pixels: only validated masks reach the next brick
-        read = validate_masks(images, output)
+        read = check_mask_step(replace(prepare_mask_step(images, output), page=page))
         check_masks(image, read.issues, read.ok)
     return result
 

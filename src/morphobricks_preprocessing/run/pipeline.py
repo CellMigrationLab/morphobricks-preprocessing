@@ -258,6 +258,7 @@ def run_experiment(  # noqa: PLR0913
                 chosen.expected,
                 chosen.recorded_manifest,
                 chosen.consumer,
+                chosen.page,
             )
             return _earlier_run_changed(output, options) or _locked_run(given, output, options)
     except OutputLockedError as exc:
@@ -337,7 +338,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     checked.issues.extend(_range_issues(rows.narrow))
     if has_errors(checked.issues):
         return _stop(run, base, rows)
-    told = replace(run, checking=options.checking)  # the report page's pictures
+    told = replace(run, checking=options.checking, page=options.page)  # the report page
     return _with_masks(_publish(told, base, rows, (settings, options.workers)), run)
 
 
