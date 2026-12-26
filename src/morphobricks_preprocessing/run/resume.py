@@ -445,10 +445,7 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
     labels = job.entries[rel].labels
     if _is_volume(job, rel):
         return _read_volume_between(job, rel, expected)
-    # Without the experiment folder: the image may be read again from another copy of it.
-    key, dtype = RowKey.of(job.entries[rel], job.settings, ""), job.pre.metadata.dtype.name
-    known = None if job.reads is None else job.reads.pixels(key, dtype)
-    if known is not None:
+    if job.reads is not None and (known := job.reads.pixels(*_reads_key(job, rel))) is not None:
         return known if current_fingerprint(root / rel) == expected else FileRead(rel, CHANGED)
     try:
         rows, ranges, qc, light = _read_file(
@@ -471,8 +468,16 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
         return FileRead(rel, CHANGED)
     found = FileRead(rel, READ, tuple(rows), tuple(ranges), qc=tuple(qc), light=light)
     if job.reads is not None:
-        job.reads.keep_pixels(key, dtype, found)
+        job.reads.keep_pixels(*_reads_key(job, rel), found)
     return found
+
+
+def _reads_key(job: FileJob, rel: str) -> tuple[RowKey, str]:
+    """Return what the rows of the one new image depend on, wherever its copy is.
+
+    Only for :class:`.image_reads.ImageReads`: the pixel type is asked of all images each time.
+    """
+    return RowKey.of(job.entries[rel], job.settings, ""), job.pre.metadata.dtype.name
 
 
 def _failed(job: FileJob, rel: str, failures: tuple[str, ...], damaged: bool) -> FileRead:
