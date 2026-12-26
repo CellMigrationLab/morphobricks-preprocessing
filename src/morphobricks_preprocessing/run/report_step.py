@@ -112,19 +112,18 @@ def _with_pictures(
     inputs: PageInputs,
     root: Path,
     masks: MaskInventory | None,
-    roots: Sequence[str],
+    roots: Sequence[str] | None,
     kept: MaskRecords | None,
     *,
     verify: bool,
     checking: Checking | None = None,
     compared: int = FOLLOW_IMAGES,
-    drawn: bool = True,
 ) -> PageInputs:
     """Return ``inputs`` with the pictures its page shows, read from the images and masks.
 
     First each mask is compared with the channels of its images, in up to ``compared`` images,
     which says where it is drawn. Its numbers are ``kept`` only where the run checks content.
-    Without ``drawn`` that is all: no picture is read.
+    ``roots`` are the folders no text on a picture names; None: no picture is read.
     """
     kept = kept if inputs.manifest.settings.verify_content else None
     memo = ContentMemo()  # one page: an unchanged image is hashed once for both
@@ -139,7 +138,7 @@ def _with_pictures(
     inputs = replace(
         inputs, follows=read_follows(inputs, root, masks, images=compared, kept=kept, **comparing)
     )
-    if not drawn:
+    if roots is None:
         return inputs
     pictures = read_pictures(inputs, plan(inputs), root, masks, roots, **told)
     return replace(inputs, pictures=pictures)
@@ -198,12 +197,11 @@ def write_run_page(
             inputs,
             root,
             pre.masks,
-            roots,
+            roots if run.page else None,
             kept,
             verify=False,
             checking=run.checking,
             compared=RUN_IMAGES,
-            drawn=run.page,
         )
         inputs = run_pictures(inputs, volumes or {}, (MAX_PNG, MAX_TOTAL_PNG))
         made = render_report(inputs, _outputs(run.output, staged, removes), run.page)
@@ -256,8 +254,10 @@ def refresh_page(
             output, experiment_root, (tuple(refusals), relationships), inventory.folder
         )
         verify = bool(manifest.settings.verify_content)
-        told = {"verify": verify, "checking": checking, "drawn": drawn}
-        page_in = _with_pictures(page_in, experiment_root, inventory, roots, kept, **told)
+        shown = roots if drawn else None
+        page_in = _with_pictures(
+            page_in, experiment_root, inventory, shown, kept, verify=verify, checking=checking
+        )
         if kept is not None:
             kept.write_follows()
         page_in = kept_pictures(page_in, _published_page(output))
