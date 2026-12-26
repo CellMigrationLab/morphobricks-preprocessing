@@ -307,7 +307,8 @@ def run_folder_stale(
         "The file(s) named were not read." instead of "Nothing was read or written." (Spec ADR
         0007, "A refusal at read time"); the code, paths and reasons are the same.
     at_end
-        True when raised after the files were read (the mask step, :mod:`.mask_binding`): the text then ends "Do not use results computed from the file(s) named."
+        True when raised after the files were read (the mask step, :mod:`.mask_binding`): the text
+        then ends "Do not use results computed from the file(s) named."
     note
         A sentence more about the files, at the end.
     """
