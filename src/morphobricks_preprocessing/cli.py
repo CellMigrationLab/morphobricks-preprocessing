@@ -435,7 +435,8 @@ def _print_review(args: argparse.Namespace, found: DatasetCheck) -> None:
     # The suggested roles are the header's own, so they never contradict it. Roles given with
     # --axes can: the review then holds the errors 'run' gives.
     print()
-    print(axis_check_summary(review, given=args.axes is not None or found.run_axes.recorded))
+    if "plain_stack_not_confirmed" not in {issue.code for issue in review.issues}:  # printed above
+        print(axis_check_summary(review, given=args.axes is not None or found.run_axes.recorded))
     if found.missing_reused:
         print(REUSED_MISSING)
     if review.axis_check:

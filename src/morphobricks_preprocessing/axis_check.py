@@ -366,6 +366,10 @@ def check_header_axes(
         for path, how in sorted(axes_from.items())
         if how == AXES_FROM_CONFIRMED and confirmed is not None and path not in confirmed
     ]
+    if unconfirmed:  # the error names them: not also "read with the roles you confirmed"
+        plain = found.pop(AXES_NOT_NAMED)
+        if covered := [one for one in plain if one[0].relative_path not in unconfirmed]:
+            found[AXES_NOT_NAMED] = covered
     return [*axis_check_issues(found), *_unconfirmed_issues(unconfirmed)], axes_from
 
 

@@ -496,7 +496,10 @@ def validate_dataset(
         mask_axes=used.mask_axes or None,
     ).found
     reused = axes is None and recorded is not None  # the run's rule (resolve_axes)
-    axes, refusal = (recorded.mapping, None) if reused else _given_roles(found, axes)
+    if reused:  # only the plain stacks unchanged since they were confirmed, in the same folder
+        axes, refusal = resolve_inputs(GivenInputs(experiment_root=root), recorded).mapping, None
+    else:
+        axes, refusal = _given_roles(found, axes)
     if refusal is not None:  # as 'run' refuses them: nothing is written
         return DatasetCheck(root, output, refusal=refusal, preflight=found)
     seen = check_findings(
