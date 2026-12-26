@@ -12,10 +12,8 @@ A ``root`` of ``"experiment"`` is valid only in a BM15 ``source``; every other `
 A BM15 line records the output's ``purpose`` (ADR 0005 as amended on 15 December 2026; ADR 0015
 I3, owner answer 1: in the producer record only), one of :data:`PURPOSES`, the one
 :data:`PURPOSE_OF` its operation: ``"tissue_region"`` for ``he_tissue_mask``. A line written
-before ``purpose`` (:data:`EARLIER_BM15_LINE_KEYS`, the uncompressed masks of preprocessing 0.10)
-is still read (ADR 0005, owner decision 13: a version set applies to requests and reuse, not to
-reading old records); :func:`is_earlier_bm15` names it, and the helper never reuses it
-(:mod:`.he_tissue_reuse`).
+before ``purpose`` (the uncompressed masks of preprocessing 0.10) is refused (owner, 26
+December 2026).
 
 :func:`rule_sha256` is the SHA-256 of a rule record's canonical JSON (sorted keys, compact
 separators, UTF-8), the digest BM15 lines carry and readers recompute.
@@ -74,8 +72,6 @@ BM15_LINE_KEYS = (
     "purpose",
 )
 """The keys of a BM15 line, in order (``purpose`` last, Spec ADR 0015 I3)."""
-EARLIER_BM15_LINE_KEYS = BM15_LINE_KEYS[:-1]
-"""The keys of a BM15 line written before ``purpose`` (preprocessing 0.10): read, never reused."""
 PURPOSES = ("tissue_region", "cells", "nuclei", "fibres")
 """The closed list of a registered mask's ``purpose`` (Spec ADR 0015 I3)."""
 PURPOSE_OF = {"he_tissue_mask": "tissue_region"}
@@ -141,15 +137,21 @@ def check_bm15(record: Mapping[str, object], where: str) -> None:
     ------
     ValueError
         For other keys or another key order (BM12's ``connectivity`` or ``class_value``
-        included; the keys of a line written before ``purpose`` are read too), a ``purpose``
-        other than its operation's, a ``source`` that is not an experiment image's record, an
+        included, and a line written before ``purpose``), a ``purpose`` other than its
+        operation's, a ``source`` that is not an experiment image's record, an
         ``output`` that is not a masks-folder file record, a ``rule_sha256`` that is not the
         digest of ``rule``, or a ``code``, ``reusable``, ``rgb_header_override`` or
         ``fractions`` of another form.
     """
-    if tuple(record) not in (BM15_LINE_KEYS, EARLIER_BM15_LINE_KEYS):
+    if tuple(record) == BM15_LINE_KEYS[:-1]:
+        raise ValueError(
+            f"{where} has no purpose, as written by preprocessing 0.10, and is no longer read: "
+            "run tissue-mask with another mask ID (--to), or remove that mask folder and its "
+            "declaration and run it again."
+        )
+    if tuple(record) != BM15_LINE_KEYS:
         raise ValueError(f"{where} is not a mask lineage record")
-    if "purpose" in record and record["purpose"] != PURPOSE_OF[record["operation"]]:
+    if record["purpose"] != PURPOSE_OF[record["operation"]]:
         raise ValueError(
             f"{where} has the purpose {record['purpose']!r}; a {record['operation']} line records "
             f"{PURPOSE_OF[record['operation']]!r} (one of {', '.join(PURPOSES)})"
@@ -224,8 +226,3 @@ def _check_rest(record: Mapping[str, object], where: str) -> None:
     fractions = record["fractions"]
     if not isinstance(fractions, dict) or tuple(fractions) != FRACTION_KEYS:
         raise ValueError(f"{where} has no complete fractions record")
-
-
-def is_earlier_bm15(record: Mapping[str, object]) -> bool:
-    """Return True for a BM15 line written before ``purpose`` (preprocessing 0.10)."""
-    return "purpose" not in record

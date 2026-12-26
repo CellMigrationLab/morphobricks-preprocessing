@@ -377,8 +377,8 @@ it, and names a free ID.
 - **Masks already saved.** A mask already saved and reused keeps the pictures it was written
   with; the command says so when you asked for others, or when the pictures there are of an
   earlier mask.
-- **Masks written by an earlier version** (uncompressed, without a recorded purpose) are not
-  reused, overwritten or added to: `tissue-mask` refuses their mask ID before reading anything
+- **Masks written by an earlier version** (uncompressed, without a recorded purpose) are no
+  longer read: `tissue-mask` refuses their mask ID before reading any image
   and says how to rebuild: write the masks under a new ID with `--to` (then declare that one),
   or remove the old folder and its declaration and run the command again.
 - Before declaring the generated mask, an identical retry can reuse existing files when their
