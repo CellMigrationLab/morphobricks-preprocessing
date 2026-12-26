@@ -200,7 +200,10 @@ def test_few_images_without_a_pixel_size_are_recorded_as_not_checked(tmp_path, s
         assert main(command) == main(["run", str(root), "--output", str(out)]) == 0
     found = mp.RunInputs.open(out, root).report_findings()
     assert found.findings == ()
-    size, light = found.not_checked
+    few, size, light = found.not_checked
+    assert few == (
+        "Not looked at: differences between images where a repeat has fewer than 5 images."
+    )
     title, magnification = size.split(". ")
     assert title == f"Give the pixel size: {4 if stated is None else 3} of 4 images have none"
     assert magnification == "The magnification could still differ between the images."

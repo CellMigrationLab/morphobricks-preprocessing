@@ -59,9 +59,14 @@ _COMPARED = (
     IMAGE_OUTLIER_NOT_ASSESSABLE,
     REPEAT_SHIFT_NOT_ASSESSABLE,
 )
+CHECK_OUTLINES = (
+    "Look at the outlines before you measure shape or position there: where the brightest parts "
+    "are cut off, edges can shift and neighbouring objects can merge."
+)
+"""What saturation can do to a shape, said with every finding of it."""
 SATURATED_ACTION = (
     "Saturated pixels have lost their true intensity: do not compare how bright this stain is in "
-    "this image. Its shape can still be measured. Next time, lower the exposure or the laser power."
+    f"this image. {CHECK_OUTLINES} Next time, lower the exposure or the laser power."
 )
 LOST_ACTION = (
     "Open the image: was the tissue torn off, folded or out of the field? If so, leave the image "
@@ -205,11 +210,10 @@ def with_signal(report: IntensityReport, data: Mapping | None) -> IntensityRepor
     images = {i["image"]: i for i in data["tissue"]["images"]}
     summaries = tuple(_stained(s, images[s.source_relative_path]) for s in report.summaries)
     kept = [i for i in report.issues if i.code not in _COMPARED]
-    high = f"{report.high_percentile:g}th percentile"
     compared = [
         replace(i, message=f"{i.message} Measured on the stained pixels, without the bare glass.")
         for i in intensity_checks(summaries, report.settings)
-        if i.code in _COMPARED and high not in i.message
+        if i.code in _COMPARED
     ]
     lost = _lost(summaries, images, report.settings.min_images)
     return replace(report, summaries=summaries, issues=(*compared, *lost, *kept), tissue=True)
@@ -275,6 +279,7 @@ def _lost(
 
 
 __all__ = [
+    "CHECK_OUTLINES",
     "FIELD",
     "LEAST_SIGNAL",
     "SATURATED_LIMIT",

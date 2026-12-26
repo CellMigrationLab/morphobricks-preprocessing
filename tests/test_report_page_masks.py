@@ -144,7 +144,7 @@ def test_masks_that_all_fit_give_no_observation(inputs):
 def test_the_wrong_mask_card_says_no_more_than_was_measured(inputs):
     (card,) = astray_card(inputs, [])
     assert "no channel is clearly brighter or dimmer" in card.found
-    assert "negative control or a knock-out" in card.found
+    assert "the stain is weak or absent, such as in a negative control or a knock-out" in card.found
     assert "needs most masks of a kind to be right" in card.body
     assert not any("other masks" in step for step in card.steps)  # this run has one mask
     assert "do not match" not in card.title + card.found + text(experiment_card(inputs))

@@ -99,7 +99,7 @@ Read it as a description, not a verdict:
   Make a maximum projection, run preprocessing on it and read that page first; then go through the
   slices, as a projection can hide a lost one. Each movie is judged as a whole, and over time only its
   brightness is checked: a blurred or shifted time point is not seen. "Before you compare" repeats
-  what was not looked at. Focus, debris, bleed-through and stitching (seams, empty tiles) are never checked.
+  what was not looked at, also that too few images of a repeat could be compared with each other. Focus, debris, bleed-through and stitching (seams, empty tiles) are never checked.
 - "Not described" in place of a repeat means that nobody described one; `single` in the tables is the same.
 - For colour images the first card gives the level of the empty glass (255 is the highest value): the
   pictures are stretched for display, so glass looks white in them also where it is darker.

@@ -18,7 +18,7 @@ from .intensity import SATURATED_SIGNAL
 from .report_kit import esc, table_html
 from .report_page_design import named
 from .report_page_model import About, Action, PageInputs
-from .signal_checks import FIELD, recorded_tissue
+from .signal_checks import CHECK_OUTLINES, FIELD, recorded_tissue
 from .validation import plural
 
 LISTED = 10
@@ -261,8 +261,7 @@ def saturation_card(inputs: PageInputs) -> list[Action]:
             "true brightness is lost. The signal is what is brighter than the image's own "
             "threshold; the empty background is left out.",
             (
-                "Do not compare how bright this channel is in these images. Shape and position can "
-                "still be measured.",
+                f"Do not compare how bright this channel is in these images. {CHECK_OUTLINES}",
                 "If you image again: lower the exposure, the laser power or the detector gain "
                 "until no pixel is at the highest value.",
             ),
@@ -302,7 +301,7 @@ def camera_card(inputs: PageInputs) -> list[Action]:
                 "16,383 is 14 (65,472, 65,520 and 65,532 where the values were multiplied to fill "
                 "16 bits).",
                 "If it is its limit, do not compare how bright this channel is in these images. "
-                "Shape and position can still be measured.",
+                f"{CHECK_OUTLINES}",
                 "If you image again: lower the exposure, the laser power or the detector gain.",
             ),
             f'<ul>{items}</ul><p class="note">Named when the highest value of a plane is one of '
