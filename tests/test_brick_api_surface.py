@@ -124,7 +124,6 @@ RUN_INPUTS_METHODS = {
     # Owner, 24 December 2026: the same guard, its values read from the brick's own file.
     "check_consumer_file": "(self, package: 'str') -> 'Self'",
     # Owner, 24 December 2026: a brick's last check before it publishes.
-    "refuse_changed_content": "(self, *, progress: 'Checking | None' = None) -> 'None'",
     "read_objects": (
         "(self, selection: 'FovSelection', mask_id: 'str', t: 'int', z: 'int', *, "
         "memory_limit: 'int | None' = None) -> 'np.ndarray'"
@@ -535,7 +534,7 @@ def test_the_inspection_render_records_and_constants_are_pinned():
         cls = getattr(render, name)
         assert [(f.name, f.type) for f in dataclasses.fields(cls)] == fields, name
         assert cls.__dataclass_params__.frozen
-    assert (render.MAX_SIDE, render.WINDOW_SIDE, render.ZLIB_LEVEL) == (1024, 4096, 6)
+    assert (render.MAX_SIDE, render.WINDOW_SIDE, render.ZLIB_LEVEL) == (1024, 4096, 3)
     assert render.COLOUR_SCALES == ("measured", "display_only")
     assert render.AXES == ("CYX", "YXC")
     assert render.UNDEFINED_MODES == ("refuse", "nan")

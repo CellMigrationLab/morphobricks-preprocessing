@@ -80,7 +80,7 @@ TIFF_CREATOR = "morphobricks_preprocessing inspection"
 """The OME-XML ``Creator`` and TIFF ``Software`` of a full-resolution file: fixed, never a version,
 so another install of the same code writes the same bytes."""
 TIFF_DEFLATE_LEVEL = 6
-"""The deflate level of a full-resolution file (as ``ZLIB_LEVEL`` for the PNGs)."""
+"""The deflate level of a full-resolution file."""
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 

@@ -10,8 +10,8 @@ Spec ADR 0015 I1, I2, I3 (roadmap B3), on both routes of ``RunInputs.he_tissue_m
   (IC1), from what the run measured; ``"none"`` writes nothing but the mask; a reused mask keeps
   its inspection and says so; mask discovery and the masks step never take the pictures for
   masks.
-- **Earlier masks** (uncompressed, a line without ``purpose``): read, never reused, never mixed
-  with new masks, refused before any pixel naming the rebuild.
+- **Earlier masks** (uncompressed, a line without ``purpose``): no longer read; refused before any
+  pixel, naming the rebuild.
 """
 
 from __future__ import annotations
@@ -60,7 +60,6 @@ from morphobricks_preprocessing.inspection_output import (  # noqa: E402
 )
 from morphobricks_preprocessing.lineage_schema import (  # noqa: E402
     BM15_LINE_KEYS,
-    EARLIER_BM15_LINE_KEYS,
 )
 from morphobricks_preprocessing.mask_lineage import (  # noqa: E402
     LINEAGE_FILENAME,
@@ -449,30 +448,28 @@ def _earlier(run, made):
     path = run.masks_root / made.path
     tifffile.imwrite(path, tifffile.imread(path), photometric="minisblack",
                      metadata={"axes": "YX"})  # fmt: skip
-    record = {key: made.record[key] for key in EARLIER_BM15_LINE_KEYS}
+    record = {key: made.record[key] for key in BM15_LINE_KEYS if key != "purpose"}
     lineage = run.masks_root / "HET" / LINEAGE_FILENAME
     lineage.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
     shutil.rmtree(run.masks_root / FOLDER)
 
 
 @pytest.mark.parametrize("route", ROUTES)
-def test_an_earlier_mask_is_read_but_refused_before_any_pixel_naming_the_rebuild(
+def test_an_earlier_mask_is_refused_before_any_pixel_naming_the_rebuild(
     tmp_path, verified, monkeypatch, route
 ):
     run = rgb_run(tmp_path, {"a.tif": he_like((120, 130), seed=5), "b.tif": he_like((90, 80))})
     made = make(run, "whole_plane")
     _earlier(run, made)
-    (line,) = read_lineage(run.masks_root / "HET")  # still read (ADR 0005, decision 13)
-    assert "purpose" not in line.record
+    with pytest.raises(ValueError, match="has no purpose"):
+        read_lineage(run.masks_root / "HET")
     before = tree(run.masks_root)
     no_reads(monkeypatch)
     for image in (IMAGE, "CTRL/rep1/b.tif"):  # never reused, and never mixed with new masks
         with pytest.raises(ValueError) as caught:
             he_tissue_mask(run, image, output_mask_id="HET", route=route, geometry=SMALL)
         text = str(caught.value)
-        assert "written by an earlier tissue-mask" in text and "HET/CTRL/rep1/a.tif" in text
-        assert "--to on the command line, for example HET_v2" in text
-        assert "Nothing was read or written" in text
+        assert "line 1 has no purpose" in text and "with another mask ID (--to)" in text
     assert tree(run.masks_root) == before
 
 

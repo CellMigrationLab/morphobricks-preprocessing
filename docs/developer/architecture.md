@@ -305,8 +305,7 @@ sees two generations mixed.
 - `RunInputs.open` refuses a folder without a published description, an unsupported manifest,
   outputs whose SHA-256 differs from the manifest's, images or masks changed or gone, and files in
   the experiment the run neither recorded nor excluded (`unrecorded`). With `verify_content` it
-  hashes every image and mask once; `refuse_changed_content` does so again when a brick has finished
-  reading.
+  hashes every image and mask once.
 - Every later read checks the file's fingerprint again (`sources.check_sources`).
 - `resolve_request` (`run_inputs_resolve`, `run_inputs_request`) is the one interpreter of the
   description for an analysis run: the images and Z planes covered, with their record
