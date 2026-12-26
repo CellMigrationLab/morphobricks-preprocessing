@@ -27,6 +27,7 @@ from morphobricks_preprocessing import (
     review_axes,
 )
 from morphobricks_preprocessing.axis_check import axis_disagreements
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.discovery import default_output_folder
 from run_files import only_the_report
 from tiff_tree import write_data
@@ -294,15 +295,30 @@ def test_a_plain_stack_runs_with_a_warning(tmp_path):
     assert result.written and one(result.issues, "axes_not_named").paths == ("ctrl/a.tif",)
 
 
-@pytest.mark.parametrize("axes", [None, "TYX"])
-def test_check_calls_roles_confirmed_only_when_given(tmp_path, capsys, axes):
+@pytest.mark.parametrize("state", ["nothing given", "given now", "confirmed by an earlier run"])
+def test_check_says_the_roles_the_next_run_uses(tmp_path, capsys, state):
     root = tmp_path / "exp"
     plain(root / "ctrl/a.tif", data((3, 6, 8)))
-    main_described(["check", str(root), *(["--axes", axes] if axes else [])])
+    if state == "confirmed by an earlier run":
+        assert run_described(root, AxisMapping("IYX", "TYX")).written
+        capsys.readouterr()
+        assert main(["check", str(root)]) == 0
+    else:
+        given = ["--axes", "TYX"] if state == "given now" else []
+        assert main_described(["check", str(root), *given]) == 0
     text = " ".join(capsys.readouterr().out.split())
-    assert "do not name their axes" in text or "does not name" in text
-    assert ("confirmed by you" in text) is (axes is not None)
-    assert ("only suggested" in text and "header IYX, suggested -YX" in text) is (axes is None)
+    suggested = state == "nothing given"
+    assert ("header IYX, suggested -YX" in text and "are only suggested" in text) is suggested
+    assert ("header IYX, confirmed TYX" in text and "confirmed by you" in text) is not suggested
+    assert ("Suggested axis roles" in text) is suggested
+    earlier = "Axis roles, as confirmed for the earlier run (the next run uses them):"
+    assert (earlier in text) is (state == "confirmed by an earlier run")
+    assert "nothing is confirmed" not in text
+    if not suggested:
+        assert "--axes TYX" in text and "--axes=-YX" not in text  # the command it proposes
+    if state == "confirmed by an earlier run":  # and the run does use them
+        assert main(["run", str(root)]) == 0
+        assert "as confirmed for the earlier run (TYX)" in capsys.readouterr().out
 
 
 def test_a_clean_run_is_unchanged(tmp_path):

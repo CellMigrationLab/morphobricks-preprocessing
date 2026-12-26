@@ -119,7 +119,9 @@ def test_slices_saved_one_per_file_are_said_to_be_counted_as_images():
     names = [f"{c}/f1_z{z:02d}.tif" for c in "ab" for z in range(4)]
     others = ["a/f2_z1.tif", "a/f2_z2.tif", "a/plate_z.tif"]
     (said,) = series_facts(_inputs([_file(p) for p in names + others]))
-    assert said.startswith("By their names, 8 images are slices of 2 Z-stacks. Each counts as an")
+    assert said.startswith(
+        "By their names, 8 images look like slices of 2 Z-stacks. Each counts as an"
+    )
     assert named_series(_inputs([_file(p) for p in names])) == []  # not a film
 
 

@@ -28,7 +28,7 @@ AXES_NOT_NAMED = "axes_not_named"
 """A warning: a TIFF whose metadata does not name an axis longer than 1 (a plain stack). It
 is read with the roles the user confirmed, recorded per file as ``axes_from: "confirmed"``."""
 _CONFIRMED = "They are read with the roles you confirmed, and recorded as confirmed by you."
-_SUGGESTED = "These roles are only suggested: this check was given none, so nothing is confirmed."
+_SUGGESTED = "These roles are only suggested: you confirm them when you run."
 
 AXES_YX_SWAPPED = "axes_yx_swapped"
 """An error: confirmed roles that give the header's named Y and X the other way round."""

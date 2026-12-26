@@ -84,7 +84,7 @@ def series_facts(inputs: PageInputs) -> list[str]:
         )
     if apart := series_of([f.relative_path for f in files], _SLICE):
         found.append(
-            f"By their names, {plural(sum(map(len, apart)), 'image')} are slices of "
+            f"By their names, {plural(sum(map(len, apart)), 'image')} look like slices of "
             f"{plural(len(apart), 'Z-stack')}. Each counts as an image of its own: to keep a stack "
             "together, save it as one file."
         )

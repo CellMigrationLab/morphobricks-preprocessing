@@ -34,8 +34,7 @@ from pathlib import Path
 from typing import Literal, TypedDict, Unpack
 
 from .axes import AxisMapping, AxisReview
-from .axis_check import ConfirmedAxes
-from .axis_check import only_suggested
+from .axis_check import ConfirmedAxes, only_suggested
 from .axis_review import review_axes
 from .dataset_axes import AXES_MISFIT, AXES_TEXT, AxisAnswer, axes_for_run, resolve_axes
 from .dataset_scan import path_list
@@ -467,7 +466,8 @@ def validate_dataset(
         Write ``discovery_report.json`` and ``.txt`` to the output folder (as ``check``).
     **roles
         ``axes``: the axis roles you will give the run, as
-        :func:`.dataset_run.plan_preprocessing` takes them; without it, those the headers suggest.
+        :func:`.dataset_run.plan_preprocessing` takes them; without it, those confirmed for the
+        earlier run, as the next run takes them, else those the headers suggest.
 
     Returns
     -------
@@ -495,7 +495,8 @@ def validate_dataset(
         masks_folder=used.masks_folder,
         mask_axes=used.mask_axes or None,
     ).found
-    axes, refusal = _given_roles(found, axes)
+    reused = axes is None and recorded is not None  # the run's rule (resolve_axes)
+    axes, refusal = (recorded.mapping, None) if reused else _given_roles(found, axes)
     if refusal is not None:  # as 'run' refuses them: nothing is written
         return DatasetCheck(root, output, refusal=refusal, preflight=found)
     seen = check_findings(
@@ -506,6 +507,8 @@ def validate_dataset(
         write=write_report,
         axes=axes,
     )
+    if reused and seen.run_axes is not None:
+        seen = replace(seen, run_axes=replace(seen.run_axes, recorded=True))
     return replace(
         seen,
         experiment=root,

@@ -394,7 +394,10 @@ def _check(args: argparse.Namespace) -> int:
             f"{' and '.join(found.taken_over)}.",
             end="\n\n",
         )
-    print(preflight_summary(pre, given=args.axes is not None))
+    title = () if args.axes is None else ("Axis roles you gave:",)
+    if found.run_axes is not None and found.run_axes.recorded:
+        title = ("Axis roles, as confirmed for the earlier run (the next run uses them):",)
+    print(preflight_summary(pre, *title))
     if pre.discovery.leaves:
         print()
         print(label_tree(pre.discovery))
@@ -427,12 +430,12 @@ def _check(args: argparse.Namespace) -> int:
 
 
 def _print_review(args: argparse.Namespace, found: DatasetCheck) -> None:
-    """Print the review of the roles (given, else suggested), and the image type."""
+    """Print the review of the roles (given, the earlier run's or suggested), and the image type."""
     pre, review = found.preflight, found.axis_review
     # The suggested roles are the header's own, so they never contradict it. Roles given with
     # --axes can: the review then holds the errors 'run' gives.
     print()
-    print(axis_check_summary(review, given=args.axes is not None))
+    print(axis_check_summary(review, given=args.axes is not None or found.run_axes.recorded))
     if found.missing_reused:
         print(REUSED_MISSING)
     if review.axis_check:
@@ -449,7 +452,8 @@ def _print_review(args: argparse.Namespace, found: DatasetCheck) -> None:
     # Suggested only where an image lacks some of the axes and is read with one plane.
     lacking = any(f.singleton_roles for f in review.file_mappings.values())
     singleton = " --missing-as-singleton" if found.missing_as_singleton and lacking else ""
-    option = "Suggested option" if args.axes is None else "Option"
+    suggested = args.axes is None and not found.run_axes.recorded
+    option = "Suggested option" if suggested else "Option"
     print(
         f"{option} for 'run': {axes_option(pre.suggested_mapping.roles_string)}"
         f"{singleton} (axes in the files: {pre.suggested_mapping.axes})"
