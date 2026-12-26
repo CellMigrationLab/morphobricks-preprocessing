@@ -115,6 +115,7 @@ class MaskStep:
     refusal: ValidationIssue | None = None
     verify_content: bool = False
     memory_limit: int = DEFAULT_MEMORY_LIMIT
+    page: bool = True  # False: only the findings of the report page (``RunMode.page``)
 
     @property
     def masks(self) -> MaskInventory:
@@ -433,7 +434,7 @@ def describe_masks(
             # the notice mark_page_pending added.
             # Another folder's refusals are not the recorded masks' (named by path only).
             found = (step.masks, issues if own else (), report)
-            refresh_page(output, root, found, checking, kept)
+            refresh_page(output, root, found, checking, kept, drawn=step.page)
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
     except NewerRunRefused as exc:  # Spec A14 under the lock: a stale step (ChatGPT ip-B1)

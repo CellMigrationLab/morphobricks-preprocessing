@@ -289,13 +289,16 @@ def _with_room(
     return report
 
 
-def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
+def render_report(inputs: PageInputs, outputs: Sequence[str], drawn: bool = True) -> Report:
     """Return the page of ``inputs`` and its findings; ``outputs`` are the output files' names.
 
     Pictures are left out until the notebook can show the page (:data:`NOTEBOOK_BYTES`). When
     it is larger without any, :data:`MAX_PAGE_BYTES` holds: over it, pictures are left out first,
     then the figures, then the sections: a plot is worth more than a picture of one image.
+    Without ``drawn`` only the findings are made, and the page is empty.
     """
+    if not drawn:
+        return Report("", _found(inputs, outputs)[-1])
     shown_there = min(NOTEBOOK_BYTES, MAX_PAGE_BYTES)
     report = _with_room(inputs, lambda given: _page(given, outputs, "all"), shown_there)
     if _too_large(report.page, shown_there) <= 0:
@@ -326,17 +329,24 @@ def _sections(inputs: PageInputs, outputs: Sequence[str], figures: Figures) -> l
     return sections
 
 
-def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> Report:
-    """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
+def _found(
+    inputs: PageInputs, outputs: Sequence[str]
+) -> tuple[Sequence[Section], Figures, Sequence[Action], ReportFindings]:
+    """Return the page's sections with their figures, its cards, and what is recorded of them."""
     names = sorted(f.relative_path for f in inputs.manifest.files)
     figures = Figures(names, PAGE_POINTS, [])
     sections = _sections(inputs, outputs, figures)
     found = actions(inputs, sections)
-    findings = findings_of(inputs, found)
-    page = _html(inputs, (sections, figures), found, findings, shown, extra)
     gaps = (size_gap(inputs), light_gap(inputs))
     unread = (*not_checked(inputs), *(gap for gap in gaps if gap))
-    return Report(page, ReportFindings(findings, unread))
+    return sections, figures, found, ReportFindings(findings_of(inputs, found), unread)
+
+
+def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> Report:
+    """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
+    sections, figures, found, recorded = _found(inputs, outputs)
+    page = _html(inputs, (sections, figures), found, recorded.findings, shown, extra)
+    return Report(page, recorded)
 
 
 def _html(

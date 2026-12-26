@@ -12,6 +12,9 @@ The page is ``docs/developer/design/html-report.md`` sections 4, 5 and 9, the re
   writes the page again from the verified output folder with what it found (its refusals, and
   its relationships when its masks are the run's). Without a completed run there is no page; a
   page that cannot be built leaves the earlier one, which can only under-report validation.
+
+For the small run of one image (:func:`..dataset_field.register_field`) only the findings are made:
+no page, and no picture is read for it.
 """
 
 from __future__ import annotations
@@ -115,11 +118,13 @@ def _with_pictures(
     verify: bool,
     checking: Checking | None = None,
     compared: int = FOLLOW_IMAGES,
+    drawn: bool = True,
 ) -> PageInputs:
     """Return ``inputs`` with the pictures its page shows, read from the images and masks.
 
     First each mask is compared with the channels of its images, in up to ``compared`` images,
     which says where it is drawn. Its numbers are ``kept`` only where the run checks content.
+    Without ``drawn`` that is all: no picture is read.
     """
     kept = kept if inputs.manifest.settings.verify_content else None
     memo = ContentMemo()  # one page: an unchanged image is hashed once for both
@@ -134,14 +139,18 @@ def _with_pictures(
     inputs = replace(
         inputs, follows=read_follows(inputs, root, masks, images=compared, kept=kept, **comparing)
     )
+    if not drawn:
+        return inputs
     pictures = read_pictures(inputs, plan(inputs), root, masks, roots, **told)
     return replace(inputs, pictures=pictures)
 
 
-def _write_report(folder: Path, report: Report, manifest_sha256: str) -> Path:
-    """Write the findings and then the page drawn from them; return the page's path."""
+def _write_report(folder: Path, report: Report, manifest_sha256: str) -> Path | None:
+    """Write the findings, then the page drawn from them, if any; return the page's path."""
     record = findings_json(report.findings, manifest_sha256)
     write_text_atomic(folder / FINDINGS_FILENAME, record)
+    if not report.page:
+        return None
     return write_text_atomic(folder / REPORT_HTML_FILENAME, report.page)
 
 
@@ -194,11 +203,14 @@ def write_run_page(
             verify=False,
             checking=run.checking,
             compared=RUN_IMAGES,
+            drawn=run.page,
         )
         inputs = run_pictures(inputs, volumes or {}, (MAX_PNG, MAX_TOTAL_PNG))
-        made = render_report(inputs, _outputs(run.output, staged, removes))
+        made = render_report(inputs, _outputs(run.output, staged, removes), run.page)
     except Exception as exc:  # a reading aid never stops a publication (design section 9)
         logger.warning("The report page could not be built; a short page says so", exc_info=True)
+        if not run.page:
+            return kept
         problem = scrub(f"The report page could not be built ({type(exc).__name__}: {exc}).", roots)
         sha256 = report.get("manifest_sha256")
         page = failure_page(sha256 if isinstance(sha256, str) else None, problem)
@@ -214,14 +226,16 @@ def refresh_page(
     found: tuple[MaskInventory, Sequence[ValidationIssue], MaskReport],
     checking: Checking | None = None,
     kept: MaskRecords | None = None,
+    *,
+    drawn: bool = True,
 ) -> Path | None:
     """Write the page again after the mask step (the caller holds the output folder's lock).
 
     ``found`` is the inventory the step read, its refusals and its report; ``checking`` is told
     each picture (:data:`.phases.OUTLINES`, :data:`.phases.PICTURES`), ``kept`` the records
-    of the run's own masks. Returns the page,
-    or None when there is no completed run, the run is of a version no longer read, or the page
-    could not be built (logged).
+    of the run's own masks. Without ``drawn`` only the findings are
+    written. Returns the page, or None without one: there is no completed run, the run is of a
+    version no longer read, or the page could not be built (logged).
     """
     if not (output / MANIFEST_FILENAME).is_file() or (output / PUBLISH_FOLDER).exists():
         return None
@@ -242,16 +256,17 @@ def refresh_page(
             output, experiment_root, (tuple(refusals), relationships), inventory.folder
         )
         verify = bool(manifest.settings.verify_content)
-        page_in = _with_pictures(
-            page_in, experiment_root, inventory, roots, kept, verify=verify, checking=checking
-        )
+        told = {"verify": verify, "checking": checking, "drawn": drawn}
+        page_in = _with_pictures(page_in, experiment_root, inventory, roots, kept, **told)
         if kept is not None:
             kept.write_follows()
         page_in = kept_pictures(page_in, _published_page(output))
-        made = render_report(page_in, _outputs(output))
+        made = render_report(page_in, _outputs(output), drawn)
     except ReportSourceError as exc:
         problem = scrub(f"The recorded outputs could not be verified: {exc}", roots)
         logger.warning("The report page shows why it could not be built: %s", problem)
+        if not drawn:
+            return None
         return write_text_atomic(output / REPORT_HTML_FILENAME, failure_page(None, problem))
     except Exception:  # the earlier page stays, marked by mark_page_pending
         logger.warning("The report page could not be written again", exc_info=True)

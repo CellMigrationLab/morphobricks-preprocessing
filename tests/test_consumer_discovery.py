@@ -6,12 +6,14 @@ source or order, and the bundled copy never wins.
 """
 
 import os
+import shutil
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from consumer_tree import install_package, install_provider, manifest_text, write_bundle
-from morphobricks_preprocessing import consumer_discovery
+from morphobricks_preprocessing import consumer_discovery, consumer_metadata
 from morphobricks_preprocessing.consumer_check import first_check
 from morphobricks_preprocessing.consumer_discovery import (
     AVAILABLE,
@@ -372,3 +374,51 @@ def test_a_display_name_of_spaces_only_is_refused_by_the_file():
 def test_a_mapping_of_bundles_is_refused_by_request_from():
     with pytest.raises(TypeError, match="never a mapping"):
         request_from(consumer_manifests={"toolx": "a.toml"})
+
+
+# --- one search per process ------------------------------------------------------------------
+
+
+def _searches(monkeypatch):
+    """Count the searches through the installed packages."""
+    made, real = [], consumer_metadata.MetadataPathFinder.find_distributions
+    finder = SimpleNamespace(find_distributions=lambda context: made.append(1) or real(context))
+    monkeypatch.setattr(consumer_metadata, "MetadataPathFinder", finder)
+    return made
+
+
+def test_unchanged_packages_are_searched_once_and_their_files_checked_every_time(
+    tmp_path, monkeypatch
+):
+    site, made = tmp_path / "site", _searches(monkeypatch)
+    manifest = install_package(site, manifest_text(), hashes=True)
+    first = discover(path_entries=[str(site)])
+    assert discover(path_entries=[str(site)]) == first and len(made) == 1
+    manifest.write_bytes(manifest.read_bytes() + b"\n")
+    chosen = discover(path_entries=[str(site)]).consumers["toolx"]
+    assert chosen.outcome == INVALID and "differs from the size its RECORD" in chosen.text()
+    assert len(made) == 1
+
+
+@pytest.mark.parametrize("change", ["installed", "removed", "updated", "record"])
+def test_a_changed_package_is_noticed(tmp_path, monkeypatch, change):
+    site, made = tmp_path / "site", _searches(monkeypatch)
+    install_package(site, manifest_text())
+    assert discover(path_entries=[str(site)]).available == ("toolx",)
+    info = site / "tool_x-1.0.dist-info"
+    if change == "installed":
+        text = manifest_text("tooly")
+        install_package(site, text, distribution="tool_y", package="tooly", consumer="tooly")
+    elif change == "removed":
+        shutil.rmtree(info)
+    elif change == "updated":  # in place, in the same folder
+        (info / "METADATA").write_text("Name: tool_x\nVersion: 1.0.1\n\n", encoding="utf-8")
+    else:
+        (info / "RECORD").write_text("", encoding="utf-8")
+    found = discover(path_entries=[str(site)])
+    assert len(made) == 2
+    if change == "updated":
+        assert found.consumers["toolx"].sources == (Source.package("tool-x", "1.0.1"),)
+    else:
+        available = {"installed": ("toolx", "tooly"), "removed": (), "record": ()}
+        assert found.available == available[change]

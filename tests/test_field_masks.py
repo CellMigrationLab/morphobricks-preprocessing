@@ -16,6 +16,7 @@ import tifffile
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import dataset_field, field_files
 from morphobricks_preprocessing import workflow as wf
+from morphobricks_preprocessing.run import report_step
 from test_dataset_field import NEW, _experiment, _files, _image, _refused, _register
 
 KINDS = {"Cells": "instances", "Tissue": "binary"}
@@ -228,3 +229,33 @@ def test_a_mask_that_could_be_of_another_image_is_refused_as_the_whole_run_does(
     assert refused.code == "field_does_not_fit"
     assert "ambiguous_mask" in {issue.code for issue in refused.issues}
     assert not (tmp_path / "field").exists()
+
+
+def test_no_page_is_drawn_for_one_image_and_its_findings_are_the_pages(tmp_path, monkeypatch):
+    root, out, masks = _masked(tmp_path)
+    _image(root / NEW, 99)
+    for kind in KINDS:
+        _mask(masks / kind / NEW, 3)
+    drawn, real = [], report_step.read_pictures
+    monkeypatch.setattr(
+        report_step, "read_pictures", lambda *a, **k: drawn.append(1) or real(*a, **k)
+    )
+    run = _register(out, tmp_path / "field", masks=list(KINDS)).output_folder
+    page, findings = run / "report.html", run / "report_findings.json"
+    assert not drawn and not page.exists()
+    before = {p.name: p.read_bytes() for p in run.iterdir() if p.is_file()}
+    assert wf.validate_masks(None, run).ok  # by hand: this makes the page, and changes nothing else
+    assert len(drawn) == 1 and page.is_file() and findings.name in before
+    after = {p.name: p.read_bytes() for p in run.iterdir() if p.is_file() and p != page}
+    assert after == before
+
+
+def test_an_image_without_masks_has_the_findings_of_its_page(tmp_path):
+    root, out = _experiment(tmp_path)
+    _image(root / NEW, 99)
+    run = _register(out, tmp_path / "field").output_folder
+    found = mp.RunInputs.open(run).report_findings()
+    assert not (run / "report.html").exists()
+    again = mp.preprocess_dataset(mp.plan_preprocessing(None, run))
+    assert again.written and (run / "report.html").is_file()
+    assert mp.RunInputs.open(run).report_findings() == found
