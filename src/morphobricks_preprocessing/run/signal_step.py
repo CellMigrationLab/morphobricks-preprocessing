@@ -9,6 +9,7 @@ earlier run keeps its recorded values.
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 import numpy as np
 
@@ -80,6 +81,7 @@ def signal_step(
     The fields are what the signal checks and the light check (:mod:`.light_step`) recorded.
     """
     tissue = colour_tissue(run, rows, settings)
+    intensity = replace(intensity, limits=run.inputs.report_limits)
     intensity, signal = signal_checked(intensity, rows.qc, run.inputs.image_type, tissue)
     return intensity, {FIELD: signal, **light_step(run, rows)}
 

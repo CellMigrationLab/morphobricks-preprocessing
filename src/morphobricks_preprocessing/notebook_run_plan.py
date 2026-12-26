@@ -120,8 +120,9 @@ class _RunPlan:
         if self._recorded is not None:
             lines.append(
                 "The inputs start from those the earlier run recorded: the excluded images, "
-                "the bins, the histogram range, the intensity limits, the image type and the "
-                "answer about missing axes. Any you change is listed below."
+                "the bins, the histogram range, the intensity limits, the limits of the "
+                "report page, the image type and the answer about missing axes. Any "
+                "you change is listed below."
             )
         changes = change_lines(self._planned_changes(output))
         if changes:
@@ -175,6 +176,7 @@ class _RunPlan:
             bin_count=self.bins.value or None,
             missing_as_singleton=self.missing_as_singleton.value,
             intensity_settings=self.run_checks.settings(),
+            report_limits=self.run_checks.report_limits.settings(),
             histogram_settings=self._histogram_settings_or_none(),
             verify_content=self.verify_content.value,
             keep_z_stacks=self._keeps_stacks() or None,

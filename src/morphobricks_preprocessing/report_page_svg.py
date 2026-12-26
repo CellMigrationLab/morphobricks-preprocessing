@@ -24,7 +24,7 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison
 
 from .intensity import IntensityReport
 from .report_kit import esc, tabs_html
-from .report_page_findings import NEAR_ZERO, SharedShift, StandOut, near_zero, recorded_value
+from .report_page_findings import SharedShift, StandOut, near_zero, recorded_value
 from .report_page_model import PageInputs
 from .report_page_plots import Point, allocate
 from .report_page_repeats import MEDIAN, fold_text, limit_text, measure_name, offset_note
@@ -58,11 +58,15 @@ def ratio_text(item: StandOut) -> str:
     """Return how an image compares with the others of its repeat, for a label."""
     if item.near_zero:
         return f"{number(item.value)} against {number(item.reference)}, both close to zero"
-    return f"{item.bound} {times(item.ratio)}" if item.bound and item.ratio else times(item.ratio)
+    text = times(item.ratio, item.limits.image_fold_limit)
+    return f"{item.bound} {text}" if item.bound and item.ratio else text
 
 
-def times(ratio: float | None) -> str:
-    """Return a ratio for a label: 2 digits, 3 near 1 and whole from 100; "no ratio" for None."""
+def times(ratio: float | None, limit: float) -> str:
+    """Return a ratio for a label: 2 digits, 3 near 1 and whole from 100; "no ratio" for None.
+
+    Rounding never takes it over ``limit``, the fold from which the page names a difference.
+    """
     if ratio is None:
         return "no ratio: a value is 0 or below"
     if math.isinf(ratio):
@@ -70,13 +74,16 @@ def times(ratio: float | None) -> str:
     if ratio >= 99.5:
         return f"{ratio:,.0f}×" if ratio < 1e9 else f"{ratio:.1e}×"
     short = f"{ratio:.2f}" if 0.95 < ratio < 1.05 else f"{ratio:.2g}"
-    if ratio > 0 and _twofold(float(short)) != _twofold(ratio):
-        short = f"{ratio:.4g}"  # 1.99 is never written as 2: the page counts it as less
+    if ratio > 0 and _reaches(float(short), limit) != _reaches(ratio, limit):
+        digits = 4  # 1.99 is never written as 2: the page counts it as less
+        while _reaches(float(f"{ratio:.{digits}g}"), limit) and not _reaches(ratio, limit):
+            digits += 1
+        short = f"{ratio:.{digits}g}"
     return f"{short}×"
 
 
-def _twofold(ratio: float) -> bool:
-    return abs(math.log2(ratio)) >= 1
+def _reaches(ratio: float, limit: float) -> bool:
+    return abs(math.log2(ratio)) >= math.log2(limit) - 1e-9  # as `is_listed`
 
 
 def _tip(*lines: str) -> str:
@@ -457,7 +464,9 @@ def _one_map(
                 box = f'{at} width="15" height="15" rx="3"'
                 where, named = f"{inputs.condition(condition)}, {repeat}", path in flagged
                 frame, why = (" named", "flagged by a check") if named else ("", "")
-                few = None not in (value, centre) and near_zero(summaries[path], value, centre)
+                few = None not in (value, centre) and near_zero(
+                    inputs.limits, summaries[path], value, centre
+                )
                 few = few and value > 0
                 kind, said = _square(value, centre, few)
                 plain += few
@@ -471,8 +480,9 @@ def _one_map(
     each = f" {next(iter(counts))} per repeat." if len(counts) == 1 else ""
     if plain:
         each += (
-            f" No colour for {plural(plain, 'image')}: under {NEAR_ZERO} grey levels, like the "
-            "middle of the condition, a ratio says nothing."
+            f" No colour for {plural(plain, 'image')}: under "
+            f"{inputs.limits.near_zero_limit:g} grey levels, like the middle of the condition, a "
+            "ratio says nothing."
         )
     if left + len(repeats) * block > WIDTH:
         each += " Scroll the map sideways to see all of it."

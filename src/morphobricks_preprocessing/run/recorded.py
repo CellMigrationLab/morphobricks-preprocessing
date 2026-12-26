@@ -31,6 +31,7 @@ from ..fingerprint import Fingerprint
 from ..manifest import RunManifest
 from ..manifest_volume import KEPT
 from ..masks.model import OME_ZARR
+from ..report_limits import ReportLimits
 
 RECOMPUTED = "every row is recomputed"
 UNAFFECTED = "no row is affected"
@@ -58,6 +59,8 @@ class GivenInputs:
         Strict reuse by content SHA-256 (:class:`.modes.RunMode`).
     keep_z_stacks
         The choice to keep the 3-D stacks (:class:`.modes.RunMode`).
+    report_limits
+        From which size the report page names something (:class:`.modes.RunMode`).
     """
 
     experiment_root: Path | None = None
@@ -72,6 +75,7 @@ class GivenInputs:
     histogram_settings: HistogramSettings | None = None
     verify_content: bool | None = None
     keep_z_stacks: bool | None = None
+    report_limits: ReportLimits | None = None
 
 
 @dataclass(frozen=True)
@@ -124,6 +128,8 @@ class ResolvedInputs:
         The inputs given that differ from the recorded ones.
     keep_z_stacks
         Whether the 3-D stacks are kept (False without the choice).
+    report_limits
+        From which size the report page names something; never None.
     """
 
     experiment_root: Path | None
@@ -140,6 +146,7 @@ class ResolvedInputs:
     verify_content: bool = False
     changes: tuple[InputChange, ...] = field(default=())
     keep_z_stacks: bool = False
+    report_limits: ReportLimits = field(default_factory=ReportLimits)
 
 
 def usable(manifest: RunManifest | None) -> RunManifest | None:
@@ -159,7 +166,9 @@ def normalise_relative_path(path: str) -> str:
     return path.rstrip("/") or "."
 
 
-def resolve_inputs(given: GivenInputs, previous: RunManifest | None) -> ResolvedInputs:
+def resolve_inputs(
+    given: GivenInputs, previous: RunManifest | None, limits: ReportLimits | None = None
+) -> ResolvedInputs:
     """Resolve the run's inputs: given, else recorded in ``previous``, else the default.
 
     Parameters
@@ -168,6 +177,9 @@ def resolve_inputs(given: GivenInputs, previous: RunManifest | None) -> Resolved
         The inputs given to the run.
     previous
         The earlier run's manifest, or None.
+    limits
+        The report limits the earlier run recorded beside it
+        (:func:`.execution.recorded_limits`); None: the defaults.
 
     Returns
     -------
@@ -196,8 +208,9 @@ def resolve_inputs(given: GivenInputs, previous: RunManifest | None) -> Resolved
         bins_recorded_for=before.dtype if given.bin_count is None else None,
         verify_content=_first(given.verify_content, settings.verify_content),
         keep_z_stacks=_first(given.keep_z_stacks, before.z_handling == KEPT),
+        report_limits=given.report_limits or limits or ReportLimits(),
     )
-    return _with_changes(resolved, given, before)
+    return _with_changes(resolved, given, before, limits or ReportLimits())
 
 
 def settings_over_recorded(
@@ -361,14 +374,16 @@ def _defaults(given: GivenInputs) -> ResolvedInputs:
         # kept by _with_changes, so an existing output is not silently recomputed.
         verify_content=True if given.verify_content is None else bool(given.verify_content),
         keep_z_stacks=bool(given.keep_z_stacks),
+        report_limits=given.report_limits or ReportLimits(),
     )
 
 
 def _with_changes(
-    resolved: ResolvedInputs, given: GivenInputs, before: RunManifest
+    resolved: ResolvedInputs, given: GivenInputs, before: RunManifest, limits: ReportLimits
 ) -> ResolvedInputs:
     """Return ``resolved`` with the given inputs that differ from the recorded ones."""
     settings = before.settings
+    was, now = _differing(limits, resolved.report_limits)
     found = [
         _change("experiment_root", before.experiment_root, given.experiment_root, _root_effect),
         _change("axis mapping", _roles(before.mapping), _given_roles(given.mapping), RECOMPUTED),
@@ -391,11 +406,19 @@ def _with_changes(
         _change(
             "intensity_settings", before.intensity_checks, given.intensity_settings, UNAFFECTED
         ),
+        _change("report_limits", was, now, UNAFFECTED),
         _change("histogram_settings", settings.histogram, given.histogram_settings, RECOMPUTED),
         _change("verify_content", settings.verify_content, given.verify_content, RECOMPUTED),
     ]
     changes = tuple(change for change in found if change is not None)
     return replace(resolved, changes=changes)
+
+
+def _differing(recorded: ReportLimits, used: ReportLimits) -> tuple[str, str]:
+    """Return the limits that differ between the two, in words: as recorded, and as used."""
+    was, now = recorded.to_dict(), used.to_dict()
+    differ = [key for key in was if was[key] != now[key]]
+    return tuple(", ".join(f"{key}={limits[key]:g}" for key in differ) for limits in (was, now))
 
 
 _root_effect = (

@@ -35,6 +35,7 @@ from typing import Literal
 from ..consumer_request import ConsumerRequest
 from ..content_memo import ContentMemo
 from ..lab_links import LabLinks
+from ..report_limits import ReportLimits
 from .expected import ExpectedSources
 
 RESTART = "restart"
@@ -142,6 +143,10 @@ class RunMode:
         False: the report page and its pictures are not made, for the small run of one image
         (:func:`..dataset_field.register_field`); its findings (``report_findings.json``) are.
         Not recorded.
+    report_limits
+        From which size the report page names something (:class:`..report_limits.ReportLimits`),
+        recorded in ``run_execution.json``. They change no row. None (the default): as the
+        earlier run recorded, else the defaults.
     """
 
     name: str = RESTART
@@ -156,6 +161,7 @@ class RunMode:
     consumer: ConsumerRequest | None = field(default=None, compare=False)
     keep_z_stacks: bool | None = None
     page: bool = field(default=True, compare=False)
+    report_limits: ReportLimits | None = None
 
 
 def run_mode(mode: object) -> RunMode:
@@ -196,6 +202,9 @@ def run_mode(mode: object) -> RunMode:
     bound = mode.recorded_manifest
     if bound is not None and not isinstance(bound, str):
         raise ValueError(f"recorded_manifest must be a SHA-256 text or None; found {bound!r}")
+    limits = mode.report_limits
+    if limits is not None and not isinstance(limits, ReportLimits):
+        raise ValueError(f"report_limits must be ReportLimits or None; found {limits!r}")
     if mode.consumer is not None and not isinstance(mode.consumer, ConsumerRequest):
         raise ValueError(f"consumer must be a ConsumerRequest or None; found {mode.consumer!r}")
     if mode.keep_z_stacks is not None and not isinstance(mode.keep_z_stacks, bool):

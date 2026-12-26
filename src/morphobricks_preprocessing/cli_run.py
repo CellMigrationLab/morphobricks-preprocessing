@@ -27,7 +27,7 @@ from .axes import AxisMapping, reference_axes
 from .channel_identity import channel_identity_text
 from .cli_consumer import add_consumer_options, consumer_keywords
 from .cli_next_steps import cost_text
-from .cli_run_options import SETTING_OPTIONS, add_run_settings
+from .cli_run_options import SETTING_OPTIONS, add_report_limits, add_run_settings
 from .cli_run_options import parse_size as parse_size
 from .dataset_run import (
     AXES_NEEDED,
@@ -183,6 +183,7 @@ def add_run_arguments(run: argparse.ArgumentParser) -> None:
     """
     _run_inputs(run)
     add_run_settings(run)
+    add_report_limits(run)
     add_consumer_options(run)  # Spec ADR 0009: never taken from the earlier run
     run.add_argument("--log", metavar="FILE", help="write technical details to this file")
 

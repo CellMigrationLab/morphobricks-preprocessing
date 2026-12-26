@@ -23,6 +23,7 @@ from morphobricks_normalization.summaries import ImageSummary
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc
+from .report_limits import ReportLimits
 from .report_page_design import condition_text, messages_html, picture_html
 from .report_page_findings import recorded_value, unbound_fold
 from .report_page_front import listed_time_points, series_of, time_of
@@ -172,7 +173,7 @@ def summaries_of(inputs: PageInputs, film: Film) -> Sequence[ImageSummary]:
     return found
 
 
-def _change(film: Film, channel: str, found: Sequence[ImageSummary]) -> str:
+def _change(limits: ReportLimits, film: Film, channel: str, found: Sequence[ImageSummary]) -> str:
     """Return how the brightest pixels of ``channel`` change from the first to the last value.
 
     With the lowest and the highest value in between. A ratio is given only where it says
@@ -187,10 +188,11 @@ def _change(film: Film, channel: str, found: Sequence[ImageSummary]) -> str:
         return ""
     (first, start, one), (last, end, other) = known[0], known[-1]
     low, high = min(known, key=lambda k: k[0]), max(known, key=lambda k: k[0])
-    fold = unbound_fold(one, first, other, last)
+    fold = unbound_fold(limits, one, first, other, last)
+    change = "" if fold is None else f" ({times(fold, limits.film_change_fold_limit)})"
     return (
         f"{channel}, brightest pixels: {number(first)} at time point {start} and {number(last)} at "
-        f"time point {end}{'' if fold is None else f' ({times(fold)})'}. Lowest "
+        f"time point {end}{change}. Lowest "
         f"{number(low[0])} (time point {low[1]}), highest {number(high[0])} (time point {high[1]})."
     )
 
@@ -210,7 +212,7 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
     for i, channel in enumerate(channels[:CHANNELS]):
         middle, high = [s.median[i] for s in found], [s.p_high[i] for s in found]
         if graph := time_graph(channel, film.labels, middle, high):
-            change = _change(film, channel, found)
+            change = _change(inputs.limits, film, channel, found)
             graphs += graph + (f'<p class="figure-legend">{esc(change)}</p>' if change else "")
     if not pictures and not graphs:
         return ""

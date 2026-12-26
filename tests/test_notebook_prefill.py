@@ -21,6 +21,8 @@ pytest.importorskip("matplotlib")
 
 from morphobricks_preprocessing import prefill_mapping, read_manifest  # noqa: E402
 from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook  # noqa: E402
+from morphobricks_preprocessing.report_limits import ReportLimits
+from morphobricks_preprocessing.run.execution import recorded_limits
 from tiff_tree import write_data, write_plain  # noqa: E402
 
 IMAGES = ["ctrl/rep1/a.tif", "ctrl/rep2/a.tif", "drug/rep1/a.tif", "drug/rep2/a.tif"]
@@ -230,6 +232,7 @@ def test_values_edited_before_a_refused_press_are_kept_and_run(experiment):
     nb = ready(experiment)
     nb.run_checks.outlier_limit.value = 7.5
     nb.run_checks.repeat_fold_limit.value = 2.5
+    nb.run_checks.report_limits.boxes["image_fold_limit"].value = 3
     nb.histogram_range.value = "robust"
     assert main_described([*args, "--bins", "32"]) == 0  # written meanwhile
     refused = nb.run()
@@ -241,6 +244,8 @@ def test_values_edited_before_a_refused_press_are_kept_and_run(experiment):
     manifest = read_manifest(output_of(experiment) / "run_manifest.json")
     assert manifest.intensity_checks.outlier_limit == 7.5
     assert manifest.intensity_checks.repeat_fold_limit == 2.5
+    assert recorded_limits(output_of(experiment)) == ReportLimits(image_fold_limit=3)
+    assert ready(experiment).run_checks.report_limits.values()["image_fold_limit"] == 3
     assert manifest.settings.histogram.histogram_range == "robust"
     assert manifest.settings.bin_count == 32
 

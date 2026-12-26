@@ -120,15 +120,15 @@ size of the images (section 3b) when images differ.
   Z-stacks have no histogram rows and are left out.
 - **Checked over time** (`report_page_film_checks`; owner decision of 24 December 2026, provisional).
   "Please check" cards, for every film and not only those shown, from the brightest pixels (99.8th
-  percentile) of each time point. *Odd time point*: below 85 % (`DARKER`) of both neighbours, and a drop
-  of at least 5 (`USUAL_STEPS`) usual steps. The usual step is the median distance of a time point
+  percentile) of each time point. *Odd time point*: below 85 % (`dark_time_point_limit`) of both neighbours, and a drop
+  of at least 5 (`dark_time_point_steps`) usual steps. The usual step is the median distance of a time point
   from the geometric mean of its neighbours, as a logarithm: images taken far apart in time differ
   much from one to the next, and are not named for it. From 9 time points (`LEAST_ODD`): in a shorter
   film the fault itself sets the usual step. The limits come from the films at hand, which held one
   fault only. The card never clears the other time points: for projections it asks to go through the
   slices of the original stacks. When more than half of the odd time points (two films or more) have one
   number, it says so, with the repeat they share: that points to something done to all of them (the microscope, or adding a drug). *Steady change*: the middle of the last three time points over that of the first three,
-  2-fold (`STEADY_FOLD`) or more either way, with a rank correlation with time of 0.85 (`SAME_WAY`) or
+  2-fold (`film_change_fold_limit`) or more either way, with a rank correlation with time of 0.85 (`film_trend_limit`) or
   more. The size alone would name a recording that only goes up and down; the cause is never named.
 - **A camera's limit** (`camera_limit`; same decision, provisional). A plane whose highest value is
   exactly 1,023, 4,095 or 16,383, with 5 (`LEAST_PIXELS`) pixels or more at it and more than 3 (`PILE`)
@@ -149,7 +149,7 @@ size of the images (section 3b) when images differ.
 - **Imaging by condition.** A setting is named when two conditions share no value of it: this needs
   no limit. Image size, slices and time points count only when each condition has two images or more
   and one value: slides, cores and crops each have a size of their own. The background (the recorded low percentile) of a channel is named when all images of
-  one condition are above all those of another and the middle ones differ `CONDITION_FOLD` or more, in
+  one condition are above all those of another and the middle ones differ `background_fold_limit` or more, in
   conditions of `min_images` images or more. The lower value must not be below 0, and the difference
   over 1 % (`NEGLIGIBLE`) of the bright range. The brightest pixels are given beside it. The same
   rule gives a "Please check" card (`background_card`) with the values, the limit and what to do. The
@@ -178,8 +178,8 @@ size of the images (section 3b) when images differ.
   darker corners are named from the recorded picture (`picture_corners`), those under 0.80 of the centre;
   a channel without a picture has "at least one corner". It speaks of the sample, not of cells.
 - **Small differences between images** (owner decisions of 22 and 26 December 2026). The page and the
-  notebook list an image that stands out when it is at least 2-fold (`LISTED_FOLD` in
-  `report_page_listed`) brighter or dimmer than the others of its repeat, and an image without a
+  notebook list an image that stands out when it is at least 2-fold (the setting
+  `image_fold_limit`) brighter or dimmer than the others of its repeat, and an image without a
   ratio because a value is 0 or below. One line says how many differ less, or only between values
   close to zero, and names `discovery_report.txt`, which has all of them. The check, its limit,
   the run's files and the exit code do not change, and every other check is listed whatever its
@@ -210,13 +210,13 @@ real runs and approved it. The page is now, in this order:
 | Action | From | Shown with |
 |---|---|---|
 | The outlines of a mask may not match some images ("Look here first") | The mask follows no channel there although it does in others: section 7. An observation of the page, not a finding of the run | The means inside and outside, here and in the other images; the outlines. The image's other masks are in doubt too, shown here and never as examples, except one that itself follows its channel there (`FOLLOWS`): a knock-out can empty one mask and leave the nuclei right |
-| Many cells may have no outline (`report_page_outlines.missing_outlines`; first of the "Please check" cards, together with the few whole outlines) | For a mask of separate objects and the channel it follows: the bright part of the image (`foreground_fraction` of `image_qc.csv`) divided by the outlined part, in the middle image of each condition with `min_images` images or more. A condition is named at `CONDITION_FOLD` (1.5) or more, if it is also that many times the lowest condition and the lowest is under 1.5: there the outlines do cover the stain. Not for colour images, movies, stacks, a mask that does not follow the channel in that image, or an image whose `otsu_separation` is not above 0.65 (`CLEAR`): noise alone gives 0.64, and its threshold splits the noise; a very full field gives about as little. With fewer images left, "What was checked" says that the condition was not compared. Where not every image of a condition could be used, the table and the first card say how many | The ratio of every condition and mask compared, the images it is from, and "please check", "no warning" or "not checked", with the limit under the table; the column "outlines" of the first table says the same, and is about the outlines only |
+| Many cells may have no outline (`report_page_outlines.missing_outlines`; first of the "Please check" cards, together with the few whole outlines) | For a mask of separate objects and the channel it follows: the bright part of the image (`foreground_fraction` of `image_qc.csv`) divided by the outlined part, in the middle image of each condition with `min_images` images or more. A condition is named at `outlined_area_fold_limit` (1.5) or more, if it is also that many times the lowest condition and the lowest is under it: there the outlines do cover the stain. Not for colour images, movies, stacks, a mask that does not follow the channel in that image, or an image whose `otsu_separation` is not above 0.65 (`clear_stain_limit`): noise alone gives 0.64, and its threshold splits the noise; a very full field gives about as little. With fewer images left, "What was checked" says that the condition was not compared. Where not every image of a condition could be used, the table and the first card say how many | The ratio of every condition and mask compared, the images it is from, and "please check", "no warning" or "not checked", with the limit under the table; the column "outlines" of the first table says the same, and is about the outlines only |
 | Few whole outlines (`objects_card`) | The typical image has 10 (`FEW`) whole outlines or more, and an image fewer | The counts; where an image has 10 outlines or more with the cut ones, the image border is named as the likely cause |
 | The background of a channel differs between conditions (`background_card`) | Section 3c | The darkest and brightest pixels of each condition, the limit, what to look up |
 | An image or slide scan that could not be read (`report_page_unread`) | A file of the warning `non_tiff_file` with the ending of an image | Its name, and how to convert it |
 | No control is marked (`control_card`) | None of the conditions is compared with another in the description, and the name of one or more holds a whole word such as DMSO, control, ctrl, vehicle, untreated, mock or WT (also siCtrl or DMSO1) that not all of them hold | Is this condition the control? |
 | Uneven light and fixed shadows | Section 3c | What it does to an intensity per cell, what to do, a link to the pictures |
-| Outlines without a partner, such as cells without a nucleus (`alone_card`) | From 20 % (`LARGE_SHARE`, a display limit) of the outlines of a condition, for a pair whose outlines hold one partner more often than several; else only the line under "Masks" | The share by condition; the first image with both outlines; the 10 images with the largest share |
+| Outlines without a partner, such as cells without a nucleus (`alone_card`) | From 20 % (`unmatched_outlines_limit`) of the outlines of a condition, for a pair whose outlines hold one partner more often than several; else only the line under "Masks" | The share by condition; the first image with both outlines; the 10 images with the largest share |
 | No outline at some time points (`empty_times_card`) | Movies, for a mask with outlines at other time points | The time points of each movie |
 | One repeat is the dimmest in every condition compared | Normalization's comparisons, all named, the same single dimmest repeat, two or more conditions. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One point per image; one condition in each repeat with one grey range |
 | Images that stand out | The image outlier warnings of 2-fold or more (section 3c), ranked by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio; two whole-number values below 10 grey levels give no ratio and are only counted) | Ranked bars; the first 6 beside a typical image, with the number of outlines in each; all in a folded table |
@@ -490,7 +490,7 @@ of plane images has none of it.
   picture list; a page without them says "not known".
 - **Objects cut at the ends** (`ends_card`): the labels of a mask on the first or the last slice of its
   Z-stack, each counted once. Every mask has its count and share in "Masks"; the card comes where they
-  are 10 % (`CUT_SHARE`, provisional) of the objects of a condition or more. Stacks are often cut on
+  are 10 % (`cut_objects_limit`) of the objects of a condition or more. Stacks are often cut on
   purpose, so the text says so. The mask step's own records hold the counts
   (`ImageSums`, version 2: older ones are read again once); `mask_relationships.json` does not.
 

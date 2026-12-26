@@ -71,6 +71,7 @@ from .manifest import RunManifest
 from .published_answers import published_answers, reopen
 from .run import RunResult, preflight
 from .run.description_run import RunDescription, load_description
+from .run.execution import recorded_limits
 from .run.mask_step import prepare_mask_step
 from .run.recorded import recorded_masks_folder
 from .run.reuse import read_previous, recorded_generation
@@ -349,7 +350,9 @@ def _run(source: _Source, wanted: _Wanted, folder: Path) -> RunResult:
     if types:
         found = plan.preflight.masks.issues
         check_masks(image, found, not has_errors(found))
-    values = recorded_values(replace(plan, recorded=source.recorded))
+    values = recorded_values(
+        replace(plan, recorded=source.recorded, recorded_limits=recorded_limits(source.output))
+    )
     # Nobody opens the page of one image; a Z-stack's findings are kept in it.
     page, request = bool(used.keep_z_stacks), resolve_run_request(plan, {COMMON: values})
     request = replace(request, mode=replace(request.mode, page=page))

@@ -29,9 +29,11 @@ from .intensity import (
 from .notebook_intensity_findings import actions_html, issues_table_html
 from .notebook_options import _MAX_PLOTTED_GROUPS, INTENSITY_DEFAULTS
 from .notebook_render import _label
+from .notebook_report_limits import ReportLimitBoxes
 from .notebook_values import display_range
 from .planes import Plane
 from .run_labels import NO_LABELS, RunLabels
+from .run_request import ReportLimits
 
 OUTLIER_LIMIT_MIN = 0.5
 """The outlier box's step, in robust deviations: a bound of the interface, not a scientific
@@ -60,20 +62,21 @@ class IntensityPanel:
         # (the values shown, the exact values they were set from), in settings order
         self._used: tuple[tuple, tuple] | None = None
         self.problem = widgets.HTML("")
+        self.report_limits = ReportLimitBoxes()
         self._build_settings_box()
         self.card = ui.card(title, [ui.help_text(explanation), self.settings_box])
         self.defaults_button.on_click(lambda _: self.restore_defaults())
-        for box in self._boxes():
+        for box in (*self._boxes(), *self.report_limits.boxes.values()):
             box.observe(lambda _: self.checked(), names="value")
 
     def _build_settings_box(self) -> None:
-        """Build the folded "Check settings": the four limits and "Restore the defaults"."""
+        """Build the folded "Check settings": the limits and "Restore the defaults"."""
         self._build_limits()
         self.defaults_button = ui.button(
             " Restore the defaults",
             style="warning",
             icon="undo",
-            tooltip="3 robust deviations, 1 % saturated pixels, at least 5 images, 1.5-fold",
+            tooltip="Every limit here, those under Advanced included",
         )
         self.settings_box = ui.accordion(
             "Check settings",
@@ -108,6 +111,7 @@ class IntensityPanel:
                             "number of images. Any limit above 1; default 1.5; larger values "
                             "report fewer."
                         ),
+                        self.report_limits.fold,
                         self.defaults_button,
                         self.problem,
                     ]
@@ -170,11 +174,13 @@ class IntensityPanel:
         Raises
         ------
         ValueError
-            For a limit outside its range (the shared settings class's message), also shown
+            For a limit outside its range (the settings class's message), one of the report
+            page (:attr:`report_limits`) included, also shown
             under the boxes until the limits are valid again.
         """
         try:
             found = IntensityCheckSettings(**self.values())
+            self.report_limits.settings()
         except ValueError as exc:
             self.problem.value = ui.status("error", "A check limit cannot be used", [str(exc)])
             raise
@@ -245,6 +251,8 @@ class IntensityPanel:
     def restore_defaults(self) -> None:
         """Set the default limits again."""
         self.use(INTENSITY_DEFAULTS)
+        self.report_limits.use_given(ReportLimits().to_dict())
+        self.checked()
 
 
 def intensity_findings_html(report: IntensityReport, labels: RunLabels = NO_LABELS) -> str:

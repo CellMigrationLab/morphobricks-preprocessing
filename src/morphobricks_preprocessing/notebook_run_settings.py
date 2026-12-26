@@ -40,6 +40,7 @@ from .run_request import (
     AUTO,
     HISTOGRAM_KEYS,
     INTENSITY_KEYS,
+    LIMIT_KEYS,
     RunRequest,
     cap_text,
     given_settings,
@@ -58,7 +59,7 @@ SETTINGS_FILE_HELP = (
     "settings</b> never replaces an existing file."
 )
 _OFFERED_WORKERS = tuple(value for _, value in WORKER_OPTIONS)
-INTENT_KEYS = frozenset({"verify_content", *HISTOGRAM_KEYS, *INTENSITY_KEYS})
+INTENT_KEYS = frozenset({"verify_content", *HISTOGRAM_KEYS, *INTENSITY_KEYS, *LIMIT_KEYS})
 """The keys of a loaded file kept as the user's intent as they are (``exclude`` is no key)."""
 
 
@@ -114,6 +115,7 @@ class _RunSettingsFile:
             "bin_count": self.bins.value,
             **{key: getattr(histogram, key) for key in HISTOGRAM_KEYS},
             **{key: getattr(intensity, key) for key in INTENSITY_KEYS},
+            **self.run_checks.report_limits.settings().to_dict(),
         }
         return values | self._workers_given()
 
@@ -300,9 +302,10 @@ class _RunSettingsFile:
             self._histogram_base = replace(
                 self._histogram_base, min_central_bins=given["min_central_bins"]
             )
-        intensity = {key: given[key] for key in INTENSITY_KEYS if key in given}
-        if intensity:
-            self.run_checks.use_given(intensity)  # never raises, whatever a box holds
+        limits = (*INTENSITY_KEYS, *LIMIT_KEYS)
+        if checks := {key: given[key] for key in limits if key in given}:
+            self.run_checks.report_limits.use_given(checks)
+            self.run_checks.use_given(checks)  # never raises, whatever a box holds
         if "workers" in given or "max_ram" in given:
             self._show_workers(*workers)
         self._note_given(given)
