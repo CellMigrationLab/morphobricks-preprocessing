@@ -6,7 +6,8 @@ keyed ``<section>.<key>`` with what the defaults file does not hold (``type``, `
 ``required``, ``affects_values``, ``recorded_fact``). The two key sets are equal, except the
 closed-list keys, which ``entry_settings.json`` may declare alone; a ``default`` in it is allowed
 only on a row of :data:`SPEC_DEFAULTS` (row E5), and every other default stands in
-``defaults.toml``. A setting without a default is the person's choice. Beside the settings,
+``defaults.toml``. A setting without a default is the person's choice. So is one marked
+``must_give``: its default is only the usual value a refusal shows. Beside the settings,
 one key is not ``<section>.<key>``: the ``inspection`` inventory (Spec ADR 0015 I1a,
 :mod:`.inspection_inventory`), declared together with the ``common.inspection`` setting.
 """
@@ -124,6 +125,10 @@ class SettingDeclaration:
         ``defaults.toml``'s default, used when the setting is left out; None when it has none.
     has_brick_default
         Whether ``defaults.toml`` declares one.
+    must_give
+        True for a setting that is asked although it has a default, where ``required`` holds: its
+        value fits one study and would mislead in another. The default is then the usual value the
+        refusal shows. Where the setting is not required, its default is used as any other.
     """
 
     key: str
@@ -139,6 +144,7 @@ class SettingDeclaration:
     unit: str = ""
     brick_default: object = None
     has_brick_default: bool = False
+    must_give: bool = False
 
     @property
     def section(self) -> str:
@@ -149,6 +155,14 @@ class SettingDeclaration:
     def name(self) -> str:
         """The setting's name within its section."""
         return self.key.split(".", 1)[1]
+
+    @property
+    def usual_text(self) -> str:
+        """A ``must_give`` setting's default with its unit, as a refusal shows it, or ``""``."""
+        if not self.must_give:
+            return ""
+        unit = "" if self.unit in ("", "1") else f" {self.unit}"
+        return f"{json.dumps(self.brick_default)}{unit}"
 
 
 @dataclass(frozen=True)
@@ -194,7 +208,7 @@ def _type_ok(kind: object) -> bool:
 
 _FIELDS = frozenset(
     {"type", "allowed", "required", "affects_values", "default", "spec", "recorded_fact"}
-    | {"help", "unit"}
+    | {"help", "unit", "must_give"}
 )
 """The fields of one setting in ``entry_settings.json``."""
 
@@ -253,6 +267,15 @@ def _declared(brick: str, key: str, item: Mapping, entry: object) -> SettingDecl
     fact = item.get("recorded_fact")
     if fact is not None and not isinstance(fact, str):
         raise DeclarationError(f"{key}: recorded_fact is not where the run records it")
+    must_give = item.get("must_give", False)
+    if not isinstance(must_give, bool):
+        raise DeclarationError(f"{key}: must_give is not true or false")
+    own_default = entry is not None and entry.has_default
+    if must_give and (not own_default or spec is not None or fact is not None):
+        raise DeclarationError(
+            f"{key}: must_give needs a default in defaults.toml (the usual value a refusal shows), "
+            "and is not for a Spec default or a recorded fact"
+        )
     return SettingDeclaration(
         key=key,
         type=kind,
@@ -265,8 +288,9 @@ def _declared(brick: str, key: str, item: Mapping, entry: object) -> SettingDecl
         recorded_fact=fact,
         help=entry.help if entry is not None else str(item.get("help", "")),
         unit=entry.unit if entry is not None else str(item.get("unit", "")),
-        brick_default=entry.default if entry is not None and entry.has_default else None,
-        has_brick_default=bool(entry is not None and entry.has_default),
+        brick_default=entry.default if own_default else None,
+        has_brick_default=own_default,
+        must_give=must_give,
     )
 
 

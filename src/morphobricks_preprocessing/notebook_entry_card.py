@@ -163,6 +163,8 @@ class EntryCard:
             note = declared.help
             if declared.spec_default is not None and declared.spec_default.value is not None:
                 note += f" Spec default: {declared.spec_default.citation}."
+            elif declared.must_give:
+                note += f" Usual value: {declared.usual_text}. Give it yourself."
             elif declared.has_brick_default:
                 note += f" Default: {json.dumps(declared.brick_default)}."
             rows += [widgets.HTML(f"<b>{html.escape(key)}</b>"), control, ui.help_text(note)]

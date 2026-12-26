@@ -2758,7 +2758,7 @@ name `ENTRY_MASK_OTHER_RULE`, for which preprocessing has no constructor.
 
 **21.3 Settings** (`entry_settings`, `entry_declaration`). A brick declares its settings in its
 ADR 0011 `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<key>` (`type`,
-`allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`;
+`allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`, `must_give`;
 `required` is `"always"`, `"never"` or `{"when": ...}` another setting `equals` a value or, for a
 list setting, `contains` it); the
 key sets are equal, closed-list keys excepted. A setting that has a default may be left out of the
@@ -2771,7 +2771,10 @@ device (`notebook_default`), one allowed value (`fixed`) or the brick's `default
 (`brick_default`; `execution_default` for an execution setting, `affects_values` false), in this
 order. A default that is not an allowed value on this folder is not used. A setting without a
 default is the person's choice: left out while required, or left at its `"<CHOOSE: ...>"`, it is
-`ENTRY_SETTING_MISSING`. `identity` holds values, not sources: a short file and a full file with
+`ENTRY_SETTING_MISSING`. So is a setting declared `"must_give": true` where `required` holds: its default fits one study and
+would mislead in another, so it is not used, and the refusal shows it as the usual value
+(`SettingDeclaration.usual_text`). Where `required` does not hold, that default is used as any other.
+The settings file to fill still writes it out. `identity` holds values, not sources: a short file and a full file with
 the same values give the same identity, so one reuses the other's output. `entry_settings.SOURCES`
 holds these seven and the two sources ADR 0007 A2 and A5 add, which a brick sets itself in its
 record (`resolve_settings` never gives them; issue #663): `fitted` (`entry_settings.FITTED`, a
@@ -3088,7 +3091,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Aperio SVS slides (baseline only, `MPP`, associated images ignored) | — | §1, §2, §17, §20 | `test_svs_slide.py`, `test_check_record.py`, `test_discovery.py` | `svs_slide.py`, `metadata.py`, `physical_sizes.py` |
 | Header reading for other tools | — | §20 | `test_check_metadata_allow_z.py`, `test_physical_sizes.py`, `test_absent_axis_sizes.py`, `test_header_axes.py` | `metadata.py`, `physical_sizes.py` |
 | Run-folder entry: refusals (`RUN_FOLDER_*`, `ENTRY_*`) | ADR 0007 | §9.1, §21.1, §21.2 | `test_run_folder_errors.py`, `test_stale_reasons.py`, `test_read_time_refusal.py`, `test_refuse_changed_content.py`, `test_entry_record.py`, `test_entry_identity.py`; gate G13 (code names); Review: MorphoCoverage's copies of the texts | `run_folder_errors.py`, `run_inputs_checks.py`, `entry_errors.py` |
-| Run-folder entry: settings & record | ADR 0007; ADR 0011; ADR 0013 | §21.3, §21.4, §21.5, §21.6 | `test_entry_settings.py`, `test_entry_defaults.py`, `test_entry_record.py`, `test_entry_identity.py`, `test_result_libraries.py`, `test_entry_public_names.py`, `test_testing_spy.py`; gates G11, G12; Review: "only declared defaults" at run time | `entry_settings.py`, `entry_defaults.py`, `entry_result.py`, `entry_declaration.py`, `entry_record.py`, `entry_publish.py`, `testing_folder_states.py` |
+| Run-folder entry: settings & record | ADR 0007; ADR 0011; ADR 0013 | §21.3, §21.4, §21.5, §21.6 | `test_entry_settings.py`, `test_entry_must_give.py`, `test_entry_defaults.py`, `test_entry_record.py`, `test_entry_identity.py`, `test_result_libraries.py`, `test_entry_public_names.py`, `test_testing_spy.py`; gates G11, G12; Review: "only declared defaults" at run time | `entry_settings.py`, `entry_defaults.py`, `entry_result.py`, `entry_declaration.py`, `entry_record.py`, `entry_publish.py`, `testing_folder_states.py` |
 | Run-level fits & border rule | ADR 0012 | §22 | `test_scaling_fit.py` (bit-identical references, refusals, border rule equal to CellPatcher's); Review: that every brick calls the border rule | `run_inputs_groups.py`, `scaling_fit.py`, `fit_errors.py`, `border_rule.py` |
 | Thin routes & route equivalence | ADR 0014 | §0, §9.2 | `test_route_equivalence.py`, `test_notebook_*.py` (headless); gates G9, G10, G14; Review: notebook text and layout | `workflow.py`, `cli*.py`, `notebook*.py` |
 | Documentation links & examples | — | all | `test_doc_links.py`, `tools/gates/doc_links.py`, `tools/gates/documentation.py`; Review: prose correctness, provenance labels and dates | — |
