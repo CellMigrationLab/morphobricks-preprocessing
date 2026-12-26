@@ -326,17 +326,29 @@ def _sections(inputs: PageInputs, outputs: Sequence[str], figures: Figures) -> l
     return sections
 
 
-def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> Report:
-    """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
+def _found(
+    inputs: PageInputs, outputs: Sequence[str]
+) -> tuple[Sequence[Section], Figures, Sequence[Action], ReportFindings]:
+    """Return the page's sections with their figures, its cards, and what is recorded of them."""
     names = sorted(f.relative_path for f in inputs.manifest.files)
     figures = Figures(names, PAGE_POINTS, [])
     sections = _sections(inputs, outputs, figures)
     found = actions(inputs, sections)
-    findings = findings_of(inputs, found)
-    page = _html(inputs, (sections, figures), found, findings, shown, extra)
     gaps = (size_gap(inputs), light_gap(inputs))
     unread = (*not_checked(inputs), *(gap for gap in gaps if gap))
-    return Report(page, ReportFindings(findings, unread))
+    return sections, figures, found, ReportFindings(findings_of(inputs, found), unread)
+
+
+def only_findings(inputs: PageInputs, outputs: Sequence[str]) -> Report:
+    """Return the findings :func:`render_report` returns with the page; the page is empty."""
+    return Report("", _found(inputs, outputs)[-1])
+
+
+def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> Report:
+    """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
+    sections, figures, found, recorded = _found(inputs, outputs)
+    page = _html(inputs, (sections, figures), found, recorded.findings, shown, extra)
+    return Report(page, recorded)
 
 
 def _html(
@@ -431,6 +443,7 @@ __all__ = [
     "NOTEBOOK_BYTES",
     "REPORT_HTML_FILENAME",
     "failure_page",
+    "only_findings",
     "plotly_js",
     "render_report",
 ]
