@@ -22,6 +22,7 @@ from .settings import limit_help
 __all__ = [
     "INTENSITY_HELP",
     "SETTING_OPTIONS",
+    "add_report_limits",
     "add_run_settings",
     "parse_max_ram",
     "parse_size",
@@ -178,10 +179,9 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
         checks.add_argument(
             "--" + name.replace("_", "-"), dest=name, type=kind, metavar=metavar, help=text
         )
-    _add_report_limits(run)
 
 
-def _add_report_limits(run: argparse.ArgumentParser) -> None:
+def add_report_limits(run: argparse.ArgumentParser) -> None:
     """Add one option per limit of the report page (:mod:`.report_limits`)."""
     page = run.add_argument_group(
         "report page limits",
