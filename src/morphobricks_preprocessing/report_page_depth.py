@@ -139,7 +139,7 @@ def ends_card(inputs: PageInputs) -> list[Action]:
                 rows,
                 range(2, 7),
             )  # fmt: skip
-            + f'<p class="note">Shown from {percent_text(limit)} of the objects of a '
+            + f'<p class="note">Shown from {100 * limit:g} % of the objects of a '
             "condition; this limit is provisional. Every time point is counted.</p>",
             ("masks",),
             f"{named(names)} cut by the first or last slice",

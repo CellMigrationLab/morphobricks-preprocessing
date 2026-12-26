@@ -204,7 +204,8 @@ def size_card(inputs: PageInputs) -> list[Action]:
             _title(sizes, larger),
             _found(sizes, larger, limit),
             _steps(sizes, larger),
-            _table(inputs, sizes),
+            _table(inputs, sizes)
+            + f'<p class="note">“Please check” from {limit:g} times the smallest area.</p>',
             ("data",),
             about=About("different_pixel_sizes" if sizes.size_differs else "different_sizes"),
         )

@@ -246,11 +246,14 @@ def _images_text(inputs: PageInputs, intensity: IntensityReport, found: list[Sta
     """Return how many images stand out, and in how many a saturated value hides how much."""
     unsure = sum(f.large is None for f in found)
     without = sum(f.ratio is None for f in found)
+    fold, hidden = intensity.limits.image_fold_limit, intensity.limits.saturated_image_fold_limit
+    least = f"{fold:g}-fold or more"
+    if unsure and hidden < fold:
+        least += f", or {hidden:g}-fold or more where a value is the highest the files can hold"
     text = (
         f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
         f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
-        f"({intensity.limits.image_fold_limit:g}-fold or more, and outside the usual spread of "
-        "these)."
+        f"({least}, and outside the usual spread of these)."
     )
     if unsure:
         where = "This" if len(found) == 1 else f"In {unsure} of them this"

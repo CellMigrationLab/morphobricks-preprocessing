@@ -76,6 +76,9 @@ def test_a_small_share_is_a_line_and_no_card(tmp_path, monkeypatch):
     assert "the first or last slice cuts 1 of 18 (6 %)" in told
     limits = ReportLimits(cut_objects_limit=0.12)
     assert ends_card(kept[-1]) and ends_card(replace(kept[-1], limits=limits)) == []
+    for limit, said in ((0.105, "10.5 %"), (0.005, "0.5 %")):
+        (card,) = ends_card(replace(kept[-1], limits=ReportLimits(cut_objects_limit=limit)))
+        assert f"Shown from {said} of the objects" in card.body
     clean = after_masks(tmp_path / "clean", {A: boxes(*inside), B: boxes(*inside)})
     assert "The first or last slice cuts objects" not in clean
     assert "the first or last slice cuts 0 of 18 (0 %)" in clean

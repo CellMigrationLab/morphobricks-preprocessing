@@ -197,6 +197,7 @@ def test_the_users_limits_decide_what_is_clear_and_what_is_not_outlined(inputs):
     clear = replace(page, limits=ReportLimits(clear_stain_limit=0.5))
     assert [m.conditions for m in missing_outlines(clear, ["Cells"])] == [("drug",)]
     assert "at least 1.5, and at least 1.5 times the lowest" in render_page(clear, ())
+    assert "(otsu_separation of 0.5 or less in image_qc.csv)" in render_page(clear, ())
     higher = replace(page, limits=replace(clear.limits, outlined_area_fold_limit=1.8))
     assert missing_outlines(higher, ["Cells"]) == []
     lower = replace(page, limits=replace(clear.limits, outlined_area_fold_limit=1.4))
@@ -383,6 +384,7 @@ def test_few_outlines_without_a_partner_or_a_partner_that_is_not_expected_have_n
     assert alone_card(few) == []
     (card,) = alone_card(replace(few, limits=ReportLimits(unmatched_outlines_limit=0.15)))
     assert card.about.conditions == ("drug",)
+    assert "Shown from 15 % of the outlines of a condition" in card.body
     many = {"ctrl": [5] * EACH, "drug": [5] * EACH}
     assert alone_card(pairs(page, many))
     assert alone_card(pairs(page, many, one=10, several=50)) == []  # as nucleoli in nuclei

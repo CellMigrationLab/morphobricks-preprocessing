@@ -75,12 +75,15 @@ def times(ratio: float | None, limit: float) -> str:
         return f"{ratio:,.0f}×" if ratio < 1e9 else f"{ratio:.1e}×"
     short = f"{ratio:.2f}" if 0.95 < ratio < 1.05 else f"{ratio:.2g}"
     if ratio > 0 and _reaches(float(short), limit) != _reaches(ratio, limit):
-        short = f"{ratio:.4g}"  # 1.99 is never written as 2: the page counts it as less
+        digits = 4  # 1.99 is never written as 2: the page counts it as less
+        while _reaches(float(f"{ratio:.{digits}g}"), limit) and not _reaches(ratio, limit):
+            digits += 1
+        short = f"{ratio:.{digits}g}"
     return f"{short}×"
 
 
 def _reaches(ratio: float, limit: float) -> bool:
-    return abs(math.log2(ratio)) >= math.log2(limit)
+    return abs(math.log2(ratio)) >= math.log2(limit) - 1e-9  # as `is_listed`
 
 
 def _tip(*lines: str) -> str:

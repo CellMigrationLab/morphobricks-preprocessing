@@ -86,8 +86,9 @@ def test_images_of_one_size_have_no_card(inputs):
 
 def test_the_users_limit_decides_from_which_area_the_card_says_please_check(inputs):
     page = sized(inputs, (64, 64, 0.5), (64, 72, 0.5))  # 1.125 times the area
-    assert only(page).kind == "know"
-    assert only(replace(page, limits=ReportLimits(image_area_fold_limit=1.1))).kind == "check"
+    assert only(page).kind == "know" and "from 1.25 times the smallest" in only(page).body
+    lower = only(replace(page, limits=ReportLimits(image_area_fold_limit=1.1)))
+    assert lower.kind == "check" and "from 1.1 times the smallest area" in lower.body
 
 
 def test_another_magnification_is_the_same_pixels_and_another_area(inputs):

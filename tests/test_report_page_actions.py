@@ -163,6 +163,7 @@ def test_the_card_does_not_deny_what_a_saturated_value_hides(inputs):
     found = with_findings(inputs, intensity({"A": {"day1": [*others, (100, 65535)]}}))
     text = card(found, "Look at 1 image that stands out").found
     assert "This is not certain: a value is the highest the files can hold." in text
+    assert "(2-fold or more, or 1.5-fold or more where a value is the highest the files can" in text
 
 
 def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):
@@ -310,6 +311,8 @@ def test_ratios_are_written_without_powers_of_ten():
     ]  # fmt: skip
     assert [svg.times(r, 2) for r in (1.99, 2.0, 0.503, 0.5)] == ["1.99×", "2×", "0.503×", "0.5×"]
     assert [svg.times(r, 3) for r in (2.96, 3.0, 1.99)] == ["2.96×", "3×", "2×"]  # its own limit
+    assert [svg.times(r, 1.5) for r in (1.4999, 1.5, 1 / 1.5)] == ["1.4999×", "1.5×", "0.6667×"]
+    assert svg.times(2.9996, 3) == "2.9996×" and svg.times(1.99996, 2) == "1.99996×"
     assert svg.times(1.03, 2) == "1.03×" and svg.times(float("inf"), 2) == "∞×"
 
 

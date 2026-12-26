@@ -142,10 +142,13 @@ def limit_text(limits: ReportLimits) -> str:
     )
 
 
-_USABLE = (
-    "Not used: time-lapses, Z-stacks, very large images, images in which the stain does not stand "
-    "out clearly, and outlines that do not follow it."
-)
+def _unused_text(limits: ReportLimits) -> str:
+    """Return which images :func:`missing_outlines` leaves out."""
+    return (
+        "Not used: time-lapses, Z-stacks, very large images, images in which the stain does not "
+        f"stand out clearly (otsu_separation of {limits.clear_stain_limit:g} or less in "
+        "image_qc.csv), and outlines that do not follow it."
+    )
 
 
 def uncovered_line(inputs: PageInputs, masks: Iterable[str]) -> str:
@@ -270,7 +273,7 @@ def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
         + '<p class="note">About 1: the outlines cover the stain. '
         f"{esc(limit_text(inputs.limits))} In brackets: how many images could be "
         "used. The bright area is the part of the image above its own threshold "
-        f"(foreground_fraction in image_qc.csv). {esc(_USABLE + never)}</p>"
+        f"(foreground_fraction in image_qc.csv). {esc(_unused_text(inputs.limits) + never)}</p>"
     )
 
 
@@ -420,7 +423,9 @@ def _alone(inputs: PageInputs, pair: _Pair, index: int, conditions: Mapping[str,
             f"If they are real, correct the {inner} masks, or keep them if nothing is wrong (for "
             "example when the other outline lies outside the plane or outside the image).",
         ),
-        f"<h3>The images with the largest share</h3>{table}",
+        f"<h3>The images with the largest share</h3>{table}"
+        f'<p class="note">Shown from {100 * inputs.limits.unmatched_outlines_limit:g} % of the '
+        "outlines of a condition.</p>",
         ("masks",),
         f"{percent(share)} of the {outer} outlines have no {inner} inside",
         about=About(
