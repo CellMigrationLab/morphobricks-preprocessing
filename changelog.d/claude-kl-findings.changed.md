@@ -8,3 +8,5 @@
   slices are copies; and that objects of a Z-stack are counted by their labels.
 - "Not looked at" (also `not_checked` in `report_findings.json`) names differences between images where
   a repeat has too few images to compare them.
+- When the bright area is at least 1.5 times the outlined area in every condition, one line under
+  "Masks" says so: this can be normal, or cells are missed everywhere. It is no warning.

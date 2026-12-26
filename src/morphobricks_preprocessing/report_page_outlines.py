@@ -4,6 +4,7 @@ Everything comes from what the run and the mask step already measured; nothing i
 
 - :func:`missing_outlines`: conditions in which the bright part of a stain covers much more of the
   image than the outlines that follow that stain, although it does not in another condition;
+- :func:`uncovered_line`: the masks whose stain covers much more in every condition: one line;
 - :func:`alone_card`: outlines without a partner, such as cells without a nucleus, when they are a
   large share in a condition;
 - :func:`empty_times_card`: the time points of a movie without any outline;
@@ -147,6 +148,27 @@ _USABLE = (
     "Not used: time-lapses, Z-stacks, very large images, images in which the stain does not stand "
     "out clearly, and outlines that do not follow it."
 )
+
+
+def uncovered_line(inputs: PageInputs, masks: Iterable[str]) -> str:
+    """Return the line on masks whose outlines cover their stain in no condition; else empty.
+
+    The same limit as :func:`missing_outlines`. No condition is the usual one here, so it is a
+    fact to look at, never a warning (owner decision, 26 December 2026).
+    """
+    found = [m for m in outlined(inputs, masks) if m.ratios and not m.covers]
+    if not found:
+        return ""
+    where = "every condition"
+    if len({f.labels[0] for f in inputs.manifest.files}) == 1:
+        where = "this run"
+    elif any(m.left_out for m in found):
+        where += " that could be checked"
+    return (
+        f"In {where}, the bright area is much larger (at least {LISTED_FOLD:g} times) than the "
+        f"outlines of {named([m.mask for m in found])}. This can be normal (a stain larger than "
+        "the outline), or cells are missed everywhere: look at a few images."
+    )
 
 
 def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
@@ -539,4 +561,5 @@ __all__ = [
     "not_compared",
     "outlined",
     "row_marks",
+    "uncovered_line",
 ]
