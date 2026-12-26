@@ -122,6 +122,10 @@ ENOUGH = "Enough biological repeats:"
 _CELLS = "You can compare cells or images between conditions, as an exploration."
 _EXPLORE = f"{ENOUGH} no. {_CELLS}"
 _UNKNOWN = f"{ENOUGH} not known. {_CELLS}"
+_ONE = (
+    "This run has one condition, so there are no conditions to compare. You can still compare its "
+    "cells or images with each other, as an exploration."
+)
 _SHORT = "comparing conditions is an exploration"
 _NEEDED = (
     f"To say that a difference is reproducible, at least {MIN_REPRODUCIBLE} biological repeats "
@@ -152,7 +156,7 @@ def short_comparison(inputs: PageInputs) -> str:
     if not found:
         return "the biological repeats are not known"
     if len(found) == 1:
-        text = "one condition, nothing to compare it with"
+        text = "one condition, so no conditions to compare"
     elif undescribed_repeats(inputs):
         text = f"{_SHORT}, the biological repeats are not described"
     elif not (few := [c for c, repeats in found.items() if len(repeats) < MIN_REPRODUCIBLE]):
@@ -200,14 +204,13 @@ def comparison_text(inputs: PageInputs) -> str:
     found, together = repeats_by_condition(inputs), TIME_POINTS if over_time(inputs) else ""
     if not found:
         if len({f.labels[0] for f in inputs.manifest.files}) < 2:
-            return "This run has one condition, so there is nothing to compare it with."
+            return f"{_ONE} {together}".rstrip()
         return (
             f"{_UNKNOWN} The run records no declared biological repeats, so this cannot show that "
             f"a difference is reproducible. {together}"
         ).rstrip()
     if len(found) == 1:
-        text = "This run has one condition, so there is nothing to compare it with."
-        return " ".join([text, *channel_gaps(inputs, found)])
+        return " ".join([_ONE, *filter(None, [together]), *channel_gaps(inputs, found)])
     single = [inputs.condition(c) for c, repeats in found.items() if len(repeats) == 1]
     few = any(len(repeats) < MIN_REPRODUCIBLE for repeats in found.values())
     if undescribed_repeats(inputs):

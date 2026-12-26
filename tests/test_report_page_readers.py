@@ -86,6 +86,8 @@ def test_cleaning_is_for_a_shadow_and_the_alignment_for_dark_corners(uneven, sha
     assert ("clean the light path" in steps) is shadow
     assert ("field stop" in steps) is uneven
     assert "flat-field (shading) correction" in steps and "positions" not in steps
+    assert "If it is the light: before you measure" in steps  # never without that condition
+    assert "If it is the sample, do not correct it." in steps
 
 
 # Folds --------------------------------------------------------------------------------------

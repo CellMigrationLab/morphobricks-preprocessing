@@ -60,14 +60,17 @@ def copies_card(inputs: PageInputs) -> list[Action]:
     if not rows:
         return []
     stacks = plural(len(copies), "Z-stack")
+    found = [c for channels in copies.values() for c in channels.values()]
+    same, pairs = sum(c.same for c in found), sum(c.pairs for c in found)
     return [
         Action(
             "check",
             f"Neighbouring slices are the same image in {stacks}",
-            "Every pixel is equal. Two recordings differ at least by the noise of the camera, so "
-            "one slice is a copy of the other: the focus may not have moved, or a program wrote "
-            "or filled in the slice twice. Images without noise, such as simulated or strongly "
-            "processed ones, can also be alike.",
+            f"In {stacks}, {same:,} of {pairs:,} slices have exactly the pixels of the slice "
+            "before, all channels counted. Two recordings differ at least by the noise of the "
+            "camera, so one slice is a copy of the other: the focus may not have moved, or a "
+            "program wrote or filled in the slice twice. Images without noise, such as "
+            "simulated or strongly processed ones, can also be alike.",
             (
                 "Open the Z-stack in the microscope's software or in Fiji and go through these "
                 "slices: does the picture change?",
@@ -114,7 +117,8 @@ def ends_card(inputs: PageInputs) -> list[Action]:
             f"The first or last slice cuts objects: {'; '.join(every)}",
             "These objects of the masks are on the first or the last slice, so the rest of them "
             "may lie outside the Z-stack. This is normal when a part of a thicker sample was "
-            "imaged on purpose. Their volume and height are then too small.",
+            "imaged on purpose. Their volume and height are then too small. Labels are counted: "
+            "the numbers are right only if an object keeps its label from slice to slice.",
             (
                 "Look whether the share is alike in the conditions: if not, volumes differ for "
                 "that reason alone.",

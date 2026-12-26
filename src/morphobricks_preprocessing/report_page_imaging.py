@@ -124,17 +124,20 @@ def setting_facts(inputs: PageInputs) -> list[str]:
     The settings (:func:`settings_apart`) and the background, which is named by the same rule and
     a size (:func:`backgrounds`).
     """
-    found = [f"{name}: {values}" for name, values in settings_apart(inputs).items()]
-    found += [b.text(inputs) for b in backgrounds(inputs)]
-    lacking = [unmeasured(inputs)] if unmeasured(inputs) else []
-    if not found:
-        return lacking
-    return [
-        "Imaged differently between conditions, which can look like an effect of the condition. "
-        + "; ".join(found)
-        + ".",
-        *lacking,
-    ]
+    settings = [f"{name}: {values}" for name, values in settings_apart(inputs).items()]
+    dark = [b.text(inputs) for b in backgrounds(inputs)]
+    found = []
+    if settings:
+        found.append(
+            "Imaged differently between conditions, which can look like an effect of the "
+            f"condition. {'; '.join(settings)}."
+        )
+    if dark:
+        found.append(
+            "The background differs between conditions, because of the imaging or the sample. "
+            f"{'; '.join(dark)}."
+        )
+    return found + ([unmeasured(inputs)] if unmeasured(inputs) else [])
 
 
 def planes_compared(inputs: PageInputs) -> bool:
@@ -253,7 +256,8 @@ def background_card(inputs: PageInputs) -> list[Action]:
         Action(
             "check",
             f"The background of {named([b.channel for b in found])} differs between conditions",
-            "The darkest pixels of the middle image are the background. "
+            "The darkest pixels of an image are taken as its background. Where the sample fills "
+            "the image, they are sample. In the middle images, "
             + " ".join(said)
             + " Another exposure, laser or lamp power, gain or camera offset does this, and so can "
             "haze, unbound stain or cells that fill the image. Such a difference is in every "
@@ -262,10 +266,11 @@ def background_card(inputs: PageInputs) -> list[Action]:
                 "Look up the exposure, the laser or lamp power, the gain and the camera settings "
                 "of each condition, and the day it was imaged.",
                 "If they differ, do not compare the brightness of this channel between these "
-                "conditions. Shape and position can still be compared.",
+                "conditions. Before you compare shape or position, look whether the outlines fit "
+                "equally well in each condition.",
                 "If they are the same, open an image of each condition with one display range: is "
-                "the background haze, unbound stain, or an image full of cells? Subtract the "
-                "background of each image before you compare brightness.",
+                "it haze or unbound stain, or an image full of cells? Subtract the background only "
+                "where you can see a part of the image without sample.",
             ),
             "<h3>The middle image of each condition</h3>"
             + table_html(headers, rows, numeric=(2, 3, 4))

@@ -199,8 +199,8 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
             f"The outlines of {named(masks)} may not match the image in {where}",
             f"In {'this image' if len(paths) == 1 else 'these images'}, no channel is clearly "
             f"brighter or dimmer inside the outlines than outside. In {others} one is. "
-            "This is expected where the stain is absent, such as in a negative control or a "
-            "knock-out. Otherwise the mask file may belong to another image, or be shifted or "
+            "This is expected where the stain is weak or absent, such as in a negative control or "
+            "a knock-out. Otherwise the mask file may belong to another image, or be shifted or "
             f"turned; or most cells may have no outline.{_other_masks(inputs, found)}",
             (
                 "Open the image with its mask: do the outlines lie on the cells, and do most cells "
@@ -223,7 +223,8 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
 
 
 CUT_ONES = (
-    " Large ones are cut more often, so measuring only whole ones leaves out more large ones."
+    " A cut outline shows only a part of its object, so leave it out of sizes and shapes. Large "
+    "ones are cut more often, so measuring only whole ones leaves out more large ones."
 )
 
 
@@ -323,7 +324,7 @@ def _compared(inputs: PageInputs) -> str:
     note = (
         f"Middle values over {follows.compared:,}{some} {images}. Pairs of 100: of 100 random "
         "pairs of one pixel inside the outlines and one outside, how many differ in the same "
-        "direction. "
+        "direction (a pair of equal pixels counts as half). "
         "50 is no difference, 100 a complete one. In a large run, most images are compared in "
         "the chosen channel only. It chooses the channel shown and says nothing "
         "about the quality of the masks. Compared on reduced pixels, the first time point, and "

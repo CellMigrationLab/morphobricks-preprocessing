@@ -37,6 +37,7 @@ from morphobricks_preprocessing.report_page_outlines import (
     empty_times_card,
     missing_outlines,
     missing_title,
+    uncovered_line,
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_summary import experiment_card
@@ -230,6 +231,46 @@ def test_the_images_with_few_outlines_stay_on_the_card(inputs):
     calm = replace(page, qc_rows=())
     (card,) = objects_card(calm)
     assert card.kind == "know" and card.steps[-1] == COMPARE
+
+
+LARGER = "the bright area is much larger (at least 1.5 times) than the outlines of "
+
+
+def test_outlines_smaller_than_the_stain_in_every_condition_are_one_plain_line(inputs):
+    page = experiment(inputs, {"ctrl": 1.6, "drug": 4.0})
+    first = experiment_card(page)
+    assert first.count(f"<li>In every condition, {LARGER}") == 1
+    assert "This can be normal" in first and "missed everywhere: look at a few images." in first
+    assert objects_card(page) == [] and OUTLINES not in first  # a fact, no warning
+    calm = experiment(inputs, {"ctrl": 1.4, "drug": 1.4})
+    assert [a.title for a in actions(page, ())] == [a.title for a in actions(calm, ())]
+    only = experiment(inputs, {"ctrl": 2.0})
+    assert uncovered_line(only, ["Cells"]).startswith(f"In this run, {LARGER}Cells. ")
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"bright": {"ctrl": 1.4, "drug": 4.0}},  # covered in one condition: the card says it
+        {"bright": {"ctrl": 1.1, "drug": 1.4}},  # under the limit
+        {"bright": {"ctrl": 2.0, "drug": 4.0}, "each": 4},  # too few images to compare
+        {"bright": {"ctrl": 2.0, "drug": 4.0}, "value": 0.5},  # does not follow the stain
+        {"bright": {"ctrl": 2.0, "drug": 4.0}, "clear": 0.5},  # no clear stain
+    ],
+)
+def test_no_line_on_smaller_outlines_without_the_evidence(inputs, changed):
+    page = experiment(inputs, **changed)
+    assert uncovered_line(page, ["Cells", "Nuclei"]) == "" and LARGER not in experiment_card(page)
+
+
+def test_the_line_on_smaller_outlines_says_when_a_condition_could_not_be_checked(inputs):
+    page = experiment(inputs, {"ctrl": 2.0, "faint": 4.0})
+    rows = tuple(
+        replace(r, qc=replace(r.qc, otsu_separation=0.5)) if "faint" in r.relative_path else r
+        for r in page.qc_rows
+    )
+    line = uncovered_line(replace(page, qc_rows=rows), ["Cells"])
+    assert line.startswith(f"In every condition that could be checked, {LARGER}Cells. ")
 
 
 # One wrong mask puts all masks of the image in doubt ---------------------------------------------

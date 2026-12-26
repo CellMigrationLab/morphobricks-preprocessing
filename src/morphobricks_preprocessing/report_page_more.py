@@ -481,6 +481,11 @@ LIMITS = (
     "Whether a stain is what its label says. Two channels exchanged in the same way everywhere "
     "are not seen.",
     "Why a repeat or an image differs: it can be the microscope, the preparation or the biology.",
+    "Whether the conditions were imaged with the same exposure, laser or lamp power and gain: "
+    "these settings are not read from the files.",
+    "Whether most images of a repeat share a fault. An image is compared with the others of its "
+    "condition and repeat only, so when about half of them are wrong in the same way, none is "
+    "named.",
     "Whether an image is in focus. The image measures describe: a bright area is not always "
     "cells, a low local variance is not always blur, and uneven tiles can be the sample or the "
     "light.",
