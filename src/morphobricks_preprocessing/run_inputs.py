@@ -23,8 +23,6 @@ transposed, and no file is read once it changed:
   :func:`.run_inputs_checks.refuse_rewritten_masks`), and refuses one whose content changed even
   with its fingerprint kept (``open(..., verify_content=)`` turns this on or off); an image only
   touched is refused with reason ``touched`` (1 Dec 2026);
-- :meth:`RunInputs.refuse_changed_content` makes that comparison again: a brick calls it after its
-  last read and before it publishes a result (24 Dec 2026);
 - masks are read by the recorded pairing only, with preprocessing's reader and its label
   check (:func:`.masks.check_labels`); a run that recorded a 2-D mask shared by every
   plane (``shared: true``, v0.4.0 release candidates) is refused.
@@ -86,7 +84,6 @@ from .run_inputs_checks import (
     check_table_version,
     read_records,
     recorded_extent,
-    refuse_changed_since_opened,
     refuse_moved,
     refuse_rewritten_masks,
     refuse_stale_images,
@@ -390,17 +387,6 @@ class RunInputs(
         VC4). Nothing is guessed.
         """
         return self._entry(fov).sizes_by_role()
-
-    def refuse_changed_content(self, *, progress: Checking | None = None) -> None:
-        """Refuse the run when an image or a mask is no longer as the run recorded it.
-
-        A brick calls it after its last read and before it publishes (contract §21.1): every
-        image and mask is compared with the run's fingerprint and, when recorded, its content
-        SHA-256, whatever the open's ``verify_content``. A file with another time stamp (a backup,
-        a sync) and the recorded content is accepted. ``progress`` is :meth:`open`'s.
-        :class:`RunFolderError` ``RUN_FOLDER_STALE`` names every changed file and its reason.
-        """
-        refuse_changed_since_opened(self, progress or quiet)
 
     def _check_files(
         self, checking: Checking = quiet, memo: ContentMemo | None = None, verify: object = None

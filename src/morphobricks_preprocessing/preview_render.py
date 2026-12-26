@@ -42,7 +42,7 @@ _TINT_SHARE = 0.4
 FLAT, NO_FINITE, NORMAL = "flat", "no_finite", "normal"
 COMPOSITE = "composite"
 COLOURS = ("red", "green", "blue")
-ZLIB_LEVEL = 6
+ZLIB_LEVEL = 3
 """The zlib level of every PNG :func:`png_bytes` writes (previews and inspection thumbnails)."""
 
 

@@ -426,4 +426,4 @@ def test_the_palette_and_overlay_constants_are_the_contracts():
         (204, 121, 167),
     )
     assert (OVERLAY_OPACITY, OUTLINE_COVERAGE, UNDEFINED_COLOUR) == (0.4, 0.5, (255, 0, 255))
-    assert (FLAT_GREY, MAX_SIDE, ZLIB_LEVEL) == (128, 1024, 6)
+    assert (FLAT_GREY, MAX_SIDE, ZLIB_LEVEL) == (128, 1024, 3)

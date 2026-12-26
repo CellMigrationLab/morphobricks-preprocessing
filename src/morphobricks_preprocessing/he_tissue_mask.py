@@ -69,7 +69,6 @@ from .he_tissue_reuse import (
     collision,
     differences,
     existing_line,
-    refuse_earlier,
     refuse_other_rule,
 )
 from .he_tissue_rule import (
@@ -408,7 +407,7 @@ def prepared(
     ------
     ValueError, ImportError, RunInputsError
         As :func:`resolved_fov`, :func:`current_rule`, the output checks, a mask type holding
-        masks of the earlier layout (:func:`.he_tissue_reuse.refuse_earlier`) or another rule's, an
+        a lineage line without ``purpose`` or masks of another rule, an
         inspection that cannot be written (:func:`.he_tissue_inspection.check_ready`) and an
         existing output that is not this computation as far as can be told without pixels.
     """
@@ -423,7 +422,6 @@ def prepared(
     listed = None if checks is None else checks.type_files
     target = (found.relative_path, output_mask_id, OPERATION, "this helper", listed)
     relative = output_target(run, *target)
-    refuse_earlier(run, output_mask_id)
     refuse_other_rule(run, output_mask_id, record)
     planned = _planned(run, found, relative, output_mask_id, record)
     existing = existing_line(run, relative, planned, before_read=True)

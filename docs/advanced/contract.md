@@ -537,8 +537,6 @@ Every read checks the file's fingerprint again (metadata: a rewrite of the same 
 time set back is not seen). With `verify_content` true, or None for a run that recorded content
 SHA-256s (§9), `open` also checks every image's and mask's `content_sha256` once; true for a run that
 recorded none is `RUN_FOLDER_CONTENT_NOT_RECORDED` (§21.1).
-`RunInputs.refuse_changed_content(*, progress=None)` compares every image and mask with the run again
-(§21.1): a brick calls it after its last read and before it publishes a result.
 The copies' SHA-256 is checked once, when the run is opened, for every
 image the run recorded (`conversion_check`): each copy is read whole then, so opening a
 run on named-axis copies costs one read of those copies (the excluded images' copies are
@@ -1138,7 +1136,7 @@ consuming bricks use: `RunInputs`'s public methods and their signatures (`open` 
 `read_mask_window`, `mask_window_plan`, `read_objects`, `objects_read_plan`, `histograms`,
 `description`, `section_digests`, `images_without_header_channel_names`, `channel_index`,
 `references`, `mask_semantics`, `mask_check_status`, `require_checked`, `resolve_request`,
-`check_consumer` and `check_consumer_file` (Spec ADR 0010 VC10, §9.6), `report_findings` (§9.5), `refuse_changed_content` (§21.1),
+`check_consumer` and `check_consumer_file` (Spec ADR 0010 VC10, §9.6), `report_findings` (§9.5),
 `repeat_groups` (Spec ADR 0012), and the Spec ADR 0005 helpers `binary_to_instances`,
 `classes_to_binary` (§15.2), `he_tissue_mask` and `preview_he_tissue_mask` (§15.3)), its two
 properties `files` (the manifest entries) and `projection`, and no other public name (there is
@@ -1994,8 +1992,8 @@ or dtype are ignored; an image that is not the run's (`RunInputsError`); a unit 
 than 3; a run without a masks folder (not for the preview); an unknown rule; scikit-image missing
 (`ImportError` naming the extra); an output mask ID refused as in §15.2 (experiment-v1 §3.2, a
 declared ID, a case collision with a declared mask ID or source type, a mask type holding files
-without a published `he_tissue_mask` line); a mask type holding a tissue mask written before
-compression and `purpose` (below); an existing output whose line differs from this call
+without a published `he_tissue_mask` line); a mask type holding a lineage line without
+`purpose` (below); an existing output whose line differs from this call
 in anything known before the read; an `inspection` other than the three values, an image key
 the inspection writer cannot name (§24) or an `inspection/` the new mask's pictures cannot go
 into (below). The plane is read with `RunInputs.read_plane` and its
@@ -2117,15 +2115,12 @@ included), and every line with `reusable` false. An unverified mask is written b
 The stored file must also be laid out as written (one page, the planned shape, `uint8`, deflate
 strips of the planned height) before its digest is compared.
 
-**Masks written before compression and `purpose`** (preprocessing up to this release:
-uncompressed, one strip, a line without `purpose`; Spec ADR 0015 F3). Their lines are still read
-(ADR 0005, owner decision 13: a version set applies to requests and reuse, not to reading old
-records). They are never migrated (ADR 0005, owner note of 15 December 2026), so they are **never reused and never mixed
-with new masks**: a call on a mask type whose `mask_lineage.jsonl` holds such a line is refused
-for every image, before any pixel is read, naming the masks and the rebuild (another output mask
-ID, declared `binary` and checked by the mask step; or the old mask type removed and the command
-run again). Nothing is converted in place. An uncompressed file under a line with `purpose` is a
-collision ("stored uncompressed").
+**Masks written before compression and `purpose`** (preprocessing 0.10: uncompressed, one strip, a
+line without `purpose`; Spec ADR 0015 F3) are no longer read (owner, 26 December 2026): their line
+is refused, before any pixel is read, naming the rebuild (another output mask ID, declared `binary`
+and checked by the mask step; or the old mask type removed and the command run again). Nothing is
+converted in place. An uncompressed file under a line with `purpose` is a collision ("stored
+uncompressed").
 
 **Inspection outputs (Spec ADR 0015 I1, I2; `he_tissue_inspection`).** `inspection =
 "thumbnails"` (the default; the command's `--inspection`, `RouteChoice(..., inspection)`),
@@ -2646,9 +2641,9 @@ with one `RunFolderError` (a `RunInputsError`) per code, built by the code's one
 changed after the open returned, when a brick reads it (`read_image`, `read_plane`, the window and
 mask readers, `description()`, the run-level scaling fit), is `RUN_FOLDER_STALE` built with
 `run_folder_stale(..., at_read=True)`: the same code, paths, reasons and text, ending "The file(s)
-named were not read." instead, since other files may have been read by then. **At the end** of a
-brick's work, `RunInputs.refuse_changed_content()` (below) uses `at_end=True`: the same again, ending
-"Do not use results computed from the file(s) named.", since they were read.
+named were not read." instead, since other files may have been read by then. **At the end** of the
+mask step, a mask changed since the run is the same again with `at_end=True`, ending "Do not use
+results computed from the file(s) named.", since it was read.
 
 | Code | When | Constructor |
 |---|---|---|
@@ -2685,7 +2680,7 @@ readers; `run` and the mask step give the first for a newer run manifest (§9.2)
 |---|---|
 | `fingerprint` | the file's size or modification time differ, or it is gone, and whether its content changed is not known (no content SHA-256 recorded for it, or the open did not verify content) |
 | `content` | its SHA-256 differs from the recorded one |
-| `touched` | its size or modification time differ but its content SHA-256 is the recorded one (an image or a mask, when the open verifies content); refused at the open, accepted by `refuse_changed_content` |
+| `touched` | its size or modification time differ but its content SHA-256 is the recorded one (an image or a mask, when the open verifies content); refused at the open |
 | `added` | `calibration.csv` or `ignored_masks.toml` added since the run |
 
 **A stale image's or mask's reason.** An image or mask whose fingerprint (size, modification
@@ -2706,18 +2701,6 @@ SHA-256 is refused with `RUN_FOLDER_CONTENT_NOT_RECORDED` before any image is ch
 is a `TypeError`. Reads after the open check fingerprints only, whatever the mode, with one
 exception: the run-level scaling fit from the table (§22) also hashes each image it fits again
 when the run recorded content SHA-256s.
-
-**`RunInputs.refuse_changed_content(*, progress=None)`** (owner, 24 December 2026). For the end of a
-brick's work: called once, after its last read and before it publishes, so that no result is made
-from a file rewritten meanwhile. It compares every image and mask of the run with what the run
-recorded: the fingerprint and, for a run that recorded content SHA-256s, the content, each file read
-whole once, also after `open(..., verify_content=False)`. For a run that recorded none (or a mask of a
-run made before manifest version 8) the fingerprint is all there is. Changed files are one
-`RUN_FOLDER_STALE` naming images and masks together, each with its reason. A file whose time stamp
-changed (a backup, a sync) but whose content SHA-256 is the recorded one is accepted here, not when
-a run is opened (owner, 24 December 2026). The refusal is never
-`RUN_FOLDER_MOVED`, and files added since are not looked for. A changed mask needs a new `run`, which
-records the masks, and then the mask step: the mask step alone records no mask content.
 
 `A_DESCRIPTION_REQUIRED` and `A_DRAFT_REFUSED` keep their classes (a draft stays
 `A_DRAFT_REFUSED` before a stale description). OME-Zarr images without the `zarr` extra are
@@ -2928,7 +2911,7 @@ This section fixes the rendering; the `inspection` setting, the `inspection/` fo
 | Class images | 2-D integer images with 2 to `MAX_CLASSES` = 256 declared, distinct classes (more, or a value not declared, is refused: a label image of object IDs is never drawn as classes); each block takes the class with the most pixels, a tie going to the class declared first; declared class `k` is coloured `OVERLAY_PALETTE[k]` for `k < 7`, then HSV hue `((k - 7) × CLASS_HUE_STEP) mod 1` (`CLASS_HUE_STEP` = 0.618033988749895), saturation `CLASS_SATURATION` = 0.65, value `CLASS_VALUE` = 0.9, each channel `round(255 × c)`; the record's `colour_scale` is `display_only` with no limits and its `classes` |
 | Pictures with a legend (`inspection_key`, opt-in: `InspectionWriter.keyed`) | the same geometry, colours and encoder, then a white band of `KEY_ROWS` = 144 rows (at least `KEY_WIDTH` = 624 wide) with a title, a legend and up to four lines of text in fixed 5 × 7 dot letters, never a system font; the file stays within 1024 pixels a side, so `f = ceil(max(H / 880, W / 1024))` (`keyed_grid`) |
 | Windows that split blocks (`BlockSums`) | whole-number sums (a float first rounded to a multiple of 2⁻³⁰), so any windows in any order and from any thread give the same bytes; a window given twice counts once |
-| File | 8-bit PNG (grey or RGB), chunks IHDR, IDAT and IEND only, unfiltered rows, one zlib stream at level `ZLIB_LEVEL` = 6; no time, host, path or text |
+| File | 8-bit PNG (grey or RGB), chunks IHDR, IDAT and IEND only, unfiltered rows, one zlib stream at level `ZLIB_LEVEL` = 3; no time, host, path or text |
 | Record | `Thumbnail.record()`: `colour_scale`, `limits` (or null), `size`, `source_size`, `factor`, `regions`, `undefined` (thumbnail pixels drawn undefined), `classes` (or null): plain data for an `inspection.json` entry; with a legend also `key` (the file's `size`, `title`, `lines`; `size` outside it stays the picture's) |
 
 Equal inputs give equal bytes on every run (IC2). Across machines the decoded pixels are equal;
@@ -3087,7 +3070,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Image QC metrics (definitions, blanks, blocks, reuse) | — | §9, §19 | `test_image_qc.py`, `test_image_qc_reasons.py`, `test_image_qc_blocks.py`, `test_image_qc_memory.py`, `test_image_qc_reuse.py`, `test_image_qc_run.py`, `test_numpy_floor.py`; gate G6 (`TILE_GRID`, `ENTROPY_BINS`); Review: quoted numeric observations, the no-extra-read performance | `image_qc.py`, `image_qc_sums.py`, `image_qc_table.py`, `image_qc_record.py`, `plane_binning.py` |
 | Aperio SVS slides (baseline only, `MPP`, associated images ignored) | — | §1, §2, §17, §20 | `test_svs_slide.py`, `test_check_record.py`, `test_discovery.py` | `svs_slide.py`, `metadata.py`, `physical_sizes.py` |
 | Header reading for other tools | — | §20 | `test_check_metadata_allow_z.py`, `test_physical_sizes.py`, `test_absent_axis_sizes.py`, `test_header_axes.py` | `metadata.py`, `physical_sizes.py` |
-| Run-folder entry: refusals (`RUN_FOLDER_*`, `ENTRY_*`) | ADR 0007 | §9.1, §21.1, §21.2 | `test_run_folder_errors.py`, `test_stale_reasons.py`, `test_read_time_refusal.py`, `test_refuse_changed_content.py`, `test_entry_record.py`, `test_entry_identity.py`; gate G13 (code names); Review: MorphoCoverage's copies of the texts | `run_folder_errors.py`, `run_inputs_checks.py`, `entry_errors.py` |
+| Run-folder entry: refusals (`RUN_FOLDER_*`, `ENTRY_*`) | ADR 0007 | §9.1, §21.1, §21.2 | `test_run_folder_errors.py`, `test_stale_reasons.py`, `test_read_time_refusal.py`, `test_rewritten_files.py`, `test_entry_record.py`, `test_entry_identity.py`; gate G13 (code names); Review: MorphoCoverage's copies of the texts | `run_folder_errors.py`, `run_inputs_checks.py`, `entry_errors.py` |
 | Run-folder entry: settings & record | ADR 0007; ADR 0011; ADR 0013 | §21.3, §21.4, §21.5, §21.6 | `test_entry_settings.py`, `test_entry_defaults.py`, `test_entry_record.py`, `test_entry_identity.py`, `test_result_libraries.py`, `test_entry_public_names.py`, `test_testing_spy.py`; gates G11, G12; Review: "only declared defaults" at run time | `entry_settings.py`, `entry_defaults.py`, `entry_result.py`, `entry_declaration.py`, `entry_record.py`, `entry_publish.py`, `testing_folder_states.py` |
 | Run-level fits & border rule | ADR 0012 | §22 | `test_scaling_fit.py` (bit-identical references, refusals, border rule equal to CellPatcher's); Review: that every brick calls the border rule | `run_inputs_groups.py`, `scaling_fit.py`, `fit_errors.py`, `border_rule.py` |
 | Thin routes & route equivalence | ADR 0014 | §0, §9.2 | `test_route_equivalence.py`, `test_notebook_*.py` (headless); gates G9, G10, G14; Review: notebook text and layout | `workflow.py`, `cli*.py`, `notebook*.py` |
