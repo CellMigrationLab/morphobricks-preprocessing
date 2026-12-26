@@ -400,6 +400,22 @@ def test_workers_given_on_the_command_line_drop_the_files_max_ram(
     assert capsys.readouterr().out.count(line) == 1
 
 
+def test_the_defaults_a_settings_file_leaves_out_are_listed(tmp_path, experiment, capsys):
+    settings = _settings(tmp_path, "outlier_limit = 4.0")
+    argv = ["run", experiment, "--axes", "TYX", "--output", tmp_path / "out"]
+    assert main_described([*argv, "--settings", settings]) == 0
+    out = capsys.readouterr().out
+    assert "settings were left out, so their defaults are used" in out
+    listed = out.split("settings file.\n", 1)[1].split("\n\n", 1)[0]
+    assert "min_images = 5" in listed and "outlier_limit" not in listed
+    # The earlier run's values are not defaults; without a file nothing is listed.
+    assert main_described([*argv, "--settings", settings]) == 0
+    again = capsys.readouterr().out.split("settings file.\n", 1)[1].split("\n\n", 1)[0]
+    assert "memory_limit = 1073741824" in again and "min_images" not in again
+    assert main_described(argv) == 0
+    assert "left out" not in capsys.readouterr().out
+
+
 def test_a_cap_given_on_the_command_line_drops_the_files_number_of_workers(
     tmp_path, experiment, monkeypatch, capsys
 ):

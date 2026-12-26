@@ -488,6 +488,8 @@ def _print_inputs(args: argparse.Namespace, plan: PreprocessingPlan, request: Ru
     print(f"Image type: {plan.image_type_used or 'not stated'}")
     print(image_type_note(plan.image_type_source, plan.image_type, plan.image_type_used))
     print()
+    if args.settings and (left := request.defaults_text()):  # a file may leave settings out
+        print(f"{left}\n")
     if plan.reread is not None and args.mode != FULL:
         print(f"{plan.reread}\n", flush=True)
     _print_cost(plan, request)

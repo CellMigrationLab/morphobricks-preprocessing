@@ -144,6 +144,10 @@ settings_version = 1
 outlier_limit = 4.0
 ```
 
+`run --settings FILE` prints the settings that were left at their default. The run's records hold
+the values, not whether you wrote them: a short and a complete file with the same values give
+identical records.
+
 **Complete files**, written by `save_settings` or the command `settings -o`, name every setting
 that has a declared default, so they set those keys to the file's values rather than inheriting
 them. Unset `bin_count` and `verify_content` can still inherit; unset `max_ram` uses the

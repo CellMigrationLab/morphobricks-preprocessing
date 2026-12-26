@@ -131,8 +131,8 @@ def entry_setting_missing(
 ) -> EntryError:
     """Return ``ENTRY_SETTING_MISSING``: every required setting that no file gives, at once.
 
-    A setting is missing when no settings file, earlier output, Spec default, notebook device or
-    single allowed value gives it, ``defaults.toml`` notwithstanding (ADR 0007 R2), or when the
+    A setting is missing when it has no default and no settings file, earlier output, notebook
+    device or single allowed value gives it (ADR 0007 RE5), or when the
     file still holds a ``"<CHOOSE: ...>"`` placeholder.
 
     ``writes`` is the brick's command that writes a settings file to fill, when it is not

@@ -44,9 +44,7 @@ import os
 import re
 import warnings
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
 from pathlib import Path
-from types import MappingProxyType
 
 from ._io import file_sha256, new_name  # the one file digest (ADR 0014 S2)
 from .entry_errors import (
@@ -70,6 +68,7 @@ from .entry_publish import check_output_place as check_output_place
 from .entry_publish import default_output as default_output
 from .entry_publish import publish as publish
 from .entry_publish import staging_folder as staging_folder
+from .entry_result import EntryResult as EntryResult
 
 ENTRY_VERSION = 1
 """The record version this package writes and reads."""
@@ -116,37 +115,6 @@ def identity_warning(record: Mapping, output: str | os.PathLike | None = None) -
         "will never be reused: a later run or check with this output is refused with "
         f"ENTRY_IDENTITY_UNCERTAIN. {fix}"
     )
-
-
-@dataclass(frozen=True)
-class EntryResult:
-    """What a brick's entry returns (ADR 0007 "The entry contract").
-
-    Attributes
-    ----------
-    output
-        The output folder.
-    reused
-        True when an equal output was reused: nothing computed, nothing written.
-    record
-        The output's record, read-only.
-    """
-
-    output: Path
-    reused: bool
-    record: Mapping[str, object]
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "record", _frozen(self.record))
-
-
-def _frozen(value: object) -> object:
-    """Return ``value`` with every mapping read-only and every list a tuple."""
-    if isinstance(value, Mapping):
-        return MappingProxyType({k: _frozen(v) for k, v in value.items()})
-    if isinstance(value, list | tuple):
-        return tuple(_frozen(v) for v in value)
-    return value
 
 
 def canonical_json(value: object) -> str:
