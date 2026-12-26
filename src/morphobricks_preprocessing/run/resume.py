@@ -37,6 +37,7 @@ from ..plane_errors import image_at_fault
 from ..planes import PlaneReadError
 from ..validation import ValidationIssue
 from ..versions import versions_known
+from .image_reads import ImageReads
 from .preflight import Preflight
 from .rows import ChannelReadError, _read_file
 from .staging import StagedFile, discard_staged, load_staged, stage_file, staging_key
@@ -131,6 +132,8 @@ class FileJob:
     _already_read
         But those of the images this very run read, before it started again without a damaged
         one (:mod:`._damaged_step`): they count as read, not as resumed.
+    reads
+        What the registration of one image already read of it (:mod:`.image_reads`), or None.
     """
 
     pre: Preflight
@@ -140,6 +143,7 @@ class FileJob:
     output: Path
     full: bool
     _already_read: frozenset[str] = frozenset()
+    reads: ImageReads | None = None
 
 
 def changed_during_check(job: FileJob) -> list[str]:
@@ -441,6 +445,11 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
     labels = job.entries[rel].labels
     if _is_volume(job, rel):
         return _read_volume_between(job, rel, expected)
+    # Without the experiment folder: the image may be read again from another copy of it.
+    key, dtype = RowKey.of(job.entries[rel], job.settings, ""), job.pre.metadata.dtype.name
+    known = None if job.reads is None else job.reads.pixels(key, dtype)
+    if known is not None:
+        return known if current_fingerprint(root / rel) == expected else FileRead(rel, CHANGED)
     try:
         rows, ranges, qc, light = _read_file(
             root / rel,
@@ -460,7 +469,10 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
         return _failed(job, rel, (cause,), image_at_fault(exc))
     if current_fingerprint(root / rel) != expected:
         return FileRead(rel, CHANGED)
-    return FileRead(rel, READ, tuple(rows), tuple(ranges), qc=tuple(qc), light=light)
+    found = FileRead(rel, READ, tuple(rows), tuple(ranges), qc=tuple(qc), light=light)
+    if job.reads is not None:
+        job.reads.keep_pixels(key, dtype, found)
+    return found
 
 
 def _failed(job: FileJob, rel: str, failures: tuple[str, ...], damaged: bool) -> FileRead:

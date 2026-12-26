@@ -22,9 +22,10 @@ from ..metadata import TiffMetadata
 from ._damaged_step import damaged_headers
 from .description_run import RunDescription
 from .expected import ExpectedSources
+from .image_reads import ImageReads, known_headers
 from .preflight import Preflight
 from .recorded import ResolvedInputs
-from .steps import Checked, Rows
+from .steps import Checked, Reporting, Rows
 from .workers import Workers
 
 
@@ -49,11 +50,23 @@ class RunOptions:
     """The consumer pick and bundles (``RunMode.consumer``, Spec ADR 0009); None: no check."""
     page: bool = True
     """Whether the report page is made (:attr:`.modes.RunMode.page`)."""
+    reads: ImageReads | None = None
+    """What was already read of the image (:attr:`.modes.RunMode.reads`)."""
     _headers: Mapping[str, tuple[Fingerprint, TiffMetadata]] = field(default_factory=dict)
     """The headers this run already read, when it started again without the images it found
     damaged when it read them (:mod:`._damaged_step`)."""
     _already_read: frozenset[str] = frozenset()
     """The images whose rows this run already read and staged, likewise."""
+
+    @property
+    def known_headers(self) -> dict[str, tuple[Fingerprint, TiffMetadata]]:
+        """The headers that need not be read again while their images are unchanged."""
+        return known_headers(self.reads, self._headers)
+
+    @property
+    def reporting(self) -> Reporting:
+        """Who is told of each read, and the images already read."""
+        return Reporting(self.progress, self.checking, self.memo, self._already_read, self.reads)
 
 
 @dataclass(frozen=True)
@@ -82,6 +95,8 @@ class RunState:
     """As :attr:`.modes.RunMode.checking`: here told each picture of the report page."""
     page: bool = True
     """As :attr:`.modes.RunMode.page`."""
+    reads: ImageReads | None = None
+    """As :attr:`.modes.RunMode.reads`."""
 
     def mask_entry(self) -> dict | None:
         """Return the manifest's ``masks`` entry; None for a run without masks."""

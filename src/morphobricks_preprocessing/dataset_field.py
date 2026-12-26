@@ -45,35 +45,29 @@ import os
 import shutil
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 from .added_folders import _PlanError, _planned_answers, _read_plan
 from .axes import AxisMapping
 from .calibration import Calibration
-from .calibration_io import (
-    CALIBRATION_FILENAME,
-    CalibrationFormatError,
-    read_calibration,
-    write_calibration_file,
-)
+from .calibration_io import CALIBRATION_FILENAME, write_calibration_file
 from .dataset_check import taken_over
 from .dataset_describe import register_dataset
 from .dataset_masks import check_mask_step
-from .dataset_run import plan_preprocessing, preprocess_dataset, resolve_axes
+from .dataset_run import PreprocessingPlan, plan_preprocessing, preprocess_dataset, resolve_axes
 from .dataset_scan import DatasetScan, scan_dataset
 from .discovery import LeafFolder
 from .draft_answers import DraftAnswers
 from .field_files import FieldRefused, keep_projection, place, stated, unchanged
 from .field_fit import experiment_issues, zero_planes
-from .field_masks import FieldMasks, check_masks, declared_masks, stated_mask_axes
+from .field_masks import FieldMasks, check_masks, stated_mask_axes
+from .field_source import FieldSource, read_source
 from .links import is_inside
-from .manifest import RunManifest
 from .published_answers import published_answers, reopen
 from .run import RunResult, preflight
-from .run.description_run import RunDescription, load_description
+from .run.image_reads import ImageReads
 from .run.mask_step import prepare_mask_step
-from .run.recorded import recorded_masks_folder
-from .run.reuse import read_previous, recorded_generation
 from .run_request import recorded_values, resolve_run_request
 from .settings import COMMON
 from .tiff_incomplete import header_values_lost
@@ -102,12 +96,25 @@ class RegisteredField:
     ``image`` is its path relative to the experiment, there and in the small run;
     ``output_folder`` the folder to open with ``RunInputs.open``; ``record`` the
     :data:`FIELD_FILENAME` written once everything else is; ``run`` the run's own result.
+    ``segmented`` is how many seconds Cellpose took to make its masks, None when it made none
+    (:class:`.field_session.FieldSession`).
     """
 
     image: str
     output_folder: Path
     record: Path
     run: RunResult
+    segmented: float | None = None
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What a caller says of an image, as :func:`register_field` takes it."""
+
+    axes: AxisMapping | str | None = None
+    masks: Iterable[str] = ()
+    settle_seconds: float = SETTLE_SECONDS
+    allow_zero_planes: bool = False
 
 
 @dataclass(frozen=True)
@@ -118,46 +125,6 @@ class _Wanted:
     masks: Mapping[str, tuple[str, ...]]
     axes: AxisMapping | str | None
     allow_zero_planes: bool
-
-
-@dataclass(frozen=True)
-class _Source:
-    """The experiment as its published description and its run record it."""
-
-    root: Path
-    output: Path
-    described: RunDescription
-    recorded: RunManifest
-    manifest_sha256: str
-    sizes: Calibration | None
-
-
-def _source(experiment_run: Path) -> _Source:
-    """Read the experiment's description and run manifest; neither opens an image."""
-    generation = recorded_generation(experiment_run)  # before it is read
-    recorded, missing = read_previous(experiment_run)
-    if recorded is None:
-        raise FieldRefused(
-            "experiment_not_preprocessed",
-            f"{experiment_run} holds no run of the experiment: {missing}.",
-            "Describe and preprocess the experiment first, on the images already there.",
-        )
-    described, issues = load_description(experiment_run)
-    if described is None:
-        raise FieldRefused(
-            "experiment_not_described",
-            f"The published description in {experiment_run} is missing or cannot be read.",
-            "Describe the experiment first, or correct the description as the issues say.",
-            issues,
-        )
-    root, sizes = Path(recorded.experiment_root), _stated_sizes(experiment_run)
-    return _Source(root, experiment_run, described, recorded, generation, sizes)
-
-
-def _declared_masks(source: _Source, masks: Iterable[str]) -> FieldMasks:
-    """Return where the experiment's masks of these IDs are found, or refuse them."""
-    folder = recorded_masks_folder(source.recorded)
-    return declared_masks(source.described.description, folder, source.output, masks)
 
 
 def experiment_masks(experiment_run: str | os.PathLike[str], masks: Iterable[str]) -> FieldMasks:
@@ -175,22 +142,7 @@ def experiment_masks(experiment_run: str | os.PathLike[str], masks: Iterable[str
     FieldRefused
         When the experiment has no usable run, does not declare a mask, or has no masks folder.
     """
-    return _declared_masks(_source(Path(experiment_run).resolve()), masks)
-
-
-def _stated_sizes(experiment_run: Path) -> Calibration | None:
-    """Return the experiment's pixel-size statements, or None without any."""
-    path = experiment_run / CALIBRATION_FILENAME
-    if not path.exists():
-        return None
-    try:
-        return read_calibration(path)[0]
-    except (CalibrationFormatError, OSError) as error:
-        raise FieldRefused(
-            "calibration_not_readable",
-            f"The pixel sizes stated in {path} cannot be read: {error}",
-            "Correct that file, or state the pixel sizes of the experiment again.",
-        ) from error
+    return read_source(Path(experiment_run).resolve()).masks(masks)
 
 
 def _not_readable(image: str, issues: Iterable[ValidationIssue] = ()) -> FieldRefused:
@@ -203,7 +155,7 @@ def _not_readable(image: str, issues: Iterable[ValidationIssue] = ()) -> FieldRe
     )
 
 
-def _inherited(scan: DatasetScan, source: _Source, image: str) -> DraftAnswers:
+def _inherited(scan: DatasetScan, source: FieldSource, image: str) -> DraftAnswers:
     """Return the published answers for the one image, its repeat's confirmation kept.
 
     :func:`.published_answers.reopen` takes a repeat's date back when folders left it. Here
@@ -236,7 +188,7 @@ def _inherited(scan: DatasetScan, source: _Source, image: str) -> DraftAnswers:
     return replace(answers, base_sha256="absent", repeats=repeats)
 
 
-def _planned(scan: DatasetScan, source: _Source, leaf: LeafFolder) -> DraftAnswers | None:
+def _planned(scan: DatasetScan, source: FieldSource, leaf: LeafFolder) -> DraftAnswers | None:
     """Return the answers of an image in a planned folder (:mod:`.added_folders`), else None."""
     try:
         plan = _read_plan(source.output)
@@ -245,7 +197,7 @@ def _planned(scan: DatasetScan, source: _Source, leaf: LeafFolder) -> DraftAnswe
     return None if plan is None else _planned_answers(plan, leaf, scan.draft, source.described)
 
 
-def _state_sizes(source: _Source, image: str, output: Path) -> None:
+def _state_sizes(source: FieldSource, image: str, output: Path) -> None:
     """Take over the experiment's pixel-size statements that cover the image."""
     stated = () if source.sizes is None else source.sizes.entries
     covering = tuple(entry for entry in stated if entry.covers(image))
@@ -255,10 +207,15 @@ def _state_sizes(source: _Source, image: str, output: Path) -> None:
 
 
 def _roles(
-    image: str, images: Path, output: Path, axes: AxisMapping | str | None
+    image: str,
+    images: Path,
+    output: Path,
+    axes: AxisMapping | str | None,
+    reads: ImageReads,
 ) -> AxisMapping | None:
     """Return the image's axis roles: those given, else those its own header names."""
-    pre = preflight(images, output)
+    pre = preflight(images, output, recorded=reads.headers)  # each header bound to its file
+    reads.keep_headers(pre)
     if not all(found.readable for found in pre.metadata.files):
         raise _not_readable(image, pre.metadata.issues)
     if header_values_lost(images / image):  # opens, without its channel names or pixel size
@@ -273,12 +230,13 @@ def _roles(
     return roles
 
 
-def _check_fit(source: _Source, wanted: _Wanted, mapping: AxisMapping) -> None:
+def _check_fit(
+    source: FieldSource, wanted: _Wanted, mapping: AxisMapping, reads: ImageReads
+) -> None:
     """Refuse an image that the run of the whole experiment would refuse."""
     image, masks = wanted.image, [path for paths in wanted.masks.values() for path in paths]
-    issues = experiment_issues(
-        source.root, source.output, source.recorded, source.described, image, mapping, masks
-    )
+    experiment = source.root, source.output, source.recorded, source.described
+    issues = experiment_issues(*experiment, image, mapping, masks, reads)
     if issues is None:
         raise FieldRefused(
             "experiment_changed",
@@ -310,14 +268,58 @@ def _check_saved(path: Path, image: str, mapping: AxisMapping, channels: tuple[s
         )
 
 
-def _run(source: _Source, wanted: _Wanted, folder: Path) -> RunResult:
+def _planned_run(
+    source: FieldSource, wanted: _Wanted, folder: Path, roles: AxisMapping | None, reads: ImageReads
+) -> PreprocessingPlan:
+    """Return the plan of the small run, with the experiment's recorded choices."""
+    types = [source.described.description.masks[name].source_type for name in wanted.masks]
+    used = taken_over(source.recorded, (), False)
+    masks: dict = {
+        "masks_folder": folder / MASKS if types else None,
+        "mask_axes": stated_mask_axes(source.recorded, types),
+    }
+    output = folder / OUTPUT
+    return plan_preprocessing(
+        preflight(folder / IMAGES, output, recorded=reads.headers, **masks),
+        output,
+        axes=roles,
+        missing_as_singleton=used.missing_as_singleton,
+        keep_z_stacks=used.keep_z_stacks,
+        image_type=source.recorded.image_type,
+        **masks,
+    )
+
+
+def _preprocessed(
+    source: FieldSource, wanted: _Wanted, plan: PreprocessingPlan, page: bool, reads: ImageReads
+) -> RunResult:
+    """Check the headers of the image's masks, then preprocess it."""
+    if wanted.masks:
+        found = plan.preflight.masks.issues
+        check_masks(wanted.image, found, not has_errors(found))
+    values = recorded_values(replace(plan, recorded=source.recorded))
+    request = resolve_run_request(plan, {COMMON: values})
+    request = replace(request, mode=replace(request.mode, page=page, reads=reads))
+    result = preprocess_dataset(plan, settings=request)
+    if not result.written:
+        raise FieldRefused(
+            "field_not_accepted",
+            f"Preprocessing refused {wanted.image}.",
+            "Read the issues; an incomplete file must be finished, or saved or copied again.",
+            result.issues,
+        )
+    return result
+
+
+def _run(source: FieldSource, wanted: _Wanted, folder: Path, reads: ImageReads) -> RunResult:
     """Describe the one image with the experiment's answers, then preprocess it."""
     image, images, output = wanted.image, folder / IMAGES, folder / OUTPUT
     scan = scan_dataset(images, output)
     answers = _inherited(scan, source, image)
     used = taken_over(source.recorded, (), False)
-    roles = _roles(image, images, output, wanted.axes)
+    roles = _roles(image, images, output, wanted.axes, reads)
     missing = used.missing_as_singleton
+    scan = replace(scan, _headers=reads.headers)
     made = register_dataset(scan, answers, axes=roles, missing_as_singleton=missing)
     if not made.published:
         raise FieldRefused(
@@ -327,42 +329,31 @@ def _run(source: _Source, wanted: _Wanted, folder: Path) -> RunResult:
             made.issues,
         )
     _state_sizes(source, image, output)
-    types = [source.described.description.masks[name].source_type for name in wanted.masks]
-    plan = plan_preprocessing(
-        images,
-        output,
-        axes=roles,
-        masks_folder=folder / MASKS if types else None,
-        mask_axes=stated_mask_axes(source.recorded, types),
-        missing_as_singleton=missing,
-        keep_z_stacks=used.keep_z_stacks,
-        image_type=source.recorded.image_type,
-    )
+    plan = _planned_run(source, wanted, folder, roles, reads)
     review = plan.axis_review
     mapping = None if review is None else review.file_mappings.get(image)
-    if mapping is not None:  # else the run refuses its axes, below
-        _check_fit(source, wanted, mapping)
-        if not wanted.allow_zero_planes:
-            _check_saved(
-                images / image, image, mapping, next(iter(answers.units.values())).channels
-            )
-    if types:
-        found = plan.preflight.masks.issues
-        check_masks(image, found, not has_errors(found))
-    values = recorded_values(replace(plan, recorded=source.recorded))
     # Nobody opens the page of one image; a Z-stack's findings are kept in it.
-    page, request = bool(used.keep_z_stacks), resolve_run_request(plan, {COMMON: values})
-    request = replace(request, mode=replace(request.mode, page=page))
-    result = preprocess_dataset(plan, settings=request)
-    if not result.written:
-        raise FieldRefused(
-            "field_not_accepted",
-            f"Preprocessing refused {image}.",
-            "Read the issues; an incomplete file must be finished, or saved or copied again.",
-            result.issues,
-        )
-    if types:  # their pixels: only validated masks reach the next brick
-        read = check_mask_step(replace(prepare_mask_step(images, output), page=page))
+    page, saved = bool(used.keep_z_stacks), None
+    reads.findings_later = bool(wanted.masks) and not page
+    if mapping is not None:  # else the run refuses its axes, below
+        _check_fit(source, wanted, mapping, reads)
+        channels = next(iter(answers.units.values())).channels
+        if not wanted.allow_zero_planes:
+            saved = partial(_check_saved, images / image, image, mapping, channels)
+    if saved is not None and page:  # a Z-stack has no statistics to tell it from
+        saved()
+        saved = None
+    try:
+        result = _preprocessed(source, wanted, plan, page, reads)
+    except Exception:
+        if saved is not None:  # said before anything else that is wrong with the image
+            saved()
+        raise
+    if saved is not None and reads.perhaps_empty(image):
+        saved()
+    if wanted.masks:  # their pixels: only validated masks reach the next brick
+        step = replace(prepare_mask_step(images, output, reads=reads), page=page)
+        read = check_mask_step(step)
         check_masks(image, read.issues, read.ok)
     return result
 
@@ -380,7 +371,7 @@ def _seen(
     }
 
 
-def _record(source: _Source, wanted: _Wanted, seen: Mapping[str, object], folder: Path) -> Path:
+def _record(source: FieldSource, wanted: _Wanted, seen: Mapping[str, object], folder: Path) -> Path:
     """Write which image this is and whose answers it took over, once all else is written."""
     content = {
         "record": "morphobricks-preprocessing registered field",
@@ -401,7 +392,7 @@ def _record(source: _Source, wanted: _Wanted, seen: Mapping[str, object], folder
     return path
 
 
-def _new_folder(field_folder: str | os.PathLike, source: _Source) -> Path:
+def _new_folder(field_folder: str | os.PathLike, source: FieldSource) -> Path:
     """Create the field's folder, which must not exist, outside the experiment and its run.
 
     Created in one step, before anything is waited for: of two calls, only one gets it.
@@ -494,7 +485,13 @@ def register_field(
         When the image is not registered; what this call wrote is then removed. A folder that
         was already there, or that another call made, is never touched.
     """
-    source = _source(Path(experiment_run).resolve())
+    source = read_source(Path(experiment_run).resolve())
+    wanted = Asked(axes, masks, settle_seconds, allow_zero_planes)
+    return register_from(source, image, field_folder, wanted, ImageReads())
+
+
+def field_path(source: FieldSource, image: str | os.PathLike) -> tuple[Path, str]:
+    """Return an image's full path and its path relative to the experiment, or refuse it."""
     path = Path(image)
     path = Path(os.path.abspath(path if path.is_absolute() else source.root / path))
     if not is_inside(path, source.root):  # perhaps given through a link to the experiment
@@ -505,23 +502,37 @@ def register_field(
             f"{path} is not inside the experiment folder {source.root}.",
             "Give an image of the experiment the run was made for.",
         )
-    relative = path.relative_to(source.root).as_posix()
+    return path, path.relative_to(source.root).as_posix()
+
+
+def register_from(
+    source: FieldSource,
+    image: str | os.PathLike,
+    field_folder: str | os.PathLike,
+    asked: Asked,
+    reads: ImageReads,
+) -> RegisteredField:
+    """Register an image as :func:`register_field`, for an experiment already read.
+
+    ``reads`` holds what was already read of the image, and gets what is read now.
+    """
+    path, relative = field_path(source, image)
     if relative in source.recorded.settings.exclude:
         raise FieldRefused(
             "field_excluded",
             f"{relative} was excluded from the experiment's run.",
             "Preprocess the experiment again with the image included, if you want it analysed.",
         )
-    declared = _declared_masks(source, masks)
+    declared = source.masks(asked.masks)
     found, root = declared.required(relative), declared.folder
-    wanted = _Wanted(relative, found, axes, allow_zero_planes)
+    wanted = _Wanted(relative, found, asked.axes, asked.allow_zero_planes)
     folder = _new_folder(field_folder, source)
     files = {path: folder / IMAGES / relative}
     files |= {root / f: folder / MASKS / f for paths in found.values() for f in paths}
     try:
-        seen = place(files, settle_seconds)
+        seen = place(files, asked.settle_seconds)
         keep_projection(source.root, relative, folder / IMAGES)
-        result = _run(source, wanted, folder)
+        result = _run(source, wanted, folder, reads)
         unchanged(seen)
         record = _record(source, wanted, _seen(wanted, seen, path, root), folder)
     except BaseException:  # an interrupt too

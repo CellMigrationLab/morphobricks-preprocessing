@@ -27,10 +27,12 @@ from pathlib import Path
 from typing import Any
 
 from .axes import AxisMapping
-from .dataset_field import IMAGES, SETTLE_SECONDS, experiment_masks, register_field
+from .dataset_field import IMAGES, SETTLE_SECONDS, Asked, experiment_masks, register_from
 from .dataset_segment import SegmentationChoice, segment_dataset
 from .field_files import FieldRefused
 from .field_masks import masks_of
+from .field_source import FieldSource, read_source
+from .run.image_reads import ImageReads
 from .run_inputs import RunInputsError
 from .segmentation_cellpose import TOOL
 from .segmentation_cellpose_eval import inference_parameters
@@ -73,6 +75,17 @@ def _as_recorded(folder: Path, mask_type: str, record: SegmentationRecord, image
         mask_sha256(folder / path) == found[1].mask_sha256
         for path in masks_of(folder, image, mask_type)
     )
+
+
+def _made_so(folder: Path, mask_type: str, image: str, way: RecordedWay) -> bool:
+    """Return whether the mask there is the one recorded for the image, made in this way."""
+    try:
+        record = read_record(folder, mask_type)
+    except SegmentationError:  # removed or damaged: nothing says who made the mask
+        return False
+    if not _as_recorded(folder, mask_type, record, image):
+        return False
+    return _way(record.latest(image)[0]) == _way(way.batch)
 
 
 def recorded_way(folder: Path, mask_type: str) -> RecordedWay:
@@ -251,15 +264,47 @@ class FieldSegmenter:
             As :func:`.dataset_field.register_field`, and ``field_not_segmented`` when Cellpose
             fails on the image.
         """
-        masks = experiment_masks(self._run, self.ways)
-        field = register_field(
-            image,
-            self._run,
-            field_folder,
-            axes=axes,
-            settle_seconds=settle_seconds,
-            allow_zero_planes=allow_zero_planes,
-        )
+        asked = Asked(axes, (), settle_seconds, allow_zero_planes)
+        return self.segment_from(read_source(self._run), image, field_folder, asked, ImageReads())
+
+    def made_already(self, source: FieldSource, image: str) -> bool:
+        """Return whether Cellpose made every mask of the image, as the records say.
+
+        Raises
+        ------
+        FieldRefused
+            ``mask_already_there`` for a mask that is not the one recorded, or was made in
+            another way.
+        """
+        masks, missing = source.masks(self.ways), False
+        for name, files in masks.files(image).items():
+            if not files:
+                missing = True
+                continue
+            kind = masks.types[name]
+            if _made_so(masks.folder, kind, image, self.ways[name]):
+                continue
+            raise FieldRefused(
+                "mask_already_there",
+                f"{image} already has a mask {kind} in {masks.folder} ({files[0]}) that Cellpose "
+                "did not make here as the others: it was changed since, or comes from elsewhere. "
+                "It is neither used nor replaced.",
+                f"To use your own masks {kind}, say that they come from the folder; or move this "
+                "file away, and Cellpose makes a new one.",
+            )
+        return not missing
+
+    def segment_from(
+        self,
+        source: FieldSource,
+        image: str | os.PathLike,
+        field_folder: str | os.PathLike,
+        asked: Asked,
+        reads: ImageReads,
+    ) -> tuple[str, ...]:
+        """Make the masks as :meth:`segment`, for an experiment already read."""
+        masks = source.masks(self.ways)
+        field = register_from(source, image, field_folder, asked, reads)
         there, made = masks.files(field.image), []
         try:
             for name in (name for name in self.ways if not there[name]):

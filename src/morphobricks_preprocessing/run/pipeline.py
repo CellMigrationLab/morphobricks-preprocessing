@@ -91,7 +91,6 @@ from .state import (
 )
 from .steps import (
     Checked,
-    Reporting,
     Rows,
     _first_outcome,
     compute_rows,
@@ -259,6 +258,7 @@ def run_experiment(  # noqa: PLR0913
                 chosen.recorded_manifest,
                 chosen.consumer,
                 chosen.page,
+                chosen.reads,
             )
             return _earlier_run_changed(output, options) or _locked_run(given, output, options)
     except OutputLockedError as exc:
@@ -294,7 +294,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         mask_axes=inputs.mask_axes or None,
         bind_headers=True,
         progress=options.checking,  # minutes on a large experiment: it is reported (v0.9.0)
-        recorded=options._headers,
+        recorded=options.known_headers or None,
     )
     links = options.lab_links  # provenance only (experiment-v1 9.3): checked, never a key
     header = partial(header_checks, pre, inputs, output, memory_limit=options.memory_limit)
@@ -324,7 +324,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         histogram=inputs.histogram_settings,
         verify_content=inputs.verify_content,
     )
-    reporting = Reporting(options.progress, options.checking, options.memo, options._already_read)
+    reporting = options.reporting
     rows = compute_rows(
         pre, checked, settings, output, previous, options.mode, reporting, options.workers
     )
@@ -338,7 +338,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     checked.issues.extend(_range_issues(rows.narrow))
     if has_errors(checked.issues):
         return _stop(run, base, rows)
-    told = replace(run, checking=options.checking, page=options.page)  # the report page
+    told = replace(run, checking=options.checking, page=options.page, reads=options.reads)
     return _with_masks(_publish(told, base, rows, (settings, options.workers)), run)
 
 

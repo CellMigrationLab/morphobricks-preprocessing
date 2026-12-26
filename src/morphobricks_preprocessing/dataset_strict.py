@@ -56,9 +56,8 @@ def _counts(scan: DatasetScan, draft: object, axes: object, missing: bool) -> tu
     """Return the check, the axis review (None without axes) and each unit's channel count."""
     # The notebook's folder check: each header bound to its file's fingerprint (audit batch 33)
     # and the whole-experiment comparisons made inside each unit (a described run).
-    found = check_folder(
-        scan.experiment, scan.output_folder, exclude=scan.excluded, bind_headers=True
-    )
+    known = {"exclude": scan.excluded, "bind_headers": True, "recorded": scan._headers}
+    found = check_folder(scan.experiment, scan.output_folder, **known)
     pre = found.checked
     if axes is None:
         return pre, None, {}

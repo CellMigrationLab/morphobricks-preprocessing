@@ -389,6 +389,37 @@ part of its header is refused.
 A small run holds one image, so its intensity and balance checks say nothing about the experiment.
 Run the whole experiment again when acquisition ends: that run is the one to analyse and keep.
 
+**Many images one after another.** `field_session.FieldSession` registers images as above, with the
+same runs and the same refusals, and reads the description and each image once. Say for each mask
+where it comes from before you start:
+
+| Source | What happens |
+|---|---|
+| no mask named | No mask is looked for. |
+| `"folder"` | You save the mask of each image in the masks folder. An image without its mask is refused (`field_mask_missing`). |
+| `"cellpose"` | Cellpose makes the mask, as those of the first images were made. |
+
+<details>
+<summary><strong>Python — Register images one after another</strong></summary>
+
+<!-- example: field-session -->
+```python
+from morphobricks_preprocessing.field_session import FieldSession
+
+session = FieldSession(
+    "my_experiment_MorphoBricks_Preprocessing",
+    {"Cells": "cellpose"},  # leave this out when you use no masks
+    segmented_folder="live/segmented",
+)
+field = session.register("treated/repeat_01/field_03.tif", "live/field_03")
+```
+
+</details>
+
+If you describe or preprocess the experiment again, the next image follows the new description. With
+`"cellpose"`, an image that has a mask Cellpose did not make, or that you corrected, is refused
+(`mask_already_there`), and the mask is not changed. To use your own masks, choose `"folder"`.
+
 ## Running again and excluding images
 
 The same rules hold for the notebook, Python (`preprocess_dataset`) and the command line

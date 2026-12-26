@@ -21,7 +21,7 @@ calls the functions the command line and the notebook call.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,7 +31,8 @@ from .description_removal import RemovalQuestion, removal_questions
 from .discovery import DiscoveryResult, default_output_folder, discover_experiment
 from .draft import Draft, DraftError, OpenQuestion, draft_from_discovery
 from .draft_answers import DraftAnswers
-from .metadata import inspect_images
+from .fingerprint import Fingerprint
+from .metadata import TiffMetadata, inspect_images
 from .name_issues import non_nfc_folders_issue
 from .published_answers import ReopenedAnswers, published_answers, reopen, retired_ids
 from .reconcile_observe import observe_folders
@@ -62,6 +63,8 @@ class DatasetScan:
     reconciliation: Reconciliation | None = None
     description_issues: tuple[ValidationIssue, ...] = ()
     """Why the published ``morphobricks.toml`` cannot be read (then ``draft`` is None)."""
+    _headers: Mapping[str, tuple[Fingerprint, TiffMetadata]] | None = None
+    """Headers just read, not read again while the image is unchanged (:mod:`.run.image_reads`)."""
 
     @property
     def ok(self) -> bool:
