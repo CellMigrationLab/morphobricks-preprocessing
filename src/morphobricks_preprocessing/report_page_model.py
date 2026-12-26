@@ -34,6 +34,7 @@ from .mask_follow import Follows
 from .mask_scan import MaskReport
 from .notebook_values import natural_key
 from .plane_copies import ChannelCopies
+from .report_limits import ReportLimits
 from .zero_cut import ZeroCut
 
 RUN = "run"
@@ -325,6 +326,8 @@ class PageInputs:
         The Z-stacks' orientation pictures (:mod:`.report_page_volume_pictures`).
     follows
         How each mask stands out in each channel of its images (:mod:`.mask_follow`).
+    limits
+        From which size the page names something: the run's recorded limits.
     """
 
     manifest: RunManifest
@@ -343,6 +346,7 @@ class PageInputs:
     groups: RepeatGroups = field(default_factory=RepeatGroups)
     stacks: StackPictures = field(default_factory=StackPictures)
     follows: Follows = field(default_factory=Follows)
+    limits: ReportLimits = field(default_factory=ReportLimits)
 
     @cached_property
     def repeat_names(self) -> dict[tuple[str, str], str]:

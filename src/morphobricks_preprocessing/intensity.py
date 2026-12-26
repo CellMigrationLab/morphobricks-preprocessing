@@ -53,6 +53,7 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison, compa
 from morphobricks_normalization.settings import DEFAULT_PERCENTILE
 from morphobricks_normalization.summaries import ImageSummary, image_summaries
 
+from .report_limits import ReportLimits
 from .validation import ValidationIssue, plural, warning
 
 SATURATED_SIGNAL, TISSUE_MOSTLY_LOST = "saturated_signal", "tissue_mostly_lost"
@@ -99,12 +100,15 @@ class IntensityReport:
     tissue
         True when the summaries are those of the stained pixels of colour images
         (:func:`.signal_checks.with_signal`): a median, and no percentile.
+    limits
+        From which size the page and the notebook name something (:mod:`.report_limits`).
     """
 
     summaries: tuple[ImageSummary, ...] = ()
     issues: tuple[Issue, ...] = ()
     settings: IntensityCheckSettings = field(default_factory=IntensityCheckSettings)
     tissue: bool = False
+    limits: ReportLimits = field(default_factory=ReportLimits)
 
     @property
     def warnings(self) -> tuple[Issue, ...]:

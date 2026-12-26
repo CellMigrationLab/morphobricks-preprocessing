@@ -21,7 +21,6 @@ from .physical_sizes import pixel_size_groups
 from .report_kit import esc, table_html
 from .report_page_design import named
 from .report_page_findings import near_zero, recorded_value
-from .report_page_listed import CONDITION_FOLD
 from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import HIGH, LOW, MEDIAN, TISSUE_ONLY, pixels_of
 from .report_page_svg import number
@@ -190,7 +189,7 @@ def backgrounds(inputs: PageInputs) -> list[Background]:
 
     The background is the image's recorded low percentile: an exposure, a camera setting or a
     haze changes it, and so can a sample that fills the image. Named when all the images of one
-    condition are above all those of another, `CONDITION_FOLD` times in the
+    condition are above all those of another, ``background_fold_limit`` times in the
     middle image or more, by more than :data:`NEGLIGIBLE` of the bright range, and not both only a
     few grey levels. A value below 0 gives no ratio. The brightest pixels of such a channel
     are given beside it; alone they are not named: a condition can change them.
@@ -215,9 +214,9 @@ def backgrounds(inputs: PageInputs) -> list[Background]:
         least = NEGLIGIBLE * min(ranges, default=0.0)
         if any(
             min(high) > max(low)
-            and 0 <= CONDITION_FOLD * median(low) <= median(high)
+            and 0 <= inputs.limits.background_fold_limit * median(low) <= median(high)
             and median(high) - median(low) > least
-            and not near_zero(images[a][0][1], median(high), median(low))
+            and not near_zero(inputs.limits, images[a][0][1], median(high), median(low))
             for a, high in values.items()
             for low in values.values()
         ):
@@ -247,8 +246,8 @@ def background_card(inputs: PageInputs) -> list[Action]:
     headers = ("channel", "condition", "images", "darkest pixels", "brightest pixels")
     note = (
         f"Listed when every image of one condition has a brighter background than every image of "
-        f"another, and the middle image at least {CONDITION_FOLD:g} times brighter, the "
-        "size from which this page lists a difference between images. Not listed: a difference of "
+        f"another, and the middle image at least {inputs.limits.background_fold_limit:g} times "
+        "brighter. Not listed: a difference of "
         f"{100 * NEGLIGIBLE:g} % or less of the bright range, or of a few grey levels. "
         f"Conditions with fewer than {plural(least, 'image')} are not compared."
     )

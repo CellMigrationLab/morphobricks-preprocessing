@@ -56,7 +56,6 @@ from .report_page_front import in_named_series, series_card
 from .report_page_illumination import light_card
 from .report_page_image_checks import twice_card, zero_card
 from .report_page_imaging import background_card
-from .report_page_listed import LISTED_FOLD
 from .report_page_masks import mask_cards
 from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs, Picture, scrub
 from .report_page_objects import beside, object_counts, objects_card
@@ -245,12 +244,13 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
 
 def _images_text(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> str:
     """Return how many images stand out, and in how many a saturated value hides how much."""
-    unsure = sum(f.twofold is None for f in found)
+    unsure = sum(f.large is None for f in found)
     without = sum(f.ratio is None for f in found)
     text = (
         f"{len(found)} of {plural(len(intensity.summaries), 'image')} "
         f"{'is' if len(found) == 1 else 'are'} far from the others of the same repeat "
-        f"({LISTED_FOLD:g}-fold or more, and outside the usual spread of these)."
+        f"({intensity.limits.image_fold_limit:g}-fold or more, and outside the usual spread of "
+        "these)."
     )
     if unsure:
         where = "This" if len(found) == 1 else f"In {unsure} of them this"

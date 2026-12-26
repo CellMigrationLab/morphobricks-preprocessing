@@ -48,10 +48,12 @@ from .dataset_scan import path_list
 from .discovery import default_output_folder
 from .image_type import ImageTypeReview, review_image_type, run_image_type
 from .manifest import RunManifest
+from .report_limits import ReportLimits
 from .required_description import description_required_issue, is_published
 from .run import Preflight, RunResult, preflight, run_experiment
 from .run.check_step import with_stacks_kept
 from .run.description_run import load_description, published_image_type
+from .run.execution import recorded_limits
 from .run.modes import RESTART, run_mode
 from .run.newer_run import newer_output_issues
 from .run.planned import reread_text
@@ -86,9 +88,10 @@ class PreprocessingPlan:
     ``axis_review`` the roles' review with them. ``image_type_used`` is the image type the run
     will use and ``image_type_source`` where it comes from (``"given"``, ``"described"``,
     ``"recorded"``; :func:`.image_type.run_image_type`, the one rule of every interface).
-    ``recorded_sha256`` is the SHA-256 of the earlier run's manifest taken before ``recorded``
-    was read (``""``: none; None: a plan built by hand): the run request is bound to it, and
-    a run whose output folder holds another one by then is refused (review br blocker 3).
+    ``recorded_limits`` are the report limits that run recorded. ``recorded_sha256`` is the
+    SHA-256 of the earlier run's manifest taken before ``recorded`` was read (``""``: none; None:
+    a plan built by hand): the run request is bound to it, and a run whose output folder holds
+    another one by then is refused (review br blocker 3).
     """
 
     experiment: Path | None
@@ -110,6 +113,7 @@ class PreprocessingPlan:
     image_type_used: str | None = None
     image_type_source: str | None = None
     recorded_sha256: str | None = None
+    recorded_limits: ReportLimits | None = None
 
     @property
     def suggested_axes(self) -> AxisMapping | None:
@@ -245,6 +249,7 @@ def plan_preprocessing(
         image_type_used=kind,
         image_type_source=kind_source,
         recorded_sha256=generation,
+        recorded_limits=None if recorded is None else recorded_limits(output),
     )
 
 

@@ -34,6 +34,7 @@ from morphobricks_normalization.ranges import HistogramSettings
 from . import notebook_style as ui
 from .discovery import default_output_folder
 from .notebook_options import HISTOGRAM_DEFAULTS, INTENSITY_DEFAULTS, RUN_DEFAULTS
+from .report_limits import LIMIT_KEYS, ReportLimits
 from .run import RunResult
 from .run.planned import recorded_snapshot
 from .run.recorded import ResolvedInputs
@@ -83,12 +84,13 @@ class _Prefill:
             "saturation_limit": (checks.saturation_percent,),
             "min_images": (checks.min_images,),
             "repeat_fold_limit": (checks.repeat_fold_limit,),
+            **{key: (box,) for key, box in checks.report_limits.boxes.items()},
         }
         for key, widgets_of_key in controls.items():
             for control in widgets_of_key:
                 control.observe(lambda _, key=key: self._note_intent(key), names="value")
-        # "Restore the defaults" sets back all four limits, also those already at default.
-        checks.defaults_button.on_click(lambda _: self._note_intent(*INTENSITY_KEYS))
+        # "Restore the defaults" sets back every limit, also those already at default.
+        checks.defaults_button.on_click(lambda _: self._note_intent(*INTENSITY_KEYS, *LIMIT_KEYS))
 
     def _note_intent(self, *keys: str) -> None:
         """Note the values shown of ``keys`` as the user's own, unless the notebook set them."""
@@ -111,6 +113,8 @@ class _Prefill:
             return self.histogram_range.value
         if key == "min_central_bins":
             return self._histogram_base.min_central_bins
+        if key in LIMIT_KEYS:
+            return self.run_checks.report_limits.values()[key]
         return self.run_checks.values()[key]  # not checked: an out-of-range limit is shown
 
     def _prefill_from_output(self) -> None:
@@ -172,6 +176,7 @@ class _Prefill:
             "memory_limit": DEFAULT_MEMORY_GIB,
             **{key: getattr(histogram, key) for key in HISTOGRAM_KEYS},
             **{key: getattr(intensity, key) for key in INTENSITY_KEYS},
+            **(ReportLimits() if recorded is None else recorded.report_limits).to_dict(),
         }
         values |= {key: value for key, value in self._intent.items() if key in values}
         defaults = {key: getattr(HISTOGRAM_DEFAULTS, key) for key in HISTOGRAM_KEYS}
@@ -191,6 +196,7 @@ class _Prefill:
             if values["exclude"]:
                 self.exclude_box.selected_index = 0  # an exclusion is never hidden
             # Never raises (jh-B1): a saved limit out of range is shown with its error card.
+            self.run_checks.report_limits.use_given({k: values[k] for k in LIMIT_KEYS})
             self.run_checks.use_given({k: values[k] for k in INTENSITY_KEYS})
             self.verify_content.value = values["verify_content"]
 
@@ -366,6 +372,7 @@ class _Prefill:
                 self.robust_high.value,
             ),
             "intensity": self.run_checks.values(),
+            "report_limits": self.run_checks.report_limits.values(),
             "singleton": self.missing_as_singleton.value,
             "verify_content": self.verify_content.value,
             "memory": self.memory_gib.value,  # set back by ticking "recommended"

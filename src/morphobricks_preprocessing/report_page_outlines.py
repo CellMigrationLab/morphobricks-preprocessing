@@ -27,21 +27,14 @@ from .manifest_volume import VOLUME
 from .mask_follow import FOLLOWS, WITHIN
 from .mask_text import counted_per_plane
 from .report_kit import esc, table_html
+from .report_limits import ReportLimits
 from .report_page_design import condition_text, named, picture_html
-from .report_page_listed import CONDITION_FOLD
 from .report_page_mask_shots import COLOURS, drawn_mask, in_doubt, mask_channel, mask_files
 from .report_page_model import About, Action, PageInputs, Shot
 from .report_page_saturation import percent
 from .validation import plural
 from .whole_objects import ImagePartners
 
-LARGE_SHARE = 0.2
-"""From this share of a condition's outlines on, those without a partner have a card."""
-CLEAR = 0.65
-"""``otsu_separation`` an image needs for its bright area to be a stain, not half of its noise.
-
-Noise alone gives 2/pi, 0.64 (:mod:`.image_qc`): the threshold then splits the noise. So does
-a very full field. A display limit: the image is not compared, nothing else changes."""
 LARGE_PLANE = 8192 * 8192
 """Pixels of a plane from which on only its middle is read for the picture of a card."""
 WORST = 10
@@ -62,8 +55,8 @@ class Missing:
 
     ``ratios`` is, by condition, the bright area of ``channel`` over the outlined area in the
     middle image; ``conditions`` those where outlines may be missing; ``left_out`` those with too
-    few images to compare; ``images`` how many images of each condition could be used, and
-    ``every`` how many it has.
+    few images to compare; ``limit`` is ``outlined_area_fold_limit``; ``images`` how
+    many images of each condition could be used, and ``every`` how many it has.
     """
 
     mask: str
@@ -73,6 +66,7 @@ class Missing:
     left_out: tuple[str, ...] = ()
     images: Mapping[str, int] = field(default_factory=dict)
     every: Mapping[str, int] = field(default_factory=dict)
+    limit: float = ReportLimits.outlined_area_fold_limit
 
     def used(self, condition: str) -> str:
         """Return on how many of a condition's images this rests, such as ``5 of 54 images``."""
@@ -93,7 +87,7 @@ class Missing:
     @property
     def covers(self) -> bool:
         """True when the outlines cover their stain in one condition or more."""
-        return min(self.ratios.values(), default=CONDITION_FOLD) < CONDITION_FOLD
+        return min(self.ratios.values(), default=self.limit) < self.limit
 
 
 def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
@@ -101,10 +95,10 @@ def missing_outlines(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
 
     The bright area is the image QC's ``foreground_fraction`` of the channel the mask follows
     best, the outlined area what :mod:`.mask_follow` measured. A condition is named when the first
-    is `CONDITION_FOLD` times the second or more, and as many times what it
+    is ``outlined_area_fold_limit`` times the second or more, and as many times what it
     is in the lowest condition, where it is under that limit: there the outlines do cover the
-    stain. Images without a clear stain (:data:`CLEAR`) are left out, and conditions with fewer
-    images than the image check needs are not compared (:func:`not_compared`).
+    stain. Images without a clear stain (``clear_stain_limit``) are left out, and
+    conditions with fewer images than the image check needs are not compared (:func:`not_compared`).
     """
     return [m for m in outlined(inputs, masks) if m.conditions]
 
@@ -114,8 +108,9 @@ def outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
     intensity = inputs.findings.intensity
     if intensity is None or inputs.manifest.image_type == RGB:
         return []
+    limit, clear = inputs.limits.outlined_area_fold_limit, inputs.limits.clear_stain_limit
     bright = {(r.relative_path, r.identity[-1]): r.qc.foreground_fraction
-              for r in inputs.qc_rows or () if (r.qc.otsu_separation or 0) > CLEAR}  # fmt: skip
+              for r in inputs.qc_rows or () if (r.qc.otsu_separation or 0) > clear}  # fmt: skip
     conditions, found = _whole_planes(inputs), []
     every = Counter(f.labels[0] for f in inputs.manifest.files)
     for mask in masks:
@@ -129,21 +124,24 @@ def outlined(inputs: PageInputs, masks: Iterable[str]) -> list[Missing]:
                 ratios.setdefault(conditions[image.path], []).append(area / image.covered)
         least = intensity.settings.min_images
         middle = {c: median(r) for c, r in sorted(ratios.items()) if len(r) >= least}
-        low, most = min(middle.values(), default=CONDITION_FOLD), ()
-        if low < CONDITION_FOLD:
-            most = tuple(c for c, r in middle.items() if r >= CONDITION_FOLD * max(1.0, low))
+        low, most = min(middle.values(), default=limit), ()
+        if low < limit:
+            most = tuple(c for c, r in middle.items() if r >= limit * max(1.0, low))
         used = {c: len(r) for c, r in ratios.items()}
         lacking = tuple(sorted(set(every) - set(middle)))
-        found.append(Missing(mask, channel, middle, most, lacking, used, every))
+        found.append(Missing(mask, channel, middle, most, lacking, used, every, limit))
     return found
 
 
-LIMIT = (
-    f"Please check: at least {CONDITION_FOLD:g}, and at least {CONDITION_FOLD:g} times the lowest "
-    "condition. No warning: under this limit, so a smaller part of the cells can still be "
-    "without an outline."
-)
-"""What :func:`missing_outlines` names and what it does not see."""
+def limit_text(limits: ReportLimits) -> str:
+    """Return what :func:`missing_outlines` names and what it does not see."""
+    limit = f"{limits.outlined_area_fold_limit:g}"
+    return (
+        f"Please check: at least {limit}, and at least {limit} times the lowest condition. No "
+        "warning: under this limit, so a smaller part of the cells can still be without an outline."
+    )
+
+
 _USABLE = (
     "Not used: time-lapses, Z-stacks, very large images, images in which the stain does not stand "
     "out clearly, and outlines that do not follow it."
@@ -165,9 +163,10 @@ def uncovered_line(inputs: PageInputs, masks: Iterable[str]) -> str:
     elif any(m.left_out for m in found):
         where += " that could be checked"
     return (
-        f"In {where}, the bright area is much larger (at least {CONDITION_FOLD:g} times) than the "
-        f"outlines of {named([m.mask for m in found])}. This can be normal (a stain larger than "
-        "the outline), or cells are missed everywhere: look at a few images."
+        f"In {where}, the bright area is much larger (at least "
+        f"{inputs.limits.outlined_area_fold_limit:g} times) than the outlines of "
+        f"{named([m.mask for m in found])}. This can be normal (a stain larger than the outline), "
+        "or cells are missed everywhere: look at a few images."
     )
 
 
@@ -268,9 +267,10 @@ def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
     return (
         "<h3>Bright area divided by outlined area, in the middle image</h3>"
         + table_html(headers, rows, numeric=range(1, len(headers) - 1))
-        + f'<p class="note">About 1: the outlines cover the stain. {esc(LIMIT)} In brackets: '
-        "how many images could be used. The bright area is the part of the image above its own "
-        f"threshold (foreground_fraction in image_qc.csv). {esc(_USABLE + never)}</p>"
+        + '<p class="note">About 1: the outlines cover the stain. '
+        f"{esc(limit_text(inputs.limits))} In brackets: how many images could be "
+        "used. The bright area is the part of the image above its own threshold "
+        f"(foreground_fraction in image_qc.csv). {esc(_USABLE + never)}</p>"
     )
 
 
@@ -355,7 +355,9 @@ def _alone_pairs(inputs: PageInputs) -> list[_Pair]:
         for p in mine:
             by_condition.setdefault(conditions[p.image], []).append(p)
         shares = {c: _share(counts) for c, counts in sorted(by_condition.items())}
-        if one >= more and any(share >= LARGE_SHARE for *_, share in shares.values()):
+        if one >= more and any(
+            share >= inputs.limits.unmatched_outlines_limit for *_, share in shares.values()
+        ):
             names = ids.get(pair.parent, pair.parent), ids.get(pair.child, pair.child)
             found.append(_Pair(*names, mine, shares))
     return found
@@ -425,7 +427,11 @@ def _alone(inputs: PageInputs, pair: _Pair, index: int, conditions: Mapping[str,
             "outlines_without_partner",
             images=tuple(p.image for p in pair.worst[:WORST]),
             masks=(outer, inner),
-            conditions=tuple(c for c, (*_, s) in pair.shares.items() if s >= LARGE_SHARE),
+            conditions=tuple(
+                c
+                for c, (*_, s) in pair.shares.items()
+                if s >= inputs.limits.unmatched_outlines_limit
+            ),
         ),
     )
 
@@ -546,7 +552,6 @@ def never_checked(inputs: PageInputs, masks: Iterable[str]) -> list[str]:
 
 
 __all__ = [
-    "LARGE_SHARE",
     "Missing",
     "alone_card",
     "alone_shots",

@@ -151,7 +151,7 @@ def _checked_card(
 
     body = f"<p><strong>Can conditions be compared?</strong> {esc(comparison_text(inputs))}</p>"
     body += _first(inputs, found, findings, linked)
-    if smaller := smaller_text(inputs.findings.smaller):
+    if smaller := smaller_text(inputs.findings.smaller, inputs.limits):
         body += f"<p><strong>Small differences between images:</strong> {esc(smaller)}</p>"
     body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
     body += image_checks_html(inputs)

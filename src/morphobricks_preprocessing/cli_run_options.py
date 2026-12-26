@@ -16,6 +16,9 @@ from fractions import Fraction
 
 from morphobricks_normalization.ranges import DEFAULT_ROBUST_QUANTILES, HISTOGRAM_RANGES
 
+from .report_limits import LIMIT_KEYS, ReportLimits
+from .settings import limit_help
+
 __all__ = [
     "INTENSITY_HELP",
     "SETTING_OPTIONS",
@@ -175,6 +178,16 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
         checks.add_argument(
             "--" + name.replace("_", "-"), dest=name, type=kind, metavar=metavar, help=text
         )
+    page = run.add_argument_group(
+        "report page limits",
+        "from which size the report page names something; no measured value changes",
+    )
+    defaults = ReportLimits().to_dict()
+    for name, text in limit_help().items():
+        shown = f"{text} (default {defaults[name]:g})".replace("%", "%%")
+        page.add_argument(
+            "--" + name.replace("_", "-"), dest=name, type=float, metavar="N", help=shown
+        )
 
 
 SETTING_OPTIONS = (
@@ -190,6 +203,7 @@ SETTING_OPTIONS = (
     ("saturation_limit", "saturation_limit"),
     ("min_images", "min_images"),
     ("repeat_fold_limit", "repeat_fold_limit"),
+    *((key, key) for key in LIMIT_KEYS),
 )
 """Each settings option of ``run`` (its ``dest``) and the ``common`` key it gives."""
 

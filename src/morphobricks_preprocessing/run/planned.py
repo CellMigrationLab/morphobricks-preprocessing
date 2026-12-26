@@ -30,6 +30,7 @@ from ..over_limit_advice import notebook_advice as notebook_advice
 from ..planes import PlaneLayout, PlaneReadError, plane_layout
 from ..versions import recompute_reason, versions_known
 from ..versions import restart_text as restart_text  # for the notebook (G8)
+from .execution import recorded_limits
 from .newer_run import older_run_issues as older_run_issues
 from .recorded import (
     GivenInputs,
@@ -96,7 +97,7 @@ def planned_changes(
     """
     output = Path(output_folder).resolve()
     previous = earlier_run(output)[0] if output.is_dir() else None
-    changes = resolve_inputs(given, previous).changes
+    changes = resolve_inputs(given, previous, recorded_limits(output)).changes
     calibrated = () if calibration is None else calibration_change(usable(previous), calibration)
     return (*changes, *calibrated)
 
@@ -109,7 +110,7 @@ def recorded_inputs(
     The run's own rule (:func:`.recorded.resolve_inputs`) with nothing given but the
     experiment folder, so a caller showing these values as its defaults gives the run
     the recorded inputs, and only an edit is a change. It reads only the earlier run's
-    manifest; it writes nothing.
+    manifest and its report limits; it writes nothing.
 
     Parameters
     ----------
@@ -127,7 +128,9 @@ def recorded_inputs(
     previous = usable(read_previous(output)[0]) if output.is_dir() else None
     if previous is None:
         return None
-    return resolve_inputs(GivenInputs(experiment_root=experiment_root), previous)
+    return resolve_inputs(
+        GivenInputs(experiment_root=experiment_root), previous, recorded_limits(output)
+    )
 
 
 def recorded_snapshot(

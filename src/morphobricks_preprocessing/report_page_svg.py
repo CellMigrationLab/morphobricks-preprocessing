@@ -24,7 +24,7 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison
 
 from .intensity import IntensityReport
 from .report_kit import esc, tabs_html
-from .report_page_findings import NEAR_ZERO, SharedShift, StandOut, near_zero, recorded_value
+from .report_page_findings import SharedShift, StandOut, near_zero, recorded_value
 from .report_page_model import PageInputs
 from .report_page_plots import Point, allocate
 from .report_page_repeats import MEDIAN, fold_text, limit_text, measure_name, offset_note
@@ -457,7 +457,9 @@ def _one_map(
                 box = f'{at} width="15" height="15" rx="3"'
                 where, named = f"{inputs.condition(condition)}, {repeat}", path in flagged
                 frame, why = (" named", "flagged by a check") if named else ("", "")
-                few = None not in (value, centre) and near_zero(summaries[path], value, centre)
+                few = None not in (value, centre) and near_zero(
+                    inputs.limits, summaries[path], value, centre
+                )
                 few = few and value > 0
                 kind, said = _square(value, centre, few)
                 plain += few
@@ -471,8 +473,9 @@ def _one_map(
     each = f" {next(iter(counts))} per repeat." if len(counts) == 1 else ""
     if plain:
         each += (
-            f" No colour for {plural(plain, 'image')}: under {NEAR_ZERO} grey levels, like the "
-            "middle of the condition, a ratio says nothing."
+            f" No colour for {plural(plain, 'image')}: under "
+            f"{inputs.limits.near_zero_limit:g} grey levels, like the middle of the condition, a "
+            "ratio says nothing."
         )
     if left + len(repeats) * block > WIDTH:
         each += " Scroll the map sideways to see all of it."

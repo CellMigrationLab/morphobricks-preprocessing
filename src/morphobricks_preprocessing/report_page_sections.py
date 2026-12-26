@@ -266,7 +266,7 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
         if not smaller
         else ""
     )
-    body += _note(smaller_text(smaller)) if smaller else ""
+    body += _note(smaller_text(smaller, inputs.limits)) if smaller else ""
     if notes:
         body += "<h3>Notes</h3>" + _note(
             "How some files were read. Usually nothing has to be done."
@@ -564,7 +564,7 @@ def images_section(inputs: PageInputs) -> Section:
         )
     )
     body += _note(f"Limits: {describe_settings(intensity.settings)}.")
-    body += _note(smaller_text(smaller)) if smaller else ""
+    body += _note(smaller_text(smaller, inputs.limits)) if smaller else ""
     if found or notes:
         body += issues_table([*time_point_advice(found, series), *notes], inputs.roots)
     body += saturation_html(inputs)

@@ -40,6 +40,7 @@ from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.ranges import HistogramSettings
 
 from . import _brick_settings
+from .report_limits import LIMIT_KEYS, ReportLimits
 from .run.modes import RunMode, run_mode, settings_workers
 from .segmentation_cellpose_model import BUILTIN_MODELS
 from .segmentation_cellpose_settings import Settings
@@ -62,6 +63,12 @@ def default_settings(section: str | None = None) -> dict[str, Any]:
     is left out: unset, it keeps its meaning (for example the model's native scale).
     """
     return _brick_settings.default_settings(_defaults(), None if section is None else [section])
+
+
+def limit_help() -> dict[str, str]:
+    """Return the help of each report limit, as ``defaults.toml`` gives it."""
+    declared = _defaults()[COMMON]
+    return {key: declared[key].help for key in LIMIT_KEYS}
 
 
 def load_settings(path_or_mapping: str | os.PathLike | Mapping | None = None) -> dict[str, Any]:
@@ -123,7 +130,7 @@ def run_arguments(settings: Mapping) -> dict[str, Any]:
     """Return the keyword arguments of :func:`.run.run_experiment` the ``common`` settings give.
 
     ``mode`` (a :class:`.run.RunMode`), ``memory_limit``, ``bin_count`` (None when unset),
-    ``histogram_settings`` and ``intensity_settings``.
+    ``histogram_settings``, ``intensity_settings`` and ``report_limits``.
 
     Raises
     ------
@@ -151,6 +158,7 @@ def run_arguments(settings: Mapping) -> dict[str, Any]:
         "intensity_settings": IntensityCheckSettings(
             **{f.name: params[f.name] for f in fields(IntensityCheckSettings)}
         ),
+        "report_limits": ReportLimits(**{key: params[key] for key in LIMIT_KEYS}),
     }
 
 
@@ -307,6 +315,7 @@ __all__ = [
     "cellpose_settings",
     "default_settings",
     "limit_sections",
+    "limit_help",
     "load_settings",
     "request_parameters",
     "run_arguments",

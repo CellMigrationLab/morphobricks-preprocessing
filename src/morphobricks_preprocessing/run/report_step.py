@@ -336,7 +336,7 @@ def listed_checks(report: IntensityReport) -> tuple[IntensityReport, str]:
     For the notebook, so that it lists the same images as the page.
     """
     shown, smaller = listed(report)
-    return shown, smaller_text(smaller)
+    return shown, smaller_text(smaller, report.limits)
 
 
 __all__ = [
