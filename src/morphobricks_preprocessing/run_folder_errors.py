@@ -91,8 +91,8 @@ _NOT_READ = "The file(s) named were not read."
 """The closing sentence of a refusal raised after ``RunInputs.open`` returned, while a brick reads
 the run (Spec ADR 0007, "A refusal at read time"): other files may have been read by then."""
 _NOT_USED = "Do not use results computed from the file(s) named."
-"""The same for :meth:`.run_inputs.RunInputs.refuse_changed_content`, which a brick calls once it
-has read everything: the files named were read by then, and what was computed is not valid."""
+"""The same once everything was read (the mask step): what was computed from the files is not
+valid."""
 _LISTED = 10
 """How many paths a message names before ", and k more"."""
 
@@ -307,8 +307,8 @@ def run_folder_stale(
         "The file(s) named were not read." instead of "Nothing was read or written." (Spec ADR
         0007, "A refusal at read time"); the code, paths and reasons are the same.
     at_end
-        True when raised by :meth:`.run_inputs.RunInputs.refuse_changed_content`, after the files
-        were read: the text then ends "Do not use results computed from the file(s) named."
+        True when raised after the files were read (the mask step, :mod:`.mask_binding`): the text
+        then ends "Do not use results computed from the file(s) named."
     note
         A sentence more about the files, at the end.
     """
