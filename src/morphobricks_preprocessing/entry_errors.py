@@ -114,15 +114,21 @@ class MissingSetting:
         empty when any value of the type is allowed.
     help
         The declaration's one sentence.
+    usual
+        The usual value as the message shows it, a suggestion for a setting that must be given
+        (``must_give``); empty when there is none.
     """
 
     key: str
     allowed: tuple[str, ...] = ()
     help: str = ""
+    usual: str = ""
 
     def shown(self) -> str:
-        """Return ``key (allowed)``, or ``key (help)`` without a list of values."""
+        """Return ``key (allowed)``, or ``key (help)`` without a list; last the usual value."""
         detail = " | ".join(self.allowed) if self.allowed else self.help
+        if self.usual:
+            detail = "; ".join(filter(None, (detail.rstrip("."), f"usual value: {self.usual}")))
         return f"{self.key} ({detail})" if detail else self.key
 
 
@@ -131,9 +137,9 @@ def entry_setting_missing(
 ) -> EntryError:
     """Return ``ENTRY_SETTING_MISSING``: every required setting that no file gives, at once.
 
-    A setting is missing when it has no default and no settings file, earlier output, notebook
-    device or single allowed value gives it (ADR 0007 RE5), or when the
-    file still holds a ``"<CHOOSE: ...>"`` placeholder.
+    A setting is missing when it has no default (or one that is only its usual value: ``must_give``)
+    and no settings file, earlier output, notebook device or single allowed value gives it (ADR 0007
+    RE5), or when the file still holds a ``"<CHOOSE: ...>"`` placeholder.
 
     ``writes`` is the brick's command that writes a settings file to fill, when it is not
     ``<brick> settings -o FILE --run-folder RUN`` (a brick whose input is no run folder; #636).

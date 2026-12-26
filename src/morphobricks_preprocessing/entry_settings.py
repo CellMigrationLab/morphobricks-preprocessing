@@ -16,7 +16,9 @@ module is the one reader every brick's entry uses:
   (:data:`SPEC_DEFAULTS`): a ``default`` in ``entry_settings.json`` is allowed only on a row of
   that list, with its name, type and value (row E5); fiberfeatures alone has a default device
   (:data:`BRICK_DEFAULTS`). Every other default is ``defaults.toml``'s. A setting without a
-  default is the person's choice, and is asked. :mod:`.entry_defaults` lists the defaults used.
+  default is the person's choice, and is asked. So is one marked ``must_give`` where this run needs
+  it: its default is only the usual value the refusal shows.
+  :mod:`.entry_defaults` lists the defaults used.
 - **The allowed values from the folder** (:func:`folder_values`), computed from ``RunInputs``
   without a pixel: ``channel_ids``, ``mask_ids`` (filtered by ``representation``),
   ``time_points``, ``rgb_units`` and ``fov_keys``.
@@ -356,6 +358,25 @@ def _default_source(declared: SettingDeclaration, allowed: tuple | None) -> str 
     return BRICK_DEFAULT if declared.affects_values else EXECUTION_DEFAULT
 
 
+def _fill_not_needed(
+    pending: Sequence[SettingDeclaration],
+    given: Mapping[str, object],
+    values: dict[str, object],
+    sources: dict[str, str],
+    inputs: object | None,
+) -> None:
+    """Give each left-out ``must_give`` setting its default where this run does not need it.
+
+    Nothing reads it there, and the short file keeps the identity of the full one.
+    """
+    for declared in pending:
+        if not declared.must_give or declared.key in given or _required(declared, values, inputs):
+            continue
+        if (source := _default_source(declared, _allowed(declared, inputs))) is not None:
+            values[declared.key] = deepcopy(declared.brick_default)
+            sources[declared.key] = source
+
+
 def _placeholder(value: object) -> bool:
     """Return True for a ``"<CHOOSE: ...>"`` text still to fill."""
     return isinstance(value, str) and value.startswith(PLACEHOLDER)
@@ -396,8 +417,9 @@ def resolve_settings(
     ------
     EntryError
         ``ENTRY_SETTING_INVALID`` listing every problem of a given value (checked first), else
-        ``ENTRY_SETTING_MISSING`` listing every required setting without a default that nothing
-        gives (a ``"<CHOOSE: ...>"`` left in the file is one, whatever its default).
+        ``ENTRY_SETTING_MISSING`` listing every required setting that nothing gives and
+        that has no default or is marked ``must_give`` (a ``"<CHOOSE: ...>"`` left in the file is
+        one, whatever its default).
     """
     given, problems = given_values(declaration, settings)
     values: dict[str, object] = {}
@@ -434,7 +456,7 @@ def resolve_settings(
             values[key], sources[key] = notebook_device, NOTEBOOK_DEFAULT
         elif _single(allowed, declared) and declared.required == "always":
             values[key], sources[key] = allowed[0], FIXED
-        elif (source := _default_source(declared, allowed)) is not None:
+        elif not declared.must_give and (source := _default_source(declared, allowed)) is not None:
             values[key], sources[key] = deepcopy(declared.brick_default), source
         else:
             pending.append(declared)
@@ -442,8 +464,9 @@ def resolve_settings(
         raise entry_setting_invalid(problems)
     replaced = _settle_device(declaration, values, sources, cuda_problem)  # conditions read it
     _fix_conditional(pending, given, values, sources, inputs)
+    _fill_not_needed(pending, given, values, sources, inputs)
     missing = [
-        MissingSetting(d.key, _allowed_text(d, inputs), d.help)
+        MissingSetting(d.key, _allowed_text(d, inputs), d.help, d.usual_text)
         for d in pending
         if _required(d, values, inputs)
     ]

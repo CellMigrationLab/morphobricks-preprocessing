@@ -2758,7 +2758,7 @@ name `ENTRY_MASK_OTHER_RULE`, for which preprocessing has no constructor.
 
 **21.3 Settings** (`entry_settings`, `entry_declaration`). A brick declares its settings in its
 ADR 0011 `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<key>` (`type`,
-`allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`;
+`allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`, `must_give`;
 `required` is `"always"`, `"never"` or `{"when": ...}` another setting `equals` a value or, for a
 list setting, `contains` it); the
 key sets are equal, closed-list keys excepted. A setting that has a default may be left out of the
@@ -2771,7 +2771,10 @@ device (`notebook_default`), one allowed value (`fixed`) or the brick's `default
 (`brick_default`; `execution_default` for an execution setting, `affects_values` false), in this
 order. A default that is not an allowed value on this folder is not used. A setting without a
 default is the person's choice: left out while required, or left at its `"<CHOOSE: ...>"`, it is
-`ENTRY_SETTING_MISSING`. `identity` holds values, not sources: a short file and a full file with
+`ENTRY_SETTING_MISSING`. So is a setting declared `"must_give": true` where `required` holds: its default fits one study and
+would mislead in another, so it is not used, and the refusal shows it as the usual value
+(`SettingDeclaration.usual_text`). Where `required` does not hold, that default is used as any other.
+The settings file to fill still writes it out. `identity` holds values, not sources: a short file and a full file with
 the same values give the same identity, so one reuses the other's output. `entry_settings.SOURCES`
 holds these seven and the two sources ADR 0007 A2 and A5 add, which a brick sets itself in its
 record (`resolve_settings` never gives them; issue #663): `fitted` (`entry_settings.FITTED`, a
