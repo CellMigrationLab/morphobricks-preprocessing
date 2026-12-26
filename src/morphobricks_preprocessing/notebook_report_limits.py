@@ -12,8 +12,7 @@ from collections.abc import Mapping
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .report_limits import LIMIT_KEYS, ReportLimits
-from .settings import limit_help
+from .run_request import LIMIT_KEYS, ReportLimits, limit_help
 
 TITLE = "Advanced: limits of the report page"
 LABELS = {

@@ -34,11 +34,10 @@ from morphobricks_normalization.ranges import HistogramSettings
 from . import notebook_style as ui
 from .discovery import default_output_folder
 from .notebook_options import HISTOGRAM_DEFAULTS, INTENSITY_DEFAULTS, RUN_DEFAULTS
-from .report_limits import LIMIT_KEYS, ReportLimits
 from .run import RunResult
 from .run.planned import recorded_snapshot
 from .run.recorded import ResolvedInputs
-from .run_request import HISTOGRAM_KEYS, INTENSITY_KEYS
+from .run_request import HISTOGRAM_KEYS, INTENSITY_KEYS, LIMIT_KEYS, ReportLimits
 
 DEFAULT_MEMORY_GIB = RUN_DEFAULTS["memory_limit"] / 2**30
 RECOMMENDED_KEYS = ("histogram_range", "robust_quantiles", "min_central_bins", "memory_limit")

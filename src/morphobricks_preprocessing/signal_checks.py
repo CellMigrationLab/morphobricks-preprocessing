@@ -259,7 +259,8 @@ def _lost(
     groups: dict[tuple[str, str], list[str]] = {}
     for s in summaries:
         groups.setdefault((s.condition, s.biological_repeat), []).append(s.source_relative_path)
-    issues, part = [], "half of" if limit == 0.5 else f"{100 * limit:g} % of"
+    issues, percent = [], f"{100 * limit:g} %"
+    part = "half of" if percent == "50 %" else f"{percent} of"
     for (condition, repeat), paths in groups.items():
         if len(paths) < least:
             continue

@@ -32,8 +32,8 @@ from .notebook_render import _label
 from .notebook_report_limits import ReportLimitBoxes
 from .notebook_values import display_range
 from .planes import Plane
-from .report_limits import ReportLimits
 from .run_labels import NO_LABELS, RunLabels
+from .run_request import ReportLimits
 
 OUTLIER_LIMIT_MIN = 0.5
 """The outlier box's step, in robust deviations: a bound of the interface, not a scientific

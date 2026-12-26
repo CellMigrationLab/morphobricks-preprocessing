@@ -16,8 +16,7 @@ from fractions import Fraction
 
 from morphobricks_normalization.ranges import DEFAULT_ROBUST_QUANTILES, HISTOGRAM_RANGES
 
-from .report_limits import LIMIT_KEYS, ReportLimits
-from .settings import limit_help
+from .run_request import LIMIT_KEYS, ReportLimits, limit_help
 
 __all__ = [
     "INTENSITY_HELP",

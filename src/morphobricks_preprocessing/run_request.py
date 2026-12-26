@@ -52,7 +52,14 @@ from .run.modes import RunMode, run_mode
 from .run.modes import settings_workers as settings_workers
 from .run.recorded import settings_over_recorded
 from .run.workers import default_max_ram as default_max_ram
-from .settings import COMMON, default_settings, load_settings, run_arguments, write_settings
+from .settings import (
+    COMMON,
+    default_settings,
+    limit_help,
+    load_settings,
+    run_arguments,
+    write_settings,
+)
 from .settings import _defaults as _declared
 
 if TYPE_CHECKING:
@@ -397,6 +404,7 @@ __all__ = [
     "GIVEN",
     "HISTOGRAM_KEYS",
     "INTENSITY_KEYS",
+    "LIMIT_KEYS",
     "RECORDED",
     "RECORDED_KEYS",
     "RunRequest",
@@ -409,4 +417,6 @@ __all__ = [
     "resolve_run_request",
     "save_run_settings",
     "settings_workers",
+    "ReportLimits",
+    "limit_help",
 ]

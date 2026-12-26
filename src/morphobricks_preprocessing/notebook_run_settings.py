@@ -36,11 +36,11 @@ from morphobricks_normalization.dtypes import MAX_BIN_COUNT
 from . import notebook_style as ui
 from .dataset_run import PreprocessingPlan
 from .notebook_options import WORKER_OPTIONS
-from .report_limits import LIMIT_KEYS
 from .run_request import (
     AUTO,
     HISTOGRAM_KEYS,
     INTENSITY_KEYS,
+    LIMIT_KEYS,
     RunRequest,
     cap_text,
     given_settings,
