@@ -178,7 +178,7 @@ def light_short(inputs: PageInputs) -> str:
     """Return the finding in a few words, for one line; empty without one."""
     light = _light(inputs)
     what = "" if light is None else _what(light, counted=True)
-    return f"{what}, which changes the intensities you measure" if what else ""
+    return f"{what}, which can change the intensities you measure" if what else ""
 
 
 def light_text(inputs: PageInputs) -> str:

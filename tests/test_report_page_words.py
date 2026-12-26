@@ -90,7 +90,8 @@ def test_some_stacks_among_planes_are_said_to_be_unchecked(inputs):
 
 
 def test_films_projections_and_colour_images_say_what_they_leave_out(inputs):
-    assert not_looked_at(inputs) == "blurred or shifted time points"
+    few = "differences between images where a repeat has fewer than 5 images"
+    assert not_looked_at(inputs) == f"{few}; blurred or shifted time points"
     assert "slices lost in the stacks" in not_looked_at(projected(inputs))
     colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
     assert "uneven light and signal cut off at 0" in not_looked_at(colour)

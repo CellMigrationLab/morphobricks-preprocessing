@@ -232,7 +232,9 @@ real runs and approved it. The page is now, in this order:
 Rules:
 
 - **What "many cells may have no outline" misses.** Up to about 30 % of the cells missed; cells
-  missed in every condition alike; and, with a few very bright objects such as debris, the
+  missed in every condition alike (from 1.5 times on, one plain line under "Masks" says that the
+  bright area is larger than the outlines everywhere, `uncovered_line`: no warning, as it can be
+  normal, owner decision of 26 December 2026); and, with a few very bright objects such as debris, the
   threshold lies above the cells. The card says "may", and no card does not say that all is well.
 - **Nothing is dropped.** Every recorded warning or error is in a card; a section with a finding
   that no card answers for gets a card pointing to it (tested). "The data" needs none: its

@@ -241,6 +241,9 @@ def not_looked_at(inputs: PageInputs) -> str:
     if len(stacks) < len(files):
         if intensity is not None and inputs.manifest.image_type == RGB:
             found.append("uneven light and signal cut off at 0, in colour images")
+        if intensity is not None and intensity.not_compared()[0]:
+            few = f"fewer than {intensity.settings.min_images} images"
+            found.append(f"differences between images where a repeat has {few}")
         if any(f.t_count > 1 for f in files):
             found.append("blurred or shifted time points")
         if is_projection(inputs):

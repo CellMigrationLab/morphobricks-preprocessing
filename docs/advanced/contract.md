@@ -1237,7 +1237,7 @@ same manifest, so the same findings), and otherwise names another manifest and i
 |---|---|
 | `findings_version` | `"1"`, a string. |
 | `manifest_sha256` | The SHA-256 of the `run_manifest.json` it belongs to. |
-| `not_checked` | The page's own texts on what was not checked: which images had no check of quality or brightness, what no check of this run looked at ("Not looked at: ..."; the page shows this one only beside an empty list), that no image has a pixel size although all have the same number of pixels ("The magnification could still differ between the images."), and which repeats and channels had no check of uneven light or only a part of it. Empty when none applies. |
+| `not_checked` | The page's own texts on what was not checked: which images had no check of quality or brightness, what no check of this run looked at ("Not looked at: ...", also when a repeat has too few images to compare them with each other; the page shows this one only beside an empty list), that no image has a pixel size although all have the same number of pixels ("The magnification could still differ between the images."), and which repeats and channels had no check of uneven light or only a part of it. Empty when none applies. |
 | `findings` | One object per finding, in the page's order, with exactly the keys below. |
 | `code` | What kind of finding it is: the code of the recorded warning it is about, else one of the page's own (below). Several findings can have one code. |
 | `title` | The title on the page. |

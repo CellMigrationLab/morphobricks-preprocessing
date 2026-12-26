@@ -51,6 +51,7 @@ from .report_page_outlines import (
     missing_title,
     never_checked,
     row_marks,
+    uncovered_line,
 )
 from .report_page_repeats import outlier_groups
 from .report_page_saturation import glass_line, saturation_line
@@ -229,7 +230,8 @@ def experiment_card(inputs: PageInputs, cards: Sequence[Action] = ()) -> str:
             "in the whole Z-stack, as the middle image (lowest to highest). This is the number of "
             "objects only if a label keeps its number from slice to slice.</p>"
         )
-    if facts := mask_facts(inputs):
+    uncovered = uncovered_line(inputs, [c.name for c in counts])
+    if facts := [*mask_facts(inputs), *([uncovered] if uncovered else [])]:
         body += "<h3>Masks</h3><ul>" + "".join(f"<li>{esc(line)}</li>" for line in facts) + "</ul>"
     line = _one_line(inputs, counts, cards)
     body += f"<p><strong>In one line:</strong> {esc(line)}.</p>"

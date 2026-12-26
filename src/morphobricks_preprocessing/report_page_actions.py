@@ -271,7 +271,7 @@ def _images_text(inputs: PageInputs, intensity: IntensityReport, found: list[Sta
             " The middle brightness is that of the whole image: an image with more cells or "
             "fibres is brighter even when each is stained the same."
         )
-    return text
+    return f"{text} Some images can stand out by chance when nothing is wrong."
 
 
 def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> Action:
@@ -344,7 +344,8 @@ def _identity_actions(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list
                 "Open an image of each well or dish listed: does each channel show its stain?",
                 "If two channels are exchanged, correct the channel names in the description and "
                 "run preprocessing again.",
-                "If they are right, look up whether the stain or the exposure differed there.",
+                "If they are right, look up whether the stain or the exposure differed there, or "
+                "whether the condition itself changes the stain.",
             ),
             messages_html(
                 [i.message for i in finding_issues(left, identity.settings)], inputs.roots

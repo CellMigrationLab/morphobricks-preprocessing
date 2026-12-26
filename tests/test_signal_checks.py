@@ -267,6 +267,13 @@ def test_tissue_of_another_darkness_stands_out_and_the_message_says_what_was_mea
     assert "percentile" not in " ".join(i.message for i in report.issues)
 
 
+def test_a_file_name_never_hides_a_finding():
+    images = cores([0.6] * 7, dark6=(60, 40, 70))
+    images["99.8th percentile.tif"] = images.pop("core6.tif")
+    report, _ = checked(images, "rgb", RGB_IDS)
+    assert set(named(report, "image_intensity_outlier")) == {"99.8th percentile.tif"}
+
+
 @pytest.mark.parametrize(("left", "lost"), [(0.29, True), (0.31, False), (0.0, True)])
 def test_an_image_with_less_than_half_the_tissue_of_the_others_is_named(left, lost):
     report, _ = checked(cores([0.6, 0.6, 0.6, 0.6, left]), "rgb", RGB_IDS)
