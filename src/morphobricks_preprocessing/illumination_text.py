@@ -75,8 +75,8 @@ LIMITS = (
 )
 """What the values cannot tell, said whenever something was assessed."""
 MEANING = (
-    "What lies at a dark place looks dimmer than it is, so part of a difference in brightness is "
-    "the place in the image.",
+    "If this is the light, what lies at a dark place looks dimmer than it is, so part of a "
+    "difference in brightness is the place in the image. If it is the sample, the pattern is real.",
     "Uneven lighting gives dark corners, and dirt in the light path a shadow. When only one side "
     "is dark, the light may be tilted, or the sample, which then leaves the focus or the Z-stack "
     "there. A sample with a structure of its own (fibres, tissue), one that always lies at the "
@@ -92,7 +92,10 @@ EVERY_REPEAT = (
     "Every repeat has a shadow. Where the pictures show the same one, it changes the repeats "
     "alike; where they differ, a difference between repeats can come from the light."
 )
-_LOOK = "Look at the picture{where}, then at a few images, to see whether the pattern is real."
+_LOOK = (
+    "Look at the picture{where}, then at a few images: is it the light or the sample? A blank "
+    "image (no sample) taken with the same settings shows the light alone."
+)
 _ALIGN = (
     "If it is the light, not your sample: before the next acquisition, have the alignment of the "
     "lamp or laser and the field stop checked. Cleaning does not cure it. If the sample was "
@@ -103,13 +106,15 @@ _CLEAN = (
     "objective) before the next acquisition."
 )
 _CORRECT = (
-    "For these images, use a flat-field (shading) correction made for this repeat and channel, "
-    "from blank images or from all its images (for example BaSiC or CellProfiler), before "
-    "measuring intensities. Preprocessing corrects nothing."
+    "If it is the light: before you measure intensities in these images, use a flat-field "
+    "(shading) correction made for this repeat and channel (for example with BaSiC or "
+    "CellProfiler), from blank images if you have them. One made from the images themselves can "
+    "also remove a pattern of the sample. If it is the sample, do not correct it. "
+    "Preprocessing corrects nothing."
 )
 _UNTIL_THEN = (
-    "Until then, do not compare the brightness in a dark area with that elsewhere in the image, "
-    "also not inside one repeat."
+    "Until you know, do not compare the brightness in a dark area with that elsewhere in the "
+    "image, also not inside one repeat."
 )
 
 

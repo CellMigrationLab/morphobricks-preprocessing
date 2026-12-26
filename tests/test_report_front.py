@@ -77,7 +77,9 @@ def test_a_background_that_differs_between_conditions_is_imaged_differently():
         return " ".join(setting_facts(_inputs(files, intensity=levels)))
 
     found = said((100, 300), (1000, 40000))
-    assert found.startswith("Imaged") and "Background of DNA (darkest pixels): a 102" in found
+    assert found.startswith("The background differs between conditions, because of the imaging or")
+    assert "Imaged differently" not in found
+    assert "Background of DNA (darkest pixels): a 102" in found
     assert "b 302" in found and "its brightest pixels: a 1,002, b 40,002" in found
     assert said((100, 140), (1000, 1000)) == ""  # under 1.5-fold
     assert said((100, 100), (1000, 4000)) == ""  # brightness alone can be the condition
@@ -102,6 +104,8 @@ def test_a_background_the_existing_limit_names_has_a_card_with_advice():
     assert found.title == "The background of DNA differs between conditions"
     assert "DNA: 102 in a, 302 in b." in found.found
     assert "exposure" in found.steps[0] and "do not compare the brightness" in found.steps[1]
+    assert "are taken as its background" in found.found and "outlines fit" in found.steps[1]
+    assert "only where you can see a part of the image without sample" in found.steps[2]
     assert "at least 1.5 times brighter" in found.body and "fewer than 5 images" in found.body
     assert card((100, 140)) == []  # the same limit as the line on the first card
 

@@ -124,6 +124,7 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
     shown = card(with_findings(inputs, found), "Look at 3 images that stand out")
     assert "3 of 13 images are far from the others of the same repeat" in shown.found
     assert "1.5-fold or more, and outside the usual spread of these" in shown.found
+    assert shown.found.endswith("Some images can stand out by chance when nothing is wrong.")
 
 
 @pytest.mark.parametrize(

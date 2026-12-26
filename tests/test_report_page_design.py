@@ -138,6 +138,12 @@ def test_what_the_design_allows_is_said(inputs, repeats, start):
     assert comparison_text(_design(inputs, repeats)).startswith(start)
 
 
+def test_one_condition_can_still_be_explored(inputs):
+    one = _design(inputs, {"r1": {"A": "x"}})
+    assert "You can still compare its cells or images with each other" in comparison_text(one)
+    assert short_comparison(one) == "one condition, so no conditions to compare"
+
+
 ONE = {"r1": {"A": "x", "B": "x"}}
 TWO = {**ONE, "r2": {"A": "y", "B": "y"}}
 THREE = {**TWO, "r3": {"A": "z", "B": "z"}}

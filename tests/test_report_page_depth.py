@@ -24,6 +24,7 @@ def test_copied_slices_are_named_and_kept_by_the_mask_step(tmp_path):
     out, page = page_of(tmp_path, images, masks=masks)
     for _ in range(2):
         assert COPIED in text(page) and "slices 3 and 4" in text(page)
+        assert "In 1 Z-stack, 1 of 4 slices have exactly the pixels of the" in text(page)
         assert "exactly the same pixels: in 1 Z-stack" in section(page, "stacks")
         assert describe_masks(prepare_mask_step(tmp_path / "exp", out)).report
         page = (out / "report.html").read_text(encoding="utf-8")
@@ -62,6 +63,7 @@ def test_objects_on_an_end_slice_have_a_card_with_count_and_share(tmp_path):
     assert "The first or last slice cuts objects: Nuclei: 3 of 6" in told
     assert re.search(r"Nuclei \S+ 4 3 75 % 2 2 Nuclei \S+ 2 0 0 % 0 0", told)
     assert "the first or last slice cuts 3 of 6 (50 %)" in told
+    assert "only if an object keeps its label from slice to slice" in told
 
 
 def test_a_small_share_is_a_line_and_no_card(tmp_path):

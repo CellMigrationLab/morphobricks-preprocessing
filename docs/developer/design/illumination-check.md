@@ -94,6 +94,12 @@ image; 16 draws. "Large" cells are about 14 % of the image side wide, "small" on
 | 300 small (confluent) | 30 | 0 % | 81 % |
 | 300 small | 60 and more | 0 % | 100 % |
 
+**How sure these rates are.** They are counts in few draws, not proven rates. With independent draws,
+the upper 95 % limit (one-sided, exact binomial) is 17 % for 0 of 16 false alarms, 14 % for 0 of 20,
+26 % for 1 of 16 and 22 % for 1 of 20. The draws use the same few images again, so the limits can be
+wider still. The check finds what lies at the same place in the images; it cannot tell the light from
+a sample that does.
+
 **Limits of the check.** Pixel values are used as stored, and the report says so. An offset weakens
 a shadow: one of 40 % on a signal of about 200 is reported as 41 % without an offset, 31 % with 100,
 16 % with 500 and not at all with 1000 (independent review of #875). A shadow in 20 of 60 images is
