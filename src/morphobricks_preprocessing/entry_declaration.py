@@ -158,7 +158,7 @@ class SettingDeclaration:
 
     @property
     def usual_text(self) -> str:
-        """The default of a ``must_give`` setting, with its unit, as a refusal shows it, or ``""``."""
+        """A ``must_give`` setting's default with its unit, as a refusal shows it, or ``""``."""
         if not self.must_give:
             return ""
         unit = "" if self.unit in ("", "1") else f" {self.unit}"
