@@ -474,7 +474,9 @@ def _publish(
     settings and workers; the execution record (:mod:`.execution`) is never in the manifest.
     """
     settings, workers = how
-    execution = execution_record(workers, rows, run.inputs.report_limits)
+    execution = execution_record(
+        workers, rows.plan, rows.workers, len(rows.read), run.inputs.report_limits
+    )
     output, pre, design = run.output, run.pre, run.checked.design
     records = sorted(rows.records, key=_row_order)
     intensity = check_intensities(records, run.inputs.intensity_settings)

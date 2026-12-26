@@ -17,16 +17,13 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from .._io import file_sha256, write_text_atomic
 from ..manifest import MANIFEST_FILENAME
 from ..report_limits import KEY, ReportLimits
 from .modes import AUTO
-from .workers import SERIAL_REASONS, Workers
-
-if TYPE_CHECKING:
-    from .steps import Rows
+from .workers import SERIAL_REASONS, WorkerPlan, Workers
 
 EXECUTION_FILENAME = "run_execution.json"
 """The execution record of a generation, published with it (never in the manifest)."""
@@ -34,25 +31,29 @@ EXECUTION_VERSION = "1"
 DEFAULT, GIVEN = "default", "given"
 
 
-def execution_record(workers: Workers, rows: Rows, limits: ReportLimits) -> dict[str, Any]:
+def execution_record(
+    workers: Workers, plan: WorkerPlan | None, pool: int, read: int, limits: ReportLimits
+) -> dict[str, Any]:
     """Return the execution record of one run (without its manifest digest).
 
     Parameters
     ----------
     workers
         The run's :class:`.workers.Workers` (the default's carries its memory basis).
-    rows
-        What the run computed: the worker plan the images were read with (None: no image needed
-        a plan), the number of images read at once and the images read.
+    plan
+        The worker plan the images were read with (None: no image needed a plan).
+    pool
+        The number of images read at once (:attr:`.steps.Rows.workers`).
+    read
+        The number of images read.
     limits
         The run's report limits.
     """
-    plan = rows.plan
     reason = None if plan is None else plan.serial_reason
     return {
         "workers_chosen": DEFAULT if workers.default else workers.count,
-        "workers": rows.workers,
-        "images_read": len(rows.read),
+        "workers": pool,
+        "images_read": read,
         "max_ram": workers.max_ram,
         "max_ram_source": None
         if workers.max_ram is None
