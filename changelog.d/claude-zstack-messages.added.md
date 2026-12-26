@@ -1,0 +1,1 @@
+- The page says when images look, by their names (`_z01`, `_z02`, ...), like slices of Z-stacks saved one per file: each counts as an image of its own. A note only; nothing else changes.

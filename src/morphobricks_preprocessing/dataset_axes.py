@@ -61,7 +61,7 @@ class AxisAnswer:
     have one plane along them. ``needs_role`` is the run's refusal of these roles while an axis
     the headers do not name has none, and ``choices`` are the roles it takes once the user says what
     that axis is. ``stated`` is True when the run needs ``--axes``, because the headers leave an
-    axis without a name.
+    axis without a name. ``recorded`` is True when the roles are the earlier run's, confirmed then.
     """
 
     mapping: AxisMapping | None
@@ -70,6 +70,7 @@ class AxisAnswer:
     needs_role: ValidationIssue | None = None
     choices: tuple[AxisMapping, ...] = ()
     stated: bool = False
+    recorded: bool = False
 
     @property
     def several_planes(self) -> bool:

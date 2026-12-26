@@ -173,12 +173,12 @@ def mapping_summary(mapping: AxisMapping, files: Iterable = ()) -> str:
     return "\n".join(lines)
 
 
-def axis_check_summary(review: AxisReview) -> str:
+def axis_check_summary(review: AxisReview, *, given: bool = True) -> str:
     """Say in one line how the axis check went (contract §2), for the CLI.
 
     The success message names what was checked. With axis errors it says how many images
     cannot be read and that the errors (with the likely cause and the two fixes) are listed;
-    with plain stacks, that their roles are recorded as confirmed.
+    with plain stacks, that their roles are recorded as confirmed (``given``) or only suggested.
     """
     if review.axis_errors:
         n = plural(len(review.axis_error_files), "image")
@@ -188,19 +188,20 @@ def axis_check_summary(review: AxisReview) -> str:
         )
     if review.confirmed_files:
         n = plural(len(review.confirmed_files), "image")
+        roles = "recorded as confirmed by you" if given else "only suggested"
         return (
             f"Axes checked: the roles agree with every header; {n} do not name their axes, "
-            "so their roles are recorded as confirmed by you (see the warning)."
+            f"so their roles are {roles} (see the warning)."
         )
     return (
         "Axes checked: every image names its axes in its metadata, and the roles agree with them."
     )
 
 
-def preflight_summary(pre: Preflight, *, given: bool = False) -> str:
+def preflight_summary(pre: Preflight, title: str = "Suggested axis roles (please check):") -> str:
     """Summarise pass 1: what will be analysed, what is skipped, pixel type and axes.
 
-    ``given``: the axis roles are those the user gave, not a suggestion.
+    ``title`` says whose the axis roles are.
     """
     discovery, metadata = pre.discovery, pre.metadata
     lines = [f"Experiment folder: {discovery.root}"]
@@ -231,7 +232,6 @@ def preflight_summary(pre: Preflight, *, given: bool = False) -> str:
         )
         lines.append(f"Axes in the files: {described}")
     if pre.suggested_mapping is not None:
-        title = "Axis roles you gave:" if given else "Suggested axis roles (please check):"
         lines.append(title)
         lines.append(mapping_summary(pre.suggested_mapping, metadata.files))
     elif arrangements:

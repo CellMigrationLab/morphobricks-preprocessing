@@ -13,7 +13,7 @@ Nothing here reads pixels.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from .axis_names import OPEN_AXIS, POSITION_AXES
@@ -27,6 +27,8 @@ if TYPE_CHECKING:  # the mapping class lives in .axes, which imports this module
 AXES_NOT_NAMED = "axes_not_named"
 """A warning: a TIFF whose metadata does not name an axis longer than 1 (a plain stack). It
 is read with the roles the user confirmed, recorded per file as ``axes_from: "confirmed"``."""
+_CONFIRMED = "They are read with the roles you confirmed, and recorded as confirmed by you."
+_SUGGESTED = "These roles are only suggested: you confirm them when you run."
 
 AXES_YX_SWAPPED = "axes_yx_swapped"
 """An error: confirmed roles that give the header's named Y and X the other way round."""
@@ -201,8 +203,7 @@ def axis_check_issues(
             issues.append(
                 warning(
                     code,
-                    f"{n} do not name their axes in their metadata ({details}). They are read "
-                    "with the roles you confirmed, and recorded as confirmed by you.",
+                    f"{n} do not name their axes in their metadata ({details}). {_CONFIRMED}",
                     paths,
                     "Check the roles with the preview. Before segmenting these images in "
                     "other tools, consider saving named-axis copies (OME-TIFF) with the convert "
@@ -225,6 +226,21 @@ def axis_check_issues(
             )
         issues.append(error(code, message, paths, _TWO_FIXES))
     return issues
+
+
+def only_suggested(issues: Iterable[ValidationIssue]) -> tuple[ValidationIssue, ...]:
+    """Return ``issues`` as a check given no roles says them: suggested, confirmed by nobody."""
+    return tuple(
+        replace(
+            issue,
+            message=issue.message.replace(", confirmed ", ", suggested ").replace(
+                _CONFIRMED, _SUGGESTED
+            ),
+        )
+        if issue.code == AXES_NOT_NAMED
+        else issue
+        for issue in issues
+    )
 
 
 def likely_axis_cause(meta: TiffMetadata, mapping: AxisMapping, code: str) -> str:
@@ -350,6 +366,10 @@ def check_header_axes(
         for path, how in sorted(axes_from.items())
         if how == AXES_FROM_CONFIRMED and confirmed is not None and path not in confirmed
     ]
+    if unconfirmed:  # the error names them: not also "read with the roles you confirmed"
+        plain = found.pop(AXES_NOT_NAMED)
+        if covered := [one for one in plain if one[0].relative_path not in unconfirmed]:
+            found[AXES_NOT_NAMED] = covered
     return [*axis_check_issues(found), *_unconfirmed_issues(unconfirmed)], axes_from
 
 

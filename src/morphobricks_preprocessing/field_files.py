@@ -9,8 +9,10 @@ from __future__ import annotations
 import shutil
 import time
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from pathlib import Path
 
+from .conversion_record import ConversionRecordError, read_record, write_record
 from .validation import ValidationIssue
 
 
@@ -69,6 +71,22 @@ def place(files: Mapping[Path, Path], settle_seconds: float) -> dict[Path, tuple
     return before
 
 
+def keep_projection(experiment: Path, image: str, copy: Path) -> None:
+    """Write the conversion record of one projected copy beside it, in the folder ``copy``.
+
+    ``convert --project`` records how its copies were made at the root of their folder, and such a
+    copy is refused without its record. Only this image's entry is kept, as it is. Any other image
+    has none here; nor has one whose record cannot be read: the check of the copy refuses it.
+    """
+    try:
+        found = read_record(experiment)
+    except ConversionRecordError:
+        return
+    entry = None if found is None else found[0].entry(image)
+    if entry is not None and entry.projection is not None:
+        write_record(replace(found[0], files=(entry,)), copy)
+
+
 def unchanged(seen: Mapping[Path, tuple[int, int]]) -> None:
     """Refuse a file that is no longer as it was seen."""
     for file, found in seen.items():
@@ -81,4 +99,12 @@ def stated(seen: tuple[int, int]) -> dict[str, int]:
     return {"size": seen[0], "mtime_ns": seen[1]}
 
 
-__all__ = ["FieldRefused", "look", "place", "stated", "still_written", "unchanged"]
+__all__ = [
+    "FieldRefused",
+    "keep_projection",
+    "look",
+    "place",
+    "stated",
+    "still_written",
+    "unchanged",
+]

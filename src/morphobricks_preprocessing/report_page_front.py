@@ -32,11 +32,14 @@ from .validation import agree, plural
 
 _TIME = re.compile(r"(?<=[_\-. ])t(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
 """A time point in an image's name, such as ``embryo1_t051``."""
+_SLICE = re.compile(r"(?<=[_\-. ])z(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
+"""A slice in an image's name, such as ``embryo1_z07``."""
 KEEP = "Do not leave a time point out only because it is listed: a sample changes with time."
 LOOK = f"Look at it beside the time points before and after it. {KEEP}"
 """The advice for one listed time point, in place of the image check's own."""
 SERIES = 3
-"""Images whose names differ only in the time point, from which they are one recording."""
+"""Images whose names differ only in the time point (or slice), from which they are one recording
+(or Z-stack)."""
 
 
 def _span(values: Sequence[int]) -> str:
@@ -79,6 +82,12 @@ def series_facts(inputs: PageInputs) -> list[str]:
             f"By their names, {plural(sum(map(len, recordings)), 'image')} are time points of "
             f"{plural(len(recordings), 'recording')}."
         )
+    if apart := series_of([f.relative_path for f in files], _SLICE):
+        found.append(
+            f"By their names, {plural(sum(map(len, apart)), 'image')} look like slices of "
+            f"{plural(len(apart), 'Z-stack')}. Each counts as an image of its own: to keep a stack "
+            "together, save it as one file."
+        )
     return found
 
 
@@ -91,15 +100,18 @@ def named_series(inputs: PageInputs) -> list[list[str]]:
     return series_of([f.relative_path for f in inputs.manifest.files])
 
 
-def series_of(paths: Iterable[str]) -> list[list[str]]:
-    """Return the recordings among ``paths`` (:func:`named_series`), each in the order of time."""
+def series_of(paths: Iterable[str], token: re.Pattern[str] = _TIME) -> list[list[str]]:
+    """Return the recordings among ``paths`` (:func:`named_series`), each in the order of time.
+
+    With :data:`_SLICE`, the Z-stacks saved as one file per slice, each in the order of depth.
+    """
     groups: dict[str, set[str]] = defaultdict(set)
     for path in paths:
         folder, _, name = path.rpartition("/")
-        if len(_TIME.findall(name)) == 1:
-            groups[f"{folder}/{_TIME.sub('t', name)}"].add(path)
+        if len(token.findall(name)) == 1:
+            groups[f"{folder}/{token.sub('#', name)}"].add(path)
     return [
-        sorted(those, key=lambda path: (time_of(path), path))
+        sorted(those, key=lambda path: (_number(path, token), path))
         for _, those in sorted(groups.items())
         if len(those) >= SERIES
     ]
@@ -107,7 +119,12 @@ def series_of(paths: Iterable[str]) -> list[list[str]]:
 
 def time_of(path: str) -> int:
     """Return the time point in the name of an image of :func:`series_of`."""
-    return int(_TIME.findall(path.rpartition("/")[2])[0])
+    return _number(path, _TIME)
+
+
+def _number(path: str, token: re.Pattern[str]) -> int:
+    """Return the number after the ``token`` in an image's name."""
+    return int(token.findall(path.rpartition("/")[2])[0])
 
 
 def over_time(inputs: PageInputs) -> bool:

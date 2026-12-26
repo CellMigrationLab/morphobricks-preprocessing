@@ -1,0 +1,2 @@
+- `register_field` accepts copies made by `convert --project`: the image's entry of the conversion record goes with it. Before, every such copy was refused ("no conversion record").
+- The warning on masks paired with projected images no longer calls every mask 2-D. `check` uses and names the axis roles the next `run` uses: those given, else those confirmed for the earlier run, for its own plain stacks only (before, it judged the suggested ones), else suggested ones, no longer called "confirmed by you".

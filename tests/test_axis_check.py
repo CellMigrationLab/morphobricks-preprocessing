@@ -8,6 +8,8 @@ name its axes is read with the confirmed roles, with the ``axes_not_named`` warn
 recorded as confirmed (``AxisReview.axes_from``).
 """
 
+import shutil
+
 import numpy as np
 import pytest
 import tifffile
@@ -27,6 +29,7 @@ from morphobricks_preprocessing import (
     review_axes,
 )
 from morphobricks_preprocessing.axis_check import axis_disagreements
+from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.discovery import default_output_folder
 from run_files import only_the_report
 from tiff_tree import write_data
@@ -294,6 +297,63 @@ def test_a_plain_stack_runs_with_a_warning(tmp_path):
     assert result.written and one(result.issues, "axes_not_named").paths == ("ctrl/a.tif",)
 
 
+@pytest.mark.parametrize("state", ["nothing given", "given now", "confirmed by an earlier run"])
+def test_check_says_the_roles_the_next_run_uses(tmp_path, capsys, state):
+    root = tmp_path / "exp"
+    plain(root / "ctrl/a.tif", data((3, 6, 8)))
+    if state == "confirmed by an earlier run":
+        assert run_described(root, AxisMapping("IYX", "TYX")).written
+        capsys.readouterr()
+        assert main(["check", str(root)]) == 0
+    else:
+        given = ["--axes", "TYX"] if state == "given now" else []
+        assert main_described(["check", str(root), *given]) == 0
+    text = " ".join(capsys.readouterr().out.split())
+    suggested = state == "nothing given"
+    assert ("header IYX, suggested -YX" in text and "are only suggested" in text) is suggested
+    assert ("header IYX, confirmed TYX" in text and "confirmed by you" in text) is not suggested
+    assert ("Suggested axis roles" in text) is suggested
+    earlier = "Axis roles, as confirmed for the earlier run (the next run uses them):"
+    assert (earlier in text) is (state == "confirmed by an earlier run")
+    assert "nothing is confirmed" not in text
+    if not suggested:
+        assert "--axes TYX" in text and "--axes=-YX" not in text  # the command it proposes
+    if state == "confirmed by an earlier run":  # and the run does use them
+        assert main(["run", str(root)]) == 0
+        assert "as confirmed for the earlier run (TYX)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("change", ["none", "added", "replaced", "copied again", "other folder"])
+def test_check_after_a_run_answers_as_the_next_run(tmp_path, capsys, change):
+    """The roles confirmed for the earlier run cover its own plain stacks, unchanged, only."""
+    root, output = tmp_path / "exp", tmp_path / "out"
+    first = plain(root / "ctrl/a.tif", data((3, 6, 8)))
+    plain(root / "ctrl/b.tif", data((3, 6, 8)) + 1)
+    assert run_described(root, AxisMapping("IYX", "TYX"), output_folder=output).written
+    if change == "added":
+        plain(root / "ctrl/c.tif", data((3, 6, 8)))
+    elif change == "replaced":
+        plain(first, data((3, 6, 8)) + 2)
+    elif change in ("copied again", "other folder"):
+        shutil.copytree(root, tmp_path / "copy")  # the same dates
+        if change == "copied again":
+            shutil.rmtree(root)
+            shutil.copytree(tmp_path / "copy", root, copy_function=shutil.copyfile)  # new dates
+        else:
+            root = tmp_path / "copy"
+    capsys.readouterr()
+    answers = {}
+    for command in ("check", "run"):
+        code = main([command, str(root), "--output", str(output)])
+        text = capsys.readouterr().out
+        answers[command] = (code, "roles were not confirmed for them" in text)
+        if command == "check":
+            assert "Axes checked" not in text or change == "none"
+        if change == "added":  # the warning names the two it covers, the error the third
+            assert "(header IYX, confirmed TYX: ctrl/a.tif, ctrl/b.tif)" in text
+    assert answers["check"] == answers["run"] == ((0, False) if change == "none" else (1, True))
+
+
 def test_a_clean_run_is_unchanged(tmp_path):
     root = tmp_path / "exp"
     write_data(root / "ctrl/a.tif", data((2, 6, 8)), "CYX")
@@ -369,8 +429,8 @@ def test_cli_check_reports_plain_stacks(tmp_path, capsys):
     # A warning: 'run' reads the stack with the roles given in --axes.
     assert main_described(["check", str(root)]) == 0
     out = capsys.readouterr().out
-    assert "1 image do not name their axes, so their roles are recorded as confirmed" in out
-    assert "do not name their axes in their metadata (header IYX, confirmed -YX" in out
+    assert "1 image do not name their axes, so their roles are only suggested" in out
+    assert "do not name their axes in their metadata (header IYX, suggested -YX" in out
 
 
 def test_cli_check_and_run_say_the_axes_are_correct(tmp_path, capsys):

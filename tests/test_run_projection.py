@@ -21,6 +21,7 @@ from morphobricks_preprocessing.conversion_record import RECORD_FILENAME
 from morphobricks_preprocessing.manifest import ManifestFormatError, read_manifest
 from morphobricks_preprocessing.projection_run import MASKS_WARNING, RunProjection
 from morphobricks_preprocessing.run_inputs_error import RunInputsError
+from morphobricks_preprocessing.workflow import FieldRefused, register_field
 from test_projection_convert import (
     NAMES,
     ZCYX,
@@ -101,6 +102,7 @@ def test_2d_masks_on_projected_images_record_the_warning(tmp_path):
     warned = [i for i in run.issues if i.code == MASKS_WARNING]
     assert len(warned) == 1 and not warned[0].is_error
     assert "max projections" in warned[0].message and len(warned[0].paths) == 2
+    assert "2-D mask" not in warned[0].message  # also said of 3-D masks, which stop the run
     data = manifest_of(out)["projection"]
     assert data["warnings"] == [MASKS_WARNING] and len(data["masks_paired"]) == 2
     assert RunInputs.open(out).projection.warnings == (MASKS_WARNING,)
@@ -113,6 +115,32 @@ def test_3d_masks_next_to_projected_copies_stop_the_run(tmp_path):
     write_mask(masks / "Nuclei" / NAMES[0], (5, 8, 9), "ZYX")
     stopped = run_described(copies, CYX, output_folder=tmp_path / "out2", masks_folder=masks)
     assert not stopped.written and "mask_planes_mismatch" in codes(stopped.issues)
+
+
+@pytest.mark.parametrize("masks", [(), ("Nuclei",)])
+def test_a_projected_copy_is_registered_alone_with_its_record(tmp_path, masks):
+    """Live refused every copy: the image was copied without the record of how it was made."""
+    copies, out, _, _ = projected_run(tmp_path, masks=bool(masks))
+    before = {p: p.read_bytes() for p in copies.rglob("*") if p.is_file()}
+    field = register_field(NAMES[0], out, tmp_path / "field", masks=masks, settle_seconds=0)
+    whole, alone = RunInputs.open(out).projection, RunInputs.open(field.output_folder).projection
+    assert [i.relative_path for i in alone.images] == [NAMES[0]]
+    assert alone.image(NAMES[0]) == whole.image(NAMES[0])
+    assert (alone.method, alone.source_root) == (whole.method, whole.source_root)
+    entries = [
+        [f for f in read_manifest(o / "run_manifest.json").files if f.relative_path == NAMES[0]]
+        for o in (out, field.output_folder)
+    ]
+    assert len(entries[0]) == 1 and entries[0] == entries[1]
+    assert before == {p: p.read_bytes() for p in copies.rglob("*") if p.is_file()}
+
+
+def test_a_projected_copy_without_its_record_is_still_refused(tmp_path):
+    copies, out, _, _ = projected_run(tmp_path)
+    (copies / RECORD_FILENAME).unlink()
+    with pytest.raises(FieldRefused) as refused:
+        register_field(NAMES[0], out, tmp_path / "field", settle_seconds=0)
+    assert "projection_record_missing" in codes(refused.value.issues)
 
 
 def edit(path, change):
