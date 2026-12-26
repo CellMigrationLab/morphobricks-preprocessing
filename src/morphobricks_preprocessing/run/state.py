@@ -47,6 +47,8 @@ class RunOptions:
     """The earlier run the settings were resolved against (``RunMode.recorded_manifest``)."""
     consumer: ConsumerRequest | None = None
     """The consumer pick and bundles (``RunMode.consumer``, Spec ADR 0009); None: no check."""
+    page: bool = True
+    """Whether the report page is made (:attr:`.modes.RunMode.page`)."""
     _headers: Mapping[str, tuple[Fingerprint, TiffMetadata]] = field(default_factory=dict)
     """The headers this run already read, when it started again without the images it found
     damaged when it read them (:mod:`._damaged_step`)."""
@@ -78,6 +80,8 @@ class RunState:
     values it recorded."""
     checking: Callable[[str, int, int, str], None] | None = None
     """As :attr:`.modes.RunMode.checking`: here told each picture of the report page."""
+    page: bool = True
+    """As :attr:`.modes.RunMode.page`."""
 
     def mask_entry(self) -> dict | None:
         """Return the manifest's ``masks`` entry; None for a run without masks."""
