@@ -42,7 +42,7 @@ require a new preprocessing run. See
 | `discovery_report.json`, `.txt` | Every check and message of the last run, also when it stopped. | No |
 | `report.html` | The report page: what the run recorded and checked, for people to read in a browser ([below](#the-report-page)). | No |
 | `report_findings.json` | What the report page asks to solve before conditions are compared, and what was not checked, as data, for later tools. | Yes |
-| `run_execution.json` | How the images were read (images at once, memory cap). | No |
+| `run_execution.json` | How the images were read (images at once, memory cap), and the limits of the report page. | No |
 | `calibration.csv`, `ignored_masks.toml` | Your calibration statements and skipped mask types, if any. | Through the manifest |
 
 Names such as `01` are text. Excel and a plain `pandas.read_csv` turn them into 1: read these columns
@@ -263,6 +263,9 @@ are reported:
   a condition may be. Repeats are compared from 2 on, whatever `min_images` is, on the mean of
   their images' medians and of their 99.8th percentiles. The percentile matters for a stain that
   covers less than half of an image, such as nuclei: its median is background.
+
+From which size the report page names something is set by the
+[report page limits](settings.md#report-page-limits), such as `image_fold_limit` (2-fold).
 
 `image_qc.csv` adds per-plane measures (foreground fraction, entropy, focus, neighbour
 correlation, unevenness) for review only. A blank value means the measure is not defined for

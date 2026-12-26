@@ -22,6 +22,7 @@ from morphobricks_preprocessing import _brick_settings, settings
 from morphobricks_preprocessing.cli import build_parser
 from morphobricks_preprocessing.cli_run_options import SETTING_OPTIONS
 from morphobricks_preprocessing.planes import DEFAULT_MEMORY_LIMIT
+from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.run import RunMode, run_experiment
 from morphobricks_preprocessing.run.modes import settings_workers
 from morphobricks_preprocessing.run_request import resolve_run_request
@@ -97,11 +98,15 @@ def test_common_section_equals_the_run_and_its_settings_classes():
         mode.workers,
         mode.max_ram,
     )
-    for cls in (HistogramSettings, IntensityCheckSettings):
+    for cls in (HistogramSettings, IntensityCheckSettings, ReportLimits):
         for name, default in field_defaults(cls).items():
             assert entry_value(common[name]) == default, name
     covered = {"memory_limit", "bin_count", "mode", "verify_content", "workers", "max_ram"}
-    covered |= {f.name for cls in (HistogramSettings, IntensityCheckSettings) for f in fields(cls)}
+    covered |= {
+        f.name
+        for cls in (HistogramSettings, IntensityCheckSettings, ReportLimits)
+        for f in fields(cls)
+    }
     assert covered == set(common)
 
 
@@ -164,7 +169,9 @@ def test_load_modify_save_load_gives_the_same_parameters(tmp_path, suffix):
             changed, section
         )
     arguments = settings.run_arguments(again)
-    assert arguments["mode"] == RunMode("restart", None, workers="auto", max_ram=2**33)
+    assert arguments["mode"] == RunMode(
+        "restart", None, workers="auto", max_ram=2**33, report_limits=ReportLimits()
+    )
     assert arguments["histogram_settings"].histogram_range == "robust"
     assert set(arguments) <= set(inspect.signature(run_experiment).parameters)
     assert settings.cellpose_settings(again) == Settings(diameter=25.0, flow_threshold=0.6)

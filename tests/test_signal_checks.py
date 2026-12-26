@@ -23,6 +23,7 @@ from morphobricks_preprocessing.intensity import (
     INTENSITY_CODES,
     check_intensities,
 )
+from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import ONE_TITLE
 from morphobricks_preprocessing.report_page_repeats import measures_note
 from morphobricks_preprocessing.report_page_saturation import percent
@@ -297,7 +298,8 @@ def test_the_recorded_values_give_the_findings_again_and_another_version_none():
     images = cores([0.6, 0.6, 0.6, 0.6, 0.1])
     records = [record(p, planes[0], RGB_IDS) for p, planes in images.items()]
     plain = check_intensities(records)
-    data = signal_data(plain.summaries, qc_rows(records), shares(images), colour=True)
+    data = signal_data(plain.summaries, qc_rows(records), shares(images), colour=True,
+                       limits=ReportLimits())  # fmt: skip
     read = json.loads(json.dumps(data))
     assert read["version"] == SIGNAL_CHECKS_VERSION
     assert with_signal(plain, read) == with_signal(plain, data)

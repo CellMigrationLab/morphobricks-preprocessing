@@ -53,13 +53,14 @@ class GivenInputs:
         The masks folder, resolved; False drops the recorded masks folder.
     mask_axes
         Mask axes stated per mask type; they add to (and replace per type) the recorded ones.
-    image_type, bin_count, missing_as_singleton, intensity_settings, histogram_settings,
-    report_limits
+    image_type, bin_count, missing_as_singleton, intensity_settings, histogram_settings
         As :func:`.pipeline.run_experiment`.
     verify_content
         Strict reuse by content SHA-256 (:class:`.modes.RunMode`).
     keep_z_stacks
         The choice to keep the 3-D stacks (:class:`.modes.RunMode`).
+    report_limits
+        From which size the report page names something (:class:`.modes.RunMode`).
     """
 
     experiment_root: Path | None = None

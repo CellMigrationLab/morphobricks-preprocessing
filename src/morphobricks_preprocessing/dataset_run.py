@@ -322,6 +322,8 @@ def preprocess_dataset(
         arguments["mode"] = replace(chosen, keep_z_stacks=plan.keep_z_stacks)
     if "mode" in (run_options or {}):  # still bound to the plan's earlier run (br blocker 3)
         mode = run_mode(arguments["mode"])
+        limits = mode.report_limits or request.mode.report_limits
+        arguments["mode"] = mode = replace(mode, report_limits=limits)
         bound = request.mode.recorded_manifest
         if mode.recorded_manifest is None:
             arguments["mode"] = replace(mode, recorded_manifest=bound)

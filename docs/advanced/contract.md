@@ -1276,7 +1276,7 @@ their messages and *The data*'s table of warnings stay as they are.
 
 | Images | Card |
 |---|---|
-| Every pixel size known | The areas in µm². *Please check* when the largest area is at least 1.25 times the smallest, else a note. The words tell apart the same pixels with another pixel size, the same area with other numbers of pixels, and another area. Areas within 1 % are called about the same; other pixels with one recorded pixel size can also be binned images whose pixel size was left as it was, so the card asks to check that first; pixel sizes are compared by `same_pixel_size` (§16). |
+| Every pixel size known | The areas in µm². *Please check* when the largest area is at least `image_area_fold_limit` (1.25) times the smallest, else a note. The words tell apart the same pixels with another pixel size, the same area with other numbers of pixels, and another area. Areas within 1 % are called about the same; other pixels with one recorded pixel size can also be binned images whose pixel size was left as it was, so the card asks to check that first; pixel sizes are compared by `same_pixel_size` (§16). |
 | Some or no pixel size known | The card *Give the pixel size* says it too: the sizes in pixels, and the area only of images that have a pixel size. There is no second card for any of the four warnings. |
 | Images stated in pixels (`calibration.csv`, §9.3) | Not asked for (owner decision, 25 December 2026): one plain line, "12 of 12 images are measured in pixels, as you stated; lengths cannot be compared in micrometres", at the top and in *The data*. When no other image lacks a size there is no card for `W_AXIS_UNCALIBRATED`, which *The data* lists as a note; `different_sizes`, `different_pixel_sizes` and `missing_pixel_size` (some images in pixels, others with a size) keep their general cards. An image with neither a size nor a statement still gets *Give the pixel size*. |
 | Z-stacks with the Z step stated in pixels | Not asked for (owner decision, 25 December 2026): no card *Give the Z step*. With X and Y in pixels too, the line above says it; else one plain line, "2 of 2 Z-stacks have their Z step in pixels, as you stated; depths cannot be compared in micrometres". Some Z steps in pixels and others in µm keep the general card of `missing_pixel_size`. A Z-stack with neither a step nor a statement still gets *Give the Z step*. |
@@ -1295,7 +1295,7 @@ After the mask step, the page also gives the **whole objects** of each declared 
 (`report_page_objects`; owner decision D51), from the step's counts (§15.1) of the run's images.
 A card (*Know this*; *Please check* when the run's own values say that many cells may have no outline in
 some conditions: `foreground_fraction` of the channel the mask follows, against the outlined
-area, in images whose `otsu_separation` is above 0.65)
+area, in images whose `otsu_separation` is above `clear_stain_limit`, 0.65)
 names the images with fewer than 10 whole objects, only for a mask whose
 typical image (the middle value over the images with that mask) has 10 or more; *Masks* has one
 line per mask with the middle number of each condition and the share of objects the border cuts, or,
@@ -1468,7 +1468,7 @@ apart from the limits in the manifest.
 | Run | `RunResult.intensity` holds the summaries, warnings and notes (`IntensityReport`) of a written table, None otherwise. The warnings never block and are kept apart from `RunResult.issues`. |
 | Notebook | After a successful run, a summary of the warnings under the run's result, the **Intensity check limits** (a collapsed **Check settings** panel; changing a limit changes nothing on screen and the next run records it) and a link to the report page (`report.html`), which holds the findings, the **Notes** and the plots (§9.5). **Compare groups** (pooled statistics and a distribution plot per group) shows no intensity checks (owner decision of 14 December 2026: the notebook no longer repeats them for a chosen table). Nothing is written. |
 | Command line | `run` prints the warnings after the run, grouped by kind with what to do once per kind, and draws no plots; `--outlier-limit`, `--repeat-fold-limit`, `--saturation-limit` (a fraction) and `--min-images` set the limits. |
-| Report page and notebook | List an `image_intensity_outlier` image whose largest named difference is at least 2-fold (`report_page_listed.LISTED_FOLD`), either way (1.5-fold where a saturated value hides how large it is), or that has no ratio because a value is 0 or below; they count the others in one line that names `discovery_report.txt`. What a run records does not change. |
+| Report page and notebook | List an `image_intensity_outlier` image whose largest named difference is at least `image_fold_limit` (2-fold), either way (`saturated_image_fold_limit`, 1.5-fold, where a saturated value hides how large it is), or that has no ratio because a value is 0 or below; they count the others in one line that names `discovery_report.txt`. What a run records does not change. |
 
 ### 14.1 Channel identity (possible swaps)
 
@@ -1490,13 +1490,23 @@ same image summaries (owner answers of 21 November 2026): intensity only, no pix
 | Command line | `run` prints them after the intensity checks, grouped by kind with what to do, then what was not checked. |
 | Notebook | The findings are on the report page (`report.html`, **channel identity**); the notebook draws no channel-identity plot (owner decision of 14 December 2026). Nothing is written. |
 
+### 14.1a The limits of the report page (`report_limits`)
+
+`report_limits.ReportLimits` holds from which size the report page names something (names,
+defaults and meaning: [settings](settings.md#report-page-limits)), with `saturated_signal_limit` and
+`lost_tissue_limit` of §14.2. They are `[common]` settings (`RunMode(report_limits=...)`),
+given over recorded over default. They are recorded in `run_execution.json` (`report_limits`, every
+key), never in the manifest: a changed limit reads no image again, changes no row and leaves the
+manifest, so every later result, as it was. A page made later, and the next run, read them there; a
+record without usable limits gives the defaults. A value out of its range is refused (`ValueError`).
+
 ### 14.2 The part that holds the signal (`signal_checks`, version 1)
 
 `signal_checks.signal_checked` completes the checks of §14 where a share or a median of **all**
 pixels says more about the empty background than about the sample. It uses the run's own tables; only
 the images of an 8-bit colour run are read once more (`run.signal_step`), and an image whose rows are
-taken over from the earlier run is not: its recorded values are kept when the version, the rule and
-the limit are the same. Its values are in `discovery_report.json` under `signal_checks` (`version`,
+taken over from the earlier run is not: its recorded values are kept when the version and the
+rule are the same. Its values are in `discovery_report.json` under `signal_checks` (`version`,
 `saturation`, `tissue`), from which the mask step writes the same findings again. Its warnings are
 prompts to look: no exit code, table column or exclusion depends on them. A run without the field, or
 with another version, keeps the findings of §14 alone.
@@ -1504,11 +1514,11 @@ with another version, keeps the findings of §14 alone.
 | Rule | Detail |
 |---|---|
 | Signal | The pixels above the image's own Otsu threshold, already measured per plane as `foreground_fraction` (§19); the mean over the planes of a stack, a plane of one value counting as none. |
-| `saturated_signal` | More than 5 % of the signal is at the pixel type's maximum: `saturated_fraction` (all pixels, §14) / `signal_fraction`. The limits here hold as written: shares closer than 1e-12 count as equal, so the rounding of a share decides nothing. `saturated_image` keeps its name, meaning and limit. Values are recorded for every image channel with a saturated pixel. |
+| `saturated_signal` | More than `saturated_signal_limit` (5 %) of the signal is at the pixel type's maximum: `saturated_fraction` (all pixels, §14) / `signal_fraction`. The limits here hold as written: shares closer than 1e-12 count as equal, so the rounding of a share decides nothing. `saturated_image` keeps its name, meaning and limit. Values are recorded for every image channel with a saturated pixel. |
 | Not judged | An image channel whose signal is under 0.1 % of the image (a few bright specks would be judged), of one value, or of decimal numbers (no maximum): `saturated_signal_fraction` is null. An image without background is judged on the brighter of the two classes of the threshold. Colour images are not judged, and `saturated_image` is not given for them either, whatever their bit depth: a stain is dark there, and the pixels at the maximum are bare glass. Their share stays in the page's table. |
 | Colour images | `image_intensity_outlier` and `repeat_intensity_shift` compare the median grey level of the **stained** pixels, not the median and 99.8th percentile of all pixels, which are those of the bare glass. The message says so. The other checks of §14 stay on all pixels, and the histogram table is unchanged. |
 | Stained, tissue | The pixel test of `he_tissue_v3` itself (§15.3), on the image's joint histogram of `R + G + B` and each colour: `he_tissue_glass.plane_white` finds the bare glass, and a pixel is stained (tissue) when its `R + G + B` is under 0.965 of the glass's and it is not exact black (filling, empty as in the mask). White filling is not tissue either. The histogram table cannot give it, as it holds each colour on its own. `tissue_fraction` is the share of such pixels among all pixels of the image, filling included, as the mask's kept share; `median` their median grey level per colour. No mask is needed, and the rule's clean-up is not made: on the seven public H&E cores the mask keeps 0 to 5 points more. `glass_found` is false when the image shows no clear glass: its palest tissue is then taken for it. It is `"unsure"` when exact white holds more pixels than the glass that was found: filling, or clipped glass on which pale tissue was taken for the glass. In both cases a `tissue_mostly_lost` message says that the glass is not clear. |
-| `tissue_mostly_lost` | `tissue_fraction` below half the median of the other images of the condition and biological repeat, from `min_images` images on. |
+| `tissue_mostly_lost` | `tissue_fraction` below `lost_tissue_limit` (half) of the median of the other images of the condition and biological repeat, from `min_images` images on. |
 | 8-bit only | Colour images of more than 8 bits have no tissue rule: `tissue` is null and the checks of §14 apply as they are, without `saturated_image`. |
 
 ## 15. Masks (optional)

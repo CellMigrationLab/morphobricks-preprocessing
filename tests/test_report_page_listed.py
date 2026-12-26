@@ -5,8 +5,8 @@ from types import SimpleNamespace as Fake
 
 import pytest
 
-import morphobricks_preprocessing.report_page_listed as listing
 from morphobricks_preprocessing.notebook_report_link import warnings_summary
+from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_findings import standing_out
 from morphobricks_preprocessing.report_page_listed import (
     listed,
@@ -47,12 +47,12 @@ def test_a_difference_a_saturated_value_hides_is_listed_from_one_and_a_half_fold
     assert _paths(shown) == [] and len(smaller) == 1  # not saturated: 1.9-fold it is
 
 
-def test_the_limit_is_one_constant(monkeypatch):
+def test_the_limit_is_the_runs_setting():
     found = _found((2500, 5005), (3500, 5005))
     assert len(listed(found)[1]) == 0
-    monkeypatch.setattr(listing, "LISTED_FOLD", 3)
-    shown, smaller = listed(found)
-    assert _paths(shown) == ["13"] and "less than 3-fold" in smaller_text(smaller)
+    limits = ReportLimits(image_fold_limit=3)
+    shown, smaller = listed(replace(found, limits=limits))
+    assert _paths(shown) == ["13"] and "less than 3-fold" in smaller_text(smaller, limits)
 
 
 def test_an_empty_image_is_listed_and_two_values_near_zero_are_not():

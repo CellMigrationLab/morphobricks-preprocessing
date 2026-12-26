@@ -155,7 +155,7 @@ def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said
 def test_a_saturated_value_leaves_open_whether_a_difference_is_twofold(ratio, bound, said):
     summary = intensity({"A": {"day1": [(100, 900)]}}).summaries[0]
     item = StandOut(summary, "DNA", HIGH, 10_000 * ratio, 10_000, ("DNA",), bound)
-    assert item.twofold is said
+    assert item.large is said
 
 
 def test_the_card_does_not_deny_what_a_saturated_value_hides(inputs):

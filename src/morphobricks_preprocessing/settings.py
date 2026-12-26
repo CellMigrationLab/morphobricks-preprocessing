@@ -130,7 +130,7 @@ def run_arguments(settings: Mapping) -> dict[str, Any]:
     """Return the keyword arguments of :func:`.run.run_experiment` the ``common`` settings give.
 
     ``mode`` (a :class:`.run.RunMode`), ``memory_limit``, ``bin_count`` (None when unset),
-    ``histogram_settings``, ``intensity_settings`` and ``report_limits``.
+    ``histogram_settings`` and ``intensity_settings``.
 
     Raises
     ------
@@ -147,7 +147,13 @@ def run_arguments(settings: Mapping) -> dict[str, Any]:
     if bins is not None and (isinstance(bins, bool) or not isinstance(bins, int) or bins < 1):
         raise ValueError(f"bin_count must be a whole number of at least 1, not {bins!r}")
     workers, max_ram = settings_workers(params["workers"], params.get("max_ram"))
-    mode = RunMode(params["mode"], params.get("verify_content"), workers=workers, max_ram=max_ram)
+    mode = RunMode(
+        params["mode"],
+        params.get("verify_content"),
+        workers=workers,
+        max_ram=max_ram,
+        report_limits=ReportLimits(**{key: params[key] for key in LIMIT_KEYS}),
+    )
     return {
         "mode": run_mode(mode),
         "memory_limit": memory_limit,
@@ -158,7 +164,6 @@ def run_arguments(settings: Mapping) -> dict[str, Any]:
         "intensity_settings": IntensityCheckSettings(
             **{f.name: params[f.name] for f in fields(IntensityCheckSettings)}
         ),
-        "report_limits": ReportLimits(**{key: params[key] for key in LIMIT_KEYS}),
     }
 
 

@@ -30,7 +30,6 @@ from morphobricks_preprocessing.report_page_masks import astray_card, mask_cards
 from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_objects import objects_card
 from morphobricks_preprocessing.report_page_outlines import (
-    LARGE_SHARE,
     Missing,
     _spans,
     alone_card,
@@ -366,7 +365,7 @@ def test_many_cells_without_a_nucleus_have_a_card_with_the_worst_images(inputs):
 
 def test_few_outlines_without_a_partner_or_a_partner_that_is_not_expected_have_none(inputs):
     page = experiment(inputs, {"ctrl": 1.1, "drug": 1.1})
-    assert LARGE_SHARE == 0.2
+    assert page.limits.unmatched_outlines_limit == 0.2
     assert alone_card(pairs(page, {"ctrl": [0] * EACH, "drug": [1, 5, 2, 0, 2, 1]})) == []
     many = {"ctrl": [5] * EACH, "drug": [5] * EACH}
     assert alone_card(pairs(page, many))

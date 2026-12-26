@@ -103,7 +103,8 @@ again for them. `saturated_signal_limit` and `lost_tissue_limit` also decide the
 
 The run records them in `run_execution.json`, not in `run_manifest.json`: a run with another limit
 is the same measurement, so the results of later tools stay valid. A page made again (the mask
-step) uses the recorded ones. In Python they are `report_limits.ReportLimits`; in the notebook they
+step) uses the recorded ones. In Python they are `report_limits.ReportLimits`, given as
+`RunMode(report_limits=...)`; in the notebook they
 are under **Check settings**, **Advanced: limits of the report page**.
 
 | Setting | Default | Unit | What it does, and when to change it | Affects |

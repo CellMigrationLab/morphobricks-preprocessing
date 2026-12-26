@@ -31,7 +31,7 @@ _RANGES = {
 """What each kind of limit accepts, in words and as a test."""
 
 
-def _limit(default: float, kind: str) -> Any:  # noqa: ANN401 (a dataclass field)
+def _limit(default: float, kind: str) -> float:
     return field(default=default, metadata={"kind": kind})
 
 

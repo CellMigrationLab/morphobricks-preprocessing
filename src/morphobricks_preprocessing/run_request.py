@@ -85,13 +85,14 @@ class RunRequest:
         (the earlier run's, taken over by the run) or :data:`DEFAULT`.
     mode
         The :class:`.run.RunMode`, checked: ``mode``, ``verify_content`` (None: the earlier
-        run's, else True), ``workers`` and ``max_ram`` (None: the default of every route), and
+        run's, else True), ``workers`` and ``max_ram`` (None: the default of every route),
+        ``report_limits`` (the ones given over the recorded ones; None when none is given), and
         the operational options of the route (the command line's lab-tool links, the
         notebook's progress, content memo and expected generation).
     memory_limit, bin_count
         As :func:`.run.run_experiment` takes them; ``bin_count`` None: the earlier run's (for
         its pixel type), else the pixel type's default (the run's own rule).
-    histogram_settings, intensity_settings, report_limits
+    histogram_settings, intensity_settings
         The fields given over the recorded ones (else the defaults); None when none is given
         (the run then takes the recorded ones).
     plan_target
@@ -108,7 +109,6 @@ class RunRequest:
     bin_count: int | None
     histogram_settings: HistogramSettings | None
     intensity_settings: IntensityCheckSettings | None
-    report_limits: ReportLimits | None = None
     plan_target: tuple[str | None, str | None, str | None] | None = None
 
     def defaults_text(self) -> str:
@@ -132,7 +132,6 @@ class RunRequest:
             "bin_count": self.bin_count,
             "histogram_settings": self.histogram_settings,
             "intensity_settings": self.intensity_settings,
-            "report_limits": self.report_limits,
         }
 
 
@@ -262,6 +261,7 @@ def resolve_run_request(
         memo,
         expected,
         plan.recorded_sha256,  # bound to the earlier run resolved against (br blocker 3)
+        report_limits=limits or None,
     )
     applied = _recorded_applied(plan)
     _check_effective(given, defaults, plan, applied, (intensity, histogram))
@@ -273,7 +273,6 @@ def resolve_run_request(
         bin_count=given.get("bin_count"),
         histogram_settings=histogram,
         intensity_settings=intensity,
-        report_limits=limits or None,
         plan_target=plan_target(plan),
     )
 

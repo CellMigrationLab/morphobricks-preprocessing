@@ -42,7 +42,6 @@ from ..mask_binding import (
     mask_contents,
 )
 from ..planes import DEFAULT_MEMORY_LIMIT
-from ..report_limits import ReportLimits
 from ..required_description import is_published, undescribed_issues
 from ..source_content import content_changed
 from ..validation import ValidationIssue, has_errors, warning
@@ -123,7 +122,6 @@ def run_experiment(  # noqa: PLR0913
     image_type: str | None = None,
     intensity_settings: IntensityCheckSettings | None = None,
     histogram_settings: HistogramSettings | None = None,
-    report_limits: ReportLimits | None = None,
 ) -> RunResult:
     """Pass 2: write or update the histogram table, the run manifest and the report.
 
@@ -171,7 +169,9 @@ def run_experiment(  # noqa: PLR0913
         worker thread (issue #107, :mod:`.workers`); the outputs are the same with any value.
         Unset, the default: Auto under half the memory available when the run starts, one
         image at a time when that cannot be read (:func:`.workers.default_workers`).
-        Its ``checking``: :attr:`.modes.RunMode.checking`, the progress of the header check.
+        Its ``checking``: the progress of the run's own folder and header check, before any
+        image is read (:attr:`.modes.RunMode.checking`). Its ``report_limits``: from which size
+        the report page names something.
         With more than one worker, ``progress`` is called in this thread as each image is done.
     progress
         Called as ``progress(done, total, relative_path)`` before each file is
@@ -192,8 +192,6 @@ def run_experiment(  # noqa: PLR0913
     histogram_settings
         How histograms that are not exact are binned, and the limits of the range check
         (normalization contract §1.4). Changing it recomputes every row.
-    report_limits
-        From which size the report page names something. They change no row.
 
     Returns
     -------
@@ -239,7 +237,7 @@ def run_experiment(  # noqa: PLR0913
         missing_as_singleton=missing_as_singleton,
         intensity_settings=intensity_settings,
         histogram_settings=histogram_settings,
-        report_limits=report_limits,
+        report_limits=chosen.report_limits,
         verify_content=chosen.verify_content,
         keep_z_stacks=chosen.keep_z_stacks,
     )
