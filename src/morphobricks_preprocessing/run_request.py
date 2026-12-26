@@ -41,6 +41,8 @@ from morphobricks_normalization.ranges import HistogramSettings
 
 from . import _brick_settings
 from .content_memo import ContentMemo
+from .entry_defaults import defaults_text
+from .entry_settings import BRICK_DEFAULT
 from .lab_links import LabLinks
 from .run.expected import ExpectedSources
 from .run.modes import AUTO as AUTO
@@ -105,6 +107,19 @@ class RunRequest:
     histogram_settings: HistogramSettings | None
     intensity_settings: IntensityCheckSettings | None
     plan_target: tuple[str | None, str | None, str | None] | None = None
+
+    def defaults_text(self) -> str:
+        """Return the list of the settings left at their default, as every brick prints it.
+
+        A setting that has no default, and one the earlier run recorded, is not among them.
+        """
+        declared = _declared()[COMMON]
+        left = {
+            f"{COMMON}.{key}": {"value": declared[key].default, "source": BRICK_DEFAULT}
+            for key, source in self.sources.items()
+            if source == DEFAULT and declared[key].has_default
+        }
+        return defaults_text(left)
 
     def run_arguments(self) -> dict[str, Any]:
         """Return the keyword arguments of :func:`.run.run_experiment` this request gives."""

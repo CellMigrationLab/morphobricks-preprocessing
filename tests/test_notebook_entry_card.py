@@ -55,9 +55,10 @@ def card(tmp_path):
 
     def entry(folder, output, settings, check):
         inputs = RunInputs.open(folder)
-        resolve_settings(declaration, settings, inputs=inputs, notebook_device="cpu")
+        used = resolve_settings(declaration, settings, inputs=inputs, notebook_device="cpu")
         calls.append(check)
-        return EntryResult(output, bool(check is False and len(calls) > 2), {})
+        record = {"settings": used.record()}
+        return EntryResult(output, bool(check is False and len(calls) > 2), record)
 
     found = EntryCard(declaration, entry, notebook_device="cpu")
     found.folder.value = str(run.output)
@@ -76,20 +77,24 @@ def test_the_card_opens_asks_checks_then_runs(card):
         "common.keep_border_objects",
         "common.device",
     }  # a recorded fact is never shown
-    assert found.controls["common.patch_size"].value == ""  # never filled from defaults.toml
+    assert found.controls["common.patch_size"].value == ""  # its default is said beside it
+    assert any("Default: 128." in row.value for row in found.settings_box.children[2::3])
     assert found.controls["common.keep_border_objects"].value is False  # the Spec default
     assert found.controls["common.device"].value == "cpu"  # the notebook's
     found.check_button.click()
     assert "ENTRY_SETTING_MISSING" in found.result.value and found.run_button.disabled
-    found.controls["common.patch_size"].value = "64"
     found.controls["common.channels"].value = ("DNA",)
     found.check_button.click()
     assert "Check passed" in found.result.value and not found.run_button.disabled
+    assert "patch_size = 128" in found.result.value  # left empty: its default, listed
+    found.controls["common.patch_size"].value = "64"
+    found.check_button.click()
+    assert "Check passed" in found.result.value and "patch_size" not in found.result.value
     found.controls["common.patch_size"].value = "32"  # changed since the check
     assert found.run_button.disabled and "press Check" in found.run_blocked.value
     found.check_button.click()
     found.run_button.click()
-    assert calls == [True, True, False] and "Already computed" in found.result.value
+    assert calls == [True, True, True, False] and "Already computed" in found.result.value
 
 
 def test_a_refused_folder_shows_its_code(card, tmp_path):

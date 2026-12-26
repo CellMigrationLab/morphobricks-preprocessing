@@ -7,6 +7,7 @@ rules' line limit.
 
 from __future__ import annotations
 
+from .entry_defaults import defaults_text, settings_used_text
 from .entry_errors import (
     InvalidSetting,
     MissingSetting,
@@ -74,4 +75,6 @@ __all__ = [
     "workers_within_memory",
     "definition_sha256",
     "parse_findings",
+    "defaults_text",
+    "settings_used_text",
 ]

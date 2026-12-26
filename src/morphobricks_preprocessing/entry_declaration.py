@@ -5,8 +5,9 @@ ADR 0011 ``defaults.toml`` (``default``, ``unit``, ``help``) plus a static ``ent
 keyed ``<section>.<key>`` with what the defaults file does not hold (``type``, ``allowed``,
 ``required``, ``affects_values``, ``recorded_fact``). The two key sets are equal, except the
 closed-list keys, which ``entry_settings.json`` may declare alone; a ``default`` in it is allowed
-only on a row of :data:`SPEC_DEFAULTS` (row E5). Beside the settings, one key is not
-``<section>.<key>``: the ``inspection`` inventory (Spec ADR 0015 I1a,
+only on a row of :data:`SPEC_DEFAULTS` (row E5), and every other default stands in
+``defaults.toml``. A setting without a default is the person's choice. Beside the settings,
+one key is not ``<section>.<key>``: the ``inspection`` inventory (Spec ADR 0015 I1a,
 :mod:`.inspection_inventory`), declared together with the ``common.inspection`` setting.
 """
 
@@ -70,7 +71,7 @@ SPEC_DEFAULTS = MappingProxyType(
         )
     }
 )
-"""The closed list: only these may fill a setting nobody gave. Anything else is asked."""
+"""The closed list: the defaults the Spec defines, the same in every brick that declares them."""
 
 BRICK_DEFAULTS = MappingProxyType(
     {
@@ -120,7 +121,7 @@ class SettingDeclaration:
     help, unit
         From ``defaults.toml`` (or the declaration for a closed-list key it alone declares).
     brick_default
-        ``defaults.toml``'s default, information only (never applied); absent when it has none.
+        ``defaults.toml``'s default, used when the setting is left out; None when it has none.
     has_brick_default
         Whether ``defaults.toml`` declares one.
     """

@@ -11,18 +11,20 @@ module is the one reader every brick's entry uses:
   records, ``recorded_fact`` (where it is read from; giving it is refused). Both key sets must be
   equal, except the Spec's closed-list keys, which may be declared in ``entry_settings.json``
   alone (:func:`read_declaration`).
-- **The Spec defaults, a closed list** (:data:`SPEC_DEFAULTS`): only these may fill a setting the
-  person did not give. A ``default`` in ``entry_settings.json`` is allowed only on a row of that
-  list, with its name, type and value (row E5); fiberfeatures alone has a default device
-  (:data:`BRICK_DEFAULTS`). ``defaults.toml``'s default is documentation, a
-  form hint and the brick's in-memory fallback: **the entry never applies it** (R2).
+- **The defaults**: a setting that has a default may be left out, and the default is then used
+  and recorded as one (RE5 as amended on 26 December 2026). The Spec's defaults are a closed list
+  (:data:`SPEC_DEFAULTS`): a ``default`` in ``entry_settings.json`` is allowed only on a row of
+  that list, with its name, type and value (row E5); fiberfeatures alone has a default device
+  (:data:`BRICK_DEFAULTS`). Every other default is ``defaults.toml``'s. A setting without a
+  default is the person's choice, and is asked. :mod:`.entry_defaults` lists the defaults used.
 - **The allowed values from the folder** (:func:`folder_values`), computed from ``RunInputs``
   without a pixel: ``channel_ids``, ``mask_ids`` (filtered by ``representation``),
   ``time_points``, ``rgb_units`` and ``fov_keys``.
 - **The values and their sources** (:func:`resolve_settings`): ``given`` (a settings file read
   with ADR 0011's ``set_values``, nothing added), ``record`` (an earlier output's), ``spec_default``
-  (with its citation), ``notebook_default`` (the device in the notebook card only) or ``fixed``
-  (one allowed value on this folder). Every problem of a given value is one
+  (with its citation), ``notebook_default`` (the device in the notebook card only), ``fixed``
+  (one allowed value on this folder), ``brick_default`` (``defaults.toml``'s) or
+  ``execution_default`` (the same for an execution setting). Every problem of a given value is one
   ``ENTRY_SETTING_INVALID``; every required setting nothing gives, one
   ``ENTRY_SETTING_MISSING`` (:mod:`.entry_errors`).
 - **The file to fill** (:func:`settings_template`): what ``<brick> settings -o FILE --run-folder
@@ -38,6 +40,7 @@ import json
 import os
 import warnings
 from collections.abc import Callable, Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
@@ -62,19 +65,23 @@ from .entry_errors import (
 PLACEHOLDER = "<CHOOSE:"
 """A settings value starting with this is a placeholder: the setting is still missing."""
 
-GIVEN, RECORD, SPEC_DEFAULT, NOTEBOOK_DEFAULT, FIXED, EXECUTION_DEFAULT = (
+GIVEN, RECORD, SPEC_DEFAULT, NOTEBOOK_DEFAULT, FIXED, BRICK_DEFAULT, EXECUTION_DEFAULT = (
     "given",
     "record",
     "spec_default",
     "notebook_default",
     "fixed",
+    "brick_default",
     "execution_default",
 )
 FITTED, OFF = "fitted", "off"
-SOURCES = (GIVEN, RECORD, SPEC_DEFAULT, NOTEBOOK_DEFAULT, FIXED, EXECUTION_DEFAULT, FITTED, OFF)
+DEFAULTED = (SPEC_DEFAULT, NOTEBOOK_DEFAULT, BRICK_DEFAULT, EXECUTION_DEFAULT)
+"""The sources of a value that nobody gave and a default filled."""
+SOURCES = (GIVEN, RECORD, FIXED, *DEFAULTED, FITTED, OFF)
 """Where a recorded setting's value came from (ADR 0007 "The choice declaration");
-``execution_default`` is only for an execution setting (``affects_values`` false), which may
-keep its brick default (RE7) and is never in the identity. ``fitted`` (a value the brick
+``brick_default`` is ``defaults.toml``'s default of a setting that was left out (in the identity,
+as a given value is); ``execution_default`` the same for an execution setting (``affects_values``
+false, RE7), which is never in the identity. ``fitted`` (a value the brick
 fitted, under its own key beside the value as given) and ``off`` (a setting off by default and
 left out of the settings file, recorded as ``{"value": None, "source": "off"}``) are ADR 0007
 A2 and A5: a brick records them itself (:func:`resolve_settings` never gives them), with
@@ -337,6 +344,18 @@ def _fix_conditional(
                 changed = True
 
 
+def _default_source(declared: SettingDeclaration, allowed: tuple | None) -> str | None:
+    """Return the source ``defaults.toml``'s default fills a left-out setting with, or None.
+
+    None without a default, and for one this folder does not allow: the setting is then asked.
+    """
+    if not declared.has_brick_default:
+        return None
+    if _value_problem(declared, declared.brick_default, allowed) is not None:
+        return None
+    return BRICK_DEFAULT if declared.affects_values else EXECUTION_DEFAULT
+
+
 def _placeholder(value: object) -> bool:
     """Return True for a ``"<CHOOSE: ...>"`` text still to fill."""
     return isinstance(value, str) and value.startswith(PLACEHOLDER)
@@ -377,7 +396,8 @@ def resolve_settings(
     ------
     EntryError
         ``ENTRY_SETTING_INVALID`` listing every problem of a given value (checked first), else
-        ``ENTRY_SETTING_MISSING`` listing every required setting nothing gives.
+        ``ENTRY_SETTING_MISSING`` listing every required setting without a default that nothing
+        gives (a ``"<CHOOSE: ...>"`` left in the file is one, whatever its default).
     """
     given, problems = given_values(declaration, settings)
     values: dict[str, object] = {}
@@ -414,8 +434,8 @@ def resolve_settings(
             values[key], sources[key] = notebook_device, NOTEBOOK_DEFAULT
         elif _single(allowed, declared) and declared.required == "always":
             values[key], sources[key] = allowed[0], FIXED
-        elif not declared.affects_values and declared.has_brick_default:
-            values[key], sources[key] = declared.brick_default, EXECUTION_DEFAULT
+        elif (source := _default_source(declared, allowed)) is not None:
+            values[key], sources[key] = deepcopy(declared.brick_default), source
         else:
             pending.append(declared)
     if problems:

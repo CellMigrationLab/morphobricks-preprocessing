@@ -2761,13 +2761,19 @@ ADR 0011 `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<k
 `allowed` as a list or `{"from_folder": ...}`, `required`, `affects_values`, `recorded_fact`;
 `required` is `"always"`, `"never"` or `{"when": ...}` another setting `equals` a value or, for a
 list setting, `contains` it); the
-key sets are equal, closed-list keys excepted. A value reaches an entry run only from the settings
+key sets are equal, closed-list keys excepted. A setting that has a default may be left out of the
+settings file: the default is used and recorded as one (ADR 0007 RE5, amended 26 December 2026). A
+value reaches an entry run from the settings
 file (`given`), an earlier output (`record`), the Spec's closed list (`spec_default`:
 `execution_route`, `scoring_unit`, `fov_subset`, `keep_border_objects = false`,
 `inspection = "thumbnails"`, `design = "paired"`, `format = "parquet"`), the notebook's
-device (`notebook_default`), one allowed value (`fixed`) or, for an execution setting
-(`affects_values` false) only, its brick default (`execution_default`). `entry_settings.SOURCES`
-holds these six and the two sources ADR 0007 A2 and A5 add, which a brick sets itself in its
+device (`notebook_default`), one allowed value (`fixed`) or the brick's `defaults.toml`
+(`brick_default`; `execution_default` for an execution setting, `affects_values` false), in this
+order. A default that is not an allowed value on this folder is not used. A setting without a
+default is the person's choice: left out while required, or left at its `"<CHOOSE: ...>"`, it is
+`ENTRY_SETTING_MISSING`. `identity` holds values, not sources: a short file and a full file with
+the same values give the same identity, so one reuses the other's output. `entry_settings.SOURCES`
+holds these seven and the two sources ADR 0007 A2 and A5 add, which a brick sets itself in its
 record (`resolve_settings` never gives them; issue #663): `fitted` (`entry_settings.FITTED`, a
 value the brick fitted, recorded under its own key beside the value as given, for example
 CellPatcher's `cell.patch_size_fitted`) and `off` (`entry_settings.OFF`, a setting off by
@@ -2782,8 +2788,11 @@ where the GPU is not usable the value is `cpu`, its source stays `spec_default`,
 identity, and the notebook card shows it after *Check* and after *Run*. Such a device declares
 `allowed` `["cpu", "cuda"]`. A named device, one from an earlier output's record included, is never
 replaced. The notebook card shows this default and gives no device while it is left there; the
-settings file to fill holds it as a comment. `defaults.toml`'s default is never applied to a
-value-changing setting. The record check (`check_entry_record`) requires each recorded setting to
+settings file to fill holds it as a comment. **The defaults used are said** (`entry_defaults`), from
+the record's `settings` part: `defaults_text(settings)`, also `EntryResult.defaults_text()`, is the list every brick's `check` prints,
+one paragraph per section, a long list or table shown by its size, and `""` when no default was
+used; `settings_used_text(settings)` is the text of `settings_used.toml`, an ordinary settings file
+with `# default` behind each value that was left out. The record check (`check_entry_record`) requires each recorded setting to
 hold `value`, `source` and `affects_values`, and does not restrict `source` to `SOURCES` (ADR 0007
 lists the sources but does not say the record check refuses another). The closed list here is
 `entry_declaration.SPEC_DEFAULTS`, with `BRICK_DEFAULTS`. Beside the `<section>.<key>` settings,
@@ -2820,6 +2829,7 @@ copy. `write_entry_record` of a record whose `brick` is
 | For | Names |
 |---|---|
 | The two setting refusals | `InvalidSetting`, `MissingSetting`, `entry_setting_invalid(problems)`, `entry_setting_missing(brick, missing)`; `entry_error_json(error)` is the one JSON object a command line writes for any refusal |
+| The defaults used | `defaults_text(settings)`, `settings_used_text(settings)` (§21.3) |
 | The settings file | `PLACEHOLDER` (`"<CHOOSE:"`: a value that starts with it is still missing), `BINARY_MASK_POLICIES` (the values `entry.binary_mask_policy` may take) |
 | The parts of the record | `brick_identity`, `run_folder_part(inputs)`, `source_part(inputs, images, masks)`, `resolver_part(provenance)`, `output_files(folder)`, `build_record`, `recorded_settings(record)` |
 | The output folder | `ENTRY_FILENAME`, `check_output_place`, `default_output`, `staging_folder`, `write_entry_record`, `check_entry_record`, `reuse_or_refuse`, `publish`, `EntryResult`, `EntryIdentityWarning`, `identity_warning` |
@@ -3078,7 +3088,7 @@ defaults, shared settings and refusal codes); the ownership rule is `tools/gates
 | Aperio SVS slides (baseline only, `MPP`, associated images ignored) | — | §1, §2, §17, §20 | `test_svs_slide.py`, `test_check_record.py`, `test_discovery.py` | `svs_slide.py`, `metadata.py`, `physical_sizes.py` |
 | Header reading for other tools | — | §20 | `test_check_metadata_allow_z.py`, `test_physical_sizes.py`, `test_absent_axis_sizes.py`, `test_header_axes.py` | `metadata.py`, `physical_sizes.py` |
 | Run-folder entry: refusals (`RUN_FOLDER_*`, `ENTRY_*`) | ADR 0007 | §9.1, §21.1, §21.2 | `test_run_folder_errors.py`, `test_stale_reasons.py`, `test_read_time_refusal.py`, `test_refuse_changed_content.py`, `test_entry_record.py`, `test_entry_identity.py`; gate G13 (code names); Review: MorphoCoverage's copies of the texts | `run_folder_errors.py`, `run_inputs_checks.py`, `entry_errors.py` |
-| Run-folder entry: settings & record | ADR 0007; ADR 0011; ADR 0013 | §21.3, §21.4, §21.5, §21.6 | `test_entry_settings.py`, `test_entry_record.py`, `test_entry_identity.py`, `test_result_libraries.py`, `test_entry_public_names.py`, `test_testing_spy.py`; gates G11, G12; Review: "only declared defaults" at run time | `entry_settings.py`, `entry_declaration.py`, `entry_record.py`, `entry_publish.py`, `testing_folder_states.py` |
+| Run-folder entry: settings & record | ADR 0007; ADR 0011; ADR 0013 | §21.3, §21.4, §21.5, §21.6 | `test_entry_settings.py`, `test_entry_defaults.py`, `test_entry_record.py`, `test_entry_identity.py`, `test_result_libraries.py`, `test_entry_public_names.py`, `test_testing_spy.py`; gates G11, G12; Review: "only declared defaults" at run time | `entry_settings.py`, `entry_defaults.py`, `entry_result.py`, `entry_declaration.py`, `entry_record.py`, `entry_publish.py`, `testing_folder_states.py` |
 | Run-level fits & border rule | ADR 0012 | §22 | `test_scaling_fit.py` (bit-identical references, refusals, border rule equal to CellPatcher's); Review: that every brick calls the border rule | `run_inputs_groups.py`, `scaling_fit.py`, `fit_errors.py`, `border_rule.py` |
 | Thin routes & route equivalence | ADR 0014 | §0, §9.2 | `test_route_equivalence.py`, `test_notebook_*.py` (headless); gates G9, G10, G14; Review: notebook text and layout | `workflow.py`, `cli*.py`, `notebook*.py` |
 | Documentation links & examples | — | all | `test_doc_links.py`, `tools/gates/doc_links.py`, `tools/gates/documentation.py`; Review: prose correctness, provenance labels and dates | — |

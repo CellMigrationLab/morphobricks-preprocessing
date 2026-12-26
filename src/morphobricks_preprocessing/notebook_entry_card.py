@@ -7,10 +7,12 @@ shows the same four steps.
 1. **Folder.** The run folder is opened with ``RunInputs.open``; the card says "This run folder
    is validated: N images, M conditions, K biological repeats", or shows the refusal with its code
    and what to do. The output path (``<run folder>__<brick_id>`` next to it) is shown, editable.
-2. **Settings.** One control per declared setting, its allowed values from the folder. No
-   control is filled in, except a Spec default (shown with its citation) and the device, which
-   takes the notebook's default (ADR 0002 AR9) or, in a brick whose default device is ``cuda``,
-   says so and gives none while it is left there. Facts the run records are not shown.
+2. **Settings.** One control per declared setting, its allowed values from the folder. A control
+   left empty gives nothing: the brick's default is then used, when the setting has one (shown
+   beside it), and *Check* lists every default used. No control is filled in, except a Spec
+   default (shown with its citation) and the device, which takes the notebook's default (ADR 0002
+   AR9) or, in a brick whose default device is ``cuda``, says so and gives none while it is left
+   there. Facts the run records are not shown.
 3. **Check, then Run.** *Check* calls the brick's entry with ``check=True``; *Run* stays
    disabled, with the reason beside it, until a check passes for the settings as they are. A
    reused output says "Already computed with the same inputs: reused".
@@ -121,7 +123,10 @@ class EntryCard:
                 self.folder_status,
                 ui.help_text("Results are written here, next to the run folder."),
                 self.output,
-                ui.help_text("2. Settings: each one is asked once; nothing is chosen for you."),
+                ui.help_text(
+                    "2. Settings. One left empty takes its default when it has one (Check lists "
+                    "those); one without a default is asked."
+                ),
                 self.settings_box,
                 ui.help_text("3. Check, then run."),
                 self.check_button,
@@ -158,6 +163,8 @@ class EntryCard:
             note = declared.help
             if declared.spec_default is not None and declared.spec_default.value is not None:
                 note += f" Spec default: {declared.spec_default.citation}."
+            elif declared.has_brick_default:
+                note += f" Default: {json.dumps(declared.brick_default)}."
             rows += [widgets.HTML(f"<b>{html.escape(key)}</b>"), control, ui.help_text(note)]
             control.observe(lambda _: self._changed(), names="value")
         self.settings_box.children = tuple(rows)
@@ -226,7 +233,8 @@ class EntryCard:
             return False
         self._checked = self.settings()
         done = "Already computed with the same inputs: reused." if found.reused else "Ready to run."
-        self.result.value = ui.status("ok", "Check passed", [done, *_device_line(found)])
+        lines = [done, *_device_line(found), *found.defaults_text().splitlines()]
+        self.result.value = ui.status("ok", "Check passed", lines)
         self._changed()
         return True
 

@@ -318,7 +318,7 @@ sees two generations mixed.
   `experiment_design.csv`.
 - A brick's own entry output (`<run folder>__<brick_id>`) is recorded and published by
   `entry_record` and `entry_publish` (`morphobricks_entry.json`, ADR 0007), with its settings
-  from `entry_settings`.
+  from `entry_settings`; `entry_defaults` lists the defaults it used.
 
 `RunInputs` is picklable: it holds paths and the records read at open.
 

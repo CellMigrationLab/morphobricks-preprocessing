@@ -60,14 +60,14 @@ def inputs(tmp_path_factory):
     return RunInputs.open(run.output)
 
 
-def test_a_run_given_nothing_is_missing_every_required_setting_defaults_notwithstanding():
+def test_a_run_given_nothing_is_missing_every_required_setting_without_a_default():
     with pytest.raises(errors.EntryError) as raised:
         resolve_settings(_declaration())
     refusal = raised.value
     assert refusal.code == "ENTRY_SETTING_MISSING"
-    # patch_size has a defaults.toml default and is still asked (ADR 0007 R2).
-    assert refusal.subjects == ("common.channels", "common.patch_size", "common.time_point")
-    assert str(refusal).startswith("ENTRY_SETTING_MISSING: demo needs 3 setting(s)")
+    # patch_size has a defaults.toml default and is not asked (ADR 0007 RE5, 26 December 2026).
+    assert refusal.subjects == ("common.channels", "common.time_point")
+    assert str(refusal).startswith("ENTRY_SETTING_MISSING: demo needs 2 setting(s)")
     assert "demo settings -o FILE --run-folder RUN" in refusal.fix
 
 
@@ -80,6 +80,7 @@ def test_given_values_spec_defaults_and_fixed_values_have_their_sources(inputs):
         "common.workers": "given",
         "common.keep_border_objects": "spec_default",
         "common.time_point": "fixed",  # one time point on this folder
+        "grid.overlap": "brick_default",
     }
     unset = resolve_settings(
         _declaration(), {"common": {"patch_size": 1, "channels": ["DNA"]}}, inputs=inputs
@@ -185,6 +186,76 @@ def test_all_is_a_channel_list_value_and_a_placeholder_is_missing(inputs):
     given["common"]["channels"] = "ALL"
     with pytest.raises(errors.EntryError, match="not of type list"):
         resolve_settings(_declaration(), given, inputs=inputs)
+
+
+def test_a_short_and_a_full_file_have_one_identity_and_the_short_one_says_its_defaults(inputs):
+    short = resolve_settings(_declaration(), {"common": {"channels": ["DNA"]}}, inputs=inputs)
+    text = settings_template(_declaration(), inputs).replace("<CHOOSE: DNA | ACTIN>", "DNA")
+    full = resolve_settings(_declaration(), tomllib.loads(text), inputs=inputs)
+    assert dict(short.values) == dict(full.values)
+    assert short.identity() == full.identity()
+    assert short.sources["common.patch_size"] == "brick_default"
+    assert short.sources["common.workers"] == "execution_default"
+    assert set(full.sources.values()) == {"given"}
+    assert short.record()["common.patch_size"] == {
+        "value": 128,
+        "source": "brick_default",
+        "affects_values": True,
+    }
+
+
+def test_a_placeholder_is_asked_and_a_default_the_folder_does_not_allow_is_not_used(inputs):
+    given = {"common": {"channels": ["DNA"], "patch_size": "<CHOOSE: a side>"}}
+    with pytest.raises(errors.EntryError) as raised:
+        resolve_settings(_declaration(), given, inputs=inputs)
+    assert raised.value.subjects == ("common.patch_size",)
+    defaults = {"settings_version": 1, "common": {"c": {"default": "GFP", "unit": "", "help": "C"}}}
+    from_folder = {"type": "string", "allowed": {"from_folder": "channel_ids"}}
+    declaration = read_declaration("demo", defaults, {"common.c": from_folder})
+    with pytest.raises(errors.EntryError) as raised:
+        resolve_settings(declaration, inputs=inputs)
+    assert raised.value.code == "ENTRY_SETTING_MISSING"
+    assert "common.c (DNA | ACTIN" in str(raised.value)
+
+
+def test_a_default_can_make_another_setting_asked_and_is_never_shared(inputs):
+    """The default counts for `when`, and a run cannot change the declaration through its value."""
+    defaults = {
+        "settings_version": 1,
+        "common": {
+            "mode": {"default": "patch", "unit": "", "help": "Mode."},
+            "side": {"unit": "px", "help": "Side."},
+            "table": {"default": {"a": 1}, "unit": "", "help": "A table."},
+        },
+    }
+    when = {"when": {"setting": "common.mode", "equals": "patch"}}
+    declared = {
+        "common.mode": {"type": "string", "allowed": ["patch", "plain"]},
+        "common.side": {"type": "integer", "required": when},
+        "common.table": {"type": "table"},
+    }
+    declaration = read_declaration("demo", defaults, declared)
+    with pytest.raises(errors.EntryError) as raised:
+        resolve_settings(declaration, inputs=inputs)
+    assert raised.value.subjects == ("common.side",)
+    found = resolve_settings(declaration, {"common": {"mode": "plain"}}, inputs=inputs)
+    found.values["common.table"]["a"] = 2
+    assert declaration.settings["common.table"].brick_default == {"a": 1}
+
+
+def test_the_notebooks_device_goes_before_the_bricks():
+    defaults = {
+        "settings_version": 1,
+        "common": {"device": {"default": "cpu", "unit": "", "help": "Device."}},
+    }
+    declared = {"common.device": {"type": "string", "allowed": ["cpu", "cuda"]}}
+    declaration = read_declaration("demo", defaults, declared)
+    assert resolve_settings(declaration).sources["common.device"] == "brick_default"
+    found = resolve_settings(declaration, notebook_device="cuda")
+    assert (found.values["common.device"], found.sources["common.device"]) == (
+        "cuda",
+        "notebook_default",
+    )
 
 
 def test_an_earlier_record_fills_a_setting_with_source_record(inputs):
