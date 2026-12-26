@@ -289,16 +289,13 @@ def _with_room(
     return report
 
 
-def render_report(inputs: PageInputs, outputs: Sequence[str], drawn: bool = True) -> Report:
+def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
     """Return the page of ``inputs`` and its findings; ``outputs`` are the output files' names.
 
     Pictures are left out until the notebook can show the page (:data:`NOTEBOOK_BYTES`). When
     it is larger without any, :data:`MAX_PAGE_BYTES` holds: over it, pictures are left out first,
     then the figures, then the sections: a plot is worth more than a picture of one image.
-    Without ``drawn`` only the findings are made, and the page is empty.
     """
-    if not drawn:
-        return Report("", _found(inputs, outputs)[-1])
     shown_there = min(NOTEBOOK_BYTES, MAX_PAGE_BYTES)
     report = _with_room(inputs, lambda given: _page(given, outputs, "all"), shown_there)
     if _too_large(report.page, shown_there) <= 0:
@@ -340,6 +337,11 @@ def _found(
     gaps = (size_gap(inputs), light_gap(inputs))
     unread = (*not_checked(inputs), *(gap for gap in gaps if gap))
     return sections, figures, found, ReportFindings(findings_of(inputs, found), unread)
+
+
+def only_findings(inputs: PageInputs, outputs: Sequence[str]) -> Report:
+    """Return the findings :func:`render_report` returns with the page; the page is empty."""
+    return Report("", _found(inputs, outputs)[-1])
 
 
 def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> Report:
@@ -441,6 +443,7 @@ __all__ = [
     "NOTEBOOK_BYTES",
     "REPORT_HTML_FILENAME",
     "failure_page",
+    "only_findings",
     "plotly_js",
     "render_report",
 ]

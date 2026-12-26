@@ -434,7 +434,7 @@ def describe_masks(
             # the notice mark_page_pending added.
             # Another folder's refusals are not the recorded masks' (named by path only).
             found = (step.masks, issues if own else (), report)
-            refresh_page(output, root, found, checking, kept, drawn=step.page)
+            refresh_page(output, root, found, checking, kept, step.page)
     except OutputLockedError as exc:
         return MaskStepResult(report=None, path=None, refusal=lock_issue(exc))
     except NewerRunRefused as exc:  # Spec A14 under the lock: a stale step (ChatGPT ip-B1)

@@ -47,6 +47,7 @@ from ..report_page import (
     REPORT_HTML_FILENAME,
     Report,
     failure_page,
+    only_findings,
     render_report,
 )
 from ..report_page_films import film_paths
@@ -204,7 +205,8 @@ def write_run_page(
             compared=RUN_IMAGES,
         )
         inputs = run_pictures(inputs, volumes or {}, (MAX_PNG, MAX_TOTAL_PNG))
-        made = render_report(inputs, _outputs(run.output, staged, removes), run.page)
+        render = render_report if run.page else only_findings
+        made = render(inputs, _outputs(run.output, staged, removes))
     except Exception as exc:  # a reading aid never stops a publication (design section 9)
         logger.warning("The report page could not be built; a short page says so", exc_info=True)
         if not run.page:
@@ -224,7 +226,6 @@ def refresh_page(
     found: tuple[MaskInventory, Sequence[ValidationIssue], MaskReport],
     checking: Checking | None = None,
     kept: MaskRecords | None = None,
-    *,
     drawn: bool = True,
 ) -> Path | None:
     """Write the page again after the mask step (the caller holds the output folder's lock).
@@ -261,7 +262,8 @@ def refresh_page(
         if kept is not None:
             kept.write_follows()
         page_in = kept_pictures(page_in, _published_page(output))
-        made = render_report(page_in, _outputs(output), drawn)
+        render = render_report if drawn else only_findings
+        made = render(page_in, _outputs(output))
     except ReportSourceError as exc:
         problem = scrub(f"The recorded outputs could not be verified: {exc}", roots)
         logger.warning("The report page shows why it could not be built: %s", problem)
