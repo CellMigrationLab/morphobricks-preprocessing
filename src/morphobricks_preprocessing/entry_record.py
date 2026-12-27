@@ -69,6 +69,8 @@ from .entry_publish import default_output as default_output
 from .entry_publish import publish as publish
 from .entry_publish import staging_folder as staging_folder
 from .entry_result import EntryResult as EntryResult
+from .report_findings import FINDINGS_FILENAME
+from .run_inputs_findings import warn_older_findings
 
 ENTRY_VERSION = 1
 """The record version this package writes and reads."""
@@ -451,6 +453,9 @@ def reuse_or_refuse(
 ) -> EntryResult | None:
     """Decide what an entry does with its output folder (RE10); never writes or deletes.
 
+    A reused output that holds an older list of preprocessing's findings than the run folder is
+    reused as it is, with one warning (:func:`.run_inputs_findings.warn_older_findings`).
+
     Parameters
     ----------
     output
@@ -540,6 +545,9 @@ def reuse_or_refuse(
         raise entry_output_exists(
             folder, brick, differences or ["identity"], scope_shown(differences, *scopes)
         )
+    if FINDINGS_FILENAME in files:  # passed on from the run folder this record is of
+        run = record["run_folder"]
+        warn_older_findings(folder, Path(run["path"]), run["run_manifest_sha256"], brick)
     return EntryResult(folder, True, found)
 
 
