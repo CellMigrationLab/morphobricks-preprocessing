@@ -1,4 +1,4 @@
-"""What ``check`` and ``run`` print for stacks: an axis without a role, and slices saved as files."""
+"""What ``check`` and ``run`` print for stacks: axis without a role, and slices saved as files."""
 
 from __future__ import annotations
 
@@ -11,8 +11,14 @@ import tifffile
 from morphobricks_preprocessing.cli import main
 
 STATED = [
-    "--channels", "DNA", "--image-type", "channels", "--accept-ids", "--comparable",
-    "--confirmed-on", "2026-12-27",
+    "--channels",
+    "DNA",
+    "--image-type",
+    "channels",
+    "--accept-ids",
+    "--comparable",
+    "--confirmed-on",
+    "2026-12-27",
 ]
 
 

@@ -209,5 +209,5 @@ def _z_stack_steps(
     ]
 
 
-__all__ = ["NO_AXES", "SINGLE_PLANES", "SPLIT", "cost_text", "next_steps", "role_choices_text", "role_needed",
-           "role_steps", "slices_lines"]  # fmt: skip
+__all__ = ["NO_AXES", "SINGLE_PLANES", "SPLIT", "cost_text", "next_steps", "role_choices_text",
+           "role_needed", "role_steps", "slices_lines"]  # fmt: skip
