@@ -25,6 +25,7 @@ installs the command; the optional extras (`zarr`, `he-mask`) are on
 | `convert-mask` | Writes new masks from a checked mask (objects, or one mask per class) | Yes (and a run) |
 | `tissue-mask` | Writes a provisional H&E tissue region mask for 8-bit RGB images | Yes (and a run) |
 | `settings` | Writes the effective settings to a file or the screen | No |
+| `example` | Writes 12 small public images with cell and nucleus masks, to try the tools | No |
 
 ## The standard order
 
@@ -1152,6 +1153,17 @@ morphobricks-preprocessing settings --from my_settings.toml --section cellpose -
 Exit status: 0 when written; 1, with nothing written, for an unknown section or key, a value a
 run or Cellpose would refuse, an existing file without `--overwrite`, or a file that cannot be
 read or written.
+
+## Writing the example images (`example`)
+
+```bash
+morphobricks-preprocessing example --output example
+```
+
+`--output FOLDER` is a new or an empty folder. The command writes the images, their masks and a
+README with the source and the licence, always the same bytes, then prints the next command. Exit
+status: 0 when written; 1, with nothing written, for a folder that already holds something. What
+the images show is on [Example data](example-data.md).
 
 ## Locks, logs and pasted commands
 
