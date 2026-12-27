@@ -316,14 +316,14 @@ def described(tmp_path):
 
 def test_the_settings_file_is_read_once(described, tmp_path, monkeypatch):
     path = _settings_file(tmp_path / "run.toml", "outlier_limit = 4.0")
-    reads, real = [], Path.read_text
+    reads, real = [], Path.read_bytes
 
     def counting(self, *args, **kwargs):
         if self == path:
             reads.append(self)
         return real(self, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "read_text", counting)
+    monkeypatch.setattr(Path, "read_bytes", counting)
     assert given_settings(path) == {"outlier_limit": 4.0}
     assert len(reads) == 1  # before: read to check it, then again to take its values
 
@@ -332,15 +332,15 @@ def test_a_file_replaced_while_it_is_read_is_not_applied_unchecked(tmp_path, mon
     # The values applied are the values checked: a file that changes between two reads can no
     # longer be checked as A and applied as B.
     path = _settings_file(tmp_path / "run.toml", "outlier_limit = 4.0")
-    real = Path.read_text
+    real = Path.read_bytes
 
     def replaced_after_the_first_read(self, *args, **kwargs):
-        text = real(self, *args, **kwargs)
+        data = real(self, *args, **kwargs)
         if self == path:
             path.write_text("settings_version = 1\n\n[common]\noutlier_limit = -1.0\n")
-        return text
+        return data
 
-    monkeypatch.setattr(Path, "read_text", replaced_after_the_first_read)
+    monkeypatch.setattr(Path, "read_bytes", replaced_after_the_first_read)
     assert given_settings(path) == {"outlier_limit": 4.0}
 
 
