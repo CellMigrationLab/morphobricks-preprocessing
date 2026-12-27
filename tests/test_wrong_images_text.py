@@ -41,3 +41,62 @@ def test_an_image_with_another_number_of_channels_is_named_with_what_to_do(descr
     assert "export it again" in said
     assert exclude_option(said) == ["--exclude", ODD]
     assert main(["run", str(described), *exclude_option(said)]) == 0
+
+
+ALONE = "ctrl/day_1/A1/field_01.tif"
+
+
+@pytest.fixture
+def one_image_each(tmp_path):
+    """Four acquisitions of one image each, as in the example data; not described yet."""
+    root = tmp_path / "single"
+    for seed, unit in enumerate(
+        ["ctrl/day_1/A1", "ctrl/day_1/A2", "drug/day_1/B1", "drug/day_1/B2"]
+    ):
+        _ome(root / unit / "field_01.tif", ("DAPI", "Actin"), seed=seed)
+    return root
+
+
+def cut(path):
+    """Cut the file inside its first page's header, as an interrupted copy does."""
+    data = path.read_bytes()
+    path.write_bytes(data[: len(data) // 2])
+
+
+def test_check_reports_the_channel_count_the_headers_show(described, capsys):
+    """Before: "Checks: no problems found", then run stopped."""
+    _ome(described / ODD, ("DAPI", "Actin", "Mito"), seed=1)
+    (described / "ctrl/repeat_1/image_02.tif").unlink()  # nothing in its folder to differ from
+    capsys.readouterr()
+    assert main(["check", str(described)]) == 1
+    checked = capsys.readouterr().out
+    assert main(["run", str(described)]) == 1
+    ran = capsys.readouterr().out
+    for said in (checked, ran):
+        assert "channel_count: expected 2 channels (DNA, ACTIN), found 3 channels" in said
+        assert exclude_option(said) == ["--exclude", ODD]
+
+
+def test_the_only_image_of_an_acquisition_is_damaged(one_image_each, tmp_path, capsys):
+    """Check says what stops run, with its cause; the printed option goes to describe."""
+    root = one_image_each
+    assert main(["describe", str(root), *STATED]) == 0
+    cut(root / ALONE)
+    for command in ("check", "run"):
+        capsys.readouterr()
+        assert main([command, str(root)]) == 1
+        said = capsys.readouterr().out
+        assert f"every image there was left out (excluded, or damaged): {ALONE}." in said
+        assert "Copy or export a damaged image again" in said
+        assert "with a new output folder (--output)" in said
+        assert exclude_option(said) == ["--exclude", ALONE]
+    new = ["--output", str(tmp_path / "new"), *exclude_option(said)]
+    assert main(["describe", str(root), *STATED, *new]) == 0
+    assert main(["run", str(root), *new]) == 0
+
+
+def test_check_says_that_damaged_pixels_are_found_when_they_are_read(described, capsys):
+    capsys.readouterr()
+    assert main(["check", str(described)]) == 0
+    said = capsys.readouterr().out
+    assert "Only the headers were read" in said and "damaged is found when run reads it" in said

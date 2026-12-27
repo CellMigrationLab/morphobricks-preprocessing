@@ -10,3 +10,6 @@
   "move the images up". The folders are recognised by their names, or because they repeat the images' folders.
 - An image with another number of channels than described is answered with what to do on the command line:
   export it again, or leave it out with the `--exclude` option, which is printed.
+- `check` reports what the headers already show and `run` would stop on: an image with another number of
+  channels, and an acquisition whose images are all damaged or excluded. It says that damaged pixels are only
+  found when `run` reads them. The refusal of such an acquisition names its images and the way out.

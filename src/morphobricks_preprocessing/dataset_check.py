@@ -55,6 +55,7 @@ from .run.check_step import mixed_kinds, suggested_review, write_check_report
 from .run.description_run import (
     check_description,
     described_preflight,
+    header_counts,
     load_description,
     published_image_type,
 )
@@ -219,13 +220,15 @@ def described(
     The experiment-wide channel, pixel-type and dimension checks are replaced by the
     description's own per unit (:func:`.run.description_run.described_preflight`), as in the
     run; the description's layout and per-type checks are added. The physical checks need
-    confirmed axis ``roles`` by image: without any given to ``check``, they are left to the run.
+    confirmed axis ``roles`` by image: without any given to ``check``, only what the headers show
+    by themselves is reported (:func:`.run.description_run.header_counts`), the rest by the run.
     """
     found, problems = load_description(output)
     if found is None:  # unreadable: the run refuses it with these words
         return pre, tuple(problems)
-    kept = described_preflight(pre, with_roles=roles is not None)
-    return kept, tuple(check_description(found, pre, roles)[1])
+    counted = [] if roles is not None else header_counts(found.description, pre)
+    kept = described_preflight(pre, with_roles=roles is not None or bool(counted))
+    return kept, (*check_description(found, pre, roles)[1], *counted)
 
 
 @dataclass(frozen=True)

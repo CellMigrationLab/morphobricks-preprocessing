@@ -311,7 +311,12 @@ def check_physical(
     metas = {m.relative_path: m for m in metadata}
     declared = declared_units(description)
     found = discovered_units(discovery, set(excluded))
-    issues = [PhysicalIssue(UNIT_NOT_FOUND, key) for key in declared if key not in found]
+    there = discovered_units(discovery, ())  # with the images left out
+    issues = [
+        PhysicalIssue(UNIT_NOT_FOUND, key, left_out=tuple(sorted(there.get(key, ()))))
+        for key in declared
+        if key not in found
+    ]
     issues += [PhysicalIssue(UNIT_NOT_DECLARED, key) for key in found if key not in declared]
     layouts: dict[UnitKey, Layout] = {}
     verified: dict[UnitKey, bool] = {}

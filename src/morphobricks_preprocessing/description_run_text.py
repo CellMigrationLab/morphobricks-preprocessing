@@ -133,7 +133,14 @@ def _what(issue: PhysicalIssue) -> str:
     """Say in plain words what one physical refusal found."""
     where = unit_text(issue.unit)
     if issue.code == UNIT_NOT_FOUND:
-        return f"The description lists {where}, but the experiment has no images there to analyse."
+        gone = f"The description lists {where}, but the experiment has no images there to analyse"
+        if not issue.left_out:
+            return f"{gone}."
+        more = ", ..." if len(issue.left_out) > _SHOWN else ""
+        return (
+            f"{gone}: every image there was left out (excluded, or damaged): "
+            f"{', '.join(issue.left_out[:_SHOWN])}{more}."
+        )
     if issue.code == UNIT_NOT_DECLARED:
         return f"The experiment has images in {where}, which the description does not list."
     if issue.code == MASK_TYPE_NOT_DECLARED:
@@ -167,6 +174,9 @@ def physical_issue(
     action = _ACTIONS.get(issue.code, FIX)
     if issue.code == MASK_TYPE_NOT_DECLARED:  # the type found, never a guessed representation
         action = declare_action(issue.detail, output_folder)
+    elif issue.left_out:
+        paths = issue.left_out
+        action = f"Copy or export a damaged image again. {leave_out_text(paths)}"
     elif issue.path is not None and (
         issue.code == CHANNEL_COUNT_MISMATCH
         or (issue.code == UNIT_NOT_HOMOGENEOUS and issue.c_index is None)

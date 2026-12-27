@@ -327,6 +327,10 @@ morphobricks-preprocessing check my_experiment --masks my_masks \
     --exclude ctrl/repeat_01/field_03.tif
 ```
 
+`check` reports an image whose header states another number of channels than the description, and an
+acquisition whose images are all damaged or excluded, as `run` refuses them. An image whose pixels
+are damaged is only found when `run` reads it; `check` says so when it passes.
+
 `check` inspects the folders, image headers and supplied masks; it does not measure image pixels
 and does not perform every validation of the published description that `run` performs. It
 prints what will be analysed, the label tree, the number of images per condition and biological

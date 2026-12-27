@@ -44,11 +44,12 @@ from ..description_run_text import (
 )
 from ..design import DesignTable
 from ..design_derive import derive_design
+from ..fast_layout import CHANNEL_COUNT
 from ..image_type import declared_image_type
 from ..lab_links import LabLinks, repeat_code_issues
 from ..mask_record import without_content
 from ..mask_representation import NOT_CHECKED, file_status, read_checked
-from ..physical_check import PhysicalReport, check_physical
+from ..physical_check import CHANNEL_COUNT_MISMATCH, PhysicalReport, check_physical
 from ..required_description import description_required_issue
 from ..unit_consistency import declared_type_issues
 from ..validation import ValidationIssue, error
@@ -227,6 +228,28 @@ def check_description(
     )
     refused = physical_issues(report.issues)  # an error about the headers says it already
     return replace(found, physical=report), [*units, *(refused or order)]
+
+
+def header_counts(description: Description, pre: Preflight) -> list[ValidationIssue]:
+    """Return the run's refusals that the headers show without confirmed axis roles (``check``).
+
+    They are the images whose header names every axis and states another number of channels than
+    the description, and the acquisitions whose images are all left out (damaged or excluded).
+    Everything else needs the roles, and stays the run's.
+    """
+    if is_heterogeneous(declared_layouts(description)):
+        return []  # the run's only refusal then
+    report = check_physical(
+        description, pre.discovery, pre.metadata.files, excluded=pre.excluded, roles={}
+    )
+    kept = []
+    for issue in report.issues:
+        counts = tuple(item for item in issue.contradictions if item.kind == CHANNEL_COUNT)
+        if counts:
+            kept.append(replace(issue, contradictions=counts, override_fits=False))
+        elif issue.code == CHANNEL_COUNT_MISMATCH or issue.left_out:
+            kept.append(issue)
+    return physical_issues(kept)
 
 
 def published_image_type(output: Path) -> str | None:
