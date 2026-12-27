@@ -6,3 +6,5 @@
   folder is the default one beside it. Otherwise a line says that `EXPERIMENT` must be replaced first.
 - `check`, `run` and `masks` (and their Python functions) say first that the experiment folder does not exist,
   instead of only that it has no description.
+- Masks inside the images folder are answered with "move them out and give them with `--masks`", not with
+  "move the images up". The folders are recognised by their names, or because they repeat the images' folders.

@@ -48,6 +48,11 @@ MASKS_OUTSIDE = (
 MASK_NAME_CODES = frozenset({"image_named_as_mask", "mask_folder_in_experiment"})
 """The codes of :func:`mask_name_issues`."""
 
+_MOVE_UP = (
+    "Move the images up into the technical-repeat folder, or select a folder lower in the "
+    "hierarchy as the experiment folder."
+)
+
 _WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 
 
@@ -227,6 +232,39 @@ def _mask_owner(
     owners = stems[key]
     near = [owner for owner in owners if str(PurePosixPath(owner).parent) == folder]
     return (near or owners)[0]
+
+
+def too_deep_action(too_deep: Sequence[str], leaves: Iterable[str]) -> str:
+    """Return what to do about folders below the technical-repeat level (``folder_too_deep``).
+
+    Folders that look like masks are moved out, never up. A folder does when its path has a name
+    like a masks folder's (:func:`mask_folder_part`), or when it repeats the folders of the images
+    under another name (``Cells/ctrl/rep1/A01`` beside ``ctrl/rep1/A01``). Only names are used.
+
+    Parameters
+    ----------
+    too_deep
+        The folders below the technical-repeat level, relative to the experiment.
+    leaves
+        The folders whose images are analysed, relative to the experiment.
+    """
+    images = {PurePosixPath(leaf).parts for leaf in leaves}
+    known = {parts[:end] for parts in images for end in range(2, len(parts) + 1)}
+    masks = []
+    for folder in too_deep:
+        parts = PurePosixPath(folder).parts
+        repeats = any(parts[start:] in known for start in range(1, len(parts) - 1))
+        if repeats or mask_folder_part(f"{folder}/image") is not None:
+            masks.append(parts[0])
+    if not masks:
+        return _MOVE_UP
+    tops = list(dict.fromkeys(masks))
+    return (
+        f"{', '.join(tops)} {agree(tops, 'looks', 'look')} like masks. Masks do not belong among "
+        "the images: move them out of the experiment folder, for example beside it, and give the "
+        "masks folder (one folder in it for each mask type) with --masks. If they are images: "
+        f"{_MOVE_UP}"
+    )
 
 
 def _few(items: list[str], shown: int = 5) -> str:

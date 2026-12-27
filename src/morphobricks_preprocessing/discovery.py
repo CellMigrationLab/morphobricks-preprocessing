@@ -35,7 +35,7 @@ from morphobricks_normalization.records import LEVELS, SINGLE
 from . import validation
 from .image_names import is_image_file_name, is_system_name, position_id
 from .links import LinkGuard, experiment_not_found_issues, relative_inside, sorted_entries
-from .mask_names import mask_name_issues
+from .mask_names import mask_name_issues, too_deep_action
 from .validation import ValidationIssue, agree, error, has_errors, plural, warning
 from .zarr_input import is_zarr_name
 
@@ -521,8 +521,7 @@ class _Walker:
                     "Some folders are below the technical-repeat level. Only three levels "
                     "(condition, biological repeat, technical repeat) are supported.",
                     self.too_deep,
-                    "Move the images up into the technical-repeat folder, or select a "
-                    "folder lower in the hierarchy as the experiment folder.",
+                    too_deep_action(self.too_deep, [leaf.relative_path for leaf in self.leaves]),
                 )
             )
         if self.same_position:

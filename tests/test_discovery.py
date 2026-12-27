@@ -533,7 +533,20 @@ def test_folders_below_technical_repeat_are_an_error(tmp_path):
     found = issue(result, "folder_too_deep")
     assert found.severity is Severity.ERROR
     assert found.paths == ("cond/bio/tech/extra",)
+    assert found.action.startswith("Move the images up into the technical-repeat folder")
     assert result.images == ("cond/bio/tech2/a.tif",)
+
+
+@pytest.mark.parametrize("top", ["my_masks/Cells", "Cells"])
+def test_masks_inside_the_images_folder_are_moved_out_never_up(tmp_path, top):
+    """By the folder's name, or because it repeats the images' folders (first user's test)."""
+    images = [f"{c}/rep_{r}/A0{r}/f.tif" for c in ("ctrl", "drug") for r in (1, 2)]
+    make_tree(tmp_path, [*images, *(f"{top}/{image}" for image in images)])
+    found = issue(discover_experiment(tmp_path), "folder_too_deep")
+    first = top.split("/")[0]
+    assert found.action.startswith(f"{first} looks like masks.")
+    assert "move them out of the experiment folder" in found.action
+    assert "with --masks" in found.action
 
 
 # Positions (cross-brick decision D02) -------------------------------------------------
