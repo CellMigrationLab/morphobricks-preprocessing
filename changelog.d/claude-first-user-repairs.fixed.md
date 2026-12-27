@@ -8,3 +8,5 @@
   instead of only that it has no description.
 - Masks inside the images folder are answered with "move them out and give them with `--masks`", not with
   "move the images up". The folders are recognised by their names, or because they repeat the images' folders.
+- An image with another number of channels than described is answered with what to do on the command line:
+  export it again, or leave it out with the `--exclude` option, which is printed.
