@@ -14,6 +14,7 @@ import pytest
 
 from described_tree import main_described, run_described
 from morphobricks_preprocessing import _io, calibration_entry, write_calibration
+from morphobricks_preprocessing._brick_settings import output_mode
 from morphobricks_preprocessing.calibration import Calibration
 from morphobricks_preprocessing.testing import make_clean_run
 
@@ -35,11 +36,10 @@ def mode(path):
     return stat.S_IMODE(path.stat().st_mode)
 
 
-def test_new_file_mode_follows_the_umask(umask_022):
-    new_file_mode = _io.new_file_mode  # added by the fix
-    assert new_file_mode() == 0o644
+def test_the_mode_of_a_new_file_follows_the_umask(tmp_path, umask_022):
+    assert output_mode(tmp_path / "new.txt") == 0o644
     os.umask(0o002)
-    assert new_file_mode() == 0o664
+    assert output_mode(tmp_path / "new.txt") == 0o664
     assert os.umask(0o002) == 0o002  # reading it leaves the umask as it was
 
 
