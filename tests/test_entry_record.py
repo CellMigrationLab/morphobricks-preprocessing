@@ -23,6 +23,7 @@ from morphobricks_preprocessing import entry_errors as errors
 from morphobricks_preprocessing import entry_record as entry
 from morphobricks_preprocessing.entry_errors import EntryError
 from morphobricks_preprocessing.entry_settings import read_declaration, resolve_settings
+from morphobricks_preprocessing.report_findings import FINDINGS_FILENAME
 from morphobricks_preprocessing.run_inputs_request import Request
 from morphobricks_preprocessing.testing import make_described_run
 from spec_pin import fixtures
@@ -94,6 +95,89 @@ def test_a_first_run_publishes_then_an_identical_one_reuses(run):
     assert entry.check_entry_record(output / entry.ENTRY_FILENAME) == record
     text = (output / entry.ENTRY_FILENAME).read_text(encoding="utf-8")
     assert json.loads(text) == record and text.endswith("}\n")
+
+
+def _with_findings(run, output, change=None):
+    """Compute ``output`` with the run's findings passed on; then ``change`` the run's record."""
+    staging = entry.staging_folder(output)
+    source = run.output / FINDINGS_FILENAME
+    if source.is_file():
+        (staging / FINDINGS_FILENAME).write_bytes(source.read_bytes())
+    entry.write_entry_record(staging, _record(run, outputs=entry.output_files(staging)))
+    assert entry.publish(staging, output)
+    if change is not None:
+        data = json.loads(source.read_text(encoding="utf-8"))
+        change(data)
+        source.write_text(json.dumps(data), encoding="utf-8")
+
+
+def _reused_saying(run, output):
+    """Reuse ``output``, which must stay byte for byte; return the warnings given."""
+    before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in output.iterdir()}
+    with warnings.catch_warnings(record=True) as given:
+        warnings.simplefilter("default")
+        for _ in range(2):  # said every time, not once per process
+            result = entry.reuse_or_refuse(output, _record(run), supported_resolver_versions=(5,))
+            assert result.reused
+    assert {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in output.iterdir()} == before
+    texts = [str(w.message) for w in given]
+    assert texts[::2] == texts[1::2]
+    return texts[::2]
+
+
+def _another_problem(data):
+    data["findings"].append(
+        dict(code="new", title="New", conditions=None, masks=[], channels=[], images=[])
+    )
+
+
+def test_a_reused_output_with_an_older_list_of_problems_says_so(run, tmp_path):
+    output = entry.default_output(run.output, "demo")
+    _with_findings(run, output, _another_problem)
+    assert _reused_saying(run, output) == [
+        "The list of problems to solve first has changed since this output was measured; "
+        "MorphoCoverage will show the older list. Measure into a new folder to pass the new one on."
+    ]
+    _with_findings(run, tmp_path / "new")  # measured again in a new folder: the new list
+    assert _reused_saying(run, tmp_path / "new") == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda data: None,  # the same list, written with other spaces
+        lambda data: data["not_checked"].append("A text, no problem."),
+        lambda data: data.update(manifest_sha256="0" * 64),  # not this run's: not comparable
+        lambda data: data.pop("findings"),
+    ],
+)
+def test_a_reused_output_is_silent_without_another_list_of_problems(run, change):
+    output = entry.default_output(run.output, "demo")
+    _with_findings(run, output, change)
+    assert _reused_saying(run, output) == []
+
+
+@pytest.mark.parametrize("missing", ["run", "output"])
+def test_a_reused_output_is_silent_when_a_list_is_missing(run, missing):
+    output, source = entry.default_output(run.output, "demo"), run.output / FINDINGS_FILENAME
+    findings = source.read_bytes()
+    if missing == "output":  # an older output: made before the list was passed on
+        source.unlink()
+    _with_findings(run, output)
+    source.unlink() if missing == "run" else source.write_bytes(findings)
+    assert _reused_saying(run, output) == []
+
+
+def test_an_output_of_no_run_folder_is_reused(run):
+    # A brick that reads another brick's output names no run manifest in its run_folder part.
+    output = entry.default_output(run.output, "demo")
+    record = _record(run)
+    record["run_folder"] = {"path": "features", "plane_histograms": {}}
+    record["identity"] = entry.identity_digest(record)
+    staging = entry.staging_folder(output)
+    entry.write_entry_record(staging, record)
+    assert entry.publish(staging, output)
+    assert entry.reuse_or_refuse(output, record, supported_resolver_versions=(5,)).reused
 
 
 def test_a_changed_setting_is_output_exists_naming_it(run):
