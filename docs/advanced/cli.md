@@ -102,7 +102,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 - When the headers name the listed channels in another order, `describe`, `check` and `run` warn
   (`channel_order_differs_from_header`) and propose the header's order. The channels may be swapped:
   correct the list, or go on if you know that the header is wrong.
-- When the headers hold channel names and a listed name is not among them, `describe` warns
+- When a listed name is nearly, but not exactly, a channel name in the headers, `describe` warns
   (`channel_name_not_in_header`). Correct a typing error; a name of your own needs nothing.
 - Every image's header is checked against the list first. An image with other channels, names
   in another order, other names or another image type is listed

@@ -139,6 +139,19 @@ def test_headers_without_real_channel_names_give_no_warning(tmp_path, capsys, na
     assert "not among the channel names" not in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    "names", [("Ch1-T1", "Ch2-T1"), ("Hoechst 33342", "GFP"), ("Actin", "Tubulin")]
+)
+def test_the_users_own_channel_names_give_no_warning(tmp_path, capsys, names):
+    """A stain's name where the header has a detector's or a dye's is no typing error."""
+    root = tmp_path / "own_names"
+    for seed, unit in enumerate(["ctrl/day_1", "drug/day_1"]):
+        write_channels(root / unit / "f.tif", names, ["cells", "blobs"], seed=seed)
+    given = ["--channels", "DAPI,Actin", *STATED[2:]]
+    assert main(["describe", str(root), *given]) == 0
+    assert "not among the channel names" not in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("top", ["my_masks/Cells", "Cells"])
 def test_masks_inside_the_images_folder_are_moved_out_never_up(tmp_path, top):
     """By the folder's name, or because it repeats the images' folders (first user's test)."""

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Collection, Iterable, Iterator, Sequence
+from difflib import get_close_matches
 
 from .description import Description
 from .description_identity import nfc
@@ -122,16 +123,18 @@ def unknown_name_issues(
     metadata: Iterable[TiffMetadata],
     excluded: Collection[str] = (),
 ) -> list[ValidationIssue]:
-    """Warn about listed channels that no header names, where the headers do name channels.
+    """Warn about listed channels that are nearly, but not, a name in the header: a typing error.
 
-    A channel is compared only when the header names its place, and not by a mere number
-    (``Channel 1``). It may be the user's own name for the channel, so this never refuses.
+    A name unlike every header name is the user's own (``Actin`` where the header says ``GFP`` or
+    ``Ch1-T1``) and gives no warning. A header name that another listed channel has is not
+    compared, nor one that is a mere number (``Channel 1``). It never refuses.
     """
     unknown: dict[str, str] = {}
     for _, (channels, names) in _named_images(description, discovery, metadata, excluded):
-        known = {_key(name) for name in names if name}
-        for channel, name in zip(channels, names, strict=False):
-            if name and not _GENERIC.fullmatch(name.strip()) and _key(channel) not in known:
+        known = {_key(name) for name in names if name and not _GENERIC.fullmatch(name.strip())}
+        left = sorted(known - {_key(channel) for channel in channels})
+        for channel in channels:
+            if _key(channel) not in known and get_close_matches(_key(channel), left, 1, 0.8):
                 unknown.setdefault(channel, ", ".join(n or "(no name)" for n in names))
     if not unknown:
         return []
