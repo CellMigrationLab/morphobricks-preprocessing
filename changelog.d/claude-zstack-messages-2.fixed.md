@@ -1,3 +1,0 @@
-- `check` no longer says "no problems found" while an axis still needs a role.
-- `run` (and `check`) on plain stacks whose axis needs a role name the roles to choose from (with `--keep-z-stacks` for depth), in place of `--axes=-YX`, which the run then refused.
-- `check` and `run` print the report page's sentence on images whose names look like slices of Z-stacks saved as separate files.
