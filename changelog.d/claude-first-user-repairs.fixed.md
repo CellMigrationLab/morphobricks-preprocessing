@@ -13,3 +13,5 @@
 - `check` reports what the headers already show and `run` would stop on: an image with another number of
   channels, and an acquisition whose images are all damaged or excluded. It says that damaged pixels are only
   found when `run` reads them. The refusal of such an acquisition names its images and the way out.
+- When the first image is damaged before `describe`, only that image is named. The channel names are then taken
+  from the first image that can be read, so the good images are no longer said to contradict the list.

@@ -100,3 +100,17 @@ def test_check_says_that_damaged_pixels_are_found_when_they_are_read(described, 
     assert main(["check", str(described)]) == 0
     said = capsys.readouterr().out
     assert "Only the headers were read" in said and "damaged is found when run reads it" in said
+
+
+def test_only_the_image_damaged_before_describe_is_named(one_image_each, capsys):
+    """The first image gives the channel names; before, all the others contradicted the list."""
+    root = one_image_each
+    cut(root / ALONE)
+    assert main(["describe", str(root), *STATED]) == 1
+    said = capsys.readouterr().out
+    assert "1 image cannot be read" in said and ALONE in said
+    assert "R_FAST_LAYOUT_CONTRADICTION" not in said and "contradict" not in said
+    for good in ("A2/field_01.tif", "B1/field_01.tif", "B2/field_01.tif"):
+        assert good not in said
+    assert exclude_option(said) == ["--exclude", ALONE]
+    assert main(["describe", str(root), *STATED, *exclude_option(said)]) == 0

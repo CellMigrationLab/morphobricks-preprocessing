@@ -96,7 +96,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
     --accept-ids --comparable --confirmed-on 2026-12-04 --publish
 ```
 
-- `--channels` are the channel IDs of the tagged unit, the first acquisition in folder order
+- `--channels` are the channel IDs of the tagged unit, the first acquisition in folder order with a readable image
   (the output names it and its header names), in source order C0, C1, ...; its header names are
   confirmed as those channels' header names.
 - When the headers name the listed channels in another order, `describe`, `check` and `run` warn

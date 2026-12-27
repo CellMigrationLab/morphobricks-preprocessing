@@ -274,15 +274,15 @@ def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
 
     No pixel is read. The damaged images (:mod:`._damaged_images`) are not among the headers.
 
-    Fast mode's channel list is in the tagged unit's order (the first unit in folder order);
-    the command line names the unit and its header names also when publication is refused.
+    Fast mode's channel list is in the order of the tagged unit (the first in folder order with a
+    readable image); the command line names it and its header names also after a refusal.
     """
-    key = tagged_unit(draft)
     images = [image for image in scan.discovery.images if image not in scan.excluded]
     # Describing asks for no choice about Z-stacks: the run does (ADR 0010 VZ1, VZ32).
     inspected = inspect_images(scan.discovery.root, images, allow_z=True)
     inspected, damaged = without_damaged_headers(scan.discovery.root, inspected, {}, allow_z=True)
     units = {image: leaf.labels for leaf in scan.discovery.leaves for image in leaf.images}
+    key = tagged_unit(draft, [units.get(m.relative_path) for m in inspected.files if m.readable])
     tagged = next(
         (m for m in inspected.files if key is not None and units.get(m.relative_path) == key),
         None,
