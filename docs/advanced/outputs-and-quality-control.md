@@ -442,7 +442,7 @@ with `chmod a+r <output folder>/*`, or delete them before running again.
 Only one run at a time can use an output folder: a run holds a lock file
 (`.morphobricks-preprocessing.lock`) and a second run is refused (`output_locked`). If the
 process is forcibly stopped, its lock stays; remove it with `--remove-stale-lock` once you
-are sure no run is going on (every command takes it). When the lock was left by a process on
+are sure no run is going on (`check`, `run`, `masks`, `calibrate` and `convert` take it). When the lock was left by a process on
 this computer that is no longer running, the message says the lock looks stale; it is still
 never removed without your request. `check` holds the lock
 while it writes its report, `masks` (and **Describe the masks**) from before the first
