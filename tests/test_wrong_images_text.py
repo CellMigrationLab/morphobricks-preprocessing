@@ -10,6 +10,7 @@ import shlex
 
 import pytest
 
+from channel_images import write_channels
 from morphobricks_preprocessing.cli import main
 from test_python_api import _ome, experiment
 
@@ -114,3 +115,23 @@ def test_only_the_image_damaged_before_describe_is_named(one_image_each, capsys)
         assert good not in said
     assert exclude_option(said) == ["--exclude", ALONE]
     assert main(["describe", str(root), *STATED, *exclude_option(said)]) == 0
+
+
+def test_a_listed_name_that_no_header_holds_is_said_before_it_is_saved(one_image_each, capsys):
+    """``Actinn`` was saved without a word; a header without names says nothing."""
+    root = one_image_each
+    given = ["--channels", "DAPI,Actinn", *STATED[2:]]
+    for asked in (given[:-1], given):  # the preview, then the publication
+        assert main(["describe", str(root), *asked]) == 0
+        said = capsys.readouterr().out
+        assert "Actinn is not among the channel names in the image headers (DAPI, Actin)" in said
+        assert "If it is a typing error" in said
+
+
+@pytest.mark.parametrize("names", [("Channel:0:0", "Channel:0:1"), ("C1", "C2"), None])
+def test_headers_without_real_channel_names_give_no_warning(tmp_path, capsys, names):
+    root = tmp_path / "unnamed"
+    for seed, unit in enumerate(["ctrl/day_1", "drug/day_1"]):
+        write_channels(root / unit / "f.tif", names, ["cells", "blobs"], seed=seed)
+    assert main(["describe", str(root), *STATED]) == 0
+    assert "not among the channel names" not in capsys.readouterr().out

@@ -52,6 +52,7 @@ from .cli_consumer import consumer_keywords, consumer_options_given
 from .cli_describe_options import add_describe_parser as add_describe_parser
 from .cli_next_steps import NO_AXES, SINGLE_PLANES, SPLIT, next_steps
 from .dataset_describe import (
+    CHANNEL_NOT_IN_HEADER,
     CHANNEL_ORDER_DIFFERS,
     DAMAGED_CODE,
     DatasetDescription,
@@ -465,8 +466,8 @@ def _fast_published(result: DatasetDescription | None, refused: Exception | None
 
 
 def _print_order(result: DatasetDescription) -> bool:
-    """Print that the headers name the channels in another order, and any damaged image."""
-    told = (CHANNEL_ORDER_DIFFERS, DAMAGED_CODE)
+    """Print what the headers say against the channel list, and any damaged image."""
+    told = (CHANNEL_ORDER_DIFFERS, CHANNEL_NOT_IN_HEADER, DAMAGED_CODE)
     found = [issue for issue in result.warnings if issue.code in told]
     if found:
         print(format_issues(found))

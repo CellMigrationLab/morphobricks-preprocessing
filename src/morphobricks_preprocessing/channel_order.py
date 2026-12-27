@@ -23,6 +23,11 @@ from .shell_words import quote_word
 from .validation import ValidationIssue, agree, plural, warning
 
 CHANNEL_ORDER_DIFFERS = "channel_order_differs_from_header"
+CHANNEL_NOT_IN_HEADER = "channel_name_not_in_header"
+_CORRECT = (
+    "before the description is published, describe again with it; after that, correct the "
+    "channels in the notebook, or describe into a new output folder."
+)
 
 Named = tuple[tuple[str, ...], tuple[str | None, ...]]
 """The channel IDs of an image's unit and the names in its header, both in stored order."""
@@ -107,6 +112,54 @@ def header_order_issues(
     return [_issue(named, paths) for named, paths in groups.items()]
 
 
+_GENERIC = re.compile(r"(channel|ch|c)?[\s:_-]*\d+([\s:_-]+\d+)*", re.IGNORECASE)
+"""A header name that only numbers the channel (``Channel 1``, ``Channel:0:0``, ``C1``)."""
+
+
+def unknown_name_issues(
+    description: Description,
+    discovery: DiscoveryResult,
+    metadata: Iterable[TiffMetadata],
+    excluded: Collection[str] = (),
+) -> list[ValidationIssue]:
+    """Warn about listed channels that no header names, where the headers do name channels.
+
+    A channel is compared only when the header names its place, and not by a mere number
+    (``Channel 1``). It may be the user's own name for the channel, so this never refuses.
+    """
+    unknown: dict[str, str] = {}
+    for _, (channels, names) in _named_images(description, discovery, metadata, excluded):
+        known = {_key(name) for name in names if name}
+        for channel, name in zip(channels, names, strict=False):
+            if name and not _GENERIC.fullmatch(name.strip()) and _key(channel) not in known:
+                unknown.setdefault(channel, ", ".join(n or "(no name)" for n in names))
+    if not unknown:
+        return []
+    listed = " / ".join(dict.fromkeys(unknown.values()))
+    return [
+        warning(
+            CHANNEL_NOT_IN_HEADER,
+            f"{', '.join(unknown)} {agree(unknown, 'is', 'are')} not among the channel names in "
+            f"the image headers ({listed}).",
+            (),
+            f"If it is a typing error, use the right name: {_CORRECT} If it is your own name for "
+            "the channel, nothing needs to be done.",
+        )
+    ]
+
+
+def describe_warnings(
+    description: Description,
+    discovery: DiscoveryResult,
+    metadata: Iterable[TiffMetadata],
+    excluded: Collection[str] = (),
+) -> list[ValidationIssue]:
+    """Return what ``describe`` warns about the channel list: its order, then its names."""
+    metadata = list(metadata)
+    given = (description, discovery, metadata, excluded)
+    return [*header_order_issues(*given), *unknown_name_issues(*given)]
+
+
 def _issue(named: Named, paths: list[str]) -> ValidationIssue:
     """Return the warning for the images that name these channels in this order."""
     channels, names = named
@@ -117,10 +170,6 @@ def _issue(named: Named, paths: list[str]) -> ValidationIssue:
     listed = ", ".join(name or "(no name)" for name in names)
     how = "the same channels in another order" if same else "some of them in another order"
     fix = f" (--channels {quote_word(','.join(order))})" if same else ""
-    correct = (
-        "before the description is published, describe again with it; after that, correct the "
-        "channels in the notebook, or describe into a new output folder."
-    )
     return warning(
         CHANNEL_ORDER_DIFFERS,
         f"The channels may be swapped. Your channel list is {', '.join(channels)}, but the "
@@ -132,9 +181,9 @@ def _issue(named: Named, paths: list[str]) -> ValidationIssue:
         paths,
         (
             "The header cannot give the right order, because it repeats a name: look it up where "
-            f"the images were acquired. If your list is wrong, use the right order: {correct} "
+            f"the images were acquired. If your list is wrong, use the right order: {_CORRECT} "
             if repeated
-            else f"If the header is right, use its order{fix}: {correct} "
+            else f"If the header is right, use its order{fix}: {_CORRECT} "
         )
         + "If your list is right, nothing needs to be done.",
     )
@@ -175,4 +224,12 @@ def agreement(
     return "The channel list agrees with the image headers."
 
 
-__all__ = ["CHANNEL_ORDER_DIFFERS", "agreement", "header_order_issues", "order_in_header"]
+__all__ = [
+    "CHANNEL_NOT_IN_HEADER",
+    "CHANNEL_ORDER_DIFFERS",
+    "agreement",
+    "describe_warnings",
+    "header_order_issues",
+    "order_in_header",
+    "unknown_name_issues",
+]

@@ -96,12 +96,14 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
     --accept-ids --comparable --confirmed-on 2026-12-04 --publish
 ```
 
-- `--channels` are the channel IDs of the tagged unit, the first acquisition in folder order with a readable image
-  (the output names it and its header names), in source order C0, C1, ...; its header names are
-  confirmed as those channels' header names.
+- `--channels` are the channel IDs of the tagged unit, the first acquisition in folder order with a
+  readable image (the output names it and its header names), in source order C0, C1, ...; its header
+  names are confirmed as those channels' header names.
 - When the headers name the listed channels in another order, `describe`, `check` and `run` warn
   (`channel_order_differs_from_header`) and propose the header's order. The channels may be swapped:
   correct the list, or go on if you know that the header is wrong.
+- When the headers hold channel names and a listed name is not among them, `describe` warns
+  (`channel_name_not_in_header`). Correct a typing error; a name of your own needs nothing.
 - Every image's header is checked against the list first. An image with other channels, names
   in another order, other names or another image type is listed
   (`R_FAST_LAYOUT_CONTRADICTION`) and nothing is written.
