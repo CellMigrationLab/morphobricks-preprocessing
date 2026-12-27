@@ -25,7 +25,7 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from .dataset_masks import MasksNotRegistered, not_whole_numbers, register_masks
+from .dataset_masks import MasksNotRegistered, not_binary, not_whole_numbers, register_masks
 from .description_rules import REPRESENTATIONS
 from .ignored_masks import IGNORED_FILENAME
 from .mask_declare import (
@@ -211,16 +211,28 @@ def declare_masks_command(args: argparse.Namespace) -> int:
 def _warnings(output: str, masks: str | None, declarations: list[MaskDeclaration]) -> list[str]:
     """Return a line for an old run nothing is taken from, and for each type ``run`` refuses (#863).
 
-    A type is refused when its first mask does not hold whole numbers.
+    A type is refused when its first mask does not hold whole numbers, and by the mask check when a
+    mask declared ``binary`` holds several values.
     """
     old = [f"Warning: {issue.message} {issue.action}" for issue in older_run_issues(Path(output))]
     if masks is None:
         return old
-    return old + [
+    whole = [
         f"Warning: {name} is stored as {dtype}, not as whole numbers, and preprocessing refuses "
         "such masks. Save the masks of this type again as integers first."
         for name, dtype in not_whole_numbers(masks, [d.source_type for d in declarations])
     ]
+    several = []
+    binary = {d.source_type: d for d in declarations if d.representation == "binary"}
+    for kind, name, values in not_binary(masks, binary):
+        given = f":{binary[kind].mask_id}" if binary[kind].mask_id is not None else ""
+        several += [
+            f"Warning: {name} holds the values {values}, but a binary mask holds 0 and one other "
+            "value, so the mask check will refuse it. If each object has its own number, correct "
+            "the mask type before you run preprocessing:",
+            *change_type_lines(output, masks, [f"{kind}=instances{given}"]),
+        ]
+    return [*old, *whole, *several]
 
 
 def change_type_lines(

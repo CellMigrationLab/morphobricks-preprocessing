@@ -253,7 +253,9 @@ Declare each mask type before running preprocessing with those masks: right afte
 the description, or later for masks added to an existing run. An undeclared mask type is refused
 by `run` (`R_MASK_TYPE_NOT_DECLARED`). How to arrange the masks folder and what each
 representation means for later tools is on [Masks](masks.md). With `--masks`, a warning names a
-mask type whose first TIFF mask is not stored as whole numbers, which `run` refuses.
+mask type whose first TIFF mask is not stored as whole numbers, which `run` refuses, and a type
+declared `binary` whose first mask holds several values, which `masks` refuses. Only that one mask
+is opened: `run` and `masks` still check them all.
 
 Prerequisite: a published description in `--output`.
 

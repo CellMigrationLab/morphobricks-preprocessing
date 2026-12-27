@@ -12,6 +12,7 @@ import shlex
 import shutil
 from dataclasses import replace
 
+import numpy as np
 import pytest
 import tifffile
 
@@ -272,6 +273,28 @@ def test_a_wrong_mask_type_is_corrected_on_purpose_and_old_results_are_not_used(
     assert main(pasted(said, "masks")) == 0
     request = Request(masks=(MaskRequest("Cells"),))
     assert not RunInputs.open(run.output).resolve_request(request).refusals
+
+
+def test_a_mask_declared_binary_that_holds_several_values_is_said_at_once(described, capsys):
+    """One mask is read, the warning's command corrects the type, and 0/255 gives no warning."""
+    run, masks = described
+    first, *others = sorted((masks / "Cells").rglob("*.tif"))
+    asked = ["declare-masks", "--output", str(run.output), "--masks", str(masks), "--type"]
+    labels = np.zeros((16, 20), np.uint16)
+    labels[:3, :3], labels[5:8, 5:8] = 1, 2
+    tifffile.imwrite(first, (labels > 0) * np.uint8(255), metadata={"axes": "YX"})
+    assert main([*asked, "Cells=binary"]) == 0
+    assert "Warning" not in capsys.readouterr().out
+    tifffile.imwrite(first, labels, metadata={"axes": "YX"})
+    for path in others:  # never opened here
+        path.write_bytes(b"not a TIFF")
+    assert main([*asked, "Cells=binary"]) == 0
+    said = capsys.readouterr().out
+    name = first.relative_to(masks).as_posix()
+    assert f"Warning: {name} holds the values 1, 2, but a binary mask holds 0 and one other" in said
+    assert main(pasted(said, "declare-masks")) == 0
+    said = capsys.readouterr().out
+    assert "Cells was binary and is now instances" in said and "Warning" not in said
 
 
 def test_only_the_representation_is_changed_on_purpose_never_the_id(described):
