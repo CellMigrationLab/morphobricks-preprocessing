@@ -7,14 +7,18 @@ user had to edit ``morphobricks.toml`` by hand.
 
 from __future__ import annotations
 
+import os
+import shlex
 import shutil
 from dataclasses import replace
 
+import numpy as np
 import pytest
 import tifffile
 
-from morphobricks_preprocessing import dataset_masks
+from morphobricks_preprocessing import MaskRequest, Request, RunInputs, dataset_masks
 from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.cli_declare_masks import parse_type
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
 from morphobricks_preprocessing.mask_declare import (
@@ -220,3 +224,152 @@ def test_without_a_readable_run_or_with_masks_inside_images_the_run_is_not_misre
     monkeypatch.setattr(dataset_masks, "recorded_masks", lambda output: None)
     text = dataset_masks.no_masks_text(step)
     assert "No complete preprocessing run was found" in text and "used no" not in text
+
+
+def pasted(text, *start):
+    """Return the arguments of the one printed command that starts with ``start``."""
+    found = [
+        shlex.split(line, posix=os.name != "nt")[1:]
+        for line in text.splitlines()
+        if line.strip().startswith(f"morphobricks-preprocessing {' '.join(start)}")
+    ]
+    assert len(found) == 1, text
+    return [word.strip('"') for word in found[0]]
+
+
+def test_a_wrong_mask_type_is_corrected_on_purpose_and_old_results_are_not_used(described, capsys):
+    """Declared binary by mistake: the refusal's own command corrects it (first user's test).
+
+    Before: the mask step said "Declare it instances", and declare-masks sent the user to the
+    notebook.
+    """
+    run, masks = described
+    out, given = str(run.output), ["--masks", str(masks)]
+    for path in masks.rglob("*.tif"):  # two objects in every mask
+        labels = tifffile.imread(path)
+        labels[:3, :3], labels[-3:, -3:] = 1, 2
+        tifffile.imwrite(path, labels, metadata={"axes": "YX"})
+    assert main(["declare-masks", "--output", out, "--type", "Cells=binary", *given]) == 0
+    assert main(["run", str(run.experiment), "--output", out, *given]) == 0
+    capsys.readouterr()
+    assert main(["masks", "--output", out]) == 1
+    assert "--change-type" in pasted(capsys.readouterr().out, "declare-masks")
+
+    assert main(["declare-masks", "--output", out, "--type", "Cells=instances", *given]) == 1
+    said = capsys.readouterr().out
+    assert "mask_already_declared" in said and "Nothing was written" in said
+    before = _published(run.output)
+    assert main(pasted(said, "declare-masks")) == 0
+    said = capsys.readouterr().out
+    assert "Cells was binary and is now instances" in said and "not used any more" in said
+    changed = _published(run.output)
+    assert changed.masks["Cells"] == replace(before.masks["Cells"], representation="instances")
+    assert replace(changed, masks=before.masks) == before
+
+    with pytest.raises(ValueError, match="RUN_FOLDER_STALE"):  # the run of the old type
+        RunInputs.open(run.output)
+    assert main(pasted(said, "run")) == 0
+    refused = RunInputs.open(run.output).resolve_request(Request(masks=(MaskRequest("Cells"),)))
+    assert "A_MASK_UNCHECKED" in {item.code for item in refused.refusals}
+    assert main(pasted(said, "masks")) == 0
+    request = Request(masks=(MaskRequest("Cells"),))
+    assert not RunInputs.open(run.output).resolve_request(request).refusals
+
+
+def test_a_mask_declared_binary_that_holds_several_values_is_said_at_once(described, capsys):
+    """One mask is read, the warning's command corrects the type, and 0/255 gives no warning."""
+    run, masks = described
+    first, *others = sorted((masks / "Cells").rglob("*.tif"))
+    asked = ["declare-masks", "--output", str(run.output), "--masks", str(masks), "--type"]
+    labels = np.zeros((16, 20), np.uint16)
+    labels[:3, :3], labels[5:8, 5:8] = 1, 2
+    tifffile.imwrite(first, (labels > 0) * np.uint8(255), metadata={"axes": "YX"})
+    assert main([*asked, "Cells=binary"]) == 0
+    assert "Warning" not in capsys.readouterr().out
+    tifffile.imwrite(first, labels, metadata={"axes": "YX"})
+    for path in others:  # never opened here
+        path.write_bytes(b"not a TIFF")
+    assert main([*asked, "Cells=binary"]) == 0
+    said = capsys.readouterr().out
+    name = first.relative_to(masks).as_posix()
+    assert f"Warning: {name} holds the values 1, 2, but a binary mask holds 0 and one other" in said
+    assert main(pasted(said, "declare-masks")) == 0
+    said = capsys.readouterr().out
+    assert "Cells was binary and is now instances" in said and "Warning" not in said
+
+
+def test_only_the_representation_is_changed_on_purpose_never_the_id(described):
+    run, _ = described
+    declare_masks(run.output, [MaskDeclaration("nuclei-mask", "binary", "nuclei")])
+    done = declare_masks(run.output, {"nuclei-mask": "instances"}, change_type=True)
+    assert done.added == () and done.changed == (("nuclei", "binary", "instances"),)
+    with pytest.raises(MaskDeclarationRefused) as refused:
+        other = MaskDeclaration("nuclei-mask", "instances", "other")
+        declare_masks(run.output, [other], change_type=True)
+    assert refused.value.codes == ("mask_already_declared",) and not refused.value.changeable
+
+
+def test_a_misspelt_mask_folder_is_said_and_no_other_types_id_is_proposed(described, capsys):
+    """``Cell`` beside the folders Cells and Nuclei: before, the ID ``Nuclei`` was proposed."""
+    run, masks = described
+    shutil.copytree(masks / "Cells", masks / "Nuclei")
+    before = (run.output / DESCRIPTION_FILENAME).read_bytes()
+    asked = ["declare-masks", "--output", str(run.output), "--type", "Cell=instances"]
+    asked += ["--type", "Nuclei=instances"]
+    assert main([*asked, "--masks", str(masks)]) == 1
+    said = capsys.readouterr().out
+    assert "There is no folder 'Cell'" in said
+    assert "The folders there are: Cells, Nuclei." in said
+    assert ":Nuclei" not in said and "Nothing was written" in said
+    assert (run.output / DESCRIPTION_FILENAME).read_bytes() == before
+
+    assert main(asked) == 1  # without the masks folder: an ID of its own, from its own name
+    said = capsys.readouterr().out
+    assert ":Nuclei" not in said and "Cell=instances:Cell_mask" in said
+    # a misspelt name that is a valid ID is declared as before, with a warning
+    asked = ["declare-masks", "--output", str(run.output), "--masks", str(masks)]
+    assert main([*asked, "--type", "Celsl=instances"]) == 0
+    assert "Warning: There is no folder 'Celsl'" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", ["Cell", "nuclei-mask", "1st", "é", "in"])
+def test_the_example_id_is_valid_and_free(name):
+    used = {"Nuclei"}
+    base, _ = with_declared_masks(clean_description(1), [MaskDeclaration("Nuclei", "instances")])
+    for _ in range(3):
+        with pytest.raises(MaskDeclarationRefused) as refused:
+            with_declared_masks(base, [MaskDeclaration(name, "binary")])
+        example = shlex.split(str(refused.value).split("--type ")[1].splitlines()[0])[0]
+        given = parse_type(example.removesuffix("."))
+        assert given.source_type == name and given.mask_id not in used
+        used.add(given.mask_id)
+        taken = MaskDeclaration(f"other{len(used)}", "binary", given.mask_id)
+        base, _ = with_declared_masks(base, [taken])
+
+
+def test_the_next_commands_name_the_experiment_beside_its_default_output_folder(
+    described, tmp_path, monkeypatch, capsys
+):
+    """Before the first run nothing records the experiment, but the default folder's name does."""
+    run, masks = described
+    (tmp_path / "my images").mkdir()
+    shutil.copytree(run.experiment, tmp_path / "my images/exp 1")
+    output = tmp_path / "my images/exp 1_MorphoBricks_Preprocessing"
+    output.mkdir()
+    shutil.copy2(run.output / DESCRIPTION_FILENAME, output)
+    monkeypatch.chdir(tmp_path)
+    asked = ["declare-masks", "--type", "Cells=instances", "--masks", str(masks), "--output"]
+    assert main([*asked, os.path.join("my images", output.name)]) == 0
+    said = capsys.readouterr().out
+    assert "EXPERIMENT" not in said
+    assert pasted(said, "run")[1] == os.path.join("my images", "exp 1")
+    assert main(pasted(said, "run")) == 0 and main(pasted(said, "masks")) == 0
+
+    other = output.rename(tmp_path / "elsewhere")  # not known: said before the commands
+    shutil.rmtree(other)
+    other.mkdir()
+    shutil.copy2(run.output / DESCRIPTION_FILENAME, other)
+    capsys.readouterr()
+    assert main([*asked, "elsewhere"]) == 0
+    said = capsys.readouterr().out
+    assert "These commands do not work as they are: first replace EXPERIMENT" in said

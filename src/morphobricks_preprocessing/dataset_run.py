@@ -49,7 +49,7 @@ from .discovery import default_output_folder
 from .image_type import ImageTypeReview, review_image_type, run_image_type
 from .manifest import RunManifest
 from .report_limits import ReportLimits
-from .required_description import description_required_issue, is_published
+from .required_description import is_published, undescribed_issue
 from .run import Preflight, RunResult, preflight, run_experiment
 from .run.check_step import with_stacks_kept
 from .run.description_run import load_description, published_image_type
@@ -204,7 +204,7 @@ def plan_preprocessing(
     if missing is not None:
         return PreprocessingPlan(None, output, refusal=missing)
     if not is_published(output):  # every run is described: nothing is read
-        return PreprocessingPlan(root, output, refusal=description_required_issue(output))
+        return PreprocessingPlan(root, output, refusal=undescribed_issue(root, output))
     if blocked := blocked_run_issues(output):  # no run can be published or opened
         return PreprocessingPlan(root, output, refusal=blocked[0])
     generation = recorded_generation(output)  # before it is read: a later one is refused

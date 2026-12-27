@@ -40,8 +40,9 @@ from ._damaged_images import damaged_issues
 from .added_folders import _with_published
 from .axes import AxisMapping, AxisReview, prefill_experiment_mapping, reference_axes
 from .axis_review import review_axes
+from .channel_order import CHANNEL_NOT_IN_HEADER as CHANNEL_NOT_IN_HEADER
 from .channel_order import CHANNEL_ORDER_DIFFERS as CHANNEL_ORDER_DIFFERS
-from .channel_order import agreement, header_order_issues
+from .channel_order import agreement, describe_warnings
 from .consumer_describe import describe_gate, gated, rechecked
 from .consumer_request import BundledManifests, ConsumerRequest, request_from
 from .dataset_axes import AxisAnswer, axes_for_run
@@ -273,16 +274,15 @@ def tagged_headers(scan: DatasetScan, draft: Draft) -> tuple:
     """Return the tagged unit, its header channel names, every image's header, the damaged ones.
 
     No pixel is read. The damaged images (:mod:`._damaged_images`) are not among the headers.
-
-    Fast mode's channel list is in the tagged unit's order (the first unit in folder order);
-    the command line names the unit and its header names also when publication is refused.
+    Fast mode's channel list is in the order of the tagged unit (the first in folder order with a
+    readable image); the command line names it and its header names also after a refusal.
     """
-    key = tagged_unit(draft)
     images = [image for image in scan.discovery.images if image not in scan.excluded]
     # Describing asks for no choice about Z-stacks: the run does (ADR 0010 VZ1, VZ32).
     inspected = inspect_images(scan.discovery.root, images, allow_z=True)
     inspected, damaged = without_damaged_headers(scan.discovery.root, inspected, {}, allow_z=True)
     units = {image: leaf.labels for leaf in scan.discovery.leaves for image in leaf.images}
+    key = tagged_unit(draft, [units.get(m.relative_path) for m in inspected.files if m.readable])
     tagged = next(
         (m for m in inspected.files if key is not None and units.get(m.relative_path) == key),
         None,
@@ -442,7 +442,7 @@ def _checked_fast(
         issues=tuple(physical_issues(report.issues)),
         unchecked=tuple(report.unchecked),
         override_fits=any(issue.override_fits for issue in report.issues),
-        warnings=(*base.warnings, *header_order_issues(*headers_of)),
+        warnings=(*base.warnings, *describe_warnings(*headers_of)),
         agreement=agreement(*headers_of),
     )
     gate = describe_gate(

@@ -488,5 +488,6 @@ def test_the_page_asks_whether_a_condition_named_like_a_control_is_one(inputs, n
     title = f"No control is marked. Is {asked} the control?"
     assert [card.title for card in found] == ([title] if asked else [])
     assert all(card.kind == "check" and not card.compare for card in found)
+    assert all("The command line has no option for this." in card.steps[0] for card in found)
     assert control_card(described(ids[0])) == []
     assert control_card(replace(inputs, description=None)) == []

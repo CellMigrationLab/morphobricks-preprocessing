@@ -13,7 +13,13 @@ import argparse
 from collections.abc import Sequence
 
 from .dataset_check import AxisAnswer, axes_for_run, slices_note
-from .dataset_describe import CHANNEL_ORDER_DIFFERS, DAMAGED_CODE, AxisMapping, DatasetDescription
+from .dataset_describe import (
+    CHANNEL_NOT_IN_HEADER,
+    CHANNEL_ORDER_DIFFERS,
+    DAMAGED_CODE,
+    AxisMapping,
+    DatasetDescription,
+)
 from .printed_commands import axes_option, by_hand_lines, option_text, quote_word
 from .z_stack_service import copy_folders, cost_text, why_no_copies
 
@@ -165,7 +171,7 @@ def _z_stack_steps(
     notebook puts them, one folder per method.
     """
     if result.suggested_axes is None:  # arranged differently: no one --axes fits them all
-        told = (CHANNEL_ORDER_DIFFERS, DAMAGED_CODE)  # said before
+        told = (CHANNEL_ORDER_DIFFERS, CHANNEL_NOT_IN_HEADER, DAMAGED_CODE)  # said before
         clash = [issue for issue in result.warnings if issue.code not in told]
         why = [text for issue in clash for text in (issue.message, issue.action)]
         return [NO_COMMANDS, *why, SPLIT]

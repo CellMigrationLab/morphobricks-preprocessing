@@ -89,6 +89,11 @@ def fast_question_lines(
             f"The draft's {plural(len(questions), 'open question')} are answered by your "
             f"options ({', '.join(given)}).",
         ]
+    return _open_lines(left, named_by)
+
+
+def _open_lines(left: list[OpenQuestion], named_by: dict[str, tuple[IdKind, str]]) -> list[str]:
+    """List the open questions under the options that answer them; the notebook answers all."""
     options = []
     if any(q.code == "id_pending" and q.subject in named_by for q in left):
         options.append("--id FOLDER=ID")
@@ -104,12 +109,17 @@ def fast_question_lines(
     return out + [f"  - {_text(q, named_by)}" for q in left]
 
 
-def question_lines(draft: Draft) -> list[str]:
-    """Return what the user still has to answer, one line each (no fast-mode option given)."""
+def question_lines(draft: Draft, *, strict: bool = False) -> list[str]:
+    """Return what the user still has to answer, one line each (no fast-mode option given).
+
+    ``strict``: the per-acquisition mode, which only the notebook answers.
+    """
     questions = draft.open_questions()
     if not questions:
         return ["", "No question is open."]
     named_by = unproposed(draft)
+    if not strict:
+        return _open_lines(questions, named_by)
     out = ["", f"{plural(len(questions), 'open question')} (answered by you, in the notebook):"]
     return out + [f"  - {_text(q, named_by)}" for q in questions]
 

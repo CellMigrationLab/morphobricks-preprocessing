@@ -48,12 +48,17 @@ from .draft_format import SPEC_COMMIT
 RGB_LIST = ("R", "G", "B")
 
 
-def tagged_unit(draft: Draft) -> UnitKey | None:
-    """Return the one tagged unit: the first imaging unit in folder order (None when none)."""
+def tagged_unit(draft: Draft, readable: Collection[UnitKey] = ()) -> UnitKey | None:
+    """Return the one tagged unit: the first imaging unit in folder order (None when none).
+
+    ``readable`` are the units with an image whose header can be read: the first of them is
+    taken, so the names in a good header are confirmed when the first unit is damaged. Without
+    any, the first unit.
+    """
     rows = sorted(
         (row.condition, row.biological_repeat, row.technical_repeat) for row in draft.unit_rows()
     )
-    return rows[0] if rows else None
+    return next((row for row in rows if row in readable), rows[0] if rows else None)
 
 
 def _ids(draft: Draft) -> tuple[dict, dict, dict, list[str]]:

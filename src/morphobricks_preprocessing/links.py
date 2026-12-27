@@ -177,6 +177,24 @@ def relative_inside(path: Path, folder: str | os.PathLike) -> str | None:
     return None if parts is None else Path(*parts).as_posix()
 
 
+def experiment_not_found_issues(experiment_root: str | os.PathLike | None) -> list[ValidationIssue]:
+    """Return ``experiment_not_found`` for an experiment folder that does not exist, else empty.
+
+    The one wording of :func:`.discovery.discover_experiment` and of the refusal of a run without a
+    description, which says it first: a misspelt folder has no description either.
+    """
+    if experiment_root is None or Path(experiment_root).is_dir():
+        return []
+    root = Path(experiment_root).resolve()
+    return [
+        error(
+            "experiment_not_found",
+            f"The experiment folder {root} does not exist or is not a folder.",
+            action="Select an existing folder that contains your images.",
+        )
+    ]
+
+
 class LinkGuard:
     """Follow the links of one walk of ``root`` only when they stay inside it.
 

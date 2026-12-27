@@ -39,7 +39,7 @@ from .mask_declare import (
 )
 from .mask_scan import MaskReport, mask_thresholds
 from .mask_scan_windows import MASK_STEP_MEMORY, MaskStepMemoryRefused
-from .masks.header import first_series, open_tiff, reading_header
+from .mask_type_folders import missing_type_text, not_binary, not_whole_numbers
 from .open_checks import Checking
 from .run.lock import OutputLockedError
 from .run.mask_step import (
@@ -102,6 +102,7 @@ def register_masks(
     *,
     masks_folder: str | os.PathLike | None = None,
     ignore: Iterable[str] = (),
+    change_type: bool = False,
 ) -> MaskRegistration:
     """Declare mask types in the published description, and the types the runs skip.
 
@@ -117,6 +118,9 @@ def register_masks(
     ignore
         Mask types (or OME-Zarr label images) the runs skip; a type declared here or already is
         refused, and declaring a listed type takes it off the list.
+    change_type
+        Change the representation of a type already declared with another one, on purpose;
+        without it that is refused. Run preprocessing and the mask check again afterwards.
 
     Raises
     ------
@@ -136,7 +140,9 @@ def register_masks(
             known = {*declared_types(output_folder), *declaring}
             check_ignore(output_folder, ignore, declared=known)
         if declarations:
-            done = declare_masks(output_folder, declarations, masks_folder=masks_folder)
+            done = declare_masks(
+                output_folder, declarations, masks_folder=masks_folder, change_type=change_type
+            )
     except (ValueError, MaskDeclarationRefused, OutputLockedError, OSError) as exc:
         raise MasksNotRegistered(exc, "declare", None) from exc
     try:
@@ -146,45 +152,6 @@ def register_masks(
     except (ValueError, OutputLockedError, OSError) as exc:
         raise MasksNotRegistered(exc, "ignore", done) from exc
     return MaskRegistration(done, listed, changed)
-
-
-def not_whole_numbers(
-    masks_folder: str | os.PathLike, types: Iterable[str]
-) -> tuple[tuple[str, str], ...]:
-    """Return ``(file, pixel type)`` of each type whose first TIFF mask is not whole numbers (#863).
-
-    A run refuses such masks (``mask_pixel_type``). Only the header of the first mask of each type
-    is read, so nothing returned does not say that the masks are valid; a mask that cannot be read
-    is left to the run, which names its fault.
-    """
-    folder = Path(masks_folder)
-    found = []
-    for name in types:
-        first = _first_mask(folder, name)
-        if first is None:
-            continue
-        shown = first.relative_to(folder).as_posix()
-        try:
-            with reading_header(shown), open_tiff(first, shown) as tif:
-                dtype = first_series(tif, shown).dtype
-        except (OSError, ValueError):
-            continue
-        if dtype is not None and dtype.kind not in "uib":
-            found.append((shown, str(dtype)))
-    return tuple(found)
-
-
-def _first_mask(folder: Path, mask_type: str) -> Path | None:
-    """Return the first TIFF of ``folder/mask_type``, else the first one ending with the type."""
-    for start, ending in ((folder / mask_type, ""), (folder, f"_{mask_type}")):
-        for parent, folders, files in os.walk(start):
-            folders.sort()
-            for name in sorted(files):
-                path = Path(parent, name)
-                tiff = path.suffix.lower() in (".tif", ".tiff") and not name.startswith(".")
-                if tiff and path.stem.endswith(ending):
-                    return path
-    return None
 
 
 def no_masks_text(step: MaskStep) -> str:
@@ -355,7 +322,9 @@ __all__ = [
     "MaskValidation",
     "MasksNotRegistered",
     "check_mask_step",
+    "missing_type_text",
     "no_masks_text",
+    "not_binary",
     "not_whole_numbers",
     "register_masks",
     "validate_masks",

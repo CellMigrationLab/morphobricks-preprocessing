@@ -20,7 +20,7 @@ from .description_layouts import (
 )
 from .description_report import DescriptionIssue
 from .description_rules import Code
-from .fast_layout import FAST_LAYOUT_CONTRADICTION, contradiction_message
+from .fast_layout import CHANNEL_COUNT, FAST_LAYOUT_CONTRADICTION, contradiction_message
 from .physical_check import (
     CHANNEL_COUNT_MISMATCH,
     HEADER_CONTRADICTION,
@@ -34,7 +34,7 @@ from .physical_check import (
     PhysicalIssue,
     UnitKey,
 )
-from .shell_words import by_hand_text, quote_word
+from .shell_words import by_hand_text, option_text, quote_word
 from .type_names import type_name
 from .validation import ValidationIssue, error, warning
 
@@ -81,6 +81,36 @@ FAST_ACTION = (
 """The fix of ``R_FAST_LAYOUT_CONTRADICTION`` (experiment-v1 section 8 names it: tag those units
 on their own, ``channels_from = "unit"``); the message lists every image and its unit once."""
 
+_SHOWN = 5
+"""The most images whose ``--exclude`` options an action writes out."""
+
+
+def leave_out_text(paths: Iterable[str]) -> str:
+    """Return how to go on without these images on the command line, with the options to paste."""
+    paths = list(dict.fromkeys(paths))
+    one = len(paths) == 1
+    options = " ".join(option_text("--exclude", path) for path in paths)
+    if len(paths) > _SHOWN:
+        options, paths = "--exclude PATH   (once for each image listed)", []
+    return (
+        f"To go on without {'it' if one else 'them'}, add to your command:\n"
+        f"    {options}\n"
+        "If an acquisition then has no image left, give this to the describe command, with a new "
+        "output folder (--output) when the description is already published." + by_hand_text(*paths)
+    )
+
+
+def count_action(paths: Iterable[str]) -> str:
+    """Return what to do about images with another number of channels than described."""
+    paths = list(dict.fromkeys(paths))
+    what = (
+        "this image was exported wrongly, export it"
+        if len(paths) == 1
+        else ("these images were exported wrongly, export them")
+    )
+    return f"If {what} again. {leave_out_text(paths)}"
+
+
 OVERRIDE_FIX = (
     "Images that store R, G and B as three interleaved samples under a header that does not "
     "say colour need no own tags: declare the RGB header override on their acquisitions "
@@ -103,7 +133,14 @@ def _what(issue: PhysicalIssue) -> str:
     """Say in plain words what one physical refusal found."""
     where = unit_text(issue.unit)
     if issue.code == UNIT_NOT_FOUND:
-        return f"The description lists {where}, but the experiment has no images there to analyse."
+        gone = f"The description lists {where}, but the experiment has no images there to analyse"
+        if not issue.left_out:
+            return f"{gone}."
+        more = ", ..." if len(issue.left_out) > _SHOWN else ""
+        return (
+            f"{gone}: every image there was left out (excluded, or damaged): "
+            f"{', '.join(issue.left_out[:_SHOWN])}{more}."
+        )
     if issue.code == UNIT_NOT_DECLARED:
         return f"The experiment has images in {where}, which the description does not list."
     if issue.code == MASK_TYPE_NOT_DECLARED:
@@ -137,6 +174,14 @@ def physical_issue(
     action = _ACTIONS.get(issue.code, FIX)
     if issue.code == MASK_TYPE_NOT_DECLARED:  # the type found, never a guessed representation
         action = declare_action(issue.detail, output_folder)
+    elif issue.left_out:
+        paths = issue.left_out
+        action = f"Copy or export a damaged image again. {leave_out_text(paths)}"
+    elif issue.path is not None and (
+        issue.code == CHANNEL_COUNT_MISMATCH
+        or (issue.code == UNIT_NOT_HOMOGENEOUS and issue.c_index is None)
+    ):
+        action = f"{count_action(paths)}\n{FIX}"
     return error(issue.code, _what(issue), paths, action)
 
 
@@ -152,7 +197,12 @@ def fast_layout_issue(issues: Iterable[PhysicalIssue]) -> ValidationIssue:
         for issue in issues
         if issue.code == FAST_LAYOUT_CONTRADICTION
     }
-    action = FAST_ACTION
+    counted = [
+        path
+        for (_, path), found in listed.items()
+        if any(item.kind == CHANNEL_COUNT for item in found)
+    ]
+    action = f"{count_action(counted)}\n{FAST_ACTION}" if counted else FAST_ACTION
     if any(i.override_fits for i in issues if i.code == FAST_LAYOUT_CONTRADICTION):
         action += f" {OVERRIDE_FIX}"
     paths = [path for _, path in listed]

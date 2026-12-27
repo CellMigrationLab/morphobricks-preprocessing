@@ -8,9 +8,11 @@ is such an error (``A_DESCRIPTION_REQUIRED``) for ``check``, ``run`` and ``masks
 import numpy as np
 import pytest
 
+import morphobricks_preprocessing as mp
 from described_tree import main_described
 from morphobricks_preprocessing.cli import main
-from morphobricks_preprocessing.run import LOCK_FILENAME
+from morphobricks_preprocessing.run import LOCK_FILENAME, run_experiment
+from morphobricks_preprocessing.run.mask_step import prepare_mask_step
 from tiff_tree import write_data, write_file
 
 
@@ -37,6 +39,25 @@ def test_without_a_published_description_every_run_command_exits_with_1(
     assert "in the notebook" in out and "morphobricks-preprocessing describe" in out
     assert "--publish" in out
     assert not output.exists()  # nothing read or written
+
+
+@pytest.mark.parametrize("command", ["check", "run", "masks"])
+@pytest.mark.parametrize("given", [True, False])
+def test_an_experiment_folder_that_does_not_exist_is_said_first(tmp_path, capsys, command, given):
+    """A misspelt folder has no description either; before, only that was said."""
+    output = ["--output", str(tmp_path / "out")] if given else []
+    assert main([command, str(tmp_path / "experimnt"), *output]) == 1
+    out = capsys.readouterr().out
+    assert f"The experiment folder {(tmp_path / 'experimnt').resolve()} does not exist" in out
+    assert "A_DESCRIPTION_REQUIRED" not in out and list(tmp_path.iterdir()) == []
+
+
+def test_python_says_first_that_the_experiment_folder_does_not_exist(tmp_path):
+    gone = tmp_path / "experimnt"
+    refusals = [mp.validate_dataset(gone).refusal, mp.plan_preprocessing(gone).refusal]
+    refusals.append(prepare_mask_step(gone, None).refusal)
+    refusals += run_experiment(gone, mapping=None).issues
+    assert [issue.code for issue in refusals] == ["experiment_not_found"] * 4
 
 
 def test_check_exits_with_0_on_warnings(experiment, tmp_path, capsys):

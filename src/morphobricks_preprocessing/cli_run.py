@@ -56,7 +56,7 @@ from .report import (
     mapping_summary,
     run_summary,
 )
-from .required_description import description_required_issue, is_published
+from .required_description import is_published, undescribed_issue
 from .run import FULL, MODES, Preflight, RunResult
 from .run.reuse import blocked_run_issues, newer_run_issues, recorded_experiment_root
 from .run_request import (
@@ -81,7 +81,8 @@ def description_refusal(args: argparse.Namespace) -> ValidationIssue | None:
     """Return ``A_DESCRIPTION_REQUIRED`` when the output folder holds no published description.
 
     ``check``, ``run`` and ``masks`` refuse such a folder before anything is read: every run
-    needs a published ``morphobricks.toml`` (Spec ADR 0002 AR10). ``run`` also refuses a
+    needs a published ``morphobricks.toml`` (Spec ADR 0002 AR10). An experiment folder that does
+    not exist is said instead (``experiment_not_found``). ``run`` also refuses a
     folder at ``run_manifest.json`` here (``run_manifest_not_a_file``: "Nothing was read or
     written") and an installed normalization that does not fit, before the log is opened or a
     stale lock removed (review pb M1); the plan and the Python run refuse it too. ``masks``
@@ -90,7 +91,7 @@ def description_refusal(args: argparse.Namespace) -> ValidationIssue | None:
     """
     output = Path(args.output) if args.output else default_output_folder(Path(args.experiment))
     if not is_published(output):
-        return description_required_issue(output.resolve())
+        return undescribed_issue(args.experiment, output.resolve())
     check = {"run": blocked_run_issues, "masks": newer_run_issues}.get(args.command)
     blocked = check(output) if check else []
     return blocked[0] if blocked else None

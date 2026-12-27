@@ -54,7 +54,8 @@ Masks add three steps after a first run:
 
 1. **Declare** each mask type and its representation (`workflow.register_masks`,
    `declare-masks`). This updates the published description (`morphobricks.toml`). A type you do
-   not use can be ignored instead (`ignore=`, `--ignore`).
+   not use can be ignored instead (`ignore=`, `--ignore`). A type declared with the wrong
+   representation is corrected with `change_type=True` or `--change-type`; then repeat steps 2 and 3.
 2. **Preprocess again** with the masks folder (`plan_preprocessing(..., masks_folder=...)`,
    `run --masks`). The run records the mask files. With otherwise unchanged inputs and
    settings, restart mode reuses the existing image histograms, except after an upgrade; verification can still read

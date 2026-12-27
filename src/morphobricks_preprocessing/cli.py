@@ -477,6 +477,11 @@ def _print_image_type(found: DatasetCheck) -> None:
     )
 
 
+HEADERS_ONLY = (
+    "Only the headers were read: an image whose pixels are damaged is found when run reads it."
+)
+
+
 def check_status(
     args: argparse.Namespace,
     path: Path | None,
@@ -516,7 +521,7 @@ def check_status(
             "Review the warnings and axis roles above, then run preprocessing:\n"
             f"  {command}{given}{options}"
         )
-    return f"Header check passed.{saved} {text}" + by_hand_text(
+    return f"Header check passed.{saved} {HEADERS_ONLY}\n{text}" + by_hand_text(
         args.experiment,
         args.output or "",
         *args.exclude,
