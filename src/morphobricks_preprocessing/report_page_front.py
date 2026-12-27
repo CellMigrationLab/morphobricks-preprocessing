@@ -82,13 +82,24 @@ def series_facts(inputs: PageInputs) -> list[str]:
             f"By their names, {plural(sum(map(len, recordings)), 'image')} are time points of "
             f"{plural(len(recordings), 'recording')}."
         )
-    if apart := series_of([f.relative_path for f in files], _SLICE):
-        found.append(
-            f"By their names, {plural(sum(map(len, apart)), 'image')} look like slices of "
-            f"{plural(len(apart), 'Z-stack')}. Each counts as an image of its own: to keep a stack "
-            "together, save it as one file."
-        )
+    if note := slices_note(f.relative_path for f in files):
+        found.append(note)
     return found
+
+
+def slices_note(paths: Iterable[str]) -> str | None:
+    """Return the sentence on images whose names look like slices of stacks, or None.
+
+    The report page and the terminal of ``check`` and ``run`` say the same one.
+    """
+    apart = series_of(paths, _SLICE)
+    if not apart:
+        return None
+    return (
+        f"By their names, {plural(sum(map(len, apart)), 'image')} look like slices of "
+        f"{plural(len(apart), 'Z-stack')}. Each counts as an image of its own: to keep a stack "
+        "together, save it as one file."
+    )
 
 
 def named_series(inputs: PageInputs) -> list[list[str]]:
@@ -309,6 +320,7 @@ __all__ = [
     "series_card",
     "series_facts",
     "series_of",
+    "slices_note",
     "time_of",
     "time_point_advice",
 ]

@@ -236,7 +236,8 @@ def test_axes_are_needed_for_the_first_run_of_plain_stacks_only(tmp_path, capsys
     root = tmp_path / "exp"
     write_plain(root / "ctrl/rep1/a.tif", np.zeros((2, 8, 8), np.uint8))
     assert main_described(["run", str(root)]) == 1
-    assert "Give the role of each axis with --axes" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "needs a role before preprocessing" in out and "add --axes TYX" in out
     assert main_described(["run", str(root), "--axes", "TYX"]) == 0
     capsys.readouterr()
     assert main_described(["run", str(root)]) == 0
@@ -262,6 +263,7 @@ def test_images_that_name_their_axes_need_no_axes_option(experiment, capsys):
     out = capsys.readouterr().out
     assert "Axis roles (as every image names them):" in out
     assert "Give the role of each axis" not in out
+    assert "needs a role before preprocessing" not in out
     capsys.readouterr()
     # A later run in the same output folder reuses the confirmed roles.
     assert main_described(["run", str(experiment)]) == 0

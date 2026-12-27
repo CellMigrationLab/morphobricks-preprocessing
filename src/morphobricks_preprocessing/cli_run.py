@@ -26,7 +26,7 @@ from typing import Literal
 from .axes import AxisMapping, reference_axes
 from .channel_identity import channel_identity_text
 from .cli_consumer import add_consumer_options, consumer_keywords
-from .cli_next_steps import cost_text
+from .cli_next_steps import cost_text, role_choices_text, slices_lines
 from .cli_run_options import SETTING_OPTIONS, add_report_limits, add_run_settings
 from .cli_run_options import parse_size as parse_size
 from .dataset_run import (
@@ -277,7 +277,11 @@ def run_command(args: argparse.Namespace) -> int:
     if links is False:
         return 1
     if plan.axes_problem is not None:
-        print(axes_problem_text(plan.axes_problem, plan.preflight, args.axes))
+        print(
+            axes_problem_text(
+                plan.axes_problem, plan.preflight, args.axes, bool(args.missing_as_singleton)
+            )
+        )
     request = _run_request(args, plan, links)
     if plan.axes_problem is not None or request is None:
         return 1
@@ -419,13 +423,21 @@ def mapping_option(
     return False
 
 
-def axes_problem_text(problem: str, pre: Preflight, given: str | None) -> str:
-    """Return why no axis roles can be used (:func:`.dataset_run.resolve_axes`), in CLI words."""
+def axes_problem_text(
+    problem: str, pre: Preflight, given: str | None, single: bool | None = None
+) -> str:
+    """Return why no axis roles can be used (:func:`.dataset_run.resolve_axes`), in CLI words.
+
+    With ``single`` (``--missing-as-singleton``, given by ``check`` and ``run``), an axis that
+    needs a role has each one named, in place of the suggested value the run would refuse.
+    """
     axes = reference_axes(pre.metadata.files)
     suggested = pre.suggested_mapping.roles_string if pre.suggested_mapping else axes
     if problem == NO_IMAGES:  # no arrangement to give roles to: say why, not "--axes None"
         return format_issues(pre.issues) or "No readable images were found."
     if problem == AXES_NEEDED:
+        if single is not None and (choose := role_choices_text(pre.metadata.files, single)):
+            return choose
         return (
             "Give the role of each axis with --axes (for example "
             f"{axes_option(suggested)}); 'check' prints the suggested value. Later runs in "
@@ -485,6 +497,8 @@ def _print_inputs(args: argparse.Namespace, plan: PreprocessingPlan, request: Ru
         print(axis_check_summary(review))
     if plan.inputs.missing_reused:
         print(REUSED_MISSING)
+    for line in slices_lines(plan.preflight.metadata.files):
+        print(line)
     print()
     print(f"Image type: {plan.image_type_used or 'not stated'}")
     print(image_type_note(plan.image_type_source, plan.image_type, plan.image_type_used))
