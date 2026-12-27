@@ -1497,7 +1497,8 @@ given over recorded over default. They are recorded in `run_execution.json` (`re
 key), never in the manifest: a changed limit reads no image again, changes no row and no
 measurement, and leaves the manifest as it was. It can change `report_findings.json` (§9.5), and so
 what later programs say of the run. A program that already measured sees the same manifest and keeps
-the list it copied until it measures into a new output folder. A page made later, and the next run, read them there; a
+the list it copied until it measures into a new output folder; when it uses its output again, it warns
+that the list has changed (§21.4). A page made later, and the next run, read them there; a
 record without usable limits gives the defaults. A value out of its range is refused (`ValueError`).
 
 ### 14.2 The part that holds the signal (`signal_checks`, version 1)
@@ -2804,7 +2805,10 @@ existing record: `entry_version` (1), `brick`, `run_folder`, `source`, `resolver
 compact) of `entry_version`, `brick` without its thread setting `threads` and its `uncertain`
 reason, `run_folder` without its path and the table's file SHA-256, `resolver`, and the values of
 the settings with `affects_values`) and `written_at`. Reuse or refuse
-(`reuse_or_refuse`) follows ADR 0007 RE10; publication is exclusive (`publish`). The libraries
+(`reuse_or_refuse`) follows ADR 0007 RE10. When the reused output holds a `report_findings.json`
+(§9.5) whose `findings` are not those of the run folder's, one `UserWarning` says that the list has
+changed since the output was measured; the output and its record stay as they are, and nothing is said
+when either list is missing or cannot be read. Publication is exclusive (`publish`). The libraries
 of `brick` are the brick's requirements, directly or through another, every extra included,
 **except the installers `pip`, `setuptools` and `wheel`** (ADR 0007 A10,
 `entry_identity.INSTALL_TOOLS`), which are neither listed nor followed; a name the brick passes in

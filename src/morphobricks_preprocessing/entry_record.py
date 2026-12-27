@@ -69,6 +69,8 @@ from .entry_publish import default_output as default_output
 from .entry_publish import publish as publish
 from .entry_publish import staging_folder as staging_folder
 from .entry_result import EntryResult as EntryResult
+from .report_findings import FINDINGS_FILENAME
+from .run_inputs_findings import warn_older_findings
 
 ENTRY_VERSION = 1
 """The record version this package writes and reads."""
@@ -443,6 +445,16 @@ def _moved_problem(old: Mapping, new: Mapping) -> str | None:
     return None
 
 
+def _refuse_another_identity(folder: Path, brick: str, found: Mapping, new: Mapping) -> None:
+    """Refuse (``ENTRY_OUTPUT_EXISTS``) an output whose record ``found`` is of another identity."""
+    if found["identity"] != identity_digest(new):
+        differences = _differences(_plain(_identity_data(found)), _plain(_identity_data(new)), "")
+        scopes = found["resolver"].get("fov_scope"), new["resolver"].get("fov_scope")
+        raise entry_output_exists(
+            folder, brick, differences or ["identity"], scope_shown(differences, *scopes)
+        )
+
+
 def reuse_or_refuse(
     output: str | os.PathLike,
     record: Mapping[str, object],
@@ -450,6 +462,9 @@ def reuse_or_refuse(
     supported_resolver_versions: Iterable[int],
 ) -> EntryResult | None:
     """Decide what an entry does with its output folder (RE10); never writes or deletes.
+
+    A reused output that holds an older list of preprocessing's findings than the run folder is
+    reused as it is, with one warning (:func:`.run_inputs_findings.warn_older_findings`).
 
     Parameters
     ----------
@@ -533,13 +548,10 @@ def reuse_or_refuse(
     moved = _moved_problem(found, _plain(record))
     if moved is not None:
         raise entry_identity_uncertain(folder, moved, UNCERTAIN_MOVED)
-    if found["identity"] != identity_digest(_plain(record)):
-        new = _plain(record)
-        differences = _differences(_plain(_identity_data(found)), _plain(_identity_data(new)), "")
-        scopes = found["resolver"].get("fov_scope"), new["resolver"].get("fov_scope")
-        raise entry_output_exists(
-            folder, brick, differences or ["identity"], scope_shown(differences, *scopes)
-        )
+    _refuse_another_identity(folder, brick, found, _plain(record))
+    if FINDINGS_FILENAME in files:  # passed on from the run folder this record is of
+        run = record["run_folder"]
+        warn_older_findings(folder, Path(run["path"]), run["run_manifest_sha256"], brick)
     return EntryResult(folder, True, found)
 
 
