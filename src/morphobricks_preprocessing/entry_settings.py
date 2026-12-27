@@ -63,6 +63,7 @@ from .entry_errors import (
     entry_setting_missing,
     recorded_fact,
 )
+from .mask_rules import NO_MASKS_FIX
 
 PLACEHOLDER = "<CHOOSE:"
 """A settings value starting with this is a placeholder: the setting is still missing."""
@@ -178,6 +179,9 @@ def _value_problem(
         return None if not unknown else f"{unknown[0]!r} is not a FOV key of this run"
     items = value if isinstance(value, list) else [value]
     outside = [item for item in items if item not in allowed]
+    if outside and not allowed and declared.from_folder == "mask_ids":
+        kind = f" declared as {declared.representation}" if declared.representation else ""
+        return f"{outside[0]!r} cannot be used: this run has no masks{kind}"
     if outside:
         return f"{outside[0]!r} is not one of {_shown_values(allowed)}"
     return None
@@ -443,7 +447,9 @@ def resolve_settings(
                 continue
             problem = _value_problem(declared, value, allowed)
             if problem is not None:
-                problems.append(InvalidSetting(key, problem, "Give one of the allowed values."))
+                no_masks = allowed == () and declared.from_folder == "mask_ids"
+                fix = f"{NO_MASKS_FIX}." if no_masks else "Give one of the allowed values."
+                problems.append(InvalidSetting(key, problem, fix))
                 continue
             values[key], sources[key] = value, GIVEN
         elif declared.recorded_fact is not None:

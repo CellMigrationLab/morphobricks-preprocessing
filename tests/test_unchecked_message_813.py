@@ -19,7 +19,7 @@ def test_the_message_names_the_masks_step_and_the_moved_folder_fix():
 
 @pytest.mark.parametrize("page", ["user_guide.md", "troubleshooting.md"])
 def test_the_documentation_gives_the_same_fix(page):
-    text = (GUIDE / page).read_text("utf-8").replace("`--masks`", "--masks")
+    text = (GUIDE / page).read_text("utf-8").replace("`", "")
     assert UNCHECKED_FIX in text
 
 

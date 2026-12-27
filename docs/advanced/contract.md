@@ -1038,7 +1038,7 @@ It gives:
   checked with normalization's `contracts.refuse_resolver_version` (Spec ADR 0005 BM10). Every
   applicable refusal is reported, each a `Refusal(code, subject, message, files)`:
   `A_SCOPE_INCOMPLETE` for a channel or mask some or all images lack ("present in k of n
-  images", k may be 0; an undeclared mask ID is 0 of n), `A_MASK_UNCHECKED` ("k of n
+  images", k may be 0, and the message then gives the names these images do have; an undeclared mask ID is 0 of n), `A_MASK_UNCHECKED` ("k of n
   files"), `A_MASK_NOT_INSTANCES` (a `binary` mask as objects without the policy, and a
   `parent_labels` mask as objects always, with or without `parent_labels_support`: it is never
   split, relabelled or converted, and the message offers no policy; built by
@@ -2830,7 +2830,7 @@ copy. `write_entry_record` of a record whose `brick` is
 
 | For | Names |
 |---|---|
-| The two setting refusals | `InvalidSetting`, `MissingSetting`, `entry_setting_invalid(problems)`, `entry_setting_missing(brick, missing)`; `entry_error_json(error)` is the one JSON object a command line writes for any refusal |
+| The two setting refusals | `InvalidSetting`, `MissingSetting`, `entry_setting_invalid(problems)`, `entry_setting_missing(brick, missing)`; `entry_error_json(error)` is the one JSON object a command line writes for any refusal; `refusal_text(refusal)` is that object as text for a person, which every command prints first (the object stays the last line of stderr) |
 | The defaults used | `defaults_text(settings)`, `settings_used_text(settings)` (§21.3) |
 | The settings file | `PLACEHOLDER` (`"<CHOOSE:"`: a value that starts with it is still missing), `BINARY_MASK_POLICIES` (the values `entry.binary_mask_policy` may take) |
 | The parts of the record | `brick_identity`, `run_folder_part(inputs)`, `source_part(inputs, images, masks)`, `resolver_part(provenance)`, `output_files(folder)`, `build_record`, `recorded_settings(record)` |
