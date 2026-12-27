@@ -49,7 +49,7 @@ from .cli_convert_mask import add_convert_mask_parser, convert_mask_command
 from .cli_declare_masks import add_declare_masks_parser, declare_masks_command
 from .cli_describe import add_describe_parser, describe_command
 from .cli_masks import add_masks_arguments, masks_command
-from .cli_next_steps import cost_text, role_needed, role_steps
+from .cli_next_steps import cost_text, role_needed, role_steps, slices_lines
 from .cli_run import (
     REUSED_MISSING,
     add_axes,
@@ -380,7 +380,8 @@ def _check(args: argparse.Namespace) -> int:
         axes=args.axes,
     )
     if found.preflight is not None and found.refusal is not None:  # with the words of 'run'
-        print(axes_problem_text(found.refusal.code, found.preflight, args.axes))
+        single = bool(args.missing_as_singleton)
+        print(axes_problem_text(found.refusal.code, found.preflight, args.axes, single))
         return 1
     if found.refusal is not None:  # every run is described: nothing is read or written
         print(format_issues([found.refusal]))
@@ -397,7 +398,8 @@ def _check(args: argparse.Namespace) -> int:
     title = () if args.axes is None else ("Axis roles you gave:",)
     if found.run_axes is not None and found.run_axes.recorded:
         title = ("Axis roles, as confirmed for the earlier run (the next run uses them):",)
-    print(preflight_summary(pre, *title))
+    role_open = bool(found.run_axes and found.run_axes.choices)
+    print(preflight_summary(pre, *title, role_open=role_open))
     if pre.discovery.leaves:
         print()
         print(label_tree(pre.discovery))
@@ -529,6 +531,8 @@ def _print_found(pre: Preflight) -> None:
         print(f"\n{calibration_summary(pre.calibration.calibration)}")
     if missing := without_pixel_size(pre.calibration.sizes):
         print(f"\n{missing}")
+    for line in slices_lines(pre.metadata.files):
+        print(line)
 
 
 def _log_refusal(args: argparse.Namespace) -> str | None:

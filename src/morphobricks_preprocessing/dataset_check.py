@@ -49,6 +49,7 @@ from .mask_checks import mask_issues
 from .over_limit_advice import ADVISED, ConvertCommand, with_advice
 from .physical_check import undeclared_mask_types
 from .planes import DEFAULT_MEMORY_LIMIT, check_planes
+from .report_page_front import slices_note
 from .required_description import description_required_issue, is_published
 from .run.check_step import mixed_kinds, suggested_review, write_check_report
 from .run.description_run import (
@@ -524,6 +525,8 @@ def validate_dataset(
 
 __all__ = [
     "DatasetCheck",
+    "axes_for_run",
+    "slices_note",
     "FolderCheck",
     "RunInputsUsed",
     "check_findings",
