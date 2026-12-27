@@ -17,15 +17,17 @@ from __future__ import annotations
 
 import argparse
 
+from .cli_declare_masks import change_type_lines
 from .cli_run import print_pictures
 from .cli_run_options import parse_size
 from .dataset_masks import UNUSABLE, check_mask_step, no_masks_text
 from .mask_scan import DEFAULT_THRESHOLDS, mask_thresholds
 from .mask_text import mask_report_summary, mask_summary
 from .report import format_issues
-from .run.mask_step import MaskStepResult, older_run_issues, prepare_mask_step
+from .run.mask_step import MaskStep, MaskStepResult, older_run_issues, prepare_mask_step
 from .validation import has_errors
 
+MASK_CONTRADICTS = "R_MASK_CONTRADICTS_REPRESENTATION"
 USABLE = "The checked masks can now be used in the next MorphoBricks analysis."
 
 THRESHOLD_HELP = {
@@ -134,10 +136,22 @@ def masks_command(args: argparse.Namespace) -> int:
     if result.report is None:  # the description is gone or unreadable: nothing read (#418)
         print(format_issues(result.issues))
         return 1
-    return _report(result)
+    return _report(result, step)
 
 
-def _report(result: MaskStepResult) -> int:
+def _wrong_type_lines(result: MaskStepResult, step: MaskStep) -> list[str]:
+    """Return the command that corrects each mask type declared binary whose masks are not."""
+    refused = {p for i in result.issues if i.code == MASK_CONTRADICTS for p in i.paths}
+    types = sorted({mask.mask_type for mask in step.masks.files if mask.path in refused})
+    if not types:
+        return []
+    folder = None if step.masks.folder is None else str(step.masks.folder)
+    lines = ["", "If each object in these masks has its own number, correct the mask type:"]
+    lines += change_type_lines(str(step.output_folder), folder, [f"{t}=instances" for t in types])
+    return [*lines, "Then run preprocessing again, and repeat the mask check."]
+
+
+def _report(result: MaskStepResult, step: MaskStep) -> int:
     """Print the mask report, its issues and the closing line; return the exit status."""
     if result.reused_text:
         print(result.reused_text)
@@ -146,6 +160,8 @@ def _report(result: MaskStepResult) -> int:
     if result.issues:
         print()
         print(format_issues(result.issues))
+    for line in _wrong_type_lines(result, step):
+        print(line)
     print()
     if result.path is None:  # another masks folder than the run's (#863)
         print(

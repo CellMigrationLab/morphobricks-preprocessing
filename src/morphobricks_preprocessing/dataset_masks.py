@@ -102,6 +102,7 @@ def register_masks(
     *,
     masks_folder: str | os.PathLike | None = None,
     ignore: Iterable[str] = (),
+    change_type: bool = False,
 ) -> MaskRegistration:
     """Declare mask types in the published description, and the types the runs skip.
 
@@ -117,6 +118,9 @@ def register_masks(
     ignore
         Mask types (or OME-Zarr label images) the runs skip; a type declared here or already is
         refused, and declaring a listed type takes it off the list.
+    change_type
+        Change the representation of a type already declared with another one, on purpose;
+        without it that is refused. Run preprocessing and the mask check again afterwards.
 
     Raises
     ------
@@ -136,7 +140,9 @@ def register_masks(
             known = {*declared_types(output_folder), *declaring}
             check_ignore(output_folder, ignore, declared=known)
         if declarations:
-            done = declare_masks(output_folder, declarations, masks_folder=masks_folder)
+            done = declare_masks(
+                output_folder, declarations, masks_folder=masks_folder, change_type=change_type
+            )
     except (ValueError, MaskDeclarationRefused, OutputLockedError, OSError) as exc:
         raise MasksNotRegistered(exc, "declare", None) from exc
     try:

@@ -13,13 +13,16 @@ always in a separate masks folder), and say when to add one. The experiment fold
 named only when no run of the output folder records it. ``--ignore TYPE`` (repeatable; owner,
 4 December 2026) lists a mask type or OME-Zarr label image the runs do not use in
 ``ignored_masks.toml`` (:mod:`.ignored_masks`): ``check`` and ``run`` skip it instead of
-refusing it as undeclared. Exit status 1 for a refusal, with nothing written, else 0 (also when
-every mask type was declared as asked already).
+refusing it as undeclared. ``--change-type`` changes the representation of a type declared
+before, on purpose; without it that is refused, and the command to paste is printed. Exit status 1
+for a refusal, with nothing written, else 0 (also when every mask type was declared as asked
+already).
 """
 
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 from pathlib import Path
 
 from .dataset_masks import MasksNotRegistered, not_whole_numbers, register_masks
@@ -28,13 +31,18 @@ from .ignored_masks import IGNORED_FILENAME
 from .mask_declare import (
     MaskDeclaration,
 )
-from .printed_commands import by_hand_lines, quote_word
+from .printed_commands import by_hand_lines, option_text, quote_word
 from .run.reuse import older_run_issues, recorded_experiment_root
 
 NO_MASKS_FOLDER = (
     "OME-Zarr label images are discovered automatically. External TIFF masks must be stored "
     "in a separate masks folder: add --masks FOLDER to both commands, unless an earlier "
     "preprocessing run already recorded it."
+)
+
+CHANGED = (
+    "Results made with the old mask type are not used any more: run both commands below again "
+    "before you use the masks in an analysis."
 )
 
 
@@ -106,6 +114,13 @@ mask type.""",
         "ignored; declaring an ignored type with --type uses it again",
     )
     declare.add_argument(
+        "--change-type",
+        action="store_true",
+        help="correct the representation of a mask type that is already declared: give the "
+        "right one with --type. Results made with the old one are not used any more; run "
+        "preprocessing and the masks command again",
+    )
+    declare.add_argument(
         "--masks",
         metavar="FOLDER",
         help="external masks folder, used to check the mask-type names; the mask pixels are "
@@ -143,15 +158,26 @@ def declare_masks_command(args: argparse.Namespace) -> int:
         return _refused(exc, "Nothing was written.")
     try:
         done = register_masks(
-            args.output, declarations, masks_folder=args.masks, ignore=args.ignore
+            args.output,
+            declarations,
+            masks_folder=args.masks,
+            ignore=args.ignore,
+            change_type=args.change_type,
         )
     except MasksNotRegistered as exc:
         if exc.stage == "declare":
-            return _refused(exc.cause, "Nothing was written.")
+            _refused(exc.cause, "Nothing was written.")
+            if getattr(exc.cause, "changeable", False):
+                print("To change it, use this command:")
+                print(
+                    "\n".join(change_type_lines(args.output, args.masks, args.types, args.ignore))
+                )
+            return 1
         if exc.declared is not None and exc.declared.publication is not None:
+            ids = (*exc.declared.added, *(key for key, _, _ in exc.declared.changed))
             saved = (
                 f"Mask declarations saved to {exc.declared.publication.path}: "
-                f"{', '.join(exc.declared.added)}. The ignore list was not updated. The saved "
+                f"{', '.join(ids)}. The ignore list was not updated. The saved "
                 "declarations remain in place."
             )
         else:
@@ -161,7 +187,12 @@ def declare_masks_command(args: argparse.Namespace) -> int:
     if declared is not None and declared.publication is None:
         print("Every mask type is declared as asked already; nothing was written.")
     elif declared is not None:
-        print(f"Declared in {declared.publication.path}: {', '.join(declared.added)}.")
+        if declared.added:
+            print(f"Declared in {declared.publication.path}: {', '.join(declared.added)}.")
+        for key, old, new in declared.changed:
+            print(f"Changed in {declared.publication.path}: {key} was {old} and is now {new}.")
+        if declared.changed:
+            print(CHANGED)
     if done.ignore_changed:
         listed = ", ".join(done.ignored) if done.ignored else "none (the file was removed)"
         print(f"Mask types the runs skip ({IGNORED_FILENAME}): {listed}.")
@@ -190,6 +221,17 @@ def _warnings(output: str, masks: str | None, declarations: list[MaskDeclaration
         "such masks. Save the masks of this type again as integers first."
         for name, dtype in not_whole_numbers(masks, [d.source_type for d in declarations])
     ]
+
+
+def change_type_lines(
+    output: str, masks: str | None, types: Sequence[str], ignore: Sequence[str] = ()
+) -> list[str]:
+    """Return the command that declares ``types`` (``TYPE=REPRESENTATION``) on purpose."""
+    words = ["morphobricks-preprocessing declare-masks", option_text("--output", output)]
+    words += [option_text("--masks", masks)] if masks is not None else []
+    words += [option_text("--type", text) for text in types]
+    words += [option_text("--ignore", name) for name in ignore]
+    return [f"  {' '.join(words)} --change-type", *by_hand_lines(output, masks or "", *types)]
 
 
 def _refused(exc: Exception, written: str, *, ignore: bool = False) -> int:

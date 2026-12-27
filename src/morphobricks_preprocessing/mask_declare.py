@@ -15,8 +15,11 @@ The declaration is published by :func:`.run.description_file.publish_description
 output folder's lock, against the SHA-256 of the description it was derived from, with the
 reader's checks of the whole file, so a description changed meanwhile is refused and nothing is
 written. A mask type already declared with the same ID and representation is kept as it is (a
-retry changes nothing); one declared otherwise is refused: changing a declared mask is a change
-of the description, made in the notebook's describe steps.
+retry changes nothing); one declared otherwise is refused, unless ``change_type`` says that the
+representation is changed on purpose: the mask then keeps its ID, as when the notebook's *Masks*
+answer is replaced. A changed description makes an earlier run stale (``RUN_FOLDER_STALE``) and
+an earlier mask check "not yet checked" (:func:`.mask_representation.file_status`), so nothing
+made with the old representation is used until ``run`` and ``masks`` ran again.
 
 Declaring is one step. The run (``run --masks``) and the mask step (``masks``) follow, as after
 the notebook's *Masks* answer.
@@ -60,10 +63,16 @@ class MaskDeclaration:
 
 
 class MaskDeclarationRefused(ValueError):
-    """Raised when the masks are not declared; ``codes`` are the reasons, nothing was written."""
+    """Raised when the masks are not declared; ``codes`` are the reasons, nothing was written.
 
-    def __init__(self, message: str, codes: tuple[str, ...] = ()) -> None:
+    ``changeable``: only the representation differs, so ``change_type`` would accept it.
+    """
+
+    def __init__(
+        self, message: str, codes: tuple[str, ...] = (), *, changeable: bool = False
+    ) -> None:
         self.codes = codes
+        self.changeable = changeable
         super().__init__(message)
 
 
@@ -94,10 +103,40 @@ def _mask_id(item: MaskDeclaration) -> str:
     return proposal
 
 
+def _already_declared(
+    item: MaskDeclaration, key: str, mask: Mask, change_type: bool
+) -> Mask | None:
+    """Return the mask with its new representation, None when it is declared as asked, or refuse."""
+    same_id = key == (item.source_type if item.mask_id is None else item.mask_id)
+    if same_id and mask.representation == item.representation:
+        return None
+    changeable = mask.representation != item.representation and item.mask_id in (None, key)
+    if changeable and change_type:
+        return replace(mask, representation=item.representation)
+    fix = "Changing its ID is a change of the description: make it in the notebook (Masks)."
+    if changeable:
+        fix = (
+            f"If {mask.representation} was wrong, change it on purpose with --change-type "
+            "(change_type=True in Python), then run preprocessing and the mask check again."
+        )
+    raise MaskDeclarationRefused(
+        f"The mask type {item.source_type!r} is already declared as {key!r} "
+        f"({mask.representation}). {fix}",
+        ("mask_already_declared",),
+        changeable=changeable,
+    )
+
+
 def with_declared_masks(
-    description: Description, declarations: Iterable[MaskDeclaration]
+    description: Description,
+    declarations: Iterable[MaskDeclaration],
+    *,
+    change_type: bool = False,
 ) -> tuple[Description, tuple[str, ...]]:
     """Return ``description`` with the masks declared, and the mask IDs it added (pure).
+
+    ``change_type``: a mask type declared with another representation takes the one given and
+    keeps its ID (it is not among the IDs added); without it that is refused.
 
     Raises
     ------
@@ -126,20 +165,15 @@ def with_declared_masks(
     masks = dict(description.masks)
     added: list[str] = []
     for item in items:
-        mask_id = _mask_id(item)
         earlier = next(
             ((k, m) for k, m in masks.items() if m.source_type == item.source_type), None
         )
         if earlier is not None:
-            key, mask = earlier
-            if key == mask_id and mask.representation == item.representation:
-                continue  # declared as asked already: kept as it is
-            raise MaskDeclarationRefused(
-                f"The mask type {item.source_type!r} is already declared as {key!r} "
-                f"({mask.representation}). Changing a declared mask is a change of the "
-                "description: make it in the notebook's describe steps (Masks).",
-                ("mask_already_declared",),
-            )
+            changed = _already_declared(item, *earlier, change_type)
+            if changed is not None:
+                masks[earlier[0]] = changed
+            continue  # declared as asked already: kept as it is
+        mask_id = _mask_id(item)
         for key, mask in masks.items():
             if key == mask_id:
                 raise MaskDeclarationRefused(
@@ -160,10 +194,14 @@ def with_declared_masks(
 
 @dataclass(frozen=True)
 class DeclaredMasks:
-    """What :func:`declare_masks` did: the IDs it added, and the publication (None: no change)."""
+    """What :func:`declare_masks` did: the IDs it added, and the publication (None: no change).
+
+    ``changed`` holds ``(ID, old, new representation)`` of each mask changed on purpose.
+    """
 
     added: tuple[str, ...]
     publication: Publication | None
+    changed: tuple[tuple[str, str, str], ...] = ()
 
 
 def declare_masks(
@@ -171,6 +209,7 @@ def declare_masks(
     declarations: Iterable[MaskDeclaration] | Mapping[str, str],
     *,
     masks_folder: str | os.PathLike | None = None,
+    change_type: bool = False,
 ) -> DeclaredMasks:
     """Declare mask types in the output folder's published description (module docstring).
 
@@ -184,6 +223,9 @@ def declare_masks(
     masks_folder
         The masks folder, optional: each mask type must then be a folder name it may hold
         (no other folder there differs from it only in case, #459).
+    change_type
+        Change the representation of a mask type that is declared with another one, on purpose
+        (its ID stays). Without it such a declaration is refused.
 
     Returns
     -------
@@ -223,8 +265,14 @@ def declare_masks(
                 check_mask_type_folder(masks_folder, item.source_type)
             except SegmentationError as exc:
                 raise MaskDeclarationRefused(str(exc), ("mask_type_folder",)) from exc
-    candidate, added = with_declared_masks(found.description, declarations)
-    if not added:
+    before = found.description.masks
+    candidate, added = with_declared_masks(found.description, declarations, change_type=change_type)
+    changed = tuple(
+        (key, before[key].representation, mask.representation)
+        for key, mask in candidate.masks.items()
+        if key in before and before[key] != mask
+    )
+    if not added and not changed:
         return DeclaredMasks((), None)
     try:
         publication = publish_description(folder, candidate, base_sha256=found.sha256)
@@ -233,7 +281,7 @@ def declare_masks(
     except (PublicationRefused, DescriptionError, OutputLockedError, ValueError, OSError) as exc:
         codes = tuple(str(issue.code) for issue in getattr(exc, "issues", ()))
         raise MaskDeclarationRefused(f"The masks were not declared: {exc}", codes) from exc
-    return DeclaredMasks(added, publication)
+    return DeclaredMasks(added, publication, changed)
 
 
 def declared_types(output_folder: str | os.PathLike) -> tuple[str, ...]:

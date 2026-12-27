@@ -269,6 +269,7 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 | `--output FOLDER` | The output folder holding `morphobricks.toml` (required) | |
 | `--type TYPE=REPRESENTATION[:ID]` | Declare a mask type (repeatable) | none |
 | `--ignore TYPE` | Skip a mask type you do not use: its exact folder name, file-name ending or OME-Zarr label name (repeatable) | none |
+| `--change-type` | Correct the representation of a type that is already declared: give the right one with `--type` | off: refused |
 | `--masks FOLDER` | The masks folder, used to check the mask-type names (the pixels are checked later by `masks`) | none |
 
 - `TYPE` is the mask type: its folder name, or the file-name ending of masks such as
@@ -279,6 +280,11 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 - The mask ID is the mask type unless you give another after a colon. Give one when the type is
   not a valid mask ID (`--type nuclei-mask=binary:nuclei`), or to give a file-name ending a
   clearer name (`--type cp_masks=instances:Cells`).
+- A type that is already declared otherwise is refused (`mask_already_declared`), so its meaning is
+  never changed by accident. When the declaration was wrong, `--change-type` changes it on purpose;
+  the refusal prints that command. The mask keeps its ID. Results made with the old representation
+  are not used any more: an analysis refuses the earlier run (`RUN_FOLDER_STALE`) and the earlier
+  mask check (`A_MASK_UNCHECKED`) until you ran `run` and `masks` again.
 - `--masks` also checks each type against the masks folder (no folder there that differs only in
   upper or lower case).
 - OME-Zarr label images (`<image>.zarr/labels/<type>`) need no `--masks`. The command then prints
@@ -302,9 +308,8 @@ Outputs and exit status: the command updates the published description safely an
 it declared and the next commands (`run`, then `masks`). It exits with 0 on success, also when
 every type was already declared as asked (an identical declaration changes nothing). It exits
 with 1, writing nothing, when neither `--type` nor `--ignore` is given, when a `--type` is
-malformed, or when a type is already declared otherwise (change it in the notebook's describe
-steps). If the ignore step fails after new declarations were saved, those declarations remain
-saved and the command says so. The Python equivalent is
+malformed, or when a type is already declared otherwise and `--change-type` is not given. If the
+ignore step fails after new declarations were saved, those declarations remain saved and the command says so. The Python equivalent is
 `morphobricks_preprocessing.mask_declare.declare_masks`.
 
 ## Checking before a run (`check`)

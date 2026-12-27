@@ -7,13 +7,15 @@ user had to edit ``morphobricks.toml`` by hand.
 
 from __future__ import annotations
 
+import os
+import shlex
 import shutil
 from dataclasses import replace
 
 import pytest
 import tifffile
 
-from morphobricks_preprocessing import dataset_masks
+from morphobricks_preprocessing import MaskRequest, Request, RunInputs, dataset_masks
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
@@ -220,3 +222,64 @@ def test_without_a_readable_run_or_with_masks_inside_images_the_run_is_not_misre
     monkeypatch.setattr(dataset_masks, "recorded_masks", lambda output: None)
     text = dataset_masks.no_masks_text(step)
     assert "No complete preprocessing run was found" in text and "used no" not in text
+
+
+def pasted(text, *start):
+    """Return the arguments of the one printed command that starts with ``start``."""
+    found = [
+        shlex.split(line, posix=os.name != "nt")[1:]
+        for line in text.splitlines()
+        if line.strip().startswith(f"morphobricks-preprocessing {' '.join(start)}")
+    ]
+    assert len(found) == 1, text
+    return [word.strip('"') for word in found[0]]
+
+
+def test_a_wrong_mask_type_is_corrected_on_purpose_and_old_results_are_not_used(described, capsys):
+    """Declared binary by mistake: the refusal's own command corrects it (first user's test).
+
+    Before: the mask step said "Declare it instances", and declare-masks sent the user to the
+    notebook.
+    """
+    run, masks = described
+    out, given = str(run.output), ["--masks", str(masks)]
+    for path in masks.rglob("*.tif"):  # two objects in every mask
+        labels = tifffile.imread(path)
+        labels[:3, :3], labels[-3:, -3:] = 1, 2
+        tifffile.imwrite(path, labels, metadata={"axes": "YX"})
+    assert main(["declare-masks", "--output", out, "--type", "Cells=binary", *given]) == 0
+    assert main(["run", str(run.experiment), "--output", out, *given]) == 0
+    capsys.readouterr()
+    assert main(["masks", "--output", out]) == 1
+    assert "--change-type" in pasted(capsys.readouterr().out, "declare-masks")
+
+    assert main(["declare-masks", "--output", out, "--type", "Cells=instances", *given]) == 1
+    said = capsys.readouterr().out
+    assert "mask_already_declared" in said and "Nothing was written" in said
+    before = _published(run.output)
+    assert main(pasted(said, "declare-masks")) == 0
+    said = capsys.readouterr().out
+    assert "Cells was binary and is now instances" in said and "not used any more" in said
+    changed = _published(run.output)
+    assert changed.masks["Cells"] == replace(before.masks["Cells"], representation="instances")
+    assert replace(changed, masks=before.masks) == before
+
+    with pytest.raises(ValueError, match="RUN_FOLDER_STALE"):  # the run of the old type
+        RunInputs.open(run.output)
+    assert main(pasted(said, "run")) == 0
+    refused = RunInputs.open(run.output).resolve_request(Request(masks=(MaskRequest("Cells"),)))
+    assert "A_MASK_UNCHECKED" in {item.code for item in refused.refusals}
+    assert main(pasted(said, "masks")) == 0
+    request = Request(masks=(MaskRequest("Cells"),))
+    assert not RunInputs.open(run.output).resolve_request(request).refusals
+
+
+def test_only_the_representation_is_changed_on_purpose_never_the_id(described):
+    run, _ = described
+    declare_masks(run.output, [MaskDeclaration("nuclei-mask", "binary", "nuclei")])
+    done = declare_masks(run.output, {"nuclei-mask": "instances"}, change_type=True)
+    assert done.added == () and done.changed == (("nuclei", "binary", "instances"),)
+    with pytest.raises(MaskDeclarationRefused) as refused:
+        other = MaskDeclaration("nuclei-mask", "instances", "other")
+        declare_masks(run.output, [other], change_type=True)
+    assert refused.value.codes == ("mask_already_declared",) and not refused.value.changeable
