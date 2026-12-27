@@ -19,12 +19,8 @@ The provided notebook installs the package automatically. If you are using the n
 For standalone Python or command-line use, install into a new environment with Python 3.11 to 3.14 and Git:
 
 ```bash
-python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.3"
+python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.12.0"
 ```
-
-This guide works with v0.11.3. Some options in the advanced pages come with the version after it: keeping Z-stacks
-as volumes (`--keep-z-stacks`), the limits of the report page (`--image-fold-limit` and the others), cutting a
-tissue mask into cores (`--to-cores`), planned folders (`--planned`) and the example images (`example`).
 
 For optional dependencies, including OME-Zarr support, see [Installation in detail](advanced/installation.md).
 

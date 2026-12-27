@@ -1,7 +1,7 @@
 # Example data
 
 Twelve small public images with cell and nucleus masks come with the package, to try every step before you use your own
-images. Nothing is downloaded. The example comes with the version after v0.11.3.
+images. Nothing is downloaded.
 
 | | |
 |---|---|

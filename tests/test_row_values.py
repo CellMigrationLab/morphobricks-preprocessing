@@ -184,10 +184,11 @@ def test_which_earlier_versions_keep_their_rows(monkeypatch, since, recorded, no
 
 
 def test_a_normalization_the_reference_was_not_compared_with_keeps_no_earlier_row(monkeypatch):
-    monkeypatch.setitem(versions._LOADED, NORMALIZATION, "0.12.2")
-    earlier = {**versions.row_versions(), NORMALIZATION: "0.12.1"}
-    assert "0.12.1 (now 0.12.2)" in recompute_reason(earlier)
-    monkeypatch.setattr(versions, "NORMALIZATION_TESTED", "0.12.2")
+    tested = versions.NORMALIZATION_TESTED
+    monkeypatch.setitem(versions._LOADED, NORMALIZATION, "99.0.0")
+    earlier = {**versions.row_versions(), NORMALIZATION: tested}
+    assert f"{tested} (now 99.0.0)" in recompute_reason(earlier)
+    monkeypatch.setattr(versions, "NORMALIZATION_TESTED", "99.0.0")
     assert recompute_reason(earlier) is None
 
 

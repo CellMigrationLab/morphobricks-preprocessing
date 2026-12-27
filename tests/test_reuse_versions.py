@@ -216,7 +216,7 @@ def notebook_after_a_run(tmp_path):
 def test_the_plan_says_that_every_image_is_read_again_after_an_upgrade(tmp_path, monkeypatch):
     nb = notebook_after_a_run(tmp_path)
     before = dict(versions._LOADED)
-    name = versions.ROW_PACKAGES[0]
+    name = versions.ROW_PACKAGES[1]  # a normalization whose values were never compared
     monkeypatch.setitem(versions._LOADED, name, "99.0.0")  # the next session, after an upgrade
     nb._refresh_run_step()
     assert "<b>Every image will be read again: " in nb.plan.value
