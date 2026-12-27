@@ -288,7 +288,8 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
   are not used any more: an analysis refuses the earlier run (`RUN_FOLDER_STALE`) and the earlier
   mask check (`A_MASK_UNCHECKED`) until you ran `run` and `masks` again.
 - `--masks` also checks each type against the masks folder (no folder there that differs only in
-  upper or lower case).
+  upper or lower case). A type that has no folder and no masks there is named with the folders
+  there are: a refusal when the type also needs an ID (`mask_type_not_found`), else a warning.
 - OME-Zarr label images (`<image>.zarr/labels/<type>`) need no `--masks`. The command then prints
   the next commands without it (`run EXPERIMENT --output FOLDER`, the experiment folder left out
   when a run of the output folder records it).

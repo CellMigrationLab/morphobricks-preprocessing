@@ -28,8 +28,9 @@ the notebook's *Masks* answer.
 from __future__ import annotations
 
 import os
+import re
 import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -46,6 +47,7 @@ from .ignored_masks import (
     read_ignored,
     unreadable_fix,
 )
+from .mask_type_folders import missing_type_text
 from .run.description_file import Publication, PublicationRefused, publish_description
 from .run.description_run import load_description
 from .run.lock import OutputLockedError, output_lock
@@ -81,8 +83,20 @@ def _fold(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
 
 
-def _mask_id(item: MaskDeclaration) -> str:
-    """Return the ID of ``item``: the one given, else the folder name when it is a valid ID."""
+def _free_id(source_type: str, used: Collection[str]) -> str:
+    """Return a valid example ID made from the mask type's own name that no mask type uses."""
+    base = re.sub(r"[^A-Za-z0-9]+", "_", source_type).strip("_")[:30]
+    folded = {_fold(name) for name in used}
+    stems = [f"{base}_mask", f"Mask_{base}", "Mask"]  # Mask_2, Mask_3, ... are valid
+    names = [*stems[:2], *(f"{s}_{n}" for n in range(2, len(folded) + 3) for s in stems)]
+    return next(n for n in names if _fold(n) not in folded and not id_problems("masks", n))
+
+
+def _mask_id(item: MaskDeclaration, used: Collection[str] = ()) -> str:
+    """Return the ID of ``item``: the one given, else the folder name when it is a valid ID.
+
+    ``used``: the IDs and types of the other masks, which the example never proposes.
+    """
     if item.mask_id is not None:
         codes = id_problems("masks", item.mask_id)
         if codes:
@@ -93,11 +107,12 @@ def _mask_id(item: MaskDeclaration) -> str:
     proposal = propose_id("masks", item.source_type)
     if proposal is None:
         codes = id_problems("masks", item.source_type)
-        example = quote_word(f"{item.source_type}=instances:Nuclei")
+        free = _free_id(item.source_type, used)
+        example = quote_word(f"{item.source_type}={item.representation}:{free}")
         raise MaskDeclarationRefused(
             f"The mask type {item.source_type!r} needs a different ID ({', '.join(codes)}). "
-            f"Keep its folder name and supply an ID, for example --type {example}, if it "
-            "contains instance labels." + by_hand_text(item.source_type),
+            "Check that it is the exact name of the masks' folder, then keep it and add an ID of "
+            f"your own, for example --type {example}." + by_hand_text(item.source_type),
             ("mask_id_needed",),
         )
     return proposal
@@ -173,7 +188,7 @@ def with_declared_masks(
             if changed is not None:
                 masks[earlier[0]] = changed
             continue  # declared as asked already: kept as it is
-        mask_id = _mask_id(item)
+        mask_id = _mask_id(item, {*masks, *(m.source_type for m in masks.values()), *seen})
         for key, mask in masks.items():
             if key == mask_id:
                 raise MaskDeclarationRefused(
@@ -190,6 +205,29 @@ def with_declared_masks(
         masks[mask_id] = Mask(item.source_type, item.representation)
         added.append(mask_id)
     return replace(description, masks=dict(sorted(masks.items()))), tuple(added)
+
+
+def _check_named_folders(
+    masks_folder: str | os.PathLike,
+    declarations: Iterable[MaskDeclaration],
+    description: Description,
+) -> None:
+    """Refuse a type that needs an ID while the masks folder holds no such type: a misspelling.
+
+    An ID for it would be accepted, and would then stand in the way of the type that was meant.
+    A type that needs no ID is declared (it may be a label image of an OME-Zarr image), and
+    ``declare-masks`` warns.
+    """
+    known = {mask.source_type for mask in description.masks.values()}
+    for item in declarations:
+        if item.mask_id is not None or item.source_type in known:
+            continue
+        missing = missing_type_text(masks_folder, item.source_type)
+        if missing is not None and propose_id("masks", item.source_type) is None:
+            raise MaskDeclarationRefused(
+                f"{missing} Give the exact name of a folder there with --type.",
+                ("mask_type_not_found",),
+            )
 
 
 @dataclass(frozen=True)
@@ -265,6 +303,7 @@ def declare_masks(
                 check_mask_type_folder(masks_folder, item.source_type)
             except SegmentationError as exc:
                 raise MaskDeclarationRefused(str(exc), ("mask_type_folder",)) from exc
+        _check_named_folders(masks_folder, declarations, found.description)
     before = found.description.masks
     candidate, added = with_declared_masks(found.description, declarations, change_type=change_type)
     changed = tuple(

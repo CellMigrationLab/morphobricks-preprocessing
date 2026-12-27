@@ -25,7 +25,13 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from .dataset_masks import MasksNotRegistered, not_binary, not_whole_numbers, register_masks
+from .dataset_masks import (
+    MasksNotRegistered,
+    missing_type_text,
+    not_binary,
+    not_whole_numbers,
+    register_masks,
+)
 from .description_rules import REPRESENTATIONS
 from .ignored_masks import IGNORED_FILENAME
 from .mask_declare import (
@@ -232,7 +238,13 @@ def _warnings(output: str, masks: str | None, declarations: list[MaskDeclaration
             "the mask type before you run preprocessing:",
             *change_type_lines(output, masks, [f"{kind}=instances{given}"]),
         ]
-    return [*old, *whole, *several]
+    absent = [
+        f"Warning: {text} Check the name of the mask type (a label image inside OME-Zarr images "
+        "needs no folder)."
+        for text in (missing_type_text(masks, d.source_type) for d in declarations)
+        if text is not None
+    ]
+    return [*old, *absent, *whole, *several]
 
 
 def change_type_lines(

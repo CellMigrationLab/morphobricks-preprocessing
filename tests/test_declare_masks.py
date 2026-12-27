@@ -18,6 +18,7 @@ import tifffile
 
 from morphobricks_preprocessing import MaskRequest, Request, RunInputs, dataset_masks
 from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.cli_declare_masks import parse_type
 from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
 from morphobricks_preprocessing.mask_declare import (
@@ -306,3 +307,41 @@ def test_only_the_representation_is_changed_on_purpose_never_the_id(described):
         other = MaskDeclaration("nuclei-mask", "instances", "other")
         declare_masks(run.output, [other], change_type=True)
     assert refused.value.codes == ("mask_already_declared",) and not refused.value.changeable
+
+
+def test_a_misspelt_mask_folder_is_said_and_no_other_types_id_is_proposed(described, capsys):
+    """``Cell`` beside the folders Cells and Nuclei: before, the ID ``Nuclei`` was proposed."""
+    run, masks = described
+    shutil.copytree(masks / "Cells", masks / "Nuclei")
+    before = (run.output / DESCRIPTION_FILENAME).read_bytes()
+    asked = ["declare-masks", "--output", str(run.output), "--type", "Cell=instances"]
+    asked += ["--type", "Nuclei=instances"]
+    assert main([*asked, "--masks", str(masks)]) == 1
+    said = capsys.readouterr().out
+    assert "There is no folder 'Cell'" in said
+    assert "The folders there are: Cells, Nuclei." in said
+    assert ":Nuclei" not in said and "Nothing was written" in said
+    assert (run.output / DESCRIPTION_FILENAME).read_bytes() == before
+
+    assert main(asked) == 1  # without the masks folder: an ID of its own, from its own name
+    said = capsys.readouterr().out
+    assert ":Nuclei" not in said and "Cell=instances:Cell_mask" in said
+    # a misspelt name that is a valid ID is declared as before, with a warning
+    asked = ["declare-masks", "--output", str(run.output), "--masks", str(masks)]
+    assert main([*asked, "--type", "Celsl=instances"]) == 0
+    assert "Warning: There is no folder 'Celsl'" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name", ["Cell", "nuclei-mask", "1st", "é", "in"])
+def test_the_example_id_is_valid_and_free(name):
+    used = {"Nuclei"}
+    base, _ = with_declared_masks(clean_description(1), [MaskDeclaration("Nuclei", "instances")])
+    for _ in range(3):
+        with pytest.raises(MaskDeclarationRefused) as refused:
+            with_declared_masks(base, [MaskDeclaration(name, "binary")])
+        example = shlex.split(str(refused.value).split("--type ")[1].splitlines()[0])[0]
+        given = parse_type(example.removesuffix("."))
+        assert given.source_type == name and given.mask_id not in used
+        used.add(given.mask_id)
+        taken = MaskDeclaration(f"other{len(used)}", "binary", given.mask_id)
+        base, _ = with_declared_masks(base, [taken])

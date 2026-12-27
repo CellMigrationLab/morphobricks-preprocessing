@@ -39,7 +39,7 @@ from .mask_declare import (
 )
 from .mask_scan import MaskReport, mask_thresholds
 from .mask_scan_windows import MASK_STEP_MEMORY, MaskStepMemoryRefused
-from .mask_type_folders import not_binary, not_whole_numbers
+from .mask_type_folders import missing_type_text, not_binary, not_whole_numbers
 from .open_checks import Checking
 from .run.lock import OutputLockedError
 from .run.mask_step import (
@@ -322,6 +322,7 @@ __all__ = [
     "MaskValidation",
     "MasksNotRegistered",
     "check_mask_step",
+    "missing_type_text",
     "no_masks_text",
     "not_binary",
     "not_whole_numbers",
