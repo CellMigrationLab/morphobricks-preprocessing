@@ -21,6 +21,8 @@ experiments/**/*_parameters.json
 *.tif
 *.tiff
 *_MorphoBricks_Preprocessing/
+# but the small public example the package ships (tools/build_example.py)
+!src/morphobricks_preprocessing/example_data/**/*.tif
 
 # OS files
 .DS_Store

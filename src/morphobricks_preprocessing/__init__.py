@@ -4,13 +4,7 @@ from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
 
-from . import (
-    entry_identity,
-    fov_calibration,
-    pixel_shapes,
-    settings,
-    workflow,
-)
+from . import entry_identity, fov_calibration, pixel_shapes, settings, workflow
 from .axes import (
     AxisMapping,
     AxisReview,
@@ -96,6 +90,7 @@ from .entry_settings import (
     resolve_settings,
     settings_template,
 )
+from .example import write_example
 from .fit_errors import FIT_CODES, FitError
 from .fov_identity import CANONICAL_ID_COLUMNS, canonical_ids
 from .he_tissue_array import TissueMaskArray, TissueMaskArrayRecord, he_tissue_mask_array
@@ -575,6 +570,7 @@ __all__ = [
     "to_micrometers",
     "write_calibration",
     "write_entry_record",
+    "write_example",
     "write_experiment_design",
     "write_manifest",
     "write_mask",

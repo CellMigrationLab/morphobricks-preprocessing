@@ -24,7 +24,7 @@ python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellM
 
 This guide works with v0.11.3. Some options in the advanced pages come with the version after it: keeping Z-stacks
 as volumes (`--keep-z-stacks`), the limits of the report page (`--image-fold-limit` and the others), cutting a
-tissue mask into cores (`--to-cores`) and planned folders (`--planned`).
+tissue mask into cores (`--to-cores`), planned folders (`--planned`) and the example images (`example`).
 
 For optional dependencies, including OME-Zarr support, see [Installation in detail](advanced/installation.md).
 
@@ -84,6 +84,8 @@ Leave the optional mask step empty if you do not have masks. If your images are 
 For more help, see the [detailed notebook instructions](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app).
 
 ### Using Python or the command line
+
+**No images yet?** `morphobricks-preprocessing example --output example` writes 12 small public images with cell and nucleus masks: see [Example data](advanced/example-data.md).
 
 The examples below use an experiment with two conditions, one paired biological repeat and two channels: collagen (`COL`) and fibronectin (`FN`).
 

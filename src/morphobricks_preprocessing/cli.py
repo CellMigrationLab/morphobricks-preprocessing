@@ -29,6 +29,7 @@ a new binary region mask (Spec ADR 0005 BM15; the ``he-mask`` extra).
 the published description, so that ``run --masks`` accepts them (#587).
 ``settings`` (:mod:`.cli_settings`) writes the effective settings (the defaults, or a settings
 file merged onto them) to a file or the standard output (Spec ADR 0011); it reads no experiment.
+``example`` (:mod:`.cli_example`) writes the small example experiment the package holds.
 All exit with status 1 when they report an error (an error blocks processing) and 0
 otherwise; argparse exits with 2 on options it cannot read.
 """
@@ -48,6 +49,7 @@ from .cli_convert import add_convert_parser, convert_command, originals_scope
 from .cli_convert_mask import add_convert_mask_parser, convert_mask_command
 from .cli_declare_masks import add_declare_masks_parser, declare_masks_command
 from .cli_describe import add_describe_parser, describe_command
+from .cli_example import add_example_parser, example_command
 from .cli_masks import add_masks_arguments, masks_command
 from .cli_next_steps import cost_text, role_needed, role_steps, slices_lines
 from .cli_run import (
@@ -185,6 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_tissue_mask_parser(commands)
     add_declare_masks_parser(commands)
     add_settings_parser(commands)
+    add_example_parser(commands)
     return parser
 
 
@@ -194,6 +197,7 @@ _STANDALONE = {
     "tissue-mask": tissue_mask_command,
     "declare-masks": declare_masks_command,
     "settings": settings_command,
+    "example": example_command,
 }
 """The commands that open what they need themselves (no log, lock or recorded experiment)."""
 
