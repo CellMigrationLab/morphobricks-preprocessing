@@ -209,9 +209,17 @@ def check_binary_values(values: Iterable[int], *, dtype: object, path: str) -> N
 UNCHECKED_FIX = (
     "If the masks folder was moved without the experiment, first run preprocessing again with "
     "--masks naming the new folder. Then, or if nothing was moved, run the masks step on this "
-    "output folder"
+    "output folder: morphobricks-preprocessing masks --output FOLDER"
 )
 """What to do for ``A_MASK_UNCHECKED``, in the order that works; the user guide says the same."""
+
+NO_MASKS_FIX = (
+    "To add masks, declare each mask type (morphobricks-preprocessing declare-masks --output "
+    "FOLDER --masks MASKS --type Cells=instances), run preprocessing again with them "
+    "(morphobricks-preprocessing run EXPERIMENT --masks MASKS), then check them "
+    "(morphobricks-preprocessing masks --output FOLDER)"
+)
+"""What to do when an analysis asks for a mask and the run has none."""
 
 
 def unchecked_message(mask_id: str, scope: str) -> str:

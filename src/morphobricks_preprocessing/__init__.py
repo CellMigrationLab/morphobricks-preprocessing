@@ -287,7 +287,7 @@ from .cross_brick_names import (
     check_output_place, default_output, entry_error_json, entry_setting_invalid,
     entry_setting_missing, identity_warning, output_files, publish, recorded_settings,
     resolver_part, reuse_or_refuse, run_folder_part, source_part, staging_folder,
-    write_entry_record, EntryRecordError, MASK_DAMAGED, image_at_fault,
+    write_entry_record, EntryRecordError, MASK_DAMAGED, image_at_fault, refusal_text,
     definition_sha256, workers_within_memory, parse_findings, defaults_text, settings_used_text,
 )  # fmt: skip
 from .segmentation_names import (
@@ -589,8 +589,9 @@ __all__ = [
 __all__ += [  # the entry kit (.cross_brick_names), two namespaces, and what bricks copied
     "BINARY_MASK_POLICIES", "PLACEHOLDER", "InvalidSetting", "MissingSetting", "entry_error_json",
     "entry_setting_invalid", "entry_setting_missing", "output_files", "recorded_settings",
-    "resolver_part", "run_folder_part", "source_part", "EntryRecordError", "MASK_DAMAGED",
+    "resolver_part", "run_folder_part", "source_part", "EntryRecordError", "refusal_text",
     "image_at_fault", "entry_identity", "fov_calibration", "project_stack", "MEMORY_FIGURES",
-    "process_memory", "path_lengths", "edge_distances", "pixel_shapes", "validate_dataset",
-    "definition_sha256", "workers_within_memory", "defaults_text", "settings_used_text", "workflow",
+    "process_memory", "path_lengths", "edge_distances", "pixel_shapes", "MASK_DAMAGED",
+    "validate_dataset", "definition_sha256", "workers_within_memory", "defaults_text",
+    "settings_used_text", "workflow",
 ]  # fmt: skip

@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from .mask_names import MASKS_OUTSIDE
 from .size_checks import CONVERT_KEEPS_ORDER, breakdown
 from .validation import ValidationIssue, error
 
@@ -90,7 +91,7 @@ def arrangement_issues(files: Sequence[TiffMetadata]) -> list[ValidationIssue]:
                 "If the missing dimensions simply have one plane in these files (for "
                 "example a single channel), confirm this during axis review (on the "
                 "command line: --missing-as-singleton). Otherwise export "
-                "the images again with the same dimensions.",
+                "the images again with the same dimensions." + MASKS_OUTSIDE,
             )
         ]
     return [

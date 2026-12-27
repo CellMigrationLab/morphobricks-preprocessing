@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .mask_requests import mask_uses
+from .mask_rules import NO_MASKS_FIX
 from .run_inputs_error import RunInputsError
 from .run_inputs_scope import PLANE, VOLUME, FovKey
 
@@ -58,7 +59,13 @@ class Refusal:
 
 
 def scope_refusal(
-    subject: str, kind: str, missing: Iterable[str], total: int, *, subset: bool = False
+    subject: str,
+    kind: str,
+    missing: Iterable[str],
+    total: int,
+    *,
+    subset: bool = False,
+    has: Iterable[str] = (),
 ) -> Refusal | None:
     """Return the ``A_SCOPE_INCOMPLETE`` refusal of a channel or mask, or None when complete.
 
@@ -74,6 +81,9 @@ def scope_refusal(
         The images the request covers.
     subset
         Whether the request names them (``fov_subset``), else they are all the run's.
+    has
+        The channels or masks these images do have: named in place of the images when none of
+        them has ``subject`` (a misspelled name, or a run without masks).
     """
     lacking = tuple(sorted(missing))
     if not lacking:
@@ -86,6 +96,18 @@ def scope_refusal(
     else:
         of = ""
         fix = "No subset is taken: name the images to use in the request's fov_subset (by FOV key)"
+    if not present:
+        names = ", ".join(dict.fromkeys(has))
+        known = f"They have: {names}. Use one of these names"
+        if not names:  # a run always has channels
+            known = f"They have no masks. {NO_MASKS_FIX}"
+        return Refusal(
+            "A_SCOPE_INCOMPLETE",
+            subject,
+            f"The {kind} {subject!r} is present in 0 of {total} images{of}. {known} "
+            "(A_SCOPE_INCOMPLETE).",
+            lacking,
+        )
     return Refusal(
         "A_SCOPE_INCOMPLETE",
         subject,
