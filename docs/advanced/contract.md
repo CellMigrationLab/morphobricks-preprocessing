@@ -1497,7 +1497,7 @@ given over recorded over default. They are recorded in `run_execution.json` (`re
 key), never in the manifest: a changed limit reads no image again, changes no row and no
 measurement, and leaves the manifest as it was. It can change `report_findings.json` (§9.5), and so
 what later programs say of the run. A program that already measured sees the same manifest and keeps
-the list it copied until it runs again. A page made later, and the next run, read them there; a
+the list it copied until it measures into a new output folder. A page made later, and the next run, read them there; a
 record without usable limits gives the defaults. A value out of its range is refused (`ValueError`).
 
 ### 14.2 The part that holds the signal (`signal_checks`, version 1)

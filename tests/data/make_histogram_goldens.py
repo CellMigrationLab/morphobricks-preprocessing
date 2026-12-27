@@ -33,7 +33,7 @@ import numpy as np
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
 
-from morphobricks_normalization.csv_io import SCHEMA_VERSION  # noqa: E402
+from morphobricks_normalization import SCHEMA_VERSION  # noqa: E402
 
 from histogram_goldens import EXPERIMENTS, PIXELS, make_pixels, write_experiment  # noqa: E402
 from morphobricks_preprocessing import prefill_mapping, run_experiment  # noqa: E402

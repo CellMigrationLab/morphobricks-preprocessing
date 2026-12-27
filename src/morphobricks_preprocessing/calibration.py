@@ -50,8 +50,6 @@ CALIBRATION_AXES = ("X", "Y", "Z")
 """The axes a size can be stated for (the time step comes from the header only)."""
 EXPERIMENT = "."
 """The target of a statement for the whole experiment."""
-CALIBRATION_CODES = ("calibration_unreadable", "calibration_target_not_found")
-"""The errors about ``calibration.csv`` itself."""
 EXPERIMENT_SPELLINGS = (EXPERIMENT, "./")
 """The only targets read as the whole experiment (issue #390)."""
 CALIBRATION_TARGET_ROOT = "calibration_target_root"

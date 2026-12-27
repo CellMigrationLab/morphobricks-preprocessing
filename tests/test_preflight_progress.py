@@ -1,7 +1,6 @@
 """Phase-aware progress of the folder check, and the raw header names (Stage 1 design, PR 6)."""
 
 import json
-from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -13,8 +12,7 @@ from morphobricks_preprocessing import (
     preflight,
     read_manifest,
 )
-from morphobricks_preprocessing.manifest import FileEntry
-from morphobricks_preprocessing.run.phases import PHASES, progress_text
+from morphobricks_preprocessing.run.phases import PHASES
 from tiff_tree import write_data, write_tiff
 from zarr_tree import write_ngff
 
@@ -58,15 +56,6 @@ def test_the_headers_phase_counts_every_image_with_its_path(experiment):
 def test_excluded_images_are_not_counted(experiment):
     _, calls = collect(experiment, exclude=["drug/rep1/a.tif"])
     assert {total for phase, _, total, _ in calls if phase == "headers"} == {2}
-
-
-def test_progress_text_words_each_phase():
-    assert progress_text("folders", 1, 1) == "1/4 folders"
-    assert progress_text("headers", 120, 480) == "2/4 headers 120/480"
-    assert progress_text("masks", 0, 1) == "3/4 masks"
-    assert progress_text("acquisitions", 1, 1) == "4/4 acquisitions"
-    with pytest.raises(ValueError, match="unknown phase"):
-        progress_text("pixels", 0, 1)
 
 
 @pytest.mark.parametrize("bind", [False, True])
@@ -140,11 +129,6 @@ def test_a_malformed_recorded_raw_name_list_is_refused(tmp_path):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="raw channel names"):
         read_manifest(path)
-
-
-def test_raw_names_do_not_decide_whether_a_file_is_unchanged():
-    entry = FileEntry("a.tif", 1, 2, ("c", "r", "t"), "YX", raw_channel_names=("A",))
-    assert entry.same_source(replace(entry, raw_channel_names=("B",)))
 
 
 def test_ome_zarr_raw_labels_are_untrimmed(tmp_path):

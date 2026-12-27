@@ -8,12 +8,11 @@ multiplied to fill 16 bits (:data:`CAMERA_LIMITS`).
 
 Provisional limits (owner decision of 24 December 2026). For the report page only: nothing is
 recorded, no warning code or exit code depends on it. A Z-stack kept whole has no histogram and is
-not looked at. Pure: histogram rows in, hits out, the same from all rows or one at a time.
+not looked at. Pure: histogram rows in, hits out.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
@@ -111,12 +110,4 @@ class CameraLimits:
         return tuple(found[channel] for channel in sorted(found))
 
 
-def camera_limits(records: Iterable[PlaneRecord]) -> tuple[CameraLimit, ...]:
-    """Return the images of ``records`` cut off at a camera's limit."""
-    limits = CameraLimits()
-    for record in records:
-        limits.add(record)
-    return limits.found()
-
-
-__all__ = ["CAMERA_LIMITS", "CameraLimit", "CameraLimits", "Highest", "camera_limits", "pile"]
+__all__ = ["CAMERA_LIMITS", "CameraLimit", "CameraLimits", "Highest", "pile"]

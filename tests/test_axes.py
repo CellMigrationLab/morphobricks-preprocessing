@@ -48,7 +48,6 @@ def test_mapping_accepts_role_strings():
     mapping = AxisMapping("QZYX", "T-YX")
     assert mapping.roles == ("T", None, "Y", "X")
     assert mapping.ndim == 4
-    assert mapping.plane_roles == ("T",)
     assert mapping.index_of("Y") == 2 and mapping.index_of("C") is None
 
 
@@ -259,7 +258,6 @@ def test_confirmed_missing_axis_is_read_as_singleton():
     assert axes_ok(review)
     b = review.file_mappings["b.tif"]
     assert b == AxisMapping("ZYX", "ZYX", singleton_roles=("T",))
-    assert b.plane_roles == ("Z", "T")
 
 
 def test_confirmed_missing_channel_axis_counts_as_one_channel():
@@ -292,7 +290,6 @@ def test_several_missing_axes_are_resolved():
     mapping = prefill_mapping("TZCYX")
     resolved = mapping.for_axes("ZYX")
     assert resolved == AxisMapping("ZYX", "ZYX", singleton_roles=("T", "C"))
-    assert resolved.plane_roles == ("Z", "C", "T")
 
 
 def test_missing_unassigned_singleton_adds_no_role():

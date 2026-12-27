@@ -105,7 +105,7 @@ again for them. `saturated_signal_limit` and `lost_tissue_limit` also decide the
 The run records them in `run_execution.json`, not in `run_manifest.json`: a run with another limit
 is the same measurement, and later measurements stay valid. The list of what to solve before
 conditions are compared (`report_findings.json`) can change, and later programs repeat it: after you
-change a limit, programs that already measured keep their older list until they run again. A page made again (the mask
+change a limit, programs that already measured keep their older list until they measure into a new output folder. A page made again (the mask
 step) uses the recorded ones. In Python they are `report_limits.ReportLimits`, given as
 `RunMode(report_limits=...)`; in the notebook they
 are under **Check settings**, **Advanced: limits of the report page**. For example, to have only

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from morphobricks_normalization.ranges import HistogramSettings
@@ -37,7 +37,6 @@ from .recorded import (
     InputChange,
     ResolvedInputs,
     calibration_change,
-    recorded_mask_axes,
     recorded_masks_folder,
     resolve_inputs,
     usable,
@@ -166,14 +165,11 @@ class PlannedMasks:
         The mask axes stated per mask type: those given, added to the recorded ones.
     recorded_folder
         The masks folder the earlier run in the output folder recorded, or None.
-    recorded_axes
-        The mask axes the earlier run recorded, ``{type: roles}``.
     """
 
     folder: Path | None
     mask_axes: dict[str, str]
     recorded_folder: Path | None = None
-    recorded_axes: dict[str, str] = field(default_factory=dict)
 
 
 def planned_masks(given: GivenInputs, output_folder: str | os.PathLike) -> PlannedMasks:
@@ -205,7 +201,6 @@ def planned_masks(given: GivenInputs, output_folder: str | os.PathLike) -> Plann
         resolved.masks_folder,
         resolved.mask_axes,
         recorded_masks_folder(previous),
-        recorded_mask_axes(previous),
     )
 
 

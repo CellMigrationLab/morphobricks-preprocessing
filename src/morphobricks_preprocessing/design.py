@@ -174,11 +174,6 @@ class DesignTable:
         """Return when a repeat group was confirmed (the latest date of its rows), or ``""``."""
         return max((row.confirmed_on for row in self.members(group)), default="")
 
-    def missing_conditions(self, group: str) -> tuple[str, ...]:
-        """Return the conditions in which a repeat group has no folder."""
-        present = {row.condition for row in self.members(group)}
-        return tuple(c for c in self.conditions if c not in present)
-
     def repeat_groups(self) -> dict[tuple[str, str], str]:
         """Return ``{(condition, biological_repeat): repeat_group}``.
 
