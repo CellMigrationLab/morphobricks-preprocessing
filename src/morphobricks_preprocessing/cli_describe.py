@@ -119,9 +119,9 @@ PUBLISHED_UNCHANGED = (
     "(Check and save); or publish a new description into another output folder (--output)."
 )
 NOT_IN_DRAFT = (
-    "the channels of each acquisition, the image type and the meaning of the masks are not "
-    "part of this draft and are answered in the notebook; the command line cannot publish "
-    "without them"
+    "the channels, the image type and the meaning of the masks are not part of this draft. When "
+    "every acquisition has the same channels, give --channels and --image-type (and declare masks "
+    "afterwards with declare-masks); otherwise answer them in the notebook"
 )
 REASON_TEXT = {
     NEW_UNIT: "a new folder joined it",
@@ -197,7 +197,7 @@ def describe_command(args: argparse.Namespace) -> int:
         if not args.strict and args.channels is not None:
             lines = draft_lines(draft, root, questions=False)
             return describe_fast(args, scan, draft, lines)
-        lines, blockers = draft_lines(draft, root), draft_blockers(draft)
+        lines, blockers = draft_lines(draft, root, strict=args.strict), draft_blockers(draft)
         if not args.strict:
             lines.append(FAST_HINT)
     ignored = _ignored_options(args, published=found is not None, output=output)
@@ -488,7 +488,9 @@ def _fast_options_given(args: argparse.Namespace) -> list[str]:
     return [name for name, used in given.items() if used]
 
 
-def draft_lines(draft: Draft, root: Path, *, questions: bool = True) -> list[str]:
+def draft_lines(
+    draft: Draft, root: Path, *, questions: bool = True, strict: bool = False
+) -> list[str]:
     """Return the plain-language report of a draft.
 
     Its open questions are listed unless ``questions`` is False: fast mode says itself which
@@ -521,7 +523,7 @@ def draft_lines(draft: Draft, root: Path, *, questions: bool = True) -> list[str
         out += ["", "References (condition is compared against)"]
         out += [f"  {c} -> {r}" for c, r in sorted(draft.references.items())]
     if questions:
-        out += question_lines(draft)
+        out += question_lines(draft, strict=strict)
     return out
 
 
