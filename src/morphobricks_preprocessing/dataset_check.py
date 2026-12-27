@@ -50,7 +50,7 @@ from .over_limit_advice import ADVISED, ConvertCommand, with_advice
 from .physical_check import undeclared_mask_types
 from .planes import DEFAULT_MEMORY_LIMIT, check_planes
 from .report_page_front import slices_note
-from .required_description import description_required_issue, is_published
+from .required_description import is_published, undescribed_issue
 from .run.check_step import mixed_kinds, suggested_review, write_check_report
 from .run.description_run import (
     check_description,
@@ -73,7 +73,8 @@ class DatasetCheck:
     """What validating a dataset found; nothing in it is confirmed for the user.
 
     ``refusal`` is ``A_DESCRIPTION_REQUIRED`` when the output folder holds no published
-    description (then nothing else ran), or ``axes_do_not_fit`` for roles that do not fit the
+    description (``experiment_not_found`` when the experiment folder does not exist; then nothing
+    else ran), or ``axes_do_not_fit`` for roles that do not fit the
     images' axes. ``preflight`` is the folder and header check;
     ``axis_review`` reviews the roles you gave, else the **suggested** ones: ``suggested_axes``
     (pass suggested roles to the run only once you confirmed them). ``taken_over`` names the
@@ -483,7 +484,7 @@ def validate_dataset(
     root = Path(experiment).resolve()
     output = Path(output_folder).resolve() if output_folder else default_output_folder(root)
     if not is_published(output):  # every run is described: nothing is read or written
-        return DatasetCheck(root, output, refusal=description_required_issue(output))
+        return DatasetCheck(root, output, refusal=undescribed_issue(root, output))
     recorded = usable(read_previous(output)[0])
     used = taken_over(
         recorded, exclude, masks_folder, mask_axes, missing_as_singleton, keep_z_stacks

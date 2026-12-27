@@ -17,6 +17,7 @@ from typing import Literal
 from .description_file import DESCRIPTION_FILENAME
 from .discovery import check_output_folder
 from .folder_rules import output_inside_masks_issues
+from .links import experiment_not_found_issues
 from .shell_words import by_hand_text, quote_word
 from .validation import ValidationIssue, error
 
@@ -81,6 +82,14 @@ def description_required_issue(output_folder: str | os.PathLike) -> ValidationIs
     )
 
 
+def undescribed_issue(
+    experiment_root: str | os.PathLike | None, output_folder: str | os.PathLike
+) -> ValidationIssue:
+    """Return why nothing can be read: ``experiment_not_found`` first, else no description."""
+    missing = experiment_not_found_issues(experiment_root)
+    return missing[0] if missing else description_required_issue(output_folder)
+
+
 def undescribed_issues(
     experiment_root: str | os.PathLike | None,
     output_folder: str | os.PathLike,
@@ -88,11 +97,11 @@ def undescribed_issues(
 ) -> list[ValidationIssue]:
     """Return the refusal of a run without a published description; nothing is read.
 
-    ``A_DESCRIPTION_REQUIRED``, then ``output_inside_experiment`` and ``output_inside_masks``
-    when the folders given say so: only their paths (and device and inode) are compared, no
-    image header and no recorded run is read.
+    ``experiment_not_found`` or else ``A_DESCRIPTION_REQUIRED``, then
+    ``output_inside_experiment`` and ``output_inside_masks`` when the folders given say so: only
+    their paths (and device and inode) are compared, no image header and no recorded run is read.
     """
-    issues = [description_required_issue(output_folder)]
+    issues = [undescribed_issue(experiment_root, output_folder)]
     if experiment_root is not None:
         issues.extend(check_output_folder(experiment_root, output_folder))
     if masks_folder:

@@ -34,7 +34,7 @@ from morphobricks_normalization.records import LEVELS, SINGLE
 
 from . import validation
 from .image_names import is_image_file_name, is_system_name, position_id
-from .links import LinkGuard, relative_inside, sorted_entries
+from .links import LinkGuard, experiment_not_found_issues, relative_inside, sorted_entries
 from .mask_names import mask_name_issues
 from .validation import ValidationIssue, agree, error, has_errors, plural, warning
 from .zarr_input import is_zarr_name
@@ -324,13 +324,8 @@ def discover_experiment(
         The leaf folders with their labels and every issue found.
     """
     root = Path(experiment_root).resolve()
-    if not root.is_dir():
-        issue = error(
-            "experiment_not_found",
-            f"The experiment folder {root} does not exist or is not a folder.",
-            action="Select an existing folder that contains your images.",
-        )
-        return DiscoveryResult(root=root, issues=(issue,))
+    if missing := experiment_not_found_issues(root):
+        return DiscoveryResult(root=root, issues=tuple(missing))
 
     walker = _Walker(root)
     walker.progress = progress

@@ -4,3 +4,5 @@
   The example ID in the refusal is made from the type's own name, never the ID of another mask type.
 - After `declare-masks`, the next commands name the images folder also before the first run, when the output
   folder is the default one beside it. Otherwise a line says that `EXPERIMENT` must be replaced first.
+- `check`, `run` and `masks` (and their Python functions) say first that the experiment folder does not exist,
+  instead of only that it has no description.
