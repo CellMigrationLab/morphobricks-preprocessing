@@ -22,6 +22,9 @@ For standalone Python or command-line use, install into a new environment with P
 python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.3"
 ```
 
+This guide works with v0.11.3. Some options in the advanced pages come with the version after it: keeping Z-stacks
+as volumes (`--keep-z-stacks`), the limits of the report page (`--image-fold-limit` and the others), cutting a
+tissue mask into cores (`--to-cores`) and planned folders (`--planned`).
 
 For optional dependencies, including OME-Zarr support, see [Installation in detail](advanced/installation.md).
 
@@ -258,7 +261,7 @@ See [Outputs and quality control](advanced/outputs-and-quality-control.md) to un
 
 If your analysis requires masks, complete the [mask registration and validation workflow](advanced/masks.md).
 
-On the command line, declare each mask type after `describe --publish` and before `run`: `run --masks` refuses a mask type that the description does not declare. Then check the masks:
+On the command line, declare each mask type after `describe --publish` and before `run`: `run --masks` refuses a mask type that the description does not declare. In this example `my_masks` holds only `Cells`. When it holds more types, give one `--type` for each, for example `--type Nuclei=instances --type Tissue=binary`, or leave a type out with `--ignore Tissue`. Then check the masks:
 
 ```bash
 morphobricks-preprocessing declare-masks --output my_experiment_MorphoBricks_Preprocessing --masks my_masks --type Cells=instances

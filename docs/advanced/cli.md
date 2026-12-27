@@ -210,7 +210,8 @@ tagging the channels again; a saved header name that a new tag drops is confirme
 | `--publish`, published description matches the folders | `Nothing to publish` | 0 |
 | `--publish`, published description differs only in the image headers | No answer is missing; the run stops until the headers fit | 1 |
 | `--publish`, published description no longer matches the folders | The new, gone or changed folders; the file is left as it is | 1 |
-| Fast-mode options (`--channels`, `--image-type`, `--accept-ids`, `--comparable`, `--confirmed-on`) or `--id` with a published description | Refused | 1 |
+| Fast-mode options (`--channels`, `--image-type`, `--accept-ids`, `--comparable`, `--confirmed-on`) with a published description, answers unchanged | Adds the new folders, or says that nothing changed ([below](#a-well-a-condition-or-a-day-added-later)) | 0 |
+| The same options with other answers, or `--id`, with a published description | Refused | 1 |
 | An error (experiment folder not found, unreadable description, refused ID) | The error | 1 |
 
 ### A well, a condition or a day added later
@@ -574,7 +575,8 @@ Read these warnings as prompts to look, not as verdicts:
 How to act on each warning is on [Outputs and quality control](outputs-and-quality-control.md).
 
 Exit status: 0 when the run completed, 1 when it was refused or stopped (an axis, mask,
-description or image error). Warnings never change it.
+description or image error), 3 when it completed without a damaged image, which it names.
+Other warnings never change it.
 
 ## Checking the masks (`masks`)
 

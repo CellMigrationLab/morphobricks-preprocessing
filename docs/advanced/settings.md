@@ -264,10 +264,11 @@ modifies and saves them with five functions that every brick exposes under the s
 keyword arguments of a run, and `cellpose_settings(settings)`, which gives the `[cellpose]`
 section as the settings of a segmentation.
 
-A settings file is TOML (JSON by its `.json` suffix), `settings_version = 1`, then `[common]`
+A settings file is TOML (JSON by its `.json` suffix), `settings_version = 1` (the default when left out), then `[common]`
 (the run: `mode`, `verify_content`, `workers`, `max_ram`, `memory_limit`, `bin_count`,
 `histogram_range`, `robust_quantiles`, `min_central_bins` and the intensity checks'
-`outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`) and `[cellpose]` (`model`, `device`,
+`outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`, with the
+[report page limits](#report-page-limits)) and `[cellpose]` (`model`, `device`,
 `diameter`, `flow_threshold`, `cellprob_threshold`, `normalize`, `batch_size`). It may keep
 only what it changes:
 
