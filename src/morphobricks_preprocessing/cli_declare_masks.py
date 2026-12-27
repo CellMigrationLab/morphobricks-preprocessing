@@ -175,8 +175,7 @@ def declare_masks_command(args: argparse.Namespace) -> int:
         )
     except MasksNotRegistered as exc:
         if exc.stage == "declare":
-            _refused(exc.cause, "Nothing was written.")
-            return _offer_change(args) if getattr(exc.cause, "changeable", False) else 1
+            return _not_declared(args, exc.cause)
         if exc.declared is not None and exc.declared.publication is not None:
             saved = (
                 f"Mask declarations saved to {exc.declared.publication.path}: "
@@ -206,10 +205,12 @@ def declare_masks_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def _offer_change(args: argparse.Namespace) -> int:
-    """Print the same command with ``--change-type``; return exit status 1."""
-    print("To change it, use this command:")
-    print("\n".join(change_type_lines(args.output, args.masks, args.types, args.ignore)))
+def _not_declared(args: argparse.Namespace, cause: Exception) -> int:
+    """Print the refusal, and the ``--change-type`` command where it helps; return exit status 1."""
+    _refused(cause, "Nothing was written.")
+    if getattr(cause, "changeable", False):
+        print("To change it, use this command:")
+        print("\n".join(change_type_lines(args.output, args.masks, args.types, args.ignore)))
     return 1
 
 
