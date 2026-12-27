@@ -18,3 +18,5 @@
 - `describe` warns when a name given with `--channels` is not among the channel names in the image headers, for
   example a typing error. Headers without names, or with numbers only, give no warning.
 - `describe` lists its open questions under the command-line options that answer them; the notebook comes second.
+- The guide says into which folder to go after `example --output example`, and what to change for that data. The
+  guide and the report page say that the control is marked in the notebook or Python, not on the command line.

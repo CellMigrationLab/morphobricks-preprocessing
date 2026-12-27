@@ -81,7 +81,14 @@ For more help, see the [detailed notebook instructions](advanced/user_guide.md#3
 
 ### Using Python or the command line
 
-**No images yet?** `morphobricks-preprocessing example --output example` writes 12 small public images with cell and nucleus masks: see [Example data](advanced/example-data.md).
+**No images yet?** `morphobricks-preprocessing example --output example` writes 12 small public images with cell and nucleus masks: see [Example data](advanced/example-data.md). The images are then in `example/my_experiment` and the masks in `example/my_masks`. To use them with the commands below, first go into the new folder:
+
+<!-- usage: example-folder -->
+```bash
+cd example
+```
+
+Then replace `COL,FN` with the channels of the example, `DNA,AGP,Mito`, and add `--type Nuclei=instances` for its second mask type.
 
 The examples below use an experiment with two conditions, one paired biological repeat and two channels: collagen (`COL`) and fibronectin (`FN`).
 
@@ -193,6 +200,10 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 ```
 
 The same steps in Python, and everything else about masks, are in [Masks](advanced/masks.md).
+
+### Mark the control
+
+The command line has no option for this. In the notebook, choose the control under "What is each condition compared against?" (step 1). In Python, give `reference` for each condition, as in [Explicit pairing](advanced/describe-your-experiment.md#explicit-pairing). Nothing in preprocessing depends on it.
 
 If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 

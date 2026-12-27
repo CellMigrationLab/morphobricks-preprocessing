@@ -22,6 +22,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import pytest
+
 import morphobricks_preprocessing as mp
 from doc_examples import example
 from manifest_digests import checked_manifest_digest
@@ -165,3 +167,32 @@ def test_the_settings_examples_save_the_same_file_and_run_the_same(tmp_path, mon
         routes[route] = written(folder)
     assert saved["python"] == saved["cli"]
     assert_routes_identical(routes, compare=COMPARE)
+
+
+def test_the_commands_run_on_the_example_data_in_the_folder_the_guide_names(tmp_path, monkeypatch):
+    """The commands say ``my_experiment``; ``example`` writes it one folder further down."""
+    text = USAGE.read_text(encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert main(["example", "--output", "example"]) == 0
+    (step,) = block("example-folder", "bash").split("\n")[:-1]
+    assert step == "cd example"
+    monkeypatch.chdir("example")
+    assert "replace `COL,FN` with the channels of the example, `DNA,AGP,Mito`" in text
+    assert "add `--type Nuclei=instances`" in text
+    lines = commands("first-analysis-cli")[:2]
+    masked = re.search(r"### If you have masks.*?```bash\n(.*?)```", text, re.S).group(1)
+    lines += [shlex.split(line) for line in masked.splitlines()]
+    for words in lines:
+        words = ["DNA,AGP,Mito" if word == "COL,FN" else word for word in words[1:]]
+        more = ["--type", "Nuclei=instances"] if words[0] == "declare-masks" else []
+        assert main([*words, *more]) == 0, words
+
+
+def test_the_guide_says_where_the_control_is_marked():
+    text = USAGE.read_text(encoding="utf-8")
+    section = text.split("### Mark the control", 1)[1].split("\n## ", 1)[0]
+    assert "The command line has no option for this." in section
+    from morphobricks_preprocessing.cli import build_parser
+
+    with pytest.raises(SystemExit):  # when an option comes, the guide must name it
+        build_parser().parse_args(["describe", "my_experiment", "--reference", "drug=ctrl"])
