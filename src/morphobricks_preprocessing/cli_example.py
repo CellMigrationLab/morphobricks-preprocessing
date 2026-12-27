@@ -47,11 +47,13 @@ def example_command(args: argparse.Namespace) -> int:
         print(f"Example not written: {exc}. Give --output a new folder.")
         return 1
     experiment = str(Path(folder, EXAMPLE_IMAGES))
-    print(f"Example written to {folder}: 12 images in {EXAMPLE_IMAGES}, their masks in")
-    print(f"{EXAMPLE_MASKS}, and README.md with the source and the licence.")
-    print(f"Channels, in this order: {','.join(EXAMPLE_CHANNELS)}.")
-    print("Next, look at the proposed description of the experiment:")
-    print(f"  morphobricks-preprocessing describe {quote_word(experiment)}")
-    for line in by_hand_lines(experiment):
-        print(line)
+    lines = [
+        f"Example written to {folder}: 12 images in {EXAMPLE_IMAGES}, their masks in "
+        f"{EXAMPLE_MASKS}, and README.md with the source and the licence.",
+        f"Channels, in this order: {','.join(EXAMPLE_CHANNELS)}.",
+        "Next, look at the proposed description of the experiment:",
+        f"  morphobricks-preprocessing describe {quote_word(experiment)}",
+        *by_hand_lines(experiment),
+    ]
+    print("\n".join(lines))
     return 0
