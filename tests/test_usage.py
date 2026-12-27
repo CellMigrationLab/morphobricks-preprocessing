@@ -174,8 +174,7 @@ def test_the_commands_run_on_the_example_data_in_the_folder_the_guide_names(tmp_
     text = USAGE.read_text(encoding="utf-8")
     monkeypatch.chdir(tmp_path)
     assert main(["example", "--output", "example"]) == 0
-    (step,) = block("example-folder", "bash").split("\n")[:-1]
-    assert step == "cd example"
+    assert "first go into the new folder with `cd example`" in text
     monkeypatch.chdir("example")
     assert "replace `COL,FN` with the channels of the example, `DNA,AGP,Mito`" in text
     assert "add `--type Nuclei=instances`" in text

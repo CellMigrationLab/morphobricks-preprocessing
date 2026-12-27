@@ -34,9 +34,7 @@ from .dataset_masks import (
 )
 from .description_rules import REPRESENTATIONS
 from .ignored_masks import IGNORED_FILENAME
-from .mask_declare import (
-    MaskDeclaration,
-)
+from .mask_declare import DeclaredMasks, MaskDeclaration
 from .printed_commands import by_hand_lines, option_text, quote_word
 from .run.reuse import experiment_beside, older_run_issues, recorded_experiment_root
 
@@ -120,17 +118,22 @@ mask type.""",
         "ignored; declaring an ignored type with --type uses it again",
     )
     declare.add_argument(
+        "--masks",
+        metavar="FOLDER",
+        help="external masks folder, used to check the mask-type names; the mask pixels are "
+        "checked later by the masks command",
+    )
+    return _with_change_type(declare)
+
+
+def _with_change_type(declare: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    """Add ``--change-type``, which corrects a declared representation; return the parser."""
+    declare.add_argument(
         "--change-type",
         action="store_true",
         help="correct the representation of a mask type that is already declared: give the "
         "right one with --type. Results made with the old one are not used any more; run "
         "preprocessing and the masks command again",
-    )
-    declare.add_argument(
-        "--masks",
-        metavar="FOLDER",
-        help="external masks folder, used to check the mask-type names; the mask pixels are "
-        "checked later by the masks command",
     )
     return declare
 
@@ -173,17 +176,11 @@ def declare_masks_command(args: argparse.Namespace) -> int:
     except MasksNotRegistered as exc:
         if exc.stage == "declare":
             _refused(exc.cause, "Nothing was written.")
-            if getattr(exc.cause, "changeable", False):
-                print("To change it, use this command:")
-                print(
-                    "\n".join(change_type_lines(args.output, args.masks, args.types, args.ignore))
-                )
-            return 1
+            return _offer_change(args) if getattr(exc.cause, "changeable", False) else 1
         if exc.declared is not None and exc.declared.publication is not None:
-            ids = (*exc.declared.added, *(key for key, _, _ in exc.declared.changed))
             saved = (
                 f"Mask declarations saved to {exc.declared.publication.path}: "
-                f"{', '.join(ids)}. The ignore list was not updated. The saved "
+                f"{', '.join(exc.declared.written)}. The ignore list was not updated. The saved "
                 "declarations remain in place."
             )
         else:
@@ -193,12 +190,7 @@ def declare_masks_command(args: argparse.Namespace) -> int:
     if declared is not None and declared.publication is None:
         print("Every mask type is declared as asked already; nothing was written.")
     elif declared is not None:
-        if declared.added:
-            print(f"Declared in {declared.publication.path}: {', '.join(declared.added)}.")
-        for key, old, new in declared.changed:
-            print(f"Changed in {declared.publication.path}: {key} was {old} and is now {new}.")
-        if declared.changed:
-            print(CHANGED)
+        _print_declared(declared)
     if done.ignore_changed:
         listed = ", ".join(done.ignored) if done.ignored else "none (the file was removed)"
         print(f"Mask types the runs skip ({IGNORED_FILENAME}): {listed}.")
@@ -212,6 +204,23 @@ def declare_masks_command(args: argparse.Namespace) -> int:
     ):
         print(line)
     return 0
+
+
+def _offer_change(args: argparse.Namespace) -> int:
+    """Print the same command with ``--change-type``; return exit status 1."""
+    print("To change it, use this command:")
+    print("\n".join(change_type_lines(args.output, args.masks, args.types, args.ignore)))
+    return 1
+
+
+def _print_declared(declared: DeclaredMasks) -> None:
+    """Print the mask IDs a publication added, and those whose representation it changed."""
+    if declared.added:
+        print(f"Declared in {declared.publication.path}: {', '.join(declared.added)}.")
+    for key, old, new in declared.changed:
+        print(f"Changed in {declared.publication.path}: {key} was {old} and is now {new}.")
+    if declared.changed:
+        print(CHANGED)
 
 
 def _warnings(output: str, masks: str | None, declarations: list[MaskDeclaration]) -> list[str]:

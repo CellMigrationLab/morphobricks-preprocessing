@@ -241,6 +241,11 @@ class DeclaredMasks:
     publication: Publication | None
     changed: tuple[tuple[str, str, str], ...] = ()
 
+    @property
+    def written(self) -> tuple[str, ...]:
+        """The IDs whose declaration the publication wrote: the added and the changed ones."""
+        return (*self.added, *(key for key, _, _ in self.changed))
+
 
 def declare_masks(
     output_folder: str | os.PathLike,

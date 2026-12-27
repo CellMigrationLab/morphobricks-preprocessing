@@ -81,14 +81,7 @@ For more help, see the [detailed notebook instructions](advanced/user_guide.md#3
 
 ### Using Python or the command line
 
-**No images yet?** `morphobricks-preprocessing example --output example` writes 12 small public images with cell and nucleus masks: see [Example data](advanced/example-data.md). The images are then in `example/my_experiment` and the masks in `example/my_masks`. To use them with the commands below, first go into the new folder:
-
-<!-- usage: example-folder -->
-```bash
-cd example
-```
-
-Then replace `COL,FN` with the channels of the example, `DNA,AGP,Mito`, and add `--type Nuclei=instances` for its second mask type.
+**No images yet?** `morphobricks-preprocessing example --output example` writes 12 small public images with cell and nucleus masks: see [Example data](advanced/example-data.md). The images are then in `example/my_experiment` and the masks in `example/my_masks`. To use them with the commands below, first go into the new folder with `cd example`. Then replace `COL,FN` with the channels of the example, `DNA,AGP,Mito`, and add `--type Nuclei=instances` for its second mask type.
 
 The examples below use an experiment with two conditions, one paired biological repeat and two channels: collagen (`COL`) and fibronectin (`FN`).
 

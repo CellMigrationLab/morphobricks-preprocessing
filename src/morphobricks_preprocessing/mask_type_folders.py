@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import os
 import zlib
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import numpy as np
+import tifffile
 
 from .mask_rules import SHOWN_VALUES, binary_dtype, binary_values_broken
 from .masks.header import first_series, open_tiff, reading_header
@@ -58,6 +59,24 @@ def not_whole_numbers(
     is read, so nothing returned does not say that the masks are valid; a mask that cannot be read
     is left to the run, which names its fault.
     """
+    found = _first_masks(masks_folder, types, _not_whole)
+    return tuple((shown, dtype) for _, shown, dtype in found)
+
+
+def _not_whole(mask: tifffile.TiffFile, shown: str) -> str | None:
+    dtype = first_series(mask, shown).dtype
+    return None if dtype is None or dtype.kind in "uib" else str(dtype)
+
+
+def _first_masks(
+    masks_folder: str | os.PathLike,
+    types: Iterable[str],
+    fault: Callable[[tifffile.TiffFile, str], str | None],
+) -> tuple[tuple[str, str, str], ...]:
+    """Return ``(type, file, fault)`` of each type whose first TIFF mask has that fault.
+
+    A type without a TIFF mask, or whose first mask cannot be read, is left out.
+    """
     folder = Path(masks_folder)
     found = []
     for name in types:
@@ -67,11 +86,11 @@ def not_whole_numbers(
         shown = first.relative_to(folder).as_posix()
         try:
             with reading_header(shown), open_tiff(first, shown) as tif:
-                dtype = first_series(tif, shown).dtype
-        except (OSError, ValueError):
+                text = fault(tif, shown)
+        except (OSError, ValueError, zlib.error):
             continue
-        if dtype is not None and dtype.kind not in "uib":
-            found.append((shown, str(dtype)))
+        if text is not None:
+            found.append((name, shown, text))
     return tuple(found)
 
 
@@ -84,25 +103,18 @@ def not_binary(
     the first mask only. A plane larger than the default memory limit, or one that cannot be read,
     is left to the mask step, which reads every mask.
     """
-    folder = Path(masks_folder)
-    found = []
-    for name in types:
-        first = first_mask(folder, name)
-        if first is None:
-            continue
-        shown = first.relative_to(folder).as_posix()
-        try:
-            with reading_header(shown), open_tiff(first, shown) as tif:
-                page = first_series(tif, shown).keyframe
-                if page.nbytes > DEFAULT_MEMORY_LIMIT or not binary_dtype(page.dtype):
-                    continue
-                values = [int(v) for v in np.unique(page.asarray()) if v != 0]
-        except (OSError, ValueError, zlib.error):
-            continue
-        if binary_values_broken(values):
-            more = ", ..." if len(values) > SHOWN_VALUES else ""
-            found.append((name, shown, ", ".join(map(str, values[:SHOWN_VALUES])) + more))
-    return tuple(found)
+    return _first_masks(masks_folder, types, _several_values)
+
+
+def _several_values(mask: tifffile.TiffFile, shown: str) -> str | None:
+    page = first_series(mask, shown).keyframe
+    if page.nbytes > DEFAULT_MEMORY_LIMIT or not binary_dtype(page.dtype):
+        return None
+    values = [int(v) for v in np.unique(page.asarray()) if v != 0]
+    if not binary_values_broken(values):
+        return None
+    more = ", ..." if len(values) > SHOWN_VALUES else ""
+    return ", ".join(map(str, values[:SHOWN_VALUES])) + more
 
 
 __all__ = ["first_mask", "missing_type_text", "not_binary", "not_whole_numbers"]

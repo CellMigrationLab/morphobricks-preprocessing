@@ -288,7 +288,7 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
   never changed by accident. When the declaration was wrong, `--change-type` changes it on purpose;
   the refusal prints that command. The mask keeps its ID. Results made with the old representation
   are not used any more: an analysis refuses the earlier run (`RUN_FOLDER_STALE`) and the earlier
-  mask check (`A_MASK_UNCHECKED`) until you ran `run` and `masks` again.
+  mask check (`A_MASK_UNCHECKED`) until you have run `run` and `masks` again.
 - `--masks` also checks each type against the masks folder (no folder there that differs only in
   upper or lower case). A type that has no folder and no masks there is named with the folders
   there are: a refusal when the type also needs an ID (`mask_type_not_found`), else a warning.

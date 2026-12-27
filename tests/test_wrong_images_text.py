@@ -12,6 +12,8 @@ import pytest
 
 from channel_images import write_channels
 from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.discovery import discover_experiment
+from test_discovery import issue, make_tree
 from test_python_api import _ome, experiment
 
 ODD = "ctrl/repeat_1/image_01.tif"
@@ -135,3 +137,21 @@ def test_headers_without_real_channel_names_give_no_warning(tmp_path, capsys, na
         write_channels(root / unit / "f.tif", names, ["cells", "blobs"], seed=seed)
     assert main(["describe", str(root), *STATED]) == 0
     assert "not among the channel names" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("top", ["my_masks/Cells", "Cells"])
+def test_masks_inside_the_images_folder_are_moved_out_never_up(tmp_path, top):
+    """By the folder's name, or because it repeats the images' folders (first user's test)."""
+    images = [f"{c}/rep_{r}/A0{r}/f.tif" for c in ("ctrl", "drug") for r in (1, 2)]
+    make_tree(tmp_path, [*images, *(f"{top}/{image}" for image in images)])
+    found = issue(discover_experiment(tmp_path), "folder_too_deep")
+    first = top.split("/")[0]
+    assert found.action.startswith(f"{first} looks like masks.")
+    assert "move them out of the experiment folder" in found.action
+    assert "with --masks" in found.action
+
+
+def test_images_one_folder_too_deep_are_still_moved_up(tmp_path):
+    make_tree(tmp_path, ["cond/bio/tech/extra/a.tif", "cond/bio/tech2/a.tif"])
+    found = issue(discover_experiment(tmp_path), "folder_too_deep")
+    assert found.action.startswith("Move the images up into the technical-repeat folder")
