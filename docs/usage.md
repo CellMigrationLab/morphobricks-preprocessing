@@ -183,6 +183,21 @@ morphobricks-preprocessing run my_experiment
 
 </details>
 
+### If you have masks
+
+After publishing the description, use these commands in place of the last two: declare each mask type, check and run with the masks folder, then check the masks. `run --masks` refuses a mask type that the description does not declare. In this example `my_masks` holds only `Cells`. When it holds more types, give one `--type` for each, for example `--type Nuclei=instances --type Tissue=binary`, or leave a type out with `--ignore Tissue`.
+
+```bash
+morphobricks-preprocessing declare-masks --output my_experiment_MorphoBricks_Preprocessing --masks my_masks --type Cells=instances
+morphobricks-preprocessing check my_experiment --masks my_masks
+morphobricks-preprocessing run my_experiment --masks my_masks
+morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessing
+```
+
+The same steps in Python, and everything else about masks, are in [Masks](advanced/masks.md).
+
+If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
+
 ## Change the settings
 
 **Optional — Keep the defaults for your first registration.**
@@ -256,20 +271,6 @@ Review the run report. In Python, also inspect `result.intensity.warnings` and `
 A successful run does not establish biological comparability, prove channel identity or guarantee segmentation accuracy. Some checks require sufficient images or biological repeats.
 
 See [Outputs and quality control](advanced/outputs-and-quality-control.md) to understand the checks and their limitations.
-
-### Working with masks
-
-If your analysis requires masks, complete the [mask registration and validation workflow](advanced/masks.md).
-
-On the command line, declare each mask type after `describe --publish` and before `run`: `run --masks` refuses a mask type that the description does not declare. In this example `my_masks` holds only `Cells`. When it holds more types, give one `--type` for each, for example `--type Nuclei=instances --type Tissue=binary`, or leave a type out with `--ignore Tissue`. Then check the masks:
-
-```bash
-morphobricks-preprocessing declare-masks --output my_experiment_MorphoBricks_Preprocessing --masks my_masks --type Cells=instances
-morphobricks-preprocessing run my_experiment --masks my_masks
-morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessing
-```
-
-If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 
 To review all of this at once, open `report.html` from the output folder in a web browser:
 every route writes the same page. [The report page](advanced/outputs-and-quality-control.md#the-report-page)
