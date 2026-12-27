@@ -13,6 +13,7 @@ from .entry_errors import (
     MissingSetting,
     entry_setting_invalid,
     entry_setting_missing,
+    refusal_text,
 )
 from .entry_record import (
     ENTRY_FILENAME,
@@ -62,6 +63,7 @@ __all__ = [
     "InvalidSetting",
     "MissingSetting",
     "entry_error_json",
+    "refusal_text",
     "entry_setting_invalid",
     "entry_setting_missing",
     "output_files",

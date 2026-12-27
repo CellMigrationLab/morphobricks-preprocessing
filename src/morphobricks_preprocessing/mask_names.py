@@ -38,6 +38,13 @@ MASK_FOLDER_WORDS = frozenset(
 ``CellLabels``), compared in any case after splitting the name into words."""
 
 
+MASKS_OUTSIDE = (
+    " If one of these folders holds masks, move it out of the experiment folder and give it with "
+    "--masks."
+)
+"""Added where images of one experiment lack dimensions: masks among them are a usual cause."""
+
+
 MASK_NAME_CODES = frozenset({"image_named_as_mask", "mask_folder_in_experiment"})
 """The codes of :func:`mask_name_issues`."""
 

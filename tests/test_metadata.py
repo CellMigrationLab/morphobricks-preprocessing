@@ -325,7 +325,7 @@ def test_missing_axis_is_reported_separately(tmp_path):
     report = inspect_images(tmp_path, ["a.tif", "b.tif"])
     found = issue(report.issues, "missing_axes")
     assert found.severity is Severity.ERROR
-    assert "axis review" in found.action
+    assert "axis review" in found.action and "holds masks, move it out" in found.action
 
 
 def test_missing_axes_with_two_longest_arrangements_is_inconsistent():
