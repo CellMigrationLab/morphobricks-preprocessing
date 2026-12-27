@@ -50,8 +50,6 @@ from .open_checks import Checking, quiet
 from .run_inputs import RunInputsError
 from .segmentation_cellpose_run import open_run
 
-APP_CELL = 3
-"""The combined notebook's cell holding the Preprocessing app."""
 NO_RUN = (
     "There is no finished preprocessing run in the app of cell 3 (no run yet, or a run that "
     "stopped). Run preprocessing in cell 3 (step Run) first, then run this cell again. To "

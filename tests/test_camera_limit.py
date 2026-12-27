@@ -11,7 +11,7 @@ from morphobricks_normalization.histogram import compute_plane_histogram
 from morphobricks_normalization.records import PlaneRecord
 
 from morphobricks_preprocessing.axes import prefill_mapping
-from morphobricks_preprocessing.camera_limit import CAMERA_LIMITS, CameraLimit, camera_limits, pile
+from morphobricks_preprocessing.camera_limit import CAMERA_LIMITS, CameraLimit, CameraLimits, pile
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_saturation import camera_card
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
@@ -60,11 +60,18 @@ def test_decimal_numbers_and_empty_planes_are_not_judged():
     assert pile(compute_plane_histogram(np.full((8, 8), np.nan, dtype="float32"))) == 0
 
 
+def cut_off(records):
+    limits = CameraLimits()
+    for item in records:
+        limits.add(item)
+    return limits.found()
+
+
 def test_an_image_with_a_higher_value_in_another_plane_is_not_cut_off():
     cut = [record(plane(*[4095] * 20), t) for t in (0, 1)]
-    assert camera_limits(cut) == (CameraLimit("a/r/x.tif", "DNA", 4095, 40),)
-    assert camera_limits([*cut, record(plane(9000), 2)]) == ()
-    assert camera_limits([record(plane(9000), 2), *cut]) == ()
+    assert cut_off(cut) == (CameraLimit("a/r/x.tif", "DNA", 4095, 40),)
+    assert cut_off([*cut, record(plane(9000), 2)]) == ()
+    assert cut_off([record(plane(9000), 2), *cut]) == ()
 
 
 def test_the_run_and_the_mask_step_find_the_same_and_the_page_says_it(tmp_path):

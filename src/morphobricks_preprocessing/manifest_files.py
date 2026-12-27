@@ -100,7 +100,7 @@ class FileEntry:
         The SHA-256 of the file's content (an OME-Zarr folder: of its files' paths and SHA-256s,
         :func:`.source_content.source_content_sha256`) in a ``verify_content`` run; else None.
     raw_channel_names
-        Header channel names, untrimmed; written only when not empty; not in :meth:`same_source`.
+        Header channel names, untrimmed; written only when not empty.
     channel_ids
         The image's canonical channel IDs in source order: its imaging unit's confirmed
         ``channels`` list (Stage 3, S3.3; units may list different channels). Required when
@@ -159,19 +159,6 @@ class FileEntry:
         """Return the entry with the sizes its ``shape`` and ``roles`` give (VC2)."""
         found = acquisition(self.shape, self.roles or ())
         return replace(self, shape=found.shape, **found.fields())
-
-    def same_source(self, other: FileEntry) -> bool:
-        """Return True if ``other`` describes the same unchanged file, read the same way."""
-        return (
-            self.relative_path == other.relative_path
-            and self.size == other.size
-            and self.mtime_ns == other.mtime_ns
-            and self.inventory_sha256 == other.inventory_sha256
-            and self.content_sha256 == other.content_sha256
-            and self.labels == other.labels
-            and self.axes == other.axes
-            and self.singleton_roles == other.singleton_roles
-        )
 
 
 def file_entry_for(  # noqa: PLR0913

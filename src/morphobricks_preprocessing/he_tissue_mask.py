@@ -116,9 +116,6 @@ OUTPUT_AXES = "YX"
 DISTRIBUTIONS = {"preprocessing": "morphobricks-preprocessing", "normalization": (
     "morphobricks-normalization"
 )}  # fmt: skip
-REGION_ONLY = (
-    "Use this mask as a region (declare it binary); in memory, never pass it as cell-mode labels."
-)
 
 
 @dataclass(frozen=True)

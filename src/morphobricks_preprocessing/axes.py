@@ -123,12 +123,6 @@ class AxisMapping:
         """Number of dimensions."""
         return len(self.axes)
 
-    @property
-    def plane_roles(self) -> tuple[str, ...]:
-        """The Z, C and T roles that give plane coordinates, in ``PLANE_ROLES`` order."""
-        present = set(self.roles) | set(self.singleton_roles)
-        return tuple(r for r in PLANE_ROLES if r in present)
-
     def index_of(self, role: str) -> int | None:
         """Return the dimension that has ``role``, or None if no dimension has it.
 

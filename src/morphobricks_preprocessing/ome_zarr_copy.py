@@ -65,7 +65,6 @@ STORES = (OME_TIFF, OME_ZARR)
 ZARR_COPY_SUFFIX = ".ome.zarr"
 NGFF_VERSION = "0.4"
 _AXIS_TYPES = {"T": "time", "C": "channel", "Z": "space", "Y": "space", "X": "space"}
-BITS_NOT_WRITTEN = "OME-NGFF 0.4 has no field for significant bits"
 CHUNK_SIDE = 1024
 """The largest chunk along Y and along X of an OME-Zarr copy (one plane along every other axis).
 
@@ -364,7 +363,6 @@ def write_projected_zarr(
 
 
 __all__ = [
-    "BITS_NOT_WRITTEN",
     "CHUNK_SIDE",
     "NGFF_VERSION",
     "OMERO_COLOUR",

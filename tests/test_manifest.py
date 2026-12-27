@@ -126,26 +126,6 @@ def test_root_level_files_have_root_as_folder():
     assert m.leaves == {".": ("single", "single", "single")}
 
 
-@pytest.mark.parametrize(
-    "change",
-    [
-        {"size": 101},
-        {"mtime_ns": 1},
-        {"axes": "CYX"},
-        {"singleton_roles": ("C",)},
-        {"labels": ("x", "rep", "single")},
-    ],
-)
-def test_same_source_detects_changes(change):
-    assert entry().same_source(entry())
-    assert not entry().same_source(entry(**change))
-
-
-def test_same_source_ignores_informational_fields():
-    assert entry().same_source(entry(plane_count=9, channel_names=("A",), significant_bits=12))
-    assert entry().same_source(entry(read_in_blocks=True))
-
-
 def test_read_in_blocks_round_trips_and_is_required(tmp_path):
     original = manifest(files=(entry(read_in_blocks=True), entry("cond/rep/b.tif")))
     path = write_manifest(original, tmp_path / "m.json")
