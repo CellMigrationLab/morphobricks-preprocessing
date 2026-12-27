@@ -345,3 +345,31 @@ def test_the_example_id_is_valid_and_free(name):
         used.add(given.mask_id)
         taken = MaskDeclaration(f"other{len(used)}", "binary", given.mask_id)
         base, _ = with_declared_masks(base, [taken])
+
+
+def test_the_next_commands_name_the_experiment_beside_its_default_output_folder(
+    described, tmp_path, monkeypatch, capsys
+):
+    """Before the first run nothing records the experiment, but the default folder's name does."""
+    run, masks = described
+    (tmp_path / "my images").mkdir()
+    shutil.copytree(run.experiment, tmp_path / "my images/exp 1")
+    output = tmp_path / "my images/exp 1_MorphoBricks_Preprocessing"
+    output.mkdir()
+    shutil.copy2(run.output / DESCRIPTION_FILENAME, output)
+    monkeypatch.chdir(tmp_path)
+    asked = ["declare-masks", "--type", "Cells=instances", "--masks", str(masks), "--output"]
+    assert main([*asked, os.path.join("my images", output.name)]) == 0
+    said = capsys.readouterr().out
+    assert "EXPERIMENT" not in said
+    assert pasted(said, "run")[1] == os.path.join("my images", "exp 1")
+    assert main(pasted(said, "run")) == 0 and main(pasted(said, "masks")) == 0
+
+    other = output.rename(tmp_path / "elsewhere")  # not known: said before the commands
+    shutil.rmtree(other)
+    other.mkdir()
+    shutil.copy2(run.output / DESCRIPTION_FILENAME, other)
+    capsys.readouterr()
+    assert main([*asked, "elsewhere"]) == 0
+    said = capsys.readouterr().out
+    assert "These commands do not work as they are: first replace EXPERIMENT" in said

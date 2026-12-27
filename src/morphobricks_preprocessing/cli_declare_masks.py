@@ -38,7 +38,7 @@ from .mask_declare import (
     MaskDeclaration,
 )
 from .printed_commands import by_hand_lines, option_text, quote_word
-from .run.reuse import older_run_issues, recorded_experiment_root
+from .run.reuse import experiment_beside, older_run_issues, recorded_experiment_root
 
 NO_MASKS_FOLDER = (
     "OME-Zarr label images are discovered automatically. External TIFF masks must be stored "
@@ -271,22 +271,30 @@ def next_commands(output: str, masks: str | None) -> list[str]:
 
     ``masks`` is the masks folder given, or None: the masks may then be OME-Zarr label images
     or a masks folder the run already records, which ``run`` finds without ``--masks``, so no
-    placeholder folder is named. The experiment folder is named (``EXPERIMENT``) unless a run
-    of the output folder records it, and the text then says to replace it.
+    placeholder folder is named. The experiment folder is left out when a run of the output folder
+    records it, and named when it is the one beside its default output folder; else the command
+    says ``EXPERIMENT``, and the text to replace it.
     """
     recorded, _ = recorded_experiment_root(Path(output).resolve())
-    target = ("" if recorded is not None else "EXPERIMENT ") + f"--output {quote_word(output)}"
+    beside = None if recorded is not None else experiment_beside(Path(output))
+    named = "EXPERIMENT " if beside is None else f"{quote_word(str(beside))} "
+    target = ("" if recorded is not None else named) + f"--output {quote_word(output)}"
     if masks is not None:
         option = f" --masks {quote_word(masks)}"
         lines = ["Next, run preprocessing with the masks folder, then check the masks:"]
     else:
         option = ""
         lines = ["Next, run preprocessing again, then check the masks:"]
-    if recorded is None:
-        lines.append("Replace EXPERIMENT below with the folder containing your original images.")
+    if recorded is None and beside is None:
+        lines.append(
+            "These commands do not work as they are: first replace EXPERIMENT with the folder "
+            "containing your original images."
+        )
     lines += [
         f"  morphobricks-preprocessing run {target}{option}",
         f"  morphobricks-preprocessing masks {target}{option}",
     ]
-    lines += by_hand_lines(output, masks or "")  # review bw B3: never in a command
+    lines += by_hand_lines(
+        str(beside or ""), output, masks or ""
+    )  # review bw B3: never in a command
     return lines if masks is not None else [*lines, NO_MASKS_FOLDER]

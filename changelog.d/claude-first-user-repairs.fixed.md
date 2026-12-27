@@ -2,3 +2,5 @@
   several values, with the command that corrects it. `masks` still checks every mask.
 - A misspelt mask type is said to be one: `declare-masks --masks` names the folders the masks folder holds.
   The example ID in the refusal is made from the type's own name, never the ID of another mask type.
+- After `declare-masks`, the next commands name the images folder also before the first run, when the output
+  folder is the default one beside it. Otherwise a line says that `EXPERIMENT` must be replaced first.
