@@ -1,7 +1,8 @@
 """``docs/advanced/settings.md`` documents every setting ``defaults.toml`` declares.
 
 Each declared setting has one row in its section's tables (``[common]`` under *Preprocessing
-settings*, ``[cellpose]`` under *Cellpose settings*), and the row's default is the declared one:
+settings*, ``[cellpose]`` under *Cellpose settings*, ``[live]`` under *Limits for a running
+acquisition*), and the row's default is the declared one:
 written as in TOML (``"restart"``, ``[0.01, 99.99]``, ``true``), or ``unset`` for a setting with
 no default. A setting added to ``defaults.toml`` without its row fails here.
 """
@@ -16,8 +17,12 @@ import morphobricks_preprocessing
 
 DEFAULTS = Path(morphobricks_preprocessing.__file__).with_name("defaults.toml")
 PAGE = Path(__file__).resolve().parents[1] / "docs" / "advanced" / "settings.md"
-SECTIONS = {"common": "## Preprocessing settings", "cellpose": "## Cellpose settings"}
-ROW = re.compile(r"^\| `([a-z_]+)` \| ([^|]*) \|", re.M)
+SECTIONS = {
+    "common": "## Preprocessing settings",
+    "cellpose": "## Cellpose settings",
+    "live": "## Limits for a running acquisition",
+}
+ROW = re.compile(r"^\| `([a-z0-9_]+)` \| ([^|]*) \|", re.M)
 
 
 def documented(section: str) -> dict[str, str]:

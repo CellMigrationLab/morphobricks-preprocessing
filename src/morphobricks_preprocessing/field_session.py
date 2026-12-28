@@ -21,6 +21,12 @@ the same for every image is done once:
 A mask of a type declared ``cellpose`` that somebody else saved is never replaced and never used
 without a word: the image is refused (``mask_already_there``). One that Cellpose made, as the record
 beside it says, is used: that of a first image, or of an image registered again after a stop.
+
+**Messages at once** are given when a *fields folder* is named, which holds the small runs: about
+the start (:attr:`FieldSession.at_start`) and about each image once it is registered
+(:mod:`.live_checks`). They never stop or drop an image. A session opened again on the same folder
+takes over the images registered before (:mod:`.live_images`). Only with limits of your own
+(``leave_out``) is an image marked as left out, with the value measured and the limit.
 """
 
 from __future__ import annotations
@@ -45,6 +51,10 @@ from .dataset_field import (
 from .field_files import FieldRefused, look, still_written
 from .field_segment import FieldSegmenter, RecordedWay
 from .field_source import FieldSource, read_source, source_state
+from .links import is_inside
+from .live_checks import LiveMessage
+from .live_images import LiveImages
+from .live_limits import LiveQualityLimits
 from .run.image_reads import ImageReads
 
 CELLPOSE, FOLDER = "cellpose", "folder"
@@ -68,11 +78,18 @@ class FieldSession:
     segmented_folder
         Needed for a mask from Cellpose: a folder outside the experiment. It gets one numbered
         small run for each image segmented, which the record of its mask names.
+    fields_folder
+        A folder outside the experiment, for the small runs of every image registered. Naming it
+        turns the messages on; every ``field_folder`` is then inside it.
+    leave_out
+        Your limits that leave an image out automatically (:func:`.settings.live_limits`); without
+        them no image is left out. Needs ``fields_folder``.
 
     Raises
     ------
     ValueError
-        For a source that is not one of :data:`SOURCES`, or no ``segmented_folder``.
+        For a source that is not one of :data:`SOURCES`, no ``segmented_folder``, or limits
+        without a ``fields_folder``.
     FieldRefused
         When the experiment has no usable run or does not have a mask declared here
         (:func:`.dataset_field.experiment_masks`), or Cellpose cannot make one as the first ones
@@ -86,6 +103,8 @@ class FieldSession:
         *,
         axes: AxisMapping | str | None = None,
         segmented_folder: str | os.PathLike[str] | None = None,
+        fields_folder: str | os.PathLike[str] | None = None,
+        leave_out: LiveQualityLimits | None = None,
     ) -> None:
         if wrong := {name: of for name, of in masks.items() if of not in SOURCES}:
             raise ValueError(f"masks: a source is one of {', '.join(SOURCES)}; found {wrong}")
@@ -94,10 +113,17 @@ class FieldSession:
         made = tuple(name for name, of in masks.items() if of == CELLPOSE)
         if made and segmented_folder is None:
             raise ValueError("segmented_folder: give a folder, for the masks Cellpose makes")
+        if leave_out is not None and fields_folder is None:
+            raise ValueError("fields_folder: give a folder, for the record of each image left out")
         self._segmented = Path(segmented_folder or "").resolve()
         self._read: tuple[object, FieldSource] | None = None
         self._headers: dict = {}
-        self._experiment().masks(self.sources)
+        source = self._experiment()
+        source.masks(self.sources)
+        self._live: LiveImages | None = None
+        if fields_folder is not None:
+            self._live = LiveImages(Path(fields_folder).resolve(), tuple(masks), leave_out)
+            self._live.use(source)
         self._segmenter = FieldSegmenter(self._run, made) if made else None
 
     def _experiment(self) -> FieldSource:
@@ -114,6 +140,19 @@ class FieldSession:
     def state(self) -> object:
         """Return what changes when the experiment is described, calibrated or run again."""
         return source_state(self._run)
+
+    @property
+    def at_start(self) -> tuple[LiveMessage, ...]:
+        """What to know before the first new image; empty without a ``fields_folder``."""
+        return () if self._live is None else self._live.at_start
+
+    def messages(self) -> Mapping[str, tuple[LiveMessage, ...]]:
+        """Return the messages about each image registered so far, by its path.
+
+        Compared with every image there is now: an image can stand out only once others are there.
+        Images registered by an earlier session on the same ``fields_folder`` are among them.
+        """
+        return {} if self._live is None else self._live.messages()
 
     @property
     def ways(self) -> Mapping[str, RecordedWay]:
@@ -155,18 +194,38 @@ class FieldSession:
         Returns
         -------
         RegisteredField
-            :attr:`~.dataset_field.RegisteredField.segmented` says how long Cellpose took.
+            :attr:`~.dataset_field.RegisteredField.segmented` says how long Cellpose took;
+            ``messages`` and ``left_out`` are given with a ``fields_folder``.
 
         Raises
         ------
         FieldRefused
             As :func:`.dataset_field.register_field` and
             :meth:`.field_segment.FieldSegmenter.segment`, and ``mask_already_there``.
+        ValueError
+            For a ``field_folder`` outside the session's ``fields_folder``.
         """
         source = self._experiment()
+        if self._live is not None:
+            if not is_inside(Path(field_folder).resolve(), self._live.folder):
+                raise ValueError(f"field_folder: give a folder inside {self._live.folder}")
+            self._live.use(source)
         reads = ImageReads(dict(self._headers))
         asked = Asked(self._axes, tuple(self.sources), settle_seconds, allow_zero_planes)
         path, name = field_path(source, image)
+        made = self._registered(source, path, name, field_folder, asked, reads)
+        return made if self._live is None else self._live.add(made)
+
+    def _registered(
+        self,
+        source: FieldSource,
+        path: Path,
+        name: str,
+        field_folder: str | os.PathLike,
+        asked: Asked,
+        reads: ImageReads,
+    ) -> RegisteredField:
+        """Register one image, its masks made first where Cellpose makes them."""
         try:
             if self._segmenter is None or self._segmenter.made_already(source, name):
                 return register_from(source, path, field_folder, asked, reads)

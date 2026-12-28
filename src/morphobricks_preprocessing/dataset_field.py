@@ -64,6 +64,8 @@ from .field_fit import experiment_issues, zero_planes
 from .field_masks import FieldMasks, check_masks, stated_mask_axes
 from .field_source import FieldSource, read_source
 from .links import is_inside
+from .live_checks import LiveMessage
+from .live_limits import LeftOut
 from .published_answers import published_answers, reopen
 from .run import RunResult, preflight
 from .run.image_reads import ImageReads
@@ -97,7 +99,8 @@ class RegisteredField:
     ``output_folder`` the folder to open with ``RunInputs.open``; ``record`` the
     :data:`FIELD_FILENAME` written once everything else is; ``run`` the run's own result.
     ``segmented`` is how many seconds Cellpose took to make its masks, None when it made none
-    (:class:`.field_session.FieldSession`).
+    (:class:`.field_session.FieldSession`). ``messages`` and ``left_out`` are what a session with
+    messages says of the image: what to know at once, and why your limits leave it out.
     """
 
     image: str
@@ -105,6 +108,8 @@ class RegisteredField:
     record: Path
     run: RunResult
     segmented: float | None = None
+    messages: tuple[LiveMessage, ...] = ()
+    left_out: tuple[LeftOut, ...] = ()
 
 
 @dataclass(frozen=True)

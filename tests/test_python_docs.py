@@ -46,7 +46,7 @@ OUT = "my_experiment_MorphoBricks_Preprocessing"
 DOCUMENTED = {
     PYTHON: {
         "quick-start", "changing-description", "reusing",
-        "one-field", "one-field-cellpose", "field-session",
+        "one-field", "one-field-cellpose", "field-session", "field-messages",
     },
     DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
     SETTINGS: {"settings-workflow", "settings-workflow-cli"},
@@ -93,6 +93,14 @@ def test_one_new_image_is_registered_as_a_run_of_its_own(tmp_path, monkeypatch):
     found = run_python(PYTHON, "one-field")
     image = "treated/repeat_01/field_03.tif"
     assert [f.relative_path for f in found["inputs"].manifest.files] == [image]
+
+
+def test_a_new_image_gives_its_messages(tmp_path, monkeypatch, capsys):
+    registered(tmp_path, monkeypatch)
+    _ome(tmp_path / "my_experiment" / "treated" / "repeat_01" / "field_03.tif", seed=3)
+    found = run_python(PYTHON, "field-messages")
+    assert "not_compared_yet" in capsys.readouterr().out
+    assert found["field"].left_out == ()
 
 
 @pytest.mark.parametrize("example", ["one-field-cellpose", "field-session"])
