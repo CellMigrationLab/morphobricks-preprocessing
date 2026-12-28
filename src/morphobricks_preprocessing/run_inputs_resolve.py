@@ -149,7 +149,10 @@ class ResolvingInputs:
         for channel_id in request.channel_ids:
             present = [f.relative_path for f in fovs if channel_id in f.channel_ids]
             missing = [f.relative_path for f in fovs if channel_id not in f.channel_ids]
-            lacking = scope_refusal(channel_id, "channel", missing, len(fovs), subset=subset)
+            has = [name for f in fovs for name in f.channel_ids or ()]
+            lacking = scope_refusal(
+                channel_id, "channel", missing, len(fovs), subset=subset, has=has
+            )
             refusals.extend(_some(lacking))
             covered.extend(coverage(channel_id, repeats, present))
         masks_table = read_checked(self.output_folder) if request.masks else None
@@ -183,12 +186,14 @@ class ResolvingInputs:
         declared, repeats = description.masks.get(mask_id), _repeats(fovs)
         if declared is None:
             missing = [f.relative_path for f in fovs]
-            refusal = scope_refusal(mask_id, "mask", missing, len(fovs), subset=subset)
+            has = self._masks_of(description, missing)
+            refusal = scope_refusal(mask_id, "mask", missing, len(fovs), subset=subset, has=has)
             return _some(refusal), coverage(mask_id, repeats, ())
         recorded = _mask_entries(self.manifest, declared.source_type)
         present = [f.relative_path for f in fovs if f.relative_path in recorded]
         missing = [f.relative_path for f in fovs if f.relative_path not in recorded]
-        refusals = _some(scope_refusal(mask_id, "mask", missing, len(fovs), subset=subset))
+        has = self._masks_of(description, missing)
+        refusals = _some(scope_refusal(mask_id, "mask", missing, len(fovs), subset=subset, has=has))
         unchecked = [
             recorded[path]["path"]
             for path in present
@@ -204,6 +209,14 @@ class ResolvingInputs:
         ]
         refusals.extend(_some(unchecked_refusal(mask_id, unchecked, len(present))))
         return refusals, coverage(mask_id, repeats, present)
+
+    def _masks_of(self, description: Description, images: list[str]) -> list[str]:
+        """Return the mask IDs that at least one of ``images`` has in the run's record."""
+        return [
+            mask_id
+            for mask_id, mask in sorted(description.masks.items())
+            if not _mask_entries(self.manifest, mask.source_type).keys().isdisjoint(images)
+        ]
 
     @staticmethod
     def _mask_selections(

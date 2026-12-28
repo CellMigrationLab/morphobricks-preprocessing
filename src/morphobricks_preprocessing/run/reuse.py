@@ -23,6 +23,7 @@ from morphobricks_normalization.table_format import (
 from ..axes import (
     AxisMapping,
 )
+from ..discovery import OUTPUT_FOLDER_SUFFIX
 from ..discovery_report import REPORT_FILENAME, WRITTEN
 from ..histogram_parts import PartsUnusable, record_parts
 from ..histogram_pools import compact
@@ -183,6 +184,21 @@ def read_previous(output: Path) -> tuple[RunManifest | None, str | None]:
     except ManifestFormatError as exc:
         logger.warning("Cannot read %s: %s", manifest_path, exc)
         return None, "the earlier run manifest could not be read"
+
+
+def experiment_beside(output: Path) -> Path | None:
+    """Return the experiment folder whose default output folder ``output`` is, if it is there.
+
+    The default output folder is ``<experiment>_MorphoBricks_Preprocessing`` beside the
+    experiment, so before the first run the folder of that name is the experiment. None for an
+    output folder of another name, or when no such folder is beside it. The path is written as
+    ``output`` is.
+    """
+    name = output.name.removesuffix(OUTPUT_FOLDER_SUFFIX)
+    if name in ("", output.name):
+        return None
+    beside = output.with_name(name)
+    return beside if beside.is_dir() else None
 
 
 def recorded_experiment_root(

@@ -15,6 +15,7 @@ or only how the run is carried out. The essential workflow (load, change, save, 
 | Run faster, or use less memory | `workers`, `max_ram`, `memory_limit` ([execution and memory](#execution-and-memory)) | No |
 | Change how histograms resolve intensities | `bin_count`, `histogram_range`, `robust_quantiles` ([histogram construction](#histogram-construction)) | Yes |
 | Get fewer or more quality warnings | `outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`, `min_central_bins` ([intensity quality checks](#intensity-quality-checks)) | No |
+| Have the report page name more or less | `image_fold_limit` and others ([report page limits](#report-page-limits)) | No |
 | Segment cells or nuclei differently | `model`, `diameter`, thresholds ([Cellpose settings](#cellpose-settings-cellpose)) | The masks, not the histograms |
 
 Every setting is declared once, with its default, unit and help, in the package's
@@ -40,7 +41,8 @@ reviewed and published; settings may change from run to run.
 
 **Affects** says what a change can alter: *measurements* (the values in
 `plane_histograms.parquet`), *warnings* (only the intensity quality warnings; no value changes),
-or *execution* (how the run works; the results are the same).
+*report page* (what `report.html` names), *findings list* (`report_findings.json`, which later
+programs repeat), or *execution* (how the run works; the results are the same).
 
 ### Reuse and verification
 
@@ -94,6 +96,45 @@ never change a value and never stop a run.
 | `min_images` | `5` | images | The fewest images of a condition and biological repeat an image-outlier comparison needs; smaller groups are not compared. It does not apply to the comparison of biological repeats. | warnings |
 | `repeat_fold_limit` | `1.5` | ratio | Two biological repeats of a condition are reported (`repeat_intensity_shift`) when the brightest is this many times the dimmest or more, in the mean of their images' medians or 99.8th percentiles; above 1. Compared from 2 repeats on. Raise it when the staining varies more than this from day to day and you know it. | warnings |
 
+### Report page limits
+
+From which size the report page names something. They never change a value, and no image is read
+again for them. `saturated_signal_limit` and `lost_tissue_limit` also decide the run's warnings
+`saturated_signal` and `tissue_mostly_lost`. The page states the limits its cards use, except `near_zero_limit`.
+
+The run records them in `run_execution.json`, not in `run_manifest.json`: a run with another limit
+is the same measurement, and later measurements stay valid. The list of what to solve before
+conditions are compared (`report_findings.json`) can change, and later programs repeat it: after you
+change a limit, programs that already measured keep their older list until they measure into a new
+output folder. A program that uses its finished output again warns when the list has changed since. A page made again (the mask
+step) uses the recorded ones. In Python they are `report_limits.ReportLimits`, given as
+`RunMode(report_limits=...)`; in the notebook they
+are under **Check settings**, **Advanced: limits of the report page**. For example, to have only
+images 3-fold or more brighter or dimmer stand out, put `image_fold_limit = 3` under `[common]` in
+the settings file, or add `--image-fold-limit 3` to the `run` command.
+
+| Setting | Default | Unit | What it does, and when to change it | Affects |
+|---|---|---|---|---|
+| `image_fold_limit` | `2.0` | ratio | An image this many times brighter or dimmer than the others of its biological repeat stands out; above 1. Raise it if normal images are named, lower it to see smaller differences. | report page, findings list |
+| `saturated_image_fold_limit` | `1.5` | ratio | The same for an image where saturated pixels hide how large the difference is; above 1. If `image_fold_limit` is smaller, that one is used. | report page, findings list |
+| `background_fold_limit` | `1.5` | ratio | Conditions are named when the background (the darkest pixels) of one is this many times that of another; above 1. | report page, findings list |
+| `outlined_area_fold_limit` | `1.5` | ratio | Cells may have no outline in a condition when its bright area is this many times the outlined area, and this many times what it is in the lowest condition; above 1. | report page, findings list |
+| `saturated_signal_limit` | `0.05` | fraction | An image is named when more than this share of its signal (the pixels brighter than its own threshold) is saturated; between 0 and 1 (0.05 is 5 %). | report page, warnings, findings list |
+| `lost_tissue_limit` | `0.5` | fraction | A colour (H&E) image has lost most of its tissue when it has less than this share of the tissue of the other images of its repeat; between 0 and 1. | report page, warnings, findings list |
+| `dark_time_point_limit` | `0.85` | fraction | A time point is dark when its brightest pixels are below this share of those before and after it; between 0 and 1. Works together with `dark_time_point_steps`: both must hold. | report page, findings list |
+| `dark_time_point_steps` | `5.0` | usual changes | A time point is dark only when the drop is also this many times the usual change from one time point to the next in that film; at least 0. Works together with `dark_time_point_limit`. | report page, findings list |
+| `film_change_fold_limit` | `2.0` | ratio | A film grows brighter or dimmer when its last time points are this many times brighter or dimmer than its first; above 1. Works together with `film_trend_limit`: both must hold. | report page, findings list |
+| `film_trend_limit` | `0.85` | correlation | A film grows brighter or dimmer only when its brightness also follows time this closely (rank correlation: 1 is always in the same direction); between 0 and 1. Works together with `film_change_fold_limit`. | report page, findings list |
+| `cut_objects_limit` | `0.1` | fraction | Objects cut by the first or last slice of the Z-stacks are named from this share of a condition's objects; between 0 and 1 (0.1 is 10 %). | report page, findings list |
+| `unmatched_outlines_limit` | `0.2` | fraction | Outlines without their partner, such as cells without a nucleus, are named from this share of a condition's outlines; between 0 and 1 (0.2 is 20 %). | report page, findings list |
+| `clear_stain_limit` | `0.65` | separation | The check for cells without an outline uses only images whose stain stands out from the background more than this (`otsu_separation` in `image_qc.csv`; noise alone gives 0.64); between 0 and 1. | report page, findings list |
+| `near_zero_limit` | `10.0` | grey levels | Two values both below this many grey levels are not compared: 3 against 0.5 is not a 6-fold difference; at least 0. | report page, findings list |
+| `image_area_fold_limit` | `1.25` | ratio | The images do not show the same area when the largest area is this many times the smallest; above 1. | report page, findings list |
+
+Not settings: the limits of the light check (uneven light and fixed shadows) and of the check
+whether a mask fits its image, because they are used while the images are read, and those of the
+channel check, which the run manifest records together.
+
 ## Cellpose settings (`[cellpose]`)
 
 These configure the optional Cellpose segmentation
@@ -126,7 +167,8 @@ are loaded, updated or saved, naming it.
 2. otherwise the previous run's value, for settings that support inheritance:
    `bin_count` (for the pixel type it was recorded for), `histogram_range`,
    `robust_quantiles`, `min_central_bins`, `outlier_limit`, `saturation_limit`,
-   `min_images`, `repeat_fold_limit` and `verify_content`;
+   `min_images`, `repeat_fold_limit`, the [report page limits](#report-page-limits) and
+   `verify_content`;
 3. otherwise the default.
 
 The execution settings `mode`, `workers`, `max_ram` and `memory_limit` do not inherit.
@@ -223,10 +265,11 @@ modifies and saves them with five functions that every brick exposes under the s
 keyword arguments of a run, and `cellpose_settings(settings)`, which gives the `[cellpose]`
 section as the settings of a segmentation.
 
-A settings file is TOML (JSON by its `.json` suffix), `settings_version = 1`, then `[common]`
+A settings file is TOML (JSON by its `.json` suffix), `settings_version = 1` (the default when left out), then `[common]`
 (the run: `mode`, `verify_content`, `workers`, `max_ram`, `memory_limit`, `bin_count`,
 `histogram_range`, `robust_quantiles`, `min_central_bins` and the intensity checks'
-`outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`) and `[cellpose]` (`model`, `device`,
+`outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`, with the
+[report page limits](#report-page-limits)) and `[cellpose]` (`model`, `device`,
 `diameter`, `flow_threshold`, `cellprob_threshold`, `normalize`, `batch_size`). It may keep
 only what it changes:
 

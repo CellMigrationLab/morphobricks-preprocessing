@@ -198,10 +198,12 @@ def axis_check_summary(review: AxisReview, *, given: bool = True) -> str:
     )
 
 
-def preflight_summary(pre: Preflight, title: str = "Suggested axis roles (please check):") -> str:
+def preflight_summary(
+    pre: Preflight, title: str = "Suggested axis roles (please check):", role_open: bool = False
+) -> str:
     """Summarise pass 1: what will be analysed, what is skipped, pixel type and axes.
 
-    ``title`` says whose the axis roles are.
+    ``title`` says whose the axis roles are; ``role_open``, that an axis still needs one.
     """
     discovery, metadata = pre.discovery, pre.metadata
     lines = [f"Experiment folder: {discovery.root}"]
@@ -236,7 +238,8 @@ def preflight_summary(pre: Preflight, title: str = "Suggested axis roles (please
         lines.append(mapping_summary(pre.suggested_mapping, metadata.files))
     elif arrangements:
         lines.append("No axis mapping can be suggested: the images' dimensions conflict.")
-    lines.append(f"Checks: {issue_counts(pre.issues)}")
+    unsaid = role_open and not pre.issues  # then "no problems found" would not be true
+    lines.append(f"Checks: {'an axis still needs a role' if unsaid else issue_counts(pre.issues)}")
     return "\n".join(lines)
 
 

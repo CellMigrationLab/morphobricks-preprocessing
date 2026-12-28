@@ -341,7 +341,7 @@ def control_card(inputs: PageInputs) -> list[Action]:
             (
                 "If one is the control: in the notebook, open this experiment again and choose it "
                 "under “What is each condition compared against?” (step 1), then run "
-                "preprocessing again.",
+                "preprocessing again. The command line has no option for this.",
                 "If there is no control, nothing needs to be done.",
             ),
             "",

@@ -29,6 +29,7 @@ a new binary region mask (Spec ADR 0005 BM15; the ``he-mask`` extra).
 the published description, so that ``run --masks`` accepts them (#587).
 ``settings`` (:mod:`.cli_settings`) writes the effective settings (the defaults, or a settings
 file merged onto them) to a file or the standard output (Spec ADR 0011); it reads no experiment.
+``example`` (:mod:`.cli_example`) writes the small example experiment the package holds.
 All exit with status 1 when they report an error (an error blocks processing) and 0
 otherwise; argparse exits with 2 on options it cannot read.
 """
@@ -48,8 +49,9 @@ from .cli_convert import add_convert_parser, convert_command, originals_scope
 from .cli_convert_mask import add_convert_mask_parser, convert_mask_command
 from .cli_declare_masks import add_declare_masks_parser, declare_masks_command
 from .cli_describe import add_describe_parser, describe_command
+from .cli_example import add_example_parser, example_command
 from .cli_masks import add_masks_arguments, masks_command
-from .cli_next_steps import cost_text, role_needed, role_steps
+from .cli_next_steps import cost_text, role_needed, role_steps, slices_lines
 from .cli_run import (
     REUSED_MISSING,
     add_axes,
@@ -185,6 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_tissue_mask_parser(commands)
     add_declare_masks_parser(commands)
     add_settings_parser(commands)
+    add_example_parser(commands)
     return parser
 
 
@@ -194,6 +197,7 @@ _STANDALONE = {
     "tissue-mask": tissue_mask_command,
     "declare-masks": declare_masks_command,
     "settings": settings_command,
+    "example": example_command,
 }
 """The commands that open what they need themselves (no log, lock or recorded experiment)."""
 
@@ -380,7 +384,8 @@ def _check(args: argparse.Namespace) -> int:
         axes=args.axes,
     )
     if found.preflight is not None and found.refusal is not None:  # with the words of 'run'
-        print(axes_problem_text(found.refusal.code, found.preflight, args.axes))
+        single = bool(args.missing_as_singleton)
+        print(axes_problem_text(found.refusal.code, found.preflight, args.axes, single))
         return 1
     if found.refusal is not None:  # every run is described: nothing is read or written
         print(format_issues([found.refusal]))
@@ -397,7 +402,8 @@ def _check(args: argparse.Namespace) -> int:
     title = () if args.axes is None else ("Axis roles you gave:",)
     if found.run_axes is not None and found.run_axes.recorded:
         title = ("Axis roles, as confirmed for the earlier run (the next run uses them):",)
-    print(preflight_summary(pre, *title))
+    role_open = bool(found.run_axes and found.run_axes.choices)
+    print(preflight_summary(pre, *title, role_open=role_open))
     if pre.discovery.leaves:
         print()
         print(label_tree(pre.discovery))
@@ -471,6 +477,11 @@ def _print_image_type(found: DatasetCheck) -> None:
     )
 
 
+HEADERS_ONLY = (
+    "Only the headers were read: an image whose pixels are damaged is found when run reads it."
+)
+
+
 def check_status(
     args: argparse.Namespace,
     path: Path | None,
@@ -510,7 +521,7 @@ def check_status(
             "Review the warnings and axis roles above, then run preprocessing:\n"
             f"  {command}{given}{options}"
         )
-    return f"Header check passed.{saved} {text}" + by_hand_text(
+    return f"Header check passed.{saved} {HEADERS_ONLY}\n{text}" + by_hand_text(
         args.experiment,
         args.output or "",
         *args.exclude,
@@ -529,6 +540,8 @@ def _print_found(pre: Preflight) -> None:
         print(f"\n{calibration_summary(pre.calibration.calibration)}")
     if missing := without_pixel_size(pre.calibration.sizes):
         print(f"\n{missing}")
+    for line in slices_lines(pre.metadata.files):
+        print(line)
 
 
 def _log_refusal(args: argparse.Namespace) -> str | None:

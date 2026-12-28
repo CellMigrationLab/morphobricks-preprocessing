@@ -20,6 +20,7 @@ from .image_type import RGB
 from .intensity import IMAGE_CODES, IMAGE_INTENSITY_OUTLIER
 from .manifest_volume import VOLUME
 from .report_kit import esc, table_html
+from .report_limits import ReportLimits
 from .report_page_data import pixels_line
 from .report_page_design import (
     NO_CONDITION,
@@ -45,8 +46,8 @@ from .report_page_masks import mask_facts
 from .report_page_model import Action, PageInputs, Shot
 from .report_page_objects import Counts, count_text, object_counts, stack_counts
 from .report_page_outlines import (
-    LIMIT,
     doubtful_images,
+    limit_text,
     missing_outlines,
     missing_title,
     never_checked,
@@ -77,12 +78,14 @@ def flagged_images(inputs: PageInputs) -> set[str]:
     }
 
 
-_MARKS = (
-    "The last column is about the outlines only: a condition with “no warning” there can still "
-    "have a card below on something else, such as its background. Many outlines may be missing "
-    f"where the bright stain covers much more of the image than the outlines. {LIMIT} "
-    "Not checked: too few images could be used."
-)
+def _marks(limits: ReportLimits) -> str:
+    """Return what the column on the outlines says and does not say."""
+    return (
+        "The last column is about the outlines only: a condition with “no warning” there can still "
+        "have a card below on something else, such as its background. Many outlines may be missing "
+        f"where the bright stain covers much more of the image than the outlines. "
+        f"{limit_text(limits)} Not checked: too few images could be used."
+    )
 
 
 def _spread(values: Sequence[float]) -> str:
@@ -125,7 +128,7 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
     numeric = range(1, len(headers))
     table = table_html((*headers, *(["outlines"] if marks else [])), rows, numeric=numeric)
     never = named(never_checked(inputs, [c.name for c in counts]))
-    note = _MARKS + (f" Not checked in any condition: {never}." if never else "")
+    note = _marks(inputs.limits) + (f" Not checked in any condition: {never}." if never else "")
     return table + (f'<p class="note">{esc(note)}</p>' if marks else "")
 
 

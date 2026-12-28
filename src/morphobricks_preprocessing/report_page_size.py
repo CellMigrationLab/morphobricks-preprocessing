@@ -6,7 +6,7 @@ the warnings ``different_sizes``, ``different_pixel_sizes``, ``missing_pixel_siz
 ``W_AXIS_UNCALIBRATED`` (:func:`told_codes`), which stay recorded:
 
 - every pixel size known: the areas, in µm². "Please check" when the largest is
-  :data:`LARGER_AREA` times the smallest or more, else a note (owner decision D53);
+  ``image_area_fold_limit`` times the smallest or more, else a note (owner decision D53);
 - some or no pixel size known: the same card asks for it, and says what is known in pixels.
 
 Images the user stated as measured in pixels, and Z steps stated so, are not asked for: one plain
@@ -37,8 +37,6 @@ from .report_page_model import About, Action, PageInputs
 from .size_checks import role_size
 from .validation import plural
 
-LARGER_AREA = 1.25
-"""From this many times the smallest area, the largest is "Please check" (owner decision D53)."""
 SAME_AREA = 1.01
 """Areas up to this many times the smallest are called the same."""
 _STATE = (
@@ -198,14 +196,16 @@ def size_card(inputs: PageInputs) -> list[Action]:
         return []
     if sizes is None or not (sizes.pixels_differ or sizes.size_differs):
         return []
-    larger = sizes.ratio >= LARGER_AREA
+    limit = inputs.limits.image_area_fold_limit
+    larger = sizes.ratio >= limit
     return [
         Action(
             "check" if larger else "know",
             _title(sizes, larger),
-            _found(sizes, larger),
+            _found(sizes, larger, limit),
             _steps(sizes, larger),
-            _table(inputs, sizes),
+            _table(inputs, sizes)
+            + f'<p class="note">“Please check” from {limit:g} times the smallest area.</p>',
             ("data",),
             about=About("different_pixel_sizes" if sizes.size_differs else "different_sizes"),
         )
@@ -314,7 +314,7 @@ def _title(sizes: _Sizes, larger: bool) -> str:
     return "The images show about the same area, but differ in height or width"
 
 
-def _found(sizes: _Sizes, larger: bool) -> str:
+def _found(sizes: _Sizes, larger: bool, limit: float) -> str:
     """Say the pixels, the size of a pixel, then the area they give."""
     low, high = _ends(sizes.known, "pixel")
     size = (
@@ -326,8 +326,8 @@ def _found(sizes: _Sizes, larger: bool) -> str:
     low, high = _ends(sizes.known, "area")
     if sizes.ratio > SAME_AREA:
         area = (
-            f"By these sizes, the largest image shows {_times(sizes.ratio)} times the area of "
-            f"the smallest ({_number(low.area)} to {_number(high.area)} µm²)."
+            f"By these sizes, the largest image shows {_times(sizes.ratio, limit)} times the area "
+            f"of the smallest ({_number(low.area)} to {_number(high.area)} µm²)."
         )
     else:
         area = f"By these sizes, every image shows about the same area ({_number(high.area)} µm²)."
@@ -400,7 +400,8 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
         low, high = _ends(sizes.images, "count")
         found += f" {_pixels(sizes.images)}"
         if (ratio := high.count / low.count) > SAME_AREA:
-            found += f": the largest has {_times(ratio)} times as many pixels as the smallest"
+            times = _times(ratio, inputs.limits.image_area_fold_limit)
+            found += f": the largest has {times} times as many pixels as the smallest"
         found += "."
     may = "images may show a larger area than others"
     unknown = "Whether all the images show the same area is not known."
@@ -455,11 +456,12 @@ def _number(value: float) -> str:
     return f"{value:,.0f}" if value >= 100 else f"{value:.3g}"
 
 
-def _times(ratio: float) -> str:
+def _times(ratio: float, limit: float) -> str:
     """Return a ratio: 3 digits below 2, then 2, whole from 100; never rounded up to the limit."""
-    if ratio < LARGER_AREA:
-        ratio = min(ratio, LARGER_AREA - 0.01)
-    return f"{ratio:,.0f}" if ratio >= 100 else f"{ratio:.3g}" if ratio < 2 else f"{ratio:.2g}"
+    if ratio < limit:
+        ratio = min(ratio, limit - 0.01)
+    digits = 3 if ratio < max(2, limit) else 2
+    return f"{ratio:,.0f}" if ratio >= 100 else f"{ratio:.{digits}g}"
 
 
 def _by(pair: tuple[float, float]) -> str:
@@ -545,7 +547,6 @@ def _name(path: str) -> str:
 
 __all__ = [
     "data_facts",
-    "LARGER_AREA",
     "SAME_AREA",
     "pixel_micrometres",
     "settled_codes",

@@ -63,7 +63,7 @@ from ..masks.parts import CHUNKS, PAGES
 from ..masks.read import memory_beside_plane
 from ..open_checks import Checking
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
-from ..required_description import description_required_issue, is_published
+from ..required_description import description_required_issue, is_published, undescribed_issue
 from ..validation import ValidationIssue, has_errors, plural, warning
 from ._damaged_step import damaged_headers
 from .description_run import RunDescription, load_description
@@ -249,7 +249,7 @@ def prepare_mask_step(
     """
     limit = _memory_limit(memory_limit)
     if output_folder and not is_published(output_folder):  # before the recorded run is read
-        refusal = description_required_issue(Path(output_folder))
+        refusal = undescribed_issue(experiment_root, Path(output_folder))
         return MaskStep(preflight=None, output_folder=None, refusal=refusal)
     if output_folder and (newer := newer_run_issues(Path(output_folder))):  # Spec A14
         return MaskStep(preflight=None, output_folder=None, refusal=newer[0])
@@ -263,7 +263,7 @@ def prepare_mask_step(
     root = Path(experiment_root).resolve()
     output = Path(output_folder) if output_folder else default_output_folder(root)
     if not is_published(output):
-        refusal = description_required_issue(output)
+        refusal = undescribed_issue(root, output)
         return MaskStep(preflight=None, output_folder=None, refusal=refusal)
     if not output_folder and (newer := newer_run_issues(output)):  # the default output folder
         return MaskStep(preflight=None, output_folder=None, refusal=newer[0])

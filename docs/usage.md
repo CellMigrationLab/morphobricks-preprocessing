@@ -19,9 +19,8 @@ The provided notebook installs the package automatically. If you are using the n
 For standalone Python or command-line use, install into a new environment with Python 3.11 to 3.14 and Git:
 
 ```bash
-python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.11.3"
+python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.12.0"
 ```
-
 
 For optional dependencies, including OME-Zarr support, see [Installation in detail](advanced/installation.md).
 
@@ -81,6 +80,8 @@ Leave the optional mask step empty if you do not have masks. If your images are 
 For more help, see the [detailed notebook instructions](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app).
 
 ### Using Python or the command line
+
+**No images yet?** `morphobricks-preprocessing example --output example` writes 12 small public images with cell and nucleus masks: see [Example data](advanced/example-data.md). The images are then in `example/my_experiment` and the masks in `example/my_masks`. To use them with the commands below, first go into the new folder with `cd example`. Then replace `COL,FN` with the channels of the example, `DNA,AGP,Mito`, and add `--type Nuclei=instances` for its second mask type.
 
 The examples below use an experiment with two conditions, one paired biological repeat and two channels: collagen (`COL`) and fibronectin (`FN`).
 
@@ -180,6 +181,25 @@ morphobricks-preprocessing run my_experiment
 
 </details>
 
+### If you have masks
+
+After publishing the description, use these commands in place of the last two: declare each mask type, check and run with the masks folder, then check the masks. `run --masks` refuses a mask type that the description does not declare. In this example `my_masks` holds only `Cells`. When it holds more types, give one `--type` for each, for example `--type Nuclei=instances --type Tissue=binary`, or leave a type out with `--ignore Tissue`.
+
+```bash
+morphobricks-preprocessing declare-masks --output my_experiment_MorphoBricks_Preprocessing --masks my_masks --type Cells=instances
+morphobricks-preprocessing check my_experiment --masks my_masks
+morphobricks-preprocessing run my_experiment --masks my_masks
+morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessing
+```
+
+The same steps in Python, and everything else about masks, are in [Masks](advanced/masks.md).
+
+### Mark the control
+
+The command line has no option for this. In the notebook, choose the control under "What is each condition compared against?" (step 1). In Python, give `reference` for each condition, as in [Explicit pairing](advanced/describe-your-experiment.md#explicit-pairing). Nothing in preprocessing depends on it.
+
+If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
+
 ## Change the settings
 
 **Optional — Keep the defaults for your first registration.**
@@ -253,20 +273,6 @@ Review the run report. In Python, also inspect `result.intensity.warnings` and `
 A successful run does not establish biological comparability, prove channel identity or guarantee segmentation accuracy. Some checks require sufficient images or biological repeats.
 
 See [Outputs and quality control](advanced/outputs-and-quality-control.md) to understand the checks and their limitations.
-
-### Working with masks
-
-If your analysis requires masks, complete the [mask registration and validation workflow](advanced/masks.md).
-
-On the command line, declare each mask type after `describe --publish` and before `run`: `run --masks` refuses a mask type that the description does not declare. Then check the masks:
-
-```bash
-morphobricks-preprocessing declare-masks --output my_experiment_MorphoBricks_Preprocessing --masks my_masks --type Cells=instances
-morphobricks-preprocessing run my_experiment --masks my_masks
-morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessing
-```
-
-If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 
 To review all of this at once, open `report.html` from the output folder in a web browser:
 every route writes the same page. [The report page](advanced/outputs-and-quality-control.md#the-report-page)

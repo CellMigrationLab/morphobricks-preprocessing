@@ -5,7 +5,7 @@ hides what they look for. These look at the signal only:
 
 - ``saturated_signal``: the saturated pixels as a share of the pixels above the image's own
   threshold (the Otsu threshold image QC already measured, ``foreground_fraction``), above
-  :data:`SATURATED_LIMIT`. ``saturated_image`` keeps its meaning, a share of all pixels.
+  ``saturated_signal_limit``. ``saturated_image`` keeps its meaning, a share of all pixels.
 - colour images (H&E): the comparison between images and between repeats uses the median of the
   stained pixels instead of the median and the bright end of all pixels, which are those of the
   bare glass; and ``tissue_mostly_lost`` names an image with much less tissue than the others of
@@ -39,20 +39,18 @@ from .he_tissue_share import GLASS_FROM, RULE, TissueShare
 from .image_qc_table import QcRow
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
+from .report_limits import ReportLimits
 
 FIELD = "signal_checks"
 """The key of the values in ``discovery_report.json``."""
 SIGNAL_CHECKS_VERSION = "1"
-"""Version of the definitions; a changed definition or limit is another version."""
-SATURATED_LIMIT = 0.05
-"""Share of the signal that may be saturated. JUMP Target2 (1,080 image channels) reaches 3.7 %."""
+"""Version of the definitions; a changed definition is another version. The user's
+limits (:mod:`.report_limits`) are recorded with the values."""
 LEAST_SIGNAL = 0.001
 """Share of the image that must be signal: below, a few bright specks would be judged."""
 ROUNDING = 1e-12
 """Shares closer than this are equal: they are rounded numbers, and 1 - (1 - n / N) is often just
 under n / N. Less than one pixel of any plane, so a share really above a limit stays above it."""
-TISSUE_LIMIT = 0.5
-"""An image with less than this part of the other images' middle tissue share has lost most."""
 _COMPARED = (
     IMAGE_INTENSITY_OUTLIER,
     REPEAT_INTENSITY_SHIFT,
@@ -86,6 +84,7 @@ def signal_data(
     tissue: Mapping[str, TissueShare],
     *,
     colour: bool,
+    limits: ReportLimits,
 ) -> dict:
     """Return the values of the checks, as the run's report records them.
 
@@ -101,13 +100,15 @@ def signal_data(
     colour
         True for a run of colour images: their tissue is measured, and not their saturation,
         since a stain is dark there and the brightest pixels are bare glass.
+    limits
+        The run's limits: ``saturated_signal_limit`` and ``lost_tissue_limit``.
     """
     data = {"version": SIGNAL_CHECKS_VERSION, "saturation": None, "tissue": None}
     if colour:
-        data["tissue"] = _tissue(tissue)
+        data["tissue"] = _tissue(tissue, limits.lost_tissue_limit)
     else:
         data["saturation"] = {
-            "limit": SATURATED_LIMIT,
+            "limit": limits.saturated_signal_limit,
             "least_signal": LEAST_SIGNAL,
             "images": _saturated(summaries, qc),
         }
@@ -147,7 +148,7 @@ def _saturated(summaries: Iterable[ImageSummary], qc: Iterable[QcRow]) -> list[d
     return images
 
 
-def _tissue(tissue: Mapping[str, TissueShare]) -> dict | None:
+def _tissue(tissue: Mapping[str, TissueShare], limit: float) -> dict | None:
     """Return each colour image's tissue as data; None when it was not measured."""
     if not tissue:
         return None
@@ -161,7 +162,7 @@ def _tissue(tissue: Mapping[str, TissueShare]) -> dict | None:
         }
         for path, found in tissue.items()
     ]
-    return {"rule": RULE, "glass_from": GLASS_FROM, "limit": TISSUE_LIMIT, "images": images}
+    return {"rule": RULE, "glass_from": GLASS_FROM, "limit": limit, "images": images}
 
 
 def recorded_tissue(
@@ -169,7 +170,7 @@ def recorded_tissue(
 ) -> dict[str, TissueShare]:
     """Return the tissue that :func:`signal_data` recorded of ``images`` (``{path: channels}``).
 
-    Empty for values of another version, rule or limit; an image that is not among them, or has
+    Empty for values of another version or rule; an image that is not among them, or has
     other channels, is left out (the report's keys are sorted: their order says nothing).
     """
     found = (data or {}).get("tissue") or {}
@@ -187,7 +188,8 @@ def signal_checked(
     report: IntensityReport, qc: Iterable[QcRow], image_type: str, tissue: Mapping[str, TissueShare]
 ) -> tuple[IntensityReport, dict]:
     """Return a run's intensity report with these findings, and the values it records."""
-    data = signal_data(report.summaries, qc, tissue, colour=image_type == RGB)
+    data = signal_data(report.summaries, qc, tissue, colour=image_type == RGB,
+                       limits=report.limits)  # fmt: skip
     return with_signal(report, data), data
 
 
@@ -215,7 +217,7 @@ def with_signal(report: IntensityReport, data: Mapping | None) -> IntensityRepor
         for i in intensity_checks(summaries, report.settings)
         if i.code in _COMPARED
     ]
-    lost = _lost(summaries, images, report.settings.min_images)
+    lost = _lost(summaries, images, report.settings.min_images, data["tissue"]["limit"])
     return replace(report, summaries=summaries, issues=(*compared, *lost, *kept), tissue=True)
 
 
@@ -247,7 +249,7 @@ def _saturation_issues(found: Mapping) -> list[Issue]:
 
 
 def _lost(
-    summaries: Iterable[ImageSummary], images: Mapping[str, Mapping], least: int
+    summaries: Iterable[ImageSummary], images: Mapping[str, Mapping], least: int, limit: float
 ) -> list[Issue]:
     """Return a ``tissue_mostly_lost`` warning per image with far less tissue than the others.
 
@@ -257,16 +259,17 @@ def _lost(
     groups: dict[tuple[str, str], list[str]] = {}
     for s in summaries:
         groups.setdefault((s.condition, s.biological_repeat), []).append(s.source_relative_path)
-    issues = []
+    issues, percent = [], f"{100 * limit:g} %"
+    part = "half of" if percent == "50 %" else f"{percent} of"
     for (condition, repeat), paths in groups.items():
         if len(paths) < least:
             continue
         for path in paths:
             own = images[path]["tissue_fraction"]
             others = median(images[p]["tissue_fraction"] for p in paths if p != path)
-            if own < TISSUE_LIMIT * others:
+            if own < limit * others:
                 message = (
-                    f"Image {path}: tissue covers {100 * own:.3g} % of it, less than half of the "
+                    f"Image {path}: tissue covers {100 * own:.3g} % of it, less than {part} the "
                     f"{100 * others:.3g} % in the middle one of the other {len(paths) - 1} images "
                     f"of condition '{condition}', biological repeat '{repeat}'."
                 )
@@ -282,9 +285,7 @@ __all__ = [
     "CHECK_OUTLINES",
     "FIELD",
     "LEAST_SIGNAL",
-    "SATURATED_LIMIT",
     "SIGNAL_CHECKS_VERSION",
-    "TISSUE_LIMIT",
     "recorded_tissue",
     "signal_checked",
     "signal_data",

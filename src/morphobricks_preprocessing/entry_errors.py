@@ -21,6 +21,7 @@ fill (the former ``--write-choices``).
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -99,6 +100,55 @@ class EntryError(ValueError):
     def with_subjects(self, *subjects: str) -> EntryError:
         """Return the same refusal with ``subjects`` added after its own; the text unchanged."""
         return EntryError(self.code, self.message, self.fix, (*self.subjects, *subjects))
+
+
+def _split_fix(line: str, fix: str, given: Sequence[str]) -> tuple[str, str]:
+    """Return ``(problem, its fix)`` of a message line; ``(line, "")`` when it holds no fix.
+
+    An ``ENTRY_*`` message is one line per problem, ``"<code>: <key>: <problem>. <its fix>"``.
+    ``fix`` is what is left of the refusal's: the problems' fixes joined with spaces, each once;
+    ``given`` are those of the lines before, which this line may repeat.
+    """
+    for whole in (fix, *given):
+        before, found, after = line.partition(whole) if whole else (line, "", "")
+        if found:
+            return " ".join(filter(None, (before.strip(), after.lstrip(". ")))), whole
+    start = line.find(". ")
+    while start != -1:
+        candidate = line[start + 2 :]
+        if candidate and fix.startswith(candidate):
+            return line[: start + 1], candidate
+        start = line.find(". ", start + 1)
+    return line, ""
+
+
+def refusal_text(refusal: str) -> str:
+    """Return a refusal's JSON object as the text a person reads: what is wrong, then the fix.
+
+    A command line prints this text on stderr, then ``refusal`` itself, unchanged, as the last
+    line (Spec ADR 0007 "Command line"). The text is ``Refused: <code>``, then each line of the
+    message without its ``<code>: ``, each problem's fix on the line after it (``Fix: ...``); a
+    fix that the message does not hold comes last. The words are the refusal's own.
+
+    Parameters
+    ----------
+    refusal
+        The JSON object: :func:`.entry_record.entry_error_json`'s, or a command's own with the
+        same ``code``, ``message`` and ``fix``.
+    """
+    data = json.loads(refusal)
+    code, fix = data["code"], data["fix"] or ""
+    lines, given = [f"Refused: {code}" if code else "Refused."], []
+    for line in str(data["message"]).splitlines():
+        problem, own = _split_fix(line.removeprefix(f"{code}: ") if code else line, fix, given)
+        lines.append(problem)
+        if own:
+            lines.append(f"Fix: {own}")
+            fix = fix.removeprefix(own).lstrip()
+            given.append(own)
+    if fix and fix not in data["message"]:
+        lines.append(f"Fix: {fix}")
+    return "\n".join(lines)
 
 
 @dataclass(frozen=True)

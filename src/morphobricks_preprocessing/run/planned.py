@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from morphobricks_normalization.ranges import HistogramSettings
@@ -30,13 +30,13 @@ from ..over_limit_advice import notebook_advice as notebook_advice
 from ..planes import PlaneLayout, PlaneReadError, plane_layout
 from ..versions import recompute_reason, versions_known
 from ..versions import restart_text as restart_text  # for the notebook (G8)
+from .execution import recorded_limits
 from .newer_run import older_run_issues as older_run_issues
 from .recorded import (
     GivenInputs,
     InputChange,
     ResolvedInputs,
     calibration_change,
-    recorded_mask_axes,
     recorded_masks_folder,
     resolve_inputs,
     usable,
@@ -96,7 +96,7 @@ def planned_changes(
     """
     output = Path(output_folder).resolve()
     previous = earlier_run(output)[0] if output.is_dir() else None
-    changes = resolve_inputs(given, previous).changes
+    changes = resolve_inputs(given, previous, recorded_limits(output)).changes
     calibrated = () if calibration is None else calibration_change(usable(previous), calibration)
     return (*changes, *calibrated)
 
@@ -109,7 +109,7 @@ def recorded_inputs(
     The run's own rule (:func:`.recorded.resolve_inputs`) with nothing given but the
     experiment folder, so a caller showing these values as its defaults gives the run
     the recorded inputs, and only an edit is a change. It reads only the earlier run's
-    manifest; it writes nothing.
+    manifest and its report limits; it writes nothing.
 
     Parameters
     ----------
@@ -127,7 +127,9 @@ def recorded_inputs(
     previous = usable(read_previous(output)[0]) if output.is_dir() else None
     if previous is None:
         return None
-    return resolve_inputs(GivenInputs(experiment_root=experiment_root), previous)
+    return resolve_inputs(
+        GivenInputs(experiment_root=experiment_root), previous, recorded_limits(output)
+    )
 
 
 def recorded_snapshot(
@@ -163,14 +165,11 @@ class PlannedMasks:
         The mask axes stated per mask type: those given, added to the recorded ones.
     recorded_folder
         The masks folder the earlier run in the output folder recorded, or None.
-    recorded_axes
-        The mask axes the earlier run recorded, ``{type: roles}``.
     """
 
     folder: Path | None
     mask_axes: dict[str, str]
     recorded_folder: Path | None = None
-    recorded_axes: dict[str, str] = field(default_factory=dict)
 
 
 def planned_masks(given: GivenInputs, output_folder: str | os.PathLike) -> PlannedMasks:
@@ -202,7 +201,6 @@ def planned_masks(given: GivenInputs, output_folder: str | os.PathLike) -> Plann
         resolved.masks_folder,
         resolved.mask_axes,
         recorded_masks_folder(previous),
-        recorded_mask_axes(previous),
     )
 
 

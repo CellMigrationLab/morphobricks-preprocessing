@@ -10,9 +10,16 @@ Z-stacks have both answers (:func:`next_steps`), neither chosen. Moved from
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 
-from .dataset_check import AxisAnswer
-from .dataset_describe import CHANNEL_ORDER_DIFFERS, DAMAGED_CODE, AxisMapping, DatasetDescription
+from .dataset_check import AxisAnswer, axes_for_run, slices_note
+from .dataset_describe import (
+    CHANNEL_NOT_IN_HEADER,
+    CHANNEL_ORDER_DIFFERS,
+    DAMAGED_CODE,
+    AxisMapping,
+    DatasetDescription,
+)
 from .printed_commands import axes_option, by_hand_lines, option_text, quote_word
 from .z_stack_service import copy_folders, cost_text, why_no_copies
 
@@ -96,6 +103,31 @@ def role_steps(answer: AxisAnswer, command: str, options: str = "") -> list[str]
     return lines
 
 
+def role_choices_text(files: Sequence, missing_as_singleton: bool) -> str | None:
+    """Return the roles to choose from for ``run``, or None when the suggested ones will do.
+
+    The suggested value leaves out an axis nobody named, which the run refuses when it has
+    several planes.
+    """
+    answer = axes_for_run(files, missing_as_singleton=missing_as_singleton)
+    if not answer.choices:
+        return None
+    return "\n".join(
+        [
+            role_needed(answer),
+            "Add the roles that are true to your command:",
+            *role_steps(answer, "add"),
+            "Later runs in the same output folder reuse them.",
+        ]
+    )
+
+
+def slices_lines(files: Sequence) -> list[str]:
+    """Return the report page's note on slices saved as separate files, for the terminal."""
+    note = slices_note(f.relative_path for f in files)
+    return [] if note is None else ["", note]
+
+
 def next_steps(
     args: argparse.Namespace, excluded: list[str], result: DatasetDescription
 ) -> list[str]:
@@ -139,7 +171,7 @@ def _z_stack_steps(
     notebook puts them, one folder per method.
     """
     if result.suggested_axes is None:  # arranged differently: no one --axes fits them all
-        told = (CHANNEL_ORDER_DIFFERS, DAMAGED_CODE)  # said before
+        told = (CHANNEL_ORDER_DIFFERS, CHANNEL_NOT_IN_HEADER, DAMAGED_CODE)  # said before
         clash = [issue for issue in result.warnings if issue.code not in told]
         why = [text for issue in clash for text in (issue.message, issue.action)]
         return [NO_COMMANDS, *why, SPLIT]
@@ -183,5 +215,5 @@ def _z_stack_steps(
     ]
 
 
-__all__ = ["NO_AXES", "SINGLE_PLANES", "SPLIT", "cost_text", "next_steps", "role_needed",
-           "role_steps"]  # fmt: skip
+__all__ = ["NO_AXES", "SINGLE_PLANES", "SPLIT", "cost_text", "next_steps", "role_choices_text",
+           "role_needed", "role_steps", "slices_lines"]  # fmt: skip

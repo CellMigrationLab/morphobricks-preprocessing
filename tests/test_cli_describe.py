@@ -67,7 +67,8 @@ def test_describe_prints_the_proposals_and_the_open_questions_and_writes_nothing
     assert "CTRL: proposed ID 'CTRL'" in out
     assert "rep1: proposed ID 'rep1'; not confirmed" in out
     assert "CTRL / rep1: 2 images" in out
-    assert "open questions (answered by you, in the notebook)" in out
+    said = "open questions (answer them with --accept-ids, --comparable and --confirmed-on "
+    assert f"{said}YYYY-MM-DD, or in the notebook)" in out  # the options first, then the notebook
     assert "only if it is true, that the samples of repeat rep1 were prepared and acquired" in out
     assert "choose the ID of condition CTRL" in out
     assert listing(tmp_path) == before and not output.exists()
@@ -213,3 +214,9 @@ def test_a_description_that_cannot_be_read_is_refused(tmp_path, capsys):
     out = capsys.readouterr().out  # the plain meaning first, then the field path and code
     assert "The experiment description (morphobricks.toml) is not an experiment" in out
     assert "(at schema, value 'nope', E_SCHEMA_ID)" in out
+
+
+def test_the_strict_mode_is_answered_in_the_notebook_alone(experiment, tmp_path, capsys):
+    assert main(["describe", str(experiment), "--strict"]) == 0
+    out = capsys.readouterr().out
+    assert "open questions (answered by you, in the notebook)" in out

@@ -190,7 +190,8 @@ def unchecked(image, mask_id="TumorRegion", folder="tumor_region"):
         f"The mask {mask_id!r} is not yet checked against its declared representation for 1 of 1 "
         "files. If the masks folder was moved without the experiment, first run preprocessing "
         "again with --masks naming the new folder. Then, or if nothing was moved, run the masks "
-        "step on this output folder (A_MASK_UNCHECKED)."
+        "step on this output folder: morphobricks-preprocessing masks --output FOLDER "
+        "(A_MASK_UNCHECKED)."
     )
 
 

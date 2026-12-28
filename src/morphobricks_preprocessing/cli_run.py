@@ -26,8 +26,8 @@ from typing import Literal
 from .axes import AxisMapping, reference_axes
 from .channel_identity import channel_identity_text
 from .cli_consumer import add_consumer_options, consumer_keywords
-from .cli_next_steps import cost_text
-from .cli_run_options import SETTING_OPTIONS, add_run_settings
+from .cli_next_steps import cost_text, role_choices_text, slices_lines
+from .cli_run_options import SETTING_OPTIONS, add_report_limits, add_run_settings
 from .cli_run_options import parse_size as parse_size
 from .dataset_run import (
     AXES_NEEDED,
@@ -56,7 +56,7 @@ from .report import (
     mapping_summary,
     run_summary,
 )
-from .required_description import description_required_issue, is_published
+from .required_description import is_published, undescribed_issue
 from .run import FULL, MODES, Preflight, RunResult
 from .run.reuse import blocked_run_issues, newer_run_issues, recorded_experiment_root
 from .run_request import (
@@ -81,7 +81,8 @@ def description_refusal(args: argparse.Namespace) -> ValidationIssue | None:
     """Return ``A_DESCRIPTION_REQUIRED`` when the output folder holds no published description.
 
     ``check``, ``run`` and ``masks`` refuse such a folder before anything is read: every run
-    needs a published ``morphobricks.toml`` (Spec ADR 0002 AR10). ``run`` also refuses a
+    needs a published ``morphobricks.toml`` (Spec ADR 0002 AR10). An experiment folder that does
+    not exist is said instead (``experiment_not_found``). ``run`` also refuses a
     folder at ``run_manifest.json`` here (``run_manifest_not_a_file``: "Nothing was read or
     written") and an installed normalization that does not fit, before the log is opened or a
     stale lock removed (review pb M1); the plan and the Python run refuse it too. ``masks``
@@ -90,7 +91,7 @@ def description_refusal(args: argparse.Namespace) -> ValidationIssue | None:
     """
     output = Path(args.output) if args.output else default_output_folder(Path(args.experiment))
     if not is_published(output):
-        return description_required_issue(output.resolve())
+        return undescribed_issue(args.experiment, output.resolve())
     check = {"run": blocked_run_issues, "masks": newer_run_issues}.get(args.command)
     blocked = check(output) if check else []
     return blocked[0] if blocked else None
@@ -183,6 +184,7 @@ def add_run_arguments(run: argparse.ArgumentParser) -> None:
     """
     _run_inputs(run)
     add_run_settings(run)
+    add_report_limits(run)
     add_consumer_options(run)  # Spec ADR 0009: never taken from the earlier run
     run.add_argument("--log", metavar="FILE", help="write technical details to this file")
 
@@ -276,7 +278,11 @@ def run_command(args: argparse.Namespace) -> int:
     if links is False:
         return 1
     if plan.axes_problem is not None:
-        print(axes_problem_text(plan.axes_problem, plan.preflight, args.axes))
+        print(
+            axes_problem_text(
+                plan.axes_problem, plan.preflight, args.axes, bool(args.missing_as_singleton)
+            )
+        )
     request = _run_request(args, plan, links)
     if plan.axes_problem is not None or request is None:
         return 1
@@ -418,13 +424,21 @@ def mapping_option(
     return False
 
 
-def axes_problem_text(problem: str, pre: Preflight, given: str | None) -> str:
-    """Return why no axis roles can be used (:func:`.dataset_run.resolve_axes`), in CLI words."""
+def axes_problem_text(
+    problem: str, pre: Preflight, given: str | None, single: bool | None = None
+) -> str:
+    """Return why no axis roles can be used (:func:`.dataset_run.resolve_axes`), in CLI words.
+
+    With ``single`` (``--missing-as-singleton``, given by ``check`` and ``run``), an axis that
+    needs a role has each one named, in place of the suggested value the run would refuse.
+    """
     axes = reference_axes(pre.metadata.files)
     suggested = pre.suggested_mapping.roles_string if pre.suggested_mapping else axes
     if problem == NO_IMAGES:  # no arrangement to give roles to: say why, not "--axes None"
         return format_issues(pre.issues) or "No readable images were found."
     if problem == AXES_NEEDED:
+        if single is not None and (choose := role_choices_text(pre.metadata.files, single)):
+            return choose
         return (
             "Give the role of each axis with --axes (for example "
             f"{axes_option(suggested)}); 'check' prints the suggested value. Later runs in "
@@ -484,6 +498,8 @@ def _print_inputs(args: argparse.Namespace, plan: PreprocessingPlan, request: Ru
         print(axis_check_summary(review))
     if plan.inputs.missing_reused:
         print(REUSED_MISSING)
+    for line in slices_lines(plan.preflight.metadata.files):
+        print(line)
     print()
     print(f"Image type: {plan.image_type_used or 'not stated'}")
     print(image_type_note(plan.image_type_source, plan.image_type, plan.image_type_used))

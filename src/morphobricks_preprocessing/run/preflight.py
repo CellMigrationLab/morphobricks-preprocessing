@@ -247,7 +247,7 @@ def preflight(
         masks phase ``("masks", done, total, mask_path)`` before each mask's header and
         ``("masks", total, total, "")`` after the last, and the
         folders phase ``("folders", 0, 1, folder)`` before each folder is listed.
-        :func:`.phases.progress_text` words it. It changes nothing about the result.
+        It changes nothing about the result.
     recorded
         Headers a recorded check read, ``{relative path: (fingerprint, header)}``
         (:mod:`.check_record`), already checked to be of this experiment and this code. An

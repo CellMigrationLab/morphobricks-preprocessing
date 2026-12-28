@@ -34,8 +34,6 @@ IMAGE_TYPE = "image_type"
 CHANNEL_COUNT = "channel_count"
 HEADER_ORDER = "header_order"
 HEADER_NAMES = "header_names"
-KINDS = (IMAGE_TYPE, CHANNEL_COUNT, HEADER_ORDER, HEADER_NAMES)
-"""The kinds of contradiction, in the order an image's entry lists them (ADR 0006)."""
 HEADER = "header"
 STATEMENT = "statement"
 """The ``evidence`` of one channel of a header-checked image: its header name is a confirmed
@@ -224,7 +222,6 @@ __all__ = [
     "HEADER_NAMES",
     "HEADER_ORDER",
     "IMAGE_TYPE",
-    "KINDS",
     "STATEMENT",
     "ChannelEvidence",
     "Contradiction",

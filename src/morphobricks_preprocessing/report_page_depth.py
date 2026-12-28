@@ -2,7 +2,8 @@
 
 - :func:`copies_card`: neighbouring slices with exactly the same pixels (:mod:`.plane_copies`);
 - :func:`ends_card`: objects of the masks that the first or the last slice cuts, where they are
-  :data:`CUT_SHARE` of a condition's objects or more; :func:`objects_lines` says it for every mask.
+  ``cut_objects_limit`` of a condition's objects or more; :func:`objects_lines` says it for every
+  mask.
 
 A stack is often cut on purpose, so that is told as a fact. Pure: no file is read.
 """
@@ -17,8 +18,6 @@ from .report_page_model import About, Action, PageInputs
 from .report_page_objects import percent_text, stack_ends
 from .validation import plural
 
-CUT_SHARE = 0.1
-"""Share of a condition's objects cut at an end of the stack from which a card says so."""
 ROWS = 20
 """Rows of a table at most; the card says how many are left out."""
 SECTION = "stacks"
@@ -96,13 +95,14 @@ def copies_card(inputs: PageInputs) -> list[Action]:
 def ends_card(inputs: PageInputs) -> list[Action]:
     """Return the card on objects cut at the ends of the stacks; none where they are few."""
     rows, names, every, cut = [], [], [], []
+    limit = inputs.limits.cut_objects_limit
     for name, conditions in stack_ends(inputs).items():
         total = sum(conditions.values(), Counter())
         shares = {c: n["cut"] / n["objects"] for c, n in conditions.items() if n["objects"]}
-        if max(shares.values(), default=0) < CUT_SHARE:
+        if max(shares.values(), default=0) < limit:
             continue
         names.append(name)
-        cut += [c for c, share in shares.items() if share >= CUT_SHARE]
+        cut += [c for c, share in shares.items() if share >= limit]
         every.append(f"{name}: {total['cut']:,} of {total['objects']:,}")
         rows += [
             (name, inputs.condition(c), n["objects"], n["cut"], percent_text(shares[c]),
@@ -139,7 +139,7 @@ def ends_card(inputs: PageInputs) -> list[Action]:
                 rows,
                 range(2, 7),
             )  # fmt: skip
-            + f'<p class="note">Shown from {percent_text(CUT_SHARE)} of the objects of a '
+            + f'<p class="note">Shown from {100 * limit:g} % of the objects of a '
             "condition; this limit is provisional. Every time point is counted.</p>",
             ("masks",),
             f"{named(names)} cut by the first or last slice",

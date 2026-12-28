@@ -55,6 +55,9 @@ class PhysicalIssue:
     unit declared ``rgb`` without the override, a TIFF header that does not say colour, and
     three interleaved samples per pixel (:func:`override_fits`). Set when the issue is built,
     so the texts never search a message for it."""
+    left_out: tuple[str, ...] = ()
+    """For ``R_UNIT_NOT_FOUND``: the images of the unit, when it has some and all were left out
+    (excluded, or damaged)."""
 
 
 @dataclass(frozen=True)

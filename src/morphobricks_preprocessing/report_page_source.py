@@ -46,6 +46,7 @@ from .mask_representation import (
 )
 from .mask_rules import MASK_CONTRADICTS_REPRESENTATION as BINARY_CONTRADICTION
 from .mask_scan import MASK_REPORT_FILENAME, MaskReport
+from .report_limits import ReportLimits
 from .report_page_films import film_paths
 from .report_page_groups import pooled_groups, repeat_groups, with_times
 from .report_page_listed import listed_findings
@@ -121,6 +122,7 @@ def page_inputs(
         description=description,
         run_report=run_report,
         findings=listed_findings(findings),
+        limits=findings.intensity.limits,
         qc_rows=tuple(sorted(qc, key=QcRow.order)),
         masks=masks,
         written_by="the run",
@@ -389,7 +391,8 @@ def _page_from(
     manifest = inputs.manifest
     qc = _qc_rows(output, manifest, rows.identities)
     report, note = _run_report(output, sha256)
-    findings = _findings(manifest, rows, report)
+    limits = _limits(output)
+    findings = _findings(manifest, rows, report, limits)
     refusals, relationships = masks
     mask_states = mask_page(
         manifest,
@@ -408,6 +411,7 @@ def _page_from(
         run_report=report,
         run_report_note=note,
         findings=listed_findings(findings),
+        limits=limits,
         qc_rows=qc,
         masks=mask_states,
         written_by="the mask step",
@@ -490,12 +494,21 @@ def _unavailable(manifest: object) -> Findings | None:
     return None
 
 
-def _findings(manifest: object, rows: _Rows, report: Mapping | None) -> Findings:
+def _limits(output: Path) -> ReportLimits:
+    """Return the report limits the run recorded; the defaults when it recorded none."""
+    from .run.execution import recorded_limits
+
+    return recorded_limits(output) or ReportLimits()
+
+
+def _findings(
+    manifest: object, rows: _Rows, report: Mapping | None, limits: ReportLimits
+) -> Findings:
     """Return the findings recomputed with the recorded settings, under the recorded versions."""
     unavailable = _unavailable(manifest)
     if unavailable is not None:
         return unavailable
-    intensity = rows.intensity(manifest.intensity_checks)
+    intensity = replace(rows.intensity(manifest.intensity_checks), limits=limits)
     identity = check_channel_identity(intensity.summaries, manifest.channel_identity)
     intensity = with_signal(intensity, (report or {}).get(FIELD))
     return Findings(RECOMPUTED, intensity, identity)

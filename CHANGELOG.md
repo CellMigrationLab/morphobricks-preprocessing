@@ -6,20 +6,198 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
-## v0.12.0a2 (2026-12-25)
+## v0.12.0 (2026-12-27)
 
-Second alpha of v0.12.0, for testing with the other bricks. It holds every change listed one by one
-in [`changelog.d/`](changelog.d/); v0.12.0 lists them here. It requires the alpha v0.13.0a1 of
-normalization. The notebooks and the installation pages keep pointing to v0.11.3, the current
-release. Rows computed by an earlier version, v0.12.0a1 included, are computed again by this alpha,
-and its rows again by v0.12.0.
+### Added
 
-## v0.12.0a1 (2026-12-24)
+- **Example data.** `morphobricks-preprocessing example --output FOLDER` (Python: `write_example(folder)`) writes 12
+  small public Cell Painting images with cell and nucleus masks: 2 conditions, 3 paired biological repeats, 2 wells of
+  each. They come with the package (6 MB), so nothing is downloaded. Source and licence (CC0 1.0) are in the example's
+  README and on the page `docs/advanced/example-data.md`.
+- `refusal_text(refusal)`: a refusal's JSON object as text a person reads, what is wrong and then how to
+  fix it. Every program prints it on stderr before the JSON object, which stays the last line (Spec ADR 0007).
+- **Z-stacks can be kept as 3-D volumes.** `check` and `run` take `--keep-z-stacks` (Python:
+  `RunMode(keep_z_stacks=True)`; also in the notebook) for TIFF, OME-TIFF and OME-Zarr. `RunInputs`
+  then gives one plane by `z`, the whole volume and 3-D masks. Stacks and plane images can be in one
+  run (warning `W_MIXED_PLANES_AND_VOLUMES`). `convert --project` still makes 2-D copies. There is no
+  default: without a choice, `check` and `run` stop with `z_stacks_not_chosen` (before:
+  `z_stack_not_supported`). No histogram, normalization or quality measure is computed for a volume,
+  and a program that analyses only planes refuses the run
+  ([Z-stacks: keep them or project them](docs/advanced/calibration-and-conversion.md#z-stacks-keep-them-or-project-them)).
+- **New folders in an experiment.** Give the `describe` command that described the experiment again:
+  it adds the wells, conditions or days that joined since and keeps every published answer.
+  `--planned control/day2/A01` names folders before their images exist.
+- **Experimental, for analysis during acquisition:** `workflow.register_field` registers one new
+  image of a described experiment, with its masks if you name them (`masks=["Cells"]`), and
+  `field_segment.FieldSegmenter` makes its masks with the recorded Cellpose settings.
+- **Axis roles by hand in more places.** `check --axes`, `validate_dataset(axes=...)`,
+  `describe --axes` and `FastStatements(axes=...)` take the roles as `run --axes` does;
+  `convert --mask-axes TYPE=ROLES` states those of masks; `describe` takes `--missing-as-singleton`.
+- **Numbered tissue cores (optional).** `convert-mask --to-cores NEW_ID` gives each separate piece of a
+  tissue mask of at least 0.05 mm² (`--smallest-core-mm2`) its own number, in a new mask. Check the
+  number of cores: large dirt gets a number too. Not tried on a real tissue microarray.
+- **The mask step resumes** after an interruption or when masks were added or changed: only the images
+  concerned are read again. The counts are kept in the hidden folder `.mask_scan`.
+- **A new report page (`report.html`).** It starts with the experiment (images, channels, repeats,
+  outlines per image) and what to solve before you compare, draws each mask on the channel it follows
+  best, and says what was not checked. New checks: uneven light and fixed shadows, imaging settings
+  that differ between conditions, outlines that match no channel, weak signal cut off at 0, the
+  highest value of a 10-, 12- or 14-bit camera, the same image under two names, dark time points and
+  films that grow or fade, copied slices and objects cut by the first or last slice of a Z-stack, and
+  missing controls. Several limits are provisional. It is made faster, and leaves out pictures to
+  stay within the 5 MB a notebook shows.
+- `report_findings.json` holds the list of what to solve first as data;
+  `RunInputs.report_findings()` reads it.
+- **The limits of the report page are settings:** from which size an image stands out
+  (`--image-fold-limit`, 2-fold by default) and 14 others, on the command line, in a settings file, in
+  Python (`report_limits.ReportLimits`) and in the notebook. They change the report and its list,
+  never a measured value.
+- **New warnings:** `saturated_signal` (more than 5 % of an image channel's signal is at the highest
+  value), `tissue_mostly_lost` (an H&E image with less than half the tissue of the others of its
+  repeat), `different_z_steps` (Z steps that differ by more than 1 %), and
+  `channel_order_differs_from_header` (the image headers name the listed channels in another order).
+- **For programs that read a run in Python:**
+  - `edge_distances`, `path_lengths` and `project_stack`: distances to the object's edge, shortest
+    paths inside objects, and a Z projection for arrays with the arithmetic of `convert --project`;
+  - `image_at_fault(error)`: whether an error is the image's fault or the computer's;
+  - `process_memory` and `workers_within_memory`: the memory a process may use, containers and
+    cluster jobs included, and how many images fit in it at once;
+  - `pixel_shapes.pixel_shape` and `fov_calibration`: one rule for square pixels and one reader of
+    pixel sizes; `missing_pixel_size_message`;
+  - `RunInputs.fit_scaling` takes the scope `plane`, channels that only some images have and a choice
+    of groups; `RunInputs.open(..., progress=...)` tells what is being checked;
+    `RunInputs.check_consumer_file(package)` checks a run against the program's own declaration;
+    `RunInputs.mask_read_memory` gives the memory a mask needs; `WindowMap.cancel()` stops a
+    `map_windows`;
+  - settings of a program: a setting can be `required` when a list `contains` a value, or
+    `must_give`; `format = "parquet"` and `design = "paired"` can be declared as defaults;
+    `EntryResult.defaults_text()` lists the defaults a run used; the names a program needs to refuse a
+    setting are exported by the package; `entry_identity` is public;
+  - `make_clean_run` also writes `binary` and `parent_labels` masks.
 
-Alpha of v0.12.0, for testing with the other bricks. It holds every change listed one by one in
-[`changelog.d/`](changelog.d/); v0.12.0 lists them here. The notebooks and the installation
-pages keep pointing to v0.11.3, the current release. Rows computed by this alpha are computed
-again by v0.12.0.
+### Changed
+
+- **Run folders of 0.11 and earlier are refused: run preprocessing again** (the run manifest is now
+  version 8). `morphobricks.toml` is kept. State the axes, masks, excluded images and changed settings
+  again: they are not taken from the old run, and every image is computed again.
+- **One damaged image no longer stops a run.** `check` and `run` leave it out and name it
+  (`damaged_images_left_out`); the report, the manifest (`damaged_images`) and `RunResult.damaged`
+  list it, and `run` ends with exit code 3. It is missing from the results, never counted as an image
+  without objects, and tried again in the next run. An error of the computer, an image that changed
+  during the run, and an experiment without one readable image still stop. `convert` still refuses a
+  damaged image.
+- **A new rule for H&E tissue masks, `he_tissue_v3`.** It finds the bare glass of each image and
+  keeps everything darker, nuclei, red blood cells and pale stroma included, which the earlier rules
+  left out in part. Do not compare tissue areas between the rules: make the masks of a study again,
+  under a new mask ID. If you measure fibres between the nuclei, give your own region mask. The
+  masks are written faster, and ordinary whole slides fit the default memory limit. What the rule
+  cannot do, such as images without bare glass, is in [Masks](docs/advanced/masks.md).
+- **H&E images are compared on their tissue, not on the bare glass** (`image_intensity_outlier`,
+  `repeat_intensity_shift`), and are no longer named `saturated_image`. Do not compare these warnings
+  with those of an earlier version.
+- **Masks are checked by content.** A mask rewritten after the run, also with the same size and time,
+  is refused with `RUN_FOLDER_STALE`, which first says to find out why the file changed. If the change
+  was intended, run preprocessing again, then the masks step. Runs made with content verification off
+  are not compared this way.
+- **Links and mounted disks are followed.** A link that leads out of the experiment or masks folder
+  is now a warning (`link_outside_folder`), and a mounted disk inside it is read like any other
+  folder. Both are still refused where masks are written.
+- **Settings files may leave out every setting that has a default**, in every program that reads its
+  settings through this package. The default is used and recorded as such. A setting without a default
+  and a `"<CHOOSE: ...>"` left in the file are still refused, and an unknown name too: the message
+  lists the known names.
+- By default, small images (fewer than 4 million values) are read one at a time, which was faster.
+  Choose with `--workers` or `--max-ram`. The results are the same.
+- **Less memory:** 1,000 three-channel 16-bit images took 0.9 GB instead of 6.8 GB; large TIFF and
+  OME-Zarr planes are planned near what they use, so more are read whole. In `image_qc.csv` the last
+  digits of some 32-bit images can change for that reason, and `otsu_separation` no longer depends on
+  the number of processors (last digits, planes with more than 8,192 occupied bins).
+- **Faster:** the channel check of plates, opening the run of a large experiment, the mask step with
+  several mask types, and repeated work in the notebook. A run hashes each new image once less; an
+  image that changes during the run is still refused before anything is published.
+- `RunInputs.read_mask`, `read_objects`, `binary_to_instances`, `classes_to_binary` and
+  `convert-mask` refuse, before reading, a mask that needs more memory than the limit you give.
+  Without a limit nothing changes.
+- A projection of images that have 3-D masks is no longer refused: the images are projected, and
+  `projection_masks_3d` says that the masks were not.
+- X and Y pixel sizes count as square when they differ by at most 0.1 % of the larger one (before: of
+  their mean).
+- `FolderRename` of a repeat names its condition by the old folder, also when the condition is renamed
+  in the same call.
+- Cellpose records (`segmentation_record.json`) are version 2 and name the masks' `purpose`. Records of
+  0.11 are refused: existing masks can be used, but add new ones under a new mask type.
+- PNG previews have the same pixels in other bytes.
+- A package file edited by hand after installation is no longer noticed; editable installs and
+  packages replaced while Python runs still are.
+- Consumer discovery uses Python's own `importlib.metadata`; it no longer looks into zip archives or
+  `*.egg` folders.
+- Requires morphobricks-normalization 0.13. Python 3.11 to 3.14 is supported.
+
+### Fixed
+
+- Messages that every program shares now say what to do: a mask or channel that no image has is answered
+  with the names the images do have; a run without masks says so, with the three commands that add them; a
+  mask that was not checked is answered with the command of the check; images that lack dimensions of the
+  others bring the hint to move masks out of the experiment folder.
+- **A stack that lost its last planes is refused.** A TIFF cut off between two planes could open as a
+  complete, shorter stack and be measured. Every incomplete TIFF is now named as damaged, with the
+  advice to copy it again; before, some ended in a Python error. Check results made from interrupted
+  copies.
+- **`check` and `run` give the same answer** in more cases: images whose dimensions are arranged
+  differently, axes without a role, masks with another number of time points or slices than their
+  image, and images too large for the memory limit. `check` passed them and `run` refused.
+- **The commands printed by `describe`, `check` and `convert` work when pasted:** they carry the
+  axis roles you named, values that start with a dash, and quotes on Windows.
+- `describe --publish`: repeating the same command succeeds; `--exclude IMAGE` publishes when the
+  folder holds other images; a path that ends in `/` is accepted.
+- A large image refused for its memory now comes with the `convert --store ome-zarr` command that
+  helps. `convert` needs less memory, copies 64-bit integers, and keeps the name of an image's single
+  channel. A folder of copies made before 0.12.0 is accepted when only that name differs and no
+  image was added.
+- `masks` after editing masks without running preprocessing again stops and gives the commands to
+  run; before, it said that the masks could be used.
+- `A_MASK_UNCHECKED` also says what to do when the masks folder was moved without the experiment.
+- OME-Zarr masks placed in the masks folder are named as not read there, with what to do.
+- An image saved again while the run writes its report is refused (`source_changed_during_run`).
+- Regular frame times are no longer called uneven because of rounding, at exactly 1 %.
+- Notebook: a folder changed from colour to separate channels must have its channels confirmed; a
+  folder whose image type differs from the channel list stops the save instead of being dropped;
+  **Yes, remove** answers only the question it was shown; a restart is no longer asked for when only
+  the spelling of a version differs.
+- Python: `publish_draft` refuses a draft with a folder whose channels nobody confirmed; a condition
+  and its repeats can be renamed together.
+- `run` says how many images were not compared with others, and why, instead of "no intensity
+  warnings".
+- Reading an image in blocks stays within the memory limit, also for compressed TIFF and OME-Zarr.
+- In a container or cluster job, the disk cache no longer counts as used memory.
+- A result file open in another program, a path too long for Windows, and Ctrl+C give one message, not
+  a traceback.
+- Files are never written through a symbolic link whose target does not exist.
+- Cellpose: a finished time-lapse mask waits for another writer instead of being thrown away, and
+  unfinished masks left by a killed run are listed.
+- `report.html` hides the whole of a private path that contains spaces.
+- Consumer discovery: old metadata of the same name can no longer hide the installed package.
+
+### Removed
+
+- **H&E tissue rules `he_tissue_v1` and `he_tissue_v2`.** Masks made with them by 0.11 are still
+  read, but new ones need a new mask ID. Lines of `mask_lineage.jsonl` written by 0.10 are refused,
+  with how to make the mask again.
+- The notebook pages `channels_step`, `masks_step` and `check_save_step`, which no notebook
+  showed; `steps()` shows the seven steps as before.
+- Python names: `RunManifest.intensity_defaulted`, `RunManifest.to_dict()` for a run older than
+  version 8, `FileEntry.same_source`, `AxisMapping.plane_roles`, `DesignTable.missing_conditions`,
+  `MountCheck.on_other_device`, `mask_rules.stale_check_message`,
+  `mask_representation.predates_value_rule` and `written_by_older_version`,
+  `physical_check.layout_groups` and `LayoutGroup`, `zarr_missing.check_missing_chunks` (use
+  `chunk_warnings(image_chunks(...))`), `description_read.read_structure` (use
+  `read_description_bytes`), `he_tissue_reuse.same_computation` (use `differences`),
+  `run.phases.progress_text` and a few unused constants.
+- Internal submodules: `consumer_files`, `consumer_finders`,
+  `consumer_inventory`, `intensity_defaults`, `jpeg_stream`, `notebook_channels_rows`,
+  `notebook_strict_draft`, `report_view`, `segmentation_cellpose_guard` and `strict_draft`.
+- The warning `mounted_folder` for folders that are only read, and the removal of `.morphobricks-conversion.partial`, a work folder
+  left by a conversion of an old release.
 
 ## v0.11.3 (2026-12-21)
 

@@ -404,13 +404,12 @@ def test_a_changed_image_is_refused_and_another_source_is_never_the_same(tmp_pat
     # The comparator itself: equal pixels never stand in for the same source.
     other = json.loads(first.line)
     other["source"]["content_sha256"] = "0" * 64
-    assert reuse.same_computation(first.record, first.record)
-    assert not reuse.same_computation(first.record, other)
+    assert reuse.differences(first.record, first.record) == []
     assert reuse.differences(first.record, other) == ["source"]
     results = json.loads(first.line)
     results["fractions"]["kept"] = 0.0
     results["output"]["content_sha256"] = "0" * 64
-    assert reuse.same_computation(first.record, results)  # results are not compared
+    assert reuse.differences(first.record, results) == []  # results are not compared
 
 
 # Freezing needs a new mask ID (review w2 N3) -----------------------------------------------------

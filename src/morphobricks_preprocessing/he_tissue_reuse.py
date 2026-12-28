@@ -1,6 +1,6 @@
 """When an H&E tissue mask already written is reused (Spec ADR 0005 BM15's comparator; ADR 0015 I3).
 
-**BM15's own comparator** (:func:`differences`, :func:`same_computation`): an existing output is
+**BM15's own comparator** (:func:`differences`): an existing output is
 the same computation only when both lines are ``reusable`` and equal in every key except
 ``output.content_sha256`` and ``fractions``; the caller then checks the stored file's layout
 and digest. Anything else is a collision (:func:`collision`), never overwritten.
@@ -75,15 +75,6 @@ PRE_READ_IGNORED = MappingProxyType(
     {"source": ("shape", "content_sha256"), "output": ("shape", "content_sha256")}
 )
 """What only the pixels decide: compared after the read."""
-
-
-def same_computation(existing: Mapping[str, Any], wanted: Mapping[str, Any]) -> bool:
-    """Return True when two BM15 lines record the same computation (BM15's own comparator).
-
-    Both must be ``reusable``, and equal in every key except ``output.content_sha256`` and
-    ``fractions``; the caller checks the existing file's digest.
-    """
-    return not differences(existing, wanted)
 
 
 def differences(

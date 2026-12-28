@@ -93,7 +93,7 @@ JupyterLab or LabConstrictor and answer its seven steps.
 
 ## Limitations
 
-- Pre-alpha; the current release is v0.11.3. Interfaces and file formats may still change
+- Pre-alpha; the current release is v0.12.0. Interfaces and file formats may still change
   between releases; there is no backward compatibility before the first pipeline release
   ([upgrading](docs/advanced/installation.md#upgrading)).
 - No histogram, normalization or quality measure is computed for Z-stacks kept as volumes.

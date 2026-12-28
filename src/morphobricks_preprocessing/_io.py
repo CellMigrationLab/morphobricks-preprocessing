@@ -64,11 +64,6 @@ def new_name(path: Path) -> Path:
     return path
 
 
-def new_file_mode() -> int:
-    """Return the mode a plain ``open()`` gives a new file: ``0666`` without the umask."""
-    return output_mode("/nonexistent-folder/new-file")  # no such file: the new-file rule
-
-
 def give_output_mode(temporary: str | os.PathLike, target: str | os.PathLike) -> None:
     """Give a temporary file the mode it is to have once it replaces ``target``.
 

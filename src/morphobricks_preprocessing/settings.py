@@ -40,6 +40,7 @@ from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.ranges import HistogramSettings
 
 from . import _brick_settings
+from .report_limits import LIMIT_KEYS, ReportLimits
 from .run.modes import RunMode, run_mode, settings_workers
 from .segmentation_cellpose_model import BUILTIN_MODELS
 from .segmentation_cellpose_settings import Settings
@@ -62,6 +63,12 @@ def default_settings(section: str | None = None) -> dict[str, Any]:
     is left out: unset, it keeps its meaning (for example the model's native scale).
     """
     return _brick_settings.default_settings(_defaults(), None if section is None else [section])
+
+
+def limit_help() -> dict[str, str]:
+    """Return the help of each report limit, as ``defaults.toml`` gives it."""
+    declared = _defaults()[COMMON]
+    return {key: declared[key].help for key in LIMIT_KEYS}
 
 
 def load_settings(path_or_mapping: str | os.PathLike | Mapping | None = None) -> dict[str, Any]:
@@ -140,7 +147,13 @@ def run_arguments(settings: Mapping) -> dict[str, Any]:
     if bins is not None and (isinstance(bins, bool) or not isinstance(bins, int) or bins < 1):
         raise ValueError(f"bin_count must be a whole number of at least 1, not {bins!r}")
     workers, max_ram = settings_workers(params["workers"], params.get("max_ram"))
-    mode = RunMode(params["mode"], params.get("verify_content"), workers=workers, max_ram=max_ram)
+    mode = RunMode(
+        params["mode"],
+        params.get("verify_content"),
+        workers=workers,
+        max_ram=max_ram,
+        report_limits=ReportLimits(**{key: params[key] for key in LIMIT_KEYS}),
+    )
     return {
         "mode": run_mode(mode),
         "memory_limit": memory_limit,
@@ -307,6 +320,7 @@ __all__ = [
     "cellpose_settings",
     "default_settings",
     "limit_sections",
+    "limit_help",
     "load_settings",
     "request_parameters",
     "run_arguments",

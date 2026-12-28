@@ -13,7 +13,8 @@ earlier run's recorded value, then the default. A partial file changes only what
 - recorded by the earlier run, and taken over when not given: ``verify_content``,
   ``bin_count`` (for the pixel type it was recorded for), the histogram settings
   (``histogram_range``, ``robust_quantiles``, ``min_central_bins``) and the intensity limits
-  (``outlier_limit``, ``saturation_limit``, ``min_images``, ``repeat_fold_limit``). A field
+  (``outlier_limit``, ``saturation_limit``, ``min_images``, ``repeat_fold_limit``) and the
+  limits of the report page (:mod:`.report_limits`). A field
   given replaces only itself (:func:`.run.recorded.settings_over_recorded`); the rest is the
   run's own rule
   (:func:`.run.recorded.resolve_inputs`).
@@ -31,7 +32,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
@@ -44,13 +45,21 @@ from .content_memo import ContentMemo
 from .entry_defaults import defaults_text
 from .entry_settings import BRICK_DEFAULT
 from .lab_links import LabLinks
+from .report_limits import LIMIT_KEYS, ReportLimits
 from .run.expected import ExpectedSources
 from .run.modes import AUTO as AUTO
 from .run.modes import RunMode, run_mode
 from .run.modes import settings_workers as settings_workers
 from .run.recorded import settings_over_recorded
 from .run.workers import default_max_ram as default_max_ram
-from .settings import COMMON, default_settings, load_settings, run_arguments, write_settings
+from .settings import (
+    COMMON,
+    default_settings,
+    limit_help,
+    load_settings,
+    run_arguments,
+    write_settings,
+)
 from .settings import _defaults as _declared
 
 if TYPE_CHECKING:
@@ -62,7 +71,7 @@ HISTOGRAM_KEYS = tuple(f.name for f in fields(HistogramSettings))
 """The ``common`` keys of the histogram settings."""
 INTENSITY_KEYS = tuple(f.name for f in fields(IntensityCheckSettings))
 """The ``common`` keys of the intensity limits."""
-RECORDED_KEYS = ("verify_content", "bin_count", *HISTOGRAM_KEYS, *INTENSITY_KEYS)
+RECORDED_KEYS = ("verify_content", "bin_count", *HISTOGRAM_KEYS, *INTENSITY_KEYS, *LIMIT_KEYS)
 """The keys the earlier run records and a run takes over when they are not given."""
 
 Settings = str | os.PathLike | Mapping[str, Any]
@@ -83,7 +92,8 @@ class RunRequest:
         (the earlier run's, taken over by the run) or :data:`DEFAULT`.
     mode
         The :class:`.run.RunMode`, checked: ``mode``, ``verify_content`` (None: the earlier
-        run's, else True), ``workers`` and ``max_ram`` (None: the default of every route), and
+        run's, else True), ``workers`` and ``max_ram`` (None: the default of every route),
+        ``report_limits`` (the ones given over the recorded ones; None when none is given), and
         the operational options of the route (the command line's lab-tool links, the
         notebook's progress, content memo and expected generation).
     memory_limit, bin_count
@@ -245,6 +255,9 @@ def resolve_run_request(
         {key: given[key] for key in INTENSITY_KEYS if key in given},
         {key: given[key] for key in HISTOGRAM_KEYS if key in given},
     )
+    limits = {key: given[key] for key in LIMIT_KEYS if key in given}
+    if limits:  # the others stay as the earlier run recorded them
+        limits = replace(plan.recorded_limits or ReportLimits(), **limits)
     mode = RunMode(
         given.get("mode", defaults["mode"]),
         given.get("verify_content"),
@@ -255,6 +268,7 @@ def resolve_run_request(
         memo,
         expected,
         plan.recorded_sha256,  # bound to the earlier run resolved against (br blocker 3)
+        report_limits=limits or None,
     )
     applied = _recorded_applied(plan)
     _check_effective(given, defaults, plan, applied, (intensity, histogram))
@@ -320,6 +334,8 @@ def _recorded_applied(plan: PreprocessingPlan) -> dict[str, Any]:
     applied |= {key: getattr(settings.histogram, key) for key in HISTOGRAM_KEYS}
     if recorded.intensity_checks is not None:
         applied |= {key: getattr(recorded.intensity_checks, key) for key in INTENSITY_KEYS}
+    if plan.recorded_limits is not None:
+        applied |= plan.recorded_limits.to_dict()
     pre = plan.preflight
     dtype = None if pre is None or pre.metadata.dtype is None else pre.metadata.dtype.name
     if settings.bin_count is not None and dtype is not None and recorded.dtype == dtype:
@@ -388,6 +404,7 @@ __all__ = [
     "GIVEN",
     "HISTOGRAM_KEYS",
     "INTENSITY_KEYS",
+    "LIMIT_KEYS",
     "RECORDED",
     "RECORDED_KEYS",
     "RunRequest",
@@ -400,4 +417,6 @@ __all__ = [
     "resolve_run_request",
     "save_run_settings",
     "settings_workers",
+    "ReportLimits",
+    "limit_help",
 ]

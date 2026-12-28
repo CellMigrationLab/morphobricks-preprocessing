@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from statistics import median
 
 import numpy as np
@@ -23,12 +23,11 @@ from morphobricks_normalization.summaries import ImageSummary
 
 from .channel_identity_model import ChannelFinding
 from .intensity import IntensityReport
+from .report_limits import ReportLimits
 from .report_page_model import About, PageInputs
 from .report_page_repeats import HIGH, MEDIAN, by_measurement, dimmest_repeat, percentile_name
 
 UNLIKE_OTHERS = "channel_unlike_others"
-NEAR_ZERO = 10
-"""Grey levels: two values below this give no ratio on the page (3 against 0.5 is not "6x")."""
 
 
 def recorded_value(summary: ImageSummary, channel: str, statistic: str) -> float | None:
@@ -42,12 +41,14 @@ def recorded_value(summary: ImageSummary, channel: str, statistic: str) -> float
     return None if value is None or not math.isfinite(value) else float(value)
 
 
-def near_zero(summary: ImageSummary, *values: float) -> bool:
+def near_zero(limits: ReportLimits, summary: ImageSummary, *values: float) -> bool:
     """Return True when all the values are so few grey levels that their ratio says nothing.
+
+    Below ``near_zero_limit``: 3 against 0.5 is not "6x".
 
     Whole-number images only: a decimal number has no smallest step to compare with.
     """
-    return np.dtype(summary.dtype).kind in "iu" and max(values) < NEAR_ZERO
+    return np.dtype(summary.dtype).kind in "iu" and max(values) < limits.near_zero_limit
 
 
 @dataclass(frozen=True)
@@ -113,7 +114,7 @@ class StandOut:
     ``statistic`` is a measurement the check named it in and ``reference`` the median of the
     other images' values; ``channels`` is every channel the check named it in. ``bound`` is what
     the ratio is when one side is cut off at the highest value its pixel type holds:
-    :data:`AT_MOST`, :data:`AT_LEAST`, or empty.
+    :data:`AT_MOST`, :data:`AT_LEAST`, or empty. ``limits`` are those of the run.
     """
 
     summary: ImageSummary
@@ -123,6 +124,7 @@ class StandOut:
     reference: float
     channels: tuple[str, ...]
     bound: str = ""
+    limits: ReportLimits = field(default_factory=ReportLimits)
 
     @property
     def path(self) -> str:
@@ -132,7 +134,7 @@ class StandOut:
     @property
     def near_zero(self) -> bool:
         """True when both values are too few grey levels for a ratio (:func:`near_zero`)."""
-        return near_zero(self.summary, self.value, self.reference)
+        return near_zero(self.limits, self.summary, self.value, self.reference)
 
     @property
     def ratio(self) -> float | None:
@@ -142,14 +144,15 @@ class StandOut:
         return self.value / self.reference
 
     @property
-    def twofold(self) -> bool | None:
-        """Whether the difference is 2-fold or more; None when a saturated value hides it."""
+    def large(self) -> bool | None:
+        """Whether the difference is ``image_fold_limit`` or more; None when saturation hides it."""
         if self.ratio is None:
             return False
+        least = math.log2(self.limits.image_fold_limit)
         outward = self.bound == (AT_LEAST if self.ratio > 1 else AT_MOST)
-        if self.bound and not (outward and self.change >= 1):
+        if self.bound and not (outward and self.change >= least):
             return None
-        return self.change >= 1
+        return self.change >= least
 
     @property
     def change(self) -> float:
@@ -229,14 +232,14 @@ def flagged_measures(intensity: IntensityReport, shifts: Sequence[SharedShift]) 
 
 
 def unbound_fold(
-    first: ImageSummary, value: float, other: ImageSummary, against: float
+    limits: ReportLimits, first: ImageSummary, value: float, other: ImageSummary, against: float
 ) -> float | None:
     """Return ``against`` over ``value``; None where a ratio of the two says nothing.
 
     That is with a value of 0 or below, both a few grey levels, or one at the highest value its
     pixel type holds, whose true size is not known.
     """
-    if min(value, against) <= 0 or near_zero(first, value, against):
+    if min(value, against) <= 0 or near_zero(limits, first, value, against):
         return None
     return None if _full(first, value) or _full(other, against) else against / value
 
@@ -260,7 +263,16 @@ def standing_out(intensity: IntensityReport) -> list[StandOut]:
                     full = _full(summary, value)
                     bound = "" if full == low else AT_LEAST if full else AT_MOST
                     measured.append(
-                        StandOut(summary, channel, statistic, value, middle, channels, bound)
+                        StandOut(
+                            summary,
+                            channel,
+                            statistic,
+                            value,
+                            middle,
+                            channels,
+                            bound,
+                            intensity.limits,
+                        )  # fmt: skip
                     )
         if measured:
             found.append(max(measured, key=lambda m: (m.change, m.ratio is not None)))

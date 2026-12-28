@@ -35,6 +35,7 @@ from typing import Literal
 from ..consumer_request import ConsumerRequest
 from ..content_memo import ContentMemo
 from ..lab_links import LabLinks
+from ..report_limits import ReportLimits
 from .expected import ExpectedSources
 from .image_reads import ImageReads
 
@@ -147,6 +148,10 @@ class RunMode:
         What the registration of one new image already read of it (:mod:`.image_reads`), used
         while the file is unchanged. Operational only, like ``checking``; None (the default):
         everything is read.
+    report_limits
+        From which size the report page names something (:class:`..report_limits.ReportLimits`),
+        recorded in ``run_execution.json``. They change no row. None (the default): as the
+        earlier run recorded, else the defaults.
     """
 
     name: str = RESTART
@@ -162,6 +167,7 @@ class RunMode:
     keep_z_stacks: bool | None = None
     page: bool = field(default=True, compare=False)
     reads: ImageReads | None = field(default=None, compare=False)
+    report_limits: ReportLimits | None = None
 
 
 def run_mode(mode: object) -> RunMode:
@@ -202,6 +208,9 @@ def run_mode(mode: object) -> RunMode:
     bound = mode.recorded_manifest
     if bound is not None and not isinstance(bound, str):
         raise ValueError(f"recorded_manifest must be a SHA-256 text or None; found {bound!r}")
+    limits = mode.report_limits
+    if limits is not None and not isinstance(limits, ReportLimits):
+        raise ValueError(f"report_limits must be ReportLimits or None; found {limits!r}")
     if mode.consumer is not None and not isinstance(mode.consumer, ConsumerRequest):
         raise ValueError(f"consumer must be a ConsumerRequest or None; found {mode.consumer!r}")
     if mode.reads is not None and not isinstance(mode.reads, ImageReads):

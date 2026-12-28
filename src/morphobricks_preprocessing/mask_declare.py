@@ -15,8 +15,11 @@ The declaration is published by :func:`.run.description_file.publish_description
 output folder's lock, against the SHA-256 of the description it was derived from, with the
 reader's checks of the whole file, so a description changed meanwhile is refused and nothing is
 written. A mask type already declared with the same ID and representation is kept as it is (a
-retry changes nothing); one declared otherwise is refused: changing a declared mask is a change
-of the description, made in the notebook's describe steps.
+retry changes nothing); one declared otherwise is refused, unless ``change_type`` says that the
+representation is changed on purpose: the mask then keeps its ID, as when the notebook's *Masks*
+answer is replaced. A changed description makes an earlier run stale (``RUN_FOLDER_STALE``) and
+an earlier mask check "not yet checked" (:func:`.mask_representation.file_status`), so nothing
+made with the old representation is used until ``run`` and ``masks`` ran again.
 
 Declaring is one step. The run (``run --masks``) and the mask step (``masks``) follow, as after
 the notebook's *Masks* answer.
@@ -25,8 +28,9 @@ the notebook's *Masks* answer.
 from __future__ import annotations
 
 import os
+import re
 import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -43,6 +47,7 @@ from .ignored_masks import (
     read_ignored,
     unreadable_fix,
 )
+from .mask_type_folders import missing_type_text
 from .run.description_file import Publication, PublicationRefused, publish_description
 from .run.description_run import load_description
 from .run.lock import OutputLockedError, output_lock
@@ -60,10 +65,16 @@ class MaskDeclaration:
 
 
 class MaskDeclarationRefused(ValueError):
-    """Raised when the masks are not declared; ``codes`` are the reasons, nothing was written."""
+    """Raised when the masks are not declared; ``codes`` are the reasons, nothing was written.
 
-    def __init__(self, message: str, codes: tuple[str, ...] = ()) -> None:
+    ``changeable``: only the representation differs, so ``change_type`` would accept it.
+    """
+
+    def __init__(
+        self, message: str, codes: tuple[str, ...] = (), *, changeable: bool = False
+    ) -> None:
         self.codes = codes
+        self.changeable = changeable
         super().__init__(message)
 
 
@@ -72,8 +83,20 @@ def _fold(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
 
 
-def _mask_id(item: MaskDeclaration) -> str:
-    """Return the ID of ``item``: the one given, else the folder name when it is a valid ID."""
+def _free_id(source_type: str, used: Collection[str]) -> str:
+    """Return a valid example ID made from the mask type's own name that no mask type uses."""
+    base = re.sub(r"[^A-Za-z0-9]+", "_", source_type).strip("_")[:30]
+    folded = {_fold(name) for name in used}
+    stems = [f"{base}_mask", f"Mask_{base}", "Mask"]  # Mask_2, Mask_3, ... are valid
+    names = [*stems[:2], *(f"{s}_{n}" for n in range(2, len(folded) + 3) for s in stems)]
+    return next(n for n in names if _fold(n) not in folded and not id_problems("masks", n))
+
+
+def _mask_id(item: MaskDeclaration, used: Collection[str] = ()) -> str:
+    """Return the ID of ``item``: the one given, else the folder name when it is a valid ID.
+
+    ``used``: the IDs and types of the other masks, which the example never proposes.
+    """
     if item.mask_id is not None:
         codes = id_problems("masks", item.mask_id)
         if codes:
@@ -84,20 +107,51 @@ def _mask_id(item: MaskDeclaration) -> str:
     proposal = propose_id("masks", item.source_type)
     if proposal is None:
         codes = id_problems("masks", item.source_type)
-        example = quote_word(f"{item.source_type}=instances:Nuclei")
+        free = _free_id(item.source_type, used)
+        example = quote_word(f"{item.source_type}={item.representation}:{free}")
         raise MaskDeclarationRefused(
             f"The mask type {item.source_type!r} needs a different ID ({', '.join(codes)}). "
-            f"Keep its folder name and supply an ID, for example --type {example}, if it "
-            "contains instance labels." + by_hand_text(item.source_type),
+            "Check that it is the exact name of the masks' folder, then keep it and add an ID of "
+            f"your own, for example --type {example}." + by_hand_text(item.source_type),
             ("mask_id_needed",),
         )
     return proposal
 
 
+def _already_declared(
+    item: MaskDeclaration, key: str, mask: Mask, change_type: bool
+) -> Mask | None:
+    """Return the mask with its new representation, None when it is declared as asked, or refuse."""
+    same_id = key == (item.source_type if item.mask_id is None else item.mask_id)
+    if same_id and mask.representation == item.representation:
+        return None
+    changeable = mask.representation != item.representation and item.mask_id in (None, key)
+    if changeable and change_type:
+        return replace(mask, representation=item.representation)
+    fix = "Changing its ID is a change of the description: make it in the notebook (Masks)."
+    if changeable:
+        fix = (
+            f"If {mask.representation} was wrong, change it on purpose with --change-type "
+            "(change_type=True in Python), then run preprocessing and the mask check again."
+        )
+    raise MaskDeclarationRefused(
+        f"The mask type {item.source_type!r} is already declared as {key!r} "
+        f"({mask.representation}). {fix}",
+        ("mask_already_declared",),
+        changeable=changeable,
+    )
+
+
 def with_declared_masks(
-    description: Description, declarations: Iterable[MaskDeclaration]
+    description: Description,
+    declarations: Iterable[MaskDeclaration],
+    *,
+    change_type: bool = False,
 ) -> tuple[Description, tuple[str, ...]]:
     """Return ``description`` with the masks declared, and the mask IDs it added (pure).
+
+    ``change_type``: a mask type declared with another representation takes the one given and
+    keeps its ID (it is not among the IDs added); without it that is refused.
 
     Raises
     ------
@@ -126,20 +180,15 @@ def with_declared_masks(
     masks = dict(description.masks)
     added: list[str] = []
     for item in items:
-        mask_id = _mask_id(item)
         earlier = next(
             ((k, m) for k, m in masks.items() if m.source_type == item.source_type), None
         )
         if earlier is not None:
-            key, mask = earlier
-            if key == mask_id and mask.representation == item.representation:
-                continue  # declared as asked already: kept as it is
-            raise MaskDeclarationRefused(
-                f"The mask type {item.source_type!r} is already declared as {key!r} "
-                f"({mask.representation}). Changing a declared mask is a change of the "
-                "description: make it in the notebook's describe steps (Masks).",
-                ("mask_already_declared",),
-            )
+            changed = _already_declared(item, *earlier, change_type)
+            if changed is not None:
+                masks[earlier[0]] = changed
+            continue  # declared as asked already: kept as it is
+        mask_id = _mask_id(item, {*masks, *(m.source_type for m in masks.values()), *seen})
         for key, mask in masks.items():
             if key == mask_id:
                 raise MaskDeclarationRefused(
@@ -158,12 +207,44 @@ def with_declared_masks(
     return replace(description, masks=dict(sorted(masks.items()))), tuple(added)
 
 
+def _check_named_folders(
+    masks_folder: str | os.PathLike,
+    declarations: Iterable[MaskDeclaration],
+    description: Description,
+) -> None:
+    """Refuse a type that needs an ID while the masks folder holds no such type: a misspelling.
+
+    An ID for it would be accepted, and would then stand in the way of the type that was meant.
+    A type that needs no ID is declared (it may be a label image of an OME-Zarr image), and
+    ``declare-masks`` warns.
+    """
+    known = {mask.source_type for mask in description.masks.values()}
+    for item in declarations:
+        if item.mask_id is not None or item.source_type in known:
+            continue
+        missing = missing_type_text(masks_folder, item.source_type)
+        if missing is not None and propose_id("masks", item.source_type) is None:
+            raise MaskDeclarationRefused(
+                f"{missing} Give the exact name of a folder there with --type.",
+                ("mask_type_not_found",),
+            )
+
+
 @dataclass(frozen=True)
 class DeclaredMasks:
-    """What :func:`declare_masks` did: the IDs it added, and the publication (None: no change)."""
+    """What :func:`declare_masks` did: the IDs it added, and the publication (None: no change).
+
+    ``changed`` holds ``(ID, old, new representation)`` of each mask changed on purpose.
+    """
 
     added: tuple[str, ...]
     publication: Publication | None
+    changed: tuple[tuple[str, str, str], ...] = ()
+
+    @property
+    def written(self) -> tuple[str, ...]:
+        """The IDs whose declaration the publication wrote: the added and the changed ones."""
+        return (*self.added, *(key for key, _, _ in self.changed))
 
 
 def declare_masks(
@@ -171,6 +252,7 @@ def declare_masks(
     declarations: Iterable[MaskDeclaration] | Mapping[str, str],
     *,
     masks_folder: str | os.PathLike | None = None,
+    change_type: bool = False,
 ) -> DeclaredMasks:
     """Declare mask types in the output folder's published description (module docstring).
 
@@ -184,6 +266,9 @@ def declare_masks(
     masks_folder
         The masks folder, optional: each mask type must then be a folder name it may hold
         (no other folder there differs from it only in case, #459).
+    change_type
+        Change the representation of a mask type that is declared with another one, on purpose
+        (its ID stays). Without it such a declaration is refused.
 
     Returns
     -------
@@ -223,8 +308,15 @@ def declare_masks(
                 check_mask_type_folder(masks_folder, item.source_type)
             except SegmentationError as exc:
                 raise MaskDeclarationRefused(str(exc), ("mask_type_folder",)) from exc
-    candidate, added = with_declared_masks(found.description, declarations)
-    if not added:
+        _check_named_folders(masks_folder, declarations, found.description)
+    before = found.description.masks
+    candidate, added = with_declared_masks(found.description, declarations, change_type=change_type)
+    changed = tuple(
+        (key, before[key].representation, mask.representation)
+        for key, mask in candidate.masks.items()
+        if key in before and before[key] != mask
+    )
+    if not added and not changed:
         return DeclaredMasks((), None)
     try:
         publication = publish_description(folder, candidate, base_sha256=found.sha256)
@@ -233,7 +325,7 @@ def declare_masks(
     except (PublicationRefused, DescriptionError, OutputLockedError, ValueError, OSError) as exc:
         codes = tuple(str(issue.code) for issue in getattr(exc, "issues", ()))
         raise MaskDeclarationRefused(f"The masks were not declared: {exc}", codes) from exc
-    return DeclaredMasks(added, publication)
+    return DeclaredMasks(added, publication, changed)
 
 
 def declared_types(output_folder: str | os.PathLike) -> tuple[str, ...]:

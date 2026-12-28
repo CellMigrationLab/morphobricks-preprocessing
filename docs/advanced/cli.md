@@ -25,6 +25,7 @@ installs the command; the optional extras (`zarr`, `he-mask`) are on
 | `convert-mask` | Writes new masks from a checked mask (objects, or one mask per class) | Yes (and a run) |
 | `tissue-mask` | Writes a provisional H&E tissue region mask for 8-bit RGB images | Yes (and a run) |
 | `settings` | Writes the effective settings to a file or the screen | No |
+| `example` | Writes 12 small public images with cell and nucleus masks, to try the tools | No |
 
 ## The standard order
 
@@ -95,12 +96,14 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
     --accept-ids --comparable --confirmed-on 2026-12-04 --publish
 ```
 
-- `--channels` are the channel IDs of the tagged unit, the first acquisition in folder order
-  (the output names it and its header names), in source order C0, C1, ...; its header names are
-  confirmed as those channels' header names.
+- `--channels` are the channel IDs of the tagged unit, the first acquisition in folder order with a
+  readable image (the output names it and its header names), in source order C0, C1, ...; its header
+  names are confirmed as those channels' header names.
 - When the headers name the listed channels in another order, `describe`, `check` and `run` warn
   (`channel_order_differs_from_header`) and propose the header's order. The channels may be swapped:
   correct the list, or go on if you know that the header is wrong.
+- When a listed name is nearly, but not exactly, a channel name in the headers, `describe` warns
+  (`channel_name_not_in_header`). Correct a typing error; a name of your own needs nothing.
 - Every image's header is checked against the list first. An image with other channels, names
   in another order, other names or another image type is listed
   (`R_FAST_LAYOUT_CONTRADICTION`) and nothing is written.
@@ -210,7 +213,8 @@ tagging the channels again; a saved header name that a new tag drops is confirme
 | `--publish`, published description matches the folders | `Nothing to publish` | 0 |
 | `--publish`, published description differs only in the image headers | No answer is missing; the run stops until the headers fit | 1 |
 | `--publish`, published description no longer matches the folders | The new, gone or changed folders; the file is left as it is | 1 |
-| Fast-mode options (`--channels`, `--image-type`, `--accept-ids`, `--comparable`, `--confirmed-on`) or `--id` with a published description | Refused | 1 |
+| Fast-mode options (`--channels`, `--image-type`, `--accept-ids`, `--comparable`, `--confirmed-on`) with a published description, answers unchanged | Adds the new folders, or says that nothing changed ([below](#a-well-a-condition-or-a-day-added-later)) | 0 |
+| The same options with other answers, or `--id`, with a published description | Refused | 1 |
 | An error (experiment folder not found, unreadable description, refused ID) | The error | 1 |
 
 ### A well, a condition or a day added later
@@ -251,7 +255,9 @@ Declare each mask type before running preprocessing with those masks: right afte
 the description, or later for masks added to an existing run. An undeclared mask type is refused
 by `run` (`R_MASK_TYPE_NOT_DECLARED`). How to arrange the masks folder and what each
 representation means for later tools is on [Masks](masks.md). With `--masks`, a warning names a
-mask type whose first TIFF mask is not stored as whole numbers, which `run` refuses.
+mask type whose first TIFF mask is not stored as whole numbers, which `run` refuses, and a type
+declared `binary` whose first mask holds several values, which `masks` refuses. Only that one mask
+is opened: `run` and `masks` still check them all.
 
 Prerequisite: a published description in `--output`.
 
@@ -267,6 +273,7 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 | `--output FOLDER` | The output folder holding `morphobricks.toml` (required) | |
 | `--type TYPE=REPRESENTATION[:ID]` | Declare a mask type (repeatable) | none |
 | `--ignore TYPE` | Skip a mask type you do not use: its exact folder name, file-name ending or OME-Zarr label name (repeatable) | none |
+| `--change-type` | Correct the representation of a type that is already declared: give the right one with `--type` | off: refused |
 | `--masks FOLDER` | The masks folder, used to check the mask-type names (the pixels are checked later by `masks`) | none |
 
 - `TYPE` is the mask type: its folder name, or the file-name ending of masks such as
@@ -277,8 +284,14 @@ morphobricks-preprocessing masks --output my_experiment_MorphoBricks_Preprocessi
 - The mask ID is the mask type unless you give another after a colon. Give one when the type is
   not a valid mask ID (`--type nuclei-mask=binary:nuclei`), or to give a file-name ending a
   clearer name (`--type cp_masks=instances:Cells`).
+- A type that is already declared otherwise is refused (`mask_already_declared`), so its meaning is
+  never changed by accident. When the declaration was wrong, `--change-type` changes it on purpose;
+  the refusal prints that command. The mask keeps its ID. Results made with the old representation
+  are not used any more: an analysis refuses the earlier run (`RUN_FOLDER_STALE`) and the earlier
+  mask check (`A_MASK_UNCHECKED`) until you have run `run` and `masks` again.
 - `--masks` also checks each type against the masks folder (no folder there that differs only in
-  upper or lower case).
+  upper or lower case). A type that has no folder and no masks there is named with the folders
+  there are: a refusal when the type also needs an ID (`mask_type_not_found`), else a warning.
 - OME-Zarr label images (`<image>.zarr/labels/<type>`) need no `--masks`. The command then prints
   the next commands without it (`run EXPERIMENT --output FOLDER`, the experiment folder left out
   when a run of the output folder records it).
@@ -300,9 +313,8 @@ Outputs and exit status: the command updates the published description safely an
 it declared and the next commands (`run`, then `masks`). It exits with 0 on success, also when
 every type was already declared as asked (an identical declaration changes nothing). It exits
 with 1, writing nothing, when neither `--type` nor `--ignore` is given, when a `--type` is
-malformed, or when a type is already declared otherwise (change it in the notebook's describe
-steps). If the ignore step fails after new declarations were saved, those declarations remain
-saved and the command says so. The Python equivalent is
+malformed, or when a type is already declared otherwise and `--change-type` is not given. If the
+ignore step fails after new declarations were saved, those declarations remain saved and the command says so. The Python equivalent is
 `morphobricks_preprocessing.mask_declare.declare_masks`.
 
 ## Checking before a run (`check`)
@@ -316,6 +328,10 @@ morphobricks-preprocessing check my_experiment
 morphobricks-preprocessing check my_experiment --masks my_masks \
     --exclude ctrl/repeat_01/field_03.tif
 ```
+
+`check` reports an image whose header states another number of channels than the description, and an
+acquisition whose images are all damaged or excluded, as `run` refuses them. An image whose pixels
+are damaged is only found when `run` reads it; `check` says so when it passes.
 
 `check` inspects the folders, image headers and supplied masks; it does not measure image pixels
 and does not perform every validation of the published description that `run` performs. It
@@ -450,6 +466,7 @@ the run (`rgb_not_possible`).
 | `--saturation-limit FRACTION` | Fraction of saturated pixels above which an image is reported | `0.01` (1 %) |
 | `--min-images N` | Fewest images the image comparison needs | `5` |
 | `--repeat-fold-limit N` | Report two biological repeats of a condition when the brightest is N times the dimmest or more; above 1 | `1.5` |
+| `--image-fold-limit N` and 14 more | From which size the report page names something: one option for each of the [report page limits](settings.md#report-page-limits), its name with dashes | the limit's own default |
 | `--log FILE` | Write technical details to a file ([rules](#locks-logs-and-pasted-commands)) | none |
 | `--remove-stale-lock` | Remove the lock of a stopped run ([locks](#locks-logs-and-pasted-commands)) | off |
 
@@ -573,7 +590,8 @@ Read these warnings as prompts to look, not as verdicts:
 How to act on each warning is on [Outputs and quality control](outputs-and-quality-control.md).
 
 Exit status: 0 when the run completed, 1 when it was refused or stopped (an axis, mask,
-description or image error). Warnings never change it.
+description or image error), 3 when it completed without a damaged image, which it names.
+Other warnings never change it.
 
 ## Checking the masks (`masks`)
 
@@ -1149,6 +1167,17 @@ morphobricks-preprocessing settings --from my_settings.toml --section cellpose -
 Exit status: 0 when written; 1, with nothing written, for an unknown section or key, a value a
 run or Cellpose would refuse, an existing file without `--overwrite`, or a file that cannot be
 read or written.
+
+## Writing the example images (`example`)
+
+```bash
+morphobricks-preprocessing example --output example
+```
+
+`--output FOLDER` is a new or an empty folder. The command writes the images, their masks and a
+README with the source and the licence, always the same bytes, then prints the next command. Exit
+status: 0 when written; 1, with nothing written, for a folder that already holds something. What
+the images show is on [Example data](example-data.md).
 
 ## Locks, logs and pasted commands
 

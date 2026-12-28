@@ -19,11 +19,19 @@ from .description_file import DESCRIPTION_FILENAME
 from .field_files import FieldRefused
 from .field_masks import FieldMasks, declared_masks
 from .manifest import MANIFEST_FILENAME, RunManifest
+from .report_limits import ReportLimits
 from .run.description_run import RunDescription, load_description
+from .run.execution import EXECUTION_FILENAME, recorded_limits
 from .run.recorded import recorded_masks_folder
 from .run.reuse import read_previous, recorded_generation
 
-SOURCE_FILES = (MANIFEST_FILENAME, DESCRIPTION_FILENAME, CALIBRATION_FILENAME, _PLAN_FILENAME)
+SOURCE_FILES = (
+    MANIFEST_FILENAME,
+    EXECUTION_FILENAME,
+    DESCRIPTION_FILENAME,
+    CALIBRATION_FILENAME,
+    _PLAN_FILENAME,
+)
 """The files of an experiment's run that say how a new image is registered."""
 
 
@@ -37,6 +45,7 @@ class FieldSource:
     recorded: RunManifest
     manifest_sha256: str
     sizes: Calibration | None
+    limits: ReportLimits | None = None
 
     def masks(self, masks: Iterable[str]) -> FieldMasks:
         """Return where the experiment's masks of these IDs are found, or refuse them."""
@@ -70,7 +79,8 @@ def read_source(experiment_run: Path) -> FieldSource:
             issues,
         )
     root, sizes = Path(recorded.experiment_root), _stated_sizes(experiment_run)
-    return FieldSource(root, experiment_run, described, recorded, generation, sizes)
+    limits = recorded_limits(experiment_run)
+    return FieldSource(root, experiment_run, described, recorded, generation, sizes, limits)
 
 
 def _stated_sizes(experiment_run: Path) -> Calibration | None:

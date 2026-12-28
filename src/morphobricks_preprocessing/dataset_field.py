@@ -297,7 +297,7 @@ def _preprocessed(
     if wanted.masks:
         found = plan.preflight.masks.issues
         check_masks(wanted.image, found, not has_errors(found))
-    values = recorded_values(replace(plan, recorded=source.recorded))
+    values = recorded_values(replace(plan, recorded=source.recorded, recorded_limits=source.limits))
     request = resolve_run_request(plan, {COMMON: values})
     request = replace(request, mode=replace(request.mode, page=page, reads=reads))
     result = preprocess_dataset(plan, settings=request)

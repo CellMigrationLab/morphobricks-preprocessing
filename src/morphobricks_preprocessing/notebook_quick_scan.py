@@ -41,8 +41,6 @@ SCAN_LABEL, DEEP_LABEL = " Scan the folders", " Looks right: read all image head
 SEED_RANGE = 1_000_000
 SCAN_REPEATS = "biological repeats not counted: no repeat groups declared yet"
 """The scan's words for the biological repeats: a folder scan declares no repeat group."""
-EXAMPLE_SIDE = 190
-"""The largest side of the quick scan's picture, in pixels."""
 
 
 def tree_html(discovery: DiscoveryResult, excluded: frozenset[str]) -> str:

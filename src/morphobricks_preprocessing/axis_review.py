@@ -27,6 +27,7 @@ from .axis_check import (
     check_header_axes,
     confirmation_of,
 )
+from .mask_names import MASKS_OUTSIDE
 from .metadata import (
     MetadataReport,
     TiffMetadata,
@@ -230,7 +231,7 @@ def review_axes(
                 "If the missing dimensions simply have one plane in these files (for "
                 "example a single channel), confirm this in the axis review (on the command "
                 "line: --missing-as-singleton). Otherwise export the images again with the "
-                "same dimensions.",
+                "same dimensions." + MASKS_OUTSIDE,
             )
         )
     if ambiguous:

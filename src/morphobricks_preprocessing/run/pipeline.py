@@ -51,7 +51,7 @@ from .arguments import check_arguments as _check_arguments
 from .arguments import masks_argument as _masks_argument
 from .consumer_step import consumer_recheck, with_consumer
 from .description_run import load_description, run_checks, unit_entries
-from .execution import execution_record, write_execution
+from .execution import execution_record, recorded_limits, write_execution
 from .expected import expected_issues
 from .generation import ManifestIsFolderError, staged_generation
 from .lock import OutputLockedError, lock_issue, output_lock
@@ -88,6 +88,7 @@ from .state import (
     SourcesChangedError,
     _every_source,
     _without_damaged,
+    run_options,
 )
 from .steps import (
     Checked,
@@ -99,7 +100,7 @@ from .steps import (
     outcome_of,
     unreadable_issue,
 )
-from .workers import OVER_DEFAULT_CAP, Workers, default_cap_serial_issue, default_workers
+from .workers import OVER_DEFAULT_CAP, Workers, default_cap_serial_issue
 
 logger = logging.getLogger(__name__)
 _Checks = tuple[IntensityReport, ChannelIdentityReport]
@@ -169,7 +170,8 @@ def run_experiment(  # noqa: PLR0913
         Unset, the default: Auto under half the memory available when the run starts, one
         image at a time when that cannot be read (:func:`.workers.default_workers`).
         Its ``checking``: the progress of the run's own folder and header check, before any
-        image is read (:attr:`.modes.RunMode.checking`).
+        image is read (:attr:`.modes.RunMode.checking`). Its ``report_limits``: from which size
+        the report page names something.
         With more than one worker, ``progress`` is called in this thread as each image is done.
     progress
         Called as ``progress(done, total, relative_path)`` before each file is
@@ -218,7 +220,7 @@ def run_experiment(  # noqa: PLR0913
         return RunResult(output, False, _sorted(issues), mode=mode)
     inside_masks = output_masks_issues(output, masks_folder)
     if check_output_folder(root, output) or inside_masks:
-        # Nothing is written inside the experiment or the masks: not the lock, not the report.
+        # Nothing is written inside the experiment or the masks, not even the lock.
         pre = preflight(root, output, exclude=exclude or ())
         issues = _sorted([*pre.issues, *inside_masks])
         return RunResult(output, False, issues, excluded=pre._chosen_exclusions)
@@ -235,31 +237,14 @@ def run_experiment(  # noqa: PLR0913
         missing_as_singleton=missing_as_singleton,
         intensity_settings=intensity_settings,
         histogram_settings=histogram_settings,
+        report_limits=chosen.report_limits,
         verify_content=chosen.verify_content,
         keep_z_stacks=chosen.keep_z_stacks,
     )
     output.mkdir(parents=True, exist_ok=True)
     try:
         with output_lock(output):
-            reading = (
-                default_workers()  # unset: the default of every route
-                if chosen.workers is None
-                else Workers(chosen.workers, chosen.max_ram)
-            )
-            options = RunOptions(
-                mode,
-                memory_limit,
-                progress,
-                chosen.lab_links,
-                reading,
-                chosen.checking,
-                chosen.memo,
-                chosen.expected,
-                chosen.recorded_manifest,
-                chosen.consumer,
-                chosen.page,
-                chosen.reads,
-            )
+            options = run_options(chosen, memory_limit, progress)
             return _earlier_run_changed(output, options) or _locked_run(given, output, options)
     except OutputLockedError as exc:
         return RunResult(output, False, (lock_issue(exc),), mode=mode)
@@ -283,7 +268,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     """Run every step while holding the output folder's lock."""
     found = frozenset(path.name for path in output.iterdir())
     previous = read_previous(output)
-    inputs = resolve_inputs(given, previous[0])
+    inputs = resolve_inputs(given, previous[0], recorded_limits(output))
     # Each header bound to its image's fingerprint (issue #90): the rows must describe
     # the file whose header was checked.
     pre = preflight(
@@ -469,11 +454,12 @@ def _publish(
     run hashed again as the last step before it (:func:`_final_content_check`): an image
     changed since the run checked it stops the run, and no scientific output is published.
     Every mask likewise (issue #160): ``mask_changed_during_run``. ``how`` is the run's
-    settings and workers; how the images were read is the execution record
-    (:mod:`.execution`, decision 51), published beside the manifest and never in it.
+    settings and workers; the execution record (:mod:`.execution`) is never in the manifest.
     """
     settings, workers = how
-    execution = execution_record(workers, rows.plan, rows.workers, len(rows.read))
+    execution = execution_record(
+        workers, rows.plan, rows.workers, len(rows.read), run.inputs.report_limits
+    )
     output, pre, design = run.output, run.pre, run.checked.design
     records = sorted(rows.records, key=_row_order)
     intensity = check_intensities(records, run.inputs.intensity_settings)
@@ -496,9 +482,8 @@ def _publish(
             changed = changed_since(_every_source(pre, rows), pre.discovery.root)
             if changed:
                 raise SourcesChangedError(changed)
-            # Every mask still the one whose header the run checked (issue #160).
             changed = [] if pre.masks is None else changed_masks(pre.masks, pre.discovery.root)
-            if changed:
+            if changed:  # a mask is not the one whose header the run checked (issue #160)
                 raise SourcesChangedError(changed, masks=True)
             report = replace(_report(run, outcome, (intensity, identity)), status=WRITTEN)
             report = replace(report, manifest_sha256=sha256, data={**report.data, **told})

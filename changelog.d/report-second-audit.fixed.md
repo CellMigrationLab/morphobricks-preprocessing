@@ -1,2 +1,0 @@
-- The report counts the repeats with uneven light and those with a fixed shadow separately: one number was given for both.
-- The card on outlines that may not match says that its means come from the reduced picture.

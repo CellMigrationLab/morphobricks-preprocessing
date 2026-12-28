@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import partial
 
 import pytest
 
+from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_film_checks import (
     LEAST_ODD,
@@ -23,6 +25,7 @@ from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import intensity, with_findings
 
 EVEN = [1000, 1020, 1030, 1050, 1060, 1080, 1090, 1110, 1120, 1140]
+_odd_places, _steady_fold = (partial(f, limits=ReportLimits()) for f in (odd_places, steady_fold))
 
 
 @pytest.fixture(scope="module")
@@ -54,25 +57,25 @@ def dimmed(values, place, share):
 
 @pytest.mark.parametrize("place", range(1, len(EVEN) - 1))
 def test_a_time_point_is_odd_below_85_percent_of_both_neighbours(place):
-    assert odd_places(EVEN) == []
+    assert _odd_places(EVEN) == []
     for share, named in ((0.0, True), (0.5, True), (0.84, True), (0.86, False)):
-        assert odd_places(dimmed(EVEN, place, share)) == ([place] if named else [])
+        assert _odd_places(dimmed(EVEN, place, share)) == ([place] if named else [])
 
 
 def test_a_drop_no_larger_than_the_film_usually_makes_is_not_odd():
     restless = [1000, 700, 1100, 800, 1200, 750, 1000, 700, 1100, 800]
-    assert odd_places(restless) == [] and usual_step(restless) > 0.2
-    assert odd_places([v if i != 4 else 100 for i, v in enumerate(EVEN)]) == [4]
+    assert _odd_places(restless) == [] and usual_step(restless) > 0.2
+    assert _odd_places([v if i != 4 else 100 for i, v in enumerate(EVEN)]) == [4]
 
 
 def test_what_the_card_says_is_not_covered_is_not_covered():
     two = dimmed(dimmed(EVEN, 4, 0.5), 5, 0.9)  # two dark ones in a row
-    assert odd_places(two) == []
-    assert odd_places([100, *EVEN[1:]]) == odd_places([*EVEN[:-1], 100]) == []
+    assert _odd_places(two) == []
+    assert _odd_places([100, *EVEN[1:]]) == _odd_places([*EVEN[:-1], 100]) == []
     # The usual step of a short film is that of the fault: from 9 time points it no longer is.
     for count in range(3, 12):
         flat = [1000.0] * count
-        every = all(odd_places(dimmed(flat, p, 0.5)) == [p] for p in range(1, count - 1))
+        every = all(_odd_places(dimmed(flat, p, 0.5)) == [p] for p in range(1, count - 1))
         assert every == (count >= LEAST_ODD)
 
 
@@ -97,7 +100,7 @@ def test_a_film_the_page_does_not_show_is_judged_too(inputs):
 
 
 def test_a_few_grey_levels_are_not_judged(inputs):
-    assert odd_places([9, 9, 9, 9, 4, 9, 9, 9, 9]) == [4]
+    assert _odd_places([9, 9, 9, 9, 4, 9, 9, 9, 9]) == [4]
     assert not odd_card(movies(inputs, [9, 9, 9, 9, 4, 9, 9, 9, 9]))
     assert odd_card(movies(inputs, [9, 9, 9, 9, 4, 9, 9, 9, 9], dtype="float32"))
 
@@ -122,12 +125,12 @@ def power(base, count=10):
 
 
 def test_a_change_is_steady_from_two_fold_and_the_same_way():
-    assert steady_fold(power(1.1)) is None  # 1.95-fold between the middles of its ends
-    assert steady_fold(power(1.11)) == pytest.approx(1.11**7)
-    assert steady_fold(power(1 / 1.11)) == pytest.approx(1.11**-7)
-    assert steady_fold([100, 100, 100, 900, 50, 800, 60, 700, 300, 300, 300]) is None
-    assert steady_fold(power(3, 5)) is None and steady_fold(power(3, 6)) is not None
-    assert steady_fold([0, 0, 0, 1, 2, 3]) is None and steady_fold([5] * 10) is None
+    assert _steady_fold(power(1.1)) is None  # 1.95-fold between the middles of its ends
+    assert _steady_fold(power(1.11)) == pytest.approx(1.11**7)
+    assert _steady_fold(power(1 / 1.11)) == pytest.approx(1.11**-7)
+    assert _steady_fold([100, 100, 100, 900, 50, 800, 60, 700, 300, 300, 300]) is None
+    assert _steady_fold(power(3, 5)) is None and _steady_fold(power(3, 6)) is not None
+    assert _steady_fold([0, 0, 0, 1, 2, 3]) is None and _steady_fold([5] * 10) is None
 
 
 def test_the_card_names_the_films_that_change_and_not_the_cause(inputs):
