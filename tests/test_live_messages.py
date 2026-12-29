@@ -10,12 +10,14 @@ from __future__ import annotations
 import json
 import shutil
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
 import tifffile
 
 import morphobricks_preprocessing as mp
+from described_tree import run_described
 from he_tissue_tree import UNIT, rgb_run, write_rgb
 from morphobricks_preprocessing import live_images, settings
 from morphobricks_preprocessing import workflow as wf
@@ -23,7 +25,7 @@ from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.field_files import FieldRefused
 from morphobricks_preprocessing.field_session import FieldSession
 from morphobricks_preprocessing.live_checks import LiveChecks, LiveLimits, SeenImage
-from morphobricks_preprocessing.live_limits import LeftOut, LiveQualityLimits
+from morphobricks_preprocessing.live_limits import NOT_FOR_STACKS, LeftOut, LiveQualityLimits
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from test_added_folders import DAY, save
 from test_added_folders import given as given
@@ -244,6 +246,38 @@ def test_limits_are_for_the_channels_named(work):
     assert refused.value.code == "live_channel_unknown"
 
 
+def test_channels_without_a_limit_are_said_at_the_start(work):
+    """A warning, not a refusal: the session goes on and leaves out nothing."""
+    _add(work, _name("saturated"), "saturated")
+    only = settings.live_limits(settings.load_settings({"live": {"channels": ["AGP"]}}))
+    session = _open(work, leave_out=only)
+    (said,) = session.at_start
+    assert (said.code, said.about, said.warning) == ("no_limit_set", ("AGP",), True)
+    assert "no image will be left out" in said.text
+    assert _register(session, work, "saturated").left_out == ()
+    assert _open(work, leave_out=replace(only, max_saturated_fraction=0.02)).at_start == ()
+
+
+def test_the_start_says_that_limits_are_not_for_z_stacks(tmp_path):
+    """Only with a limit and with stacks; in the words of the settings page."""
+    root, out, fields = tmp_path / "experiment", tmp_path / "out", tmp_path / "fields"
+    (root / FOLDER).mkdir(parents=True)
+    pixels = np.random.default_rng(0).integers(1, 900, (3, 2, 32, 32)).astype(np.uint16)
+    metadata = {"axes": "ZCYX"}
+    tifffile.imwrite(root / FOLDER / "a.ome.tif", pixels, ome=True, metadata=metadata)
+    run_described(root, mp.prefill_mapping("ZCYX"), output_folder=out)  # nothing chosen yet
+    plan = mp.plan_preprocessing(root, out, axes="ZCYX", keep_z_stacks=True)
+    assert mp.preprocess_dataset(plan).written
+    mine = LiveQualityLimits(max_saturated_fraction=0.01)
+    session = FieldSession(out, fields_folder=fields, leave_out=mine)
+    (note,) = [m for m in session.at_start if m.code == "limits_not_for_z_stacks"]
+    assert not note.warning and note.text.startswith(NOT_FOR_STACKS)
+    page = Path(__file__).resolve().parents[1] / "docs/advanced/settings.md"
+    assert f"{NOT_FOR_STACKS}." in page.read_text("utf-8")
+    plain = FieldSession(out, fields_folder=fields)
+    assert "limits_not_for_z_stacks" not in _codes(plain.at_start)
+
+
 def test_the_folders_of_a_session_with_messages(work, tmp_path):
     with pytest.raises(ValueError, match="fields_folder"):
         FieldSession(work / "run", leave_out=LiveQualityLimits(min_correlation_1=0.1))
@@ -332,6 +366,6 @@ def test_without_limits_nothing_is_set_or_written(tmp_path):
     path = settings.save_settings(settings.default_settings(), tmp_path / "s.toml")
     assert "[live]" not in path.read_text("utf-8")
     only = settings.load_settings({"live": {"channels": ["DNA"]}})
-    assert settings.live_limits(only) is None
+    assert not settings.live_limits(only) and settings.live_limits(only).channels == ("DNA",)
     path = settings.save_settings({"live": {"min_correlation_1": 0.2}}, tmp_path / "t.toml")
     assert settings.live_limits(settings.load_settings(path)).limits == {"min_correlation_1": 0.2}

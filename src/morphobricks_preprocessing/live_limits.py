@@ -19,6 +19,8 @@ from morphobricks_normalization.summaries import ImageSummary
 
 from .image_qc_table import QcRow
 
+NOT_FOR_STACKS = "Z-stacks are never left out"
+"""Said at the start of a session and on the settings page: a stack's intensity is not measured."""
 SATURATED_SHARE = "saturated_fraction"
 """The one measured value that is not a column of ``image_qc.csv``."""
 
@@ -35,7 +37,7 @@ class LeftOut:
 
 @dataclass(frozen=True)
 class LiveQualityLimits:
-    """The limits that leave an image out; None is off.
+    """The limits that leave an image out; None is off. False as a truth value when all are off.
 
     Attributes
     ----------
@@ -73,6 +75,10 @@ class LiveQualityLimits:
                 upper = "" if high == math.inf else f" and at most {high:g}"
                 raise ValueError(f"{name} must be a number of at least {low:g}{upper}; "
                                  f"got {value!r}.")  # fmt: skip
+
+    def __bool__(self) -> bool:
+        """Return whether a limit is set; ``channels`` alone leaves out nothing."""
+        return bool(self.limits)
 
     @property
     def limits(self) -> dict[str, float]:
@@ -123,4 +129,4 @@ def _measured(summary: ImageSummary | None, rows: list[QcRow]) -> dict[str, Mapp
     return found
 
 
-__all__ = ["LeftOut", "LiveQualityLimits"]
+__all__ = ["NOT_FOR_STACKS", "LeftOut", "LiveQualityLimits"]

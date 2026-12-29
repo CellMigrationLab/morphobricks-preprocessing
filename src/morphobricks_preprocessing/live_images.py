@@ -32,9 +32,9 @@ from .image_qc_record import IMAGE_QC_FILENAME
 from .image_qc_table import read_image_qc
 from .image_type import RGB
 from .live_checks import LiveChecks, LiveLimits, LiveMessage, SeenImage
-from .live_limits import LeftOut, LiveQualityLimits
+from .live_limits import NOT_FOR_STACKS, LeftOut, LiveQualityLimits
 from .manifest import RunManifest
-from .manifest_volume import AXIS_UNCALIBRATED
+from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .report_limits import ReportLimits
 from .run.generation import published_path
 from .run.mask_records import recorded_sums
@@ -52,6 +52,7 @@ LEFT_OUT, OTHER_VERSION, MASKS_NOT_COUNTED = (
     "first_images_not_compared",
     "first_masks_not_counted",
 )
+NO_LIMIT, STACKS_KEPT = "no_limit_set", "limits_not_for_z_stacks"
 
 
 def _summaries(table: Path) -> list[ImageSummary]:
@@ -138,7 +139,8 @@ class LiveImages:
         self, folder: Path, masks: tuple[str, ...], leave_out: LiveQualityLimits | None
     ) -> None:
         self.folder = folder
-        self._masks, self._leave_out = masks, leave_out or LiveQualityLimits()
+        self._masks = masks
+        self._leave_out = LiveQualityLimits() if leave_out is None else leave_out
         self._source: FieldSource | None = None
         self._first: dict[str, SeenImage] = {}
         self._new: dict[str, SeenImage] | None = None
@@ -189,6 +191,19 @@ class LiveImages:
                 f"New images are not compared with the first ones: {other}. Preprocess the first "
                 "images again, then start again.",
             )
+        if self._leave_out.channels and not self._leave_out:
+            yield LiveMessage(
+                NO_LIMIT,
+                "Your [live] settings name channels but set no limit, so no image will be left "
+                "out. To leave out poor images, set a limit such as max_saturated_fraction.",
+                about=self._leave_out.channels,
+            )
+        if self._leave_out and any(entry.image_kind == VOLUME for entry in recorded.files):
+            yield LiveMessage(
+                STACKS_KEPT,
+                f"{NOT_FOR_STACKS}: your limits are not used for them. Look at them yourself.",
+                warning=False,
+            )
         for check in recorded.checks or ():
             if check["code"] == AXIS_UNCALIBRATED:
                 count = plural(len(check["images"]), "image")
@@ -229,7 +244,7 @@ class LiveImages:
         if said.is_file():  # as it was decided then
             kept = json.loads(said.read_text(encoding="utf-8"))["left_out"]
             left = tuple(LeftOut(**entry) for entry in kept)
-        elif self._leave_out.limits and seen.summary is not None:
+        elif self._leave_out and seen.summary is not None:
             left = self._leave_out.beyond(seen.summary, read_image_qc(output / IMAGE_QC_FILENAME))
         self._new[image], self._left_out[image] = seen, left
         self._measured[image] = record["size"], record["mtime_ns"]
@@ -286,4 +301,12 @@ class LiveImages:
         return {image: self._about(image, now, checks) for image in there}
 
 
-__all__ = ["LEFT_OUT", "LIVE_FILENAME", "MASKS_NOT_COUNTED", "OTHER_VERSION", "LiveImages"]
+__all__ = [
+    "LEFT_OUT",
+    "LIVE_FILENAME",
+    "MASKS_NOT_COUNTED",
+    "NO_LIMIT",
+    "OTHER_VERSION",
+    "STACKS_KEPT",
+    "LiveImages",
+]
