@@ -7,7 +7,7 @@ first read (imports and first-use state) and the interned-string table's forced 
 
     python tests/zarr_plane_peaks.py '{"path": ..., "axes": "CZYX", "limit": ..., ...}'
 
-It prints ``{"peak", "plan", "step", "sha256", "pytest"}`` as JSON: the traced peak above the
+It prints ``{"peak", "plan", "step", "sha256", "test_run"}`` as JSON: the traced peak above the
 memory held at the start, the plan (the whole plane's ``memory_estimate``, or a preview's
 block estimate plus the reduced preview it fills) and the SHA-256 of the pixels returned.
 """
@@ -19,7 +19,7 @@ import json
 import math
 import sys
 
-from window_peaks import _peak, force_intern_rebuild
+from window_peaks import _peak, force_intern_rebuild, in_test_run
 
 
 def measure(path, axes, limit, preview=False, coordinates=None):
@@ -53,4 +53,4 @@ def measure(path, axes, limit, preview=False, coordinates=None):
 
 if __name__ == "__main__":
     answer = measure(**json.loads(sys.argv[1]))
-    print(json.dumps({**answer, "pytest": "pytest" in sys.modules}))
+    print(json.dumps({**answer, "test_run": in_test_run()}))
