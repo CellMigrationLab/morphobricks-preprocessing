@@ -10,9 +10,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from .image_type import RGB
+from .manifest_volume import VOLUME
 from .report_kit import esc
 from .report_page_depth import first_rows
 from .report_page_design import picture_html
+from .report_page_front import over_time
 from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs
 from .report_page_objects import percent_text
 from .report_page_sharpness import LessSharp, compared
@@ -113,9 +115,15 @@ def sharpness_text(inputs: PageInputs) -> str:
     if left:
         text += (
             f"{plural(left, 'image')} not checked: this needs {intensity.settings.min_images} "
-            "images or more of one channel, condition and repeat that show some structure. Time "
-            "points and Z-stacks kept in 3-D are not compared."
+            "images or more of one channel, condition and repeat that show some structure."
         )
+        stacks = any(f.image_kind == VOLUME for f in inputs.manifest.files)
+        kinds = [
+            kind
+            for kind, there in (("time points", over_time(inputs)), ("Z-stacks", stacks))
+            if there
+        ]
+        text += f" Not compared: {' and '.join(kinds)}." if kinds else ""
     return text.rstrip()
 
 

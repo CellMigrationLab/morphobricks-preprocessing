@@ -108,7 +108,7 @@ def test_too_few_images_are_not_checked_and_never_called_good(page):
     none = replace(inputs, findings=findings)
     assert compared(none) == ([], 0) and sharpness_card(none) == []
     assert sharpness_text(none).startswith("18 images not checked: this needs 8 images or more")
-    assert "none found" not in sharpness_text(none)
+    assert "none found" not in sharpness_text(none) and "Z-stack" not in sharpness_text(none)
 
 
 def test_what_cannot_be_compared_is_said(page):
@@ -123,7 +123,7 @@ def test_what_cannot_be_compared_is_said(page):
     }
     files = tuple(replace(f, relative_path=names[f.relative_path]) for f in inputs.manifest.files)
     film = replace(inputs, manifest=replace(inputs.manifest, files=files))
-    assert compared(film) == ([], 0) and "Time points" in sharpness_text(film)
+    assert compared(film) == ([], 0) and "Not compared: time points." in sharpness_text(film)
 
 
 def test_the_limit_is_a_setting(page):
