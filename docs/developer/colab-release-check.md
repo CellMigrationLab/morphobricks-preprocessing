@@ -20,7 +20,7 @@ Write the date, the commit and any failure (as an issue number) next to each ite
 - **Time-lapse:** a small experiment of time-lapse images (optional; the tests cover it).
 
 **Before opening it.** `RELEASE_REF` in cell 1 is the release preparation commit, and cell 3's
-`PreprocessingNotebook(...)` call is that commit's API (v0.10.0: `PreprocessingNotebook()`). The
+`PreprocessingNotebook(...)` call is that commit's API. The
 release PR moves `RELEASE_REF` and records the pair in `RELEASE_CALLS` of
 `tests/test_notebook_file.py`, which fails for a `RELEASE_REF` without one.
 
@@ -34,8 +34,8 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
    - [ ] One line: "… run cell 1 (Install MorphoBricks preprocessing) first …", no traceback;
      nothing is installed.
 3. Run **cell 1**.
-   - [ ] It prints **Ready** with the preprocessing (0.10.0), normalization (0.10.0) and
-     ipywidgets versions and the pinned source, then names cells 2 and 3. No restart or
+   - [ ] It prints **Ready** with the preprocessing, normalization and
+     ipywidgets versions of the release and the pinned source, then names cells 2 and 3. No restart or
      ipywidgets upgrade is asked for; Drive is not mounted.
    - [ ] Run it again: nothing is installed again, the same versions.
 4. Run **cell 3** before cell 2.
@@ -88,13 +88,13 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
       recorded only by **Validate** (formerly *Use for all folders*; or each folder under
       **Set per folder…**, whose pictures appear once it is opened; folders of different types
       are refused, `R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`).
-    - [ ] v0.6.1 (#313, Spec RH1): with a folder whose images have three interleaved samples
+    - [ ] (#313, Spec RH1) With a folder whose images have three interleaved samples
       under a header that does not say colour, answered colour (RGB), the Image type card shows
       one unticked box for the RGB header override; ticking it records
       `rgb_header_override = true` for those folders, and it is never pre-ticked.
     - [ ] Then name the stains, then tag each folder's channels; the extra-stain folder gets
       its own list. The viewer shows each channel with its header name and its folder's tag.
-    - [ ] v0.9.0 (guided step, owner design of 25 November 2026). After the labels, one
+    - [ ] After the labels, one
       question: **Is the channel order the same for the whole dataset?** No row of dropdowns
       before it is answered, and never one row per folder unless asked. Choosing in a dropdown
       saves nothing (the draft file's time in the Files panel does not change) and nothing
@@ -170,7 +170,7 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
       formatted (a summary table, then folded parts). **Yes, save the experiment description**
       writes `morphobricks.toml` in the output folder.
 14. **Run** (step 7).
-    - [ ] v0.7.0 (#317, #320): **Images read at once** (in Settings) is **Auto**, with a
+    - [ ] **Images read at once** (in Settings) is **Auto**, with a
       **Memory cap (GiB)** at half of the available memory rounded down to 0.1 GiB and a line
       naming the figure (on a runtime with little memory: 1, with the one-line reason). The
       run's result says how many images were read at once.
@@ -179,12 +179,12 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
       are collapsed panels and open.
     - [ ] **Compare groups** on the extra stain asks *Summarise only the planes that have it?*
       (No by default) and calculates only after **Yes**.
-    - [ ] The output folder holds `plane_histograms.csv`, `run_manifest.json`,
+    - [ ] The output folder holds `plane_histograms.parquet`, `run_manifest.json`,
       `experiment_design.csv` and the report, with no "(1)" copies, no `.publish`, `.staging` or
       `.tmp` leftovers and no lock file.
 15. - [ ] Back in **Masks**, **Describe the masks** is enabled and writes
     `mask_relationships.json`.
-    - [ ] v0.6.0 (Spec ADR 0005): with a mask declared `binary` whose file holds two positive
+    - [ ] With a mask declared `binary` whose file holds two positive
       values (or is saved as floats), **Describe the masks** refuses that file with
       `R_MASK_CONTRADICTS_REPRESENTATION` and goes on with the other masks; the file stays
       *not yet checked* and is not in `mask_relationships.json`.
@@ -194,16 +194,16 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
       masks folder and a `mask_lineage.jsonl` line, shows the files and the next steps (declare
       the new mask, run, describe the masks); a second click writes nothing new ("already
       written before").
-    - [ ] v0.7.0 (BM15), optional, with an H&E experiment of RGB units at hand: the card **Make
+    - [ ] Optional, with an H&E experiment of RGB units at hand: the card **Make
       an H&E tissue mask** beside **Convert a mask** is greyed out with its reasons (each one
       in order: no unit declared rgb, choose a position, type the new mask ID, and
       scikit-image missing with `pip install "morphobricks-preprocessing[he-mask]"` when it is
       not installed). Unusable positions are listed greyed with their reason. **Preview**
-      writes nothing and shows the image with nuclei blue, red cells orange and background
+      writes nothing and shows the image with the empty space tinted
       grey, the kept share and "provisional"; **Write** writes the masks and a
       `mask_lineage.jsonl` line and lists the next steps; a second click is listed as a retry
       that changed nothing (unless the preview said the mask will not be reused on retry).
-    - [ ] v0.7.0 (#334), optional, with an image whose planes cannot be decoded: the run stops
+    - [ ] Optional, with no image whose planes can be decoded: the run stops
       with `unreadable_planes` (at most 20 planes per image in the message), and the report
       panel has a part *Unreadable planes* before *Checks*: one closed fold per image listing
       every failed plane in reading order.
@@ -223,14 +223,12 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
       a method is chosen and the example is checked; then it writes
       `<output>/projected_<method>[_z<start>-<stop>]` with progress and opens the copies as the
       experiment (scanned and checked again; you confirm their axes).
-    - [ ] **Keep the 3-D stacks for 3-D-capable tools (fiberfeatures)** is greyed with "3-D
-      analysis is not enabled yet". The original stacks are unchanged.
+    - [ ] **Keep the 3-D stacks, for a next tool that analyses volumes** can be chosen instead, in
+      another output folder: the card says what the reading will take, and the run writes a report
+      with the stacks and no histogram table. The original stacks are unchanged.
     - [ ] Go on to save and run on the copies. Open the stacks again with the same output
       folder: **Continue with the copies written earlier: …** is offered (nothing is rewritten);
       check another folder of stacks: the method and the slices are asked again.
-    - [ ] Optional: with an output folder holding projected copies written by v0.5.1
-      (conversion record version 3), they are not offered, and one warning line names the
-      folder, "record of version 3" and "choose another output folder".
 18. **Time-lapse** (optional).
     - [ ] The viewer has a **t** slider on every step; the steps go through to the run as for
       the main experiment.
@@ -247,10 +245,8 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
 
 20. - [ ] Disconnect and delete the runtime, open a new one, run cells 1-3 on the same Drive
     folders: the steps open answered, and **Compute histograms** reuses every row.
-21. - [ ] Optional: an output folder written by v0.5.1. The run reads every image again and
-    replaces the v0.5.1 output (manifest version 4 is not reused). A folder of copies written
-    by v0.5.1 opened as the experiment stops with `conversion_record_unreadable` naming version
-    3 and the fix (convert the originals again into a new folder).
+21. - [ ] Optional: an output folder written by the release before. The run says that it reads every image
+    again, and why.
 22. - [ ] Optional: stop a run part-way. The next check names the lock; **Remove the lock of a
     stopped run** clears it, and the next run resumes.
 

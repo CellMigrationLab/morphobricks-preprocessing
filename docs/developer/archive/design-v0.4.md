@@ -1,19 +1,8 @@
-> **Historical design, frozen.** Cited across the bricks as "design v0.4 §N". Where it differs
-> from the contract or the code, those describe the present.
+# Preprocessing design for v0.4
 
-> **Imported unchanged** from MorphoFeature `claude/restart-doc` (`574073e`, `docs/restart/preprocessing-design-v0.4.md`) on 2026-12-01 under CellMigrationLab/MorphoBricks-Spec#73 (owner decision C1). Code across the bricks cites it as "design v0.4 §N".
-> - **§6** (manifest and `RunInputs`): where it differs from [docs/advanced/contract.md §9.1](../advanced/contract.md#91-reading-a-clean-run-runinputs) (the current `RunInputs` contract), the contract wins. The manifest has moved past v2.
-> - **§8** (release plan) is historical.
-> - **§9** (code standards) is enforced by `tools/code_rules.py`, which is kept identical in every brick.
-
-# Preprocessing design for v0.4 (consolidated)
-
-**Status:** revision 3, 2026-11-01, **frozen**. It includes every finding of `archive/design-audit-2-2026-11-01.md` and the
-owner's answers to that audit. It is **frozen once a short re-check confirms the audit's findings are closed**.
-After that, change it only for a blocking defect, and record each change at the end with its date and reason.
-
-This file replaces the axes sections of `dedup-decisions-2026-10-30.md`, `axes-redesign-2026-11-01.md` and
-`archive/design-audit-2026-11-01.md` wherever they differ. Those files stay as history.
+> **Frozen, 1 November 2026.** Kept because code across the bricks cites it as "design v0.4 §N".
+> Where it differs from the [contract](../../advanced/contract.md) or the code, those are right. §9 (code
+> standards) still holds and is enforced by `tools/gates/code_rules.py`.
 
 ## 1. One step: discover, validate, process
 
@@ -221,34 +210,9 @@ It gives:
 - Labels are int32 (D-b).
 - fiberfeatures `channels=` is built with this redesign: chosen by name, all channels by default.
 
-## 8. Release plan (owner, 2026-11-01; from `plan-structure-audit-2026-11-01.md`)
-Everything ships in v0.4.0, including resume and OME-TIFF conversion.
-
-**preprocessing PRs, in order:**
-- **PP-0:** tooling (code rules with a baseline) and removing duplicates, with no behaviour change.
-- **PP-1:** #64, the axis check.
-- **PP-2:** removals (`convert_tiffs`, `zarr_export`, the shims, the old axis functions).
-- **PP-3:** split `run.py`.
-- **PP-4:** manifest v2, `Fingerprint`/`RowKey`, per-file confirmation.
-- **PP-5:** masks.
-- **PP-6:** `RunInputs`, picklable, with contract tests, plus a `testing.make_clean_run` helper. **Tag v0.4.0rc1** after this PR.
-- **PP-7:** modes, lock and report.
-- **PP-8:** calibration.
-- **PP-9:** split `notebook_ui.py`.
-- **PP-10:** notebook cards.
-- **PP-11:** OME-TIFF conversion.
-- **PP-12:** staging and resume.
-- **PP-13:** docs and the migration guide.
-
-The old `claude/axes-convert` branch is abandoned. `claude/axes-discovery` is rebuilt into PP-4, PP-5 and PP-7.
-
-**CellPatcher v0.2.0:** CP-1 (reading through `RunInputs`), CP-2a/b (file runs, removals, a new run-config version that records the manifest SHA), CP-3 (notebooks, docs, installers). **Tag v0.2.0rc1** after these.
-
-**Bricks:** one PR each, pinned to both rc tags and including the migration, merged in this order: MorphoObjects, MorphoEmbed, fiberfeatures, MorphoRelate, MorphoFeature (last).
-
-**Gate before the final tags:** a local test across all bricks (preprocessing run → CellPatcher → every provider through MorphoFeature), then the round-2 data-flow audit on the release candidates.
-
-**Then the final tags:** preprocessing v0.4.0, then CellPatcher v0.2.0, then the bricks in the order above, then the matrix runner.
+## 8. Release plan
+Done: v0.4.0 and the releases after it. The steps `PP-0` to `PP-13` that code comments name are in the
+[changelog](../../../CHANGELOG.md).
 
 ## 9. Code standards (all MorphoBricks repos, owner 2026-11-01)
 - **Size:**
@@ -267,12 +231,6 @@ The old `claude/axes-convert` branch is abandoned. `claude/axes-discovery` is re
   - CI where it exists.
 - **Embedding API:** preprocessing's `PreprocessingNotebook` and `notebook_style` are a declared, tested embedding API (MorphoRelate uses them).
 
-## Change log
+## Changes after the freeze
 - 2026-11-01 (owner): a file whose **own header** names X before Y (for example OME/ImageJ `ZXY`) is still read and reordered to canonical Y-before-X, because the metadata names the axes. That is exact, not a guess. `RunInputs.read_plane`/`read_image` return canonical order the same way. Only *confirmed* (plain-stack) X-before-Y and header contradictions are refused.
 - 2026-11-01 owner answers during PP-5: `mask_without_image` stays a warning. A plain-stack confirmation with X before Y is refused (nothing is read transposed; save again or convert). Tests are exempt from the annotation rule. Breaking old `PhysicalSizes` pickles is accepted (noted in the migration guide).
-- 2026-11-01 revision 4: release plan (§8) and code standards (§9) from the plan-structure audit; old axis functions removed in v0.4.
-- 2026-11-01 revision 1: consolidated.
-- 2026-11-01 revision 3: re-check edits (calibration per axis and scope, `pixels`, `calibration.csv`; staged-row reuse; wording). **Frozen.**
-- 2026-11-01 revision 2: audit 2 findings B-1 to B-3, M-1 to M-9 and the minor items; owner answers on
-  resuming, shared 2-D masks, mixed dtypes, moving calibration into preprocessing, dropping `convert_tiffs`
-  and keeping `labels/`.

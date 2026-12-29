@@ -83,5 +83,5 @@ and reacts to clicks.
 
 - [ ] Write the results of sections 2 and 3 in the release pull request, then merge it.
 - [ ] Tag the merged commit (`v<version>`); the tag's CI run passes.
-- [ ] Add the release record to [conformance.md](conformance.md): what ran, what was skipped
-      and why, and any outstanding problem with its issue.
+- [ ] Put the release record in [conformance.md](conformance.md), in place of the last one (Git keeps
+      it): what ran, what was skipped and why, and any outstanding problem with its issue.

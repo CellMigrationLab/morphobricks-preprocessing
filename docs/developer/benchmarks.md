@@ -1,4 +1,4 @@
-# Kernel benchmark baselines
+# Benchmarks
 
 Baselines of `tools/benchmark_kernels.py` (#106) and `tools/benchmark_description_read.py`
 (#505), recorded so a later optimisation has something to be compared with. **They are
