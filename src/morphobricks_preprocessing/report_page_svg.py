@@ -141,6 +141,11 @@ def _clusters(
     return dict(sorted(found.items(), key=lambda item: inputs.repeat_order(*item[0])))
 
 
+def _left_out(shown: int, total: int) -> str:
+    """Return how many images are drawn, when some are not."""
+    return say("images_drawn", shown=shown, total=total) if shown < total else ""
+
+
 def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedShift) -> str:
     """Return one point per image and repeat of ``shift``'s channel, its dimmest repeat marked."""
     channel, measure = shift.channel, measure_name(shift.statistic)
@@ -195,17 +200,16 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
             body.append(f'<line class="mean" {ends} y1="{y(mean):.1f}" y2="{y(mean):.1f}"{tip}/>')
         x += column
     body += [_text(fmean(xs), 242, names[c]) for c, xs in centres.items()]
-    total, shown = sum(map(len, clusters.values())), sum(map(len, drawn))
-    few = say("images_drawn", shown=shown, total=total) if shown < total else ""
+    few = _left_out(sum(map(len, drawn)), sum(map(len, clusters.values())))
     key = (
         f'<p class="plot-key"><span><i class="dot hot"></i>{esc(shift.repeat)}'
         f'</span><span><i class="dot calm">{say("other_repeats_order")}</span>'
         "</p>"
     )
     line = say("images_mean") if any(len(members) > 2 for members in clusters.values()) else ""
-    caption = say("images_label", channel=channel, measure=measure, line=line, few=few)
     plot = _svg(width, 252, body, say("images_aria", channel=channel, measure=measure))
-    return key + plot + legend_html(caption)
+    label = say("images_label", channel=channel, measure=measure, line=line, few=few)
+    return key + plot + legend_html(label)
 
 
 def time_graph(
