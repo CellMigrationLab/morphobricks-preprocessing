@@ -23,7 +23,7 @@ from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
 from .report_page_film_checks import dark_points
 from .report_page_films import films_overview
-from .report_page_findings import flagged_measures, shared_shifts, standing_out
+from .report_page_findings import flagged_measures, set_apart, shared_shifts
 from .report_page_front import not_checked, not_looked_text, quality_gap
 from .report_page_illumination import (
     has_light_pictures,
@@ -204,8 +204,7 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
         first = shifts[0].channel if shifts else None
         squares = image_map(inputs, intensity, measured, first, flagged_images(inputs))
         found.append(("image-map", title, _overview("image-map", title, intro, squares)))
-    named = set() if intensity is None else {f.path for f in standing_out(intensity)}
-    named |= set(inputs.findings.smaller)
+    named = set_apart(inputs)
     if (channels := channels_overview(inputs, channel_shots(inputs, named)))[-1]:
         found.append((*channels[:2], _overview(*channels)))
     if not shown:  # without masks to look at, one field per condition
