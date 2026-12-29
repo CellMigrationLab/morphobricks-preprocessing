@@ -30,7 +30,31 @@ With Python 3.11 to 3.14 and Git:
 python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.12.0"
 ```
 
-First run the [example data](docs/advanced/example-data.md) that come with the package, in Python or on the command line. Then [register your dataset](docs/usage.md).
+This registers the twelve example images that come with the package:
+
+<details open>
+<summary><strong>Python — First example</strong></summary>
+
+<!-- example: readme -->
+```python
+import morphobricks_preprocessing as mp
+
+experiment = mp.write_example("example") / "my_experiment"  # a new folder
+statements = mp.FastStatements(
+    channels=["DNA", "AGP", "Mito"],  # what you know of the images; nothing is guessed
+    image_type="channels",
+    accept_ids=True,
+    comparable=True,
+    confirmed_on="2026-12-27",
+)
+mp.register_dataset(mp.scan_dataset(experiment), statements)
+result = mp.preprocess_dataset(mp.plan_preprocessing(experiment))
+print(result.output_folder)  # open report.html there
+```
+
+</details>
+
+With masks, and on the command line: [Example data](docs/advanced/example-data.md). Then [register your dataset](docs/usage.md).
 
 ## Limitations
 
