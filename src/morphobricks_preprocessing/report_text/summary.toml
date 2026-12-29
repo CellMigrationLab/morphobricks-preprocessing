@@ -1,0 +1,63 @@
+# The card "The experiment" at the top, and the card that asks for channel names.
+
+last_column = """
+The last column is about the outlines only: a condition with “no warning” there can still have a
+card below on something else, such as its background. Many outlines may be missing where the
+bright stain covers much more of the image than the outlines. {limits} Not checked: too few
+images could be used."""
+no_mask = "no mask"
+all_images = "all images ({no_condition})"
+not_checked = "not checked"
+biological_repeats = "biological repeats"
+per_image = "{name} per image"
+images_flagged = "images flagged"
+never_checked = " Not checked in any condition: {never}."
+one_channel = "One channel: {ids}."
+colour_images_channels = "Colour images, with the channels {ids}."
+channels = "{n} channels, in the order of the file (as Fiji shows them): "
+order_can_differ = ". Elsewhere on this page the order can differ."
+channels_differ = """
+The channels, or their order, differ between images ({n} lists): see “Are the stains in the
+right order?”."""
+no_mask_recorded_run = "No mask is recorded in this run."
+differ_between_conditions = "{apart} {verb} between the conditions"
+background_differs = "the background of {channel} differs between conditions"
+outlines_astray = "{n:,} {n:image/images} whose outlines may not match"
+too_few_to_compare = " (too few images to compare them with each other)"
+no_image = "no image"
+brightness_z_stacks_not = "brightness of the Z-stacks not compared"
+brightness_not_compared_between = "brightness not compared between the conditions"
+things_to_look_at = "{n:,} {n:thing/things} to look at in all, listed below"
+movies_counted = " A movie counts as the middle value of its time points."
+core_without_number = "A core without a number"
+cell_without_outline = "A cell without an outline"
+how_counted = """
+{name} per image: the outlines in the mask files, as the middle image (lowest to highest).
+{missed} is not counted.{movie}"""
+run_mask_step = "Run the mask step to see the number of cells per image."
+how_counted_stacks = """
+{name} per image: the different labels in the whole Z-stack, as the middle image (lowest to
+highest). This is the number of objects only if a label keeps its number from slice to slice."""
+one_line = "<strong>In one line:</strong> {line}."
+experiment = "The experiment"
+channels_title = "Every channel of one image"
+channels_how = """
+One example image in each of its channels, in the order of the file. Each picture has its own
+display range, so a weak stain can look as bright as a strong one."""
+channels_left_out = " The first {n} of {channel_ids} channels."
+
+[name_channels]
+title = "Name the channels: {unnamed} {n:says/say} nothing about the stain"
+found = """
+With names, you and your colleagues can judge each stain on this page and in every later
+analysis."""
+steps = [
+    "Look up the stain of each channel, in the order of the file.",
+    """
+In the notebook, open this experiment again. On Channels (step 3) click Change the labels, type
+each stain in its “shown as” box and confirm the list. Then use Check and save (step 6).""",
+    """
+The saved labels ({labels}) stay in the tables. To have the stains there too, describe the
+experiment again into a new output folder.""",
+    "Run preprocessing again. No pixel value changes.",
+]

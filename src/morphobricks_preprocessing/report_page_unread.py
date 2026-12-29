@@ -10,10 +10,13 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from pathlib import PurePosixPath
 
+from ._report_text import texts
 from .intensity import CHECK_TITLES
 from .report_page_design import messages_html
 from .report_page_model import About, Action, PageInputs
 from .validation import plural
+
+say = texts("unread")
 
 LEFT_OUT_FILES = "non_tiff_file"
 """The folder check's code of a file in no format that is read."""
@@ -31,36 +34,35 @@ def unread_card(inputs: PageInputs) -> list[Action]:
     images = [p for p in dict.fromkeys(paths) if p.lower().endswith(IMAGE_ENDINGS)]
     if not images:
         return []
-    count, others = plural(len(images), "image or slide file"), len(set(paths)) - len(images)
+    count, others = plural(len(images), say("an_image")), len(set(paths)) - len(images)
     endings = ", ".join(sorted({PurePosixPath(p).suffix.lower() for p in images}))
     verb = "is" if len(images) == 1 else "are"
-    more = f" {plural(others, 'other file')} left out {'is' if others == 1 else 'are'} no image."
+    more = say("others_left_out", others=others)
     return [
         Action(
             "check",
-            f"{count} could not be read and {verb} missing from this run ({endings})",
-            "Only TIFF, Aperio SVS and OME-Zarr are read. Nothing on this page is about "
-            f"{'this file' if len(images) == 1 else 'these files'}.{more if others else ''}",
-            (
-                "If it belongs to the experiment, convert it to OME-TIFF or OME-Zarr, with the "
-                "pixel size, and run preprocessing again.",
-                "If it does not, for example a picture for a talk, nothing needs to be done.",
+            **say(
+                "unread",
+                count=count,
+                verb=verb,
+                endings=endings,
+                n=len(images),
+                more=more if others else "",
             ),
-            messages_html(images, inputs.roots),
-            ("data",),
-            f"{count} not read",
+            body=messages_html(images, inputs.roots),
+            sections=("data",),
             about=About(LEFT_OUT_FILES, paths=tuple(images)),
         )
     ]
 
 
 _TITLES = {
-    "axes_not_named": "The files do not name their axes",
-    "different_sizes": "The images have different sizes",
-    "different_z_steps": "The distance between slices (Z step) differs",
-    "mask_outside_type_folder": "Extra files in the masks folder were left out",
-    "empty_folder": "Folders without images were left out",
-    LEFT_OUT_FILES: "Files that are not images were left out",
+    "axes_not_named": say("files_do_not_name"),
+    "different_sizes": say("images_different_sizes"),
+    "different_z_steps": say("distance_between_slices_z"),
+    "mask_outside_type_folder": say("extra_files_masks_folder"),
+    "empty_folder": say("folders_without_images_left"),
+    LEFT_OUT_FILES: say("files_not_images_left"),
 }
 """Titles that say what was found, for codes whose own words do not."""
 

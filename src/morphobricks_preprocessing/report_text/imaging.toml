@@ -1,0 +1,54 @@
+# How each condition was imaged, and backgrounds that differ.
+
+image_size = "Image size"
+pixel_size = "Pixel size"
+z_step = "Z step"
+time_points = "Time points"
+# How much an image holds: a setting only where the images of a condition share it.
+extents = ["Image size", "Slices", "Time points"]
+different_values = "{n} different values"
+settings_differ = """
+Imaged differently between conditions, which can look like an effect of the condition.
+{settings}."""
+background_differs_between_conditions = """
+The background differs between conditions, because of the imaging or the sample. {dark}."""
+one_stack = "is a Z-stack and was"
+several_stacks = "are Z-stacks and were"
+stacks_left_out = "{stacks} of {n} images {left} left out when brightness and background were compared."
+all_images = "the images are"
+some_images = "{stacks} of {n} images are"
+not_compared = "Brightness and background were not compared between the conditions: {these} Z-stacks."
+background = "Background of {channel} (darkest pixels): {shown}; its brightest pixels: {most}"
+background_values = "{channel}: {low} in {darkest}, {high} in {brightest}."
+background_columns = ["channel", "condition", "images", "darkest pixels", "brightest pixels"]
+background_note = """
+Listed when every image of one condition has a brighter background than every image of another,
+and the middle image at least {background_fold_limit:g} times brighter. Not listed: a difference
+of {percent:g} % or less of the bright range, or of a few grey levels. Conditions with fewer than
+{least:,} {least:image/images} are not compared."""
+background_found = """
+The darkest pixels of an image are taken as its background. Where the sample fills the image,
+they are sample. In the middle images, """
+background_why = """
+ Another exposure, laser or lamp power, gain or camera offset does this, and so can haze,
+unbound stain or cells that fill the image. Such a difference is in every brightness you
+measure, and can look like an effect of the condition."""
+pictures_title = "The middle image of each condition"
+not_recorded = "not recorded"
+middle_brightness = "middle brightness"
+brightness_columns = ["{channel}: {middle}", "{channel}: brightest pixels"]
+
+[background_card]
+title = "The background of {channel} differs between conditions"
+steps = [
+    """
+Look up the exposure, the laser or lamp power, the gain and the camera settings of each
+condition, and the day it was imaged.""",
+    """
+If they differ, do not compare the brightness of this channel between these conditions. Before
+you compare shape or position, look whether the outlines fit equally well in each condition.""",
+    """
+If they are the same, open an image of each condition with one display range: is it haze or
+unbound stain, or an image full of cells? Subtract the background only where you can see a part
+of the image without sample.""",
+]

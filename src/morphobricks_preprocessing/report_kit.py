@@ -22,22 +22,25 @@ import html
 import json
 from collections.abc import Sequence
 
+from ._report_text import texts
 from .report_kit_script import PLOTLY_SCRIPT, SCRIPT
 from .report_kit_style import CSS
+
+say = texts("common")
 
 # The findings and coverage words of design section 3, with MorphoCoverage's chip kinds and
 # markers (``_style.Status``).
 CHIPS = {
-    "ok": ("ok", "✅", "No warnings"),
-    "check": ("caution", "⚠️", "Please check"),
+    "ok": ("ok", "✅", say("no_warnings")),
+    "check": ("caution", "⚠️", say("please_check")),
     "problem": ("problem", "❌", "Problem"),
-    "format": ("na", "➖", "Fit not checked"),
-    "partial": ("na", "➖", "Partly checked"),
-    "none": ("na", "➖", "Not checked"),
-    "na": ("na", "➖", "Not applicable"),
+    "format": ("na", "➖", say("fit_not_checked")),
+    "partial": ("na", "➖", say("partly_checked")),
+    "none": ("na", "➖", say("not_checked")),
+    "na": ("na", "➖", say("not_applicable")),
     "look": ("na", "👁️", "Look"),
-    "observe": ("caution", "👁️", "Look here first"),
-    "know": ("na", "ℹ️", "Know this"),
+    "observe": ("caution", "👁️", say("look_here_first")),
+    "know": ("na", "ℹ️", say("know")),
 }
 TABS_AT_MOST = 12
 """More entries than this: a list to search and pick from instead of tabs (MorphoCoverage's)."""
@@ -54,6 +57,16 @@ MANIFEST_META = "morphobricks-run-manifest-sha256"
 def esc(text: object) -> str:
     """Return ``text`` escaped for HTML text and attributes."""
     return html.escape(str(text), quote=True)
+
+
+def note_html(text: str) -> str:
+    """Return a small paragraph that explains what is above or below it."""
+    return f'<p class="note">{esc(text)}</p>'
+
+
+def legend_html(text: str) -> str:
+    """Return the legend under a figure."""
+    return f'<p class="figure-legend">{esc(text)}</p>'
 
 
 def chip(kind: str) -> str:
@@ -117,7 +130,7 @@ def _picker(name: str, items: Sequence[tuple[str, str]], label: str) -> str:
         f'<h4 class="panel-name">{esc(text)}</h4>{markup}</div>'
         for i, (text, markup) in enumerate(items)
     )
-    find = f"Find one of {len(items)} {label.lower()}"
+    find = say("find_one", n=len(items), lower=label.lower())
     return (
         f'<div class="feature-tabs picker"><div class="pick">'
         f'<input type="search" id="{name}-find" placeholder="{esc(find)}" '
@@ -144,7 +157,7 @@ def table_html(
     """
     total = len(rows) if total is None else max(total, len(rows))
     rows = list(rows[:MAX_ROWS])
-    where = where or "the output folder's files"
+    where = where or say("output_folders_files")
     head = "".join(
         f'<th class="num">{esc(h)}</th>' if i in numeric else f"<th>{esc(h)}</th>"
         for i, h in enumerate(headers)
@@ -163,16 +176,11 @@ def table_html(
         f"<tbody>{body}</tbody></table></div>"
     )
     if len(rows) > LONG_TABLE:
-        table = (
-            f'<div class="long-table">{table}<button type="button" class="show-all" '
-            f'data-rows="{LONG_TABLE}" aria-expanded="false">Show all {len(rows)} rows'
-            "</button></div>"
-        )
+        button = f'<button type="button" class="show-all" data-rows="{LONG_TABLE}"'
+        button += f' aria-expanded="false">{say("show_all_rows", n=len(rows))}</button>'
+        table = f'<div class="long-table">{table}{button}</div>'
     if total > len(rows):
-        table += (
-            f'<p class="note">{len(rows)} of {total} rows shown; the others are in '
-            f"{esc(where)}.</p>"
-        )
+        table += note_html(say("rows_shown_others", n=len(rows), total=total, where=where))
     return table
 
 
@@ -236,12 +244,14 @@ def page_html(
             if manifest_sha256
             else ""
         )
-        + f"<title>{esc(title)}</title><style>{CSS}</style></head><body>"
-        f'<div class="layout"><nav class="toc" aria-label="Sections"><h2>Report</h2>{links}'
-        "</nav><main>"
-        '<header class="top"><button type="button" class="theme-toggle">Light / dark</button>'
-        f'<h1>{esc(title)}</h1><p class="sub">{esc(subtitle)}</p>'
-        f'<p class="meta">{esc(meta)}</p></header>'
+        + (
+            f"<title>{esc(title)}</title><style>{CSS}</style></head><body>"
+            '<div class="layout"><nav class="toc" aria-label="Sections"><h2>Report'
+            f'</h2>{links}</nav><main><header class="top">'
+            f'<button type="button" class="theme-toggle">{say("light_dark")}'
+            f'</button><h1>{esc(title)}</h1><p class="sub">{esc(subtitle)}</p>'
+            f'<p class="meta">{esc(meta)}</p></header>'
+        )
         + "".join(cards)
         + "</main></div>"
         + scripts
@@ -262,10 +272,9 @@ def mark_pending(page: str) -> str:
     if PENDING_MARK in page or "<main>" not in page:
         return page
     notice = (
-        f'{PENDING_MARK}<section class="card" role="alert"><p class="status-line">'
-        "<strong>Mask validation was started after this page was written.</strong> Its masks "
-        "section may no longer apply. The page is written again when the mask step "
-        "finishes; if this notice stays, the step stopped: run it again.</p></section>"
+        f'{PENDING_MARK}<section class="card" role="alert">'
+        f'<p class="status-line">{say("mask_validation_started_after")}</p>'
+        "</section>"
     )
     return page.replace("<main>", "<main>" + notice, 1)
 

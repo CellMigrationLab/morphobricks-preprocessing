@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from ._report_text import texts
 from .axes import AxisMapping
 from .content_memo import ContentMemo
 from .fingerprint import Fingerprint
@@ -50,6 +51,8 @@ from .report_page_size import pixel_micrometres
 from .source_content import current_content
 from .window_reader import WindowReader, cache_plan
 from .windows import Bounds, WindowLayoutError, read_window
+
+say = texts("pictures")
 
 if TYPE_CHECKING:
     from .run.mask_records import MaskRecords
@@ -185,7 +188,7 @@ class _Reader:
         """
         entry = self.entries[shot.path]
         path, recorded = self.root / entry.relative_path, Fingerprint.recorded(entry)
-        self._same(entry, path, recorded, "changed since the run read it")
+        self._same(entry, path, recorded, say("changed"))
         mapping = _mapping(entry)
         layout = plane_layout(path, mapping)
         depth = mapping.index_of("Z")
@@ -207,7 +210,7 @@ class _Reader:
         used = -1 if few else 0
         place, labels = replace(place, grid=grids[used]), [on[used] for on in found]
         channels = self._channels(path, mapping, place, layout.dtype.itemsize)
-        self._same(entry, path, recorded, "changed while it was read")
+        self._same(entry, path, recorded, say("changed_while_read"))
         where = [f"{n} {i + 1}" for n, i in (("slice", z), ("time point", t)) if i is not None]
         where += [part] if part else []
         size = pixel_micrometres(entry)
@@ -220,10 +223,10 @@ class _Reader:
         size, factor = (box[1] - box[0], box[3] - box[2]), plane.grid.factor
         found = edge_window(labels != 0, tuple(-(-n // factor) for n in size))
         if found is None:
-            return box, "the middle"
+            return box, say("middle")
         y, x = (min(i * factor, side - n)
                 for i, side, n in zip(found[:2], plane.box[1::2], size, strict=True))  # fmt: skip
-        return (y, y + size[0], x, x + size[1]), "at an edge of the mask" if found[2] else ""
+        return (y, y + size[0], x, x + size[1]), say("at_an_edge") if found[2] else ""
 
     def _rows(self, place: _Place, itemsize: int) -> int:
         """Return the rows of a band: BAND_BYTES at most, its work within the memory limit."""
@@ -363,11 +366,8 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
     faint = any(c.faint(limits) for c in read.channels)
     # A faint picture has few greys, all dark: every one is kept, in as few bytes.
     made = draw(read.channels, limits, marks=marks, levels=256 if faint else LEVELS)
-    notes = [made.note]
-    if faint:
-        notes.append("dim on the grey range it shares: a weak signal can still look black here")
-    if marks and read.channels[0].reduced.grid.factor >= SAMPLED:
-        notes.append("small objects can be missing in this reduced picture")
+    sampled = marks and read.channels[0].reduced.grid.factor >= SAMPLED
+    notes = made.note, faint and say("dim"), sampled and say("small_objects")
     note = "; ".join(filter(None, notes))
     low, high = made.limits or (None, None)
     at = number_places(read.labels[0]) if shot.numbered else ()
@@ -394,18 +394,18 @@ def _fitted(
         factor = math.ceil(grid.factor * math.sqrt(len(made.png) / MAX_PNG) * spare)
         factor, spare = max(factor, grid.factor + 1), 1.25
         if factor >= max(grid.source_shape):
-            return Picture(shot, reason="its picture is over the size limit")
+            return Picture(shot, reason=say("over_size"))
         if len(made.png) * (grid.factor / factor) ** 2 > room:
             return Picture(shot, reason=LEFT_OUT)
         read = again(shot, factor)
         made = _picture(shot, read, limits)
     height, width = read.channels[0].reduced.grid.shape
-    smaller = f"shown smaller, at {width} × {height} pixels, to keep the page small"
+    smaller = say("smaller", width=width, height=height)
     return replace(made, note="; ".join(filter(None, (smaller, made.note))))
 
 
 def _unread(
-    shot: Shot, exc: Exception, roots: Sequence[str], what: str = "not readable"
+    shot: Shot, exc: Exception, roots: Sequence[str], what: str = say("not_readable")
 ) -> Picture:
     """Return why a shot that was not read, or not drawn, is not shown."""
     if isinstance(exc, _Refused):
@@ -587,7 +587,7 @@ def read_pictures(
                 again, shot, read[shot.key], shared_limits(together), MAX_TOTAL_PNG - total
             )
         except Exception as exc:  # noqa: BLE001 (as above; a smaller one is read again)
-            made = _unread(shot, exc, roots, "not drawn")
+            made = _unread(shot, exc, roots, say("not_drawn"))
         if made.png is not None and total + len(made.png) > MAX_TOTAL_PNG:
             made = replace(made, png=None, reason=LEFT_OUT)
         total += len(made.png or b"")

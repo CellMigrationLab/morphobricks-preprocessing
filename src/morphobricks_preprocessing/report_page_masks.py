@@ -13,8 +13,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from statistics import median
 
+from ._report_text import texts
 from .mask_follow import FOLLOWS, ImageFollow
-from .report_kit import esc, table_html
+from .report_kit import esc, legend_html, note_html, table_html
 from .report_page_design import condition_text, messages_html, named, picture_html
 from .report_page_mask_shots import (
     COLOUR,
@@ -38,56 +39,32 @@ from .report_page_objects import DEPTH, object_counts
 from .report_page_svg import number
 from .validation import plural
 
-_MASK_STATES = (  # state, changed, code, kind, title, steps
-    (
-        REFUSED,
-        False,
-        "mask_refused",
-        "problem",
-        "{} refused",
-        ("Read the reason below and correct the mask files.", "Run the mask step again."),
-    ),
-    (
-        NO_LONGER,
-        False,
-        "mask_to_check_again",
-        "check",
-        "{} to check again",
-        ("Run the mask step again: the files are the ones this run recorded.",),
-    ),
-    (
-        NO_LONGER,
-        True,
-        "mask_changed",
-        "check",
-        "{} no longer as recorded",
-        (
-            "If the change is right, run preprocessing again, then the mask step.",
-            "If it is not, put the earlier files back.",
-        ),
-    ),
+say = texts("masks")
+
+_MASK_STATES = (  # state, changed, code, kind
+    (REFUSED, False, "mask_refused", "problem"),
+    (NO_LONGER, False, "mask_to_check_again", "check"),
+    (NO_LONGER, True, "mask_changed", "check"),
 )
 _WHY = {
-    LEAST: "the image these outlines follow least",
-    NONE_FOLLOWED: "no channel clearly differs inside these outlines",
-    DOUBTED: "in doubt: another mask of this image does not match it",
+    LEAST: say("follows_least"),
+    NONE_FOLLOWED: say("no_channel_clearly_differs"),
+    DOUBTED: say("doubt_another_mask_image"),
 }
 
 
 def _mask_states(inputs: PageInputs) -> list[Action]:
     """Return a card for the refused masks, those to check again and those that changed."""
     files, found = inputs.masks.files, []
-    for state, changed, code, kind, title, steps in _MASK_STATES:
+    for state, changed, code, kind in _MASK_STATES:
         those = [f for f in files if (f.state, f.changed) == (state, changed)]
         if those:
             found.append(
                 Action(
                     kind,
-                    title.format(plural(len(those), "mask file")),
-                    f"{len(those)} of {plural(len(files), 'mask file')}.",
-                    steps,
-                    messages_html([f"{f.path}: {f.message}" for f in those], inputs.roots),
-                    ("masks",),
+                    **say(code, n=len(those), files=len(files)),
+                    body=messages_html([f"{f.path}: {f.message}" for f in those], inputs.roots),
+                    sections=("masks",),
                     about=About(
                         code,
                         masks=tuple(f.mask_id for f in those),
@@ -107,13 +84,7 @@ def _empty_card(inputs: PageInputs) -> list[Action]:
     return [
         Action(
             "check",
-            f"No outline in any image: {named(empty)}",
-            "The mask files can be read, but every pixel in them is 0 (background).",
-            (
-                "Open one of the mask files: does it hold outlines?",
-                "If the segmentation or the export failed, make the masks again, then run "
-                "preprocessing and the mask step again.",
-            ),
+            **say("empty", empty=named(empty)),
             sections=("masks",),
             about=About("mask_without_outline", masks=tuple(empty)),
         )
@@ -134,11 +105,16 @@ def _astray_line(inputs: PageInputs, image: ImageFollow, astray: set[str]) -> st
         if channel in i.channels and i.path not in astray
     ]
     inside, outside = (median(getattr(o, k) for o in others) for k in ("inside", "outside"))
-    return (
-        f"{image.path}: {mask}. In {channel} the mean of the reduced picture is "
-        f"{number(here.inside)} inside the outlines and {number(here.outside)} outside. In the "
-        f"other {plural(len(others), 'image') if len(others) > 1 else 'image'}: "
-        f"{number(inside)} inside and {number(outside)} outside."
+    return say(
+        "astray_line",
+        path=image.path,
+        mask=mask,
+        channel=channel,
+        inside=number(here.inside),
+        outside=number(here.outside),
+        n=plural(len(others), "image") if len(others) > 1 else "image",
+        others_inside=number(inside),
+        others_outside=number(outside),
     )
 
 
@@ -150,18 +126,15 @@ def _other_masks(inputs: PageInputs, found: Sequence[ImageFollow]) -> str:
         return ""
     count = len({path for _, path in others})
     every = count == len({i.path for i in found})
-    where = "there" if every else f"in {count} of these images"
-    return (
-        f" Doubt also {named(sorted({m for m, _ in others}))} {where}: no clear match with their "
-        "channel either."
-    )
+    where = "there" if every else say("these_images", count=count)
+    return say("astray_doubt", sorted=named(sorted({m for m, _ in others})), where=where)
 
 
 def _pictures(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
     """Return pictures of masks, each with its condition, channel and why it is shown."""
     found = []
     for m in shots:
-        shown = ", in colour" if len(m.shot.channels) > 1 else f" on {m.shot.channels[0]}"
+        shown = say("colour") if len(m.shot.channels) > 1 else f" on {m.shot.channels[0]}"
         part = "closer" if m.shot.centre and m.shot.masks[0].region else ""
         note = " · ".join(p for p in (f"{m.mask_id}{shown}", part, _WHY.get(m.why, "")) if p)
         picture = inputs.pictures.get(m.shot.key)
@@ -179,7 +152,7 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
     paths = sorted({i.path for i in found})
     masks = sorted({mask for mask, _ in in_doubt(inputs)})
     compared = max(len(inputs.follows.of(i.mask_id)) for i in found)
-    others = "the other image" if compared == 2 else "at least half of the other images"
+    others = say("other_image") if compared == 2 else say("half_of_the_others")
     where = paths[0].rsplit("/", 1)[-1] if len(paths) == 1 else plural(len(paths), "image")
     lines = [
         _astray_line(inputs, i, {f.path for f in found if f.mask_id == i.mask_id}) for i in found
@@ -188,44 +161,26 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
     body = messages_html(lines, inputs.roots)
     if pictures:
         body += f'<div class="pictures large">{pictures}</div>'
-    body += (
-        '<p class="note">Seen by comparing the pixels inside and outside the outlines in every '
-        "channel. It is not a warning of the run and excludes nothing. It needs most masks of a "
-        "kind to be right: if most were wrong, this page could not see it.</p>"
-    )
+    body += note_html(say("astray_note"))
     return [
         Action(
             "observe",
-            f"The outlines of {named(masks)} may not match the image in {where}",
-            f"In {'this image' if len(paths) == 1 else 'these images'}, no channel is clearly "
-            f"brighter or dimmer inside the outlines than outside. In {others} one is. "
-            "This is expected where the stain is weak or absent, such as in a negative control or "
-            "a knock-out. Otherwise the mask file may belong to another image, or be shifted or "
-            f"turned; or most cells may have no outline.{_other_masks(inputs, found)}",
-            (
-                "Open the image with its mask: do the outlines lie on the cells, and do most cells "
-                "have one?",
-                "If not, find the right mask file or segment the image again, then run "
-                "preprocessing and the mask step again. Do not measure with this mask.",
-                "If they lie on the cells but many cells have none, correct the segmentation "
-                "before you count or measure.",
-                "If the outlines are right, for example where the stain is absent or failed, keep "
-                "the mask.",
+            **say(
+                "astray",
+                masks=named(masks),
+                where=where,
+                n=len(paths),
+                others=others,
+                other_masks=_other_masks(inputs, found),
             ),
-            body,
-            ("masks",),
+            body=body,
+            sections=("masks",),
             about=About("outlines_may_not_match", tuple(paths), masks=tuple(masks)),
         )
     ]
 
 
 # The main numbers -----------------------------------------------------------------------------
-
-
-CUT_ONES = (
-    " A cut outline shows only a part of its object, so leave it out of sizes and shapes. Large "
-    "ones are cut more often, so measuring only whole ones leaves out more large ones."
-)
 
 
 def mask_facts(inputs: PageInputs) -> list[str]:
@@ -245,27 +200,34 @@ def mask_facts(inputs: PageInputs) -> list[str]:
         total, cut = sum(p.objects for p in planes), sum(p.cut for p in planes)
         if cut:
             found.append(
-                f"{name}: the image border cuts {cut:,} of {total:,} outlines "
-                f"({_share(cut, total)}).{'' if found else CUT_ONES}"
+                say(
+                    "cut",
+                    name=name,
+                    cut=cut,
+                    total=total,
+                    share=_share(cut, total),
+                    advice="" if found else say("cut_ones"),
+                )
             )
         numbers = [p.objects for p in planes] + [n for o in mine for n in o.volume]
         if empty := numbers.count(0):
             movie = len(numbers) > len(mine)
             found.append(
-                f"{name}: no outline in {empty:,} of "
-                f"{plural(len(numbers), 'time point' if movie else 'image')}."
+                say(
+                    "without_outline",
+                    name=name,
+                    empty=empty,
+                    n=plural(len(numbers), "time point" if movie else "image"),
+                )
             )
     if uncut := [c.name for c in counted if c.uncut]:
-        found.append(
-            f"{named(uncut)}: no outline touches the image border in any image with a checked "
-            "mask. Objects at the border may have been removed before this run."
-        )
+        found.append(say("uncut", uncut=named(uncut)))
     return found + [f"{line}." for line in empty_object_lines(inputs.masks)]
 
 
 def _share(n: int, of: int) -> str:
     share = round(100 * n / of)
-    return "less than 1 %" if share == 0 else f"{share} %"
+    return say("less_1") if share == 0 else f"{share} %"
 
 
 # The pictures of the outlines -------------------------------------------------------------------
@@ -278,25 +240,21 @@ def _choice(inputs: PageInputs, mask: str, shots: Sequence[MaskShot]) -> str:
     drawn = shots[0].shot.masks[0]
     colour = COLOURS[drawn.colour]
     how = (
-        f"what is outside {mask} is tinted {'green' if why == COLOUR else 'blue'}"
+        say("tinted", mask=mask, why="green" if why == COLOUR else "blue")
         if drawn.region
         else f"{colour} lines"
     )
     if why == COLOUR:
-        return f"Shown in colour; {how}."
+        return say("shown_colour", how=how)
     if why == DECLARED:
-        return f"Shown on {channel}, the channel this mask was made from (as described); {how}."
+        return say("shown_made_from", channel=channel, how=how)
     if why != CONTRAST:
-        return f"Shown on {channel}, the first channel: no channel could be compared; {how}."
+        return say("shown_first", channel=channel, how=how)
     value = dict(inputs.follows.channels(mask))[channel]
     if value >= FOLLOWS:
-        return f"Shown on {channel}, where inside and outside the outlines differ most; {how}."
+        return say("shown_most", channel=channel, how=how)
     covered = median(i.covered for i in inputs.follows.of(mask))
-    return (
-        f"Shown on {channel}; {how}. Inside and outside the outlines differ little in every "
-        f"channel (they cover {covered:.0%} of the image), so only your eyes can tell whether "
-        "they fit. Look in the other channels too."
-    )
+    return say("shown_little", channel=channel, how=how, covered=covered)
 
 
 def _compared(inputs: PageInputs) -> str:
@@ -318,22 +276,15 @@ def _compared(inputs: PageInputs) -> str:
             )
     if not rows:
         return ""
-    headers = ("mask", "channel", "pairs of 100", "mean inside", "mean outside", "images")
+    headers = say("pairs_columns")
     some = "" if follows.compared == follows.images else f" of {follows.images:,}"
     images = "image" if follows.images == 1 else "images"
-    note = (
-        f"Middle values over {follows.compared:,}{some} {images}. Pairs of 100: of 100 random "
-        "pairs of one pixel inside the outlines and one outside, how many differ in the same "
-        "direction (a pair of equal pixels counts as half). "
-        "50 is no difference, 100 a complete one. In a large run, most images are compared in "
-        "the chosen channel only. It chooses the channel shown and says nothing "
-        "about the quality of the masks. Compared on reduced pixels, the first time point, and "
-        "the middle of very large images."
-    )
+    note = say("pairs_note", compared=follows.compared, some=some, images=images)
     return (
-        "<details><summary>For image analysts: every mask against every channel</summary>"
+        (f"<details><summary>{say('pairs_title')}</summary>")
         + table_html(headers, rows, numeric=(2, 3, 4, 5))
-        + f'<p class="note">{esc(note)}</p></details>'
+        + note_html(note)
+        + "</details>"
     )
 
 
@@ -346,12 +297,9 @@ def _not_shown(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
     drawn = [m for m in shots if getattr(inputs.pictures.get(m.shot.key), "png", None)]
     shown, text = {condition_text(inputs, m.condition) for m in drawn}, ""
     if lacking := sorted(set(conditions.values()) - masked):
-        text += f" No picture of {named(lacking)}: none of the masks can be shown there."
+        text += say("not_shown", lacking=named(lacking))
     if without := sorted(masked - shown):
-        text += (
-            f" {len(shown)} of {len(masked)} conditions with masks are shown, for want of room or "
-            f"because no picture could be made; without one: {named(without)}."
-        )
+        text += say("conditions_left_out", n=len(shown), masked=len(masked), without=named(without))
     return text
 
 
@@ -361,14 +309,11 @@ def _look_for(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[str]:
     others = [m for m in shots if m.mask_id not in cores]
     found = []
     if any(not m.shot.masks[0].region for m in others):
-        found.append("Look for cells that are merged, split, missed or drawn on the background.")
+        found.append(say("look_objects"))
     if any(m.shot.masks[0].region for m in others) and (cores or not found):
-        found.append("Look for tissue that is left out, and for background that is taken in.")
+        found.append(say("look_regions"))
     if cores:
-        found.append(
-            f"In {named(sorted(cores))}, look for dirt with a number, two cores with one number, "
-            "and one core with two numbers."
-        )
+        found.append(say("look_cores", cores=named(sorted(cores))))
     return found
 
 
@@ -376,7 +321,7 @@ def _missed(inputs: PageInputs) -> str:
     """Return what no count holds: a core when every mask of objects is one of numbered cores."""
     objects = {mask for mask, _, kind in inputs.masks.declared if kind != "binary"}
     only_cores = objects and objects <= set(inputs.masks.cores)
-    return "A core without a number" if only_cores else "A cell without any outline"
+    return say("core_without_number") if only_cores else say("cell_without_any_outline")
 
 
 def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
@@ -395,36 +340,29 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
         return found
     lines = mask_content_lines(inputs.masks)
     if lines:
-        body += "<h3>Outlines compared with outlines</h3><ul>"
+        body += f"<h3>{say('counts_title')}</h3><ul>"
         body += "".join(f"<li>{esc(i)}</li>" for i in lines) + "</ul>"
-        body += (
-            f'<p class="note">Only outlines are counted here. {_missed(inputs)} is in '
-            "none of these counts: look for it in the pictures.</p>"
-        )
-    legend = "Images whose outlines may not match are in the card on them. " if astray else ""
-    legend += "Objects are shown on the middle of the image, regions on the whole image."
+        body += note_html(say("counts_note", missed=_missed(inputs)))
+    legend = say("astray_elsewhere") if astray else ""
+    legend += say("objects_shown_middle_image")
     if follows.compared < follows.images:
-        legend += (
-            f" {follows.compared:,} of {follows.images:,} images were compared with their outlines"
-            + ("." if inputs.masks.relationships else "; the mask step compares them all.")
+        legend += say("compared", compared=follows.compared, images=follows.images) + (
+            "." if inputs.masks.relationships else say("compared_all")
         )
-    body += f'<p class="figure-legend">{esc(legend + _not_shown(inputs, shots))} Each picture has '
-    body += f"its own display range.</p>{_compared(inputs)}"
+    body += legend_html(say("picture_range", legend=legend + _not_shown(inputs, shots)))
+    body += _compared(inputs)
     found.append(
         Action(
             "look",
-            "See whether the masks follow the image",
-            "Whether a mask file can be used is checked; whether its outlines fit the image is "
-            "for you to see. The page names an image only when most masks of its kind are right.",
-            (
+            **say("look"),
+            steps=(
                 *_look_for(inputs, shots),
-                "Compare the conditions: an error in one condition only looks like an effect "
-                "of that condition. Correct the segmentation before measuring."
+                say("compare_conditions")
                 if len({f.labels[0] for f in inputs.manifest.files}) > 1
-                else "Correct the segmentation before measuring.",
+                else say("correct_first"),
             ),
-            body,
-            ("masks",),
+            body=body,
+            sections=("masks",),
         )
     )
     return found

@@ -13,15 +13,15 @@ Pure, and descriptive only: no condition is compared with another and no test is
 
 from __future__ import annotations
 
-from .report_kit import esc, table_html, tabs_html
+from ._report_text import texts
+from .report_kit import note_html, table_html, tabs_html
 from .report_page_model import NO_REPEATS, PageInputs
 from .report_page_plots import Cluster, Point, figure_block
 from .report_page_repeats import WITH_GLASS, pixels_of
 
-POOLED_NOTE = (
-    "All pixels of each repeat are taken together, over all its images and planes, so within a "
-    "repeat an image with more pixels or more planes (time points, Z) weighs more."
-)
+say = texts("pooled")
+
+POOLED_NOTE = say("pooled_note")
 
 
 def glass_note(inputs: PageInputs) -> str:
@@ -29,10 +29,7 @@ def glass_note(inputs: PageInputs) -> str:
     intensity = inputs.findings.intensity
     if intensity is None or not intensity.tissue:
         return ""
-    return (
-        " The bare glass is included here, and left out of the middle brightness of each image: "
-        "the two values of one image differ."
-    )
+    return say("glass")
 
 
 def _summaries(inputs: PageInputs, channel: str) -> list:
@@ -57,9 +54,9 @@ def pooled_panel(
 ) -> str:
     """Return a channel's pooled table and curves, for the "Biological repeats" tab."""
     groups = inputs.groups
-    body = "<h3>All pixels of each repeat together</h3>"
+    body = f"<h3>{say('title')}</h3>"
     if groups.note:
-        body += f'<p class="note">{esc(groups.note)}</p>'
+        body += note_html(groups.note)
     rows = [
         (
             inputs.condition(s.labels[0]),
@@ -74,9 +71,16 @@ def pooled_panel(
     ]
     if rows:
         middle = pixels_of("median", inputs.findings.intensity, WITH_GLASS)
-        headers = ("condition", "biological repeat", "planes", "pixels", "1st pct", middle)
-        body += table_html((*headers, "99.8th pct"), rows, numeric=(2, 3, 4, 5, 6))
-        body += f'<p class="note">{esc(POOLED_NOTE + glass_note(inputs))}</p>'
+        headers = (
+            "condition",
+            say("biological_repeat"),
+            "planes",
+            "pixels",
+            say("1st_pct"),
+            middle,
+        )
+        body += table_html((*headers, say("99_8th_pct")), rows, numeric=(2, 3, 4, 5, 6))
+        body += note_html(POOLED_NOTE + glass_note(inputs))
     found = sorted(
         inputs.groups.curves.get(channel, ()),
         key=lambda c: inputs.repeat_order(c.condition, c.repeat),
@@ -95,15 +99,9 @@ def pooled_panel(
     ]
     figure_id = f"curves-{index}"
     drawn = figures.add_curves(figure_id, f"intensity, {channel}", curves)
-    caption = (
-        f"One curve per biological repeat: the share of its pooled pixels in {channel} at or below "
-        "each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a "
-        "colour; a dashed curve is the dimmest or the brightest "
-        "repeat where a difference is flagged. Curves far apart are a difference to "
-        "inspect, not a test."
-    )
+    caption = say("curves", channel=channel)
     if drawn < len(curves):
-        caption += f" {drawn} of {len(curves)} curves drawn (the page's point limits)."
+        caption += say("curves_left_out", drawn=drawn, n=len(curves))
     return body + figure_block(figure_id, caption)
 
 
@@ -111,10 +109,10 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
     """Return one tab per channel: each repeat's pooled median, grouped by condition."""
     channels = sorted({s.channel for s in inputs.groups.summaries if s.channel is not None})
     if not channels:
-        return f'<p class="note">{esc(inputs.groups.note)}</p>'
+        return note_html(inputs.groups.note)
     panels = []
     intensity = inputs.findings.intensity
-    middle = pixels_of("pooled median of each repeat", intensity, WITH_GLASS)
+    middle = pixels_of(say("medians_axis"), intensity, WITH_GLASS)
     for index, channel in enumerate(channels):
         summaries = _summaries(inputs, channel)
         by_condition: dict[str, list] = {}
@@ -136,11 +134,7 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         ]
         figure_id = f"conditions-{index}"
         figures.add(figure_id, f"{middle}, {channel}", clusters)
-        caption = (
-            f"One point per biological repeat: the median of its pooled pixels in {channel}. "
-            "The unit is the biological repeat, so a condition with more images or time points "
-            "does not weigh more. Descriptive only: no condition is compared with another."
-        )
+        caption = say("medians", channel=channel)
         rows = [
             (
                 condition,
@@ -154,9 +148,9 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         table = table_html(
             (
                 "condition",
-                "biological repeats",
+                say("biological_repeats"),
                 "planes",
-                pixels_of("lowest repeat median", intensity, WITH_GLASS),
+                pixels_of(say("lowest_median"), intensity, WITH_GLASS),
                 "highest",
             ),
             rows,
@@ -164,7 +158,7 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         )
         panels.append((channel, figure_block(figure_id, caption) + table))
     note = f"{POOLED_NOTE}{glass_note(inputs)}"
-    return tabs_html("conditions", panels, "Channels") + f'<p class="note">{esc(note)}</p>'
+    return tabs_html("conditions", panels, "Channels") + note_html(note)
 
 
 __all__ = ["POOLED_NOTE", "conditions_overview", "pooled_panel"]

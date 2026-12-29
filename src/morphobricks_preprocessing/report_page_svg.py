@@ -22,13 +22,16 @@ from statistics import fmean, median
 
 from morphobricks_normalization.repeat_comparison import RepeatComparison
 
+from ._report_text import texts
 from .intensity import IntensityReport
-from .report_kit import esc, tabs_html
+from .report_kit import esc, legend_html, note_html, tabs_html
 from .report_page_findings import SharedShift, StandOut, near_zero, recorded_value
 from .report_page_model import PageInputs
 from .report_page_plots import Point, allocate
 from .report_page_repeats import MEDIAN, fold_text, limit_text, measure_name, offset_note
 from .validation import plural
+
+say = texts("svg")
 
 MAX_TIMES = 200
 """Time points of one graph drawn as points too, each with its value; more are a line only."""
@@ -42,9 +45,9 @@ _RAMP = 6
 _FULL = math.log2(3.2)  # the fold the darkest step starts near
 _PER_ROW = 9
 _REASONS = {  # normalization's reasons for a comparison without a ratio, in words
-    "fewer than 2 biological repeats": "fewer than 2 repeats with a value",
-    "not above 0": "the value of a repeat is 0 or below",
-    "overflow": "the values are too large",
+    say("fewer_2_biological_repeats"): say("fewer_2_repeats_value"),
+    say("not_above_0"): say("value_repeat_0_below"),
+    "overflow": say("values_too_large"),
 }
 _LETTER = 7.2  # the width of one letter of a label
 
@@ -57,7 +60,7 @@ def number(value: float) -> str:
 def ratio_text(item: StandOut) -> str:
     """Return how an image compares with the others of its repeat, for a label."""
     if item.near_zero:
-        return f"{number(item.value)} against {number(item.reference)}, both close to zero"
+        return say("close_to_zero", number=number(item.value), reference=number(item.reference))
     text = times(item.ratio, item.limits.image_fold_limit)
     return f"{item.bound} {text}" if item.bound and item.ratio else text
 
@@ -68,7 +71,7 @@ def times(ratio: float | None, limit: float) -> str:
     Rounding never takes it over ``limit``, the fold from which the page names a difference.
     """
     if ratio is None:
-        return "no ratio: a value is 0 or below"
+        return say("no_ratio_value_0")
     if math.isinf(ratio):
         return "∞×"
     if ratio >= 99.5:
@@ -185,23 +188,23 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
             )
         if len(members) > 2:
             mean = fmean(v for _, v in members)
-            tip = _tip(f"{condition}, {repeat}", f"mean of {len(members)} images: {number(mean)}")
+            tip = _tip(
+                f"{condition}, {repeat}", say("mean_images", n=len(members), mean=number(mean))
+            )
             ends = f'x1="{middle - column * 0.42:.1f}" x2="{middle + column * 0.42:.1f}"'
             body.append(f'<line class="mean" {ends} y1="{y(mean):.1f}" y2="{y(mean):.1f}"{tip}/>')
         x += column
     body += [_text(fmean(xs), 242, names[c]) for c, xs in centres.items()]
     total, shown = sum(map(len, clusters.values())), sum(map(len, drawn))
-    few = f" {shown} of {total} images drawn." if shown < total else ""
+    few = say("images_drawn", shown=shown, total=total) if shown < total else ""
     key = (
-        f'<p class="plot-key"><span><i class="dot hot"></i>{esc(shift.repeat)}</span><span>'
-        '<i class="dot calm"></i>the other repeats, in their order</span></p>'
+        f'<p class="plot-key"><span><i class="dot hot"></i>{esc(shift.repeat)}'
+        f'</span><span><i class="dot calm">{say("other_repeats_order")}</span>'
+        "</p>"
     )
-    caption = (
-        f"One point per image: {channel} {measure}. Line: the mean of the repeat, from three "
-        f"images on.{few}"
-    )
-    plot = _svg(width, 252, body, f"{channel} {measure} of every image, by condition and repeat")
-    return f'{key}{plot}<p class="figure-legend">{esc(caption)}</p>'
+    caption = say("images_label", channel=channel, measure=measure, few=few)
+    plot = _svg(width, 252, body, say("images_aria", channel=channel, measure=measure))
+    return key + plot + legend_html(caption)
 
 
 def time_graph(
@@ -241,7 +244,7 @@ def time_graph(
             runs[-1].append(f"{x:.1f},{y:.1f}")
             if len(times) <= MAX_TIMES:
                 name = measure_name("p_high" if colour == "hot" else MEDIAN)
-                tip = _tip(f"time point {time}", f"{channel} {name}: {number(value)}")
+                tip = _tip(say("time_point", time=time), f"{channel} {name}: {number(value)}")
                 body.append(f'<circle class="{colour}" cx="{x:.1f}" cy="{y:.1f}" r="3"{tip}/>')
         body += [
             f'<polyline points="{" ".join(run)}" style="fill:none;stroke:var(--{colour})"/>'
@@ -249,12 +252,13 @@ def time_graph(
             if len(run) > 1
         ]
     body.append(_text(left, 140, str(times[0]), "start", "soft"))
-    body.append(_text(left + width, 140, f"time point {times[-1]}", "end", "soft"))
+    body.append(_text(left + width, 140, say("last_time_point", time=times[-1]), "end", "soft"))
     key = (
-        f'<p class="plot-key"><strong>{esc(channel)} over time</strong><span><i class="dot hot">'
-        '</i>brightest pixels</span><span><i class="dot calm"></i>middle brightness</span></p>'
+        f'<p class="plot-key">{say("over_time", channel=esc(channel))}<span>'
+        f'<i class="dot hot">{say("brightest_pixels")}</span><span>'
+        f'<i class="dot calm">{say("middle_brightness")}</span></p>'
     )
-    return key + _svg(left + width + 10, 146, body, f"{channel}: brightness at each time point")
+    return key + _svg(left + width + 10, 146, body, say("brightness_time_point", channel=channel))
 
 
 def ranked_bars(
@@ -277,37 +281,33 @@ def ranked_bars(
             f"{i + 1}. {_short(item.path)}",
             f"{inputs.condition(where[0])}, {inputs.repeat(*where)}",
             f"{item.channel} {measure_name(item.statistic)}: {ratio_text(item)}",
-            "" if item.ratio is None else "the middle of the other images",
+            "" if item.ratio is None else say("middle_other_images"),
         )
         body.append(
             f'<rect class="{"hot" if i < shown else "calm"}" x="{46 + i * wide:.1f}" '
             f'y="{128 - tall:.1f}" width="{wide - 2:.1f}" height="{tall:.1f}" rx="2"{tip}/>'
         )
     key = (
-        '<p class="plot-key"><span><i class="dot hot"></i>shown below</span><span>'
-        '<i class="dot calm"></i>the others</span></p>'
+        f'<p class="plot-key"><span><i class="dot hot">{say("shown_below")}'
+        f'</span><span><i class="dot calm">{say("others")}</span></p>'
     )
-    caption = (
-        "One bar per image, the strongest first: how many times brighter or dimmer it is than "
-        "the others of its repeat, in the channel where it differs most."
-    )
+    caption = say("bars")
     if any(f.ratio is not None and f.change > top for f in found):
-        caption += f" The tallest bars are cut at {2**top:.2g}×."
+        caption += say("bars_cut", fold=2**top)
     if without := sum(f.ratio is None for f in found):
-        caption += f" {plural(without, 'image')} without a ratio: a value is 0 or below, or both "
-        caption += "are close to zero."
+        caption += say("no_ratio_images", without=without)
+        caption += say("no_ratio_images_end")
     if total > len(found):
-        caption += f" The first {len(found)} of {total} images."
-    plot = _svg(width, 138, body, "How far each image is from the others of its repeat")
-    return f'{key}{plot}<p class="figure-legend">{esc(caption)}</p>'
+        caption += say("bars_left_out", n=len(found), total=total)
+    plot = _svg(width, 138, body, say("bars_aria"))
+    return key + plot + legend_html(caption)
 
 
 def _fold_caption(intensity: IntensityReport, limit: float) -> str:
     """Return what the map's numbers are, and from which one a repeat is flagged."""
-    measured = "" if intensity.tissue else " or the brightest pixels, whichever differs more"
-    return (
-        f"The brightest repeat divided by the dimmest, in the middle brightness{measured}. "
-        f"Bold: flagged, from {limit_text(limit)}-fold.{offset_note(intensity)}"
+    measured = "" if intensity.tissue else say("or_brightest")
+    return say(
+        "folds", measured=measured, limit=limit_text(limit), intensity=offset_note(intensity)
     )
 
 
@@ -340,8 +340,8 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
             box = f'x="{x + 1:.1f}" y="{y}" width="{cell - 2:.1f}" height="32" rx="4"'
             middle = x + cell / 2
             if found is None or found.fold is None:
-                why = _REASONS.get(reasons.get((channel, condition), ""), "no repeat has a value")
-                tip = _tip(f"{channel}, {called[condition]}", f"not compared: {why}")
+                why = _REASONS.get(reasons.get((channel, condition), ""), say("no_repeat_value"))
+                tip = _tip(f"{channel}, {called[condition]}", say("not_compared", why=why))
                 body.append(f'<rect class="blank" {box}{tip}/>')
                 body.append(_text(middle, y + 21, "–", kind="soft"))
                 continue
@@ -355,7 +355,7 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
             shown = fold_text(found, limit)
             tip = _tip(
                 f"{channel}, {called[condition]}: {shown}-fold",
-                f"in the {measure_name(found.statistic)}",
+                say("in_measure", statistic=measure_name(found.statistic)),
                 ", ".join(ends),
             )
             strong = " strong" if intensity.is_named(found) else ""
@@ -363,9 +363,9 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
             body.append(_text(middle, y + 21, f"{shown}×", kind=f"on-q{step}{strong}"))
     plot = _svg(
         left + cell * len(conditions) + 4, 28 + 34 * len(intensity.channel_ids), body,
-        "How far biological repeats differ, by channel and condition",
+        say("folds_aria"),
     )  # fmt: skip
-    return f'{plot}<p class="figure-legend">{esc(_fold_caption(intensity, limit))}</p>'
+    return plot + legend_html(_fold_caption(intensity, limit))
 
 
 def image_map(
@@ -384,17 +384,16 @@ def image_map(
     """
     channels = list(intensity.channel_ids)
     if len(channels) * len(intensity.summaries) > MAX_SQUARES:
-        return (
-            f'<p class="note">Not drawn: over {MAX_SQUARES:,} squares. The values are in '
-            "plane_histograms.parquet.</p>"
-        )
+        return note_html(say("map_too_large", max_squares=MAX_SQUARES))
     if first in channels:
         channels = [first, *(c for c in channels if c != first)]
     scale = (
         '<p class="plot-key"><span>dimmer '
         + "".join(f'<i class="swatch d{i}"></i>' for i in range(7))
-        + " brighter than the middle image of its condition (ends: 2.4× or more)</span><span>"
-        '<i class="swatch d3 named"></i>flagged'
+        + (
+            f" {say('brighter_middle_image_condition')}</span><span>"
+            '<i class="swatch d3 named"></i>flagged'
+        )
     )
     every, panels = set(flagged), []
     here = {c: every & set(intensity.flagged_images(c)) for c in channels}
@@ -404,28 +403,28 @@ def image_map(
         some = f" in {esc(c)}" if channels[1:] and own else ""
         some += f": {plural(len(here[c] if own else whole), 'image')}"
         if own and whole:
-            some += f", and {plural(len(whole), 'image')} as a whole"
+            some += say("map_whole", n=len(whole))
         if len(framed) < len(every):
-            some += f" of the {len(every)} in the table at the top"
+            some += say("map_table", n=len(every))
         drawn = _one_map(inputs, intensity, (c, measured.get(c, MEDIAN)), framed)
         panels.append((c, f"{scale}{some}</span></p>{drawn}"))
     return tabs_html("image-map", panels, "Channels")
 
 
-def _square(value: float | None, centre: float | None, few: bool) -> tuple[str, str]:
-    """Return the class of an image's square and its text, ``{}`` in place of what was measured.
+def _square(what: str, value: float | None, centre: float | None, few: bool) -> tuple[str, str]:
+    """Return the class of an image's square and its text; ``what`` was measured.
 
     ``centre`` is the middle value of its condition; ``few`` when both are a few grey levels.
     """
     if value is None:
-        return "blank", "no value: {}"
+        return "blank", say("square_none", what=what)
     if value <= 0 or centre is None:
-        return "blank", f"{{}} {number(value)}"
+        return "blank", f"{what} {number(value)}"
     if few:
-        return "blank", f"{{}} {number(value)}: too few grey levels to compare"
+        return "blank", say("square_few", what=what, value=number(value))
     change = math.log2(value / centre)
     step = max(-3, min(3, round(change / 0.5))) + 3
-    return f"d{step}", f"{{}} {number(value)}: {2**change:.2f}× its condition's middle"
+    return f"d{step}", say("square", what=what, value=number(value), fold=2**change)
 
 
 def _one_map(
@@ -463,30 +462,24 @@ def _one_map(
                 at = f'x="{start + i % per * 17:.1f}" y="{y + i // per * 17}"'
                 box = f'{at} width="15" height="15" rx="3"'
                 where, named = f"{inputs.condition(condition)}, {repeat}", path in flagged
-                frame, why = (" named", "flagged by a check") if named else ("", "")
+                frame, why = (" named", say("flagged_check")) if named else ("", "")
                 few = None not in (value, centre) and near_zero(
                     inputs.limits, summaries[path], value, centre
                 )
                 few = few and value > 0
-                kind, said = _square(value, centre, few)
+                kind, said = _square(f"{channel} {measure}", value, centre, few)
                 plain += few
-                tip = _tip(_short(path), where, said.replace("{}", f"{channel} {measure}"), why)
+                tip = _tip(_short(path), where, said, why)
                 body.append(f'<rect class="{kind}{frame}" {box}{tip}/>')
         y += deep * 17 + 8
     counts = Counter(len(g) for g in groups.values())
-    plot = _svg(
-        left + len(repeats) * block, y, body, f"{channel}: every image against its condition"
-    )
-    each = f" {next(iter(counts))} per repeat." if len(counts) == 1 else ""
+    plot = _svg(left + len(repeats) * block, y, body, say("map_aria", channel=channel))
+    each = say("per_repeat", counts=next(iter(counts))) if len(counts) == 1 else ""
     if plain:
-        each += (
-            f" No colour for {plural(plain, 'image')}: under "
-            f"{inputs.limits.near_zero_limit:g} grey levels, like the middle of the condition, a "
-            "ratio says nothing."
-        )
+        each += say("map_no_colour", plain=plain, near_zero_limit=inputs.limits.near_zero_limit)
     if left + len(repeats) * block > WIDTH:
-        each += " Scroll the map sideways to see all of it."
-    return f'{plot}<p class="figure-legend">{esc(f"{channel}: {measure} of each image.{each}")}</p>'
+        each += say("map_scroll")
+    return plot + legend_html(say("map_title", channel=channel, measure=measure, each=each))
 
 
 __all__ = [

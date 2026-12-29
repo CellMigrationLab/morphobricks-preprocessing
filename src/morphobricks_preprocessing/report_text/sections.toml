@@ -1,0 +1,92 @@
+# All the details: "The data", "Are the stains in the right order?", "Biological repeats" and
+# "Images to check".
+
+identity_title = "Are the stains in the right order?"
+points_drawn = " {drawn} of {total} {unit} drawn (the page's point limits)"
+points_flagged_left_out = "; {left_out} flagged {unit} not drawn, listed in the tables."
+more = "; and {n} more"
+warning_columns = ["code", "channel", "named", "message and what to do"]
+recomputed = """
+Recomputed when this page was written, from the recorded histogram table with the run's recorded
+settings and the same package versions as the run."""
+biological_repeats = "biological repeats"
+technical_repeats_all_conditions = "technical repeats, all conditions"
+time_points_x_slices = "time points x slices, all images"
+pixel_sizes = "Pixel sizes"
+data_intro = """
+What the run recorded about the images: the design, the sizes, the calibration and the channels,
+and the warnings the run gave. Check that the counts are the experiment you described; a missing
+or extra image changes every later comparison."""
+data_title = "The data"
+pixel_size_missing = " Pixel size missing for {missing:,} {missing:image/images}."
+runs_warnings = "The run's warnings"
+runs_own_warnings_not = "{found}the run's own warnings are not available.{after}"
+none_besides_notes_below = "None besides the notes below."
+run_recorded_none = "The run recorded none."
+notes_title = "How some files were read. Usually nothing has to be done."
+files_left_out = "Files left out"
+damaged_images_left_out = "Damaged images, left out"
+damaged_note = """
+These images are missing from every result. They are never counted as fields without objects."""
+no_warning = "no warning"
+recorded = " and {n:,} {n:note/notes} recorded"
+besides_small_differences = ", besides small differences in {n:,} {n:image/images}."
+warning_card_own = " Each warning has a card of its own."
+chunks_title = "OME-Zarr chunks not stored"
+chunks_note = """
+Writers usually leave out empty regions, and zarr reads them as the fill value. These are not
+warnings: the next pyramid level gives no sign of data there. Chunks the next level stores data
+for may be lost: the warning missing_zarr_chunks."""
+every_biological_repeat_number = "Every biological repeat has the number of images the description declares."
+not_declared_number_images = "Not the declared number of images"
+count_columns = ["condition", "biological repeat", "declared", "recorded"]
+message_columns = ["severity", "code", "named", "message and what to do"]
+channels_acquisition = "Channels by acquisition"
+identity_intro = """
+Channel identity: whether each channel of each well or dish (one technical repeat) looks like
+the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof
+of what was imaged: a swap made the same way in every unit is not seen. If a channel is flagged,
+open its images and check the acquisition."""
+not_available = "not available"
+not_compared = "Not compared ({n})"
+not_compared_columns = ["condition", "biological repeat", "technical repeat", "channel", "why"]
+repeats_intro = """
+The biological repeats of each condition compared with each other: the brightest divided by the
+dimmest. A difference is something to inspect: it can come from the acquisition, the staining or
+the biology, and this does not say which repeat is unusual. Conditions are never compared with
+each other here."""
+repeats_title = "Biological repeats"
+differences_flagged = "differences flagged"
+repeats_how = """
+Each repeat's value is the mean of its images' values, for the middle brightness and for the
+brightest pixels (for a stain that covers less than half of an image). {intensity} Flagged from
+{limit}-fold (the limit set; default 1.5)."""
+see_question = " See the question at the top."
+not_compared_nobody_described = "Not compared: nobody described the repeats.{see}"
+not_compared_one_biological = "Not compared, with one biological repeat: {names}."
+between_repeats_flagged = "{n:,} {n:difference/differences} between repeats flagged"
+no_difference_flagged_among = "no difference flagged among the conditions compared"
+short_nobody_described = "not compared: nobody described the biological repeats"
+not_compared_condition_one = "not compared: each condition has one biological repeat"
+not_assessed_no_ratio = "not assessed: no ratio could be computed"
+every_condition_compared = "; in every condition compared: "
+biological_repeat = "biological repeat"
+image_plot = """
+One point per image: its {name} in {channel} over all its planes. Images circled are flagged; ⚠
+marks the dimmest and the brightest repeat of a condition where the difference is flagged. """
+images_intro = """
+Images far from the other images of their condition and biological repeat, saturated images,
+images without intensity spread, and channels without finite pixels. A flag is a reason to open
+the image, not to exclude it: a rare phenotype can look like an outlier."""
+images_title = "Images to check"
+groups_condition_repeat_channel = "groups (condition, repeat, channel)"
+fewer_images_not_compared = "with fewer than {min_images} images (not compared)"
+images_flagged = "images flagged"
+time_points_unlike_others = "time points unlike the others"
+small_difference_not_listed = "with a small difference, not listed"
+notes_checks_could_not = "notes (checks that could not be made)"
+images_each_on_its_own = """
+images not compared with each other (no group has {min_images} images or more); each was checked
+on its own"""
+no_image_flagged_among = "no image flagged among the comparisons made"
+unlike_rest_repeat = "; {n:,} {n:time point/time points} unlike the rest of the repeat"

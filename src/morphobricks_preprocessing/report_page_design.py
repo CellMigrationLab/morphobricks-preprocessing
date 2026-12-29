@@ -17,15 +17,18 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 
+from ._report_text import texts
 from .description_rules import SINGLE
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
-from .report_kit import esc
+from .report_kit import esc, note_html
 from .report_page_data import unsized
 from .report_page_front import over_time
 from .report_page_model import Action, PageInputs, Picture, scrub
 from .report_page_svg import number
 from .validation import plural
+
+say = texts("design")
 
 NOTE_CODES = frozenset(
     {"hard_linked_file", "near_square_pixels", "planes_read_in_blocks", "svs_baseline_only"}
@@ -44,7 +47,7 @@ LISTED = 10
 """Messages of one card shown before the rest is folded."""
 MAX_LISTED = 2000
 """Messages of one card at most."""
-NOT_COMPUTED = "Histograms, normalization and image quality measures are not computed for Z-stacks."
+NOT_COMPUTED = say("not_computed")
 
 
 def repeats_by_condition(inputs: PageInputs) -> dict[str, set[str]]:
@@ -67,7 +70,7 @@ def repeat_count(inputs: PageInputs) -> int | None:
     return len(set().union(*found.values())) if found else None
 
 
-NOT_DESCRIBED = "not described"
+NOT_DESCRIBED = say("not_described")
 """Said in place of a number of repeats nobody described."""
 
 
@@ -91,16 +94,16 @@ def design_text(inputs: PageInputs) -> str:
     found = repeats_by_condition(inputs)
     if not found:
         conditions = len({f.labels[0] for f in inputs.manifest.files})
-        return f"{plural(conditions, 'condition')}, biological repeats not described"
+        return say("repeats_not_described", conditions=conditions)
     if undescribed_repeats(inputs):
-        return f"{plural(len(found), 'condition')}, biological repeats not described"
+        return say("found_not_described", n=len(found))
     sizes = sorted({len(repeats) for repeats in found.values()})
     if len(sizes) == 1:
-        each = " in each" if len(found) > 1 else ""
-        return f"{plural(len(found), 'condition')}, {plural(sizes[0], 'biological repeat')}{each}"
-    return (
-        f"{plural(len(found), 'condition')}, {sizes[0]} to {sizes[-1]} biological repeats in each"
-    )
+        each = say("in_each") if len(found) > 1 else ""
+        return (
+            f"{plural(len(found), 'condition')}, {plural(sizes[0], say('biological_repeat'))}{each}"
+        )
+    return say("repeats_range", n=len(found), fewest=sizes[0], most=sizes[-1])
 
 
 def undescribed_repeats(inputs: PageInputs) -> bool:
@@ -113,24 +116,12 @@ def undescribed_repeats(inputs: PageInputs) -> bool:
     return bool(files) and all(f.labels[1] == SINGLE for f in files)
 
 
-NO_CONDITION = "no condition described"
+NO_CONDITION = say("no_condition")
 MIN_REPRODUCIBLE = 3
 """Biological repeats per condition from which a difference can be said to be reproducible, or
 not (owner decision of 23 December 2026). With fewer, comparing is an exploration."""
-ENOUGH = "Enough biological repeats:"
+ENOUGH = say("enough")
 """How the answer starts: it is about the number of repeats, never about the conditions."""
-_CELLS = "You can compare cells or images between conditions, as an exploration."
-_EXPLORE = f"{ENOUGH} no. {_CELLS}"
-_UNKNOWN = f"{ENOUGH} not known. {_CELLS}"
-_ONE = (
-    "This run has one condition, so there are no conditions to compare. You can still compare its "
-    "cells or images with each other, as an exploration."
-)
-_SHORT = "comparing conditions is an exploration"
-_NEEDED = (
-    f"To say that a difference is reproducible, at least {MIN_REPRODUCIBLE} biological repeats "
-    "per condition are needed."
-)
 
 
 def condition_text(inputs: PageInputs, condition: str) -> str:
@@ -143,31 +134,27 @@ def repeats_question(inputs: PageInputs) -> str:
     most = Counter(f.labels[0] for f in inputs.manifest.files).most_common(1)
     if not undescribed_repeats(inputs) or most[0][1] < 2:
         return ""
-    return (
-        "Nobody described the biological repeats, so all images of a condition count as one. Are "
-        "they from separate patients, animals or cultures? Then put the images of each in a "
-        "folder of its own, or describe them as repeats, and run preprocessing again."
-    )
+    return say("nobody_described")
 
 
 def short_comparison(inputs: PageInputs) -> str:
     """Return in a few words what the design allows (:func:`comparison_text` says it whole)."""
     found = repeats_by_condition(inputs)
     if not found:
-        return "the biological repeats are not known"
+        return say("biological_repeats_not_known")
     if len(found) == 1:
-        text = "one condition, so no conditions to compare"
+        text = say("one_condition_no_conditions")
     elif undescribed_repeats(inputs):
-        text = f"{_SHORT}, the biological repeats are not described"
+        text = say("short_not_described")
     elif not (few := [c for c, repeats in found.items() if len(repeats) < MIN_REPRODUCIBLE]):
-        text = "enough biological repeats to check a difference between conditions"
+        text = say("enough_to_check")
     else:
         counts = {len(found[c]) for c in few}
-        many = "one biological repeat" if counts == {1} else (
-            f"fewer than {MIN_REPRODUCIBLE} biological repeats"
+        many = say("one_biological_repeat") if counts == {1} else (
+            say("fewer_biological_repeats", min_reproducible=MIN_REPRODUCIBLE)
         )  # fmt: skip
-        each = "each condition has" if len(few) == len(found) else "some conditions have"
-        text = f"{_SHORT}, {each} {many}"
+        each = say("condition") if len(few) == len(found) else say("some_conditions")
+        text = f"{say('short')}, {each} {many}"
     return text
 
 
@@ -183,14 +170,11 @@ def left_out_note(inputs: PageInputs) -> str:
     if not stacks:
         return ""
     if stacks == len(files):
-        return f"{NOT_COMPUTED} Every image of this run is a Z-stack, so nothing is shown here."
-    return f"Plane images only; {plural(stacks, 'Z-stack')} not included. {NOT_COMPUTED}"
+        return say("only_stacks")
+    return say("planes_only", stacks=stacks)
 
 
-TIME_POINTS = (
-    "The time points of one recording belong together: they are neither repeats nor separate "
-    "images, so count the recording once."
-)
+TIME_POINTS = say("time_points")
 """Said wherever images can be compared and some are time points."""
 
 
@@ -204,41 +188,28 @@ def comparison_text(inputs: PageInputs) -> str:
     found, together = repeats_by_condition(inputs), TIME_POINTS if over_time(inputs) else ""
     if not found:
         if len({f.labels[0] for f in inputs.manifest.files}) < 2:
-            return f"{_ONE} {together}".rstrip()
-        return (
-            f"{_UNKNOWN} The run records no declared biological repeats, so this cannot show that "
-            f"a difference is reproducible. {together}"
-        ).rstrip()
+            return f"{say('one')} {together}".rstrip()
+        return (say("unknown_recorded", together=together)).rstrip()
     if len(found) == 1:
-        return " ".join([_ONE, *filter(None, [together]), *channel_gaps(inputs, found)])
+        return " ".join([say("one"), *filter(None, [together]), *channel_gaps(inputs, found)])
     single = [inputs.condition(c) for c, repeats in found.items() if len(repeats) == 1]
     few = any(len(repeats) < MIN_REPRODUCIBLE for repeats in found.values())
     if undescribed_repeats(inputs):
-        see = " (see the question at the top)" if repeats_question(inputs) else ""
-        text = (
-            f"{_UNKNOWN} Nobody described the biological repeats{see}, so this cannot show that a "
-            "difference is reproducible."
-        )
+        see = say("see_question_top") if repeats_question(inputs) else ""
+        text = say("unknown_not_described", see=see)
     elif len(single) == len(found):
-        text = (
-            f"{_EXPLORE} Each condition has one biological repeat, so this cannot show that a "
-            "difference is reproducible."
-        )
+        text = say("one_repeat_each")
     elif single:
-        text = (
-            f"{_EXPLORE} {named(single)} {'has' if len(single) == 1 else 'have'} one biological "
-            "repeat, so this cannot show that a difference from the other conditions is "
-            f"reproducible. {_NEEDED}"
+        text = say(
+            "one_repeat_some",
+            min_reproducible=MIN_REPRODUCIBLE,
+            single=named(single),
+            n=len(single),
         )
     elif few:
-        text = f"{_EXPLORE} The design has {design_text(inputs)}. {_NEEDED}"
+        text = say("design", min_reproducible=MIN_REPRODUCIBLE, design_text=design_text(inputs))
     else:
-        text = (
-            f"{ENOUGH} yes. The design has {design_text(inputs)}, so whether a difference is "
-            "reproducible can be checked across repeats. You can also compare cells or images. "
-            "Only the number of repeats is looked at here; this page does not compare the "
-            "conditions."
-        )
+        text = say("enough_yes", design_text=design_text(inputs))
     return " ".join([text, *filter(None, [together]), *channel_gaps(inputs, found)])
 
 
@@ -267,10 +238,7 @@ def gaps_by_channel(
         lacking = tuple(c for c, (n, total) in counts.items() if n < total)
         if absent:
             those = "that" if len(absent) == 1 else "those"
-            text = (
-                f"Channel {channel} was not imaged in {named(absent)}, so it cannot be compared "
-                f"between {those} and the other conditions."
-            )
+            text = say("channel_missing", channel=channel, absent=named(absent), those=those)
             lines.append((channel, text, lacking))
         if fewer:
             lines.append((channel, _fewer_repeats(channel, fewer, len(found)), lacking))
@@ -281,20 +249,18 @@ def _fewer_repeats(channel: str, fewer: Mapping[str, tuple[int, int]], condition
     """Return where ``channel`` was imaged in some repeats only, and what few repeats allow."""
     if len(fewer) == conditions and len(set(fewer.values())) == 1:
         n, total = next(iter(fewer.values()))
-        text = (
-            f"Channel {channel} was imaged in only {n} of the "
-            f"{plural(total, 'biological repeat')} of each condition."
-        )
+        text = say("channel_some_repeats", channel=channel, n=n, total=total)
     else:
         where = [f"{condition} ({n} of {total})" for condition, (n, total) in fewer.items()]
-        text = f"Channel {channel} was not imaged in every biological repeat of {named(where)}."
+        text = say("channel_not_every_repeat", channel=channel, where=named(where))
     least = min(n for n, _ in fewer.values())
     if least < MIN_REPRODUCIBLE:
-        few = "one repeat" if least == 1 else f"fewer than {MIN_REPRODUCIBLE} biological repeats"
-        text += (
-            f" Comparing this channel is then an exploration: with {few}, it cannot show that a "
-            "difference is reproducible."
+        few = (
+            say("one_repeat")
+            if least == 1
+            else say("fewer_biological_repeats", min_reproducible=MIN_REPRODUCIBLE)
         )
+        text += say("channel_exploration", few=few)
     return text
 
 
@@ -302,7 +268,7 @@ def named(names: Sequence[str]) -> str:
     """Return the names as a list, at most :data:`NAMED_AT_MOST` of them."""
     shown = ", ".join(names[:NAMED_AT_MOST])
     left = len(names) - NAMED_AT_MOST
-    return f"{shown} and {left} more" if left > 0 else shown
+    return say("more", shown=shown, left=left) if left > 0 else shown
 
 
 def _like_a_control(names: Sequence[str]) -> list[str]:
@@ -331,23 +297,10 @@ def control_card(inputs: PageInputs) -> list[Action]:
     names = _like_a_control([inputs.condition(c.source_folder) for c in described.values()])
     if not names:
         return []
-    which = " or ".join(names) if len(names) < 3 else f"one of {named(names)}"
+    which = " or ".join(names) if len(names) < 3 else say("one_of", names=named(names))
     return [
         Action(
-            "check",
-            f"No control is marked. Is {which} the control?",
-            "The description does not say what each condition is compared with, so later steps "
-            "cannot know which one is the control. Nothing on this page depends on it.",
-            (
-                "If one is the control: in the notebook, open this experiment again and choose it "
-                "under “What is each condition compared against?” (step 1), then run "
-                "preprocessing again. The command line has no option for this.",
-                "If there is no control, nothing needs to be done.",
-            ),
-            "",
-            ("conditions",),
-            "no control is marked",
-            compare=False,
+            "check", **say("control", which=which), body="", sections=("conditions",), compare=False
         )
     ]
 
@@ -358,12 +311,7 @@ def pixel_size_text(inputs: PageInputs) -> str:
     missing = unsized(files)
     if not missing:
         return ""
-    return (
-        f"The pixel size is missing for {missing} of {plural(len(files), 'image')}: nothing "
-        "in them can be measured in micrometres. If you know it, state it on the notebook's "
-        "pixel size card, or type: morphobricks-preprocessing calibrate FOLDER --size . XY 0.5 um "
-        "(with your folder and number). Then run preprocessing again."
-    )
+    return say("pixel_size_missing", missing=missing, n=len(files))
 
 
 def projection_text(inputs: PageInputs) -> str:
@@ -375,14 +323,11 @@ def projection_text(inputs: PageInputs) -> str:
     counts = _planes_projected(record)
     planes = sorted({n for n in counts if n > 1})
     if not planes:
-        return "every image had one plane, so none was projected"
+        return say("projection_one_plane")
     used = f"{planes[0]}" if len(planes) == 1 else f"{planes[0]} to {planes[-1]}"
-    text = (
-        f"{method} projections along Z, each made from {used} planes before this run; the "
-        "stacks themselves were not analysed"
-    )
+    text = say("projection", method=method, used=used)
     single = sum(n == 1 for n in counts)
-    return text + (f". {plural(single, 'image')} had one plane" if single else "")
+    return text + (say("projection_some_one_plane", single=single) if single else "")
 
 
 def projection_headline(inputs: PageInputs) -> str:
@@ -392,8 +337,8 @@ def projection_headline(inputs: PageInputs) -> str:
     if not projected:
         return ""
     if projected == len(counts):
-        return " The images are Z projections."
-    return f" {projected} of {plural(len(counts), 'image')} are Z projections."
+        return say("are_projections")
+    return say("some_projections", projected=projected, n=len(counts))
 
 
 def _planes_projected(record: Mapping) -> list[int]:
@@ -412,17 +357,13 @@ def sort_issues(issues: Sequence[Mapping]) -> tuple[list[Mapping], list[Mapping]
 
 UNPAIRED = "repeat_missing_conditions"
 """The code of the warning about repeats that are not in every condition."""
-PAIR = (
-    "If the same animal, culture or day has another folder name in another condition (similar "
-    "names do not show that), pair the folders on the notebook's Replicates page and save the "
-    "description again."
-)
+PAIR = say("pair")
 """When to pair folders: said of that warning, in its card and in the table of the warnings."""
 
 
 def pairing_advice(issues: Iterable[Mapping]) -> list[Mapping]:
     """Return recorded ``issues``, the one on repeats that lack a condition with :data:`PAIR`."""
-    advice = f"No action is needed if a repeat was not made for a condition. {PAIR}"
+    advice = say("no_action")
     return [{**i, "action": advice} if i.get("code") == UNPAIRED else i for i in issues]
 
 
@@ -434,7 +375,7 @@ def messages_html(messages: Sequence[str], roots: Sequence[str]) -> str:
         rest = items[LISTED:MAX_LISTED]
         more = f"<summary>{len(items) - LISTED} more</summary><ul>{''.join(rest)}</ul>"
         if len(items) > MAX_LISTED:
-            more += f'<p class="note">The first {MAX_LISTED:,} of {len(items):,} are listed.</p>'
+            more += note_html(say("first_listed", max_listed=MAX_LISTED, n=len(items)))
         body += f"<details>{more}</details>"
     return body
 
@@ -461,20 +402,20 @@ def _channel_names(channels: Sequence[str]) -> str:
     if len(channels) != 3:
         text = ", ".join(channels)
     elif tuple(channels) == ("R", "G", "B"):
-        text = "colour image"
+        text = say("colour_image")
     else:
         red, green, blue = channels
-        text = f"red: {red} · green: {green} · blue: {blue}"
+        text = say("red_green_blue", red=red, green=green, blue=blue)
     return f'<span class="channel" title="{esc(text)}">{esc(text)}</span>'
 
 
 def _shown_range(picture: Picture) -> str:
     """Return the values drawn black and white, for the caption; empty when not known."""
     if picture.png is not None and len(picture.shot.channels) == 3:
-        return "each colour stretched for display"
+        return say("colour_stretched_display")
     if picture.low is None or picture.high is None:
         return ""
-    return f"grey range {number(picture.low)} to {number(picture.high)}"
+    return say("grey_range", low=number(picture.low), high=number(picture.high))
 
 
 def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
@@ -483,18 +424,19 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
         return ""
     name = picture.shot.path.rsplit("/", 1)[-1]
     scale = _scale_bar(picture.across)
-    no_scale = "" if scale or picture.png is None else "no scale bar: pixel size not known"
+    no_scale = "" if scale or picture.png is None else say("no_scale_bar_pixel")
     told = (picture.plane, note, _shown_range(picture), no_scale, picture.note)
     lines = [name, *(p for p in told if p)]
     caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
     if picture.png is None:
         return (
-            f'<figure class="shown"><p class="note">Not shown: {esc(picture.reason)}.</p>'
+            f'<figure class="shown">{note_html(say("not_shown", reason=picture.reason))}'
             f"<figcaption>{caption}</figcaption></figure>"
         )
     data = base64.b64encode(picture.png).decode("ascii")
     masks = [
-        f"{m.mask_id} {'tinted outside' if m.region else 'outlined'}" for m in picture.shot.masks
+        f"{m.mask_id} {say('tinted_outside') if m.region else 'outlined'}"
+        for m in picture.shot.masks
     ]
     label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
     if picture.note:

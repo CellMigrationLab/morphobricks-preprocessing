@@ -15,23 +15,24 @@ from dataclasses import dataclass
 import numpy as np
 from morphobricks_normalization.repeat_comparison import MIN_REPEATS_JUDGED, RepeatComparison
 
+from ._report_text import texts
 from .intensity import IntensityReport
 from .report_kit import esc, table_html
 from .report_page_model import PageInputs
-from .validation import plural
+
+say = texts("repeats")
 
 MEDIAN = "median"
 HIGH = "p_high"
 LOW = "p_low"
-NO_VALUES = "no image of the condition has pixels in the channel"
 
 
 def measure_name(statistic: str) -> str:
     """Return a measurement's name on the page: middle brightness or brightest pixels."""
-    return "middle brightness" if statistic == MEDIAN else "brightest pixels"
+    return say("middle_brightness") if statistic == MEDIAN else say("brightest_pixels")
 
 
-TISSUE_ONLY, WITH_GLASS = "tissue only", "with the glass"
+TISSUE_ONLY, WITH_GLASS = say("tissue_only")
 """What a median of a colour image of stained tissue is of; the page shows both kinds."""
 
 
@@ -42,13 +43,10 @@ def pixels_of(name: str, intensity: IntensityReport | None, which: str) -> str:
 
 def percentile_name(intensity: IntensityReport) -> str:
     """Return the technical name of the brightest pixels' value, such as ``99.8th percentile``."""
-    return f"{intensity.high_percentile:g}th percentile"
+    return say("percentile", high_percentile=intensity.high_percentile)
 
 
-OFFSET = (
-    "The camera's offset and the background are not taken off, so the true fold above the "
-    "background is usually larger."
-)
+OFFSET = say("offset")
 """What every fold and ratio of the page leaves in, said where they stand."""
 
 
@@ -60,16 +58,11 @@ def offset_note(intensity: IntensityReport) -> str:
 def measures_note(intensity: IntensityReport) -> str:
     """Return what the page's two measures of brightness are."""
     if intensity.tissue:
-        return (
-            "Middle brightness: the median of the stained pixels of the image, the bare glass "
-            "left out, so an image with less tissue is not brighter for that."
-        )
-    return (
-        "Middle brightness: the median of all pixels of the image, background included, so it "
-        "also depends on how much of the image cells cover. Brightest pixels: the value that "
-        f"only the brightest {100 - intensity.high_percentile:.3g} % of the pixels pass (the "
-        f"{percentile_name(intensity)}). Fewer pixels than that, such as a speck of very bright "
-        f"debris, do not show in it. {OFFSET}"
+        return say("median_of_tissue")
+    return say(
+        "median_of_all",
+        percent=100 - intensity.high_percentile,
+        intensity=percentile_name(intensity),
     )
 
 
@@ -127,13 +120,13 @@ def assessed(intensity: IntensityReport, notes: bool) -> Assessed:
     partial = few or notes or missing
     counts = (
         ("conditions", len(conditions)),
-        (f"with {MIN_REPEATS_JUDGED} or more repeats", len(conditions) - len(few)),
-        ("compared (a ratio in at least one measurement)", compared),
+        (say("enough_repeats", min_repeats_judged=MIN_REPEATS_JUDGED), len(conditions) - len(few)),
+        (say("with_a_ratio"), compared),
     )
     table = (
-        "<h3>Not assessed</h3>"
+        (f"<h3>{say('not_assessed')}</h3>")
         + table_html(
-            ("condition", "channel", "measurement", "why no ratio"),
+            say("columns"),
             [(c, ch, measure_name(st), why) for c, ch, st, why in missing],
         )
         if missing
@@ -163,7 +156,7 @@ def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[s
             limit = intensity.settings.repeat_fold_limit
             text = _difference(inputs, named, len(compared), limit)
             if unassessed := _unassessed(missing, channel, statistic):
-                text = text[:-1] + f"; not assessed in {plural(unassessed, 'condition')}."
+                text = text[:-1] + say("not_assessed_in", unassessed=unassessed)
             lines.append(f"{channel}, {measure_name(statistic)}: {text}")
     return lines
 
@@ -201,10 +194,12 @@ def found_everywhere(inputs: PageInputs, intensity: IntensityReport) -> list[str
         if len(compared) > 1 and dimmest and all(map(intensity.is_named, compared)):
             # Scoped to the measurement and its conditions with a ratio (ChatGPT fo F4).
             n, unassessed = len(compared), _unassessed(missing, channel, statistic)
-            scope = f"{n} of {n} conditions compared"
-            scope += f"; not assessed in {unassessed}" if unassessed else ""
+            scope = say("compared_in", n=n)
+            scope += say("some_not_assessed", unassessed=unassessed) if unassessed else ""
             measure = measure_name(statistic)
-            shared[f"{channel}, {measure} ({dimmest} the dimmest in {scope})"] = None
+            shared[
+                say("dimmest_in", channel=channel, measure=measure, dimmest=dimmest, scope=scope)
+            ] = None
     return list(shared)
 
 
@@ -226,7 +221,7 @@ def fold_text(found: RepeatComparison, limit: float) -> str:
     """
     fold = found.fold or 0.0
     if not math.isfinite(fold):
-        return "past float64 (more than 1.8e308)"
+        return say("too_large")
     named = found.reaches(limit)
     if named and fold < limit:  # equal but for rounding (normalization's ROUNDING)
         return "≈" + limit_text(limit)
@@ -260,7 +255,7 @@ def coverage(intensity: IntensityReport) -> tuple[set[str], list[tuple[str, str,
                 if comparison is not None and comparison.fold is not None:
                     compared.add(condition)
                     continue
-                why = comparison.reason if comparison is not None else NO_VALUES
+                why = comparison.reason if comparison is not None else say("no_values")
                 missing.append((condition, channel, statistic, why))
     return compared, missing
 
@@ -271,19 +266,16 @@ def _difference(
     """Return how far the repeats differ, in how many conditions, and which repeat is dimmest."""
     ordered = sorted(named, key=lambda c: c.fold or 0.0)
     low, high = fold_text(ordered[0], limit), fold_text(ordered[-1], limit)
-    size = f"{low}-fold" if low == high else f"{low} to {high}-fold"
-    text = f"{size} in {len(named)} of {plural(compared, 'condition')} compared"
+    size = f"{low}-fold" if low == high else say("fold", low=low, high=high)
+    text = say("fold_in", size=size, n=len(named), compared=compared)
     dimmest = dimmest_repeat(inputs, named)
     if len(named) == 1:
-        where = f"; {dimmest} is the dimmest" if dimmest else ""
+        where = say("dimmest", dimmest=dimmest) if dimmest else ""
         return f"{text} ({inputs.condition(named[0].condition)}{where})."
     if dimmest:
-        text += f"; {dimmest} is the dimmest in each"
+        text += say("dimmest_in_each", dimmest=dimmest)
         if len(named) == compared:
-            text += (
-                ", so look first at what the images of one repeat share: the day, the staining "
-                "or the microscope settings"
-            )
+            text += say("shared_cause")
     return f"{text}."
 
 
@@ -306,7 +298,7 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
     if not rows:
         return ""
     headers = ("condition", "channel", "measurement", "fold", "dimmest", "brightest", "flagged")
-    return "<h3>Every comparison</h3>" + table_html(headers, rows, numeric=(3,))
+    return (f"<h3>{say('every_comparison')}</h3>") + table_html(headers, rows, numeric=(3,))
 
 
 def _repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | None) -> str:

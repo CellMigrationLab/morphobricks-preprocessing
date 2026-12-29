@@ -1,0 +1,84 @@
+# The section, the pictures and the cards of images kept as Z-stacks.
+
+look = "See whether the masks follow the Z-stacks"
+stated_you = "stated by you"
+image_file = "image file"
+pixels = ["in pixels", "stated by you"]
+not_known = ["not known", "-"]
+planes_read = ["planes read", "{planes:,}"]
+plane_images = "plane images"
+every_plane = """
+Every plane of every Z-stack was opened in this run, in every channel and at every time point,
+and all of them could be read. This says that the files open, not that the recording is complete
+or good."""
+columns = [
+    "Z-stack",
+    "height × width (pixels)",
+    "size of a pixel",
+    "Z planes",
+    "Z step",
+    "Z step from",
+    "time points",
+    "channels",
+    "planes read",
+    "pictures",
+]
+parts_title = "Stored parts of the OME-Zarr images"
+parts_columns = ["Z-stack", "stored parts"]
+parts_note = """
+A part that is not stored reads as one fixed value. Writers usually leave out empty regions this
+way, but a part lost in a copy looks the same."""
+z_step_note = """
+A Z step that is not known is never guessed: without it, depths and volumes can be given in
+planes only, not in micrometres."""
+every_plane_read = "{n:,} {n:Z-stack/Z-stacks}, every plane read; {lower}"
+z_step_missing = " Z step missing for {n:,} {n:Z-stack/Z-stacks}."
+intro = """
+The images kept as Z-stacks (3-D): their planes, the distance between planes, and the check that
+every plane can be read. Check that the number of planes and the Z step are those you acquired."""
+not_shown = "not shown"
+next_tool_not_named = """
+No next tool was named for this run, so whether it takes Z-stacks was not checked. Few
+MorphoBricks tools take Z-stacks; the others refuse a run that holds them."""
+next_tool_checked = """
+Checked for {record} before any pixel was read: it takes the images of this run, Z-stacks
+included."""
+more_z_stacks = "{n} more Z-stacks"
+without_pictures = """
+{without:,} {without:Z-stack/Z-stacks} of {n} without pictures here; the reason is in the table
+under Z-stacks, in All the details."""
+first_time_point = ", at its first time point"
+pictures_how = """
+To recognise each Z-stack{first}: one plane, and the maximum projection (the brightest value
+through all its planes). For orientation only: nothing was measured on them, and each picture
+has its own display range."""
+pictures_masks = " Masks are drawn in colour on the plane, not on the maximum projection."
+pictures_title = "Z-stacks: one plane and the maximum projection"
+both_kinds = "This run holds both Z-stacks and plane images"
+masks_link = "Go to the pictures of the Z-stacks"
+stacks_not_computed = "not computed for Z-stacks"
+not_included = "{stacks:,} {stacks:Z-stack/Z-stacks} not included"
+plane_images_only = "{headline} (plane images only; {left})"
+
+[give_z_step]
+title = "Give the Z step: {n} of {total:,} {total:Z-stack/Z-stacks} {n:has/have} none"
+found = """
+The Z step is the distance between two planes. It is not recorded in {n:this file/these files},
+and it is never guessed. Without it, depths and volumes cannot be measured in micrometres, and a
+tool that measures in 3-D may refuse the run."""
+steps = [
+    "Find it in the microscope's settings or in the original files.",
+    "State it (axis Z) on the notebook's pixel size card, or with the calibrate command.",
+    "Run preprocessing again. No pixel value changes.",
+]
+
+[masks]
+found = """
+The format of the mask files can be checked; whether they fit the images cannot, so look at
+them. Each picture shows one plane only."""
+steps = [
+    "Look for objects that are merged, split, missed or drawn on the background.",
+    """
+Open a few Z-stacks with their masks in an image viewer and go through the planes: one plane
+does not show an error in the others.""",
+]

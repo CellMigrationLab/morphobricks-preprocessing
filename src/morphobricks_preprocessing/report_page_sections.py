@@ -23,11 +23,12 @@ from morphobricks_normalization.issues import (
 )
 
 from ._damaged_images import KEY as DAMAGED_KEY
+from ._report_text import texts
 from .channel_identity_text import channel_identity_summary, not_compared_text
 from .channel_identity_text import describe_settings as identity_limits
 from .discovery_report import left_out_lines
 from .intensity import IMAGE_CODES, IntensityReport, RepeatBox, describe_settings, repeat_boxes
-from .report_kit import esc, table_html, tabs_html
+from .report_kit import esc, note_html, table_html, tabs_html
 from .report_page_data import (
     calibration_table,
     channels_table,
@@ -74,7 +75,7 @@ from .report_page_saturation import saturation_html
 from .report_page_size import data_facts, settled_codes, size_note
 from .validation import plural
 
-IDENTITY_TITLE = "Are the stains in the right order?"
+say = texts("sections")
 
 
 @dataclass(frozen=True)
@@ -137,8 +138,8 @@ def drawn_note(drawn: int, total: int, left_out: int, unit: str) -> str:
     """Return a figure caption's note of the points it leaves out (empty when none)."""
     if drawn >= total:
         return ""
-    note = f" {drawn} of {total} {unit} drawn (the page's point limits)"
-    note += f"; {left_out} flagged {unit} not drawn, listed in the tables." if left_out else "."
+    note = say("points_drawn", drawn=drawn, total=total, unit=unit)
+    note += say("points_flagged_left_out", left_out=left_out, unit=unit) if left_out else "."
     return note
 
 
@@ -173,23 +174,16 @@ def issues_table(issues: Iterable[object], roots: Sequence[str]) -> str:
         action = scrub(str(getattr(issue, "action", "") or ""), roots)
         named = "; ".join(scrub(str(i), roots) for i in items[:20])
         if len(items) > 20:
-            named += f"; and {len(items) - 20} more"
+            named += say("more", n=len(items) - 20)
         rows.append((issue.code, channel, named, message + (f" {action}" if action else "")))
-    return table_html(("code", "channel", "named", "message and what to do"), rows)
-
-
-def _note(text: str) -> str:
-    return f'<p class="note">{esc(text)}</p>'
+    return table_html(say("warning_columns"), rows)
 
 
 def _source_note(inputs: PageInputs) -> str:
     """Say where the intensity and identity findings come from."""
     findings = inputs.findings
     if findings.source == RECOMPUTED:
-        return _note(
-            "Recomputed when this page was written, from the recorded histogram table with the "
-            "run's recorded settings and the same package versions as the run."
-        )
+        return note_html(say("recomputed"))
     return ""
 
 
@@ -204,15 +198,13 @@ def data_section(inputs: PageInputs) -> Section:
         (
             ("conditions", len({f.labels[0] for f in files})),
             (
-                "biological repeats",
+                say("biological_repeats"),
                 NOT_DESCRIBED if repeats is None or undescribed_repeats(inputs) else repeats,
             ),
-            ("technical repeats, all conditions", technical_repeats(files)),
+            (say("technical_repeats_all_conditions"), technical_repeats(files)),
             ("images", len(files)),
             (
-                "time points x slices, all images"
-                if any(f.plane_count > 1 for f in files)
-                else "planes",
+                say("time_points_x_slices") if any(f.plane_count > 1 for f in files) else "planes",
                 sum(f.plane_count for f in files),
             ),
             ("channels", len(channel_ids)),
@@ -220,22 +212,18 @@ def data_section(inputs: PageInputs) -> Section:
     )
     missing = pixel_size_text(inputs)
     body = counts + (f"<p><strong>{esc(missing)}</strong></p>" if missing else "")
-    body += _note(line) if (line := pixels_line(files)) else ""
+    body += note_html(line) if (line := pixels_line(files)) else ""
     body += table_html(("", "recorded"), data_facts(inputs))
-    body += "<h3>Pixel sizes</h3>" + calibration_table(files)
+    body += f"<h3>{say('pixel_sizes')}</h3>" + calibration_table(files)
     body += "<h3>Dimensions</h3>" + dimensions_table(files)
     body += technical_table(inputs, units)
     body += _declared_counts(inputs, units)
     warnings, chips, headline = _run_warnings(inputs)
     body += warnings
     if inputs.run_report is not None and (explained := size_note(inputs)):
-        body += _note(explained)
-    intro = (
-        "What the run recorded about the images: the design, the sizes, the calibration and the "
-        "channels, and the warnings the run gave. Check that the counts are the experiment you "
-        "described; a missing or extra image changes every later comparison."
-    )
-    return Section("data", "The data", chips, headline, intro, body)
+        body += note_html(explained)
+    intro = say("data_intro")
+    return Section("data", say("data_title"), chips, headline, intro, body)
 
 
 def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
@@ -244,13 +232,13 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     report = inputs.run_report
     found = f"{plural(len(files), 'image')}; {design_text(inputs)}; "
     missing = unsized(files)
-    after = f" Pixel size missing for {plural(missing, 'image')}." if missing else ""
+    after = say("pixel_size_missing", missing=missing) if missing else ""
     if inputs.manifest.projection:
         after += projection_headline(inputs)
     if report is None:
-        body = "<h3>The run's warnings</h3>" + _note(inputs.run_report_note)
+        body = f"<h3>{say('runs_warnings')}</h3>" + note_html(inputs.run_report_note)
         chips = findings_chips(missing, coverage="partial")
-        return body, chips, f"{found}the run's own warnings are not available.{after}"
+        return body, chips, say("runs_own_warnings_not", found=found, after=after)
     issues, notes = sort_issues(report.get("issues", []))
     settled = settled_codes(inputs)  # the user's own statement: nothing is asked
     notes = [*notes, *(i for i in issues if i.get("code") in settled)]
@@ -259,22 +247,20 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
     issues = pairing_advice(listed_issues(issues, smaller))
     issues = time_point_advice(issues, in_named_series(inputs))
     errors = sum(1 for i in issues if i.get("severity") == "error")
-    body = "<h3>The run's warnings</h3>" + (
+    body = f"<h3>{say('runs_warnings')}</h3>" + (
         _report_issues(issues, inputs.roots)
         if issues
-        else _note("None besides the notes below." if notes else "The run recorded none.")
+        else note_html(say("none_besides_notes_below") if notes else say("run_recorded_none"))
         if not smaller
         else ""
     )
-    body += _note(smaller_text(smaller, inputs.limits)) if smaller else ""
+    body += note_html(smaller_text(smaller, inputs.limits)) if smaller else ""
     if notes:
-        body += "<h3>Notes</h3>" + _note(
-            "How some files were read. Usually nothing has to be done."
-        )
+        body += "<h3>Notes</h3>" + note_html(say("notes_title"))
         body += _report_issues([{**i, "severity": "note"} for i in notes], inputs.roots)
     excluded = report.get("excluded", [])
     if excluded:
-        body += "<h3>Files left out</h3>" + table_html(
+        body += f"<h3>{say('files_left_out')}</h3>" + table_html(
             ("file",), [(scrub(str(e), inputs.roots),) for e in excluded]
         )
     if damaged := report.get(DAMAGED_KEY, []):
@@ -282,19 +268,14 @@ def _run_warnings(inputs: PageInputs) -> tuple[str, tuple[str, ...], str]:
             (scrub(str(e["relative_path"]), inputs.roots), scrub(str(e["reason"]), inputs.roots))
             for e in damaged
         ]
-        body += "<h3>Damaged images, left out</h3>" + table_html(("file", "why"), rows)
-        body += _note(
-            "These images are missing from every result. They are never counted as fields "
-            "without objects."
-        )
+        body += f"<h3>{say('damaged_images_left_out')}</h3>" + table_html(("file", "why"), rows)
+        body += note_html(say("damaged_note"))
     body += _left_out(report) + step_tables_html(report)
-    headline = found + (f"{plural(len(issues), 'warning')}" if issues else "no warning")
-    headline += f" and {plural(len(notes), 'note')} recorded" if notes else " recorded"
-    headline += (
-        f", besides small differences in {plural(len(smaller), 'image')}." if smaller else "."
-    )
+    headline = found + (f"{plural(len(issues), 'warning')}" if issues else say("no_warning"))
+    headline += say("recorded", n=len(notes)) if notes else " recorded"
+    headline += say("besides_small_differences", n=len(smaller)) if smaller else "."
     if issues:
-        headline += " Each warning has a card of its own."
+        headline += say("warning_card_own")
     # Without a check of the images, no green: "no warnings" would be read as "good images".
     chips = findings_chips(
         len(issues) - errors + missing, errors, "partial" if quality_gap(inputs) else "full"
@@ -308,14 +289,10 @@ def _left_out(report: Mapping) -> str:
     if not lines:
         return ""
     return (
-        "<h3>OME-Zarr chunks not stored</h3><ul>"
+        (f"<h3>{say('chunks_title')}</h3><ul>")
         + "".join(f"<li>{esc(line)}</li>" for line in lines)
         + "</ul>"
-        + _note(
-            "Writers usually leave out empty regions, and zarr reads them as the fill value. "
-            "These are not warnings: the next pyramid level gives no sign of data there. Chunks "
-            "the next level stores data for may be lost: the warning missing_zarr_chunks."
-        )
+        + note_html(say("chunks_note"))
     )
 
 
@@ -334,9 +311,9 @@ def _declared_counts(inputs: PageInputs, units: Counter) -> str:
             if found != member.image_count:
                 rows.append((folder, member.source_repeat, member.image_count, found))
     if not rows:
-        return _note("Every biological repeat has the number of images the description declares.")
-    return "<h3>Not the declared number of images</h3>" + table_html(
-        ("condition", "biological repeat", "declared", "recorded"), sorted(rows), numeric=(2, 3)
+        return note_html(say("every_biological_repeat_number"))
+    return (f"<h3>{say('not_declared_number_images')}</h3>") + table_html(
+        say("count_columns"), sorted(rows), numeric=(2, 3)
     )
 
 
@@ -351,92 +328,83 @@ def _report_issues(issues: Sequence[dict], roots: Sequence[str]) -> str:
         )
         for i in issues
     ]
-    return table_html(("severity", "code", "named", "message and what to do"), rows)
+    return table_html(say("message_columns"), rows)
 
 
 def identity_section(inputs: PageInputs) -> Section:
     """Return "Channel identity": declared channels, header names, the consistency check."""
     body = declared_channels_html(inputs)
-    body += "<h3>Channels by acquisition</h3>" + channels_table(inputs)
+    body += f"<h3>{say('channels_acquisition')}</h3>" + channels_table(inputs)
     identity = inputs.findings.identity
-    intro = (
-        "Channel identity: whether each channel of each well or dish (one technical repeat) "
-        "looks like the same channel elsewhere, from its typical brightness pattern. This is "
-        "consistency, not proof of what was imaged: a swap made the same way in every unit "
-        "is not seen. If a channel is flagged, open its images and check the acquisition."
-    )
+    intro = say("identity_intro")
     if identity is None:
-        body += _note(inputs.findings.reason)
-        return Section("identity", IDENTITY_TITLE, ("none",), "not available", intro, body)
-    body += _source_note(inputs) + _note("Result: " + channel_identity_summary(identity))
+        body += note_html(inputs.findings.reason)
+        return Section(
+            "identity", say("identity_title"), ("none",), say("not_available"), intro, body
+        )
+    body += _source_note(inputs) + note_html("Result: " + channel_identity_summary(identity))
     if identity.issues:
         body += "<h3>Findings</h3>" + issues_table(identity.issues, inputs.roots)
     if identity.not_checked:
-        body += f"<h3>Not compared ({len(identity.not_checked)})</h3>" + table_html(
-            ("condition", "biological repeat", "technical repeat", "channel", "why"),
+        body += f"<h3>{say('not_compared', n=len(identity.not_checked))}</h3>" + table_html(
+            say("not_compared_columns"),
             [(*inputs.place(n.unit), n.channel, n.reason) for n in identity.not_checked],
         )
     other = not_compared_text(identity)
-    body += _note(other) if other else ""
-    body += _note(f"Limits: {identity_limits(identity.settings)}.")
+    body += note_html(other) if other else ""
+    body += note_html(f"Limits: {identity_limits(identity.settings)}.")
     coverage = "none" if not identity.compared else "partial" if identity.not_checked else "full"
     chips = findings_chips(len(identity.issues), coverage=coverage)
     return Section(
-        "identity", IDENTITY_TITLE, chips, channel_identity_summary(identity), intro, body
+        "identity", say("identity_title"), chips, channel_identity_summary(identity), intro, body
     )
 
 
 def repeats_section(inputs: PageInputs, figures: Figures) -> Section:
     """Return "Biological repeats": how far the repeats of each condition differ."""
     intensity = inputs.findings.intensity
-    intro = (
-        "The biological repeats of each condition compared with each other: the brightest divided "
-        "by the dimmest. A difference is something to inspect: it can come from the acquisition, "
-        "the staining or the biology, and this does not say which repeat is unusual. Conditions "
-        "are never compared with each other here."
-    )
+    intro = say("repeats_intro")
     if intensity is None:
-        body = _note(inputs.findings.reason)
-        return Section("repeats", "Biological repeats", ("none",), "not available", intro, body)
+        body = note_html(inputs.findings.reason)
+        return Section(
+            "repeats", say("repeats_title"), ("none",), say("not_available"), intro, body
+        )
     shifts = [i for i in intensity.warnings if i.code == REPEAT_INTENSITY_SHIFT]
     notes = [i for i in intensity.notes if i.code == REPEAT_SHIFT_NOT_ASSESSABLE]
     few = intensity.conditions_with_few_repeats()
     seen = assessed(intensity, bool(notes))  # a ratio in some measurement (ChatGPT fo F4)
     compared, unassessed, coverage = seen.compared, seen.unassessed, seen.coverage
-    body = _source_note(inputs) + counts_line((*seen.counts, ("differences flagged", len(shifts))))
-    limit = limit_text(intensity.settings.repeat_fold_limit)
-    body += _note(
-        "Each repeat's value is the mean of its images' values, for the middle brightness and for "
-        "the brightest pixels (for a stain that covers less than half of an image). "
-        f"{measures_note(intensity)} Flagged from {limit}-fold "
-        "(the limit set; default 1.5)."
+    body = _source_note(inputs) + counts_line(
+        (*seen.counts, (say("differences_flagged"), len(shifts)))
     )
+    limit = limit_text(intensity.settings.repeat_fold_limit)
+    body += note_html(say("repeats_how", intensity=measures_note(intensity), limit=limit))
     body += seen.table
     if asked := undescribed_repeats(inputs):
-        see = " See the question at the top." if repeats_question(inputs) else ""
-        body += _note(f"Not compared: nobody described the repeats.{see}")
+        see = say("see_question") if repeats_question(inputs) else ""
+        body += note_html(say("not_compared_nobody_described", see=see))
     elif few:
         names = ", ".join(sorted(c for c, _ in few))
-        body += _note(f"Not compared, with one biological repeat: {names}.")
+        body += note_html(say("not_compared_one_biological", names=names))
     body += differences_html(inputs, intensity) + comparisons_table(inputs, intensity)
     if notes and not asked:  # else each says "one repeat", and that nothing has to be done
         body += issues_table(notes, inputs.roots)
     body += _repeat_figures(inputs, intensity, figures)
     headline = (
-        f"{plural(len(shifts), 'difference')} between repeats flagged"
+        say("between_repeats_flagged", n=len(shifts))
         if shifts
-        else "no difference flagged among the conditions compared"
+        else say("no_difference_flagged_among")
         if compared
-        else "not compared: nobody described the biological repeats"
+        else say("short_nobody_described")
         if asked
-        else "not compared: each condition has one biological repeat"
+        else say("not_compared_condition_one")
         if not unassessed
-        else "not assessed: no ratio could be computed"
+        else say("not_assessed_no_ratio")
     )
     if everywhere := found_everywhere(inputs, intensity):
-        headline += "; in every condition compared: " + "; ".join(everywhere)
+        headline += say("every_condition_compared") + "; ".join(everywhere)
     chips = findings_chips(len(shifts), coverage=coverage)
-    return Section("repeats", "Biological repeats", chips, headline, intro, body)
+    return Section("repeats", say("repeats_title"), chips, headline, intro, body)
 
 
 def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Figures) -> str:
@@ -474,7 +442,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
         table = table_html(
             (
                 "condition",
-                "biological repeat",
+                say("biological_repeat"),
                 "image",
                 pixels_of(measure_name(MEDIAN), intensity, TISSUE_ONLY),
                 measure_name(HIGH),
@@ -514,11 +482,7 @@ def _repeat_figure(
         for b in boxes
     ]
     drawn, total, left_out = figures.add(figure_id, f"{name}, {channel}", clusters)
-    caption = (
-        f"One point per image: its {name} in {channel} over all its planes. Images "
-        "circled are flagged; ⚠ marks the dimmest and the brightest repeat of a "
-        "condition where the difference is flagged. "
-    )
+    caption = say("image_plot", name=name, channel=channel)
     caption += drawn_note(drawn, total, left_out, "images").lstrip()
     return figure_block(figure_id, caption)
 
@@ -526,15 +490,10 @@ def _repeat_figure(
 def images_section(inputs: PageInputs) -> Section:
     """Return "Images to check": the image-level warnings and their coverage."""
     intensity = inputs.findings.intensity
-    intro = (
-        "Images far from the other images of their condition and biological repeat, saturated "
-        "images, images without intensity spread, and channels without finite pixels. A flag is "
-        "a reason to open the image, not to exclude it: a rare phenotype can look like an "
-        "outlier."
-    )
+    intro = say("images_intro")
     if intensity is None:
-        body = _note(inputs.findings.reason)
-        return Section("images", "Images to check", ("none",), "not available", intro, body)
+        body = note_html(inputs.findings.reason)
+        return Section("images", say("images_title"), ("none",), say("not_available"), intro, body)
     codes = (*IMAGE_CODES, CHANNEL_WITHOUT_FINITE_PIXELS)
     found = [i for i in intensity.warnings if i.code in codes]
     notes = [
@@ -555,16 +514,16 @@ def images_section(inputs: PageInputs) -> Section:
     smaller = inputs.findings.smaller
     body = _source_note(inputs) + counts_line(
         (
-            ("groups (condition, repeat, channel)", groups),
-            (f"with fewer than {intensity.settings.min_images} images (not compared)", small),
-            ("images flagged", len(flagged)),
-            *([("time points unlike the others", len(moving))] if moving else []),
-            *([("with a small difference, not listed", len(smaller))] if smaller else []),
-            ("notes (checks that could not be made)", len(notes)),
+            (say("groups_condition_repeat_channel"), groups),
+            (say("fewer_images_not_compared", min_images=intensity.settings.min_images), small),
+            (say("images_flagged"), len(flagged)),
+            *([(say("time_points_unlike_others"), len(moving))] if moving else []),
+            *([(say("small_difference_not_listed"), len(smaller))] if smaller else []),
+            (say("notes_checks_could_not"), len(notes)),
         )
     )
-    body += _note(f"Limits: {describe_settings(intensity.settings)}.")
-    body += _note(smaller_text(smaller, inputs.limits)) if smaller else ""
+    body += note_html(f"Limits: {describe_settings(intensity.settings)}.")
+    body += note_html(smaller_text(smaller, inputs.limits)) if smaller else ""
     if found or notes:
         body += issues_table([*time_point_advice(found, series), *notes], inputs.roots)
     body += saturation_html(inputs)
@@ -573,16 +532,15 @@ def images_section(inputs: PageInputs) -> Section:
     headline = (
         f"{plural(len(flagged), 'image')} flagged"
         if flagged
-        else "images not compared with each other (no group has "
-        f"{intensity.settings.min_images} images or more); each was checked on its own"
+        else say("images_each_on_its_own", min_images=intensity.settings.min_images)
         if groups and small == groups
-        else "no image flagged among the comparisons made"
+        else say("no_image_flagged_among")
     )
     if moving:
-        headline += f"; {plural(len(moving), 'time point')} unlike the rest of the repeat"
+        headline += say("unlike_rest_repeat", n=len(moving))
     marked = [i for i in found if not i.items or not moving.issuperset(i.items)]
     chips = findings_chips(len(marked), coverage=coverage)
-    return Section("images", "Images to check", chips, headline, intro, body)
+    return Section("images", say("images_title"), chips, headline, intro, body)
 
 
 __all__ = [

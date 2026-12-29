@@ -1,0 +1,91 @@
+# The section on image measures: what each measure is, and what changes it. One table for each
+# measure of image_qc.csv, in the order of image_qc.METRICS.
+
+blank = "blank, never zero: the table records why"
+offset = """
+Divided by the plane's mean or its square: a background offset or pedestal changes it, so
+compare it only between images with the same offset (same camera and settings)."""
+
+[otsu_threshold]
+name = "Otsu threshold"
+definition = "The two-class Otsu threshold of the plane's histogram."
+value_range = "in the image's intensity units"
+limits = "Two-class Otsu always splits, also a histogram with one mode."
+
+[otsu_separation]
+name = "Otsu separation"
+definition = "Between-class variance at the Otsu threshold over the total variance."
+value_range = "0 to 1"
+limits = """
+How two-class the histogram is, not evidence that the image contains cells: an empty noisy field
+and a dense field can both read about 0.64."""
+
+[foreground_fraction]
+name = "Share above the Otsu threshold"
+definition = "Share of the finite pixels above the Otsu threshold."
+value_range = "0 to 1"
+limits = "Not cell coverage: on unimodal noise it is about 0.5."
+
+[entropy]
+name = "Entropy"
+definition = "Shannon entropy of the histogram regrouped into 64 bins over the plane's own range."
+value_range = "0 to 6 bits"
+limits = "Relative to the plane's own minimum and maximum, so one bright pixel changes it."
+
+[normalized_variance]
+name = "Normalised variance"
+definition = "Variance over the squared mean (the squared coefficient of variation)."
+value_range = "0 or more"
+limits = "{OFFSET}"
+
+[tenengrad]
+name = "Tenengrad (central differences)"
+definition = "Mean squared central difference in X and Y over the squared mean."
+value_range = "0 or more"
+limits = """
+Descriptive: structure, background, acquisition and block-wise reading change it, not focus
+alone; not the Sobel Tenengrad. {OFFSET}"""
+
+[laplacian_variance]
+name = "Variance of the Laplacian"
+definition = "Variance of the 4-neighbour Laplacian over the squared mean."
+value_range = "0 or more"
+limits = """
+Descriptive: structure, background, acquisition and block-wise reading change it, not focus
+alone. {OFFSET}"""
+
+[correlation]
+name = "Neighbour correlation at {lag} px"
+definition = """
+Pearson correlation of each pixel with the pixel {lag} to the right and {lag} below (the mean of
+the two directions)."""
+value_range = "-1 to 1"
+limits = """
+Near 0 for an empty field of camera noise, high for fields with structure; optics and binning
+can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture
+correlation."""
+
+[local_focus_median]
+name = "Local variance, median tile"
+definition = "Median over an 8 x 8 grid of tiles of each tile's variance over the squared mean."
+value_range = "0 or more"
+limits = "Descriptive, best read on dense fields. {OFFSET}"
+
+[local_focus_p10]
+name = "Local variance, 10th percentile tile"
+definition = "10th percentile over the 64 tiles of each tile's variance over the squared mean."
+value_range = "0 or more"
+limits = """
+Sensitive to content coverage, especially in sparse fields: it falls with the share of empty
+tiles as well as with blur, so it is not a direct measure of blur. {OFFSET}"""
+
+[tile_mean_cv]
+name = "Unevenness of tile means"
+definition = "Standard deviation of the 64 tile means over their mean."
+value_range = "0 or more"
+limits = "Uneven content or illumination, not illumination alone. {OFFSET}"
+
+[no_entry]
+definition = "No description yet."
+value_range = "not described"
+limits = "Not described yet."

@@ -1,0 +1,100 @@
+# Uneven light and fixed shadows, for the page and for discovery_report.txt.
+
+not_in_run = "Not assessed in this run: its report holds no light check."
+nothing = """
+Nothing found: no fixed shadow, and no corner more than 20 % darker than the centre, in what was
+assessed."""
+nothing_some = "Nothing found in what was assessed."
+few_images = """
+Where a repeat has {light_fewest} to {min_images} images, only strong uneven light is looked for
+(a corner more than {percent:.0f} % darker than the centre; this limit is provisional), and no
+fixed shadow: with so few images, a sample that lies in one place looks like one."""
+limits = [
+    """
+Pixel values are used as stored: a camera offset (the value of an image without light) is not
+taken off. With an offset, shadows and dark corners look weaker than they are, and can be missed
+altogether.""",
+    "A shadow in only some images of a repeat looks weaker, or is missed.",
+]
+meaning = [
+    """
+If this is the light, what lies at a dark place looks dimmer than it is, so part of a difference
+in brightness is the place in the image. If it is the sample, the pattern is real.""",
+    """
+Uneven lighting gives dark corners, and dirt in the light path a shadow. When only one side is
+dark, the light may be tilted, or the sample, which then leaves the focus or the Z-stack there.
+A sample with a structure of its own (fibres, tissue), one that always lies at the same place (a
+pattern, a spheroid, a round well), or a border added to the images can look the same.""",
+]
+one_repeat = """
+The images are grouped by biological repeat, so this shadow and the repeat cannot be told apart:
+a difference between repeats can come from the light."""
+every_repeat = """
+Every repeat has a shadow. Where the pictures show the same one, it changes the repeats alike;
+where they differ, a difference between repeats can come from the light."""
+look = """
+Look at the picture{where}, then at a few images: is it the light or the sample? A blank image
+(no sample) taken with the same settings shows the light alone."""
+align = """
+If it is the light, not your sample: before the next acquisition, have the alignment of the lamp
+or laser and the field stop checked. Cleaning does not cure it. If the sample was tilted, level
+it next time."""
+clean = """
+If the shadow is dirt, not your sample: clean the light path (camera window, filters, objective)
+before the next acquisition."""
+correct = """
+If it is the light: before you measure intensities in these images, use a flat-field (shading)
+correction made for this repeat and channel (for example with BaSiC or CellProfiler), from blank
+images if you have them. One made from the images themselves can also remove a pattern of the
+sample. If it is the sample, do not correct it. Preprocessing corrects nothing."""
+until_then = """
+Until you know, do not compare the brightness in a dark area with that elsewhere in the image,
+also not inside one repeat."""
+every = "all images (repeats not described)"
+at_least_one_corner = "At least one corner is"
+corners = "The corners are"
+towards_corner = "The image towards the {corner} corner is"
+one_side = "The {side} of the image is"
+named_corners = "The {dark} corners are"
+shadow_found = """
+One or more dark areas are at the same place in {every}, in {entry}: up to {worst} darker than
+their surroundings (in {worst_channel}), and up to {area} of the image in all."""
+uneven_found = """
+The light is uneven in {entry}: the darkest corner has {span} times the brightness of the
+centre."""
+shadow_title = "A fixed shadow in the images"
+uneven_title = "Uneven light"
+not_assessed = "Not assessed ({where}{channels}): {why}."
+weak = """
+The images differ much from each other in {named}: shadows under about {limit} are missed there,
+and stronger ones can be. More images make the check finer."""
+assessed = """
+Light (fixed shadows, uneven light): {assessed} of {count:,} {count:group/groups} assessed"""
+to_do = "  To do: {step}"
+report_html = " in report.html"
+repeat_images = "the images of repeat {group}"
+
+# Why a group is not assessed, by the reason of illumination.py.
+[why]
+few_images = """
+fewer than {light_fewest} images; with so few, a sample that happens to lie in one place looks
+like uneven light"""
+colour_images = "colour (RGB) images are not checked"
+z_stacks = "images kept as Z-stacks are not checked"
+small_images = "the images are under {min_side} pixels wide or high"
+images_not_read = """
+images were taken over from an earlier run without reading them again. To check them, run again
+and recompute everything (command line: --mode full)"""
+same_scene = """
+every image is bright at the same place, as in one position imaged many times, with a bright
+reflection or with a sample that always lies in the middle, so the light cannot be told from the
+sample. A shadow may be there: look at a few images"""
+no_light = """
+the usual image has nearly the same value everywhere, as with few labelled objects on an even
+background, in images already corrected or in saturated images, so a shadow would not show"""
+mostly_zero_images = """
+too few images can be used: in the others at least half of the image is zero, or a pixel is not
+a number"""
+zero_area = """
+the same part of the images is zero, as with a black border, dead columns of the camera or a
+background cut to zero, so the light cannot be measured there"""

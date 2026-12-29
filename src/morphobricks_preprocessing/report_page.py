@@ -15,10 +15,11 @@ from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
+from ._report_text import texts
 from .discovery_report import REPORT_HTML_FILENAME
 from .manifest_volume import VOLUME
 from .report_findings import ReportFinding, ReportFindings, findings_of, is_to_solve
-from .report_kit import card, chip, esc, fold, json_island, page_html, row_html
+from .report_kit import card, chip, esc, fold, json_island, note_html, page_html, row_html
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
 from .report_page_film_checks import dark_points
@@ -59,7 +60,8 @@ from .report_page_summary import ID as SUMMARY
 from .report_page_summary import channels_overview, experiment_card, flagged_images
 from .report_page_svg import fold_map, image_map
 from .report_page_volumes import LOOK, stacks_overview, stacks_section, without_statistics
-from .validation import plural
+
+say = texts("page")
 
 ASSET = Path(__file__).with_name("report_assets") / "plotly-cartesian.min.js"
 MAX_PAGE_BYTES = 8 * 1024 * 1024
@@ -67,8 +69,8 @@ MAX_PAGE_BYTES = 8 * 1024 * 1024
 NOTEBOOK_BYTES = 5_000_000
 """The size up to which the notebook shows the page: pictures are left out to stay within it,
 unless the page is larger without any picture."""
-NO_ROOM = "left out to keep the page within its size limit"
-TITLE = "MorphoBricks preprocessing report"
+NO_ROOM = say("no_room")
+TITLE = say("title")
 
 
 @cache
@@ -99,27 +101,22 @@ def _first(
         return ""
     gap, every = (
         not_looked_text(inputs),
-        quality_gap(inputs).startswith("Image quality not checked"),
+        quality_gap(inputs).startswith(say("image_quality_not_checked")),
     )
     unread = f" {gap}" if gap else ""
     if every:
-        unread = " This page cannot say that nothing is wrong: see “Before you analyse” for what "
-        unread += "was not checked."
+        unread = say("cannot_say_nothing")
+        unread += say("not_checked_end")
     if not those:
-        return (
-            "<p><strong>Before you compare:</strong> the checks that were made found nothing to "
-            f"solve first.{esc(unread)}</p>"
-        )
+        return f"<p>{say('compare_nothing_to_solve', unread=esc(unread))}</p>"
     items = "".join(
         f'<li><a href="#action-{i}">{esc(finding.title)}</a></li>'
         if linked
         else f"<li>{esc(finding.title)}</li>"
         for i, finding in those
     )
-    return (
-        "<p><strong>Before you compare, solve these first.</strong> Each can look like a "
-        f"difference between conditions, or hide one:</p><ul>{items}</ul>"
-        + (f"<p>{esc(unread.strip())}</p>" if every else "")
+    return (f"<p>{say('compare_solve_first')}</p><ul>{items}</ul>") + (
+        f"<p>{esc(unread.strip())}</p>" if every else ""
     )
 
 
@@ -149,23 +146,20 @@ def _checked_card(
             for s in found
         )
 
-    body = f"<p><strong>Can conditions be compared?</strong> {esc(comparison_text(inputs))}</p>"
+    body = f"<p>{say('compare_answer', comparison_text=esc(comparison_text(inputs)))}</p>"
     body += _first(inputs, found, findings, linked)
     if smaller := smaller_text(inputs.findings.smaller, inputs.limits):
-        body += f"<p><strong>Small differences between images:</strong> {esc(smaller)}</p>"
-    body += f"<p><strong>Uneven light and fixed shadows:</strong> {esc(light_text(inputs))}</p>"
+        body += f"<p>{say('small_differences', smaller=esc(smaller))}</p>"
+    body += f"<p>{say('light', light_text=esc(light_text(inputs)))}</p>"
     body += image_checks_html(inputs)
-    body += (
-        "<p><strong>Not judged in any image:</strong> focus, debris, bleed-through of one stain "
-        "into another channel, and stitching (seams, empty tiles).</p>"
-    )
+    body += f"<p>{say('not_judged')}</p>"
     if skipped := not_compared(inputs, [c.name for c in object_counts(inputs)[0]]):
-        body += f"<p><strong>Cells without an outline:</strong> {esc(skipped)}</p>"
+        body += f"<p>{say('no_outline', skipped=esc(skipped))}</p>"
     if clear:
-        body += f"<h3>Checked, and nothing found</h3>{rows(clear)}"
+        body += f"<h3>{say('nothing_found')}</h3>{rows(clear)}"
     if open_:
-        body += f"<h3>Not checked, or only in part</h3>{rows(open_)}"
-    return f'<section class="card" id="checked"><h2>What was checked</h2>{body}</section>'
+        body += f"<h3>{say('not_checked_title')}</h3>{rows(open_)}"
+    return f'<section class="card" id="checked"><h2>{say("checked")}</h2>{body}</section>'
 
 
 def _overview(key: str, title: str, intro: str, body: str) -> str:
@@ -189,18 +183,14 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
         shifts, left_out = shared_shifts(inputs, intensity), left_out_note(inputs)
         left_out = f" {left_out}" if left_out else ""
         if folds := fold_map(inputs, intensity):
-            title = "How far do the repeats differ?"
-            intro = "Each square compares the biological repeats of one condition in one channel."
+            title = say("repeats_title")
+            intro = say("repeats_how")
             intro += left_out
             found.append(("repeat-map", title, _overview("repeat-map", title, intro, folds)))
             light_at = len(found)
         measured = flagged_measures(intensity, shifts)
-        title = f"Every {'plane image' if left_out else 'image'} on one map"
-        intro = (
-            "One square per image, coloured against the middle image of its condition. A dim or "
-            "bright repeat shows as a block, a single odd image as one square. Conditions are "
-            "not compared with each other." + left_out
-        )
+        title = say("map_title", left_out="plane image" if left_out else "image")
+        intro = say("map_how") + left_out
         first = shifts[0].channel if shifts else None
         squares = image_map(inputs, intensity, measured, first, flagged_images(inputs))
         found.append(("image-map", title, _overview("image-map", title, intro, squares)))
@@ -219,11 +209,11 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
             for condition, shot in shots
         )
         if fields:
-            title = "One image per condition"
+            title = say("examples_title")
             count = len({f.labels[0] for f in inputs.manifest.files if f.image_kind != VOLUME})
-            intro = "One example of each condition, each with its own display range."
+            intro = say("examples_how")
             if count > len(shots):
-                intro += f" The first {len(shots)} of {count} conditions."
+                intro += say("examples_left_out", n=len(shots), count=count)
             body = f'<div class="pictures">{fields}</div>'
             found.append(("fields", title, _overview("fields", title, intro, body)))
     found.insert(light_at, illumination_overview(inputs))  # beside the repeats
@@ -254,10 +244,7 @@ def _fewer_pictures(inputs: PageInputs, excess: int) -> PageInputs:
     return replace(inputs, pictures=pictures)
 
 
-LARGE = (
-    '<p class="note" id="page-large">This page is larger than the notebook can show, also without '
-    "pictures: open report.html in a browser.</p>"
-)
+LARGE = f'<p class="note" id="page-large">{say("too_large_for_notebook")}</p>'
 """Said on a page over :data:`NOTEBOOK_BYTES`."""
 
 
@@ -268,9 +255,9 @@ def _left_out(inputs: PageInputs) -> str:
         return ""
     were = "was" if count == 1 else "were"
     return (
-        f'<p class="note" id="pictures-left-out">{plural(count, "picture")} of '
-        f"{len(inputs.pictures)} {were} left out to keep this page within its size "
-        "limit. The place of each says so.</p>"
+        '<p class="note" id="pictures-left-out">'
+        f"{say('pictures_left_out', count=count, n=len(inputs.pictures), were=were)}"
+        "</p>"
     )
 
 
@@ -370,23 +357,19 @@ def _html(
     ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
     cards += [markup for _, _, markup in overviews]
-    cards.append('<h2 class="details-title" id="details">All the details</h2>')
+    cards.append(f'<h2 class="details-title" id="details">{say("all_details")}</h2>')
     cards += [fold(s.key, s.title, s.chips, s.intro, s.body) for s in sections]
     nav = [
-        (SUMMARY, "The experiment"),
-        ("todo", "Before you analyse"),
-        ("checked", "What was checked"),
+        (SUMMARY, say("experiment")),
+        ("todo", say("before_you_analyse")),
+        ("checked", say("checked")),
     ]
     nav += [(f"action-{i}", f"{i}. {a.title}") for i, a in enumerate(found, 1)]
     nav += [(key, title) for key, title, _ in overviews]
-    nav += [("details", "All the details")] + [(s.key, s.title) for s in sections]
+    nav += [("details", say("all_details"))] + [(s.key, s.title) for s in sections]
     folder = inputs.manifest.experiment_root.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
-    header = (
-        f"Experiment folder {folder}: what preprocessing recorded, what was checked and what "
-        "to inspect before analysis.",
-        f"A snapshot of the run of {inputs.manifest.written_at}, written by "
-        f"{inputs.written_by}. Your images were read, not changed. This page makes no network "
-        "request. The record it describes is named under Provenance and files.",
+    header = say(
+        "intro", folder=folder, written_at=inputs.manifest.written_at, written_by=inputs.written_by
     )
     sha = inputs.manifest_sha256
     if shown == "all":
@@ -395,20 +378,18 @@ def _html(
     if shown == "no figures":
         note = card(
             "figures-left-out",
-            "Figures left out",
+            say("figures_left_out"),
             ("partial",),
-            "The page would pass its size limit.",
-            '<p class="note">The figures were left out: with them the page would pass '
-            f"{MAX_PAGE_BYTES // 1024**2} MB. Their values are in the output files.</p>",
+            say("size_limit"),
+            note_html(say("figures_left_out_why", max_page_bytes=MAX_PAGE_BYTES // 1024**2)),
         )
         return page_html(TITLE, header, nav, [*cards[:3], note, *cards[3:]], ("", ""), sha)
     note = card(
         "too-large",
-        "Details left out",
+        say("details_left_out"),
         ("partial",),
-        "The page would pass its size limit.",
-        '<p class="note">Only the summary is shown: the sections would pass '
-        f"{MAX_PAGE_BYTES // 1024**2} MB. Every value is in the output files.</p>",
+        say("size_limit"),
+        note_html(say("details_left_out_why", max_page_bytes=MAX_PAGE_BYTES // 1024**2)),
     )
     first = [
         cards[0],
@@ -424,17 +405,16 @@ def failure_page(manifest_sha256: str | None, problem: str) -> str:
     ``problem`` is plain text without any path (the caller scrubs it).
     """
     reference = (
-        f"It belongs to the run whose run manifest SHA-256 is {manifest_sha256}."
+        say("failure_run", manifest_sha256=manifest_sha256)
         if manifest_sha256
-        else "No completed run could be verified."
+        else say("failure_no_run")
     )
     body = (
-        f'<p>{esc(problem)}</p><p class="note">{esc(reference)} The scientific outputs are '
-        "the manifest and the files it names; this page is only a reading aid. Run "
-        "preprocessing or the mask step again to write the full page.</p>"
+        f'<p>{esc(problem)}</p><p class="note">'
+        f"{say('failure_what_holds', reference=esc(reference))}</p>"
     )
-    cards = [card("problem", "The report could not be written", ("problem",), problem, body)]
-    header = ("The full report is not available.", "")
+    cards = [card("problem", say("failure_title"), ("problem",), problem, body)]
+    header = say("failure_chip")
     return page_html(TITLE, header, [], cards, ("", ""), manifest_sha256)
 
 

@@ -1,0 +1,897 @@
+# MorphoBricks preprocessing report
+
+Experiment folder images: what preprocessing recorded, what was checked and what to inspect before analysis.
+
+A snapshot of the run of 2026-12-29T20:35:00+00:00, written by the run. Your images were read, not changed. This page makes no network request. The record it describes is named under Provenance and files.
+
+## The experiment
+
+- 6 images. Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
+
+- One channel: Tubulin.
+
+- No mask is recorded in this run.
+
+- Every image is a movie: 12 time points.
+
+- The time between time points is not recorded in 6 of 6 movies: without it, no speed can be given.
+
+- No saturated pixels found. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
+
+condition | biological repeats | images | images flagged
+
+DMSO | 3 | 3 | 0
+
+drug | 3 | 3 | 0
+
+In one line: enough biological repeats to check a difference between conditions; 1 time point darker than the ones before and after; 1 of 6 films steadily dimmer over time; no control is marked; no image flagged (too few images to compare them with each other); image quality not fully checked; 3 things to look at in all, listed below.
+
+## Before you analyse: 3 things to look at, and what was not checked
+
+⚠️ Please check1 time point darker than the one before and after, in 1 film⚠️ Please check1 of 6 films grows steadily dimmer, 2-fold or more⚠️ Please checkNo control is marked. Is DMSO the control?
+
+➖ Not checked Image quality not fully checked: each movie was judged as a whole, and over time only its brightness was checked: a blurred or shifted time point is not seen.
+
+## What was checked
+
+Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare cells or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one recording belong together: they are neither repeats nor separate images, so count the recording once.
+
+Before you compare, solve these first. Each can look like a difference between conditions, or hide one:
+
+- 1 time point darker than the one before and after, in 1 film
+
+- 1 of 6 films grows steadily dimmer, 2-fold or more
+
+Uneven light and fixed shadows: Not assessed (repeat day1, day2, day3; Tubulin): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+
+Weak signal cut off at 0: none found. Not looked for in decimal numbers.
+
+The same image twice: none found, of 6 files. Only exact copies of a file are found, not an image saved again by another program.
+
+Not judged in any image: focus, debris, bleed-through of one stain into another channel, and stitching (seams, empty tiles).
+
+### Checked, and nothing found
+
+Are the stains in the right order? ✅ No warnings6 channels of single technical repeats compared: each looks like the same channel of the other repeats.Biological repeats ✅ No warningsno difference flagged among the conditions compared
+
+### Not checked, or only in part
+
+The data ➖ Partly checked6 images; 2 conditions, 3 biological repeats in each; no warning recorded.Images to check ➖ Partly checkedimages not compared with each other (no group has 5 images or more); each was checked on its own
+
+⚠️ Please check 1 of 3
+
+## 1 time point darker than the one before and after, in 1 film
+
+The light, the shutter or the focus may have failed there, or the sample was moved. It can also be real: look before you decide.
+
+### What to do
+
+- Open the film at this time point and at the ones before and after it: is it empty, dark in some slices only, or shifted?
+
+- If it is faulty, leave this time point out of what you measure over time.
+
+- Look at the other time points too: this check sees only the brightest pixels of each.
+
+- If the image is good, keep it.
+
+film | channel | time point | brightest pixels | before | after | of its darker neighbour
+
+DMSO/day2/film.ome.tif | Tubulin | 7 | 276 | 1,809 | 1,720 | 16 %
+
+Go to the pictures of these films
+
+Named when the brightest pixels are below 85 % of both neighbours and the drop is at least 5 times the usual step of the film. These limits are provisional. Not found by this check: two dark time points in a row, a dark first or last time point, a blurred one, and any in a film of fewer than 9 time points. Play each film.
+
+⚠️ Please check 2 of 3
+
+## 1 of 6 films grows steadily dimmer, 2-fold or more
+
+A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Do not compare brightness between time points until you know which. The images cannot say which it is.
+
+### What to do
+
+- Look up when the dye was added, and whether the light or the exposure was changed during the film.
+
+- Compare shapes and positions rather than brightness, also at one time point: a dye can enter faster in one film or condition than in another.
+
+- If a dye was still entering, let it settle before the first image next time.
+
+film | channel | first time points | last time points | change | how much
+
+drug/day3/film.ome.tif | Tubulin | 1,763 | 830 | dimmer | 2.1×
+
+The middle value of the brightest pixels in the first 3 and the last 3 time points, the camera's offset and the background included. Named from 2-fold, when the brightness goes the same way through the film (rank correlation with time of 0.85 or more). These limits are provisional.
+
+⚠️ Please check 3 of 3
+
+## No control is marked. Is DMSO the control?
+
+The description does not say what each condition is compared with, so later steps cannot know which one is the control. Nothing on this page depends on it.
+
+### What to do
+
+- If one is the control: in the notebook, open this experiment again and choose it under “What is each condition compared against?” (step 1), then run preprocessing again. The command line has no option for this.
+
+- If there is no control, nothing needs to be done.
+
+## Films: first, middle and last time point, or a dark one and its neighbours
+
+Look for a time point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures are small and show three time points only, and only the brightness was checked over time: play each film from start to end. The pictures of one film share one grey range. Films with a dark time point come first, with the ones before and after it.
+
+### DMSO/day2/film.ome.tif
+
+DMSO
+
+Tubulin20 µm
+
+The one before film.ome.tif · time point 6 · grey range 185 to 1,806
+
+Tubulin20 µm
+
+Dark in Tubulin film.ome.tif · time point 7 · grey range 185 to 1,806 · dim on the grey range it shares: a weak signal can still look black here
+
+Tubulin20 µm
+
+The one after film.ome.tif · time point 8 · grey range 185 to 1,806
+
+Tubulin over timebrightest pixelsmiddle brightness
+
+Tubulin, brightest pixels: 1,874 at time point 1 and 1,920 at time point 12 (1.02×). Lowest 276 (time point 7), highest 1,920 (time point 12).
+
+### DMSO/day1/film.ome.tif
+
+DMSO
+
+Tubulin20 µm
+
+First of 12 time points film.ome.tif · time point 1 · grey range 184 to 1,902
+
+Tubulin20 µm
+
+Middle of 12 time points film.ome.tif · time point 6 · grey range 184 to 1,902
+
+Tubulin20 µm
+
+Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,902
+
+Tubulin over timebrightest pixelsmiddle brightness
+
+Tubulin, brightest pixels: 1,864 at time point 1 and 1,871 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,107 (time point 4).
+
+### drug/day1/film.ome.tif
+
+drug
+
+Tubulin20 µm
+
+First of 12 time points film.ome.tif · time point 1 · grey range 184 to 1,901
+
+Tubulin20 µm
+
+Middle of 12 time points film.ome.tif · time point 6 · grey range 184 to 1,901
+
+Tubulin20 µm
+
+Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,901
+
+Tubulin over timebrightest pixelsmiddle brightness
+
+Tubulin, brightest pixels: 1,865 at time point 1 and 1,872 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,106 (time point 4).
+
+### drug/day2/film.ome.tif
+
+drug
+
+Tubulin20 µm
+
+First of 12 time points film.ome.tif · time point 1 · grey range 184 to 1,919
+
+Tubulin20 µm
+
+Middle of 12 time points film.ome.tif · time point 6 · grey range 184 to 1,919
+
+Tubulin20 µm
+
+Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,919
+
+Tubulin over timebrightest pixelsmiddle brightness
+
+Tubulin, brightest pixels: 1,874 at time point 1 and 1,922 at time point 12 (1.03×). Lowest 1,720 (time point 8), highest 1,922 (time point 12).
+
+### DMSO/day3/film.ome.tif
+
+DMSO
+
+Tubulin20 µm
+
+First of 12 time points film.ome.tif · time point 1 · grey range 185 to 2,012
+
+Tubulin20 µm
+
+Middle of 12 time points film.ome.tif · time point 6 · grey range 185 to 2,012
+
+Tubulin20 µm
+
+Last of 12 time points film.ome.tif · time point 12 · grey range 185 to 2,012
+
+Tubulin over timebrightest pixelsmiddle brightness
+
+Tubulin, brightest pixels: 2,015 at time point 1 and 1,795 at time point 12 (0.89×). Lowest 1,761 (time point 6), highest 2,015 (time point 1).
+
+### drug/day3/film.ome.tif
+
+drug
+
+Tubulin20 µm
+
+First of 12 time points film.ome.tif · time point 1 · grey range 184 to 2,012
+
+Tubulin20 µm
+
+Middle of 12 time points film.ome.tif · time point 6 · grey range 184 to 2,012
+
+Tubulin20 µm
+
+Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 2,012
+
+Tubulin over timebrightest pixelsmiddle brightness
+
+Tubulin, brightest pixels: 2,015 at time point 1 and 685 at time point 12 (0.34×). Lowest 685 (time point 12), highest 2,015 (time point 1).
+
+Each point of a graph is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Do not compare brightness between time points until you know which. A sudden change can be a fault.
+
+## How far do the repeats differ?
+
+Each square compares the biological repeats of one condition in one channel.
+
+The brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+
+## Uneven light and fixed shadows
+
+Not assessed (repeat day1, day2, day3; Tubulin): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+
+## Every image on one map
+
+One square per image, coloured against the middle image of its condition. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+
+Tubulin
+
+dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged: 0 images
+
+Tubulin: middle brightness of each image. 1 per repeat.
+
+## One image per condition
+
+One example of each condition, each with its own display range.
+
+Tubulin20 µm
+
+DMSO film.ome.tif · time point 1 · Tubulin · grey range 184 to 1,861
+
+Tubulin20 µm
+
+drug film.ome.tif · time point 1 · Tubulin · grey range 184 to 1,862
+
+## All the details
+
+## The data
+
+➖ Partly checked
+
+What the run recorded about the images: the design, the sizes, the calibration and the channels, and the warnings the run gave. Check that the counts are the experiment you described; a missing or extra image changes every later comparison.
+
+conditions: 2biological repeats: 3technical repeats, all conditions: not describedimages: 6time points x slices, all images: 72channels: 1
+
+recorded
+
+Pixel type | uint16
+
+Image type | one channel per image
+
+Z projection | not known: this run did not project the images, and does not record whether that was done before
+
+Stored axes | TYX
+
+Channels, in the order of the file | Tubulin
+
+Size of the images | Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
+
+Pixel size of X and Y recorded | 6 of 6 images
+
+Calibration file | none
+
+Experiment folder | images
+
+### Pixel sizes
+
+X | X from | Y | Y from | images
+
+0.5 micrometer | header | 0.5 micrometer | header | 6
+
+### Dimensions
+
+stored axes | roles | roles from | planes per image | images
+
+TYX | TYX | header | 12 | 6
+
+### Images per technical repeat
+
+condition | biological repeat | technical repeat | images
+
+DMSO | day1 | not described | 1
+
+DMSO | day2 | not described | 1
+
+DMSO | day3 | not described | 1
+
+drug | day1 | not described | 1
+
+drug | day2 | not described | 1
+
+drug | day3 | not described | 1
+
+Every biological repeat has the number of images the description declares.
+
+### The run's warnings
+
+The run recorded none.
+
+### Time between frames
+
+- Time between frames: 0 of 6 time series recorded. Images and conditions are compared within 1%; frames are regular when every step is within 5% of the mean step
+
+- DMSO/day1/film.ome.tif: no time between frames recorded
+
+- DMSO/day2/film.ome.tif: no time between frames recorded
+
+- DMSO/day3/film.ome.tif: no time between frames recorded
+
+- drug/day1/film.ome.tif: no time between frames recorded
+
+- drug/day2/film.ome.tif: no time between frames recorded
+
+- drug/day3/film.ome.tif: no time between frames recorded
+
+image | frames | time between frames | from
+
+DMSO/day1/film.ome.tif | 12 | not recorded | no time step in the image metadata
+
+DMSO/day2/film.ome.tif | 12 | not recorded | no time step in the image metadata
+
+DMSO/day3/film.ome.tif | 12 | not recorded | no time step in the image metadata
+
+drug/day1/film.ome.tif | 12 | not recorded | no time step in the image metadata
+
+drug/day2/film.ome.tif | 12 | not recorded | no time step in the image metadata
+
+drug/day3/film.ome.tif | 12 | not recorded | no time step in the image metadata
+
+Read from the image metadata, never guessed. Times within 1% of each other count as the same; images and conditions with different times are the warning different_frame_intervals (the run goes on). An image without a recorded time is not compared; a time-lapse where only some images record one is the warning missing_frame_interval. Frames are regular when every step is within 5% of the mean step.
+
+## Are the stains in the right order?
+
+✅ No warnings
+
+Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every unit is not seen. If a channel is flagged, open its images and check the acquisition.
+
+channel ID | declared name | names in the image headers
+
+Tubulin | | none in the headers
+
+### Channels by acquisition
+
+condition | biological repeat | technical repeat | channel IDs | header names | images
+
+DMSO | day1 | not described | Tubulin | - | 1
+
+DMSO | day2 | not described | Tubulin | - | 1
+
+DMSO | day3 | not described | Tubulin | - | 1
+
+drug | day1 | not described | Tubulin | - | 1
+
+drug | day2 | not described | Tubulin | - | 1
+
+drug | day3 | not described | Tubulin | - | 1
+
+Result: 6 channels of single technical repeats compared: each looks like the same channel of the other repeats.
+
+Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other units, robust spread at least 0.2 log units; a swap when two channels of a unit look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
+
+## Biological repeats
+
+✅ No warnings
+
+The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: it can come from the acquisition, the staining or the biology, and this does not say which repeat is unusual. Conditions are never compared with each other here.
+
+conditions: 2with 2 or more repeats: 2compared (a ratio in at least one measurement): 2differences flagged: 0
+
+Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image cells cover. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
+
+### Every comparison
+
+condition | channel | measurement | fold | dimmest | brightest | flagged
+
+DMSO | Tubulin | brightest pixels | 1.1 | day2 (1907) | day1 (2093)
+
+drug | Tubulin | brightest pixels | 1.09 | day2 (1907) | day1 (2083)
+
+DMSO | Tubulin | middle brightness | 1 | day1 (202) | day1 (202)
+
+drug | Tubulin | middle brightness | 1 | day1 (202) | day1 (202)
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per image: its middle brightness in Tubulin over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+
+condition | biological repeat | image | middle brightness | brightest pixels | warnings
+
+DMSO | day1 | DMSO/day1/film.ome.tif | 202 | 2093
+
+DMSO | day2 | DMSO/day2/film.ome.tif | 202 | 1907
+
+DMSO | day3 | DMSO/day3/film.ome.tif | 202 | 2001
+
+drug | day1 | drug/day1/film.ome.tif | 202 | 2083
+
+drug | day2 | drug/day2/film.ome.tif | 202 | 1907
+
+drug | day3 | drug/day3/film.ome.tif | 202 | 2002
+
+### All pixels of each repeat together
+
+condition | biological repeat | planes | pixels | 1st pct | median | 99.8th pct
+
+DMSO | day1 | 12 | 307200 | 186 | 202 | 2093
+
+DMSO | day2 | 12 | 307200 | 186 | 202 | 1907
+
+DMSO | day3 | 12 | 307200 | 186 | 202 | 2001
+
+drug | day1 | 12 | 307200 | 186 | 202 | 2083
+
+drug | day2 | 12 | 307200 | 186 | 202 | 1907
+
+drug | day3 | 12 | 307200 | 186 | 202 | 2002
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One curve per biological repeat: the share of its pooled pixels in Tubulin at or below each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far apart are a difference to inspect, not a test.
+
+## Images to check
+
+➖ Partly checked
+
+Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier.
+
+groups (condition, repeat, channel): 6with fewer than 5 images (not compared): 6images flagged: 0notes (checks that could not be made): 0
+
+Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
+
+### Saturated pixels in every image
+
+The share of all pixels of the image that are at the highest value the files can hold, the empty background included. Where a stain covers little of the image, its own share is larger. None of the 6 image channels has one. A camera with fewer bits than the files saturates below that value (a 12-bit camera at 4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these values multiplied to fill 16 bits.
+
+channel | highest value | image | pixels at it
+
+Tubulin | 2,120 | DMSO/day1/film.ome.tif | 1
+
+## Image measures, for image analysts
+
+Measures of how each channel plane looks, recorded in image_qc.csv. They describe; no threshold, ranking or exclusion is applied. A blank value is shown as blank with the recorded reason, never as zero.
+
+channel planes: 72metrics: 13
+
+Otsu threshold
+
+Otsu threshold (otsu_threshold, in the image's intensity units): The two-class Otsu threshold of the plane's histogram.
+
+Two-class Otsu always splits, also a histogram with one mode.
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 223.5 | 221 | 229
+
+DMSO | day2 | 12 | 0 | 223 | 222 | 228
+
+DMSO | day3 | 12 | 0 | 223 | 221 | 227
+
+drug | day1 | 12 | 0 | 223 | 221 | 229
+
+drug | day2 | 12 | 0 | 224 | 221 | 226
+
+drug | day3 | 12 | 0 | 223 | 221 | 227
+
+Otsu separation
+
+Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
+
+How two-class the histogram is, not evidence that the image contains cells: an empty noisy field and a dense field can both read about 0.64.
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 0.992838 | 0.978874 | 0.996965
+
+DMSO | day2 | 12 | 0 | 0.993291 | 0.94438 | 0.997428
+
+DMSO | day3 | 12 | 0 | 0.995442 | 0.989804 | 0.997307
+
+drug | day1 | 12 | 0 | 0.99294 | 0.979351 | 0.996825
+
+drug | day2 | 12 | 0 | 0.993757 | 0.990537 | 0.9972
+
+drug | day3 | 12 | 0 | 0.994908 | 0.989236 | 0.996756
+
+Share above the Otsu threshold
+
+Share above the Otsu threshold (foreground_fraction, 0 to 1): Share of the finite pixels above the Otsu threshold.
+
+Not cell coverage: on unimodal noise it is about 0.5.
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 0.260039 | 0.260039 | 0.260039
+
+DMSO | day2 | 12 | 0 | 0.253984 | 0.253945 | 0.253984
+
+DMSO | day3 | 12 | 0 | 0.252617 | 0.252617 | 0.252617
+
+drug | day1 | 12 | 0 | 0.267227 | 0.267227 | 0.267227
+
+drug | day2 | 12 | 0 | 0.250078 | 0.250078 | 0.250078
+
+drug | day3 | 12 | 0 | 0.256641 | 0.256641 | 0.256641
+
+Entropy
+
+Entropy (entropy, 0 to 6 bits): Shannon entropy of the histogram regrouped into 64 bins over the plane's own range.
+
+Relative to the plane's own minimum and maximum, so one bright pixel changes it.
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 2.27319 | 2.0005 | 2.47821
+
+DMSO | day2 | 12 | 0 | 2.26054 | 2.1143 | 4.66424
+
+DMSO | day3 | 12 | 0 | 2.25488 | 2.0783 | 2.39945
+
+drug | day1 | 12 | 0 | 2.35526 | 2.03162 | 2.46662
+
+drug | day2 | 12 | 0 | 2.24968 | 2.08879 | 2.40539
+
+drug | day3 | 12 | 0 | 2.37788 | 2.13987 | 2.93409
+
+Normalised variance
+
+Normalised variance (normalized_variance, 0 or more): Variance over the squared mean (the squared coefficient of variation).
+
+Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 1.2548 | 1.23511 | 1.2907
+
+DMSO | day2 | 12 | 0 | 1.25744 | 0.0154332 | 1.30104
+
+DMSO | day3 | 12 | 0 | 1.27704 | 1.2475 | 1.31124
+
+drug | day1 | 12 | 0 | 1.23229 | 1.208 | 1.26744
+
+drug | day2 | 12 | 0 | 1.27756 | 1.21939 | 1.31379
+
+drug | day3 | 12 | 0 | 0.887663 | 0.378681 | 1.27997
+
+Tenengrad (central differences)
+
+Tenengrad (central differences) (tenengrad, 0 or more): Mean squared central difference in X and Y over the squared mean.
+
+Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 0.13571 | 0.12944 | 0.141069
+
+DMSO | day2 | 12 | 0 | 0.130378 | 0.00228715 | 0.134796
+
+DMSO | day3 | 12 | 0 | 0.138612 | 0.134142 | 0.140696
+
+drug | day1 | 12 | 0 | 0.134206 | 0.131886 | 0.137841
+
+drug | day2 | 12 | 0 | 0.134055 | 0.128639 | 0.13804
+
+drug | day3 | 12 | 0 | 0.0955042 | 0.0412943 | 0.129018
+
+Variance of the Laplacian
+
+Variance of the Laplacian (laplacian_variance, 0 or more): Variance of the 4-neighbour Laplacian over the squared mean.
+
+Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 0.847933 | 0.827608 | 0.878565
+
+DMSO | day2 | 12 | 0 | 0.818181 | 0.0248482 | 0.847654
+
+DMSO | day3 | 12 | 0 | 0.882666 | 0.852401 | 0.895518
+
+drug | day1 | 12 | 0 | 0.848768 | 0.837136 | 0.870906
+
+drug | day2 | 12 | 0 | 0.849974 | 0.817588 | 0.876986
+
+drug | day3 | 12 | 0 | 0.606476 | 0.267254 | 0.830855
+
+Neighbour correlation at 1 px
+
+Neighbour correlation at 1 px (correlation_1, -1 to 1): Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions).
+
+Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 0.945533 | 0.945244 | 0.948759
+
+DMSO | day2 | 12 | 0 | 0.948183 | 0.901393 | 0.950528
+
+DMSO | day3 | 12 | 0 | 0.946297 | 0.945893 | 0.946831
+
+drug | day1 | 12 | 0 | 0.945743 | 0.945 | 0.947012
+
+drug | day2 | 12 | 0 | 0.947487 | 0.946991 | 0.948002
+
+drug | day3 | 12 | 0 | 0.945885 | 0.944852 | 0.949477
+
+Neighbour correlation at 4 px
+
+Neighbour correlation at 4 px (correlation_4, -1 to 1): Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions).
+
+Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 0.783394 | 0.780497 | 0.795808
+
+DMSO | day2 | 12 | 0 | 0.792296 | 0.752784 | 0.801373
+
+DMSO | day3 | 12 | 0 | 0.785564 | 0.783093 | 0.788273
+
+drug | day1 | 12 | 0 | 0.782458 | 0.779857 | 0.787732
+
+drug | day2 | 12 | 0 | 0.790581 | 0.786884 | 0.792847
+
+drug | day3 | 12 | 0 | 0.784194 | 0.781263 | 0.799977
+
+Neighbour correlation at 16 px
+
+Neighbour correlation at 16 px (correlation_16, -1 to 1): Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions).
+
+Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 0.226725 | 0.205143 | 0.25054
+
+DMSO | day2 | 12 | 0 | 0.221779 | 0.212085 | 0.235526
+
+DMSO | day3 | 12 | 0 | 0.180727 | 0.170125 | 0.194014
+
+drug | day1 | 12 | 0 | 0.186369 | 0.176183 | 0.195184
+
+drug | day2 | 12 | 0 | 0.215811 | 0.204792 | 0.222079
+
+drug | day3 | 12 | 0 | 0.238175 | 0.209917 | 0.265623
+
+Local variance, median tile
+
+Local variance, median tile (local_focus_median, 0 or more): Median over an 8 x 8 grid of tiles of each tile's variance over the squared mean.
+
+Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 0.471404 | 0.39452 | 0.58583
+
+DMSO | day2 | 12 | 0 | 0.443667 | 0.00539266 | 0.589196
+
+DMSO | day3 | 12 | 0 | 0.472628 | 0.315135 | 0.669525
+
+drug | day1 | 12 | 0 | 0.557868 | 0.384619 | 0.648944
+
+drug | day2 | 12 | 0 | 0.419872 | 0.311897 | 0.543087
+
+drug | day3 | 12 | 0 | 0.36377 | 0.214951 | 0.538921
+
+Local variance, 10th percentile tile
+
+Local variance, 10th percentile tile (local_focus_p10, 0 or more): 10th percentile over the 64 tiles of each tile's variance over the squared mean.
+
+Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 0.000100028 | 9.53696e-05 | 0.000105802
+
+DMSO | day2 | 12 | 0 | 0.000105297 | 9.8491e-05 | 0.000744921
+
+DMSO | day3 | 12 | 0 | 0.000104491 | 9.84029e-05 | 0.000111414
+
+drug | day1 | 12 | 0 | 9.65411e-05 | 9.12299e-05 | 0.000104128
+
+drug | day2 | 12 | 0 | 0.000106979 | 9.99216e-05 | 0.000112961
+
+drug | day3 | 12 | 0 | 0.000175946 | 0.000100295 | 0.000350776
+
+Unevenness of tile means
+
+Unevenness of tile means (tile_mean_cv, 0 or more): Standard deviation of the 64 tile means over their mean.
+
+Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | day1 | 12 | 0 | 0.783552 | 0.753339 | 0.811687
+
+DMSO | day2 | 12 | 0 | 0.801418 | 0.0871004 | 0.816676
+
+DMSO | day3 | 12 | 0 | 0.785493 | 0.761287 | 0.795333
+
+drug | day1 | 12 | 0 | 0.769742 | 0.763535 | 0.795496
+
+drug | day2 | 12 | 0 | 0.801676 | 0.772897 | 0.831112
+
+drug | day3 | 12 | 0 | 0.634658 | 0.402246 | 0.77492
+
+## Masks
+
+➖ Not applicable
+
+The masks the run recorded and what the mask step checked: that each file opens and holds what was declared (outlines with one number per cell, tissue or not, or parts numbered by their cell). Whether the outlines fit the image is not checked.
+
+No mask.
+
+## Conditions
+
+What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive only: no condition is compared with another and no test is made.
+
+Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare cells or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one recording belong together: they are neither repeats nor separate images, so count the recording once.
+
+condition | compared with | biological repeats | technical repeats | images | planes | channels
+
+DMSO | | 3 | not described | 3 | 36 | Tubulin
+
+drug | | 3 | not described | 3 | 36 | Tubulin
+
+The biological repeat is the unit of replication: images and planes are observations within a repeat, and a condition with more images is not better replicated. Cells or images can still be compared between conditions, as an exploration.
+
+### How each condition was imaged
+
+condition | Tubulin: middle brightness | Tubulin: brightest pixels
+
+DMSO | 202 | 2,001
+
+drug | 202 | 2,002
+
+Settings that differ between images, and the middle image's brightness. A difference between conditions can come from the microscope, the staining or the condition.
+
+### Intensity of each repeat, by condition
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per biological repeat: the median of its pooled pixels in Tubulin. The unit is the biological repeat, so a condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+
+condition | biological repeats | planes | lowest repeat median | highest
+
+DMSO | 3 | 36 | 202 | 202
+
+drug | 3 | 36 | 202 | 202
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
+
+## What it cannot tell
+
+What this page cannot tell you, whatever the chips say.
+
+- No warning means that the checks that were made found nothing. Each section says which checks could not be made.
+
+- Whether a stain is what its label says. Two channels exchanged in the same way everywhere are not seen.
+
+- Why a repeat or an image differs: it can be the microscope, the preparation or the biology.
+
+- Whether the conditions were imaged with the same exposure, laser or lamp power and gain: these settings are not read from the files.
+
+- Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
+
+- Whether an image is in focus. The image measures describe: a bright area is not always cells, a low local variance is not always blur, and uneven tiles can be the sample or the light.
+
+- Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
+
+- Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
+
+- What a typical image looks like: the pictures are examples chosen by a rule.
+
+- Whether the files changed since: the page shows the run it names at the top.

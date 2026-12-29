@@ -129,6 +129,22 @@ python -I tools/gates/documentation.py --audit
 - User-facing text is plain British English, with a suggested action and the affected paths;
   text the command line prints is ASCII-safe.
 
+### The words of the report page: the text bank
+
+- Every sentence of `report.html` is in `src/morphobricks_preprocessing/report_text/*.toml`, one
+  file per part of the page; the first line of a file says which part. To change a sentence, change
+  it there. Python only chooses the text and gives its values: `say = texts("masks")`, then
+  `say("missing_title", n=3)`; `_report_text.py` says how places are written (`{n:image/images}`,
+  `{OTHER_TEXT}`).
+- To find a sentence, search the TOML files for a few of its words, then `src/` for its key.
+- Read the words in context in `report_text/examples/*.md`, three whole pages as text. Never edit
+  them: `python tools/report_examples.py` writes them again after a change (`--html DIR` writes the
+  pages, to look at).
+- `python tools/text_outside_bank.py` lists sentences still in Python; a test keeps it empty.
+- Style: say what is shown, how to read it and what it assumes; do not interpret one experiment.
+  The titles of the action cards are also in `report_findings.json`, which other bricks read.
+- Not in the bank: errors, warnings and what the command line and the notebook print.
+
 ## 8. When an owner decision is needed
 
 Stop and ask before:

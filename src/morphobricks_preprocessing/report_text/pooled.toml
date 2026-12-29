@@ -1,0 +1,25 @@
+# All pixels of each repeat together: the curves and the medians.
+
+pooled_note = """
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat
+an image with more pixels or more planes (time points, Z) weighs more."""
+glass = """
+ The bare glass is included here, and left out of the middle brightness of each image: the two
+values of one image differ."""
+title = "All pixels of each repeat together"
+biological_repeat = "biological repeat"
+1st_pct = "1st pct"
+99_8th_pct = "99.8th pct"
+curves = """
+One curve per biological repeat: the share of its pooled pixels in {channel} at or below each
+intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a
+dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far
+apart are a difference to inspect, not a test."""
+curves_left_out = " {drawn} of {n} curves drawn (the page's point limits)."
+medians_axis = "pooled median of each repeat"
+medians = """
+One point per biological repeat: the median of its pooled pixels in {channel}. The unit is the
+biological repeat, so a condition with more images or time points does not weigh more.
+Descriptive only: no condition is compared with another."""
+biological_repeats = "biological repeats"
+lowest_median = "lowest repeat median"

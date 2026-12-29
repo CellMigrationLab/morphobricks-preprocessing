@@ -27,6 +27,7 @@ from typing import Protocol
 
 import numpy as np
 
+from ._report_text import texts
 from .inspection_reduce import Grid, reduce_on
 from .inspection_render import OVERLAY_PALETTE
 from .manifest_files import FileEntry
@@ -48,18 +49,16 @@ from .report_page_model import (
 from .report_page_size import pixel_micrometres
 from .volume_pictures import MIDDLE, NEAREST_MASK
 
+say = texts("volume_pictures")
+
 LEAST_PNG = 20_000
 """Bytes one picture keeps when room is shared by every Z-stack: smaller, it shows little."""
 LEAST_FIRST_PNG = 6_000
 """The same for one Z-stack of each condition, so that no condition goes without for its size."""
-LEFT_OUT = "not shown: over the page's limits for pictures"
-GONE = (
-    "The pictures of the Z-stacks were made during the run, and the page that held them is not in "
-    "the output folder any more. Run preprocessing again to see them."
-)
-MASK_CHANGED = "it was drawn with a mask file that was refused, or changed since the run"
-SMALLER = "Shown smaller, at {} × {} pixels, to keep the page small."
-TITLES = {"plane": "One plane", "maximum": "Maximum projection"}
+LEFT_OUT = say("left_out")
+GONE = say("gone")
+MASK_CHANGED = say("mask_changed")
+TITLES = {"plane": say("one_plane"), "maximum": say("maximum_projection")}
 ISLAND = "stack-picture-data"
 """The element of the page that lists its Z-stack pictures, for :func:`kept_pictures`."""
 _VERSION = 1
@@ -88,7 +87,7 @@ def timeless(label: str) -> str:
 
     Such an image can be a later time point of a recording saved as one file for each.
     """
-    return label.replace(", first time point", "").replace(" at the first time point", "")
+    return label.replace(say("first_time_point"), "").replace(say("at_first_time_point"), "")
 
 
 def _share(ordered: list[FileEntry], first: int, found: Mapping, room: int) -> int:
@@ -125,7 +124,7 @@ def run_pictures(
             copies[path] = {entry.channel_ids[c.channel]: c for c in alike}
         if volume is None or not volume.pictures:
             why = None if volume is None else volume.pictures_left_out
-            left_out[path] = scrub(why or "not shown", inputs.roots)
+            left_out[path] = scrub(why or say("not_shown"), inputs.roots)
             continue
         made = []
         for item in volume.pictures:
@@ -155,7 +154,9 @@ def _stored(chunks: Mapping) -> str:
     if present >= expected:
         return f"all {expected:,}"
     fill = chunks["fill_value"]
-    return f"{present:,} of {expected:,}; the {expected - present:,} others read as {fill}"
+    return say(
+        "others_read", present=present, expected=expected, left=expected - present, fill=fill
+    )
 
 
 def _mask_paths(inputs: PageInputs) -> dict[tuple[str, str], str]:
@@ -209,7 +210,7 @@ def fitted(png: bytes, limit: int) -> tuple[bytes, str]:
         made = png_bytes(shown[0] if pixels.ndim == 2 else np.stack(shown, axis=-1))
     if factor == 1:
         return png, ""
-    return made, SMALLER.format(-(-width // factor), -(-height // factor))
+    return made, say("smaller", width=-(-width // factor), height=-(-height // factor))
 
 
 # Kept by the mask step ----------------------------------------------------------------------
@@ -266,7 +267,7 @@ def kept_pictures(inputs: PageInputs, page: str | None) -> PageInputs:
         png = found.get(sha256)
         if png is not None and any((item.path, m.path) in refused for m in item.masks):
             png, reason = None, MASK_CHANGED
-        reason = "" if png is not None else reason or "it was not kept"
+        reason = "" if png is not None else reason or say("not_kept")
         pictures[item.key] = _picture(item, png, across.get(item.path), reason)
     stacks = StackPictures(tuple(item for item, _, _ in listed), *told)
     return replace(inputs, pictures=pictures, stacks=stacks)

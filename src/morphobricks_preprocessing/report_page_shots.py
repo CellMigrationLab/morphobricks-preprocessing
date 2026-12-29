@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from statistics import median
 
+from ._report_text import texts
 from .image_qc_table import IDENTITY
 from .image_type import RGB
 from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
@@ -35,6 +36,8 @@ from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import PageInputs, Shot
 from .report_page_outlines import alone_shots
 from .signal_checks import FIELD
+
+say = texts("common")
 
 SHIFTS = 3
 """Shared differences shown with pictures at most."""
@@ -116,10 +119,10 @@ def tissue_shots(inputs: PageInputs, intensity: IntensityReport) -> list[tuple[s
                          for c in f.channel_ids)  # fmt: skip
         others = [s.source_relative_path for s in same_repeat(intensity, summaries[path])]
         others = [(p, share[p]) for p in others if p in share and p not in lost]
-        found.append(("this image", Shot(f"tissue-{index}-this", path, channels)))
+        found.append((say("this_image"), Shot(f"tissue-{index}-this", path, channels)))
         if others:
             shot = Shot(f"tissue-{index}-typical", _middle(others), channels)
-            found.append(("a typical one", shot))
+            found.append((say("typical_one"), shot))
     return found
 
 

@@ -18,11 +18,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
+from ._report_text import texts
 from .manifest_checks import MIXED, mixed_text
 from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .recorded_sizes import STATED
-from .report_kit import esc, json_island, table_html
+from .report_kit import esc, json_island, note_html, table_html
 from .report_page_data import calibrated, declared_channels_html, step_in_pixels
 from .report_page_depth import copies_card, copies_text
 from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
@@ -30,11 +31,12 @@ from .report_page_model import About, Action, PageInputs
 from .report_page_sections import Section, counts_line
 from .report_page_size import size_cells
 from .report_page_volume_pictures import ISLAND, picture_data
-from .validation import plural
+
+say = texts("volumes")
 
 SECTION, OVERVIEW = "stacks", "stack-pictures"
 """The anchors of the details section and of the pictures' card."""
-LOOK = "See whether the masks follow the Z-stacks"
+LOOK = say("look")
 """The title of the card on the masks drawn on the Z-stacks."""
 OPEN_STACKS = 12
 """Z-stacks whose pictures are open; the others are folded."""
@@ -48,19 +50,15 @@ def volumes(inputs: PageInputs) -> list[FileEntry]:
     return sorted(found, key=lambda f: f.relative_path)
 
 
-def _note(text: str) -> str:
-    return f'<p class="note">{esc(text)}</p>'
-
-
 def _z_step(entry: FileEntry) -> tuple[str, str]:
     """Return a Z-stack's Z step and where it is from, in words."""
     for size in entry.pixel_sizes:
         if size.role == "Z" and size.micrometers() is not None:
-            source = "stated by you" if size.source == STATED else "image file"
+            source = say("stated_you") if size.source == STATED else say("image_file")
             return f"{size.value:g} {size.unit}", source
     if step_in_pixels(entry):
-        return "in pixels", "stated by you"
-    return "not known", "-"
+        return say("pixels")
+    return say("not_known")
 
 
 def _without_z_step(stacks: Sequence[FileEntry]) -> list[FileEntry]:
@@ -78,47 +76,32 @@ def stacks_section(inputs: PageInputs) -> Section | None:
     planes = sum(f.plane_count * len(f.channel_ids) for f in stacks)
     flat = len(inputs.manifest.files) - len(stacks)
     lacking = _without_z_step(stacks)
-    counts = [("Z-stacks", len(stacks)), ("planes read", f"{planes:,}")]
-    body = counts_line([*counts, ("plane images", flat)] if flat else counts)
+    counts = [("Z-stacks", len(stacks)), say("planes_read", planes=planes)]
+    body = counts_line([*counts, (say("plane_images"), flat)] if flat else counts)
     body += f"<p><strong>{esc(NOT_COMPUTED)}</strong></p>"
-    body += _note(
-        "Every plane of every Z-stack was opened in this run, in every channel and at every "
-        "time point, and all of them could be read. This says that the files open, not that the "
-        "recording is complete or good."
-    )
-    body += _note(copies_text(inputs))
+    body += note_html(say("every_plane"))
+    body += note_html(copies_text(inputs))
     if both := _mixed(inputs):
-        body += _note(" ".join(mixed_text(both)))
-    body += _note(_next_tool(inputs))
+        body += note_html(" ".join(mixed_text(both)))
+    body += note_html(_next_tool(inputs))
     body += table_html(
-        ("Z-stack", "height × width (pixels)", "size of a pixel", "Z planes", "Z step",
-         "Z step from", "time points", "channels", "planes read", "pictures"),
+        say("columns"),
         [_row(inputs, f) for f in stacks],
         numeric=(3, 6, 8),
         where="run_manifest.json",
     )  # fmt: skip
     if inputs.stacks.parts:
-        body += "<h3>Stored parts of the OME-Zarr images</h3>"
-        body += table_html(("Z-stack", "stored parts"), sorted(inputs.stacks.parts.items()))
-        body += _note(
-            "A part that is not stored reads as one fixed value. Writers usually leave out empty "
-            "regions this way, but a part lost in a copy looks the same."
-        )
+        body += f"<h3>{say('parts_title')}</h3>"
+        body += table_html(say("parts_columns"), sorted(inputs.stacks.parts.items()))
+        body += note_html(say("parts_note"))
     if lacking:
-        body += _note(
-            "A Z step that is not known is never guessed: without it, depths and volumes can be "
-            "given in planes only, not in micrometres."
-        )
+        body += note_html(say("z_step_note"))
     body += _picture_list(inputs)
-    headline = f"{plural(len(stacks), 'Z-stack')}, every plane read; {NOT_COMPUTED[0].lower()}"
+    headline = say("every_plane_read", n=len(stacks), lower=NOT_COMPUTED[0].lower())
     headline += NOT_COMPUTED[1:]
     if lacking:
-        headline += f" Z step missing for {plural(len(lacking), 'Z-stack')}."
-    intro = (
-        "The images kept as Z-stacks (3-D): their planes, the distance between planes, and the "
-        "check that every plane can be read. Check that the number of planes and the Z step are "
-        "those you acquired."
-    )
+        headline += say("z_step_missing", n=len(lacking))
+    intro = say("intro")
     chips = ("check", "partial") if lacking else ("partial",)
     return Section(SECTION, "Z-stacks", chips, headline, intro, body)
 
@@ -130,7 +113,7 @@ def _row(inputs: PageInputs, entry: FileEntry) -> tuple:
     mine = [p for p in inputs.stacks.pictures if p.path == path]
     shown = sum(inputs.pictures[p.key].png is not None for p in mine if p.key in inputs.pictures)
     why = inputs.stacks.left_out.get(path, "")
-    pictures = f"{shown} shown" if shown else why or inputs.stacks.note or "not shown"
+    pictures = f"{shown} shown" if shown else why or inputs.stacks.note or say("not_shown")
     planes = entry.plane_count * channels
     return (path, *size_cells(entry), entry.z_count, step, source, entry.t_count, channels, planes,
             pictures)  # fmt: skip
@@ -140,14 +123,8 @@ def _next_tool(inputs: PageInputs) -> str:
     """Return what was checked about the next tool, from the run's own record (Spec ADR 0009)."""
     record = inputs.manifest.consumer_check or {}
     if record.get("consumer") is None:
-        return (
-            "No next tool was named for this run, so whether it takes Z-stacks was not checked. "
-            "Few MorphoBricks tools take Z-stacks; the others refuse a run that holds them."
-        )
-    return (
-        f"Checked for {record['display_name']} before any pixel was read: it takes the images of "
-        "this run, Z-stacks included."
-    )
+        return say("next_tool_not_named")
+    return say("next_tool_checked", record=record["display_name"])
 
 
 def _mixed(inputs: PageInputs) -> dict | None:
@@ -183,25 +160,19 @@ def stacks_overview(inputs: PageInputs) -> tuple[str, str, str, str] | None:
     body = f'<div class="pairs">{"".join(markup[:OPEN_STACKS])}</div>' if markup else ""
     if len(markup) > OPEN_STACKS:
         body += (
-            f"<details><summary>{len(markup) - OPEN_STACKS} more Z-stacks</summary>"
-            f'<div class="pairs">{"".join(markup[OPEN_STACKS:])}</div></details>'
+            f"<details><summary>{say('more_z_stacks', n=len(markup) - OPEN_STACKS)}"
+            f'</summary><div class="pairs">{"".join(markup[OPEN_STACKS:])}</div>'
+            "</details>"
         )
     if inputs.stacks.note:
-        body += _note(inputs.stacks.note)
+        body += note_html(inputs.stacks.note)
     elif without := len(stacks) - len(shown):
-        body += _note(
-            f"{plural(without, 'Z-stack')} of {len(stacks)} without pictures here; the reason is "
-            "in the table under Z-stacks, in All the details."
-        )
-    first = ", at its first time point" if any(f.t_count > 1 for f in stacks) else ""
-    intro = (
-        f"To recognise each Z-stack{first}: one plane, and the maximum "
-        "projection (the brightest value through all its planes). For orientation only: nothing "
-        "was measured on them, and each picture has its own display range."
-    )
+        body += note_html(say("without_pictures", without=without, n=len(stacks)))
+    first = say("first_time_point") if any(f.t_count > 1 for f in stacks) else ""
+    intro = say("pictures_how", first=first)
     if any(p.masks for p in inputs.stacks.pictures):
-        intro += " Masks are drawn in colour on the plane, not on the maximum projection."
-    return OVERVIEW, "Z-stacks: one plane and the maximum projection", intro, body
+        intro += say("pictures_masks")
+    return OVERVIEW, say("pictures_title"), intro, body
 
 
 # What to do ---------------------------------------------------------------------------------
@@ -223,7 +194,7 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
             told.add("missing_pixel_size")  # only a Z step is missing: this card asks for it
     if both := _mixed(inputs):
         said, step = mixed_text(both)
-        title = "This run holds both Z-stacks and plane images"
+        title = say("both_kinds")
         sections, about = (SECTION, "data"), About(MIXED)
         found.append(Action("check", title, said, (step,), "", sections, about=about))
         told.add(MIXED)
@@ -241,19 +212,9 @@ def _z_step_card(lacking: Sequence[FileEntry], total: int) -> Action:
     """Return the card asking for the Z step."""
     return Action(
         "check",
-        f"Give the Z step: {len(lacking)} of {plural(total, 'Z-stack')} "
-        f"{'has' if len(lacking) == 1 else 'have'} none",
-        "The Z step is the distance between two planes. It is not recorded in "
-        f"{'this file' if len(lacking) == 1 else 'these files'}, and it is never guessed. Without "
-        "it, depths and volumes cannot be measured in micrometres, and a tool that measures in "
-        "3-D may refuse the run.",
-        (
-            "Find it in the microscope's settings or in the original files.",
-            "State it (axis Z) on the notebook's pixel size card, or with the calibrate command.",
-            "Run preprocessing again. No pixel value changes.",
-        ),
-        "<ul>" + f"<li>{esc(named([f.relative_path for f in lacking]))}</li>" + "</ul>",
-        (SECTION, "data"),
+        **say("give_z_step", n=len(lacking), total=total),
+        body="<ul>" + f"<li>{esc(named([f.relative_path for f in lacking]))}</li>" + "</ul>",
+        sections=(SECTION, "data"),
         compare=len(lacking) < total or len({f.z_count for f in lacking}) > 1,
         about=About(AXIS_UNCALIBRATED, images=tuple(f.relative_path for f in lacking)),
     )
@@ -263,16 +224,10 @@ def _look_card() -> Action:
     """Return the card asking to look at the masks drawn on the Z-stacks."""
     return Action(
         "look",
-        LOOK,
-        "The format of the mask files can be checked; whether they fit the images cannot, so look "
-        "at them. Each picture shows one plane only.",
-        (
-            "Look for objects that are merged, split, missed or drawn on the background.",
-            "Open a few Z-stacks with their masks in an image viewer and go through the planes: "
-            "one plane does not show an error in the others.",
-        ),
-        f'<p><a href="#{OVERVIEW}">Go to the pictures of the Z-stacks</a></p>',
-        ("masks",),
+        **say("masks"),
+        title=LOOK,
+        body=(f'<p><a href="#{OVERVIEW}">{say("masks_link")}</a></p>'),
+        sections=("masks",),
     )
 
 
@@ -290,23 +245,23 @@ def without_statistics(inputs: PageInputs, sections: Sequence[Section]) -> list[
 
 def _nothing_computed(inputs: PageInputs, section: Section, stacks: int) -> Section:
     """Return a section of a run of Z-stacks only: not assessed, and why."""
-    body = _note(left_out_note(inputs))
+    body = note_html(left_out_note(inputs))
     if section.key == "identity":
         body = declared_channels_html(inputs) + body
-    headline = "not computed for Z-stacks"
+    headline = say("stacks_not_computed")
     return replace(section, chips=("none",), headline=headline, body=body)
 
 
 def _planes_only(inputs: PageInputs, section: Section, stacks: int) -> Section:
     """Return a section of a run with both kinds: never "no warnings" for all the images."""
-    left = f"{plural(stacks, 'Z-stack')} not included"
+    left = say("not_included", stacks=stacks)
     chips = section.chips
     if chips == ("ok",):
         chips = ("partial",)
     elif chips and not {"partial", "none"} & set(chips):
         chips = (*chips, "partial")
-    body = _note(left_out_note(inputs)) + section.body
-    headline = f"{section.headline} (plane images only; {left})"
+    body = note_html(left_out_note(inputs)) + section.body
+    headline = say("plane_images_only", headline=section.headline, left=left)
     return replace(section, chips=chips, headline=headline, body=body)
 
 

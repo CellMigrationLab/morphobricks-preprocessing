@@ -1,0 +1,122 @@
+# The card "See whether the masks follow the image" and the cards on masks to correct.
+
+follows_least = "the image these outlines follow least"
+no_channel_clearly_differs = "no channel clearly differs inside these outlines"
+doubt_another_mask_image = "in doubt: another mask of this image does not match it"
+astray_line = """
+{path}: {mask}. In {channel} the mean of the reduced picture is {inside} inside the outlines and
+{outside} outside. In the other {n}: {others_inside} inside and {others_outside} outside."""
+these_images = "in {count} of these images"
+astray_doubt = " Doubt also {sorted} {where}: no clear match with their channel either."
+colour = ", in colour"
+other_image = "the other image"
+half_of_the_others = "at least half of the other images"
+astray_note = """
+Seen by comparing the pixels inside and outside the outlines in every channel. It is not a
+warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were
+wrong, this page could not see it."""
+cut_ones = """
+ A cut outline shows only a part of its object, so leave it out of sizes and shapes. Large ones
+are cut more often, so measuring only whole ones leaves out more large ones."""
+cut = "{name}: the image border cuts {cut:,} of {total:,} outlines ({share}).{advice}"
+without_outline = "{name}: no outline in {empty:,} of {n}."
+uncut = """
+{uncut}: no outline touches the image border in any image with a checked mask. Objects at the
+border may have been removed before this run."""
+less_1 = "less than 1 %"
+tinted = "what is outside {mask} is tinted {why}"
+shown_colour = "Shown in colour; {how}."
+shown_made_from = "Shown on {channel}, the channel this mask was made from (as described); {how}."
+shown_first = "Shown on {channel}, the first channel: no channel could be compared; {how}."
+shown_most = "Shown on {channel}, where inside and outside the outlines differ most; {how}."
+shown_little = """
+Shown on {channel}; {how}. Inside and outside the outlines differ little in every channel (they
+cover {covered:.0%} of the image), so only your eyes can tell whether they fit. Look in the
+other channels too."""
+pairs_columns = ["mask", "channel", "pairs of 100", "mean inside", "mean outside", "images"]
+pairs_note = """
+Middle values over {compared:,}{some} {images}. Pairs of 100: of 100 random pairs of one pixel
+inside the outlines and one outside, how many differ in the same direction (a pair of equal
+pixels counts as half). 50 is no difference, 100 a complete one. In a large run, most images are
+compared in the chosen channel only. It chooses the channel shown and says nothing about the
+quality of the masks. Compared on reduced pixels, the first time point, and the middle of very
+large images."""
+pairs_title = "For image analysts: every mask against every channel"
+not_shown = " No picture of {lacking}: none of the masks can be shown there."
+conditions_left_out = """
+ {n} of {masked} conditions with masks are shown, for want of room or because no picture could
+be made; without one: {without}."""
+look_objects = "Look for cells that are merged, split, missed or drawn on the background."
+look_regions = "Look for tissue that is left out, and for background that is taken in."
+look_cores = """
+In {cores}, look for dirt with a number, two cores with one number, and one core with two
+numbers."""
+core_without_number = "A core without a number"
+cell_without_any_outline = "A cell without any outline"
+counts_title = "Outlines compared with outlines"
+counts_note = """
+Only outlines are counted here. {missed} is in none of these counts: look for it in the
+pictures."""
+astray_elsewhere = "Images whose outlines may not match are in the card on them. "
+objects_shown_middle_image = "Objects are shown on the middle of the image, regions on the whole image."
+compared = " {compared:,} of {images:,} images were compared with their outlines"
+compared_all = "; the mask step compares them all."
+picture_range = "{legend} Each picture has its own display range."
+compare_conditions = """
+Compare the conditions: an error in one condition only looks like an effect of that condition.
+Correct the segmentation before measuring."""
+correct_first = "Correct the segmentation before measuring."
+
+[empty]
+title = "No outline in any image: {empty}"
+found = "The mask files can be read, but every pixel in them is 0 (background)."
+steps = [
+    "Open one of the mask files: does it hold outlines?",
+    """
+If the segmentation or the export failed, make the masks again, then run preprocessing and the
+mask step again.""",
+]
+
+[astray]
+title = "The outlines of {masks} may not match the image in {where}"
+found = """
+In {n:this image/these images}, no channel is clearly brighter or dimmer inside the outlines
+than outside. In {others} one is. This is expected where the stain is weak or absent, such as in
+a negative control or a knock-out. Otherwise the mask file may belong to another image, or be
+shifted or turned; or most cells may have no outline.{other_masks}"""
+steps = [
+    """
+Open the image with its mask: do the outlines lie on the cells, and do most cells have one?""",
+    """
+If not, find the right mask file or segment the image again, then run preprocessing and the mask
+step again. Do not measure with this mask.""",
+    """
+If they lie on the cells but many cells have none, correct the segmentation before you count or
+measure.""",
+    """
+If the outlines are right, for example where the stain is absent or failed, keep the mask.""",
+]
+
+[look]
+title = "See whether the masks follow the image"
+found = """
+Whether a mask file can be used is checked; whether its outlines fit the image is for you to
+see. The page names an image only when most masks of its kind are right."""
+
+[mask_refused]
+title = "{n:,} {n:mask file/mask files} refused"
+found = "{n} of {files:,} {files:mask file/mask files}."
+steps = ["Read the reason below and correct the mask files.", "Run the mask step again."]
+
+[mask_to_check_again]
+title = "{n:,} {n:mask file/mask files} to check again"
+found = "{n} of {files:,} {files:mask file/mask files}."
+steps = ["Run the mask step again: the files are the ones this run recorded."]
+
+[mask_changed]
+title = "{n:,} {n:mask file/mask files} no longer as recorded"
+found = "{n} of {files:,} {files:mask file/mask files}."
+steps = [
+    "If the change is right, run preprocessing again, then the mask step.",
+    "If it is not, put the earlier files back.",
+]

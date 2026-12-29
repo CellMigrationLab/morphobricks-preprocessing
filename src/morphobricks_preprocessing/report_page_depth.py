@@ -12,11 +12,14 @@ from __future__ import annotations
 
 from collections import Counter
 
-from .report_kit import table_html
+from ._report_text import texts
+from .report_kit import note_html, table_html
 from .report_page_design import named
 from .report_page_model import About, Action, PageInputs
 from .report_page_objects import percent_text, stack_ends
 from .validation import plural
+
+say = texts("depth")
 
 ROWS = 20
 """Rows of a table at most; the card says how many are left out."""
@@ -27,7 +30,7 @@ SECTION = "stacks"
 def first_rows(headers: tuple[str, ...], rows: list[tuple], numeric: range) -> str:
     """Return a table of the first :data:`ROWS` rows, and how many are left out."""
     left = len(rows) - ROWS
-    note = f'<p class="note">{left:,} more not listed.</p>' if left > 0 else ""
+    note = note_html(say("more_not_listed", left=left)) if left > 0 else ""
     return table_html(headers, rows[:ROWS], numeric=numeric) + note
 
 
@@ -35,15 +38,9 @@ def copies_text(inputs: PageInputs) -> str:
     """Return whether neighbouring slices are alike, in one sentence for the section."""
     copies = inputs.stacks.copies
     if copies is None:
-        return (
-            "Whether neighbouring slices hold exactly the same pixels is not known: run "
-            "preprocessing again to see it."
-        )
-    found = plural(len(copies), "Z-stack") if copies else "no Z-stack"
-    return (
-        f"Neighbouring slices with exactly the same pixels: in {found}. Empty slices, of one "
-        "single value, are not counted, and neighbouring time points are not compared."
-    )
+        return say("copies_not_known")
+    found = plural(len(copies), "Z-stack") if copies else say("no_z_stack")
+    return say("copies_found", found=found)
 
 
 def copies_card(inputs: PageInputs) -> list[Action]:
@@ -52,9 +49,9 @@ def copies_card(inputs: PageInputs) -> list[Action]:
     times = {f.relative_path: f.t_count for f in inputs.manifest.files}
     for path, channels in sorted(copies.items()):
         for name, c in channels.items():
-            where = f"slices {c.z + 1} and {c.z + 2}"
+            where = say("slice_pair", first=c.z + 1, second=c.z + 2)
             if times.get(path, 1) > 1:
-                where += f", time point {c.t + 1}"
+                where += say("time_point", t=c.t + 1)
             rows.append((path, name, f"{c.same:,}", f"{c.pairs:,}", where))
     if not rows:
         return []
@@ -64,25 +61,13 @@ def copies_card(inputs: PageInputs) -> list[Action]:
     return [
         Action(
             "check",
-            f"Neighbouring slices are the same image in {stacks}",
-            f"In {stacks}, {same:,} of {pairs:,} slices have exactly the pixels of the slice "
-            "before, all channels counted. Two recordings differ at least by the noise of the "
-            "camera, so one slice is a copy of the other: the focus may not have moved, or a "
-            "program wrote or filled in the slice twice. Images without noise, such as "
-            "simulated or strongly processed ones, can also be alike.",
-            (
-                "Open the Z-stack in the microscope's software or in Fiji and go through these "
-                "slices: does the picture change?",
-                "If the slices are copies, do not measure depth or volume there. Export the "
-                "images again from the original files, if you have them.",
-            ),
-            first_rows(
-                ("Z-stack", "channel", "slices like the one before", "of", "first"),
+            **say("copies", stacks=stacks, same=same, pairs=pairs),
+            body=first_rows(
+                say("copies_columns"),
                 rows,
                 range(2, 4),
             ),
-            (SECTION,),
-            f"copied slices in {stacks}",
+            sections=(SECTION,),
             about=About(
                 "same_slice_twice",
                 images=tuple(copies),
@@ -114,35 +99,14 @@ def ends_card(inputs: PageInputs) -> list[Action]:
     return [
         Action(
             "check",
-            f"The first or last slice cuts objects: {'; '.join(every)}",
-            "These objects of the masks are on the first or the last slice, so the rest of them "
-            "may lie outside the Z-stack. This is normal when a part of a thicker sample was "
-            "imaged on purpose. Their volume and height are then too small. Labels are counted: "
-            "the numbers are right only if an object keeps its label from slice to slice.",
-            (
-                "Look whether the share is alike in the conditions: if not, volumes differ for "
-                "that reason alone.",
-                "Where volume or shape matters, leave these objects out. What does not need the "
-                "whole object, such as the mean brightness, can be kept with care.",
-                "To have whole objects, image more slices above and below next time.",
-            ),
-            first_rows(
-                (
-                    "mask",
-                    "condition",
-                    "objects",
-                    "on either",
-                    "share",
-                    "on the first slice",
-                    "on the last slice",
-                ),
+            **say("cut", every="; ".join(every), names=named(names)),
+            body=first_rows(
+                say("cut_columns"),
                 rows,
                 range(2, 7),
             )  # fmt: skip
-            + f'<p class="note">Shown from {100 * limit:g} % of the objects of a '
-            "condition; this limit is provisional. Every time point is counted.</p>",
-            ("masks",),
-            f"{named(names)} cut by the first or last slice",
+            + note_html(say("cut_note", percent=100 * limit)),
+            sections=("masks",),
             about=About("objects_cut_by_stack", masks=tuple(names), conditions=tuple(cut)),
         )
     ]

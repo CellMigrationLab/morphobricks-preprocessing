@@ -25,7 +25,10 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ._report_text import texts
 from .report_kit import esc
+
+say = texts("common")
 
 COLOURS = (
     "#2a78d6",
@@ -232,9 +235,8 @@ def figure_block(figure_id: str, caption: str) -> str:
     """Return the markup a figure is drawn into, with its caption (plain text, escaped)."""
     return (
         f'<div class="feature figure-block" data-spec="{esc(figure_id)}">'
-        f'<div class="pl-plot"><p class="needs-js">This figure needs JavaScript; its numbers '
-        f"are in the table below it.</p></div>"
-        f'<p class="figure-legend">{esc(caption)}</p></div>'
+        f'<div class="pl-plot"><p class="needs-js">{say("needs_javascript")}'
+        f'</p></div><p class="figure-legend">{esc(caption)}</p></div>'
     )
 
 

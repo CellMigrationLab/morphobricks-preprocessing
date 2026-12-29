@@ -1,0 +1,1749 @@
+# MorphoBricks preprocessing report
+
+Experiment folder images: what preprocessing recorded, what was checked and what to inspect before analysis.
+
+A snapshot of the run of 2026-12-29T20:34:56+00:00, written by the mask step. Your images were read, not changed. This page makes no network request. The record it describes is named under Provenance and files.
+
+## The experiment
+
+- 12 images. Every image has 392 × 392 pixels (height × width). One pixel is 0.598 µm, so each shows 234 × 234 µm.
+
+- 3 channels, in the order of the file (as Fiji shows them): 1 DNA, 2 AGP, 3 Mito. Elsewhere on this page the order can differ.
+
+- Saturated pixels: at most 0.021 % of an image (field_07.tif, Mito), 9.3 % of its signal.
+
+condition | biological repeats | images | Cells per image | Nuclei per image | images flagged
+
+DMSO | 3 | 6 | 50 (43 to 54) | about 42 (40 to 48) | 0
+
+FK-866 | 3 | 6 | 21 (19 to 39) | 19 (18 to 32) | 1
+
+Cells, Nuclei per image: the outlines in the mask files, as the middle image (lowest to highest). A cell without an outline is not counted.
+
+### Masks
+
+- Cells: the image border cuts 153 of 451 outlines (34 %). A cut outline shows only a part of its object, so leave it out of sizes and shapes. Large ones are cut more often, so measuring only whole ones leaves out more large ones.
+
+- Nuclei: the image border cuts 63 of 393 outlines (16 %).
+
+- Cells with no Nuclei inside: 58 of 451 (13 %).
+
+In one line: enough biological repeats to check a difference between conditions; repeat_01 is the dimmest repeat in Mito; repeats also differ in AGP, DNA; no control is marked; 1 image flagged; 6 things to look at in all, listed below.
+
+## Before you analyse: 6 things to look at
+
+⚠️ Please checkMito: repeat_01 is the dimmest repeat in every condition⚠️ Please checkRepeats also differ in AGP, DNA⚠️ Please checkA channel does not look like itself: AGP⚠️ Please checkSaturated signal in 1 image⚠️ Please checkNo control is marked. Is DMSO the control?👁️ LookSee whether the masks follow the image
+
+## What was checked
+
+Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare cells or images. Only the number of repeats is looked at here; this page does not compare the conditions.
+
+Before you compare, solve these first. Each can look like a difference between conditions, or hide one:
+
+- Mito: repeat_01 is the dimmest repeat in every condition
+
+- Repeats also differ in AGP, DNA
+
+- A channel does not look like itself: AGP
+
+- Saturated signal in 1 image
+
+Uneven light and fixed shadows: Not assessed (repeat repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+
+Weak signal cut off at 0: none found. Not looked for in decimal numbers.
+
+The same image twice: none found, of 12 files. Only exact copies of a file are found, not an image saved again by another program.
+
+Not judged in any image: focus, debris, bleed-through of one stain into another channel, and stitching (seams, empty tiles).
+
+Cells without an outline: could not be checked for Cells in DMSO (1 of 6 images). This needs at least 5 usable images in the condition: one plane each, a stain that stands out clearly (not so in a faint or a very full image), and outlines that follow it.
+
+### Not checked, or only in part
+
+Images to check ⚠️ Please check ➖ Partly checked1 image flaggedMasks ➖ Fit not checked24 of 24 files can be opened and hold what was declared; whether the outlines fit the images was not checked. Cells with no Nuclei inside: 58 of 451 (13 %)
+
+⚠️ Please check 1 of 6
+
+## Mito: repeat_01 is the dimmest repeat in every condition
+
+repeat_01 is the dimmest repeat in each of the 2 conditions compared. The brightest repeat is 2.33 to 5.38-fold brighter (brightest pixels). The camera's offset and the background are not taken off, so the true fold above the background is usually larger. 1 warning of the channel-identity check concerns the same channel and repeat.
+
+### What to do
+
+- Look up how Mito was stained and imaged in each repeat: staining batch, exposure, laser or lamp power.
+
+- If that differed: for this channel, compare the conditions inside each repeat, then see whether the difference between them is the same in every repeat.
+
+- If it did not differ, the samples themselves may differ. Keep the images and note the difference.
+
+repeat_01the other repeats, in their order
+
+One point per image: Mito brightest pixels. Line: the mean of the repeat, from three images on.
+
+### FK-866 in each repeat
+
+Mito50 µm
+
+repeat_01 field_04.tif · grey range 656 to 13,452
+
+Mito50 µm
+
+repeat_02 field_05.tif · grey range 656 to 13,452
+
+Mito50 µm
+
+repeat_03 field_01.tif · grey range 656 to 13,452
+
+Mito, all with one grey range (656 to 13,452). For each repeat shown: the image nearest its middle value.
+
+⚠️ Please check 2 of 6
+
+## Repeats also differ in AGP, DNA
+
+3 differences of 1.5-fold or more between the repeats of the same condition. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. The middle brightness is that of whole images, so a repeat with more cells or fibres per image is brighter even when each is stained the same.
+
+### What to do
+
+- See the map of repeats below: which channel, which condition?
+
+- Look at the images of those repeats: fewer cells, a different focus or a different staining?
+
+- If one repeat is faulty, leave it out. If not, keep it: repeats do vary.
+
+- AGP, middle brightness: 1.75-fold in FK-866
+
+- AGP, brightest pixels: 1.81-fold in FK-866
+
+- DNA, brightest pixels: 1.54-fold in FK-866
+
+⚠️ Please check 3 of 6
+
+## A channel does not look like itself: AGP
+
+In 1 well or dish, a channel looks different from the same channel in the others.
+
+### What to do
+
+- Open an image of each well or dish listed: does each channel show its stain?
+
+- If two channels are exchanged, correct the channel names in the description and run preprocessing again.
+
+- If they are right, look up whether the stain or the exposure differed there, or whether the condition itself changes the stain.
+
+- In unit FK-866/repeat_03/H04, channel AGP does not look like AGP in the other units of its condition: its brightness and contrast differ (distance 3.6 to AGP, 1.4 to Mito; limit 3.5). Nearest channel: Mito.
+
+⚠️ Please check 4 of 6
+
+## Saturated signal in 1 image
+
+Many of the brightest pixels are at the highest value the files can hold, so their true brightness is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
+
+### What to do
+
+- Do not compare how bright this channel is in these images. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
+
+- If you image again: lower the exposure, the laser power or the detector gain until no pixel is at the highest value.
+
+- FK-866/repeat_02/H04/field_07.tif, Mito: 9.3 % of the signal, 0.021 % of the whole image
+
+⚠️ Please check 5 of 6
+
+## No control is marked. Is DMSO the control?
+
+The description does not say what each condition is compared with, so later steps cannot know which one is the control. Nothing on this page depends on it.
+
+### What to do
+
+- If one is the control: in the notebook, open this experiment again and choose it under “What is each condition compared against?” (step 1), then run preprocessing again. The command line has no option for this.
+
+- If there is no control, nothing needs to be done.
+
+👁️ Look 6 of 6
+
+## See whether the masks follow the image
+
+Whether a mask file can be used is checked; whether its outlines fit the image is for you to see. The page names an image only when most masks of its kind are right.
+
+### What to do
+
+- Look for cells that are merged, split, missed or drawn on the background.
+
+- Compare the conditions: an error in one condition only looks like an effect of that condition. Correct the segmentation before measuring.
+
+### Cells
+
+Shown on AGP; yellow lines. Inside and outside the outlines differ little in every channel (they cover 79% of the image), so only your eyes can tell whether they fit. Look in the other channels too.
+
+AGP20 µm
+
+DMSO field_01.tif · Cells on AGP · grey range 1,676 to 20,497
+
+AGP20 µm
+
+FK-866 field_04.tif · Cells on AGP · grey range 1,185 to 11,334
+
+AGP20 µm
+
+DMSO field_05.tif · Cells on AGP · grey range 2,413 to 18,589
+
+AGP20 µm
+
+FK-866 field_05.tif · Cells on AGP · grey range 1,334 to 15,220
+
+AGP20 µm
+
+DMSO field_06.tif · Cells on AGP · the image these outlines follow least · grey range 1,360 to 13,565
+
+### Nuclei
+
+Shown on DNA, where inside and outside the outlines differ most; light blue lines.
+
+DNA20 µm
+
+DMSO field_05.tif · Nuclei on DNA · grey range 883 to 20,913
+
+DNA20 µm
+
+FK-866 field_05.tif · Nuclei on DNA · grey range 788 to 24,799
+
+DNA20 µm
+
+FK-866 field_03.tif · Nuclei on DNA · the image these outlines follow least · grey range 866 to 44,914
+
+### Outlines compared with outlines
+
+- Cells with no Nuclei inside: 58 of 451 (13 %)
+
+Only outlines are counted here. A cell without any outline is in none of these counts: look for it in the pictures.
+
+Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
+
+**For image analysts: every mask against every channel**
+
+mask | channel | pairs of 100 | mean inside | mean outside | images
+
+Cells | DNA | 79 | 3,579 | 1,838 | 12
+
+Cells | AGP | 79 | 5,505 | 3,508 | 12
+
+Cells | Mito | 76 | 2,887 | 2,143 | 12
+
+Nuclei | DNA | 99 | 12,074 | 1,501 | 12
+
+Nuclei | Mito | 78 | 3,412 | 2,614 | 12
+
+Nuclei | AGP | 77 | 6,874 | 4,746 | 12
+
+Middle values over 12 images. Pairs of 100: of 100 random pairs of one pixel inside the outlines and one outside, how many differ in the same direction (a pair of equal pixels counts as half). 50 is no difference, 100 a complete one. In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
+
+## How far do the repeats differ?
+
+Each square compares the biological repeats of one condition in one channel.
+
+The brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+
+## Uneven light and fixed shadows
+
+Not assessed (repeat repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+
+## Every image on one map
+
+One square per image, coloured against the middle image of its condition. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+
+Mito
+
+dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Mito: 1 image
+
+Mito: brightest pixels of each image. 2 per repeat.
+
+AGP
+
+dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in AGP: 0 images of the 1 in the table at the top
+
+AGP: brightest pixels of each image. 2 per repeat.
+
+DNA
+
+dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 0 images of the 1 in the table at the top
+
+DNA: brightest pixels of each image. 2 per repeat.
+
+## Every channel of one image
+
+One example image in each of its channels, in the order of the file. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+
+DNA50 µm
+
+1. DNA field_01.tif · grey range 654 to 21,164
+
+AGP50 µm
+
+2. AGP field_01.tif · grey range 1,484 to 18,936
+
+Mito50 µm
+
+3. Mito field_01.tif · grey range 677 to 5,876
+
+## All the details
+
+## The data
+
+⚠️ Please check
+
+What the run recorded about the images: the design, the sizes, the calibration and the channels, and the warnings the run gave. Check that the counts are the experiment you described; a missing or extra image changes every later comparison.
+
+conditions: 2biological repeats: 3technical repeats, all conditions: 12images: 12planes: 12channels: 3
+
+recorded
+
+Pixel type | uint16
+
+Image type | separate channels
+
+Z projection | not known: this run did not project the images, and does not record whether that was done before
+
+Stored axes | CYX
+
+Channels, in the order of the file | DNA, AGP, Mito
+
+Size of the images | Every image has 392 × 392 pixels (height × width). One pixel is 0.598 µm, so each shows 234 × 234 µm.
+
+Pixel size of X and Y recorded | 12 of 12 images
+
+Calibration file | none
+
+Experiment folder | images
+
+### Pixel sizes
+
+X | X from | Y | Y from | images
+
+0.597976 micrometer | header | 0.597976 micrometer | header | 12
+
+### Dimensions
+
+stored axes | roles | roles from | planes per image | images
+
+CYX | CYX | header | 1 | 12
+
+### Images per technical repeat
+
+condition | biological repeat | technical repeat | images
+
+DMSO | repeat_01 | E08 | 1
+
+DMSO | repeat_01 | I15 | 1
+
+DMSO | repeat_02 | E08 | 1
+
+DMSO | repeat_02 | I15 | 1
+
+DMSO | repeat_03 | E08 | 1
+
+DMSO | repeat_03 | I15 | 1
+
+FK-866 | repeat_01 | D19 | 1
+
+FK-866 | repeat_01 | H04 | 1
+
+FK-866 | repeat_02 | D19 | 1
+
+FK-866 | repeat_02 | H04 | 1
+
+FK-866 | repeat_03 | D19 | 1
+
+FK-866 | repeat_03 | H04 | 1
+
+Every biological repeat has the number of images the description declares.
+
+### The run's warnings
+
+severity | code | named | message and what to do
+
+warning | repeat_intensity_shift | DMSO/repeat_01; DMSO/repeat_03 | Condition 'DMSO', channel Mito: the median intensity differs 2.42-fold between biological repeats, from 1157.5 in 'repeat_01' to 2805 in 'repeat_03' (limit 1.5-fold). Each is the mean of its images' values: 'repeat_01' 1157.5, 'repeat_02' 2371.5, 'repeat_03' 2805. Check whether the biological repeats were prepared or acquired differently (staining, exposure, laser power, microscope settings). If the same repeat differs in every condition, the day or the staining is more likely than the treatment. The biological-repeat scope applies one rescaling per biological repeat, shared by its conditions, which reduces intensity differences between repeats but does not guarantee they vanish; if the repeat cannot be compared with the others, exclude it. If the difference is expected, no action is needed.
+
+warning | repeat_intensity_shift | DMSO/repeat_01; DMSO/repeat_03 | Condition 'DMSO', channel Mito: the 99.8th percentile differs 2.33-fold between biological repeats, from 6707.5 in 'repeat_01' to 15635 in 'repeat_03' (limit 1.5-fold). Each is the mean of its images' values: 'repeat_01' 6707.5, 'repeat_02' 8879, 'repeat_03' 15635. Check whether the biological repeats were prepared or acquired differently (staining, exposure, laser power, microscope settings). If the same repeat differs in every condition, the day or the staining is more likely than the treatment. The biological-repeat scope applies one rescaling per biological repeat, shared by its conditions, which reduces intensity differences between repeats but does not guarantee they vanish; if the repeat cannot be compared with the others, exclude it. If the difference is expected, no action is needed.
+
+warning | repeat_intensity_shift | FK-866/repeat_02; FK-866/repeat_03 | Condition 'FK-866', channel AGP: the median intensity differs 1.75-fold between biological repeats, from 2984.5 in 'repeat_03' to 5217.5 in 'repeat_02' (limit 1.5-fold). Each is the mean of its images' values: 'repeat_01' 3048.5, 'repeat_02' 5217.5, 'repeat_03' 2984.5. Check whether the biological repeats were prepared or acquired differently (staining, exposure, laser power, microscope settings). If the same repeat differs in every condition, the day or the staining is more likely than the treatment. The biological-repeat scope applies one rescaling per biological repeat, shared by its conditions, which reduces intensity differences between repeats but does not guarantee they vanish; if the repeat cannot be compared with the others, exclude it. If the difference is expected, no action is needed.
+
+warning | repeat_intensity_shift | FK-866/repeat_02; FK-866/repeat_03 | Condition 'FK-866', channel AGP: the 99.8th percentile differs 1.81-fold between biological repeats, from 17028.5 in 'repeat_02' to 30894.5 in 'repeat_03' (limit 1.5-fold). Each is the mean of its images' values: 'repeat_01' 20045.5, 'repeat_02' 17028.5, 'repeat_03' 30894.5. Check whether the biological repeats were prepared or acquired differently (staining, exposure, laser power, microscope settings). If the same repeat differs in every condition, the day or the staining is more likely than the treatment. The biological-repeat scope applies one rescaling per biological repeat, shared by its conditions, which reduces intensity differences between repeats but does not guarantee they vanish; if the repeat cannot be compared with the others, exclude it. If the difference is expected, no action is needed.
+
+warning | repeat_intensity_shift | FK-866/repeat_02; FK-866/repeat_03 | Condition 'FK-866', channel DNA: the 99.8th percentile differs 1.54-fold between biological repeats, from 24707.5 in 'repeat_02' to 37938 in 'repeat_03' (limit 1.5-fold). Each is the mean of its images' values: 'repeat_01' 28069, 'repeat_02' 24707.5, 'repeat_03' 37938. Check whether the biological repeats were prepared or acquired differently (staining, exposure, laser power, microscope settings). If the same repeat differs in every condition, the day or the staining is more likely than the treatment. The biological-repeat scope applies one rescaling per biological repeat, shared by its conditions, which reduces intensity differences between repeats but does not guarantee they vanish; if the repeat cannot be compared with the others, exclude it. If the difference is expected, no action is needed.
+
+warning | repeat_intensity_shift | FK-866/repeat_01; FK-866/repeat_02 | Condition 'FK-866', channel Mito: the median intensity differs 2.8-fold between biological repeats, from 907.5 in 'repeat_01' to 2539 in 'repeat_02' (limit 1.5-fold). Each is the mean of its images' values: 'repeat_01' 907.5, 'repeat_02' 2539, 'repeat_03' 2468. Check whether the biological repeats were prepared or acquired differently (staining, exposure, laser power, microscope settings). If the same repeat differs in every condition, the day or the staining is more likely than the treatment. The biological-repeat scope applies one rescaling per biological repeat, shared by its conditions, which reduces intensity differences between repeats but does not guarantee they vanish; if the repeat cannot be compared with the others, exclude it. If the difference is expected, no action is needed.
+
+warning | repeat_intensity_shift | FK-866/repeat_01; FK-866/repeat_03 | Condition 'FK-866', channel Mito: the 99.8th percentile differs 5.38-fold between biological repeats, from 4618 in 'repeat_01' to 24855.5 in 'repeat_03' (limit 1.5-fold). Each is the mean of its images' values: 'repeat_01' 4618, 'repeat_02' 17242.5, 'repeat_03' 24855.5. Check whether the biological repeats were prepared or acquired differently (staining, exposure, laser power, microscope settings). If the same repeat differs in every condition, the day or the staining is more likely than the treatment. The biological-repeat scope applies one rescaling per biological repeat, shared by its conditions, which reduces intensity differences between repeats but does not guarantee they vanish; if the repeat cannot be compared with the others, exclude it. If the difference is expected, no action is needed.
+
+warning | saturated_signal | FK-866/repeat_02/H04/field_07.tif | Image FK-866/repeat_02/H04/field_07.tif, channel Mito: 9.28 % of its signal is at the highest value the files can hold, above the limit of 5 %. The signal is the pixels above the image's own threshold, 0.225 % of the image; of all its pixels, 0.0208 % are saturated. Saturated pixels have lost their true intensity: do not compare how bright this stain is in this image. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge. Next time, lower the exposure or the laser power.
+
+warning | channel_unlike_others | FK-866/repeat_01/H04 | In unit FK-866/repeat_01/H04, channel Mito does not look like Mito in the other units of its condition: its level differs (distance 3.8 to Mito, 5.1 to DNA; limit 3.5). Look at this unit's images in this channel: check its channel tag and how the images were exported, and whether the stain, exposure or acquisition differed from the other units. Nothing was changed or blocked.
+
+warning | channel_unlike_others | FK-866/repeat_03/H04 | In unit FK-866/repeat_03/H04, channel AGP does not look like AGP in the other units of its condition: its brightness and contrast differ (distance 3.6 to AGP, 1.4 to Mito; limit 3.5). Nearest channel: Mito. Look at this unit's images in this channel: check its channel tag and how the images were exported, and whether the stain, exposure or acquisition differed from the other units. Nothing was changed or blocked.
+
+## Are the stains in the right order?
+
+⚠️ Please check
+
+Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every unit is not seen. If a channel is flagged, open its images and check the acquisition.
+
+channel ID | declared name | names in the image headers
+
+AGP | | AGP
+
+DNA | | DNA
+
+Mito | | Mito
+
+### Channels by acquisition
+
+condition | biological repeat | technical repeat | channel IDs | header names | images
+
+DMSO | repeat_01 | E08 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+DMSO | repeat_01 | I15 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+DMSO | repeat_02 | E08 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+DMSO | repeat_02 | I15 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+DMSO | repeat_03 | E08 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+DMSO | repeat_03 | I15 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+FK-866 | repeat_01 | D19 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+FK-866 | repeat_01 | H04 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+FK-866 | repeat_02 | D19 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+FK-866 | repeat_02 | H04 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+FK-866 | repeat_03 | D19 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+FK-866 | repeat_03 | H04 | DNA, AGP, Mito | DNA, AGP, Mito | 1
+
+Recomputed when this page was written, from the recorded histogram table with the run's recorded settings and the same package versions as the run.
+
+Result: 36 channels of single technical repeats compared: 2 channel warnings.
+
+### Findings
+
+code | channel | named | message and what to do
+
+channel_unlike_others | | FK-866/repeat_01/H04 | In unit FK-866/repeat_01/H04, channel Mito does not look like Mito in the other units of its condition: its level differs (distance 3.8 to Mito, 5.1 to DNA; limit 3.5). Look at this unit's images in this channel: check its channel tag and how the images were exported, and whether the stain, exposure or acquisition differed from the other units. Nothing was changed or blocked.
+
+channel_unlike_others | | FK-866/repeat_03/H04 | In unit FK-866/repeat_03/H04, channel AGP does not look like AGP in the other units of its condition: its brightness and contrast differ (distance 3.6 to AGP, 1.4 to Mito; limit 3.5). Nearest channel: Mito. Look at this unit's images in this channel: check its channel tag and how the images were exported, and whether the stain, exposure or acquisition differed from the other units. Nothing was changed or blocked.
+
+Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other units, robust spread at least 0.2 log units; a swap when two channels of a unit look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
+
+## Biological repeats
+
+⚠️ Please check
+
+The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: it can come from the acquisition, the staining or the biology, and this does not say which repeat is unusual. Conditions are never compared with each other here.
+
+Recomputed when this page was written, from the recorded histogram table with the run's recorded settings and the same package versions as the run.
+
+conditions: 2with 2 or more repeats: 2compared (a ratio in at least one measurement): 2differences flagged: 7
+
+Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image cells cover. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
+
+- AGP, middle brightness: 1.75-fold in 1 of 2 conditions compared (FK-866; repeat_03 is the dimmest).
+
+- AGP, brightest pixels: 1.81-fold in 1 of 2 conditions compared (FK-866; repeat_02 is the dimmest).
+
+- DNA, brightest pixels: 1.54-fold in 1 of 2 conditions compared (FK-866; repeat_02 is the dimmest).
+
+- Mito, middle brightness: 2.42 to 2.8-fold in 2 of 2 conditions compared; repeat_01 is the dimmest in each, so look first at what the images of one repeat share: the day, the staining or the microscope settings.
+
+- Mito, brightest pixels: 2.33 to 5.38-fold in 2 of 2 conditions compared; repeat_01 is the dimmest in each, so look first at what the images of one repeat share: the day, the staining or the microscope settings.
+
+### Every comparison
+
+condition | channel | measurement | fold | dimmest | brightest | flagged
+
+FK-866 | Mito | brightest pixels | 5.38 | repeat_01 (4618) | repeat_03 (24856) | yes
+
+FK-866 | Mito | middle brightness | 2.8 | repeat_01 (907.5) | repeat_02 (2539) | yes
+
+DMSO | Mito | middle brightness | 2.42 | repeat_01 (1158) | repeat_03 (2805) | yes
+
+DMSO | Mito | brightest pixels | 2.33 | repeat_01 (6708) | repeat_03 (15635) | yes
+
+FK-866 | AGP | brightest pixels | 1.81 | repeat_02 (17028) | repeat_03 (30894) | yes
+
+FK-866 | AGP | middle brightness | 1.75 | repeat_03 (2984) | repeat_02 (5218) | yes
+
+FK-866 | DNA | brightest pixels | 1.54 | repeat_02 (24708) | repeat_03 (37938) | yes
+
+FK-866 | DNA | middle brightness | 1.37 | repeat_01 (807) | repeat_02 (1104)
+
+DMSO | AGP | brightest pixels | 1.29 | repeat_03 (16524) | repeat_02 (21398)
+
+DMSO | AGP | middle brightness | 1.28 | repeat_03 (4527) | repeat_02 (5784)
+
+DMSO | DNA | middle brightness | 1.2 | repeat_01 (1092) | repeat_02 (1308)
+
+DMSO | DNA | brightest pixels | 1.1 | repeat_03 (22134) | repeat_02 (24354)
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per image: its middle brightness in AGP over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per image: its brightest pixels in AGP over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+
+condition | biological repeat | image | middle brightness | brightest pixels | warnings
+
+DMSO | repeat_01 | DMSO/repeat_01/E08/field_01.tif | 5610 | 23644
+
+DMSO | repeat_01 | DMSO/repeat_01/I15/field_03.tif | 4754 | 18475
+
+DMSO | repeat_02 | DMSO/repeat_02/E08/field_05.tif | 5718 | 22160
+
+DMSO | repeat_02 | DMSO/repeat_02/I15/field_06.tif | 5850 | 20637
+
+DMSO | repeat_03 | DMSO/repeat_03/E08/field_08.tif | 4646 | 17363
+
+DMSO | repeat_03 | DMSO/repeat_03/I15/field_06.tif | 4408 | 15686
+
+FK-866 | repeat_01 | FK-866/repeat_01/D19/field_04.tif | 2100 | 22761
+
+FK-866 | repeat_01 | FK-866/repeat_01/H04/field_03.tif | 3997 | 17330
+
+FK-866 | repeat_02 | FK-866/repeat_02/D19/field_05.tif | 5038 | 18468
+
+FK-866 | repeat_02 | FK-866/repeat_02/H04/field_07.tif | 5397 | 15589
+
+FK-866 | repeat_03 | FK-866/repeat_03/D19/field_01.tif | 2883 | 18265
+
+FK-866 | repeat_03 | FK-866/repeat_03/H04/field_03.tif | 3086 | 43524
+
+### All pixels of each repeat together
+
+condition | biological repeat | planes | pixels | 1st pct | median | 99.8th pct
+
+DMSO | repeat_01 | 2 | 307328 | 1099 | 5122 | 20908
+
+DMSO | repeat_02 | 2 | 307328 | 2593 | 5777 | 21131
+
+DMSO | repeat_03 | 2 | 307328 | 1326 | 4525 | 16441
+
+FK-866 | repeat_01 | 2 | 307328 | 1066 | 3269 | 19949
+
+FK-866 | repeat_02 | 2 | 307328 | 1334 | 5247 | 16757
+
+FK-866 | repeat_03 | 2 | 307328 | 765 | 2960 | 39405
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One curve per biological repeat: the share of its pooled pixels in AGP at or below each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far apart are a difference to inspect, not a test.
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per image: its middle brightness in DNA over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per image: its brightest pixels in DNA over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+
+condition | biological repeat | image | middle brightness | brightest pixels | warnings
+
+DMSO | repeat_01 | DMSO/repeat_01/E08/field_01.tif | 1126 | 23304
+
+DMSO | repeat_01 | DMSO/repeat_01/I15/field_03.tif | 1059 | 24758
+
+DMSO | repeat_02 | DMSO/repeat_02/E08/field_05.tif | 1248 | 22492
+
+DMSO | repeat_02 | DMSO/repeat_02/I15/field_06.tif | 1369 | 26217
+
+DMSO | repeat_03 | DMSO/repeat_03/E08/field_08.tif | 1184 | 22435
+
+DMSO | repeat_03 | DMSO/repeat_03/I15/field_06.tif | 1270 | 21834
+
+FK-866 | repeat_01 | FK-866/repeat_01/D19/field_04.tif | 817 | 36663
+
+FK-866 | repeat_01 | FK-866/repeat_01/H04/field_03.tif | 797 | 19475
+
+FK-866 | repeat_02 | FK-866/repeat_02/D19/field_05.tif | 1108 | 27666
+
+FK-866 | repeat_02 | FK-866/repeat_02/H04/field_07.tif | 1100 | 21749
+
+FK-866 | repeat_03 | FK-866/repeat_03/D19/field_01.tif | 886 | 24456
+
+FK-866 | repeat_03 | FK-866/repeat_03/H04/field_03.tif | 1066 | 51420
+
+### All pixels of each repeat together
+
+condition | biological repeat | planes | pixels | 1st pct | median | 99.8th pct
+
+DMSO | repeat_01 | 2 | 307328 | 524 | 1098 | 23855
+
+DMSO | repeat_02 | 2 | 307328 | 668 | 1299 | 23910
+
+DMSO | repeat_03 | 2 | 307328 | 831 | 1230 | 22184
+
+FK-866 | repeat_01 | 2 | 307328 | 470 | 808 | 31478
+
+FK-866 | repeat_02 | 2 | 307328 | 774 | 1104 | 24740
+
+FK-866 | repeat_03 | 2 | 307328 | 426 | 991 | 46118
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One curve per biological repeat: the share of its pooled pixels in DNA at or below each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far apart are a difference to inspect, not a test.
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per image: its middle brightness in Mito over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per image: its brightest pixels in Mito over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+
+condition | biological repeat | image | middle brightness | brightest pixels | warnings
+
+DMSO | repeat_01 | DMSO/repeat_01/E08/field_01.tif | 1234 | 8255
+
+DMSO | repeat_01 | DMSO/repeat_01/I15/field_03.tif | 1081 | 5160
+
+DMSO | repeat_02 | DMSO/repeat_02/E08/field_05.tif | 2357 | 9508
+
+DMSO | repeat_02 | DMSO/repeat_02/I15/field_06.tif | 2386 | 8250
+
+DMSO | repeat_03 | DMSO/repeat_03/E08/field_08.tif | 2716 | 14643
+
+DMSO | repeat_03 | DMSO/repeat_03/I15/field_06.tif | 2894 | 16627
+
+FK-866 | repeat_01 | FK-866/repeat_01/D19/field_04.tif | 936 | 6154
+
+FK-866 | repeat_01 | FK-866/repeat_01/H04/field_03.tif | 879 | 3082
+
+FK-866 | repeat_02 | FK-866/repeat_02/D19/field_05.tif | 2390 | 11479
+
+FK-866 | repeat_02 | FK-866/repeat_02/H04/field_07.tif | 2688 | 23006 | saturated_signal
+
+FK-866 | repeat_03 | FK-866/repeat_03/D19/field_01.tif | 2245 | 16027
+
+FK-866 | repeat_03 | FK-866/repeat_03/H04/field_03.tif | 2691 | 33684
+
+### All pixels of each repeat together
+
+condition | biological repeat | planes | pixels | 1st pct | median | 99.8th pct
+
+DMSO | repeat_01 | 2 | 307328 | 637 | 1163 | 6653
+
+DMSO | repeat_02 | 2 | 307328 | 1187 | 2373 | 9040
+
+DMSO | repeat_03 | 2 | 307328 | 1057 | 2804 | 15511
+
+FK-866 | repeat_01 | 2 | 307328 | 582 | 918 | 4706
+
+FK-866 | repeat_02 | 2 | 307328 | 1350 | 2541 | 15993
+
+FK-866 | repeat_03 | 2 | 307328 | 1182 | 2500 | 30144
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One curve per biological repeat: the share of its pooled pixels in Mito at or below each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far apart are a difference to inspect, not a test.
+
+## Images to check
+
+⚠️ Please check ➖ Partly checked
+
+Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier.
+
+Recomputed when this page was written, from the recorded histogram table with the run's recorded settings and the same package versions as the run.
+
+groups (condition, repeat, channel): 18with fewer than 5 images (not compared): 18images flagged: 1notes (checks that could not be made): 0
+
+Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
+
+code | channel | named | message and what to do
+
+saturated_signal | Mito | FK-866/repeat_02/H04/field_07.tif | Image FK-866/repeat_02/H04/field_07.tif, channel Mito: 9.28 % of its signal is at the highest value the files can hold, above the limit of 5 %. The signal is the pixels above the image's own threshold, 0.225 % of the image; of all its pixels, 0.0208 % are saturated. Saturated pixels have lost their true intensity: do not compare how bright this stain is in this image. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge. Next time, lower the exposure or the laser power.
+
+### Saturated pixels in every image
+
+image | channel | saturated, of the image | saturated, of its signal | signal, of the image
+
+FK-866/repeat_02/H04/field_07.tif | Mito | 0.021 % | 9.3 % | 0.22 %
+
+The share of all pixels of the image that are at the highest value the files can hold, the empty background included. Where a stain covers little of the image, its own share is larger: the share of the signal, the pixels above the image's own threshold (Otsu). It is not judged where less than 0.1 % of the image is signal. The other 35 of 36 image channels have none. A camera with fewer bits than the files saturates below that value (a 12-bit camera at 4,095). This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these values multiplied to fill 16 bits.
+
+channel | highest value | image | pixels at it
+
+AGP | 62,433 | FK-866/repeat_03/H04/field_03.tif | 1
+
+DNA | 65,517 | FK-866/repeat_03/H04/field_03.tif | 1
+
+Mito | 65,535 | FK-866/repeat_02/H04/field_07.tif | 32
+
+## Image measures, for image analysts
+
+Measures of how each channel plane looks, recorded in image_qc.csv. They describe; no threshold, ranking or exclusion is applied. A blank value is shown as blank with the recorded reason, never as zero.
+
+channel planes: 36metrics: 13
+
+Otsu threshold
+
+Otsu threshold (otsu_threshold, in the image's intensity units): The two-class Otsu threshold of the plane's histogram.
+
+Two-class Otsu always splits, also a histogram with one mode.
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 6816.5 | 6257 | 7376
+
+DMSO | repeat_02 | 2 | 0 | 7855 | 7145 | 8565
+
+DMSO | repeat_03 | 2 | 0 | 5251.5 | 4941 | 5562
+
+FK-866 | repeat_01 | 2 | 0 | 4393 | 4264 | 4522
+
+FK-866 | repeat_02 | 2 | 0 | 5096.5 | 4988 | 5205
+
+FK-866 | repeat_03 | 2 | 0 | 8718.5 | 4786 | 12651
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 6708 | 6270 | 7146
+
+DMSO | repeat_02 | 2 | 0 | 7140.5 | 6883 | 7398
+
+DMSO | repeat_03 | 2 | 0 | 6825 | 6561 | 7089
+
+FK-866 | repeat_01 | 2 | 0 | 7713.5 | 6096 | 9331
+
+FK-866 | repeat_02 | 2 | 0 | 7283 | 6707 | 7859
+
+FK-866 | repeat_03 | 2 | 0 | 10074 | 7118 | 13030
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 2096.5 | 1785 | 2408
+
+DMSO | repeat_02 | 2 | 0 | 3508 | 3257 | 3759
+
+DMSO | repeat_03 | 2 | 0 | 4539.5 | 4332 | 4747
+
+FK-866 | repeat_01 | 2 | 0 | 1476 | 1254 | 1698
+
+FK-866 | repeat_02 | 2 | 0 | 12405 | 3380 | 21430
+
+FK-866 | repeat_03 | 2 | 0 | 7276 | 4715 | 9837
+
+Otsu separation
+
+Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
+
+How two-class the histogram is, not evidence that the image contains cells: an empty noisy field and a dense field can both read about 0.64.
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.507704 | 0.485945 | 0.529463
+
+DMSO | repeat_02 | 2 | 0 | 0.516033 | 0.511558 | 0.520509
+
+DMSO | repeat_03 | 2 | 0 | 0.530621 | 0.526461 | 0.53478
+
+FK-866 | repeat_01 | 2 | 0 | 0.565312 | 0.560298 | 0.570327
+
+FK-866 | repeat_02 | 2 | 0 | 0.543856 | 0.529915 | 0.557797
+
+FK-866 | repeat_03 | 2 | 0 | 0.620396 | 0.573927 | 0.666865
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.827625 | 0.799757 | 0.855493
+
+DMSO | repeat_02 | 2 | 0 | 0.827324 | 0.811806 | 0.842841
+
+DMSO | repeat_03 | 2 | 0 | 0.841861 | 0.840992 | 0.84273
+
+FK-866 | repeat_01 | 2 | 0 | 0.836438 | 0.794108 | 0.878768
+
+FK-866 | repeat_02 | 2 | 0 | 0.860158 | 0.843221 | 0.877095
+
+FK-866 | repeat_03 | 2 | 0 | 0.803596 | 0.777033 | 0.830159
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.552221 | 0.506808 | 0.597634
+
+DMSO | repeat_02 | 2 | 0 | 0.624177 | 0.606516 | 0.641838
+
+DMSO | repeat_03 | 2 | 0 | 0.558961 | 0.534924 | 0.582999
+
+FK-866 | repeat_01 | 2 | 0 | 0.64653 | 0.615814 | 0.677246
+
+FK-866 | repeat_02 | 2 | 0 | 0.52063 | 0.516509 | 0.524751
+
+FK-866 | repeat_03 | 2 | 0 | 0.671071 | 0.642689 | 0.699454
+
+Share above the Otsu threshold
+
+Share above the Otsu threshold (foreground_fraction, 0 to 1): Share of the finite pixels above the Otsu threshold.
+
+Not cell coverage: on unimodal noise it is about 0.5.
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.207124 | 0.186875 | 0.227373
+
+DMSO | repeat_02 | 2 | 0 | 0.167342 | 0.0872748 | 0.24741
+
+DMSO | repeat_03 | 2 | 0 | 0.332352 | 0.302127 | 0.362577
+
+FK-866 | repeat_01 | 2 | 0 | 0.349077 | 0.25477 | 0.443383
+
+FK-866 | repeat_02 | 2 | 0 | 0.529747 | 0.509013 | 0.55048
+
+FK-866 | repeat_03 | 2 | 0 | 0.149895 | 0.103082 | 0.196708
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.217325 | 0.209997 | 0.224652
+
+DMSO | repeat_02 | 2 | 0 | 0.21287 | 0.19598 | 0.229761
+
+DMSO | repeat_03 | 2 | 0 | 0.161544 | 0.148278 | 0.17481
+
+FK-866 | repeat_01 | 2 | 0 | 0.0840665 | 0.0666584 | 0.101475
+
+FK-866 | repeat_02 | 2 | 0 | 0.149254 | 0.14494 | 0.153569
+
+FK-866 | repeat_03 | 2 | 0 | 0.0831587 | 0.0831555 | 0.083162
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.106326 | 0.088687 | 0.123965
+
+DMSO | repeat_02 | 2 | 0 | 0.173342 | 0.148278 | 0.198407
+
+DMSO | repeat_03 | 2 | 0 | 0.170401 | 0.154278 | 0.186524
+
+FK-866 | repeat_01 | 2 | 0 | 0.17905 | 0.137202 | 0.220898
+
+FK-866 | repeat_02 | 2 | 0 | 0.113843 | 0.00224516 | 0.22544
+
+FK-866 | repeat_03 | 2 | 0 | 0.131094 | 0.120002 | 0.142187
+
+Entropy
+
+Entropy (entropy, 0 to 6 bits): Shannon entropy of the histogram regrouped into 64 bins over the plane's own range.
+
+Relative to the plane's own minimum and maximum, so one bright pixel changes it.
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 4.14698 | 4.14567 | 4.14829
+
+DMSO | repeat_02 | 2 | 0 | 3.88729 | 3.74813 | 4.02646
+
+DMSO | repeat_03 | 2 | 0 | 4.11606 | 3.97737 | 4.25476
+
+FK-866 | repeat_01 | 2 | 0 | 3.34881 | 2.8315 | 3.86613
+
+FK-866 | repeat_02 | 2 | 0 | 3.83697 | 3.73755 | 3.9364
+
+FK-866 | repeat_03 | 2 | 0 | 3.77463 | 3.61212 | 3.93713
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 3.09132 | 2.96879 | 3.21384
+
+DMSO | repeat_02 | 2 | 0 | 3.25651 | 3.17398 | 3.33904
+
+DMSO | repeat_03 | 2 | 0 | 3.15605 | 3.05903 | 3.25307
+
+FK-866 | repeat_01 | 2 | 0 | 1.49591 | 1.01705 | 1.97476
+
+FK-866 | repeat_02 | 2 | 0 | 2.13564 | 1.85035 | 2.42094
+
+FK-866 | repeat_03 | 2 | 0 | 2.04664 | 1.75284 | 2.34045
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 3.04555 | 2.32548 | 3.76562
+
+DMSO | repeat_02 | 2 | 0 | 4.21704 | 4.15493 | 4.27916
+
+DMSO | repeat_03 | 2 | 0 | 3.22294 | 2.64187 | 3.80401
+
+FK-866 | repeat_01 | 2 | 0 | 3.22855 | 2.23544 | 4.22167
+
+FK-866 | repeat_02 | 2 | 0 | 2.27007 | 2.17982 | 2.36032
+
+FK-866 | repeat_03 | 2 | 0 | 3.37965 | 3.18841 | 3.5709
+
+Normalised variance
+
+Normalised variance (normalized_variance, 0 or more): Variance over the squared mean (the squared coefficient of variation).
+
+Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.221737 | 0.201837 | 0.241636
+
+DMSO | repeat_02 | 2 | 0 | 0.143647 | 0.139193 | 0.1481
+
+DMSO | repeat_03 | 2 | 0 | 0.186353 | 0.177773 | 0.194933
+
+FK-866 | repeat_01 | 2 | 0 | 0.529416 | 0.338569 | 0.720263
+
+FK-866 | repeat_02 | 2 | 0 | 0.203146 | 0.157038 | 0.249254
+
+FK-866 | repeat_03 | 2 | 0 | 0.9515 | 0.569058 | 1.33394
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 1.8055 | 1.79117 | 1.81983
+
+DMSO | repeat_02 | 2 | 0 | 1.64363 | 1.56842 | 1.71883
+
+DMSO | repeat_03 | 2 | 0 | 1.76748 | 1.59074 | 1.94423
+
+FK-866 | repeat_01 | 2 | 0 | 3.99806 | 3.01132 | 4.98481
+
+FK-866 | repeat_02 | 2 | 0 | 2.25628 | 2.12958 | 2.38298
+
+FK-866 | repeat_03 | 2 | 0 | 3.7191 | 3.1951 | 4.24309
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.300064 | 0.235961 | 0.364166
+
+DMSO | repeat_02 | 2 | 0 | 0.194574 | 0.173039 | 0.216109
+
+DMSO | repeat_03 | 2 | 0 | 0.343824 | 0.308806 | 0.378841
+
+FK-866 | repeat_01 | 2 | 0 | 0.235138 | 0.16574 | 0.304535
+
+FK-866 | repeat_02 | 2 | 0 | 0.392368 | 0.237068 | 0.547668
+
+FK-866 | repeat_03 | 2 | 0 | 0.75618 | 0.496626 | 1.01573
+
+Tenengrad (central differences)
+
+Tenengrad (central differences) (tenengrad, 0 or more): Mean squared central difference in X and Y over the squared mean.
+
+Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone; not the Sobel Tenengrad. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.0133448 | 0.0128825 | 0.0138071
+
+DMSO | repeat_02 | 2 | 0 | 0.00956599 | 0.00876371 | 0.0103683
+
+DMSO | repeat_03 | 2 | 0 | 0.00830791 | 0.0076918 | 0.00892402
+
+FK-866 | repeat_01 | 2 | 0 | 0.0309327 | 0.0270956 | 0.0347699
+
+FK-866 | repeat_02 | 2 | 0 | 0.0148877 | 0.0126776 | 0.0170977
+
+FK-866 | repeat_03 | 2 | 0 | 0.0296797 | 0.0194912 | 0.0398681
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.0678339 | 0.0624116 | 0.0732563
+
+DMSO | repeat_02 | 2 | 0 | 0.0556264 | 0.047036 | 0.0642168
+
+DMSO | repeat_03 | 2 | 0 | 0.0459591 | 0.0398691 | 0.0520491
+
+FK-866 | repeat_01 | 2 | 0 | 0.148527 | 0.108443 | 0.188611
+
+FK-866 | repeat_02 | 2 | 0 | 0.0860895 | 0.0856851 | 0.0864939
+
+FK-866 | repeat_03 | 2 | 0 | 0.118754 | 0.0833515 | 0.154157
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.0370506 | 0.0237674 | 0.0503339
+
+DMSO | repeat_02 | 2 | 0 | 0.0155781 | 0.0112169 | 0.0199392
+
+DMSO | repeat_03 | 2 | 0 | 0.0289843 | 0.0173885 | 0.0405801
+
+FK-866 | repeat_01 | 2 | 0 | 0.0165168 | 0.0120128 | 0.0210209
+
+FK-866 | repeat_02 | 2 | 0 | 0.0498303 | 0.0284052 | 0.0712554
+
+FK-866 | repeat_03 | 2 | 0 | 0.0216312 | 0.0151205 | 0.0281418
+
+Variance of the Laplacian
+
+Variance of the Laplacian (laplacian_variance, 0 or more): Variance of the 4-neighbour Laplacian over the squared mean.
+
+Descriptive: structure, background, acquisition and block-wise reading change it, not focus alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.0145774 | 0.012646 | 0.0165088
+
+DMSO | repeat_02 | 2 | 0 | 0.0114259 | 0.0104934 | 0.0123583
+
+DMSO | repeat_03 | 2 | 0 | 0.00800933 | 0.00745348 | 0.00856518
+
+FK-866 | repeat_01 | 2 | 0 | 0.0349622 | 0.0333309 | 0.0365935
+
+FK-866 | repeat_02 | 2 | 0 | 0.0154449 | 0.0130199 | 0.01787
+
+FK-866 | repeat_03 | 2 | 0 | 0.0209947 | 0.0124262 | 0.0295631
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.0329152 | 0.0259599 | 0.0398705
+
+DMSO | repeat_02 | 2 | 0 | 0.0221135 | 0.0132962 | 0.0309309
+
+DMSO | repeat_03 | 2 | 0 | 0.0116431 | 0.00858621 | 0.0147
+
+FK-866 | repeat_01 | 2 | 0 | 0.101209 | 0.0873482 | 0.11507
+
+FK-866 | repeat_02 | 2 | 0 | 0.0668241 | 0.0482973 | 0.0853509
+
+FK-866 | repeat_03 | 2 | 0 | 0.046484 | 0.0204075 | 0.0725606
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.0528474 | 0.0303978 | 0.0752971
+
+DMSO | repeat_02 | 2 | 0 | 0.0191266 | 0.0134736 | 0.0247797
+
+DMSO | repeat_03 | 2 | 0 | 0.0406779 | 0.0198398 | 0.061516
+
+FK-866 | repeat_01 | 2 | 0 | 0.0220688 | 0.0188266 | 0.025311
+
+FK-866 | repeat_02 | 2 | 0 | 0.0552073 | 0.0412804 | 0.0691342
+
+FK-866 | repeat_03 | 2 | 0 | 0.0139943 | 0.0098288 | 0.0181598
+
+Neighbour correlation at 1 px
+
+Neighbour correlation at 1 px (correlation_1, -1 to 1): Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions).
+
+Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.981917 | 0.981196 | 0.982638
+
+DMSO | repeat_02 | 2 | 0 | 0.979852 | 0.978794 | 0.98091
+
+DMSO | repeat_03 | 2 | 0 | 0.986955 | 0.986616 | 0.987294
+
+FK-866 | repeat_01 | 2 | 0 | 0.980413 | 0.975055 | 0.985771
+
+FK-866 | repeat_02 | 2 | 0 | 0.977912 | 0.976157 | 0.979667
+
+FK-866 | repeat_03 | 2 | 0 | 0.991006 | 0.990465 | 0.991547
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.989775 | 0.988756 | 0.990794
+
+DMSO | repeat_02 | 2 | 0 | 0.990993 | 0.989859 | 0.992127
+
+DMSO | repeat_03 | 2 | 0 | 0.99323 | 0.992973 | 0.993487
+
+FK-866 | repeat_01 | 2 | 0 | 0.989579 | 0.989499 | 0.989659
+
+FK-866 | repeat_02 | 2 | 0 | 0.98909 | 0.988155 | 0.990026
+
+FK-866 | repeat_03 | 2 | 0 | 0.991697 | 0.990174 | 0.99322
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.962491 | 0.956095 | 0.968888
+
+DMSO | repeat_02 | 2 | 0 | 0.975994 | 0.971683 | 0.980305
+
+DMSO | repeat_03 | 2 | 0 | 0.974445 | 0.965826 | 0.983064
+
+FK-866 | repeat_01 | 2 | 0 | 0.977909 | 0.976804 | 0.979015
+
+FK-866 | repeat_02 | 2 | 0 | 0.962009 | 0.961832 | 0.962186
+
+FK-866 | repeat_03 | 2 | 0 | 0.991896 | 0.991506 | 0.992287
+
+Neighbour correlation at 4 px
+
+Neighbour correlation at 4 px (correlation_4, -1 to 1): Pearson correlation of each pixel with the pixel 4 to the right and 4 below (the mean of the two directions).
+
+Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.845716 | 0.831677 | 0.859754
+
+DMSO | repeat_02 | 2 | 0 | 0.833253 | 0.823971 | 0.842534
+
+DMSO | repeat_03 | 2 | 0 | 0.876632 | 0.874095 | 0.879169
+
+FK-866 | repeat_01 | 2 | 0 | 0.844967 | 0.818453 | 0.871481
+
+FK-866 | repeat_02 | 2 | 0 | 0.810475 | 0.79549 | 0.825459
+
+FK-866 | repeat_03 | 2 | 0 | 0.904765 | 0.896561 | 0.912969
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.879524 | 0.871207 | 0.887841
+
+DMSO | repeat_02 | 2 | 0 | 0.887742 | 0.87974 | 0.895744
+
+DMSO | repeat_03 | 2 | 0 | 0.90784 | 0.906259 | 0.909421
+
+FK-866 | repeat_01 | 2 | 0 | 0.889513 | 0.883093 | 0.895932
+
+FK-866 | repeat_02 | 2 | 0 | 0.887703 | 0.886596 | 0.88881
+
+FK-866 | repeat_03 | 2 | 0 | 0.893294 | 0.879396 | 0.907191
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.726021 | 0.699605 | 0.752437
+
+DMSO | repeat_02 | 2 | 0 | 0.803488 | 0.772134 | 0.834843
+
+DMSO | repeat_03 | 2 | 0 | 0.806882 | 0.761137 | 0.852627
+
+FK-866 | repeat_01 | 2 | 0 | 0.830162 | 0.827095 | 0.83323
+
+FK-866 | repeat_02 | 2 | 0 | 0.701173 | 0.663433 | 0.738914
+
+FK-866 | repeat_03 | 2 | 0 | 0.909858 | 0.905649 | 0.914066
+
+Neighbour correlation at 16 px
+
+Neighbour correlation at 16 px (correlation_16, -1 to 1): Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions).
+
+Near 0 for an empty field of camera noise, high for fields with structure; optics and binning can correlate noise, so read it as a flag, not a verdict. Not CellProfiler's texture correlation.
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.49567 | 0.461094 | 0.530247
+
+DMSO | repeat_02 | 2 | 0 | 0.462969 | 0.40861 | 0.517327
+
+DMSO | repeat_03 | 2 | 0 | 0.515572 | 0.513724 | 0.517419
+
+FK-866 | repeat_01 | 2 | 0 | 0.525546 | 0.514757 | 0.536335
+
+FK-866 | repeat_02 | 2 | 0 | 0.452211 | 0.41891 | 0.485513
+
+FK-866 | repeat_03 | 2 | 0 | 0.492568 | 0.473063 | 0.512074
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.276589 | 0.25729 | 0.295887
+
+DMSO | repeat_02 | 2 | 0 | 0.255043 | 0.253138 | 0.256948
+
+DMSO | repeat_03 | 2 | 0 | 0.30515 | 0.30308 | 0.307219
+
+FK-866 | repeat_01 | 2 | 0 | 0.333602 | 0.282187 | 0.385016
+
+FK-866 | repeat_02 | 2 | 0 | 0.326449 | 0.315125 | 0.337772
+
+FK-866 | repeat_03 | 2 | 0 | 0.253991 | 0.205695 | 0.302288
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.28077 | 0.272607 | 0.288933
+
+DMSO | repeat_02 | 2 | 0 | 0.335752 | 0.25812 | 0.413384
+
+DMSO | repeat_03 | 2 | 0 | 0.345963 | 0.31467 | 0.377255
+
+FK-866 | repeat_01 | 2 | 0 | 0.454583 | 0.429396 | 0.479769
+
+FK-866 | repeat_02 | 2 | 0 | 0.293085 | 0.204126 | 0.382044
+
+FK-866 | repeat_03 | 2 | 0 | 0.428372 | 0.405635 | 0.451108
+
+Local variance, median tile
+
+Local variance, median tile (local_focus_median, 0 or more): Median over an 8 x 8 grid of tiles of each tile's variance over the squared mean.
+
+Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.0824653 | 0.0768492 | 0.0880814
+
+DMSO | repeat_02 | 2 | 0 | 0.0545486 | 0.0507185 | 0.0583787
+
+DMSO | repeat_03 | 2 | 0 | 0.0720388 | 0.071472 | 0.0726056
+
+FK-866 | repeat_01 | 2 | 0 | 0.191034 | 0.155873 | 0.226194
+
+FK-866 | repeat_02 | 2 | 0 | 0.0986166 | 0.0962515 | 0.100982
+
+FK-866 | repeat_03 | 2 | 0 | 0.288059 | 0.236949 | 0.339168
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 1.25413 | 1.188 | 1.32026
+
+DMSO | repeat_02 | 2 | 0 | 1.18922 | 1.18681 | 1.19163
+
+DMSO | repeat_03 | 2 | 0 | 1.2627 | 1.15061 | 1.3748
+
+FK-866 | repeat_01 | 2 | 0 | 1.2669 | 0.356914 | 2.17689
+
+FK-866 | repeat_02 | 2 | 0 | 1.65807 | 1.5979 | 1.71824
+
+FK-866 | repeat_03 | 2 | 0 | 1.68407 | 1.37578 | 1.99237
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.131082 | 0.121151 | 0.141013
+
+DMSO | repeat_02 | 2 | 0 | 0.116486 | 0.0770423 | 0.155929
+
+DMSO | repeat_03 | 2 | 0 | 0.14955 | 0.132033 | 0.167068
+
+FK-866 | repeat_01 | 2 | 0 | 0.084006 | 0.0724604 | 0.0955516
+
+FK-866 | repeat_02 | 2 | 0 | 0.0989749 | 0.0856195 | 0.11233
+
+FK-866 | repeat_03 | 2 | 0 | 0.249621 | 0.199075 | 0.300166
+
+Local variance, 10th percentile tile
+
+Local variance, 10th percentile tile (local_focus_p10, 0 or more): 10th percentile over the 64 tiles of each tile's variance over the squared mean.
+
+Sensitive to content coverage, especially in sparse fields: it falls with the share of empty tiles as well as with blur, so it is not a direct measure of blur. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.023368 | 0.0207496 | 0.0259863
+
+DMSO | repeat_02 | 2 | 0 | 0.0199998 | 0.0172827 | 0.0227168
+
+DMSO | repeat_03 | 2 | 0 | 0.024425 | 0.0230111 | 0.0258389
+
+FK-866 | repeat_01 | 2 | 0 | 0.0311329 | 0.014519 | 0.0477468
+
+FK-866 | repeat_02 | 2 | 0 | 0.0395792 | 0.0343451 | 0.0448134
+
+FK-866 | repeat_03 | 2 | 0 | 0.0278154 | 0.00912833 | 0.0465025
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.0170933 | 0.0013141 | 0.0328726
+
+DMSO | repeat_02 | 2 | 0 | 0.171578 | 0.131453 | 0.211703
+
+DMSO | repeat_03 | 2 | 0 | 0.101648 | 0.0268385 | 0.176458
+
+FK-866 | repeat_01 | 2 | 0 | 0.000449004 | 0.000200981 | 0.000697027
+
+FK-866 | repeat_02 | 2 | 0 | 0.000743425 | 0.000471245 | 0.00101561
+
+FK-866 | repeat_03 | 2 | 0 | 0.000341078 | 0.000204418 | 0.000477737
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.0373307 | 0.0235378 | 0.0511236
+
+DMSO | repeat_02 | 2 | 0 | 0.0372633 | 0.030022 | 0.0445047
+
+DMSO | repeat_03 | 2 | 0 | 0.0547926 | 0.0507773 | 0.0588078
+
+FK-866 | repeat_01 | 2 | 0 | 0.00534751 | 0.0017429 | 0.00895213
+
+FK-866 | repeat_02 | 2 | 0 | 0.0219665 | 0.0142008 | 0.0297322
+
+FK-866 | repeat_03 | 2 | 0 | 0.00609937 | 0.00447114 | 0.0077276
+
+Unevenness of tile means
+
+Unevenness of tile means (tile_mean_cv, 0 or more): Standard deviation of the 64 tile means over their mean.
+
+Uneven content or illumination, not illumination alone. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.307049 | 0.288215 | 0.325883
+
+DMSO | repeat_02 | 2 | 0 | 0.230851 | 0.205708 | 0.255994
+
+DMSO | repeat_03 | 2 | 0 | 0.281967 | 0.279963 | 0.28397
+
+FK-866 | repeat_01 | 2 | 0 | 0.443915 | 0.3684 | 0.51943
+
+FK-866 | repeat_02 | 2 | 0 | 0.280199 | 0.226657 | 0.333741
+
+FK-866 | repeat_03 | 2 | 0 | 0.561532 | 0.467566 | 0.655498
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.530763 | 0.487135 | 0.574392
+
+DMSO | repeat_02 | 2 | 0 | 0.464496 | 0.45052 | 0.478472
+
+DMSO | repeat_03 | 2 | 0 | 0.548597 | 0.536079 | 0.561116
+
+FK-866 | repeat_01 | 2 | 0 | 0.837527 | 0.72661 | 0.948443
+
+FK-866 | repeat_02 | 2 | 0 | 0.623957 | 0.578819 | 0.669095
+
+FK-866 | repeat_03 | 2 | 0 | 0.748391 | 0.734511 | 0.76227
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+
+condition | biological repeat | planes | read in blocks | median | lowest | highest
+
+DMSO | repeat_01 | 2 | 0 | 0.233538 | 0.217083 | 0.249993
+
+DMSO | repeat_02 | 2 | 0 | 0.214936 | 0.193497 | 0.236374
+
+DMSO | repeat_03 | 2 | 0 | 0.291965 | 0.285033 | 0.298897
+
+FK-866 | repeat_01 | 2 | 0 | 0.26967 | 0.244431 | 0.29491
+
+FK-866 | repeat_02 | 2 | 0 | 0.258025 | 0.248825 | 0.267225
+
+FK-866 | repeat_03 | 2 | 0 | 0.451455 | 0.375414 | 0.527496
+
+## Masks
+
+➖ Fit not checked
+
+The masks the run recorded and what the mask step checked: that each file opens and holds what was declared (outlines with one number per cell, tissue or not, or parts numbered by their cell). Whether the outlines fit the image is not checked.
+
+files: 24checked: 24
+
+mask | source type | representation | images with a file
+
+Cells | Cells | instances | 12 of 12
+
+Nuclei | Nuclei | instances | 12 of 12
+
+mask | file | image | state | why
+
+Cells | Cells/DMSO/repeat_01/E08/field_01.tif | DMSO/repeat_01/E08/field_01.tif | checked
+
+Cells | Cells/DMSO/repeat_01/I15/field_03.tif | DMSO/repeat_01/I15/field_03.tif | checked
+
+Cells | Cells/DMSO/repeat_02/E08/field_05.tif | DMSO/repeat_02/E08/field_05.tif | checked
+
+Cells | Cells/DMSO/repeat_02/I15/field_06.tif | DMSO/repeat_02/I15/field_06.tif | checked
+
+Cells | Cells/DMSO/repeat_03/E08/field_08.tif | DMSO/repeat_03/E08/field_08.tif | checked
+
+Cells | Cells/DMSO/repeat_03/I15/field_06.tif | DMSO/repeat_03/I15/field_06.tif | checked
+
+Cells | Cells/FK-866/repeat_01/D19/field_04.tif | FK-866/repeat_01/D19/field_04.tif | checked
+
+Cells | Cells/FK-866/repeat_01/H04/field_03.tif | FK-866/repeat_01/H04/field_03.tif | checked
+
+Cells | Cells/FK-866/repeat_02/D19/field_05.tif | FK-866/repeat_02/D19/field_05.tif | checked
+
+Cells | Cells/FK-866/repeat_02/H04/field_07.tif | FK-866/repeat_02/H04/field_07.tif | checked
+
+Cells | Cells/FK-866/repeat_03/D19/field_01.tif | FK-866/repeat_03/D19/field_01.tif | checked
+
+Cells | Cells/FK-866/repeat_03/H04/field_03.tif | FK-866/repeat_03/H04/field_03.tif | checked
+
+Nuclei | Nuclei/DMSO/repeat_01/E08/field_01.tif | DMSO/repeat_01/E08/field_01.tif | checked
+
+Nuclei | Nuclei/DMSO/repeat_01/I15/field_03.tif | DMSO/repeat_01/I15/field_03.tif | checked
+
+Nuclei | Nuclei/DMSO/repeat_02/E08/field_05.tif | DMSO/repeat_02/E08/field_05.tif | checked
+
+Nuclei | Nuclei/DMSO/repeat_02/I15/field_06.tif | DMSO/repeat_02/I15/field_06.tif | checked
+
+Nuclei | Nuclei/DMSO/repeat_03/E08/field_08.tif | DMSO/repeat_03/E08/field_08.tif | checked
+
+Nuclei | Nuclei/DMSO/repeat_03/I15/field_06.tif | DMSO/repeat_03/I15/field_06.tif | checked
+
+Nuclei | Nuclei/FK-866/repeat_01/D19/field_04.tif | FK-866/repeat_01/D19/field_04.tif | checked
+
+Nuclei | Nuclei/FK-866/repeat_01/H04/field_03.tif | FK-866/repeat_01/H04/field_03.tif | checked
+
+Nuclei | Nuclei/FK-866/repeat_02/D19/field_05.tif | FK-866/repeat_02/D19/field_05.tif | checked
+
+Nuclei | Nuclei/FK-866/repeat_02/H04/field_07.tif | FK-866/repeat_02/H04/field_07.tif | checked
+
+Nuclei | Nuclei/FK-866/repeat_03/D19/field_01.tif | FK-866/repeat_03/D19/field_01.tif | checked
+
+Nuclei | Nuclei/FK-866/repeat_03/H04/field_03.tif | FK-866/repeat_03/H04/field_03.tif | checked
+
+Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file is checked again against its recorded fingerprint when this page is written, a label stored inside an OME-Zarr image with its own fingerprint.
+
+### Outlines per image
+
+- Cells: whole outlines in the middle image: DMSO about 33, FK-866 15 (single images: 13 to 36); in the middle image the border cuts 32 % of them
+
+- Nuclei: whole outlines in the middle image: DMSO 36, FK-866 17 (single images: 16 to 39); in the middle image the border cuts 16 % of them
+
+How outlines are counted: one per label of the mask file. An outline that touches the image border is cut, not whole. One in several pieces is one outline. Every one counts, however small: specks left by the segmentation count too, so an image with few real cells can be missed.
+
+### Suggested relationships
+
+Computed by the mask step from the mask files the run recorded: the same paths, types, images and axes, with the fingerprints bound when their headers were read. Written to mask_relationships.json, SHA-256 CHECKSUM.
+
+Objects without a partner
+
+- Cells with no Nuclei inside: 58 of 451 (13 %)
+
+Some can be real; many can mean that one of the two segmentations missed objects or found false ones. Open a few images with their masks.
+
+Mask types (suggested kinds)
+
+Mask | Declared kind | Kind (suggested) | Images | Objects | Median pieces per label
+
+Cells | instances | one object per label | 12 | 451 | 1
+
+Nuclei | instances | one object per label | 12 | 393 | 1
+
+Relationships found
+
+Mask | Relationship (suggested) | Other mask | Objects inside | Other mask's objects with 0/1/2/3+ | Outside the other mask | Split between two of its objects | Equally in two or more of its objects (no parent)
+
+Nuclei | inside | Cells | 393 of 393 | 58/393/0/0 | 0 | 0 | 0
+
+Hierarchy (direct parents only) Cells Nuclei
+
+Thresholds: the defaults.
+
+Suggestions from overlap evidence, not established biological relationships.
+
+## Conditions
+
+What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive only: no condition is compared with another and no test is made.
+
+Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare cells or images. Only the number of repeats is looked at here; this page does not compare the conditions.
+
+condition | compared with | biological repeats | technical repeats | images | planes | channels
+
+DMSO | | 3 | 6 | 6 | 6 | AGP, DNA, Mito
+
+FK-866 | | 3 | 6 | 6 | 6 | AGP, DNA, Mito
+
+The biological repeat is the unit of replication: images and planes are observations within a repeat, and a condition with more images is not better replicated. Cells or images can still be compared between conditions, as an exploration.
+
+### How each condition was imaged
+
+condition | AGP: middle brightness | AGP: brightest pixels | DNA: middle brightness | DNA: brightest pixels | Mito: middle brightness | Mito: brightest pixels
+
+DMSO | 5,182 | 19,556 | 1,216 | 22,898 | 2,372 | 8,882
+
+FK-866 | 3,542 | 18,366 | 976 | 26,061 | 2,318 | 13,753
+
+Settings that differ between images, and the middle image's brightness. A difference between conditions can come from the microscope, the staining or the condition.
+
+### Intensity of each repeat, by condition
+
+AGP
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per biological repeat: the median of its pooled pixels in AGP. The unit is the biological repeat, so a condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+
+condition | biological repeats | planes | lowest repeat median | highest
+
+DMSO | 3 | 6 | 4525 | 5777
+
+FK-866 | 3 | 6 | 2960 | 5247
+
+DNA
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per biological repeat: the median of its pooled pixels in DNA. The unit is the biological repeat, so a condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+
+condition | biological repeats | planes | lowest repeat median | highest
+
+DMSO | 3 | 6 | 1098 | 1299
+
+FK-866 | 3 | 6 | 808 | 1104
+
+Mito
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+One point per biological repeat: the median of its pooled pixels in Mito. The unit is the biological repeat, so a condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+
+condition | biological repeats | planes | lowest repeat median | highest
+
+DMSO | 3 | 6 | 1163 | 2804
+
+FK-866 | 3 | 6 | 918 | 2541
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
+
+## What it cannot tell
+
+What this page cannot tell you, whatever the chips say.
+
+- No warning means that the checks that were made found nothing. Each section says which checks could not be made.
+
+- Whether a stain is what its label says. Two channels exchanged in the same way everywhere are not seen.
+
+- Why a repeat or an image differs: it can be the microscope, the preparation or the biology.
+
+- Whether the conditions were imaged with the same exposure, laser or lamp power and gain: these settings are not read from the files.
+
+- Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
+
+- Whether an image is in focus. The image measures describe: a bright area is not always cells, a low local variance is not always blur, and uneven tiles can be the sample or the light.
+
+- Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
+
+- Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
+
+- What a typical image looks like: the pictures are examples chosen by a rule.
+
+- Whether the files changed since: the page shows the run it names at the top.

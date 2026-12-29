@@ -10,112 +10,41 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from ._report_text import texts
 from .description_rules import SINGLE
 from .illumination import (
     ASSESSED,
-    COLOUR,
     CORNER_LIMIT,
-    FEW,
     FIELD,
     MIN_IMAGES,
     MIN_SIDE,
-    NO_LIGHT,
-    NO_VALUES,
-    REUSED,
-    SAME_SCENE,
     SHADOW_DEPTH,
-    SMALL,
-    VOLUME,
-    ZEROS,
     flagged,
     picture_corners,
 )
 from .image_check_limits import LIGHT_CORNER, LIGHT_FEWEST
-from .validation import plural
 
-WHY = {
-    FEW: f"fewer than {LIGHT_FEWEST} images; with so few, a sample that happens "
-    "to lie in one place looks like uneven light",
-    COLOUR: "colour (RGB) images are not checked",
-    VOLUME: "images kept as Z-stacks are not checked",
-    SMALL: f"the images are under {MIN_SIDE} pixels wide or high",
-    REUSED: "images were taken over from an earlier run without reading them again. To check "
-    "them, run again and recompute everything (command line: --mode full)",
-    SAME_SCENE: "every image is bright at the same place, as in one position imaged many times, "
-    "with a bright reflection or with a sample that always lies in the middle, so the light cannot "
-    "be told from the sample. A shadow may be there: look at a few images",
-    NO_LIGHT: "the usual image has nearly the same value everywhere, as with few labelled objects "
-    "on an even background, in images already corrected or in saturated images, so a shadow "
-    "would not show",
-    NO_VALUES: "too few images can be used: in the others at least half of the image is zero, or a "
-    "pixel is not a number",
-    ZEROS: "the same part of the images is zero, as with a black border, dead columns of the "
-    "camera or a background cut to zero, so the light cannot be measured there",
-}
+say = texts("light")
+
+WHY = say("why", light_fewest=LIGHT_FEWEST, min_side=MIN_SIDE)
 """Why a group is not assessed, by reason."""
 
-NOT_IN_RUN = "Not assessed in this run: its report holds no light check."
-NOTHING = (
-    "Nothing found: no fixed shadow, and no corner more than 20 % darker than the centre, in what "
-    "was assessed."
-)
-NOTHING_SOME = "Nothing found in what was assessed."
+NOT_IN_RUN = say("not_in_run")
+NOTHING = say("nothing")
+NOTHING_SOME = say("nothing_some")
 """The same where some repeats have too few images for all of it (:data:`FEW_IMAGES`)."""
-FEW_IMAGES = (
-    f"Where a repeat has {LIGHT_FEWEST} to {MIN_IMAGES - 1} images, only strong uneven light is "
-    f"looked for (a corner more than {100 * (1 - LIGHT_CORNER):.0f} % darker than the centre; this "
-    "limit is provisional), and no fixed shadow: with so few images, a sample that lies in one "
-    "place looks like one."
+FEW_IMAGES = say(
+    "few_images",
+    light_fewest=LIGHT_FEWEST,
+    min_images=MIN_IMAGES - 1,
+    percent=100 * (1 - LIGHT_CORNER),
 )
-LIMITS = (
-    "Pixel values are used as stored: a camera offset (the value of an image without light) is "
-    "not taken off. With an offset, shadows and dark corners look weaker than they are, and can "
-    "be missed altogether.",
-    "A shadow in only some images of a repeat looks weaker, or is missed.",
-)
+LIMITS = say("limits")
 """What the values cannot tell, said whenever something was assessed."""
-MEANING = (
-    "If this is the light, what lies at a dark place looks dimmer than it is, so part of a "
-    "difference in brightness is the place in the image. If it is the sample, the pattern is real.",
-    "Uneven lighting gives dark corners, and dirt in the light path a shadow. When only one side "
-    "is dark, the light may be tilted, or the sample, which then leaves the focus or the Z-stack "
-    "there. A sample with a structure of its own (fibres, tissue), one that always lies at the "
-    "same place (a pattern, a spheroid, a round well), or a border added to the images can look "
-    "the same.",
-)
+MEANING = say("meaning")
 """What a finding means, the same for every repeat."""
-ONE_REPEAT = (
-    "The images are grouped by biological repeat, so this shadow and the repeat cannot be told "
-    "apart: a difference between repeats can come from the light."
-)
-EVERY_REPEAT = (
-    "Every repeat has a shadow. Where the pictures show the same one, it changes the repeats "
-    "alike; where they differ, a difference between repeats can come from the light."
-)
-_LOOK = (
-    "Look at the picture{where}, then at a few images: is it the light or the sample? A blank "
-    "image (no sample) taken with the same settings shows the light alone."
-)
-_ALIGN = (
-    "If it is the light, not your sample: before the next acquisition, have the alignment of the "
-    "lamp or laser and the field stop checked. Cleaning does not cure it. If the sample was "
-    "tilted, level it next time."
-)
-_CLEAN = (
-    "If the shadow is dirt, not your sample: clean the light path (camera window, filters, "
-    "objective) before the next acquisition."
-)
-_CORRECT = (
-    "If it is the light: before you measure intensities in these images, use a flat-field "
-    "(shading) correction made for this repeat and channel (for example with BaSiC or "
-    "CellProfiler), from blank images if you have them. One made from the images themselves can "
-    "also remove a pattern of the sample. If it is the sample, do not correct it. "
-    "Preprocessing corrects nothing."
-)
-_UNTIL_THEN = (
-    "Until you know, do not compare the brightness in a dark area with that elsewhere in the "
-    "image, also not inside one repeat."
-)
+ONE_REPEAT = say("one_repeat")
+EVERY_REPEAT = say("every_repeat")
 
 
 def what_to_do(where: str, data: Mapping) -> tuple[str, ...]:
@@ -124,9 +53,9 @@ def what_to_do(where: str, data: Mapping) -> tuple[str, ...]:
     Cleaning is for a fixed shadow only, the alignment for dark corners only.
     """
     found = [entry for entry in data["groups"] if flagged(entry)]
-    causes = (("uneven", _ALIGN), ("shadow", _CLEAN))
+    causes = (("uneven", say("align")), ("shadow", say("clean")))
     asked = [step for key, step in causes if any(entry[key] for entry in found)]
-    return (_LOOK.format(where=where), *asked, _CORRECT, _UNTIL_THEN)
+    return (say("look", where=where), *asked, say("correct"), say("until_then"))
 
 
 @dataclass(frozen=True)
@@ -144,7 +73,7 @@ def _names(channels: Sequence[str]) -> str:
     return ", ".join(channels)
 
 
-EVERY = "all images (repeats not described)"
+EVERY = say("every")
 """Said in place of a repeat's name where nobody described the repeats."""
 
 
@@ -161,15 +90,15 @@ def dark_corners(entry: Mapping) -> str:
     """
     dark = {name for name, value in picture_corners(entry).items() if value < CORNER_LIMIT}
     if not dark:
-        return "At least one corner is"
+        return say("at_least_one_corner")
     if len(dark) == 4:
-        return "The corners are"
+        return say("corners")
     if len(dark) == 1:
-        return f"The image towards the {dark.pop()} corner is"
+        return say("towards_corner", corner=dark.pop())
     sides = {side for name in dark for side in name.split() if all(side in n for n in dark)}
     if sides:
-        return f"The {sides.pop()} of the image is"
-    return f"The {' and '.join(sorted(dark))} corners are"
+        return say("one_side", side=sides.pop())
+    return say("named_corners", dark=" and ".join(sorted(dark)))
 
 
 def _percent(share: float) -> str:
@@ -212,19 +141,19 @@ def _observation(group: str, entries: Sequence[Mapping], repeat: str) -> Observa
         worst = max(shadows, key=lambda entry: entry["shadow_depth"])
         area = max(entry["shadow_area"] for entry in shadows)
         sentences.append(
-            f"One or more dark areas are at the same place in "
-            f"{EVERY if group == SINGLE else f'the images of repeat {group}'}, in "
-            f"{_names([entry['channel'] for entry in shadows])}: up to "
-            f"{_percent(worst['shadow_depth'])} darker than their surroundings (in "
-            f"{worst['channel']}), and up to {_percent(area)} of the image in all."
+            say(
+                "shadow_found",
+                every=EVERY if group == SINGLE else say("repeat_images", group=group),
+                entry=_names([entry["channel"] for entry in shadows]),
+                worst=_percent(worst["shadow_depth"]),
+                worst_channel=worst["channel"],
+                area=_percent(area),
+            )
         )
     if uneven:
         dark = [entry["darkest_corner"] for entry in uneven]
         span = f"{min(dark):.2f}" + (f" to {max(dark):.2f}" if max(dark) > min(dark) else "")
-        text = (
-            f"The light is uneven in {_names([entry['channel'] for entry in uneven])}: the "
-            f"darkest corner has {span} times the brightness of the centre."
-        )
+        text = say("uneven_found", entry=_names([entry["channel"] for entry in uneven]), span=span)
         for entry in uneven:
             if corners := picture_corners(entry):
                 corners[min(corners, key=corners.get)] = entry["darkest_corner"]  # as recorded
@@ -233,7 +162,7 @@ def _observation(group: str, entries: Sequence[Mapping], repeat: str) -> Observa
         sentences.append(text)
     if shadows and repeat:
         sentences.append(repeat)
-    title = "A fixed shadow in the images" if shadows else "Uneven light"
+    title = say("shadow_title") if shadows else say("uneven_title")
     shown = next((entry for entry in entries if "picture" in entry), None)
     return Observation(
         group,
@@ -253,7 +182,7 @@ def not_assessed(data: Mapping) -> list[str]:
             groups = sorted({entry["repeat_group"] for entry in entries})
             where = "" if groups == [SINGLE] else f"{in_repeats(groups)}; "
             channels = _names(list(dict.fromkeys(entry["channel"] for entry in entries)))
-            lines.append(f"Not assessed ({where}{channels}): {why}.")
+            lines.append(say("not_assessed", where=where, channels=channels, why=why))
     return lines
 
 
@@ -265,10 +194,7 @@ def weak_limits(data: Mapping) -> list[str]:
         return []
     named = _names([f"{in_repeats([e['repeat_group']])} {e['channel']}" for e in weak])
     limit = _percent(max(entry["shadow_limit"] for entry in weak))
-    return [
-        f"The images differ much from each other in {named}: shadows under about {limit} are "
-        "missed there, and stronger ones can be. More images make the check finer."
-    ]
+    return [say("weak", named=named, limit=limit)]
 
 
 def light_lines(data: Mapping) -> list[str]:
@@ -278,16 +204,14 @@ def light_lines(data: Mapping) -> list[str]:
         return []
     assessed = sum(entry["status"] == ASSESSED for entry in light["groups"])
     count = len(light["groups"])
-    lines = [
-        f"Light (fixed shadows, uneven light): {assessed} of {plural(count, 'group')} assessed"
-    ]
+    lines = [say("assessed", assessed=assessed, count=count)]
     told = observations(light)
     for observation in told:
         lines.append(f"  {observation.title}")
         lines.extend(f"    {sentence}" for sentence in observation.sentences)
     if told:
         lines.extend(f"  {sentence}" for sentence in MEANING)
-        lines.extend(f"  To do: {step}" for step in what_to_do(" in report.html", light))
+        lines.extend(say("to_do", step=step) for step in what_to_do(say("report_html"), light))
     elif assessed:
         lines.append(f"  {nothing(light)}")
     if assessed:

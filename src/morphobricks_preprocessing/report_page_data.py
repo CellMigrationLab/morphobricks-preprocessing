@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 
+from ._report_text import texts
 from .frame_intervals import (
     FRAME_INTERVAL_TOLERANCE,
     REGULARITY_TOLERANCE,
@@ -18,10 +19,11 @@ from .frame_intervals import (
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .recorded_sizes import PIXELS
-from .report_kit import esc, table_html
+from .report_kit import esc, note_html, table_html
 from .report_page_model import PageInputs
-from .validation import agree, plural
 from .z_steps import EVEN_TOLERANCE, Z_STEP_TOLERANCE, z_step_lines, z_step_rows
+
+say = texts("data")
 
 MAX_ROWS = 500
 """Rows of the channels table at most; the manifest records them all."""
@@ -32,7 +34,7 @@ def _size(entry: FileEntry, role: str) -> tuple[str, str]:
     for size in entry.pixel_sizes:
         if size.role == role and size.value is not None:
             return f"{size.value:g} {size.unit or ''}".strip(), size.source or ""
-    return "not recorded", ""
+    return say("not_recorded")
 
 
 def step_tables_html(report: Mapping) -> str:
@@ -40,31 +42,22 @@ def step_tables_html(report: Mapping) -> str:
 
     From the run's report; empty when it records neither (no T role, no stack along Z).
     """
-    times = (
-        "Read from the image metadata, never guessed. Times within "
-        f"{FRAME_INTERVAL_TOLERANCE:.0%} of each other count as the same; images and conditions "
-        "with different times are the warning different_frame_intervals (the run goes on). "
-        "An image without a recorded time is not compared; a time-lapse where only some images "
-        "record one is the warning missing_frame_interval. Frames are regular when every step is "
-        f"within {REGULARITY_TOLERANCE:.0%} of the mean step."
+    times = say(
+        "times_note",
+        frame_interval_tolerance=FRAME_INTERVAL_TOLERANCE,
+        regularity_tolerance=REGULARITY_TOLERANCE,
     )
-    steps = (
-        "The Z step is read from the image metadata or stated by you, never guessed. Steps within "
-        f"{Z_STEP_TOLERANCE:.0%} of each other count as the same; images and conditions with "
-        "different steps are the warning different_z_steps (the run goes on). The plane positions "
-        "(OME PositionZ) only tell whether the planes are evenly spaced: every distance within "
-        f"{EVEN_TOLERANCE:.0%} of the mean."
-    )
+    steps = say("z_step_note", z_step_tolerance=Z_STEP_TOLERANCE, even_tolerance=EVEN_TOLERANCE)
     parts = (
-        ("Time between frames", interval_lines(report), interval_rows(report), times,
-         ("image", "frames", "time between frames", "from")),
-        ("Z step", z_step_lines(report), z_step_rows(report), steps,
-         ("image", "planes", "Z step", "from", "spacing")),
+        (say("time_between_frames"), interval_lines(report), interval_rows(report), times,
+         say("times_columns")),
+        (say("z_step"), z_step_lines(report), z_step_rows(report), steps,
+         say("z_step_columns")),
     )  # fmt: skip
     return "".join(
         f"<h3>{title}</h3><ul>{''.join(f'<li>{esc(line.strip())}</li>' for line in lines)}</ul>"
         + table_html(headers, rows, numeric=(1,))
-        + f'<p class="note">{esc(note)}</p>'
+        + note_html(note)
         for title, lines, rows, note, headers in parts
         if rows
     )
@@ -72,7 +65,9 @@ def step_tables_html(report: Mapping) -> str:
 
 def calibrated(files: Sequence[FileEntry]) -> int:
     """Return how many images have a recorded pixel size for both X and Y."""
-    return sum(1 for f in files if "not recorded" not in (_size(f, "X")[0], _size(f, "Y")[0]))
+    return sum(
+        1 for f in files if say("interval_not_recorded") not in (_size(f, "X")[0], _size(f, "Y")[0])
+    )
 
 
 def stated_in_pixels(entry: FileEntry) -> bool:
@@ -100,17 +95,10 @@ def pixels_line(files: Sequence[FileEntry]) -> str:
     """
     found = []
     if stated := sum(map(stated_in_pixels, files)):
-        found.append(
-            f"{stated} of {plural(len(files), 'image')} {agree(range(stated), 'is', 'are')} "
-            "measured in pixels, as you stated; lengths cannot be compared in micrometres."
-        )
+        found.append(say("in_pixels", stated=stated, n=len(files)))
     if steps := sum(step_in_pixels(f) and not stated_in_pixels(f) for f in files):
         stacks = sum(f.image_kind == VOLUME for f in files)
-        found.append(
-            f"{steps} of {plural(stacks, 'Z-stack')} "
-            f"{agree(range(steps), 'has its Z step', 'have their Z step')} in pixels, as you "
-            "stated; depths cannot be compared in micrometres."
-        )
+        found.append(say("depths_in_pixels", steps=steps, stacks=stacks))
     return " ".join(found)
 
 
@@ -118,7 +106,7 @@ def calibration_table(files: Sequence[FileEntry]) -> str:
     """Return the recorded pixel sizes and their sources, with how many images have each."""
     found = Counter((*_size(f, "X"), *_size(f, "Y")) for f in files)
     rows = [(x, xs or "-", y, ys or "-", n) for (x, xs, y, ys), n in sorted(found.items())]
-    return table_html(("X", "X from", "Y", "Y from", "images"), rows, numeric=(4,))
+    return table_html(say("pixel_columns"), rows, numeric=(4,))
 
 
 def dimensions_table(files: Sequence[FileEntry]) -> str:
@@ -128,9 +116,7 @@ def dimensions_table(files: Sequence[FileEntry]) -> str:
         for f in files
     )
     rows = [(*key, n) for key, n in sorted(found.items())]
-    return table_html(
-        ("stored axes", "roles", "roles from", "planes per image", "images"), rows, numeric=(3, 4)
-    )
+    return table_html(say("axes_columns"), rows, numeric=(3, 4))
 
 
 def channels_table(inputs: PageInputs) -> str:
@@ -148,7 +134,7 @@ def channels_table(inputs: PageInputs) -> str:
         for f in inputs.manifest.files
     )
     rows = [(*key, n) for key, n in sorted(found.items())]
-    headers = ("condition", "biological repeat", "technical repeat", "channel IDs", "header names")
+    headers = say("names_columns")
     return table_html(
         (*headers, "images"),
         rows[:MAX_ROWS],
@@ -170,19 +156,19 @@ def declared_channels_html(inputs: PageInputs) -> str:
     rows = [
         (
             channel,
-            (declared[channel].display_name or "") if channel in declared else "not declared",
-            ", ".join(sorted(names.get(channel, ()))) or "none in the headers",
+            (declared[channel].display_name or "") if channel in declared else say("not_declared"),
+            ", ".join(sorted(names.get(channel, ()))) or say("none_headers"),
         )
         for channel in ids
     ]
-    return table_html(("channel ID", "declared name", "names in the image headers"), rows)
+    return table_html(say("channel_columns"), rows)
 
 
 def technical_table(inputs: PageInputs, units: Mapping[tuple[str, str, str], int]) -> str:
     """Return the images of each technical repeat; what nobody described is called that."""
     rows = [(*inputs.place(unit), n) for unit, n in sorted(units.items())]
-    headers = ("condition", "biological repeat", "technical repeat", "images")
-    return "<h3>Images per technical repeat</h3>" + table_html(headers, rows, numeric=(3,))
+    headers = say("counts_columns")
+    return (f"<h3>{say('counts_title')}</h3>") + table_html(headers, rows, numeric=(3,))
 
 
 __all__ = [

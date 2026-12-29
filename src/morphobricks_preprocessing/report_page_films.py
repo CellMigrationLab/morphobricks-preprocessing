@@ -20,9 +20,10 @@ from dataclasses import dataclass, replace
 
 from morphobricks_normalization.summaries import ImageSummary
 
+from ._report_text import texts
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
-from .report_kit import esc
+from .report_kit import esc, legend_html, note_html
 from .report_limits import ReportLimits
 from .report_page_design import condition_text, messages_html, picture_html
 from .report_page_findings import recorded_value, unbound_fold
@@ -30,7 +31,8 @@ from .report_page_front import listed_time_points, series_of, time_of
 from .report_page_model import PageInputs
 from .report_page_repeats import HIGH
 from .report_page_svg import number, time_graph, times
-from .validation import plural
+
+say = texts("films")
 
 FILMS = 6
 """Films shown at most, unless there are more conditions."""
@@ -40,10 +42,7 @@ CHANNELS = 4
 """Channels of a film whose brightness is drawn at most."""
 SIDE = 256
 """Pixels on the long side of a film's pictures at most: three small ones for each film."""
-SLOW_CHANGE = (
-    "A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the "
-    "biology. Do not compare brightness between time points until you know which."
-)
+SLOW_CHANGE = say("slow_change")
 """What a slow change can be, and what not to do before that is known: never called usual."""
 _PLACES = {1: ("",), 2: ("First", "Last"), 3: ("First", "Middle", "Last")}
 
@@ -190,19 +189,27 @@ def _change(limits: ReportLimits, film: Film, channel: str, found: Sequence[Imag
     low, high = min(known, key=lambda k: k[0]), max(known, key=lambda k: k[0])
     fold = unbound_fold(limits, one, first, other, last)
     change = "" if fold is None else f" ({times(fold, limits.film_change_fold_limit)})"
-    return (
-        f"{channel}, brightest pixels: {number(first)} at time point {start} and {number(last)} at "
-        f"time point {end}{change}. Lowest "
-        f"{number(low[0])} (time point {low[1]}), highest {number(high[0])} (time point {high[1]})."
+    return say(
+        "graph_label",
+        channel=channel,
+        first=number(first),
+        start=start,
+        last=number(last),
+        end=end,
+        change=change,
+        low=number(low[0]),
+        low_place=low[1],
+        high=number(high[0]),
+        high_place=high[1],
     )
 
 
 def _film(inputs: PageInputs, index: int, film: Film) -> str:
     """Return one film's pictures and graphs; empty when it has neither."""
-    count = f"of {len(film.points)} time points"
+    count = say("of_time_points", n=len(film.points))
     places = [f"{word} {count}" for word in _PLACES[len(film.shown)]]
     if film.dark is not None:
-        places = ["The one before", f"Dark in {film.dark[1]}", "The one after"]
+        places = list(say("dark_pictures", dark=film.dark[1]))
     pictures = "".join(
         picture_html(inputs.pictures.get(film_key(index, i)), word, hot=bool(film.dark) and i == 1)
         for i, word in enumerate(places)
@@ -213,14 +220,14 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
         middle, high = [s.median[i] for s in found], [s.p_high[i] for s in found]
         if graph := time_graph(channel, film.labels, middle, high):
             change = _change(inputs.limits, film, channel, found)
-            graphs += graph + (f'<p class="figure-legend">{esc(change)}</p>' if change else "")
+            graphs += graph + (legend_html(change) if change else "")
     if not pictures and not graphs:
         return ""
     body = f"<h3>{esc(film.name)}</h3><p>{esc(condition_text(inputs, film.condition))}</p>"
     body += f'<div class="pictures">{pictures}</div>' if pictures else ""
     if len(channels) > CHANNELS:
-        graphs += f'<p class="note">The first {CHANNELS} of {len(channels)} channels.</p>'
-    return body + (graphs or '<p class="note">No brightness over time: not recorded.</p>')
+        graphs += note_html(say("channels_left_out", channels=CHANNELS, n=len(channels)))
+    return body + (graphs or note_html(say("no_graph")))
 
 
 def films_overview(
@@ -232,32 +239,21 @@ def films_overview(
     body = "".join(_film(inputs, i, film) for i, film in enumerate(shown))
     if not body:
         return None
-    intro = (
-        "Look for a time point that is dark, blurred, shifted or empty, and for a signal that "
-        "fades or grows. The pictures are small and show three time points only, and only the "
-        "brightness was checked over time: play each film from start to end. The pictures of one "
-        "film share one grey range."
-    )
+    intro = say("intro")
     if any(film.dark for film in shown):
-        intro += " Films with a dark time point come first, with the ones before and after it."
+        intro += say("dark_first")
     if len(shown) < len(every):
-        intro += (
-            f" {len(shown)} of {plural(len(every), 'film')} are shown, from as many conditions and "
-            "repeats as there is room for; the others are named below."
-        )
+        intro += say("films_left_out", n=len(shown), every=len(every))
     if any(f.image_kind == VOLUME and f.t_count > 1 for f in files):
-        intro += " Z-stacks over time are not shown here: only their first time point is pictured."
+        intro += say("stacks_not_shown")
     left = sorted({film.name for film in every} - {film.name for film in shown})
     if left:
-        body += f"<h3>Not shown: {plural(len(left), 'film')}</h3>"
+        body += f"<h3>{say('not_shown', n=len(left))}</h3>"
         body += messages_html(left, inputs.roots)
-    body += (
-        '<p class="note">Each point of a graph is one time point: all pixels of the image, '
-        f"background included. {SLOW_CHANGE} A sudden change can be a fault.</p>"
-    )
-    title = "Films: first, middle and last time point"
+    body += note_html(say("how_to_read"))
+    title = say("title")
     if any(film.dark for film in shown):
-        title += ", or a dark one and its neighbours"
+        title += say("title_dark")
     return "films", title, intro, body
 
 

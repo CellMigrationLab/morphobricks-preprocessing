@@ -1,0 +1,41 @@
+# Words used in more than one part of the page: chips, tables, and small notes.
+
+no_warnings = "No warnings"
+please_check = "Please check"
+fit_not_checked = "Fit not checked"
+partly_checked = "Partly checked"
+not_checked = "Not checked"
+not_applicable = "Not applicable"
+look_here_first = "Look here first"
+know = "Know this"
+find_one = "Find one of {n} {lower}"
+output_folders_files = "the output folder's files"
+show_all_rows = "Show all {n} rows"
+rows_shown_others = "{n} of {total} rows shown; the others are in {where}."
+light_dark = "Light / dark"
+mask_validation_started_after = """
+<strong>Mask validation was started after this page was written.</strong> Its masks section may
+no longer apply. The page is written again when the mask step finishes; if this notice stays,
+the step stopped: run it again."""
+not_yet_checked = "not yet checked"
+no_longer = "validation no longer applies"
+left_out = "it is over the page's limits for pictures"
+no_pooled_values = "No pooled values: the page was built without the histogram rows."
+all_images = ["all images", "not described"]
+single = ["condition '{single}', biological repeat '{single}'", "this run"]
+single_repeat = [", biological repeat '{single}'", ""]
+run = "the run"
+this_image = "this image"
+typical_one = "a typical one"
+bounds = ["at most", "at least"]
+median_intensity = "median intensity"
+image_channel = "Image {path}, channel {channel}: its "
+needs_javascript = "This figure needs JavaScript; its numbers are in the table below it."
+no_rows = "No pooled values: the histogram table has no rows."
+partial = """
+No pooled values per repeat: in some repeat a channel is in only some planes, and it is never
+pooled over the planes that have it without your choice (A_SCOPE_INCOMPLETE). The curves leave
+out such repeats too."""
+small_differences = """
+{n:,} {n:image/images} {differ} less than {image_fold_limit:g}-fold from the others of the same
+repeat, or only by a few grey levels: not listed, all in {report_text_filename}."""
