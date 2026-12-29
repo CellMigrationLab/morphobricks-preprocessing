@@ -9,12 +9,13 @@ in_each = " in each"
 biological_repeat = "biological repeat"
 repeats_range = "{n:,} {n:condition/conditions}, {fewest} to {most} biological repeats in each"
 no_condition = "no condition described"
+objects = "single objects"
 enough = "Enough biological repeats:"
-cells = "You can compare cells or images between conditions, as an exploration."
-unknown = "{ENOUGH} not known. {CELLS}"
+explore_only = "You can compare {objects} or images between conditions, as an exploration."
+unknown = "{ENOUGH} not known. {EXPLORE_ONLY}"
 one = """
 This run has one condition, so there are no conditions to compare. You can still compare its
-cells or images with each other, as an exploration."""
+{objects} or images with each other, as an exploration."""
 short = "comparing conditions is an exploration"
 needed = """
 To say that a difference is reproducible, at least {min_reproducible} biological repeats per
@@ -46,14 +47,14 @@ reproducible."""
 one_repeat_each = """
 {EXPLORE} Each condition has one biological repeat, so this cannot show that a difference is
 reproducible."""
-explore = "{ENOUGH} no. {CELLS}"
+explore = "{ENOUGH} no. {EXPLORE_ONLY}"
 one_repeat_some = """
 {EXPLORE} {single} {n:has/have} one biological repeat, so this cannot show that a difference
 from the other conditions is reproducible. {NEEDED}"""
 design = "{EXPLORE} The design has {design_text}. {NEEDED}"
 enough_yes = """
 {ENOUGH} yes. The design has {design_text}, so whether a difference is reproducible can be
-checked across repeats. You can also compare cells or images. Only the number of repeats is
+checked across repeats. You can also compare {objects} or images. Only the number of repeats is
 looked at here; this page does not compare the conditions."""
 channel_missing = """
 Channel {channel} was not imaged in {absent}, so it cannot be compared between {those} and the

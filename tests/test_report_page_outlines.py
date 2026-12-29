@@ -53,8 +53,8 @@ from report_page_fixtures import intensity, render_page, with_findings
 EACH = 6
 OUTLINES = ">outlines</th>"
 COMPARE = (
-    "You can compare the cells themselves (exploratory). An image with few cells then adds "
-    "little to the result. To say that a difference is reproducible, compare at least 3 "
+    "You can compare Cells, Nuclei with each other (exploratory). An image with few of them "
+    "then adds little to the result. To say that a difference is reproducible, compare at least 3 "
     "biological repeats."
 )
 

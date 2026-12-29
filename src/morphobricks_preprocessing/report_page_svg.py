@@ -202,7 +202,8 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
         f'</span><span><i class="dot calm">{say("other_repeats_order")}</span>'
         "</p>"
     )
-    caption = say("images_label", channel=channel, measure=measure, few=few)
+    line = say("images_mean") if any(len(members) > 2 for members in clusters.values()) else ""
+    caption = say("images_label", channel=channel, measure=measure, line=line, few=few)
     plot = _svg(width, 252, body, say("images_aria", channel=channel, measure=measure))
     return key + plot + legend_html(caption)
 

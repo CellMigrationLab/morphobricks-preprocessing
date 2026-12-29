@@ -26,6 +26,7 @@ from morphobricks_preprocessing.report_page_design import (
     PAIR,
     TIME_POINTS,
     comparison_text,
+    short_comparison,
     shown_repeats,
 )
 from morphobricks_preprocessing.report_page_findings import flagged_measures, shared_shifts
@@ -68,10 +69,10 @@ def with_files(inputs, **change):
     return replace(inputs, manifest=replace(inputs.manifest, files=files))
 
 
-def one_line(page, cards=None):
-    """The line of the first card that says the experiment in one."""
+def found_line(page, cards=None):
+    """The line of the first card that says what was found."""
     markup = experiment_card(page, actions(page, ()) if cards is None else cards)
-    return markup.split("In one line:</strong>")[1].split("</p>")[0]
+    return markup.split("What was found:</strong>")[1].split("</p>")[0]
 
 
 # Uneven light -------------------------------------------------------------------------------
@@ -105,6 +106,19 @@ def test_a_fold_says_that_the_offset_makes_it_smaller_where_it_stands(inputs):
     assert esc(OFFSET) not in svg.fold_map(inputs, tissue)
 
 
+def test_the_legend_names_the_line_of_the_mean_only_where_one_is_drawn(inputs):
+    def strip(images):
+        days = {"day1": images, "day2": [(3 * a, 3 * b) for a, b in images]}
+        found = intensity({"A": days, "B": days})
+        page = with_findings(inputs, found)
+        (shift, *_) = shared_shifts(page, found)
+        return svg.repeat_strip(page, found, shift)
+
+    two, three = strip([(100, 900)] * 2), strip([(100, 900)] * 3)
+    assert 'class="mean"' not in two and "Lines: the mean" not in two
+    assert 'class="mean"' in three and "Lines: the mean" in three
+
+
 # Kept Z-stacks ------------------------------------------------------------------------------
 
 
@@ -114,7 +128,7 @@ def test_kept_stacks_say_that_their_brightness_was_not_compared(inputs):
     said = " ".join(setting_facts(kept))
     assert "Brightness and background were not compared" in said
     assert "Make a maximum projection" in quality_gap(kept)
-    assert "brightness not compared between the conditions" in one_line(kept)
+    assert "brightness not compared between the conditions" in found_line(kept)
     issue = {"code": "x", "severity": "warning", "message": "M.", "paths": [], "action": "A."}
     kept = replace(kept, run_report={"issues": [issue]})
     assert "nothing else was found" not in data_section(kept).headline
@@ -139,7 +153,7 @@ def test_stacks_beside_plane_images_are_said_to_be_left_out(inputs, stacks, said
     )
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
     assert unmeasured(page).startswith(said) and "not compared between" not in unmeasured(page)
-    line = one_line(page, [])
+    line = found_line(page, [])
     assert "brightness of the Z-stacks not compared" in line
     assert "brightness not compared between" not in line
 
@@ -221,20 +235,28 @@ def test_the_table_of_warnings_gives_the_same_advice_on_pairing_as_the_card(inpu
     assert PAIR.replace("'", "&#x27;") in body and "M. Pair the folders." not in body
 
 
-# In one line ----------------------------------------------------------------------------------
+# In short ----------------------------------------------------------------------------------
 
 
-def test_the_one_line_holds_what_the_cards_say_and_points_to_them(inputs):
+def test_the_first_card_holds_what_the_cards_say_and_points_to_them(inputs):
     page = with_findings(inputs, intensity(DIM_DAY))
-    line = one_line(page)
+    line = found_line(page)
     assert "day2 is the dimmest repeat in DNA" in line
-    assert f"; {len(actions(page, ()))} things to look at in all, listed below." in line
+    top = experiment_card(page, actions(page, ()))
+    answer = (
+        f"In short: {short_comparison(page)}; {len(actions(page, ()))} things to look at before"
+    )
+    assert answer in top and top.index("In short:") < top.index("<ul>") < top.index(
+        "What was found"
+    )
     said = Action("check", "Long title", "", (), short="30 % of the Cells have no Nuclei inside")
-    line = one_line(inputs, [said])
-    assert "30 % of the Cells have no Nuclei inside" in line and "1 thing to look at" in line
+    line = found_line(inputs, [said])
+    assert "30 % of the Cells have no Nuclei inside" in line
+    assert "1 thing to look at before" in experiment_card(inputs, [said])
+    assert "no check flagged anything" in experiment_card(inputs, [])
 
 
-def test_the_one_line_names_a_size_only_when_it_is_a_setting(inputs):
+def test_the_first_card_names_a_size_only_when_it_is_a_setting(inputs):
     first = inputs.manifest.files[0]
 
     def line(**sides):
@@ -244,11 +266,11 @@ def test_the_one_line_names_a_size_only_when_it_is_a_setting(inputs):
             for i, n in enumerate(sizes)
         )
         page = replace(inputs, manifest=replace(inputs.manifest, files=files))
-        line = one_line(page, [])  # and the list of facts above it names the same settings
+        line = found_line(page, [])  # and the list of facts above it names the same settings
         assert ("Image size: " in " ".join(setting_facts(page))) is ("image size" in line)
         return line
 
-    assert "; image size differs between the conditions" in line(a=(64, 64), b=(32, 32))
+    assert "image size differs between the conditions" in line(a=(64, 64), b=(32, 32))
     assert "image size" not in line(a=(64, 60), b=(32, 30))  # cores or crops, each its own
     assert "image size" not in line(a=(64,), b=(32,))  # one slide each
     assert in_text("Z step") == "Z step" and in_text("Image size") == "image size"

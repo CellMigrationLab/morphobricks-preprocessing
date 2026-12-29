@@ -25,7 +25,7 @@ from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
 
 SPECKS = (
     "Every one counts, however small: specks left by the segmentation count too, so an image "
-    "with few real cells can be missed."
+    "that really has few can be missed."
 )
 
 
@@ -87,20 +87,20 @@ def test_the_card_names_the_images_with_few_whole_objects(inputs):
     assert card.title == "Few whole outlines: worms in 2 of 5 images"
     assert card.found == (
         "Whole outlines in the middle image: worms: ctrl 9, drug 20. The images in the table have "
-        "fewer than 10. With so few, one unusual cell can change an image's value, so that value "
-        "is uncertain. These are outlines in the mask files, not cells in the image: the "
-        "segmentation may have missed some. worms: 1 of these 2 images has 10 outlines or more, "
+        "fewer than 10. With so few, one unusual outline can change an image's value, so that "
+        "value is uncertain. These are outlines in the mask files: the segmentation may have "
+        "missed some worms. worms: 1 of these 2 images has 10 outlines or more, "
         "but fewer than 10 that the image border does not cut (in the middle image it cuts 10 % of "
-        "them). There the border is the likely cause, not missed cells. An image without any whole "
-        "outline has no such value at all. All of them are in ctrl."
+        "them). There the border is the likely cause, not missed worms. An image without any "
+        "whole outline has no such value at all. All of them are in ctrl."
     )
     assert "larger or stitched images" in card.steps[0]  # where the border is the cause
-    assert "are there cells without an outline?" in card.steps[1]
-    assert card.steps[2].startswith("If cells were missed, correct the segmentation")
+    assert "are there worms without an outline?" in card.steps[1]
+    assert card.steps[2].startswith("If worms were missed, correct the segmentation")
     assert "keep the image: it can be an effect of the condition" in card.steps[3]
     assert card.steps[4] == (
-        "You can compare the cells themselves (exploratory). An image with few cells then adds "
-        "little to the result. To say that a difference is reproducible, compare at least 3 "
+        "You can compare worms with each other (exploratory). An image with few of them then "
+        "adds little to the result. To say that a difference is reproducible, compare at least 3 "
         "biological repeats."
     )
     rows = card.body.split("<tbody>")[1].split("</tbody>")[0].split("<tr>")[1:]
@@ -202,7 +202,7 @@ def test_a_time_lapse_counts_each_time_point_and_uses_the_middle_one(inputs):
 
 
 def test_a_smaller_image_is_said_only_when_height_or_width_differ(inputs):
-    said = "The images differ in size, and a smaller image can hold fewer cells."
+    said = "The images differ in size, and a smaller image can hold fewer worms."
     counts = {"worms": [12, 12, 3]}
     same = counted(inputs, counts)
     assert said not in only(same).found
@@ -302,7 +302,7 @@ def placed(page, conditions):
 def test_the_card_names_the_conditions_when_the_images_are_in_few(inputs, few, conditions, said):
     page = counted(inputs, {"w": [3 if k in few else 20 for k in range(16)]})
     found = only(placed(page, conditions)).found
-    assert found.endswith(said or "the segmentation may have missed some.")
+    assert found.endswith(said or "the segmentation may have missed some w.")
 
 
 def test_the_border_is_the_cause_only_where_enough_outlines_are_cut(inputs):

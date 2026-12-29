@@ -14,6 +14,7 @@ import pytest
 import morphobricks_preprocessing
 from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.image_qc import METRICS
+from morphobricks_preprocessing.report_kit import LONG_TABLE, legend_html, table_html
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from text_outside_bank import outside, sentences  # noqa: E402
@@ -103,3 +104,16 @@ def f(n):
     return f"<p>This sentence has {n} words in it</p>", '<p class="one two three four">'
 '''
     assert sentences(source) == [(6, "<p>This sentence has {} words in it</p>")]
+
+
+def test_a_long_table_is_folded_with_its_rows_and_columns_named():
+    rows = [(str(n), "a<b") for n in range(LONG_TABLE + 1)]
+    folded = table_html(("image", "why"), rows)
+    assert "<details><summary>Details: 21 rows (image, why)</summary>" in folded
+    assert folded.count("<tr>") == len(rows) + 1
+    assert "<details>" not in table_html(("image", "why"), rows[1:])
+
+
+def test_a_legend_starts_with_its_title_in_bold():
+    assert "<strong>DNA &lt;1&gt;.</strong> Each point" in legend_html("**DNA <1>.** Each point")
+    assert "<strong>" not in legend_html("Each point is **one** image.")

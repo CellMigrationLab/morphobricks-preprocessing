@@ -126,7 +126,7 @@ def test_without_declared_repeats_none_are_counted(inputs):
     ("repeats", "start"),
     [
         ({"r1": {"A": "x"}}, "This run has one condition"),
-        ({"r1": {"A": "x", "B": "x"}}, f"{ENOUGH} no. You can compare cells or images"),
+        ({"r1": {"A": "x", "B": "x"}}, f"{ENOUGH} no. You can compare Cells or images"),
         ({"r1": {"A": "x", "B": "x"}, "r2": {"A": "y"}}, f"{ENOUGH} no."),
         (
             NINE,
@@ -140,7 +140,7 @@ def test_what_the_design_allows_is_said(inputs, repeats, start):
 
 def test_one_condition_can_still_be_explored(inputs):
     one = _design(inputs, {"r1": {"A": "x"}})
-    assert "You can still compare its cells or images with each other" in comparison_text(one)
+    assert "You can still compare its Cells or images with each other" in comparison_text(one)
     assert short_comparison(one) == "one condition, so no conditions to compare"
 
 
@@ -164,7 +164,7 @@ NEEDED = "at least 3 biological repeats per condition are needed"
 def test_reproducible_needs_three_repeats_in_every_condition(inputs, repeats, said, short):
     found = _design(inputs, repeats)
     text = comparison_text(found)
-    assert text.startswith(f"{ENOUGH} no. You can compare cells or images between")
+    assert text.startswith(f"{ENOUGH} no. You can compare Cells or images between")
     assert said in text and "can be checked across repeats" not in text
     assert short_comparison(found) == f"comparing conditions is an exploration, {short}"
 
@@ -188,7 +188,7 @@ def test_undescribed_repeats_allow_an_exploration_only(inputs):
     files = (*found.manifest.files, *more)
     found = replace(found, manifest=replace(found.manifest, files=files))
     text = comparison_text(found)
-    assert text.startswith(f"{ENOUGH} not known. You can compare cells or images between")
+    assert text.startswith(f"{ENOUGH} not known. You can compare Cells or images between")
     assert "Nobody described the biological repeats" in text and "cannot show that" in text
     assert short_comparison(found).endswith("exploration, the biological repeats are not described")
 

@@ -2,9 +2,11 @@
 
 Experiment folder images: what preprocessing recorded, what was checked and what to inspect before analysis.
 
-A snapshot of the run of 2026-12-29T20:34:58+00:00, written by the mask step. Your images were read, not changed. This page makes no network request. The record it describes is named under Provenance and files.
+A snapshot of the run of 2026-12-29T20:53:04+00:00, written by the mask step. Your images were read, not changed. This page makes no network request. The record it describes is named under Provenance and files.
 
 ## The experiment
+
+In short: comparing conditions is an exploration, each condition has one biological repeat; 9 things to look at before you analyse.
 
 - 16 images. Every image has 160 × 160 pixels (height × width). The pixel size is not known for all.
 
@@ -18,9 +20,9 @@ DMSO | 1 | 8 | 9 | 9 | 2 | the outlines of Cells, Nuclei may be wrong in 2 image
 
 drug | 1 | 8 | 3 | 9 | 1 | many Cells may have no outline; the outlines of Cells, Nuclei may be wrong in 1 image
 
-The last column is about the outlines only: a condition with “no warning” there can still have a card below on something else, such as its background. Many outlines may be missing where the bright stain covers much more of the image than the outlines. Please check: at least 1.5, and at least 1.5 times the lowest condition. No warning: under this limit, so a smaller part of the cells can still be without an outline. Not checked: too few images could be used.
+The last column is about the outlines only: a condition with “no warning” there can still have a card below on something else, such as its background. Many outlines may be missing where the bright stain covers much more of the image than the outlines. Please check: at least 1.5, and at least 1.5 times the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. Not checked: too few images could be used.
 
-Cells, Nuclei per image: the outlines in the mask files, as the middle image (lowest to highest). A cell without an outline is not counted.
+Cells, Nuclei per image: the outlines in the mask files, as the middle image (lowest to highest). An object without an outline is not counted.
 
 ### Masks
 
@@ -28,7 +30,7 @@ Cells, Nuclei per image: the outlines in the mask files, as the middle image (lo
 
 - Nuclei: the image border cuts 8 of 144 outlines (6 %).
 
-In one line: comparing conditions is an exploration, each condition has one biological repeat; many Cells may have no outline in drug; 3 images whose outlines may not match; the same image is in two conditions; 1 image or slide file not read; no control is marked; 3 images flagged; 9 things to look at in all, listed below.
+What was found: many Cells may have no outline in drug; 3 images whose outlines may not match; the same image is in two conditions; 1 image or slide file not read; no control is marked; 3 images flagged.
 
 ## Before you analyse: 9 things to look at
 
@@ -36,7 +38,7 @@ In one line: comparing conditions is an exploration, each condition has one biol
 
 ## What was checked
 
-Can conditions be compared? Enough biological repeats: no. You can compare cells or images between conditions, as an exploration. Each condition has one biological repeat, so this cannot show that a difference is reproducible.
+Can conditions be compared? Enough biological repeats: no. You can compare Cells, Nuclei or images between conditions, as an exploration. Each condition has one biological repeat, so this cannot show that a difference is reproducible.
 
 Before you compare, solve these first. Each can look like a difference between conditions, or hide one:
 
@@ -72,15 +74,15 @@ Are the stains in the right order? ➖ Not checkedno channel could be checked (s
 
 ## The outlines of Cells, Nuclei may not match the image in 3 images
 
-In these images, no channel is clearly brighter or dimmer inside the outlines than outside. In at least half of the other images one is. This is expected where the stain is weak or absent, such as in a negative control or a knock-out. Otherwise the mask file may belong to another image, or be shifted or turned; or most cells may have no outline.
+In these images, no channel is clearly brighter or dimmer inside the outlines than outside. In at least half of the other images one is. This is expected where the stain is weak or absent, such as in a negative control or a knock-out. Otherwise the mask file may belong to another image, or be shifted or turned; or most objects may have no outline.
 
 ### What to do
 
-- Open the image with its mask: do the outlines lie on the cells, and do most cells have one?
+- Open the image with its mask: do the outlines lie on the objects, and do most have one?
 
 - If not, find the right mask file or segment the image again, then run preprocessing and the mask step again. Do not measure with this mask.
 
-- If they lie on the cells but many cells have none, correct the segmentation before you count or measure.
+- If they lie on the objects but many objects have none, correct the segmentation before you count or measure.
 
 - If the outlines are right, for example where the stain is absent or failed, keep the mask.
 
@@ -116,7 +118,7 @@ Seen by comparing the pixels inside and outside the outlines in every channel. I
 
 ## The same image is in two conditions
 
-2 files are exact copies of each other. The same cells are then counted more than once, and where the copies lie in different conditions or repeats, one of them is in the wrong place.
+2 files are exact copies of each other. The same objects are then counted more than once, and where the copies lie in different conditions or repeats, one of them is in the wrong place.
 
 ### What to do
 
@@ -130,19 +132,19 @@ Seen by comparing the pixels inside and outside the outlines in every channel. I
 
 ## Many Cells may have no outline in drug
 
-In drug, the bright stain covers much more of the image than the outlines do; in another condition it does not. The number of outlines per image can then be too low in drug, and a difference between conditions can come from the segmentation. Cells without an outline are not measured either, and they can be the unusual ones. The table lists every condition, also those without a warning or not checked.
+In drug, the bright stain covers much more of the image than the outlines do; in another condition it does not. The number of outlines per image can then be too low in drug, and a difference between conditions can come from the segmentation. Objects without an outline are not measured either, and they can be the unusual ones. The table lists every condition, also those without a warning or not checked.
 
 ### What to do
 
-- Open a few images of drug with their masks, and a few of the other conditions: are there cells without an outline?
+- Open a few images of drug with their masks, and a few of the other conditions: are there objects without an outline?
 
-- Look too at the conditions without a warning whose value is higher than the others': fewer missed cells stay under the limit.
+- Look too at the conditions without a warning whose value is higher than the others': fewer missed objects stay under the limit.
 
-- If cells were missed, correct the segmentation before you count or measure.
+- If objects were missed, correct the segmentation before you count or measure.
 
-- If only cells at the image border have none, they may have been left out on purpose: keep the masks, and remember that the number per image is without them.
+- If only objects at the image border have none, they may have been left out on purpose: keep the masks, and remember that the number per image is without them.
 
-- If every cell has its outline, something else is bright (debris, haze, another structure): keep the masks.
+- If every object has its outline, something else is bright (debris, haze, another structure): keep the masks.
 
 ### Bright area divided by outlined area, in the middle image
 
@@ -152,13 +154,13 @@ DMSO | 1.0 (7 of 8 images) | 1.0 (6 of 8 images) | no warning
 
 drug | 3.0 (7 of 8 images) | 1.0 (7 of 8 images) | please check
 
-About 1: the outlines cover the stain. Please check: at least 1.5, and at least 1.5 times the lowest condition. No warning: under this limit, so a smaller part of the cells can still be without an outline. In brackets: how many images could be used. The bright area is the part of the image above its own threshold (foreground_fraction in image_qc.csv). Not used: time-lapses, Z-stacks, very large images, images in which the stain does not stand out clearly (otsu_separation of 0.65 or less in image_qc.csv), and outlines that do not follow it.
+About 1: the outlines cover the stain. Please check: at least 1.5, and at least 1.5 times the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. In brackets: how many images could be used. The bright area is the part of the image above its own threshold (foreground_fraction in image_qc.csv). Not used: time-lapses, Z-stacks, very large images, images in which the stain does not stand out clearly (otsu_separation of 0.65 or less in image_qc.csv), and outlines that do not follow it.
 
 ⚠️ Please check 4 of 9
 
 ## Look at 3 images that stand out
 
-3 of 16 images are far from the others of the same repeat (2-fold or more, and outside the usual spread of these). 1 has no ratio: a value is 0 or below. The middle brightness is that of the whole image: an image with more cells or fibres is brighter even when each is stained the same. Some images can stand out by chance when nothing is wrong.
+3 of 16 images are far from the others of the same repeat (2-fold or more, and outside the usual spread of these). 1 has no ratio: a value is 0 or below. The middle brightness is that of the whole image: an image with more stained material is brighter even when all is stained the same. Some images can stand out by chance when nothing is wrong.
 
 ### What to do
 
@@ -170,7 +172,7 @@ About 1: the outlines cover the stain. Please check: at least 1.5, and at least 
 
 shown belowthe others
 
-One bar per image, the strongest first: how many times brighter or dimmer it is than the others of its repeat, in the channel where it differs most. 1 image without a ratio: a value is 0 or below, or both are close to zero.
+How far each image is from the others of its repeat. Each bar is one image, the strongest first: how many times brighter or dimmer it is, in the channel where it differs most. 1 image without a ratio: a value is 0 or below, or both are close to zero.
 
 field_4.ome.tif drug, day1 Actin middle brightness: no ratio: a value is 0 or below; also DNA Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
 
@@ -202,7 +204,7 @@ DNA
 
 a typical one field_5.ome.tif · DNA · grey range 184 to 3,585 · no scale bar: pixel size not known
 
-The two images of a pair have one grey range. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image cells cover. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+The two images of a pair have one grey range. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 **All 3 images, the strongest first**
 
@@ -284,7 +286,7 @@ Whether a mask file can be used is checked; whether its outlines fit the image i
 
 ### What to do
 
-- Look for cells that are merged, split, missed or drawn on the background.
+- Look for outlines of Cells, Nuclei that are merged, split, missing or drawn on the background.
 
 - Compare the conditions: an error in one condition only looks like an effect of that condition. Correct the segmentation before measuring.
 
@@ -312,7 +314,7 @@ DNA20 µm
 
 DMSO field_0.ome.tif · Nuclei on DNA · the image these outlines follow least · grey range 184 to 3,509
 
-Images whose outlines may not match are in the card on them. Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
+Masks on their images. Images whose outlines may not match are in the card on them. Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
 
 **For image analysts: every mask against every channel**
 
@@ -354,13 +356,13 @@ Actin
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Actin: 2 images of the 3 in the table at the top
 
-Actin: middle brightness of each image. 8 per repeat.
+Actin: middle brightness of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 8 per repeat.
 
 DNA
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 3 images
 
-DNA: brightest pixels of each image. 8 per repeat.
+DNA: brightest pixels of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 8 per repeat.
 
 ## Every channel of one image
 
@@ -462,13 +464,13 @@ warning | saturated_signal | DMSO/day1/field_3.ome.tif | Image DMSO/day1/field_3
 
 ➖ Not checked
 
-Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every unit is not seen. If a channel is flagged, open its images and check the acquisition.
+Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every unit is not seen. This assumes that most wells or dishes are right. If a channel is flagged, open its images and check the acquisition.
 
 channel ID | declared name | names in the image headers
 
-Actin | | none in the headers
+Actin | none | none in the headers
 
-DNA | | none in the headers
+DNA | none | none in the headers
 
 ### Channels by acquisition
 
@@ -500,13 +502,13 @@ Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log
 
 ➖ Not checked
 
-The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: it can come from the acquisition, the staining or the biology, and this does not say which repeat is unusual. Conditions are never compared with each other here.
+The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: it can come from the acquisition, the staining or the biology, and this does not say which repeat is unusual. This assumes that all repeats were imaged with the same settings. Conditions are never compared with each other here.
 
 Recomputed when this page was written, from the recorded histogram table with the run's recorded settings and the same package versions as the run.
 
 conditions: 2with 2 or more repeats: 0compared (a ratio in at least one measurement): 0differences flagged: 0
 
-Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image cells cover. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
+Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
 
 Not compared, with one biological repeat: DMSO, drug.
 
@@ -524,7 +526,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per image: its middle brightness in Actin over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+Actin: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -572,13 +574,13 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One curve per biological repeat: the share of its pooled pixels in Actin at or below each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far apart are a difference to inspect, not a test.
+Actin: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
 
 DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per image: its middle brightness in DNA over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+DNA: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -626,13 +628,13 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One curve per biological repeat: the share of its pooled pixels in DNA at or below each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far apart are a difference to inspect, not a test.
+DNA: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
 
 ## Images to check
 
 ⚠️ Please check ➖ Partly checked
 
-Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier.
+Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier. This assumes that most images of a repeat are good.
 
 Recomputed when this page was written, from the recorded histogram table with the run's recorded settings and the same package versions as the run.
 
@@ -696,7 +698,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu threshold, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -708,7 +710,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu threshold, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -720,13 +722,13 @@ Otsu separation
 
 Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
 
-How two-class the histogram is, not evidence that the image contains cells: an empty noisy field and a dense field can both read about 0.64.
+How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
 
 Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu separation, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -738,7 +740,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu separation, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -750,13 +752,13 @@ Share above the Otsu threshold
 
 Share above the Otsu threshold (foreground_fraction, 0 to 1): Share of the finite pixels above the Otsu threshold.
 
-Not cell coverage: on unimodal noise it is about 0.5.
+Not the area the objects cover: on unimodal noise it is about 0.5.
 
 Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Every value is in image_qc.csv.
+Share above the Otsu threshold, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -768,7 +770,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Share above the Otsu threshold, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -786,7 +788,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Every value is in image_qc.csv.
+Entropy, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -798,7 +800,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Entropy, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -816,7 +818,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Normalised variance, Actin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -828,7 +830,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Normalised variance, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -846,7 +848,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Tenengrad (central differences), Actin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -858,7 +860,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Tenengrad (central differences), DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -876,7 +878,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Variance of the Laplacian, Actin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -888,7 +890,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Variance of the Laplacian, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -906,7 +908,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 1 px, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -918,7 +920,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 1 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -936,7 +938,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 4 px, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -948,7 +950,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 4 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -966,7 +968,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 16 px, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -978,7 +980,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 16 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -996,7 +998,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, median tile, Actin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1008,7 +1010,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, median tile, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1026,7 +1028,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, 10th percentile tile, Actin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1038,7 +1040,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, 10th percentile tile, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1056,7 +1058,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Actin, by condition and biological repeat. Every value is in image_qc.csv.
+Unevenness of tile means, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1068,7 +1070,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Unevenness of tile means, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1080,7 +1082,7 @@ drug | day1 | 8 | 0 | 0.887218 | 0.767442 | 0.944369
 
 ⚠️ Please check ➖ Fit not checked
 
-The masks the run recorded and what the mask step checked: that each file opens and holds what was declared (outlines with one number per cell, tissue or not, or parts numbered by their cell). Whether the outlines fit the image is not checked.
+The masks the run recorded and what the mask step checked: that each file opens and holds what was declared (outlines with one number per object, tissue or not, or parts numbered by their object). Whether the outlines fit the image is not checked.
 
 files: 32checked: 32
 
@@ -1089,6 +1091,8 @@ mask | source type | representation | images with a file
 Cells | Cells | instances | 16 of 16
 
 Nuclei | Nuclei | instances | 16 of 16
+
+**Details: 32 rows (mask, file, image, state, why)**
 
 mask | file | image | state | why
 
@@ -1164,7 +1168,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 - Nuclei: whole outlines in the middle image: DMSO 9, drug about 8 (single images: 7 to 9); the image border cuts some outlines, but usually none in an image
 
-How outlines are counted: one per label of the mask file. An outline that touches the image border is cut, not whole. One in several pieces is one outline. Every one counts, however small: specks left by the segmentation count too, so an image with few real cells can be missed.
+How outlines are counted: one per label of the mask file. An outline that touches the image border is cut, not whole. One in several pieces is one outline. Every one counts, however small: specks left by the segmentation count too, so an image that really has few can be missed.
 
 ### Suggested relationships
 
@@ -1192,15 +1196,15 @@ Suggestions from overlap evidence, not established biological relationships.
 
 What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive only: no condition is compared with another and no test is made.
 
-Can conditions be compared? Enough biological repeats: no. You can compare cells or images between conditions, as an exploration. Each condition has one biological repeat, so this cannot show that a difference is reproducible.
+Can conditions be compared? Enough biological repeats: no. You can compare Cells, Nuclei or images between conditions, as an exploration. Each condition has one biological repeat, so this cannot show that a difference is reproducible.
 
 condition | compared with | biological repeats | technical repeats | images | planes | channels
 
-DMSO | | 1 | not described | 8 | 8 | Actin, DNA
+DMSO | none | 1 | not described | 8 | 8 | Actin, DNA
 
-drug | | 1 | not described | 8 | 8 | Actin, DNA
+drug | none | 1 | not described | 8 | 8 | Actin, DNA
 
-The biological repeat is the unit of replication: images and planes are observations within a repeat, and a condition with more images is not better replicated. Cells or images can still be compared between conditions, as an exploration.
+The biological repeat is the unit of replication: images and planes are observations within a repeat, and a condition with more images is not better replicated. You can still compare Cells, Nuclei or images between conditions, as an exploration.
 
 ### How each condition was imaged
 
@@ -1218,7 +1222,7 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per biological repeat: the median of its pooled pixels in Actin. The unit is the biological repeat, so a condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+Actin: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
 
 condition | biological repeats | planes | lowest repeat median | highest
 
@@ -1230,7 +1234,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per biological repeat: the median of its pooled pixels in DNA. The unit is the biological repeat, so a condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+DNA: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
 
 condition | biological repeats | planes | lowest repeat median | highest
 
@@ -1254,7 +1258,7 @@ What this page cannot tell you, whatever the chips say.
 
 - Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
 
-- Whether an image is in focus. The image measures describe: a bright area is not always cells, a low local variance is not always blur, and uneven tiles can be the sample or the light.
+- Whether an image is in focus. The image measures describe: a bright area is not always an object, a low local variance is not always blur, and uneven tiles can be the sample or the light.
 
 - Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
 

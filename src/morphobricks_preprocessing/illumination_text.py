@@ -78,8 +78,12 @@ EVERY = say("every")
 
 
 def in_repeats(groups: Sequence[str]) -> str:
-    """Return ``repeat`` and the names of ``groups``, or :data:`EVERY`."""
-    return EVERY if set(groups) == {SINGLE} else f"repeat {_names(groups)}"
+    """Return ``repeat`` or ``repeats`` and the names of ``groups``, or :data:`EVERY`."""
+    return (
+        EVERY
+        if set(groups) == {SINGLE}
+        else f"{'repeat' if len(groups) == 1 else 'repeats'} {_names(groups)}"
+    )
 
 
 def dark_corners(entry: Mapping) -> str:

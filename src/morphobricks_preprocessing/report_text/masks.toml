@@ -46,13 +46,14 @@ not_shown = " No picture of {lacking}: none of the masks can be shown there."
 conditions_left_out = """
  {n} of {masked} conditions with masks are shown, for want of room or because no picture could
 be made; without one: {without}."""
-look_objects = "Look for cells that are merged, split, missed or drawn on the background."
+look_objects = """
+Look for outlines of {objects} that are merged, split, missing or drawn on the background."""
 look_regions = "Look for tissue that is left out, and for background that is taken in."
 look_cores = """
 In {cores}, look for dirt with a number, two cores with one number, and one core with two
 numbers."""
 core_without_number = "A core without a number"
-cell_without_any_outline = "A cell without any outline"
+without_any_outline = "An object without any outline"
 counts_title = "Outlines compared with outlines"
 counts_note = """
 Only outlines are counted here. {missed} is in none of these counts: look for it in the
@@ -61,7 +62,7 @@ astray_elsewhere = "Images whose outlines may not match are in the card on them.
 objects_shown_middle_image = "Objects are shown on the middle of the image, regions on the whole image."
 compared = " {compared:,} of {images:,} images were compared with their outlines"
 compared_all = "; the mask step compares them all."
-picture_range = "{legend} Each picture has its own display range."
+picture_range = "**Masks on their images.** {legend} Each picture has its own display range."
 compare_conditions = """
 Compare the conditions: an error in one condition only looks like an effect of that condition.
 Correct the segmentation before measuring."""
@@ -83,15 +84,15 @@ found = """
 In {n:this image/these images}, no channel is clearly brighter or dimmer inside the outlines
 than outside. In {others} one is. This is expected where the stain is weak or absent, such as in
 a negative control or a knock-out. Otherwise the mask file may belong to another image, or be
-shifted or turned; or most cells may have no outline.{other_masks}"""
+shifted or turned; or most objects may have no outline.{other_masks}"""
 steps = [
     """
-Open the image with its mask: do the outlines lie on the cells, and do most cells have one?""",
+Open the image with its mask: do the outlines lie on the objects, and do most have one?""",
     """
 If not, find the right mask file or segment the image again, then run preprocessing and the mask
 step again. Do not measure with this mask.""",
     """
-If they lie on the cells but many cells have none, correct the segmentation before you count or
+If they lie on the objects but many objects have none, correct the segmentation before you count or
 measure.""",
     """
 If the outlines are right, for example where the stain is absent or failed, keep the mask.""",

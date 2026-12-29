@@ -445,7 +445,7 @@ def test_the_finding_is_a_card_near_the_top_and_in_both_summaries(ran, monkeypat
     assert title in todo
     checked = page[page.index('id="checked"') : page.index('id="action-1"')]
     assert "A fixed shadow in 1 repeat, which can change the intensities you measure" in checked
-    line = page[page.index("In one line:") : page.index('id="todo"')]
+    line = page[page.index("What was found:") : page.index('id="todo"')]
     assert "a fixed shadow in 1 repeat" in line
     (found,) = light_card(inputs)
     assert found.kind == "check" and "repeat r1" in found.found

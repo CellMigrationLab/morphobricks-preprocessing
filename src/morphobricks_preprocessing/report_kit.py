@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from collections.abc import Sequence
 
 from ._report_text import texts
@@ -65,8 +66,9 @@ def note_html(text: str) -> str:
 
 
 def legend_html(text: str) -> str:
-    """Return the legend under a figure."""
-    return f'<p class="figure-legend">{esc(text)}</p>'
+    """Return the legend under a figure; ``**...**`` at its start is its title, in bold."""
+    said = re.sub(r"^\*\*(.+?)\*\*", r"<strong>\1</strong>", esc(text))
+    return f'<p class="figure-legend">{said}</p>'
 
 
 def chip(kind: str) -> str:
@@ -148,7 +150,7 @@ def table_html(
     total: int | None = None,
     where: str = "",
 ) -> str:
-    """Return a sortable table; past :data:`LONG_TABLE` rows, a long table with a button.
+    """Return a sortable table; past :data:`LONG_TABLE` rows, the table is folded.
 
     ``rows`` hold plain values (escaped here). ``numeric`` are the columns aligned as numbers.
     ``total`` is the count of rows before a cap: when larger than ``len(rows)``, a note says
@@ -176,9 +178,9 @@ def table_html(
         f"<tbody>{body}</tbody></table></div>"
     )
     if len(rows) > LONG_TABLE:
-        button = f'<button type="button" class="show-all" data-rows="{LONG_TABLE}"'
-        button += f' aria-expanded="false">{say("show_all_rows", n=len(rows))}</button>'
-        table = f'<div class="long-table">{table}{button}</div>'
+        columns = ", ".join(h for h in headers if h)
+        summary = say("long_table", n=len(rows), columns=columns)
+        table = f"<details><summary>{esc(summary)}</summary>{table}</details>"
     if total > len(rows):
         table += note_html(say("rows_shown_others", n=len(rows), total=total, where=where))
     return table

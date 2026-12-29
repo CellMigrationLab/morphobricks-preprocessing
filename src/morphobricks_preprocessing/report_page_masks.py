@@ -308,8 +308,8 @@ def _look_for(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[str]:
     cores = {m.mask_id for m in shots} & set(inputs.masks.cores)
     others = [m for m in shots if m.mask_id not in cores]
     found = []
-    if any(not m.shot.masks[0].region for m in others):
-        found.append(say("look_objects"))
+    if objects := dict.fromkeys(m.mask_id for m in others if not m.shot.masks[0].region):
+        found.append(say("look_objects", objects=named(list(objects))))
     if any(m.shot.masks[0].region for m in others) and (cores or not found):
         found.append(say("look_regions"))
     if cores:
@@ -321,7 +321,7 @@ def _missed(inputs: PageInputs) -> str:
     """Return what no count holds: a core when every mask of objects is one of numbered cores."""
     objects = {mask for mask, _, kind in inputs.masks.declared if kind != "binary"}
     only_cores = objects and objects <= set(inputs.masks.cores)
-    return say("core_without_number") if only_cores else say("cell_without_any_outline")
+    return say("core_without_number") if only_cores else say("without_any_outline")
 
 
 def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:

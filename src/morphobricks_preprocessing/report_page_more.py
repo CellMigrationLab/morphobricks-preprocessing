@@ -32,6 +32,7 @@ from .report_page_design import (
     comparison_text,
     design_text,
     left_out_note,
+    object_names,
     shown_repeats,
     technical_repeats,
 )
@@ -126,7 +127,7 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
         drawn, total, left_out = figures.add(
             figure_id, f"{info.name}, {channel}", clusters, info.log_scale
         )
-        caption = say("qc_plot", channel=channel)
+        caption = say("qc_plot", metric=info.name, channel=channel)
         if info.log_scale:
             caption += say("qc_plot_log")
         if any(p.in_blocks for k in clusters for p in k.points):
@@ -387,7 +388,7 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
         rows.append(
             (
                 names.get(condition) or inputs.condition(condition),
-                reference.get(condition, ""),
+                reference.get(condition) or "none",
                 repeats[condition],
                 technical_repeats(mine),
                 len(mine),
@@ -401,7 +402,7 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
         rows,
         numeric=(2, 3, 4, 5),
     )
-    body += note_html(say("unit"))
+    body += note_html(say("unit", objects=object_names(inputs)))
     if imaging := imaging_table(inputs, names):
         body += f"<h3>{say('imaging_title')}</h3>" + imaging
         body += note_html(say("imaging_note"))

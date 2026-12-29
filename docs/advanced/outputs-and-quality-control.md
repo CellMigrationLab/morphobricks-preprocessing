@@ -58,7 +58,8 @@ notebook, Python or the command line. Open it in any web browser; it needs no ne
 other file, so you can send it to a colleague. The mask step writes it again with its results; while it runs, the page is marked as possibly
 outdated.
 
-It starts with **The experiment**: the size of the images, the channels in the order of the file, and
+It starts with **The experiment**: a short answer (what the number of repeats allows, and how many
+things there are to look at), the size of the images, the channels in the order of the file, and
 for each condition its repeats, images, outlines per image and flagged images, and, with a warning on the outlines of a condition, a column "outlines", which says nothing of other warnings. Then come what to
 look at before you analyse, what was checked, and one card for each finding, with pictures. The
 details follow, folded: the recorded data, whether the stains are in the right order (channel
@@ -72,7 +73,7 @@ checked that the outlines fit the images.
 
 "What was checked" starts with **Can conditions be compared?** The answer says only whether there are
 enough biological repeats, never that the images are comparable: solve the cards listed under it
-first. You can always compare cells or images between conditions, as an
+first. You can always compare single objects or images between conditions, as an
 exploration. To say that a difference is reproducible, every condition needs at least 3 biological
 repeats. When nobody described the repeats, the page asks whether the images come from separate
 patients, animals or cultures. Notes (for example, how a large file was read) are listed apart from warnings.
@@ -155,7 +156,7 @@ Read it as a description, not a verdict:
   images with fewer than 10. Check first whether the segmentation missed cells. If there really are
   few, keep the image: it can be an effect of the condition. Where an image has 10 outlines or more
   but the image border cuts them, the card says that the border is the likely cause. Every outline counts, however small,
-  so many specks can hide an image with few real cells.
+  so many specks can hide an image that really has few.
 - When an OME-Zarr mask (a label image) has chunks that are not stored, "Masks" names it and how
   many; the run's summary says the same. Writers usually leave out empty regions, and zarr reads
   them as the fill value, in a mask the background. A bad copy loses objects with them. For images

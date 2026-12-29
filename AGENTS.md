@@ -142,6 +142,8 @@ python -I tools/gates/documentation.py --audit
   pages, to look at).
 - `python tools/text_outside_bank.py` lists sentences still in Python; a test keeps it empty.
 - Style: say what is shown, how to read it and what it assumes; do not interpret one experiment.
+  A figure legend starts with its title between `**`, then what one point is. Write the names of
+  the masks, or "object", not "cell".
   The titles of the action cards are also in `report_findings.json`, which other bricks read.
 - Not in the bank: errors, warnings and what the command line and the notebook print.
 

@@ -296,7 +296,7 @@ def _title(found: list[Counts]) -> str:
 def _found(inputs: PageInputs, found: list[Counts]) -> str:
     """Say what is usual, what few means, and what follows for an image's value."""
     usual = "; ".join(f"{c.name}: {_by_condition(inputs, c)}" for c in found)
-    text = say("few_found", usual=usual, few=FEW)
+    text = say("few_found", usual=usual, few=FEW, names=_names(found))
     for c in found:
         if cut := c.cut_few:
             also = "" if c.cut_share is None else (
@@ -307,17 +307,19 @@ def _found(inputs: PageInputs, found: list[Counts]) -> str:
         text += say("few_none")
     text += _where(inputs, found)
     if len({_pixels(f) for f in inputs.manifest.files} - {None}) > 1:
-        text += say("few_sizes")
+        text += say("few_sizes", names=_names(found))
     return text
+
+
+def _names(found: list[Counts]) -> str:
+    """Return the names of the masks with few outlines in some images."""
+    return ", ".join(c.name for c in found)
 
 
 def _steps(found: list[Counts]) -> tuple[str, ...]:
     """Return what to do about images with few whole outlines, the border first where it cuts."""
-    return (
-        (say("few_border"), *say("few_steps", min_reproducible=MIN_REPRODUCIBLE))
-        if any(c.cut_few for c in found)
-        else say("few_steps", min_reproducible=MIN_REPRODUCIBLE)
-    )
+    steps = say("few_steps", names=_names(found), min_reproducible=MIN_REPRODUCIBLE)
+    return (say("few_border"), *steps) if any(c.cut_few for c in found) else steps
 
 
 def _table(inputs: PageInputs, found: list[Counts]) -> str:

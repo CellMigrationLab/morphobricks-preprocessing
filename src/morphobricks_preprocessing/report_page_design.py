@@ -178,6 +178,12 @@ TIME_POINTS = say("time_points")
 """Said wherever images can be compared and some are time points."""
 
 
+def object_names(inputs: PageInputs) -> str:
+    """Return what the masks outline, by the names given to them (``Cells, Nuclei``)."""
+    outlined = [mask for mask, _, kind in inputs.masks.declared if kind != "binary"]
+    return named(outlined) if outlined else say("objects")
+
+
 def comparison_text(inputs: PageInputs) -> str:
     """Return what the design allows to be said about a difference between conditions.
 
@@ -186,30 +192,39 @@ def comparison_text(inputs: PageInputs) -> str:
     :data:`MIN_REPRODUCIBLE` or more. Whether the conditions differ is never said.
     """
     found, together = repeats_by_condition(inputs), TIME_POINTS if over_time(inputs) else ""
+    objects = object_names(inputs)
     if not found:
         if len({f.labels[0] for f in inputs.manifest.files}) < 2:
-            return f"{say('one')} {together}".rstrip()
-        return (say("unknown_recorded", together=together)).rstrip()
+            return f"{say('one', objects=objects)} {together}".rstrip()
+        return (say("unknown_recorded", objects=objects, together=together)).rstrip()
     if len(found) == 1:
-        return " ".join([say("one"), *filter(None, [together]), *channel_gaps(inputs, found)])
+        return " ".join(
+            [say("one", objects=objects), *filter(None, [together]), *channel_gaps(inputs, found)]
+        )
     single = [inputs.condition(c) for c, repeats in found.items() if len(repeats) == 1]
     few = any(len(repeats) < MIN_REPRODUCIBLE for repeats in found.values())
     if undescribed_repeats(inputs):
         see = say("see_question_top") if repeats_question(inputs) else ""
-        text = say("unknown_not_described", see=see)
+        text = say("unknown_not_described", objects=objects, see=see)
     elif len(single) == len(found):
-        text = say("one_repeat_each")
+        text = say("one_repeat_each", objects=objects)
     elif single:
         text = say(
             "one_repeat_some",
             min_reproducible=MIN_REPRODUCIBLE,
+            objects=objects,
             single=named(single),
             n=len(single),
         )
     elif few:
-        text = say("design", min_reproducible=MIN_REPRODUCIBLE, design_text=design_text(inputs))
+        text = say(
+            "design",
+            min_reproducible=MIN_REPRODUCIBLE,
+            objects=objects,
+            design_text=design_text(inputs),
+        )
     else:
-        text = say("enough_yes", design_text=design_text(inputs))
+        text = say("enough_yes", objects=objects, design_text=design_text(inputs))
     return " ".join([text, *filter(None, [together]), *channel_gaps(inputs, found)])
 
 
@@ -464,6 +479,7 @@ __all__ = [
     "design_text",
     "messages_html",
     "named",
+    "object_names",
     "picture_html",
     "pixel_size_text",
     "projection_headline",

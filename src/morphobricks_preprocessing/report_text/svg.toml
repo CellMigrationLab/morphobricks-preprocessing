@@ -11,8 +11,9 @@ mean_images = "mean of {n} images: {mean}"
 images_drawn = " {shown} of {total} images drawn."
 other_repeats_order = "</i>the other repeats, in their order"
 images_label = """
-One point per image: {channel} {measure}. Line: the mean of the repeat, from three images
-on.{few}"""
+**{channel} in each image.** Each point is one image: its {measure}, by condition and
+biological repeat.{line}{few}"""
+images_mean = " Lines: the mean of a repeat with three images or more."
 images_aria = "{channel} {measure} of every image, by condition and repeat"
 time_point = "time point {time}"
 last_time_point = "time point {time}"
@@ -24,8 +25,8 @@ middle_other_images = "the middle of the other images"
 shown_below = "</i>shown below"
 others = "</i>the others"
 bars = """
-One bar per image, the strongest first: how many times brighter or dimmer it is than the others
-of its repeat, in the channel where it differs most."""
+**How far each image is from the others of its repeat.** Each bar is one image, the strongest
+first: how many times brighter or dimmer it is, in the channel where it differs most."""
 bars_cut = " The tallest bars are cut at {fold:.2g}×."
 no_ratio_images = " {without:,} {without:image/images} without a ratio: a value is 0 or below, or both "
 no_ratio_images_end = "are close to zero."
@@ -33,8 +34,9 @@ bars_left_out = " The first {n} of {total} images."
 bars_aria = "How far each image is from the others of its repeat"
 or_brightest = " or the brightest pixels, whichever differs more"
 folds = """
-The brightest repeat divided by the dimmest, in the middle brightness{measured}. Bold: flagged,
-from {limit}-fold.{intensity}"""
+**Difference between the biological repeats.** Each square is one condition and channel: the
+brightest repeat divided by the dimmest, in the middle brightness{measured}. Bold: flagged, from
+{limit}-fold.{intensity}"""
 no_repeat_value = "no repeat has a value"
 not_compared = "not compared: {why}"
 in_measure = "in the {statistic}"
@@ -50,7 +52,9 @@ map_no_colour = """
  No colour for {plain:,} {plain:image/images}: under {near_zero_limit:g} grey levels, like the
 middle of the condition, a ratio says nothing."""
 map_scroll = " Scroll the map sideways to see all of it."
-map_title = "{channel}: {measure} of each image.{each}"
+map_title = """
+**{channel}: {measure} of each image.** Each square is one image, beside the others of its
+biological repeat; its colour is its ratio to the middle image of its condition.{each}"""
 square = "{what} {value}: {fold:.2f}× its condition's middle"
 square_none = "no value: {what}"
 square_few = "{what} {value}: too few grey levels to compare"

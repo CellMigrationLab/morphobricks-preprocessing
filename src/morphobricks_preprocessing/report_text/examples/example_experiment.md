@@ -2,9 +2,11 @@
 
 Experiment folder images: what preprocessing recorded, what was checked and what to inspect before analysis.
 
-A snapshot of the run of 2026-12-29T20:34:56+00:00, written by the mask step. Your images were read, not changed. This page makes no network request. The record it describes is named under Provenance and files.
+A snapshot of the run of 2026-12-29T20:53:01+00:00, written by the mask step. Your images were read, not changed. This page makes no network request. The record it describes is named under Provenance and files.
 
 ## The experiment
+
+In short: enough biological repeats to check a difference between conditions; 6 things to look at before you analyse.
 
 - 12 images. Every image has 392 × 392 pixels (height × width). One pixel is 0.598 µm, so each shows 234 × 234 µm.
 
@@ -18,7 +20,7 @@ DMSO | 3 | 6 | 50 (43 to 54) | about 42 (40 to 48) | 0
 
 FK-866 | 3 | 6 | 21 (19 to 39) | 19 (18 to 32) | 1
 
-Cells, Nuclei per image: the outlines in the mask files, as the middle image (lowest to highest). A cell without an outline is not counted.
+Cells, Nuclei per image: the outlines in the mask files, as the middle image (lowest to highest). An object without an outline is not counted.
 
 ### Masks
 
@@ -28,7 +30,7 @@ Cells, Nuclei per image: the outlines in the mask files, as the middle image (lo
 
 - Cells with no Nuclei inside: 58 of 451 (13 %).
 
-In one line: enough biological repeats to check a difference between conditions; repeat_01 is the dimmest repeat in Mito; repeats also differ in AGP, DNA; no control is marked; 1 image flagged; 6 things to look at in all, listed below.
+What was found: repeat_01 is the dimmest repeat in Mito; repeats also differ in AGP, DNA; no control is marked; 1 image flagged.
 
 ## Before you analyse: 6 things to look at
 
@@ -36,7 +38,7 @@ In one line: enough biological repeats to check a difference between conditions;
 
 ## What was checked
 
-Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare cells or images. Only the number of repeats is looked at here; this page does not compare the conditions.
+Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare Cells, Nuclei or images. Only the number of repeats is looked at here; this page does not compare the conditions.
 
 Before you compare, solve these first. Each can look like a difference between conditions, or hide one:
 
@@ -48,7 +50,7 @@ Before you compare, solve these first. Each can look like a difference between c
 
 - Saturated signal in 1 image
 
-Uneven light and fixed shadows: Not assessed (repeat repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+Uneven light and fixed shadows: Not assessed (repeats repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
 
 Weak signal cut off at 0: none found. Not looked for in decimal numbers.
 
@@ -56,7 +58,7 @@ The same image twice: none found, of 12 files. Only exact copies of a file are f
 
 Not judged in any image: focus, debris, bleed-through of one stain into another channel, and stitching (seams, empty tiles).
 
-Cells without an outline: could not be checked for Cells in DMSO (1 of 6 images). This needs at least 5 usable images in the condition: one plane each, a stain that stands out clearly (not so in a faint or a very full image), and outlines that follow it.
+Objects without an outline: could not be checked for Cells in DMSO (1 of 6 images). This needs at least 5 usable images in the condition: one plane each, a stain that stands out clearly (not so in a faint or a very full image), and outlines that follow it.
 
 ### Not checked, or only in part
 
@@ -78,7 +80,7 @@ repeat_01 is the dimmest repeat in each of the 2 conditions compared. The bright
 
 repeat_01the other repeats, in their order
 
-One point per image: Mito brightest pixels. Line: the mean of the repeat, from three images on.
+Mito in each image. Each point is one image: its brightest pixels, by condition and biological repeat.
 
 ### FK-866 in each repeat
 
@@ -100,13 +102,13 @@ Mito, all with one grey range (656 to 13,452). For each repeat shown: the image 
 
 ## Repeats also differ in AGP, DNA
 
-3 differences of 1.5-fold or more between the repeats of the same condition. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. The middle brightness is that of whole images, so a repeat with more cells or fibres per image is brighter even when each is stained the same.
+3 differences of 1.5-fold or more between the repeats of the same condition. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. The middle brightness is that of whole images, so a repeat with more stained material per image is brighter even when all is stained the same.
 
 ### What to do
 
 - See the map of repeats below: which channel, which condition?
 
-- Look at the images of those repeats: fewer cells, a different focus or a different staining?
+- Look at the images of those repeats: less in the image, a different focus or a different staining?
 
 - If one repeat is faulty, leave it out. If not, keep it: repeats do vary.
 
@@ -166,7 +168,7 @@ Whether a mask file can be used is checked; whether its outlines fit the image i
 
 ### What to do
 
-- Look for cells that are merged, split, missed or drawn on the background.
+- Look for outlines of Cells, Nuclei that are merged, split, missing or drawn on the background.
 
 - Compare the conditions: an error in one condition only looks like an effect of that condition. Correct the segmentation before measuring.
 
@@ -214,9 +216,9 @@ FK-866 field_03.tif · Nuclei on DNA · the image these outlines follow least ·
 
 - Cells with no Nuclei inside: 58 of 451 (13 %)
 
-Only outlines are counted here. A cell without any outline is in none of these counts: look for it in the pictures.
+Only outlines are counted here. An object without any outline is in none of these counts: look for it in the pictures.
 
-Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
+Masks on their images. Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
 
 **For image analysts: every mask against every channel**
 
@@ -238,13 +240,13 @@ Middle values over 12 images. Pairs of 100: of 100 random pairs of one pixel ins
 
 ## How far do the repeats differ?
 
-Each square compares the biological repeats of one condition in one channel.
+Each square compares the biological repeats of one condition in one channel. This assumes that all were imaged with the same settings.
 
-The brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Difference between the biological repeats. Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 ## Uneven light and fixed shadows
 
-Not assessed (repeat repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+Not assessed (repeats repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
 
 ## Every image on one map
 
@@ -254,19 +256,19 @@ Mito
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Mito: 1 image
 
-Mito: brightest pixels of each image. 2 per repeat.
+Mito: brightest pixels of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 2 per repeat.
 
 AGP
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in AGP: 0 images of the 1 in the table at the top
 
-AGP: brightest pixels of each image. 2 per repeat.
+AGP: brightest pixels of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 2 per repeat.
 
 DNA
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 0 images of the 1 in the table at the top
 
-DNA: brightest pixels of each image. 2 per repeat.
+DNA: brightest pixels of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 2 per repeat.
 
 ## Every channel of one image
 
@@ -384,15 +386,15 @@ warning | channel_unlike_others | FK-866/repeat_03/H04 | In unit FK-866/repeat_0
 
 ⚠️ Please check
 
-Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every unit is not seen. If a channel is flagged, open its images and check the acquisition.
+Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every unit is not seen. This assumes that most wells or dishes are right. If a channel is flagged, open its images and check the acquisition.
 
 channel ID | declared name | names in the image headers
 
-AGP | | AGP
+AGP | none | AGP
 
-DNA | | DNA
+DNA | none | DNA
 
-Mito | | Mito
+Mito | none | Mito
 
 ### Channels by acquisition
 
@@ -440,13 +442,13 @@ Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log
 
 ⚠️ Please check
 
-The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: it can come from the acquisition, the staining or the biology, and this does not say which repeat is unusual. Conditions are never compared with each other here.
+The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: it can come from the acquisition, the staining or the biology, and this does not say which repeat is unusual. This assumes that all repeats were imaged with the same settings. Conditions are never compared with each other here.
 
 Recomputed when this page was written, from the recorded histogram table with the run's recorded settings and the same package versions as the run.
 
 conditions: 2with 2 or more repeats: 2compared (a ratio in at least one measurement): 2differences flagged: 7
 
-Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image cells cover. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
+Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
 
 - AGP, middle brightness: 1.75-fold in 1 of 2 conditions compared (FK-866; repeat_03 is the dimmest).
 
@@ -490,11 +492,11 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per image: its middle brightness in AGP over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+AGP: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per image: its brightest pixels in AGP over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+AGP: brightest pixels of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -542,17 +544,17 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One curve per biological repeat: the share of its pooled pixels in AGP at or below each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far apart are a difference to inspect, not a test.
+AGP: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
 
 DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per image: its middle brightness in DNA over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+DNA: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per image: its brightest pixels in DNA over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+DNA: brightest pixels of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -600,17 +602,17 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One curve per biological repeat: the share of its pooled pixels in DNA at or below each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far apart are a difference to inspect, not a test.
+DNA: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
 
 Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per image: its middle brightness in Mito over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+Mito: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per image: its brightest pixels in Mito over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+Mito: brightest pixels of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -658,13 +660,13 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One curve per biological repeat: the share of its pooled pixels in Mito at or below each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far apart are a difference to inspect, not a test.
+Mito: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
 
 ## Images to check
 
 ⚠️ Please check ➖ Partly checked
 
-Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier.
+Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier. This assumes that most images of a repeat are good.
 
 Recomputed when this page was written, from the recorded histogram table with the run's recorded settings and the same package versions as the run.
 
@@ -708,7 +710,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu threshold, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -728,7 +730,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu threshold, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -748,7 +750,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu threshold, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -768,13 +770,13 @@ Otsu separation
 
 Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
 
-How two-class the histogram is, not evidence that the image contains cells: an empty noisy field and a dense field can both read about 0.64.
+How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
 
 AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu separation, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -794,7 +796,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu separation, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -814,7 +816,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu separation, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -834,13 +836,13 @@ Share above the Otsu threshold
 
 Share above the Otsu threshold (foreground_fraction, 0 to 1): Share of the finite pixels above the Otsu threshold.
 
-Not cell coverage: on unimodal noise it is about 0.5.
+Not the area the objects cover: on unimodal noise it is about 0.5.
 
 AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+Share above the Otsu threshold, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -860,7 +862,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Share above the Otsu threshold, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -880,7 +882,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+Share above the Otsu threshold, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -906,7 +908,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+Entropy, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -926,7 +928,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Entropy, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -946,7 +948,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+Entropy, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -972,7 +974,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Normalised variance, AGP. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -992,7 +994,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Normalised variance, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1012,7 +1014,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Normalised variance, Mito. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1038,7 +1040,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Tenengrad (central differences), AGP. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1058,7 +1060,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Tenengrad (central differences), DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1078,7 +1080,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Tenengrad (central differences), Mito. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1104,7 +1106,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Variance of the Laplacian, AGP. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1124,7 +1126,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Variance of the Laplacian, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1144,7 +1146,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Variance of the Laplacian, Mito. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1170,7 +1172,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 1 px, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1190,7 +1192,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 1 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1210,7 +1212,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 1 px, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1236,7 +1238,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 4 px, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1256,7 +1258,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 4 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1276,7 +1278,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 4 px, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1302,7 +1304,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 16 px, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1322,7 +1324,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 16 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1342,7 +1344,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 16 px, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1368,7 +1370,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, median tile, AGP. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1388,7 +1390,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, median tile, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1408,7 +1410,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, median tile, Mito. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1434,7 +1436,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, 10th percentile tile, AGP. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1454,7 +1456,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, 10th percentile tile, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1474,7 +1476,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, 10th percentile tile, Mito. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1500,7 +1502,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of AGP, by condition and biological repeat. Every value is in image_qc.csv.
+Unevenness of tile means, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1520,7 +1522,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of DNA, by condition and biological repeat. Every value is in image_qc.csv.
+Unevenness of tile means, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1540,7 +1542,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Mito, by condition and biological repeat. Every value is in image_qc.csv.
+Unevenness of tile means, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1560,7 +1562,7 @@ FK-866 | repeat_03 | 2 | 0 | 0.451455 | 0.375414 | 0.527496
 
 ➖ Fit not checked
 
-The masks the run recorded and what the mask step checked: that each file opens and holds what was declared (outlines with one number per cell, tissue or not, or parts numbered by their cell). Whether the outlines fit the image is not checked.
+The masks the run recorded and what the mask step checked: that each file opens and holds what was declared (outlines with one number per object, tissue or not, or parts numbered by their object). Whether the outlines fit the image is not checked.
 
 files: 24checked: 24
 
@@ -1569,6 +1571,8 @@ mask | source type | representation | images with a file
 Cells | Cells | instances | 12 of 12
 
 Nuclei | Nuclei | instances | 12 of 12
+
+**Details: 24 rows (mask, file, image, state, why)**
 
 mask | file | image | state | why
 
@@ -1628,7 +1632,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 - Nuclei: whole outlines in the middle image: DMSO 36, FK-866 17 (single images: 16 to 39); in the middle image the border cuts 16 % of them
 
-How outlines are counted: one per label of the mask file. An outline that touches the image border is cut, not whole. One in several pieces is one outline. Every one counts, however small: specks left by the segmentation count too, so an image with few real cells can be missed.
+How outlines are counted: one per label of the mask file. An outline that touches the image border is cut, not whole. One in several pieces is one outline. Every one counts, however small: specks left by the segmentation count too, so an image that really has few can be missed.
 
 ### Suggested relationships
 
@@ -1664,15 +1668,15 @@ Suggestions from overlap evidence, not established biological relationships.
 
 What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive only: no condition is compared with another and no test is made.
 
-Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare cells or images. Only the number of repeats is looked at here; this page does not compare the conditions.
+Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare Cells, Nuclei or images. Only the number of repeats is looked at here; this page does not compare the conditions.
 
 condition | compared with | biological repeats | technical repeats | images | planes | channels
 
-DMSO | | 3 | 6 | 6 | 6 | AGP, DNA, Mito
+DMSO | none | 3 | 6 | 6 | 6 | AGP, DNA, Mito
 
-FK-866 | | 3 | 6 | 6 | 6 | AGP, DNA, Mito
+FK-866 | none | 3 | 6 | 6 | 6 | AGP, DNA, Mito
 
-The biological repeat is the unit of replication: images and planes are observations within a repeat, and a condition with more images is not better replicated. Cells or images can still be compared between conditions, as an exploration.
+The biological repeat is the unit of replication: images and planes are observations within a repeat, and a condition with more images is not better replicated. You can still compare Cells, Nuclei or images between conditions, as an exploration.
 
 ### How each condition was imaged
 
@@ -1690,7 +1694,7 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per biological repeat: the median of its pooled pixels in AGP. The unit is the biological repeat, so a condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+AGP: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
 
 condition | biological repeats | planes | lowest repeat median | highest
 
@@ -1702,7 +1706,7 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per biological repeat: the median of its pooled pixels in DNA. The unit is the biological repeat, so a condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+DNA: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
 
 condition | biological repeats | planes | lowest repeat median | highest
 
@@ -1714,7 +1718,7 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per biological repeat: the median of its pooled pixels in Mito. The unit is the biological repeat, so a condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+Mito: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
 
 condition | biological repeats | planes | lowest repeat median | highest
 
@@ -1738,7 +1742,7 @@ What this page cannot tell you, whatever the chips say.
 
 - Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
 
-- Whether an image is in focus. The image measures describe: a bright area is not always cells, a low local variance is not always blur, and uneven tiles can be the sample or the light.
+- Whether an image is in focus. The image measures describe: a bright area is not always an object, a low local variance is not always blur, and uneven tiles can be the sample or the light.
 
 - Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
 

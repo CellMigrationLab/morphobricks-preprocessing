@@ -1,8 +1,8 @@
-# Cells without an outline, outlines without a partner, time points without one.
+# Objects without an outline, outlines without a partner, time points without one.
 
 limit = """
 Please check: at least {limit}, and at least {limit} times the lowest condition. No warning:
-under this limit, so a smaller part of the cells can still be without an outline."""
+under this limit, so a smaller part of the objects can still be without an outline."""
 not_used = """
 Not used: time-lapses, Z-stacks, very large images, images in which the stain does not stand out
 clearly (otsu_separation of {clear_stain_limit:g} or less in image_qc.csv), and outlines that do
@@ -12,7 +12,7 @@ run = "this run"
 could_checked = " that could be checked"
 everywhere = """
 In {where}, the bright area is much larger (at least {outlined_area_fold_limit:g} times) than
-the outlines of {mask}. This can be normal (a stain larger than the outline), or cells are
+the outlines of {mask}. This can be normal (a stain larger than the outline), or objects are
 missed everywhere: look at a few images."""
 not_checked_why = """
 could not be checked for {where}. This needs at least {least} usable images in the condition:
@@ -23,7 +23,7 @@ missed_title_more = ", and many {masks} in {where}"
 missed_found = """
 In {where}, the bright stain covers much more of the image than the outlines do; in another
 condition it does not. The number of outlines per image can then be too low in {where}, and a
-difference between conditions can come from the segmentation. Cells without an outline are not
+difference between conditions can come from the segmentation. Objects without an outline are not
 measured either, and they can be the unusual ones. The table lists every condition, also those
 without a warning or not checked."""
 not_in_table = " Not in the table, as their outlines cover the stain in no condition: "
@@ -40,16 +40,16 @@ no_warning = "no warning"
 missed_steps = [
     """
 Open a few images of {named_conditions} with their masks, and a few of the other conditions: are
-there cells without an outline?""",
+there objects without an outline?""",
     """
 Look too at the conditions without a warning whose value is higher than the others': fewer
-missed cells stay under the limit.""",
-    "If cells were missed, correct the segmentation before you count or measure.",
+missed objects stay under the limit.""",
+    "If objects were missed, correct the segmentation before you count or measure.",
     """
-If only cells at the image border have none, they may have been left out on purpose: keep the
+If only objects at the image border have none, they may have been left out on purpose: keep the
 masks, and remember that the number per image is without them.""",
     """
-If every cell has its outline, something else is bright (debris, haze, another structure): keep
+If every object has its outline, something else is bright (debris, haze, another structure): keep
 the masks.""",
 ]
 alone_first = "The first image of the table"
@@ -72,7 +72,7 @@ By condition: {each}. Such outlines can be small pieces left by the segmentation
 whose {inner} outline was missed or crosses their border. They are counted in the {outer} per
 image at the top, and measured like the others."""
 steps = [
-    "Open the first images of the table with both masks: small pieces, or real cells?",
+    "Open the first images of the table with both masks: small pieces, or real objects?",
     """
 If they are small pieces, remove them or segment again, then run preprocessing and the mask step
 again.""",
@@ -88,7 +88,7 @@ found = """
 Nothing can be counted or measured at these time points. The number of outlines per image at the
 top is the middle value over all time points, so it does not show them."""
 steps = [
-    "Open the movie with its mask at these time points: are there cells?",
+    "Open the movie with its mask at these time points: are there objects?",
     """
 If there are, segment again, then run preprocessing and the mask step again. Look at the
 outlines of the other time points too.""",

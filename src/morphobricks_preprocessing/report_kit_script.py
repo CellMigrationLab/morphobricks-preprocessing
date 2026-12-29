@@ -2,7 +2,7 @@
 
 ``SCRIPT`` is copied from MorphoCoverage ``8019a9ca3560b205012bf63bd69a80ba2e32f32d``,
 ``src/morphocoverage/workflows/_html_script.py`` (MIT, CellMigrationLab): sortable tables, tabs
-with the arrow keys, the searchable picker, long tables with a show-all button, the light and
+with the arrow keys, the searchable picker, the light and
 dark switch and figures enlarged on a click. Changed: the page marks itself ``js`` so its
 fallbacks without JavaScript are hidden, tabs and pickers hide their other panels here rather
 than in the markup (every panel is readable without JavaScript), the theme is kept under
@@ -88,15 +88,6 @@ SCRIPT = r"""
       }
     });
     show();
-  });
-  // Long tables: the first rows, and a button to show them all (sorting sorts them all).
-  document.querySelectorAll('.long-table > button.show-all').forEach(function (button) {
-    var shut = button.textContent;
-    button.addEventListener('click', function () {
-      var open = button.parentNode.classList.toggle('open');
-      button.textContent = open ? 'Show the first ' + button.dataset.rows : shut;
-      button.setAttribute('aria-expanded', String(open));
-    });
   });
   // Folded sections: their figures are drawn when opened; a link to one opens it.
   document.querySelectorAll('details').forEach(function (fold) {

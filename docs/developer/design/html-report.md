@@ -155,9 +155,12 @@ size of the images (section 3b) when images differ.
   rule gives a "Please check" card (`background_card`) with the values, the limit and what to do. The
   brightness alone is only listed: it differs for biological reasons too. For kept Z-stacks the card
   says that brightness and background were not compared (`unmeasured`).
-- **In one line.** After what can be compared come the problems the cards below hold, in a few words
-  each (`Action.short`), then the number of flagged images, what was not checked, and how many cards
-  there are: the line never sounds better than the page.
+- **In short.** The first line of the page: what the number of repeats allows, and how many things
+  there are to look at. "What was found", under the counts, names the problems of the cards below in
+  a few words each (`Action.short`), the number of flagged images and what was not checked.
+- **Figure legends** (`legend_html`) read as in a manuscript: a title in bold (`**...**` in the text
+  bank), what one point, bar, square or curve is, then what the marks mean.
+- **Names of objects.** A text says the names given to the masks (Cells, Lanes), or "object".
 - **What can look like a difference.** "Before you compare" lists the cards to solve first, without
   those on something alike in all images (`Action.compare`): unnamed axes, extra mask files, a pixel
   size or Z step that every image lacks.
@@ -499,8 +502,8 @@ of plane images has none of it.
 Generic pieces are copied from MorphoCoverage `8019a9c` (`_html_style.py`, `_html_page.py`,
 `_html_cards.py`, `_html_render.py`, `_html_tabs.py`, `_html_script.py`, `_html_data.py`) into
 `report_kit*.py`, keeping class names (`layout`, `toc`, `card`, `glance-row`, `chip ok|caution|
-problem|na`, `help`, `tabs`, `picker`, `long-table`, `sortable`) and behaviour (sorting,
-tabs, searchable picker, show-all, theme switch, enlarged figures). The theme key is `mb-theme`.
+problem|na`, `help`, `tabs`, `picker`, `sortable`) and behaviour (sorting,
+tabs, searchable picker, theme switch, enlarged figures). The theme key is `mb-theme`.
 Plotly is copied as described in section 2, with MorphoCoverage's figure script conventions (`_html_plotly_script.py`: theme colours from the CSS variables, escaped hover text, the condition palette `_palette.COLOURS`, enlarge button). Not copied: the glossary drawer, the pairwise matrices, the lasso, embedded downloads, the overflow-to-folder budget.
 
 - No CDN, external script, font or network request. CSS, the scripts (plotly.js included) and PNG are inline.

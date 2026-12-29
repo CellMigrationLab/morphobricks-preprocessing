@@ -18,12 +18,14 @@ light = "<strong>Uneven light and fixed shadows:</strong> {light_text}"
 not_judged = """
 <strong>Not judged in any image:</strong> focus, debris, bleed-through of one stain into another
 channel, and stitching (seams, empty tiles)."""
-no_outline = "<strong>Cells without an outline:</strong> {skipped}"
+no_outline = "<strong>Objects without an outline:</strong> {skipped}"
 nothing_found = "Checked, and nothing found"
 not_checked_title = "Not checked, or only in part"
 checked = "What was checked"
 repeats_title = "How far do the repeats differ?"
-repeats_how = "Each square compares the biological repeats of one condition in one channel."
+repeats_how = """
+Each square compares the biological repeats of one condition in one channel. This assumes that
+all were imaged with the same settings."""
 map_title = "Every {left_out} on one map"
 map_how = """
 One square per image, coloured against the middle image of its condition. A dim or bright repeat

@@ -1,8 +1,8 @@
 # "Before you analyse": the cards of things to look at.
 
 more_cells = """
- The middle brightness is that of whole images, so a repeat with more cells or fibres per image
-is brighter even when each is stained the same."""
+ The middle brightness is that of whole images, so a repeat with more stained material per image
+is brighter even when all is stained the same."""
 one_thin = "1 image with much less tissue than the others"
 many_saturated = "many of them are saturated"
 image_saturated = "this image is saturated"
@@ -48,8 +48,8 @@ images_unsure = "In {unsure} of them this"
 images_unsure_end = " {where} is not certain: a value is the highest the files can hold."
 images_no_ratio = " {without} {without:has/have} no ratio: a value is 0 or below."
 images_more_cells = """
- The middle brightness is that of the whole image: an image with more cells or fibres is
-brighter even when each is stained the same."""
+ The middle brightness is that of the whole image: an image with more stained material is
+brighter even when all is stained the same."""
 images_by_chance = "{found} Some images can stand out by chance when nothing is wrong."
 images_columns = ["", "image", "channels", "differs most in", "of the others"]
 images_pair = "The two images of a pair have one grey range. {measures}"
@@ -103,7 +103,7 @@ title = "Repeats {shifts}differ in {more}"
 steps = [
     "See the map of repeats below: which channel, which condition?",
     """
-Look at the images of those repeats: fewer cells, a different focus or a different staining?""",
+Look at the images of those repeats: less in the image, a different focus or a different staining?""",
     "If one repeat is faulty, leave it out. If not, keep it: repeats do vary.",
 ]
 short = "repeats {shifts}differ in {more}"

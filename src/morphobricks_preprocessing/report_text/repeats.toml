@@ -13,7 +13,7 @@ Middle brightness: the median of the stained pixels of the image, the bare glass
 image with less tissue is not brighter for that."""
 median_of_all = """
 Middle brightness: the median of all pixels of the image, background included, so it also
-depends on how much of the image cells cover. Brightest pixels: the value that only the
+depends on how much of the image the sample covers. Brightest pixels: the value that only the
 brightest {percent:.3g} % of the pixels pass (the {intensity}). Fewer pixels than that, such as a
 speck of very bright debris, do not show in it. {OFFSET}"""
 enough_repeats = "with {min_repeats_judged} or more repeats"

@@ -17,14 +17,14 @@ name = "Otsu separation"
 definition = "Between-class variance at the Otsu threshold over the total variance."
 value_range = "0 to 1"
 limits = """
-How two-class the histogram is, not evidence that the image contains cells: an empty noisy field
+How two-class the histogram is, not evidence that the image contains objects: an empty noisy field
 and a dense field can both read about 0.64."""
 
 [foreground_fraction]
 name = "Share above the Otsu threshold"
 definition = "Share of the finite pixels above the Otsu threshold."
 value_range = "0 to 1"
-limits = "Not cell coverage: on unimodal noise it is about 0.5."
+limits = "Not the area the objects cover: on unimodal noise it is about 0.5."
 
 [entropy]
 name = "Entropy"

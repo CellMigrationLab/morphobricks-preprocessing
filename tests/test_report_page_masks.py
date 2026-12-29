@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from base64 import b64encode
 from dataclasses import replace
 from html import unescape
 
@@ -24,6 +25,7 @@ from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.inspection_display import box_grid, read_labels, read_labels_on
 from morphobricks_preprocessing.report_kit_style import CSS
 from morphobricks_preprocessing.report_page import _checked_card
+from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_design import picture_html, repeats_question
 from morphobricks_preprocessing.report_page_mask_shots import (
     CONDITIONS,
@@ -314,6 +316,21 @@ def test_every_condition_has_its_mask_picture_before_the_pictures_that_can_go(in
     assert len(first) == 9  # the page leaves out pictures from the end
 
 
+def test_the_pictures_planned_are_those_the_card_shows_also_beside_small_differences(inputs):
+    page = many(inputs, 3, 3)
+    typical = mask_shots(page, set())[0].shot.path
+    page = replace(page, findings=replace(page.findings, smaller=(typical,)))
+    planned = [s for s in plan(page) if s.key.startswith("mask-")]
+    shown = {s.key: Picture(s, png=s.path.encode()) for s in planned}
+    (card,) = [a for a in actions(replace(page, pictures=shown), ()) if a.kind == "look"]
+    for s in planned:
+        assert b64encode(s.path.encode()).decode() in card.body
+    # A key is one mask on one image, whatever other images were chosen.
+    owners = {}
+    for m in mask_shots(page, set()) + mask_shots(page, {typical}):
+        assert owners.setdefault(m.shot.key, (m.mask_id, m.shot.path)) == (m.mask_id, m.shot.path)
+
+
 def test_a_condition_without_its_picture_is_named(inputs):
     page = many(inputs, 3, 1)
     shots = mask_shots(page, set())
@@ -349,10 +366,10 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
         ],
     ]
     alone = "no image flagged (too few images to compare them with each other)"
-    assert "; 1 image whose outlines may not match; " in card and alone in card
+    assert "1 image whose outlines may not match; " in card and alone in card
     assert "the order can differ" in card and "alphabetical" not in card
     assert text(run[2]).index("The experiment") < text(run[2]).index("What was checked")
-    assert "Run the mask step to see the number of cells per image" in run[1]
+    assert "Run the mask step to see the number of outlines per image" in run[1]
 
 
 def test_a_run_without_masks_and_one_of_one_image_say_so(inputs):

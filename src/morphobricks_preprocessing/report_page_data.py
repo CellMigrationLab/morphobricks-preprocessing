@@ -156,7 +156,9 @@ def declared_channels_html(inputs: PageInputs) -> str:
     rows = [
         (
             channel,
-            (declared[channel].display_name or "") if channel in declared else say("not_declared"),
+            (declared[channel].display_name or "none")
+            if channel in declared
+            else say("not_declared"),
             ", ".join(sorted(names.get(channel, ()))) or say("none_headers"),
         )
         for channel in ids

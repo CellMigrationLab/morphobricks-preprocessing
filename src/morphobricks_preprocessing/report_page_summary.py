@@ -160,13 +160,9 @@ def _facts(inputs: PageInputs) -> list[str]:
     return found
 
 
-def _one_line(inputs: PageInputs, counts: Sequence[Counts], cards: Sequence[Action]) -> str:
-    """Return the experiment in one line: what can be compared, then every problem found.
-
-    ``cards`` are the page's: those with a few words of their own (:attr:`.Action.short`) add
-    them, and the line ends with how many there are, so it never sounds better than the page.
-    """
-    flagged, said = len(flagged_images(inputs)), [short_comparison(inputs)]
+def _found(inputs: PageInputs, counts: Sequence[Counts], cards: Sequence[Action]) -> str:
+    """Return every problem found in a few words, of the page's ``cards`` and besides them."""
+    flagged, said = len(flagged_images(inputs)), []
     if apart := [in_text(name) for name in settings_apart(inputs)]:
         verb = "differ" if apart[1:] or apart[0].endswith("s") else "differs"
         said.append(say("differ_between_conditions", apart=named(apart), verb=verb))
@@ -192,20 +188,20 @@ def _one_line(inputs: PageInputs, counts: Sequence[Counts], cards: Sequence[Acti
             if planes_compared(inputs)
             else say("brightness_not_compared_between")
         )
-    if cards:
-        said.append(say("things_to_look_at", n=len(cards)))
     return "; ".join(said)
 
 
 def experiment_card(inputs: PageInputs, cards: Sequence[Action] = ()) -> str:
     """Return the first card of the page; ``cards`` are what the page asks to look at."""
     counts, deep = object_counts(inputs)[0], stack_counts(inputs)
-    body = "<ul>" + "".join(f"<li>{esc(line)}</li>" for line in _facts(inputs)) + "</ul>"
+    todo = say("things_to_look_at", n=len(cards)) if cards else say("nothing_to_look_at")
+    body = f"<p>{say('answer', comparison=esc(short_comparison(inputs)), todo=todo)}</p>"
+    body += "<ul>" + "".join(f"<li>{esc(line)}</li>" for line in _facts(inputs)) + "</ul>"
     body += _table(inputs, [*counts, *deep])
     if counts:
         movie = say("movies_counted") if any(c.in_time for c in counts) else ""
         only_cores = {c.name for c in counts} <= set(inputs.masks.cores)
-        missed = say("core_without_number") if only_cores else say("cell_without_outline")
+        missed = say("core_without_number") if only_cores else say("without_outline")
         body += note_html(
             say("how_counted", name=named([c.name for c in counts]), missed=missed, movie=movie)
         )
@@ -216,8 +212,8 @@ def experiment_card(inputs: PageInputs, cards: Sequence[Action] = ()) -> str:
     uncovered = uncovered_line(inputs, [c.name for c in counts])
     if facts := [*mask_facts(inputs), *([uncovered] if uncovered else [])]:
         body += "<h3>Masks</h3><ul>" + "".join(f"<li>{esc(line)}</li>" for line in facts) + "</ul>"
-    line = _one_line(inputs, counts, cards)
-    body += f"<p>{say('one_line', line=esc(line))}</p>"
+    if found := _found(inputs, counts, cards):
+        body += f"<p>{say('found', found=esc(found))}</p>"
     if question := repeats_question(inputs):
         body += f"<p><strong>{esc(question)}</strong></p>"
     return f'<section class="card" id="{ID}"><h2>{say("experiment")}</h2>{body}</section>'

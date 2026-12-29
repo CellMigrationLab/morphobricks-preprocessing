@@ -91,7 +91,7 @@ th[aria-sort="ascending"]::after { content: " ▲"; font-size: 10px; }
 th[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }
 th.num { text-align: right; }
 td.num { font-variant-numeric: tabular-nums; text-align: right; }
-td:not(.num) { white-space: normal; overflow-wrap: anywhere; min-width: 8ch; }
+td:not(.num) { white-space: normal; overflow-wrap: anywhere; min-width: 18ch; }
 td:first-child:not(.num) { min-width: 12ch; }
 ul.significant li, .feature-head h4 { overflow-wrap: anywhere; }
 pre { background: var(--surface-2); padding: 10px 12px; border-radius: 8px; overflow-x: auto;
@@ -194,10 +194,6 @@ button.dl:hover { background: var(--surface-2); }
   border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
 .choose .choice-panel { margin-top: 10px; }
 .picker .tab-panel { border-top: 1px solid var(--border); border-radius: 8px; margin-top: 10px; }
-.js .long-table:not(.open) tbody tr:nth-child(n+21) { display: none; }
-.long-table button.show-all { border: 1px solid var(--border); background: var(--surface);
-  color: var(--link); border-radius: 6px; padding: 3px 10px; font: inherit; font-size: 13px;
-  cursor: pointer; margin: 6px 0; }
 .help { position: relative; display: inline-flex; align-items: center; justify-content: center;
   width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border);
   font-size: 12px; font-weight: 600; color: var(--text-2); cursor: help; flex: none; }
@@ -239,10 +235,7 @@ footer { color: var(--text-3); font-size: 13px; margin-top: 24px; }
   details::details-content { content-visibility: visible; display: block; }
   section.card { break-inside: avoid-page; }
 }
-/* Preprocessing additions (not in MorphoCoverage): the long-table fallback without JavaScript,
-   the figure blocks and the count lines. */
-.long-table button.show-all { display: none; }
-.js .long-table button.show-all { display: inline-block; }
+/* Preprocessing additions (not in MorphoCoverage): the figure blocks and the count lines. */
 .needs-js { color: var(--text-3); font-size: 13px; padding: 12px 0; }
 .js .needs-js { display: none; }
 .counts { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-2); font-size: 13.5px;
@@ -267,7 +260,7 @@ footer { color: var(--text-3); font-size: 13px; margin-top: 24px; }
   border-top: 1px solid var(--border); text-decoration: none; }
 .todo-row:hover strong { text-decoration: underline; }
 .todo-row .chip { flex: none; min-width: 124px; }
-section.action, section.overview { max-width: 900px; }
+.layout main > section.card { max-width: 912px; box-sizing: border-box; }
 section.action h2 { font-size: 20px; margin: 4px 0 6px; }
 .do { border-left: 4px solid var(--link); padding: 2px 0 2px 14px; margin: 14px 0; }
 .do h3 { margin: 0 0 4px !important; }

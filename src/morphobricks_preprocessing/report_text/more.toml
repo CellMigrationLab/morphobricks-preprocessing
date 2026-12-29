@@ -14,15 +14,16 @@ blank_values = "; {blank:,} {blank:plane/planes} with blank values"
 blank_recorded_reasons = "Blank, with the recorded reasons: "
 read_blocks = ", read in blocks"
 no_plane_value = "No plane has a value."
-qc_plot = "One point per plane of {channel}, by condition and biological repeat."
+qc_plot = """
+**{metric}, {channel}.** Each point is one plane, by condition and biological repeat."""
 qc_plot_log = " Log scale: values of 0 are not drawn."
 qc_plot_squares = " Squares are planes read in blocks; their values are those of the whole plane."
 qc_plot_file = " Every value is in image_qc.csv."
 qc_columns = ["condition", "biological repeat", "planes", "read in blocks", "median", "lowest"]
 masks_intro = """
 The masks the run recorded and what the mask step checked: that each file opens and holds what
-was declared (outlines with one number per cell, tissue or not, or parts numbered by their
-cell). Whether the outlines fit the image is not checked."""
+was declared (outlines with one number per object, tissue or not, or parts numbered by their
+object). Whether the outlines fit the image is not checked."""
 no_mask_recorded = "no mask recorded"
 no_mask = "No mask."
 files_mask_step_refused = """
@@ -74,8 +75,8 @@ objects_given_no_parent = "Objects given no parent (a tie)"
 hierarchy_direct_parents_only = "Hierarchy (direct parents only)"
 unit = """
 The biological repeat is the unit of replication: images and planes are observations within a
-repeat, and a condition with more images is not better replicated. Cells or images can still be
-compared between conditions, as an exploration."""
+repeat, and a condition with more images is not better replicated. You can still compare
+{objects} or images between conditions, as an exploration."""
 can_conditions_compared = "<strong>Can conditions be compared?</strong> {comparison_text}"
 condition_columns = [
     "condition",
@@ -110,7 +111,7 @@ settings are not read from the files.""",
 Whether most images of a repeat share a fault. An image is compared with the others of its
 condition and repeat only, so when about half of them are wrong in the same way, none is named.""",
     """
-Whether an image is in focus. The image measures describe: a bright area is not always cells, a
+Whether an image is in focus. The image measures describe: a bright area is not always an object, a
 low local variance is not always blur, and uneven tiles can be the sample or the light.""",
     """
 Whether the outlines are right. The mask files can be read; which mask lies inside which is a

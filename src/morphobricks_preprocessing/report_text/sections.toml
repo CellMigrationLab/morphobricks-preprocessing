@@ -45,16 +45,17 @@ channels_acquisition = "Channels by acquisition"
 identity_intro = """
 Channel identity: whether each channel of each well or dish (one technical repeat) looks like
 the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof
-of what was imaged: a swap made the same way in every unit is not seen. If a channel is flagged,
-open its images and check the acquisition."""
+of what was imaged: a swap made the same way in every unit is not seen. This assumes that most
+wells or dishes are right. If a channel is flagged, open its images and check the acquisition."""
 not_available = "not available"
 not_compared = "Not compared ({n})"
 not_compared_columns = ["condition", "biological repeat", "technical repeat", "channel", "why"]
 repeats_intro = """
 The biological repeats of each condition compared with each other: the brightest divided by the
 dimmest. A difference is something to inspect: it can come from the acquisition, the staining or
-the biology, and this does not say which repeat is unusual. Conditions are never compared with
-each other here."""
+the biology, and this does not say which repeat is unusual. This assumes that
+all repeats were imaged with the same settings. Conditions are never compared with each other
+here."""
 repeats_title = "Biological repeats"
 differences_flagged = "differences flagged"
 repeats_how = """
@@ -72,12 +73,14 @@ not_assessed_no_ratio = "not assessed: no ratio could be computed"
 every_condition_compared = "; in every condition compared: "
 biological_repeat = "biological repeat"
 image_plot = """
-One point per image: its {name} in {channel} over all its planes. Images circled are flagged; ⚠
-marks the dimmest and the brightest repeat of a condition where the difference is flagged. """
+**{channel}: {name} of each image.** Each point is one image, over all its planes, by condition
+and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a
+condition where their difference is flagged. """
 images_intro = """
 Images far from the other images of their condition and biological repeat, saturated images,
 images without intensity spread, and channels without finite pixels. A flag is a reason to open
-the image, not to exclude it: a rare phenotype can look like an outlier."""
+the image, not to exclude it: a rare phenotype can look like an outlier. This assumes that most
+images of a repeat are good."""
 images_title = "Images to check"
 groups_condition_repeat_channel = "groups (condition, repeat, channel)"
 fewer_images_not_compared = "with fewer than {min_images} images (not compared)"

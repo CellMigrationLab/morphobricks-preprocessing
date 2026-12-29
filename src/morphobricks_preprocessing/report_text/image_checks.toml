@@ -45,7 +45,7 @@ short = "weak signal may be cut off at 0 in {images}"
 
 [copies]
 found = """
-{count} are exact copies of each other. The same cells are then counted more than once, and
+{count} are exact copies of each other. The same objects are then counted more than once, and
 where the copies lie in different conditions or repeats, one of them is in the wrong place."""
 steps = [
     """

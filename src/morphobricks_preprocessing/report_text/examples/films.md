@@ -2,9 +2,11 @@
 
 Experiment folder images: what preprocessing recorded, what was checked and what to inspect before analysis.
 
-A snapshot of the run of 2026-12-29T20:35:00+00:00, written by the run. Your images were read, not changed. This page makes no network request. The record it describes is named under Provenance and files.
+A snapshot of the run of 2026-12-29T20:53:06+00:00, written by the run. Your images were read, not changed. This page makes no network request. The record it describes is named under Provenance and files.
 
 ## The experiment
+
+In short: enough biological repeats to check a difference between conditions; 3 things to look at before you analyse.
 
 - 6 images. Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
 
@@ -24,7 +26,7 @@ DMSO | 3 | 3 | 0
 
 drug | 3 | 3 | 0
 
-In one line: enough biological repeats to check a difference between conditions; 1 time point darker than the ones before and after; 1 of 6 films steadily dimmer over time; no control is marked; no image flagged (too few images to compare them with each other); image quality not fully checked; 3 things to look at in all, listed below.
+What was found: 1 time point darker than the ones before and after; 1 of 6 films steadily dimmer over time; no control is marked; no image flagged (too few images to compare them with each other); image quality not fully checked.
 
 ## Before you analyse: 3 things to look at, and what was not checked
 
@@ -34,7 +36,7 @@ In one line: enough biological repeats to check a difference between conditions;
 
 ## What was checked
 
-Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare cells or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one recording belong together: they are neither repeats nor separate images, so count the recording once.
+Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare single objects or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one recording belong together: they are neither repeats nor separate images, so count the recording once.
 
 Before you compare, solve these first. Each can look like a difference between conditions, or hide one:
 
@@ -42,7 +44,7 @@ Before you compare, solve these first. Each can look like a difference between c
 
 - 1 of 6 films grows steadily dimmer, 2-fold or more
 
-Uneven light and fixed shadows: Not assessed (repeat day1, day2, day3; Tubulin): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+Uneven light and fixed shadows: Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
 
 Weak signal cut off at 0: none found. Not looked for in decimal numbers.
 
@@ -242,13 +244,13 @@ Each point of a graph is one time point: all pixels of the image, background inc
 
 ## How far do the repeats differ?
 
-Each square compares the biological repeats of one condition in one channel.
+Each square compares the biological repeats of one condition in one channel. This assumes that all were imaged with the same settings.
 
-The brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Difference between the biological repeats. Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 ## Uneven light and fixed shadows
 
-Not assessed (repeat day1, day2, day3; Tubulin): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
 
 ## Every image on one map
 
@@ -258,7 +260,7 @@ Tubulin
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged: 0 images
 
-Tubulin: middle brightness of each image. 1 per repeat.
+Tubulin: middle brightness of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 1 per repeat.
 
 ## One image per condition
 
@@ -372,11 +374,11 @@ Read from the image metadata, never guessed. Times within 1% of each other count
 
 ✅ No warnings
 
-Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every unit is not seen. If a channel is flagged, open its images and check the acquisition.
+Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every unit is not seen. This assumes that most wells or dishes are right. If a channel is flagged, open its images and check the acquisition.
 
 channel ID | declared name | names in the image headers
 
-Tubulin | | none in the headers
+Tubulin | none | none in the headers
 
 ### Channels by acquisition
 
@@ -402,11 +404,11 @@ Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log
 
 ✅ No warnings
 
-The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: it can come from the acquisition, the staining or the biology, and this does not say which repeat is unusual. Conditions are never compared with each other here.
+The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: it can come from the acquisition, the staining or the biology, and this does not say which repeat is unusual. This assumes that all repeats were imaged with the same settings. Conditions are never compared with each other here.
 
 conditions: 2with 2 or more repeats: 2compared (a ratio in at least one measurement): 2differences flagged: 0
 
-Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image cells cover. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
+Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
 
 ### Every comparison
 
@@ -424,7 +426,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per image: its middle brightness in Tubulin over all its planes. Images circled are flagged; ⚠ marks the dimmest and the brightest repeat of a condition where the difference is flagged.
+Tubulin: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -460,13 +462,13 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One curve per biological repeat: the share of its pooled pixels in Tubulin at or below each intensity, between the 0.1th and 99.9th percentiles. Curves of one condition share a colour; a dashed curve is the dimmest or the brightest repeat where a difference is flagged. Curves far apart are a difference to inspect, not a test.
+Tubulin: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
 
 ## Images to check
 
 ➖ Partly checked
 
-Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier.
+Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier. This assumes that most images of a repeat are good.
 
 groups (condition, repeat, channel): 6with fewer than 5 images (not compared): 6images flagged: 0notes (checks that could not be made): 0
 
@@ -496,7 +498,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu threshold, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -516,13 +518,13 @@ Otsu separation
 
 Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
 
-How two-class the histogram is, not evidence that the image contains cells: an empty noisy field and a dense field can both read about 0.64.
+How two-class the histogram is, not evidence that the image contains objects: an empty noisy field and a dense field can both read about 0.64.
 
 Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+Otsu separation, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -542,13 +544,13 @@ Share above the Otsu threshold
 
 Share above the Otsu threshold (foreground_fraction, 0 to 1): Share of the finite pixels above the Otsu threshold.
 
-Not cell coverage: on unimodal noise it is about 0.5.
+Not the area the objects cover: on unimodal noise it is about 0.5.
 
 Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+Share above the Otsu threshold, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -574,7 +576,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+Entropy, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -600,7 +602,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Normalised variance, Tubulin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -626,7 +628,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Tenengrad (central differences), Tubulin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -652,7 +654,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Variance of the Laplacian, Tubulin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -678,7 +680,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 1 px, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -704,7 +706,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 4 px, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -730,7 +732,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+Neighbour correlation at 16 px, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -756,7 +758,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, median tile, Tubulin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -782,7 +784,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Local variance, 10th percentile tile, Tubulin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -808,7 +810,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per plane of Tubulin, by condition and biological repeat. Every value is in image_qc.csv.
+Unevenness of tile means, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -828,7 +830,7 @@ drug | day3 | 12 | 0 | 0.634658 | 0.402246 | 0.77492
 
 ➖ Not applicable
 
-The masks the run recorded and what the mask step checked: that each file opens and holds what was declared (outlines with one number per cell, tissue or not, or parts numbered by their cell). Whether the outlines fit the image is not checked.
+The masks the run recorded and what the mask step checked: that each file opens and holds what was declared (outlines with one number per object, tissue or not, or parts numbered by their object). Whether the outlines fit the image is not checked.
 
 No mask.
 
@@ -836,15 +838,15 @@ No mask.
 
 What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive only: no condition is compared with another and no test is made.
 
-Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare cells or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one recording belong together: they are neither repeats nor separate images, so count the recording once.
+Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare single objects or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one recording belong together: they are neither repeats nor separate images, so count the recording once.
 
 condition | compared with | biological repeats | technical repeats | images | planes | channels
 
-DMSO | | 3 | not described | 3 | 36 | Tubulin
+DMSO | none | 3 | not described | 3 | 36 | Tubulin
 
-drug | | 3 | not described | 3 | 36 | Tubulin
+drug | none | 3 | not described | 3 | 36 | Tubulin
 
-The biological repeat is the unit of replication: images and planes are observations within a repeat, and a condition with more images is not better replicated. Cells or images can still be compared between conditions, as an exploration.
+The biological repeat is the unit of replication: images and planes are observations within a repeat, and a condition with more images is not better replicated. You can still compare single objects or images between conditions, as an exploration.
 
 ### How each condition was imaged
 
@@ -862,7 +864,7 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-One point per biological repeat: the median of its pooled pixels in Tubulin. The unit is the biological repeat, so a condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+Tubulin: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
 
 condition | biological repeats | planes | lowest repeat median | highest
 
@@ -886,7 +888,7 @@ What this page cannot tell you, whatever the chips say.
 
 - Whether most images of a repeat share a fault. An image is compared with the others of its condition and repeat only, so when about half of them are wrong in the same way, none is named.
 
-- Whether an image is in focus. The image measures describe: a bright area is not always cells, a low local variance is not always blur, and uneven tiles can be the sample or the light.
+- Whether an image is in focus. The image measures describe: a bright area is not always an object, a low local variance is not always blur, and uneven tiles can be the sample or the light.
 
 - Whether the outlines are right. The mask files can be read; which mask lies inside which is a suggestion from their overlap.
 
