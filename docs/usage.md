@@ -77,7 +77,7 @@ Follow the instructions in the app:
 
 Leave the optional mask step empty if you do not have masks. If your images are Z-stacks, the Axes step asks whether to [keep or project them](advanced/calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 
-For more help, see the [detailed notebook instructions](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app).
+What each step records is in [The notebook app](advanced/user_guide.md#2-the-notebook-app).
 
 ### Using Python or the command line
 
