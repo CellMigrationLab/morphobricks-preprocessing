@@ -387,7 +387,7 @@ what to look at before the analysis, then the sections in the design's reading o
   kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
 - `report_findings` turns the cards to solve first into data, with the page's texts on what was not checked. The page draws its list "solve these
   first" from it, `run/report_step.py` writes it beside the page (`report_findings.json`), and
-  `RunInputs.report_findings` (`run_inputs_findings`) reads it.
+  `RunInputs.report_findings` (`run_inputs_findings`) reads it; `pass_findings_on` there writes it into a brick's output.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.
 
 `report` is the plain-language summary the CLI and the notebook show; it reads no image and

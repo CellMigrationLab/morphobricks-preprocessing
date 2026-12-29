@@ -1257,7 +1257,7 @@ a section that has something to check and no card.
 objects, tuples for the lists, None for `null`) and `not_checked`. `RunInputs.open` does not look at the file, and a run without it can be used. A record that is
 missing, cannot be read, is of another version or names another manifest than the one opened is a
 `RunInputsError` that says which: never an empty result. No finding means only that the checks that
-were made found nothing to solve first: read `not_checked` with it. A brick that passes the record on
+were made found nothing to solve first: read `not_checked` with it. A brick passes the record on with `pass_findings_on` (§21.6), which
 writes it with `report_findings.findings_json` (the same bytes), and one that has no run folder reads it with
 `parse_findings` (exported by the package): there is no second reader or format. What no run checks (focus, debris,
 bleed-through, stitching) is said on the page only.
@@ -2837,7 +2837,7 @@ copy. `write_entry_record` of a record whose `brick` is
 | The output folder | `ENTRY_FILENAME`, `check_output_place`, `default_output`, `staging_folder`, `write_entry_record`, `check_entry_record`, `reuse_or_refuse`, `publish`, `EntryResult`, `EntryIdentityWarning`, `identity_warning` |
 | An image that cannot be read | `image_at_fault(error)`, `MASK_DAMAGED` (§21.1) |
 | A feature's definition | `definition_sha256(content)`: the SHA-256 of the fields as canonical JSON (sorted keys, compact, UTF-8, a tuple as a list, an enum member as its value); the rule never changes, because recorded hashes depend on it |
-| preprocessing's findings | `parse_findings(content)`: the manifest's SHA-256 and the `ReportFindings` of the bytes of a findings file that a brick passed on (§9.5) |
+| preprocessing's findings | `pass_findings_on(inputs, folder, brick)`: writes the opened run's findings file (§9.5) into the brick's output folder, before its record is written, for the programs that read this output; the bytes are the run folder's. `False`, with one `UserWarning` that says why, and no file, when the run has no readable one: the brick goes on. `parse_findings(content)`: the manifest's SHA-256 and the `ReportFindings` of the bytes of a findings file that a brick passed on (§9.5) |
 | How many images at once | `workers_within_memory(images, bytes_each, *, most=None)` -> `(workers, sentence)`: one worker per image, at most one per CPU (or `most`), and all together at most half of the free memory (§16, "Memory of this process"), at least 1. A number the user gave is used as is, without calling this. The sentence says why when memory lowered the number, else `""`. `bytes_each` is the brick's own measured estimate for the largest image: what a worker holds before it reads, plus bytes per pixel value times height x width x channels |
 | A file's digest | `file_sha256(path)`: the lower-case hexadecimal SHA-256 of the file's bytes, read in blocks of 1 MiB, so its size does not matter; the one file digest of every manifest and record |
 

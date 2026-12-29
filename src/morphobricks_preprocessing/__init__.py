@@ -288,7 +288,8 @@ from .cross_brick_names import (
     entry_setting_missing, identity_warning, output_files, publish, recorded_settings,
     resolver_part, reuse_or_refuse, run_folder_part, source_part, staging_folder,
     write_entry_record, EntryRecordError, MASK_DAMAGED, image_at_fault, refusal_text,
-    definition_sha256, workers_within_memory, parse_findings, defaults_text, settings_used_text,
+    definition_sha256, workers_within_memory, parse_findings, pass_findings_on, defaults_text,
+    settings_used_text,
 )  # fmt: skip
 from .segmentation_names import (
     SegmentationBatch, SegmentationError, SegmentationPlan, SegmentationRecord, SegmentedImage,
@@ -448,6 +449,7 @@ __all__ = [
     "fit_scaling",
     "missing_pixel_size_message",
     "parse_findings",
+    "pass_findings_on",
     "publish",
     "read_declaration",
     "resolve_settings",
