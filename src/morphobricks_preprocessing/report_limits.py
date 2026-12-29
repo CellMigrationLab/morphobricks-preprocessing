@@ -74,6 +74,11 @@ class ReportLimits:
         Grey levels: two values below this give no ratio (3 against 0.5 is not "6x").
     image_area_fold_limit
         The largest image area over the smallest (owner decision D53).
+    sharpness_limit
+        An image looks less sharp below this share of the middle sharpness of its channel,
+        condition and repeat (:mod:`.report_page_sharpness`). Chosen on made-up copies of the
+        example images (``experiments/sharpness_study``): at 0.5 no dimmer, brighter or noisier
+        copy is named and most of those blurred by 2 pixels or more are.
 
     Raises
     ------
@@ -96,6 +101,7 @@ class ReportLimits:
     clear_stain_limit: float = _limit(0.65, SHARE)
     near_zero_limit: float = _limit(10.0, COUNT)
     image_area_fold_limit: float = _limit(1.25, FOLD)
+    sharpness_limit: float = _limit(0.5, SHARE)
 
     def __post_init__(self) -> None:
         for f in fields(self):
@@ -114,12 +120,15 @@ class ReportLimits:
     def from_dict(cls, data: Mapping[str, Any]) -> ReportLimits:
         """Read limits written by :meth:`to_dict`; every key is required, none is defaulted.
 
+        Only a limit that an earlier version did not have yet (:data:`LATER`) may be missing: it
+        gets its default, and the user's other limits are kept.
+
         Raises
         ------
         ValueError
             For a missing or unknown key, or a value outside its range.
         """
-        if not isinstance(data, Mapping) or set(data) != set(LIMIT_KEYS):
+        if not isinstance(data, Mapping) or set(data) | LATER != set(LIMIT_KEYS):
             found = sorted(data) if isinstance(data, Mapping) else data
             raise ValueError(f"Expected the report limits {list(LIMIT_KEYS)}; got {found!r}.")
         return cls(**data)
@@ -127,6 +136,8 @@ class ReportLimits:
 
 LIMIT_KEYS = tuple(f.name for f in fields(ReportLimits))
 """The ``common`` keys of the limits, in their order."""
+LATER = frozenset({"sharpness_limit"})
+"""Limits that records written before them do not hold."""
 
 
 __all__ = ["KEY", "LIMIT_KEYS", "ReportLimits"]

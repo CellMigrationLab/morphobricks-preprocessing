@@ -31,6 +31,7 @@ LABELS = {
     "clear_stain_limit": "Clear stain (separation)",
     "near_zero_limit": "Close to zero (grey levels)",
     "image_area_fold_limit": "Image area differs (fold)",
+    "sharpness_limit": "Less sharp (share)",
 }
 """What each box is called."""
 

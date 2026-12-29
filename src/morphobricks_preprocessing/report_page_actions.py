@@ -70,6 +70,7 @@ from .report_page_repeats import (
 )
 from .report_page_saturation import camera_card, saturation_card
 from .report_page_sections import Section
+from .report_page_sharpness_card import sharpness_card
 from .report_page_shots import (
     PAIRS,
     SHIFTS,
@@ -521,6 +522,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     if unread := unread_card(inputs):
         found += unread
         handled.add(LEFT_OUT_FILES)
+    found += sharpness_card(inputs)
     found += camera_card(inputs) + zero_card(inputs) + size_card(inputs)
     stacks, stack_codes = stacks_cards(inputs)
     found += stacks

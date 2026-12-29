@@ -2,11 +2,12 @@
 
 :func:`plan` is deterministic and pure. The images a card names come first, so that they are the
 last left out: those that stand out most, each beside a typical one of its repeat; those with much
-less tissue than the others, likewise; those a mask does not match. Then one picture of the masks
-per condition (:mod:`.report_page_mask_shots`); for each shared difference between repeats, the
-same condition in every repeat; three time points of a few films (:mod:`.report_page_films`); one
-image in each of its channels; more pictures of the masks, or without masks one image per
-condition. :mod:`.report_page_pictures` reads them, in this order, within the page's limits.
+less tissue and those less sharp than the others, likewise; those a mask does not match. Then one
+picture of the masks per condition (:mod:`.report_page_mask_shots`); for each shared difference
+between repeats, the same condition in every repeat; three time points of a few films
+(:mod:`.report_page_films`); one image in each of its channels; more pictures of the masks, or
+without masks one image per condition. :mod:`.report_page_pictures` reads them, in this order,
+within the page's limits.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from .report_page_front import in_named_series, listed_time_points
 from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import PageInputs, Shot
 from .report_page_outlines import alone_shots
+from .report_page_sharpness import compared
 from .signal_checks import FIELD
 
 SHIFTS = 3
@@ -99,6 +101,22 @@ def pair_shots(
     if not others:
         return this, None
     return this, Shot(f"{group}-typical", _middle(others), (found.channel,), group)
+
+
+def sharpness_shots(inputs: PageInputs) -> list[Shot]:
+    """Return the first images less sharp than their group, each before a typical one.
+
+    The middle of a large image, so that a blur is not lost when the picture is made smaller. The
+    typical one has the middle sharpness of the group's images that are not named.
+    """
+    found = []
+    for index, item in enumerate(compared(inputs)[0][:PAIRS]):
+        group, channels = f"sharp-{index}", (item.shares[0][0],)
+        found.append(Shot(f"{group}-this", item.path, channels, group, centre=True))
+        if item.others:
+            typical = _middle(item.others)
+            found.append(Shot(f"{group}-typical", typical, channels, group, centre=True))
+    return found
 
 
 def tissue_shots(inputs: PageInputs, intensity: IntensityReport) -> list[tuple[str, Shot]]:
@@ -205,6 +223,7 @@ def plan(inputs: PageInputs) -> list[Shot]:
         for index, item in enumerate([f for f in found if f.path not in moving][:PAIRS]):
             flagged += [s for s in pair_shots(intensity, item, named, index) if s is not None]
         flagged += [shot for _, shot in tissue_shots(inputs, intensity)]
+    flagged += sharpness_shots(inputs)
     masks = mask_shots(inputs, named)
     flagged += [m.shot for m in masks if m.why in IN_DOUBT]
     first: dict[str, Shot] = {}  # one picture per condition, before what shows a difference
@@ -227,6 +246,7 @@ __all__ = [
     "film_shots",
     "pair_shots",
     "plan",
+    "sharpness_shots",
     "shift_shots",
     "shown_condition",
     "tissue_shots",

@@ -240,7 +240,7 @@ def not_looked_at(inputs: PageInputs) -> str:
     """Return what no check of this run looked at, as a list in one line; empty when nothing.
 
     Only what the page otherwise checks, so that "nothing found" is not read as an answer to it;
-    what it never checks (focus, debris) is said for every run in "What was checked".
+    what it never checks (debris, stitching) is said for every run in "What was checked".
     """
     files, intensity = inputs.manifest.files, inputs.findings.intensity
     stacks = [f for f in files if f.image_kind == VOLUME]

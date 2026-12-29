@@ -99,7 +99,7 @@ Read it as a description, not a verdict:
   Make a maximum projection, run preprocessing on it and read that page first; then go through the
   slices, as a projection can hide a lost one. Each movie is judged as a whole, and over time only its
   brightness is checked: a blurred or shifted time point is not seen. "Before you compare" repeats
-  what was not looked at, also that too few images of a repeat could be compared with each other. Focus, debris, bleed-through and stitching (seams, empty tiles) are never checked.
+  what was not looked at, also that too few images of a repeat could be compared with each other. Debris, bleed-through and stitching (seams, empty tiles) are never checked.
 - "Not described" in place of a repeat means that nobody described one; `single` in the tables is the same.
 - For colour images the first card gives the level of the empty glass (255 is the highest value): the
   pictures are stretched for display, so glass looks white in them also where it is darker.
@@ -134,6 +134,12 @@ Read it as a description, not a verdict:
 - **Weak signal cut off at 0**: a card names images with 1 % or more of their pixels at exactly 0 and many
   just above it, and asks whether a part is empty, or was masked or stitched. Zeros with almost nothing just above
   them look filled in by a program: they are counted under "What was checked" and have no card. Provisional.
+- **Less sharp than the others**: a card names images with less than half (`sharpness_limit`) of the fine
+  detail of a typical image of the same channel, condition and repeat, each beside such an image. A blurred
+  image gives this, but few cells or a weak stain can give the same: look at the image. A slight blur is often
+  not found, nor is one that most images of the repeat share. With fewer images than `min_images` (5), or with
+  almost nothing in the image, "What was checked" says that it was not checked. So it does for colour images,
+  time points and Z-stacks kept in 3-D. Provisional, and nothing is left out.
 - **The same image twice**: a card names files that hold exactly the same bytes, first those in
   different conditions or repeats. An image saved again by
   another program is not found.

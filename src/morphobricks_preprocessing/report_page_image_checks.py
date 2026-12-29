@@ -21,6 +21,7 @@ from .report_page_depth import ROWS, first_rows
 from .report_page_design import condition_text, named
 from .report_page_model import About, Action, PageInputs
 from .report_page_objects import percent_text
+from .report_page_sharpness_card import sharpness_text
 from .validation import plural
 
 
@@ -195,6 +196,7 @@ def twice_text(inputs: PageInputs) -> str:
 def image_checks_html(inputs: PageInputs) -> str:
     """Return one line per check of single images: what it found and what it did not look at."""
     lines = (
+        ("Less sharp than the others", sharpness_text(inputs)),
         ("Weak signal cut off at 0", zero_text(inputs)),
         ("The same image twice", twice_text(inputs)),
     )

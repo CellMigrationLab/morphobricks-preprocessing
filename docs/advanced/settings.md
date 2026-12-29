@@ -130,6 +130,7 @@ the settings file, or add `--image-fold-limit 3` to the `run` command.
 | `clear_stain_limit` | `0.65` | separation | The check for cells without an outline uses only images whose stain stands out from the background more than this (`otsu_separation` in `image_qc.csv`; noise alone gives 0.64); between 0 and 1. | report page, findings list |
 | `near_zero_limit` | `10.0` | grey levels | Two values both below this many grey levels are not compared: 3 against 0.5 is not a 6-fold difference; at least 0. | report page, findings list |
 | `image_area_fold_limit` | `1.25` | ratio | The images do not show the same area when the largest area is this many times the smallest; above 1. | report page, findings list |
+| `sharpness_limit` | `0.5` | fraction | An image looks less sharp when its fine detail is below this share of that of a typical image of the same channel, condition and biological repeat; between 0 and 1. Lower it if sharp images are named, raise it to find weaker blur. | report page, findings list |
 
 Not settings: the limits of the light check (uneven light and fixed shadows) and of the check
 whether a mask fits its image, because they are used while the images are read, and those of the

@@ -1249,7 +1249,7 @@ of `drug` is one finding with both conditions and both channels, and does not sa
 The page's own codes: `same_image_twice`, `outlines_missing`, `objects_cut_by_stack`, `dark_time_point`,
 `background_differs`, `uneven_light` (uneven light or a fixed shadow), `steady_brightness_change`,
 `outlines_without_partner`, `time_points_without_outline`, `numbered_cores`, `cut_at_camera_limit`,
-`signal_cut_at_zero`, `same_slice_twice`, `outlines_may_not_match`, `mask_refused`,
+`signal_cut_at_zero`, `image_less_sharp`, `same_slice_twice`, `outlines_may_not_match`, `mask_refused`,
 `mask_to_check_again`, `mask_changed`, `mask_without_outline`, and `section_` with a section's key for
 a section that has something to check and no card.
 
@@ -1259,7 +1259,7 @@ missing, cannot be read, is of another version or names another manifest than th
 `RunInputsError` that says which: never an empty result. No finding means only that the checks that
 were made found nothing to solve first: read `not_checked` with it. A brick that passes the record on
 writes it with `report_findings.findings_json` (the same bytes), and one that has no run folder reads it with
-`parse_findings` (exported by the package): there is no second reader or format. What no run checks (focus, debris,
+`parse_findings` (exported by the package): there is no second reader or format. What no run checks (debris,
 bleed-through, stitching) is said on the page only.
 
 A run with volumes (Spec ADR 0010) also has a section *Z-stacks* and the orientation pictures the run
@@ -1494,7 +1494,7 @@ same image summaries (owner answers of 21 November 2026): intensity only, no pix
 defaults and meaning: [settings](settings.md#report-page-limits)), with `saturated_signal_limit` and
 `lost_tissue_limit` of §14.2. They are `[common]` settings (`RunMode(report_limits=...)`),
 given over recorded over default. They are recorded in `run_execution.json` (`report_limits`, every
-key), never in the manifest: a changed limit reads no image again, changes no row and no
+key; a record from before `sharpness_limit` keeps its other limits), never in the manifest: a changed limit reads no image again, changes no row and no
 measurement, and leaves the manifest as it was. It can change `report_findings.json` (§9.5), and so
 what later programs say of the run. A program that already measured sees the same manifest and keeps
 the list it copied until it measures into a new output folder; when it uses its output again, it warns
@@ -2537,6 +2537,9 @@ and median. **Related metrics:** `tenengrad` is, up to the pixels at the plane's
 (the mean of the two directions): the mean squared central difference is `σ²(1 - ρ₂)`
 (tested), so Tenengrad is the variance seen at the finest scale and adds the structure scale
 that `correlation_1` and `correlation_4` give; they are not independent evidence of focus.
+The report page compares `(ρ₁ - ρ₂) / (ρ₁ - ρ₁₆)` between the images of one channel, condition and
+biological repeat (`report_page_sharpness`): noise, gain and offset cancel in it. It is not in the table, and
+no warning code, exit code or exclusion depends on it.
 
 | Column | Definition |
 |---|---|

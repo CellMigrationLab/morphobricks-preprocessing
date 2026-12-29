@@ -171,7 +171,11 @@ size of the images (section 3b) when images differ.
     part of the zeros is the empty space around the tissue; no other public set has more than 0.01 %.
   - *The same image twice* is the first "Please check" card; copies in several conditions, then in
     several repeats, come first and are in its title.
-  - *Focus* is not judged: every rule tried named sharp images of sparse fields too.
+  - *Less sharp than the others* (`report_page_sharpness`, `sharpness_limit`): the change of brightness over
+    1 to 2 pixels as a share of that over 1 to 16, below half of the group's middle. `laplacian_variance` and
+    `tenengrad`, tried first, also named sharp images with few cells or a weak stain. The tables are in
+    [`experiments/sharpness_study`](../../../experiments/sharpness_study/README.md). Whether an image is in focus is
+    still not judged: it is only compared.
 - **Uneven light and fixed shadows.** A finding of `run/light_step.py` is a "Please check" card
   among the first, a sentence in "What was checked" (also when nothing was found or nothing could
   be assessed) and part of the one line of the first card. The pictures stay in the overview card. The

@@ -145,6 +145,11 @@ default = 1.25
 unit = "1"
 help = "Report page: The images do not show the same area when the largest area is this many times the smallest; above 1."
 
+[common.sharpness_limit]
+default = 0.5
+unit = "1"
+help = "Report page: An image looks less sharp when its fine detail is below this share of that of a typical image of the same channel, condition and biological repeat; between 0 and 1. Lower it if sharp images are named, raise it to find weaker blur."
+
 [cellpose.model]
 default = "cpsam_v2"
 unit = ""

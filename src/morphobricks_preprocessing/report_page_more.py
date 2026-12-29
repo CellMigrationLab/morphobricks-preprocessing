@@ -486,7 +486,8 @@ LIMITS = (
     "Whether most images of a repeat share a fault. An image is compared with the others of its "
     "condition and repeat only, so when about half of them are wrong in the same way, none is "
     "named.",
-    "Whether an image is in focus. The image measures describe: a bright area is not always "
+    "Whether an image is in focus. Its sharpness is only compared with the other images of its "
+    "channel, condition and repeat. The image measures describe: a bright area is not always "
     "cells, a low local variance is not always blur, and uneven tiles can be the sample or the "
     "light.",
     "Whether the outlines are right. The mask files can be read; which mask lies inside which is "
