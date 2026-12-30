@@ -23,10 +23,10 @@ checked = "What was checked?"
 repeats_title = "How far do the repeats differ?"
 map_title = "Which {left_out} are unlike the others?"
 map_how = """
-A dim or bright repeat
-shows as a block, a single odd image as one square. Conditions are not compared with each other."""
+Odd squares side by side: a whole repeat can be dim or bright. One odd square: a single image.
+Conditions are not compared with each other."""
 map_assumes = """
-most images of a condition are good, and all its repeats were imaged with the same settings."""
+most images of a condition are good, and all of them were taken with the same settings."""
 examples_title = "What does each condition look like?"
 examples_answer = "One example image of each condition"
 examples_legend = "One image of each condition"

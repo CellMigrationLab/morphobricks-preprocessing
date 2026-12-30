@@ -17,7 +17,7 @@ times brighter or dimmer than the median of the other images of the same {group}
 the measure where it is largest; log scale.{cut} Orange, images shown below{others}.{none}{bound}
 n = {total:,} of {images:,} images."""
 bars_group = ["condition and biological repeat", "condition"]
-bars_none = " Full height, {n} {n:image/images} without a ratio (a value is 0 or below)."
+bars_none = " Full height, {n} {n:image/images} without a ratio (a value is 0 or below, or both are close to zero)."
 bars_bound = """
  Where many pixels are saturated, the difference is at least the one shown."""
 bars_others = "; grey, the others"

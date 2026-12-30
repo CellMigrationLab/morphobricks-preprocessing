@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of 2026-12-30 21:59 UTC, written by the mask step. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 22:14 UTC, written by the mask step. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -316,9 +316,9 @@ dimmer brighter than the middle image of its condition (ends: 2.4× or more)flag
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Frame: a check flagged the image, in any measure and against its own repeat, so a framed square can be grey. 2 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. 2 images in each block of squares. Odd squares side by side: a whole repeat can be dim or bright. One odd square: a single image. Conditions are not compared with each other.
 
-This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+This assumes: most images of a condition are good, and all of them were taken with the same settings.
 
 For a figure legend
 
@@ -332,9 +332,9 @@ dimmer brighter than the middle image of its condition (ends: 2.4× or more)flag
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. 2 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. 2 images in each block of squares. Odd squares side by side: a whole repeat can be dim or bright. One odd square: a single image. Conditions are not compared with each other.
 
-This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+This assumes: most images of a condition are good, and all of them were taken with the same settings.
 
 For a figure legend
 
@@ -348,9 +348,9 @@ dimmer brighter than the middle image of its condition (ends: 2.4× or more)flag
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. 2 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. 2 images in each block of squares. Odd squares side by side: a whole repeat can be dim or bright. One odd square: a single image. Conditions are not compared with each other.
 
-This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+This assumes: most images of a condition are good, and all of them were taken with the same settings.
 
 For a figure legend
 
@@ -598,7 +598,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and biological repeat. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+Each point is one image, over all its planes, by condition and, where described, biological repeat. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 For a figure legend
 
@@ -610,7 +610,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and biological repeat. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+Each point is one image, over all its planes, by condition and, where described, biological repeat. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 For a figure legend
 
@@ -680,7 +680,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and biological repeat.
+Each point is one image, over all its planes, by condition and, where described, biological repeat.
 
 For a figure legend
 
@@ -692,7 +692,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and biological repeat. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+Each point is one image, over all its planes, by condition and, where described, biological repeat. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 For a figure legend
 
@@ -762,7 +762,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and biological repeat. Red circles: images flagged in this channel, in this or another measure. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 For a figure legend
 
@@ -774,7 +774,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and biological repeat. Red circles: images flagged in this channel, in this or another measure. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
 
 For a figure legend
 
@@ -900,7 +900,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -928,7 +928,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -956,7 +956,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -992,7 +992,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1020,7 +1020,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1048,7 +1048,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1084,7 +1084,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1112,7 +1112,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1140,7 +1140,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1176,7 +1176,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1204,7 +1204,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1232,7 +1232,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1268,7 +1268,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1296,7 +1296,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1324,7 +1324,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1360,7 +1360,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1388,7 +1388,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1416,7 +1416,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1452,7 +1452,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1480,7 +1480,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1508,7 +1508,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1544,7 +1544,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1572,7 +1572,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1600,7 +1600,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1636,7 +1636,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1664,7 +1664,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1692,7 +1692,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1728,7 +1728,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1756,7 +1756,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1784,7 +1784,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1820,7 +1820,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1848,7 +1848,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1876,7 +1876,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1912,7 +1912,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1940,7 +1940,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -1968,7 +1968,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -2004,7 +2004,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -2032,7 +2032,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 
@@ -2060,7 +2060,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+Each point is one plane, by condition and, where described, biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
 
 For a figure legend
 

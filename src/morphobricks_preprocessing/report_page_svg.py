@@ -558,9 +558,9 @@ def _one_map(
                 tip = _tip(_short(path), where, said, why)
                 body.append(f'<rect class="{kind}{frame}" {box}{tip}/>')
         y += deep * 17 + 8
-    counts = Counter(len(g) for g in groups.values())
     plot = _svg(left + len(repeats) * block, y, body, say("map_aria", channel=channel))
-    each = say("per_repeat", counts=next(iter(counts))) if len(counts) == 1 else ""
+    counts = {len(g) for g in groups.values()}
+    each = say("per_block", counts=min(counts)) if len(counts) == 1 else ""
     if plain:
         each += say("map_no_colour", plain=plain, near_zero_limit=inputs.limits.near_zero_limit)
     if left + len(repeats) * block > WIDTH:
