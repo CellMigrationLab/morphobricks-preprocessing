@@ -49,6 +49,7 @@ from .report_page_findings import (
     other_differences,
     repeats_about,
     same_repeat,
+    set_apart,
     shared_shifts,
     standing_out,
 )
@@ -529,7 +530,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     handled |= {MISSING_CHANNEL} if gaps else set()
     found += _general(inputs, handled) + gaps + control_card(inputs) + names_card(inputs)
     found += [a for a in outlines if a.kind != "check"]
-    found += mask_cards(inputs, {i.path for i in images})
+    found += mask_cards(inputs, set_apart(inputs))
     answered = {key for a in found for key in a.sections}
     for s in sections:
         # "The data" holds the run's warnings, and each of them has a card of its own.

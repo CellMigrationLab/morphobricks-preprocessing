@@ -20,7 +20,7 @@ import tifffile
 
 from morphobricks_preprocessing import prefill_mapping
 from morphobricks_preprocessing.window_reader import WindowReader, cache_plan
-from window_peaks import REBUILD_BYTES, in_child
+from window_peaks import REBUILD_BYTES, in_child, in_test_run
 from zarr_tree import write_ngff
 
 SIDE = 256
@@ -73,7 +73,8 @@ def test_the_peaks_are_measured_in_a_fresh_process(tmp_path):
     path = tmp_path / "a.tif"
     tifffile.imwrite(path, data, metadata={"axes": "YX"}, tile=(128, 128))
     measured = _measured(path, "YX", [0], SIDE)
-    assert measured["pid"] != os.getpid() and not measured["pytest"]
+    assert measured["pid"] != os.getpid() and not measured["test_run"]
+    assert in_test_run()  # here it is one: the sign can tell the two apart
     assert len(measured["results"]) == 9  # three windows, uncached and through two caches
     # the guard rebuilt the interned-string table once before measuring (#351)
     [(interned, step)] = measured["rebuilds"]

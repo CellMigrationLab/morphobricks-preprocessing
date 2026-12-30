@@ -70,6 +70,7 @@ from .published_answers import published_answers, reopen
 from .run import RunResult, preflight
 from .run.image_reads import ImageReads
 from .run.mask_step import prepare_mask_step
+from .run.reuse import read_previous
 from .run_request import recorded_values, resolve_run_request
 from .settings import COMMON
 from .tiff_incomplete import header_values_lost
@@ -395,6 +396,24 @@ def _record(source: FieldSource, wanted: _Wanted, seen: Mapping[str, object], fo
     partial.write_text(text, encoding="utf-8", newline="\n")
     os.replace(partial, path)
     return path
+
+
+def image_seen(run: Path, image: str, source: FieldSource) -> tuple[int, int] | None:
+    """Return the size and modification time an image had for a run, or None when not recorded.
+
+    A small run holds a copy, whose time some drives round, so the record beside it is read: it
+    says what the original had. ``source`` is the experiment, whose manifest is already read.
+    """
+    beside = run.parent / FIELD_FILENAME
+    if run.name == OUTPUT and beside.exists():
+        try:
+            found = json.loads(beside.read_text(encoding="utf-8"))
+            return (found["size"], found["mtime_ns"]) if found["image"] == image else None
+        except (OSError, ValueError, KeyError, TypeError):  # damaged: it says nothing
+            return None
+    recorded = source.recorded if run == source.output else read_previous(run)[0]
+    entry = None if recorded is None else recorded.file(image)
+    return None if entry is None else (entry.size, entry.mtime_ns)
 
 
 def _new_folder(field_folder: str | os.PathLike, source: FieldSource) -> Path:
