@@ -138,7 +138,7 @@ def _ranges(pictures: Sequence[Picture]) -> str:
     if len(set(ranges)) == 1:
         return say("range_same", range=texts_of[0], n=len(pictures))
     listed = len(ranges) == len(pictures) <= LISTED
-    return say("range_each", ranges=f" ({', '.join(texts_of)})" if listed else "")
+    return say("range_each", ranges=f" ({'; '.join(texts_of)})" if listed else "")
 
 
 def pictures_legend(
@@ -153,10 +153,12 @@ def pictures_legend(
     if not drawn:
         return ""
     pictures = [i.picture for i in drawn if i.picture is not None]
-    names = [i.title for i in drawn]
+    names = _names(drawn)
     said = f"**{title}.**"
     if len(set(names)) > 1 and len(names) <= LISTED and not spans:
         said += say("in_order", names=", ".join(names))
+    elif len(names) > 1 and not spans:
+        said += say("count", n=len(names))
     channels = list(dict.fromkeys(p.shot.channels for p in pictures))
     if len(channels[0]) == 1 and not all(c in t for t, c in _titled(drawn)):
         said += say("channel", n=len(channels), channels=", ".join(c[0] for c in channels))
@@ -166,8 +168,23 @@ def pictures_legend(
     said += _outlines(pictures) + (spans or _ranges(pictures))
     bars = list(dict.fromkeys(text for p in pictures if (text := _scale(p.across)[1])))
     said += say("bar", n=len(bars), bars=", ".join(bars)) if bars else say("no_bar")
+    if bars and not all(_scale(p.across)[1] for p in pictures):
+        said = f"{said[:-1]}{say('bar_some')}"
     hot = say("framed") if any(i.hot for i in drawn) and len(drawn) > 1 else ""
     return legend_html(f"{how} {hot}".strip(), said, assumes)
+
+
+def _names(items: Sequence[Shown]) -> list[str]:
+    """Return each picture's title, with its channel or masks when they are not all the same."""
+    shots = [i.picture.shot for i in items if i.picture is not None]
+    masks = [", ".join(m.mask_id for m in s.masks) for s in shots]
+    channels = [s.channels[0] if len(s.channels) == 1 else "" for s in shots]
+    kinds = [kind for kind in (channels, masks) if len(set(kind)) > 1]
+    found = []
+    for i, item in enumerate(items):
+        told = [kind[i] for kind in kinds if kind[i] and kind[i] not in item.title]
+        found.append(f"{item.title} ({', '.join(told)})" if told else item.title)
+    return found
 
 
 def _titled(items: Sequence[Shown]) -> list[tuple[str, str]]:

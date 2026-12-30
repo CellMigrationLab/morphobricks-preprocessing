@@ -25,8 +25,9 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison
 from ._report_text import texts
 from .intensity import IntensityReport
 from .report_kit import esc, legend_html, note_html, tabs_html
+from .report_page_design import undescribed_repeats
 from .report_page_findings import SharedShift, StandOut, near_zero, recorded_value
-from .report_page_legends import bars, folds, measured, squares, strip
+from .report_page_legends import bars, folds, measured, order_of, squares, strip
 from .report_page_model import PageInputs
 from .report_page_plots import Point, allocate
 from .report_page_repeats import FOLDS, MEDIAN, fold_text, limit_text, measure_name, offset_note
@@ -126,17 +127,14 @@ def _key(hot: str, calm: str, lead: str = "") -> str:
     return f'<p class="plot-key">{lead}{dots}</p>'
 
 
-def _figure(name: str, plot: str, legend: str, table: str = "", data: str = "") -> str:
+def _figure(plot: str, legend: str, table: str = "", data: str = "") -> str:
     """Return a plot with its key, its legend and the place of its links to save it.
 
-    ``name`` is that of the files; ``table`` the id of the table with its values, ``data`` the
-    values themselves (CSV), for the link "Data (CSV)".
+    ``table`` is the id of the table with its values, ``data`` the values themselves (CSV), for the
+    link "Data (CSV)".
     """
     held = f' data-table="{esc(table)}"' if table else f' data-csv="{esc(data)}"' if data else ""
-    return (
-        f'<div class="figure-block" data-name="{esc(name)}"{held}>{plot}{legend}'
-        '<p class="tools"></p></div>'
-    )
+    return f'<div class="figure-block"{held}>{plot}{legend}<p class="tools"></p></div>'
 
 
 def _sizes(inputs: PageInputs, groups: Mapping[tuple[str, str], Sequence]) -> dict:
@@ -254,7 +252,7 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
     said = say("images_aria", channel=channel, measure=measure)
     plot = _svg(width, 252, body, said, f"{channel}, {measure}")
     legend = _strip_legend(intensity, shift, _sizes(inputs, clusters), few)
-    return _figure(f"{channel}-repeats", key + plot, legend, image_table(intensity, channel))
+    return _figure(key + plot, legend, image_table(intensity, channel))
 
 
 def _strip_legend(
@@ -263,7 +261,10 @@ def _strip_legend(
     """Return the legend of :func:`repeat_strip`; ``few`` says how many images are drawn."""
     means = sum(n > 2 for n in sizes.values())
     line, measure = say("images_mean") if means else "", measure_name(shift.statistic)
-    label = say("images_label", measure=measure, repeat=shift.repeat, line=line, few=few)
+    order = order_of(sizes)
+    label = say(
+        "images_label", measure=measure, repeat=shift.repeat, order=order, line=line, few=few
+    )
     value = measured(intensity, shift.statistic)
     return legend_html(label, strip(shift.channel, value, shift.repeat, means, sizes))
 
@@ -321,7 +322,7 @@ def time_graph(
     plot = _svg(
         left + width + 10, 146, body, say("brightness_time_point", channel=channel), say("grey")
     )
-    return _figure(f"{channel}-over-time", key + plot, legend, data="\n".join(data))
+    return _figure(key + plot, legend, data="\n".join(data))
 
 
 def ranked_bars(
@@ -358,9 +359,10 @@ def ranked_bars(
     if total > len(found):
         caption += say("bars_left_out", n=len(found), total=total)
     plot = _svg(width, 138, body, say("bars_aria"), say("bars_axis"))
-    figure = bars(shown, total, len(intensity.summaries), cut)
+    counts, bound = (shown, total, len(intensity.summaries)), any(f.bound for f in found)
+    figure = bars(counts, cut, without, bound, undescribed_repeats(inputs))
     table = STANDING_OUT if total > 1 else ""
-    return _figure("images-that-stand-out", key + plot, legend_html(caption, figure), table)
+    return _figure(key + plot, legend_html(caption, figure), table)
 
 
 def fold_map(
@@ -424,7 +426,7 @@ def fold_map(
     )  # fmt: skip
     blank = any('class="blank"' in mark for mark in body)
     legend = _fold_legend(intensity, blank, limit_text(limit), (how, assumes))
-    return _figure("repeats", plot, legend, FOLDS)
+    return _figure(plot, legend, FOLDS)
 
 
 def _fold_legend(
@@ -444,7 +446,7 @@ def _fold_legend(
     repeats = Counter(
         c for c, _ in {(s.condition, s.biological_repeat) for s in intensity.summaries}
     )
-    figure = folds(values, limit, blank, repeats)
+    figure = folds(values, limit, 2 ** (_FULL * (_RAMP - 1) / _RAMP), blank, repeats)
     return legend_html(f"{text} {reading[0]}".strip(), figure, reading[1])
 
 
@@ -566,9 +568,15 @@ def _one_map(
     title, value = f"{channel}: {measure} of each image", measured(intensity, statistic)
     marks = [name for name, seen in (("framed", " named"), ("blank", "blank")) if seen in drawn]
     figure = squares(title, value, 2 ** (2.5 * _STEP), marks, _sizes(inputs, groups))
-    how = say("map_how", each=each, blank=say("map_blank") if "blank" in drawn else "")
+    how = say(
+        "map_how",
+        beside="" if undescribed_repeats(inputs) else say("map_beside"),
+        blank=say("map_blank") if "blank" in drawn else "",
+        framed=say("map_framed") if " named" in drawn else "",
+        each=each,
+    )
     legend = legend_html(f"{how} {reading[0]}".strip(), figure, reading[1])
-    return _figure(f"{channel}-images", plot, legend, image_table(intensity, channel))
+    return _figure(plot, legend, image_table(intensity, channel))
 
 
 __all__ = [

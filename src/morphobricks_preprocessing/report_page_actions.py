@@ -82,7 +82,7 @@ from .report_page_shots import (
 )
 from .report_page_size import size_card, told_codes
 from .report_page_summary import names_card
-from .report_page_svg import STANDING_OUT, ranked_bars, ratio_text, repeat_strip
+from .report_page_svg import STANDING_OUT, number, ranked_bars, ratio_text, repeat_strip
 from .report_page_unread import LEFT_OUT_FILES, importance, issues_about, unread_card
 from .report_page_volumes import stacks_cards
 from .validation import plural
@@ -206,6 +206,7 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
     """Return the first :data:`PAIRS` images, each beside a typical one of its repeat."""
     outliers, pairs, counts = {f.path for f in found}, [], object_counts(inputs)[0]
     items: list[Shown] = []
+    each: list[str] = []
     alone = len(found) == 1  # no list below gives its folder, which --exclude needs
     for index, item in enumerate(found[:PAIRS]):
         shown_name = item.path if alone else item.path.rsplit("/", 1)[-1]
@@ -226,13 +227,18 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
             shown = inputs.pictures.get(typical.key)
             pair.append(Shown(shown, say("typical_one"), item.channel))
         items += pair
+        if pair[0].picture is not None and pair[0].picture.low is not None:
+            told = ", ".join(n for n in (where, item.channel) if n)
+            low, high = number(pair[0].picture.low), number(pair[0].picture.high or 0.0)
+            each.append(say("images_pair_one", i=len(each) + 1, what=told, low=low, high=high))
         pairs.append(
             f'<div class="pair"><p><strong>{esc(shown_name)}</strong><br>'
             f"{'<br>'.join(esc(line) for line in (where, text, count) if line)}</p>"
             f"{gallery(pair, 'two')}</div>"
         )
     how = say("images_pair", measures=measures_note(intensity))
-    legend = pictures_legend(say("images_pair_title"), items, how, spans=say("images_pair_range"))
+    spans = say("images_pair_range", pairs="; ".join(each)) if each else ""
+    legend = pictures_legend(say("images_pair_title"), items, how, spans=spans)
     return f'<div class="pairs">{"".join(pairs)}</div>{legend}'
 
 

@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of 2026-12-30 21:49 UTC, written by the mask step. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 21:59 UTC, written by the mask step. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -34,7 +34,7 @@ What was found: many Cells may have no outline in drug; 3 images whose outlines 
 
 **How to read this, and what it assumes**
 
-Cells, Nuclei per image: number of outlines in the middle image; in brackets, the lowest and highest image. An object without an outline is not counted. The column on outlines: a condition with “no warning” there can still have a card below on something else, such as its background. Many outlines may be missing where the bright stain covers much more of the image than the outlines. Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. Not checked: too few images could be used.
+Cells, Nuclei per image: number of outlines in the middle image; in brackets, the lowest and highest image. An object without an outline is not counted. The column on outlines: a condition with “no warning” there can still have a card below on something else, such as its background. Many outlines may be missing where the bright stain covers much more of the image than the outlines. Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. Not checked: too few images could be used. Images flagged: those far from the others in brightness, saturated, or with little tissue. A copy, or a mask that does not fit, is in the cards below and not counted there.
 
 This assumes: each outline is one object, and every object has one: the numbers are those of the mask files.
 
@@ -66,7 +66,7 @@ Small differences between images: 2 images differ less than 2-fold from the othe
 
 Uneven light and fixed shadows: Nothing found in what was assessed. With 10 to 29 images in a repeat, only strong uneven light is looked for: a corner more than 30 % darker than the centre (provisional limit). Fixed shadows are not looked for, because a sample that lies in one place looks the same.
 
-Weak signal cut off at 0: none found. In 1 image many pixels are 0 but almost none just above it: they look filled in, as outside a mask or around a stitched image, and are not named.
+Weak signal cut off at 0: none found. In drug/day1/field_4.ome.tif many pixels are 0 but almost none just above it: they look filled in, as outside a mask or around a stitched image, or the background was subtracted before. That is not a warning.
 
 The same image twice: 2 files to look at, of 16 files. Only exact copies of a file are found, not an image saved again by another program.
 
@@ -126,7 +126,7 @@ Orange frame: the image that the card is about.
 
 For a figure legend
 
-Outlines that may not match the image: Cells, Nuclei. In order: DMSO, DMSO, DMSO, drug. Channels: Actin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (184 to 215, 184 to 215, 184 to 3,620, 185 to 1,233). Scale bar, 20 µm.
+Outlines that may not match the image: Cells, Nuclei. In order: DMSO (Actin, Cells), DMSO (DNA, Nuclei), DMSO (DNA, Nuclei), drug (Actin, Cells). Channels: Actin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (184 to 215; 184 to 215; 184 to 3,620; 185 to 1,233). Scale bar, 20 µm.
 
 Seen by comparing the pixels inside and outside the outlines in every channel. It is not a warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were wrong, this page could not see it.
 
@@ -188,15 +188,15 @@ About 1: the outlines cover the stain. Please check: the bright area is at least
 
 shown belowthe others
 
-**Legend: Images that differ most from the others of their biological repeat**
+**Legend: Images flagged as far from the others of their condition and biological repeat**
 
 How to read this
 
-Each bar is one image, the strongest first: how many times brighter or dimmer it is, in the channel where it differs most. 1 image without a ratio: a value is 0 or below, or both are close to zero.
+Each bar is one image, the strongest first: how many times brighter or dimmer it is, in the channel where it differs most. Point at a bar to see which. 1 image without a ratio: a value is 0 or below, or both are close to zero.
 
 For a figure legend
 
-Images that differ most from the others of their biological repeat. Bars show individual images: fold difference from the median of the other images of the same condition and repeat, in the channel and the measure where it is largest. Orange, images shown below. n = 3 of 16 images. No statistical test was performed.
+Images flagged as far from the others of their condition and biological repeat. Bars show individual images: how many times brighter or dimmer than the median of the other images of the same condition and biological repeat, in the channel and the measure where it is largest; log scale. Orange, images shown below. Full height, 1 image without a ratio (a value is 0 or below). Where many pixels are saturated, the difference is at least the one shown. n = 3 of 16 images. No statistical test was performed.
 
 field_4.ome.tif drug, day1 Actin middle brightness: no ratio: a value is 0 or below; also DNA Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
 
@@ -228,7 +228,7 @@ DNA
 
 a typical one field_5.ome.tif · DNA · grey range 184 to 3,585 · no scale bar: pixel size not known
 
-**Legend: Images that stand out, each beside a typical image of the same repeat**
+**Legend: Images that stand out, each beside a typical one**
 
 How to read this
 
@@ -236,7 +236,7 @@ The two images of a pair have one grey range. Middle brightness: the median of a
 
 For a figure legend
 
-Images that stand out, each beside a typical image of the same repeat. Channels: Actin, DNA. In each pair: left, the image that stands out; right, the typical one. The two images of a pair have the same display range. Scale bar, 20 µm.
+Images that stand out, each beside a typical one. Channels: Actin, DNA. In each pair: left, the image that stands out; right, a typical one, with the same display range. Pair 1: drug, day1, Actin, 0 to 1,481; Pair 2: DMSO, day1, DNA, 184 to 65,535; Pair 3: DMSO, day1, DNA, 184 to 3,585. Scale bar, 20 µm; none where the pixel size is not known.
 
 **All 3 images, the strongest first**
 
@@ -348,7 +348,7 @@ This assumes: most masks of a type are right: only then can the page point out a
 
 For a figure legend
 
-Cells on the images. In order: DMSO, drug, drug. Channel: Actin. Yellow lines, outlines of Cells. Each image has its own display range (185 to 1,225, 445 to 1,481, 445 to 1,483). Scale bar, 20 µm.
+Cells on the images. In order: DMSO, drug, drug. Channel: Actin. Yellow lines, outlines of Cells. Each image has its own display range (185 to 1,225; 445 to 1,481; 445 to 1,483). Scale bar, 20 µm.
 
 ### Nuclei
 
@@ -414,13 +414,13 @@ dimmer brighter than the middle image of its condition (ends: 2.4× or more)flag
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Empty with a dashed line: no ratio. 8 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Empty with a dashed line: no ratio. Frame: a check flagged the image, in any measure and against its own repeat, so a framed square can be grey. 8 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
 
 This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
 
 For a figure legend
 
-Actin: middle brightness of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by a check. Empty squares, no ratio: no value, or too few grey levels. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+Actin: middle brightness of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. Empty squares, no ratio: no value, or too few grey levels. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 DNA
 
@@ -430,13 +430,13 @@ dimmer brighter than the middle image of its condition (ends: 2.4× or more)flag
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. 8 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Frame: a check flagged the image, in any measure and against its own repeat, so a framed square can be grey. 8 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
 
 This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
 
 For a figure legend
 
-DNA: brightest pixels of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by a check. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+DNA: brightest pixels of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 ## What does each channel show?
 
@@ -458,7 +458,7 @@ Each picture has its own display range, so a weak stain can look as bright as a 
 
 For a figure legend
 
-One image in each of its channels (DMSO). In order: 1. DNA, 2. Actin. Each image has its own display range (184 to 3,509, 185 to 1,225). Scale bar, 20 µm.
+One image in each of its channels (DMSO). In order: 1. DNA, 2. Actin. Each image has its own display range (184 to 3,509; 185 to 1,225). Scale bar, 20 µm.
 
 ## All the details
 
@@ -610,11 +610,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and biological repeat. Red circles: flagged images.
+Each point is one image, over all its planes, by condition and biological repeat. Red circles: images flagged in this channel, in this or another measure.
 
 For a figure legend
 
-Actin: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, flagged images. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+Actin: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -680,11 +680,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and biological repeat. Red circles: flagged images.
+Each point is one image, over all its planes, by condition and biological repeat. Red circles: images flagged in this channel, in this or another measure.
 
 For a figure legend
 
-DNA: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, flagged images. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+DNA: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 

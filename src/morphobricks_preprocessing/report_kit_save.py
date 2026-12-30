@@ -23,7 +23,7 @@ SAVE_SCRIPT = r"""
     made.addEventListener('click', run);
     place.append(made, ' ');
   }
-  function plain(text) { return text.replace(/[^\w-]+/g, '_').slice(0, 80) || 'figure'; }
+  function plain(text) { return text.replace(/[^\w-]+/g, '_').slice(0, 120) || 'figure'; }
   // Run something with the page in its light colours, and put its own back.
   function light(run) {
     var root = document.documentElement, own = root.getAttribute('data-theme');
@@ -157,7 +157,8 @@ SAVE_SCRIPT = r"""
   function part(table) { return table.dataset.part ? '-first-' + table.dataset.part : ''; }
   document.querySelectorAll('.figure-block').forEach(function (block) {
     var place = block.querySelector('.tools'), table = document.getElementById(block.dataset.table);
-    var name = plain(block.dataset.name || block.dataset.spec);
+    var title = block.querySelector('.legend > summary > span');  // names the figure
+    var name = plain(title ? title.textContent.slice(2) : 'plot');
     if (block.dataset.spec && !window.Plotly) return;
     both(place, name, function () { return pixels(block); });
     button(place, 'SVG', 'Save as SVG: a drawing to edit', function () {

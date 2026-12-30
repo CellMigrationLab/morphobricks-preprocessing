@@ -70,7 +70,7 @@ def zero_text(inputs: PageInputs) -> str:
     filled = {z.path for z in inputs.groups.zeros if z.filled} - cut
     text = say("zeros_look", n=len(cut)) if cut else f"{say('none_found')}."
     if filled:
-        text += say("zeros_filled", n=len(filled))
+        text += say("zeros_filled", names=named(sorted(filled)))
     decimal = not inputs.manifest.dtype.startswith(("uint", "int"))
     stacks = any(f.image_kind == VOLUME for f in inputs.manifest.files)
     unread = [say("decimal")] * decimal + [say("z_stacks_in_3d")] * stacks

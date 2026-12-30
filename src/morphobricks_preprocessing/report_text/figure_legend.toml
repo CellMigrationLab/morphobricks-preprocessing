@@ -5,24 +5,29 @@ points = "**{title}.** Points show individual {one}s{value}, coloured by conditi
 apart = ", with the biological repeats side by side."
 strip = """
 **{channel} intensity in each biological repeat.** Points show individual images ({value}); orange,
-{repeat}; grey, the other repeats."""
+{repeat}; grey, the other repeats.{order}"""
+order = " From left to right in each condition: {names}."
 means = [
     " Lines, means of the repeats.",
     " Lines, means of the repeats with three images or more.",
 ]
 bars = """
-**Images that differ most from the others of their biological repeat.** Bars show individual images:
-fold difference from the median of the other images of the same condition and repeat, in the channel
-and the measure where it is largest.{cut} Orange, images shown below{others}. n = {total:,} of
-{images:,} images."""
+**Images flagged as far from the others of their {group}.** Bars show individual images: how many
+times brighter or dimmer than the median of the other images of the same {group}, in the channel and
+the measure where it is largest; log scale.{cut} Orange, images shown below{others}.{none}{bound}
+n = {total:,} of {images:,} images."""
+bars_group = ["condition and biological repeat", "condition"]
+bars_none = " Full height, {n} {n:image/images} without a ratio (a value is 0 or below)."
+bars_bound = """
+ Where many pixels are saturated, the difference is at least the one shown."""
 bars_others = "; grey, the others"
 folds = """
 **Differences between the biological repeats.** Each square is one condition and one channel. Numbers
 and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its
-images ({values}). Bold, {limit}-fold or more."""
+images ({values}). Bold, {limit}-fold or more; darkest from {end:.1f}-fold."""
 folds_blank = " –, not compared."
 squares = """
-**{title}.** Each square is one image. Rows, conditions; blocks, biological repeats. Colour, {value}
+**{title}.** Each square is one image. Rows, conditions{blocks}. Colour, {value}
 relative to the median of the images of the condition: blue, lower; red, higher; darkest from
 {end:.1f}-fold."""
 curves = """
@@ -32,6 +37,7 @@ curves_dashed = " Dashed lines, the dimmest and the brightest repeat where their
 medians = """
 **{channel}: intensity of all pixels together.** Each point is {one}: {value}, its images taken
 together; coloured by condition."""
+blocks_repeats = "; blocks, biological repeats"
 one_unit = ["one biological repeat", "all images of one condition"]
 film = """
 **{channel} over time in {name}.** Orange, {high}; grey, {middle}; of the whole image at each time
@@ -43,13 +49,14 @@ n = " n = {repeats} biological {most:repeat/repeats} per condition, with {each} 
 n_undescribed = " n = {each} per condition; the biological repeats were not described."
 n_repeats = " n = {n} biological {most:repeat/repeats} per condition."
 n_none = " The biological repeats were not described."
+planes = " The planes are the time points or slices of {n} {n:image/images}."
 no_test = " No statistical test was performed."
 
 # What else a plot can hold.
 [marks]
-flagged = " Red circles, flagged images."
+flagged = " Red circles, images flagged in this channel by any check."
 marked = " ⚠, the dimmest and the brightest repeat where their difference is flagged."
 blocks = " Squares, planes read in parts."
 log = " Log scale."
-framed = " Black frame, image flagged by a check."
+framed = " Black frame, image flagged by any check of this channel or of the whole image."
 blank = " Empty squares, no ratio: no value, or too few grey levels."

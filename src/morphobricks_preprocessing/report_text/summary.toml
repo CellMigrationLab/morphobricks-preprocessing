@@ -26,6 +26,9 @@ things_to_look_at = "{n:,} {n:thing/things} to look at before you analyse{apart}
 nothing_to_look_at = "no check flagged anything to look at{apart}"
 some_not_made = ", but some checks were not made"
 films_counted = " A film counts as the middle value of its time points."
+how_flagged = """
+Images flagged: those far from the others in brightness, saturated, or with little tissue. A copy, or
+a mask that does not fit, is in the cards below and not counted there."""
 how_counted = """
 {name} per image: number of outlines in the middle image; in brackets, the lowest and highest image.
 {missed} is not counted.{film}"""

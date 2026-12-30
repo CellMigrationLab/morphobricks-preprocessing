@@ -66,7 +66,10 @@ def test_the_legend_of_pictures_names_only_what_is_drawn():
     assert "the same for all images. Scale bar, 20 µm." in said and "outlines" not in said
     other = pictures_legend("Two images", [_shown("ctrl"), _shown("drug", low=5.0, across=None)])
     assert "Orange frame" not in other
-    assert "Each image has its own display range (1 to 900, 5 to 900). Scale bar, 20 µm." in other
+    assert (
+        "Each image has its own display range (1 to 900; 5 to 900). Scale bar, 20 µm; none where"
+        in other
+    )
     outlined = _shown("ctrl", across=None, masks=(DrawnMask("cells", "m.tif", False, 1),))
     one = pictures_legend("One image", [outlined])
     assert "Light blue lines, outlines of cells." in one and "In order" not in one
@@ -94,13 +97,40 @@ def test_n_counts_the_repeats_and_what_each_holds():
     assert legends.sample({("A", "r1"): 0}) == ""
 
 
+def test_pictures_of_several_channels_are_each_named():
+    pair = [_shown("ctrl"), _shown("ctrl", "Actin"), _shown("3. ER", "ER")]
+    assert "In order: ctrl (DNA), ctrl (Actin), 3. ER." in pictures_legend("Images", pair)
+    same = pictures_legend("Images", [_shown("ctrl"), _shown("ctrl")])
+    assert "2 images." in same and "In order" not in same
+
+
+def test_the_bars_say_what_they_cannot_show():
+    said = legends.bars((1, 3, 9), "", 1, True, True)
+    assert "the others of their condition.**" in said and "grey, the others" in said
+    assert "Full height, 1 image without a ratio" in said and "at least the one shown" in said
+    assert "The biological repeats were not described." in said
+    plain = legends.bars((3, 3, 9), "", 0, False, False)
+    assert "Full height" not in plain and "at least" not in plain and "grey" not in plain
+
+
+def test_the_repeats_are_named_from_left_to_right_when_alike():
+    alike = {("A", "r1"): 1, ("A", "r2"): 1, ("B", "r1"): 1, ("B", "r2"): 1}
+    assert legends.order_of(alike) == " From left to right in each condition: r1, r2."
+    assert legends.order_of({("A", "r1"): 1, ("A", "r2"): 1, ("B", "r3"): 1}) == ""
+
+
+def test_planes_of_a_film_are_not_images_of_their_own():
+    assert "time points or slices of 1 image." in legends.planes(1, 43)
+    assert legends.planes(43, 43) == ""
+
+
 def test_every_legend_of_a_plot_says_that_no_test_was_made():
     repeats = {"A": 3, "B": 2}
     drawn = [
         legends.points("T", {("A", "r1"): 2}, ["flagged"]),
         legends.strip("DNA", "median", "r1", 1, {("A", "r1"): 3, ("A", "r2"): 1}),
-        legends.bars(2, 5, 40, ""),
-        legends.folds("median", "1.5", True, repeats),
+        legends.bars((2, 5, 40), "", 0, False, False),
+        legends.folds("median", "1.5", 2.6, True, repeats),
         legends.squares("T", "median", 2.4, ["framed"], {("A", "r1"): 2}),
         legends.curves("DNA", True, repeats),
         legends.medians("DNA", "median", {"A": 0}),

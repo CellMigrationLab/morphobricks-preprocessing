@@ -16,6 +16,9 @@ from .report_page_repeats import MEDIAN, measure_name, percentile_name
 
 say = texts("figure_legend")
 
+LISTED = 8
+"""Names written in one legend at most; more are only beside the figure."""
+
 
 def measured(intensity: IntensityReport | None, statistic: str) -> str:
     """Return the technical name of a measure of brightness: what of which pixels."""
@@ -66,12 +69,28 @@ def points(
     return said + "".join(known[mark] for mark in marks) + sample(sizes, one) + NO_TEST
 
 
+def planes(images: int, drawn: int) -> str:
+    """Return whose planes ``drawn`` planes are; empty when each is an image of its own."""
+    return say("planes", n=images) if images < drawn else ""
+
+
+def order_of(sizes: Mapping[tuple[str, str], int]) -> str:
+    """Return the repeats from left to right, when they are the same few in every condition."""
+    found: dict[str, list[str]] = {}
+    for condition, repeat in sizes:
+        found.setdefault(condition, []).append(repeat)
+    names = next(iter(found.values()), [])
+    same = all(repeats == names for repeats in found.values())
+    return say("order", names=", ".join(names)) if same and 1 < len(names) <= LISTED else ""
+
+
 def strip(channel: str, value: str, repeat: str, means: int, sizes: Mapping) -> str:
     """Return the legend of the images of each repeat, ``repeat`` in orange.
 
     ``means`` is how many repeats have a line at their mean.
     """
-    said = say("strip", channel=channel, value=value, repeat=repeat)
+    order = order_of(sizes)
+    said = say("strip", channel=channel, value=value, repeat=repeat, order=order)
     if means:
         said += say("means")[means < len(sizes)]
     return said + sample(sizes) + NO_TEST
@@ -80,21 +99,40 @@ def strip(channel: str, value: str, repeat: str, means: int, sizes: Mapping) -> 
 NO_TEST = say("no_test")
 
 
-def bars(shown: int, total: int, images: int, cut: str) -> str:
-    """Return the legend of the bars: ``shown`` in orange, ``total`` of ``images`` stand out."""
-    others = say("bars_others") if shown < total else ""
-    return say("bars", cut=cut, others=others, total=total, images=images) + NO_TEST
+def bars(counts: tuple[int, int, int], cut: str, without: int, bound: bool, alone: bool) -> str:
+    """Return the legend of the bars; ``counts`` are those in orange, all, and the images.
+
+    ``without`` have no ratio; ``bound``: a ratio is only a limit; ``alone``: nobody described the
+    biological repeats.
+    """
+    shown, total, images = counts
+    said = say(
+        "bars",
+        group=say("bars_group")[alone],
+        cut=cut,
+        others=say("bars_others") if shown < total else "",
+        none=say("bars_none", n=without) if without else "",
+        bound=say("bars_bound") if bound else "",
+        total=total,
+        images=images,
+    )
+    return said + (say("n_none") if alone else "") + NO_TEST
 
 
-def folds(values: str, limit: str, blank: bool, repeats: Mapping[str, int]) -> str:
-    """Return the legend of the map of repeats; ``blank`` when a square has no ratio."""
-    said = say("folds", values=values, limit=limit) + (say("folds_blank") if blank else "")
+def folds(values: str, limit: str, end: float, blank: bool, repeats: Mapping[str, int]) -> str:
+    """Return the legend of the map of repeats; ``blank`` when a square has no ratio.
+
+    ``end`` is the fold from which a square has the darkest blue.
+    """
+    said = say("folds", values=values, limit=limit, end=end) + (say("folds_blank") if blank else "")
     return said + _repeats(repeats) + NO_TEST
 
 
 def squares(title: str, value: str, end: float, marks: Sequence[str], sizes: Mapping) -> str:
     """Return the legend of the map of images; ``marks`` as for :func:`points`."""
-    said, known = say("squares", title=title, value=value, end=end), say("marks")
+    blocks = say("blocks_repeats") if any(repeat != NO_REPEATS for _, repeat in sizes) else ""
+    said = say("squares", title=title, value=value, end=end, blocks=blocks)
+    known = say("marks")
     return said + "".join(known[mark] for mark in marks) + sample(sizes) + NO_TEST
 
 
@@ -134,6 +172,8 @@ __all__ = [
     "folds",
     "measured",
     "medians",
+    "order_of",
+    "planes",
     "points",
     "sample",
     "squares",

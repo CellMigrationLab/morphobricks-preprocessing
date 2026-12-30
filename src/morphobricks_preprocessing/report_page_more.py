@@ -38,7 +38,7 @@ from .report_page_design import (
     technical_repeats,
 )
 from .report_page_imaging import condition_names, imaging_table
-from .report_page_legends import points
+from .report_page_legends import planes, points
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -140,6 +140,8 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
         figure = points(
             f"{info.name}, {channel}", cluster_sizes(clusters, info.log_scale), marks, ("plane", "")
         )
+        named = {p.name for k in clusters for p in k.points}
+        figure += planes(len(named), sum(len(k.points) for k in clusters))
         block = figure_block(figure_id, legend_html(how, figure))
         tabs.append((channel, block + _qc_table(clusters)))
     link = csv_link(inputs, IMAGE_QC_FILENAME, say("qc_all"))

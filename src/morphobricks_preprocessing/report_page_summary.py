@@ -220,6 +220,7 @@ def experiment_card(inputs: PageInputs, cards: Sequence[Action] = ()) -> str:
         body += f"<p><strong>{esc(question)}</strong></p>"
     if outlines:
         how.append(outlines)
+    how.append(say("how_flagged"))
     body += folded(say("more"), more) if more else ""
     body += reading_html(" ".join(how), say("counts_assume") if counts or deep else "")
     return f'<section class="card" id="{ID}"><h2>{say("experiment")}</h2>{body}</section>'

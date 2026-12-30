@@ -338,11 +338,20 @@ PLOTLY_SCRIPT = r"""
         }));
       }, [['condition', 'name', spec.xlabel, 'share of pixels at or below']]);
     }
-    return [['condition', 'biological repeat', 'name', spec.ylabel, 'flagged']].concat(
+    // Only the columns that say something of this plot.
+    var marked = spec.clusters.some(function (k) { return k.marked; });
+    function row(repeat, name, place, value, flag, mark) {
+      return [repeat, name].concat(p.note.length ? [place] : [], [value],
+        p.flag.length ? [flag] : [], marked ? [mark] : []);
+    }
+    return [['condition'].concat(row('biological repeat', 'name', 'plane', spec.ylabel,
+      'image flagged', 'dimmest or brightest repeat of a flagged difference'))].concat(
       p.cluster.map(function (k, i) {
-        var at = spec.clusters[k];
-        return [spec.conditions[at.condition].name, at.repeat, data.names[p.name[i]],
-          String(p.y[i]), p.flag[i] ? 'yes' : 'no'];
+        var at = spec.clusters[k], name = data.names[p.name[i]];
+        return [spec.conditions[at.condition].name].concat(row(
+          name.indexOf(' · ') < 0 ? at.repeat : name.split(' · ').pop(), name, p.note[i],
+          String(p.y[i]),
+          p.flag[i] ? 'yes' : 'no', at.marked ? 'yes' : 'no'));
       }));
   };
   function visible(node) { return node && node.offsetParent !== null; }

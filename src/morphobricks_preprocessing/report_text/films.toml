@@ -26,5 +26,6 @@ title = "Does a film change over time, or hold a faulty time point?"
 pictures_legend = "Film {name}"
 graphs = """
 Each point is one time point: all pixels of the image, background included. {SLOW_CHANGE}
-A sudden change can be a fault."""
+A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in
+it."""
 assumes = "the light and the exposure stayed the same through each film."

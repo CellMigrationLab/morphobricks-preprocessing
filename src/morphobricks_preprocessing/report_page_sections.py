@@ -294,7 +294,9 @@ def _declared_counts(inputs: PageInputs, units: Counter) -> str:
             if found != member.image_count:
                 rows.append((folder, member.source_repeat, member.image_count, found))
     if not rows:
-        return note_html(say("every_biological_repeat_number"))
+        return (
+            "" if undescribed_repeats(inputs) else note_html(say("every_biological_repeat_number"))
+        )
     return (f"<h3>{say('not_declared_number_images')}</h3>") + table_html(
         say("count_columns"), sorted(rows), numeric=(2, 3)
     )

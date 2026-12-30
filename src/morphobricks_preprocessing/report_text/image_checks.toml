@@ -8,8 +8,8 @@ zeros_colour = "not looked for in colour images."
 zeros_no_histograms = "not looked for: there are no histograms to read it from."
 zeros_look = "{n:,} {n:image/images} to look at."
 zeros_filled = """
- In {n:,} {n:image/images} many pixels are 0 but almost none just above it: they look filled in,
-as outside a mask or around a stitched image, and are not named."""
+ In {names} many pixels are 0 but almost none just above it: they look filled in, as outside a mask or
+around a stitched image, or the background was subtracted before. That is not a warning."""
 zeros_decimal = " Not looked for in {those}."
 decimal = "decimal numbers"
 copies_across = "{alike:,} images are in more than one {word}"
