@@ -1258,7 +1258,7 @@ objects, tuples for the lists, None for `null`) and `not_checked`. `RunInputs.op
 missing, cannot be read, is of another version or names another manifest than the one opened is a
 `RunInputsError` that says which: never an empty result. No finding means only that the checks that
 were made found nothing to solve first: read `not_checked` with it. A brick passes the record on with `pass_findings_on` (§21.6), which
-writes it with `report_findings.findings_json` (the same bytes), and one that has no run folder reads it with
+writes it with `report_findings.findings_json` (the same bytes), and a brick that has no run folder reads it with
 `parse_findings` (exported by the package): there is no second reader or format. What no run checks (focus, debris,
 bleed-through, stitching) is said on the page only.
 
