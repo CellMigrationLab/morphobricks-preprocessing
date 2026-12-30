@@ -20,6 +20,7 @@ from .description_rules import SINGLE
 from .image_type import RGB
 from .intensity import IMAGE_CODES, IMAGE_INTENSITY_OUTLIER
 from .manifest_volume import VOLUME
+from .outline_checks import Counts
 from .report_kit import esc, folded, list_html, note_html, reading_html, table_html
 from .report_page_data import pixels_line
 from .report_page_design import (
@@ -45,7 +46,7 @@ from .report_page_imaging import (
 )
 from .report_page_masks import mask_facts
 from .report_page_model import Action, Overview, PageInputs, Shot
-from .report_page_objects import Counts, count_text, object_counts, stack_counts
+from .report_page_objects import count_text, object_counts, stack_counts
 from .report_page_outlines import (
     doubtful_images,
     limit_text,

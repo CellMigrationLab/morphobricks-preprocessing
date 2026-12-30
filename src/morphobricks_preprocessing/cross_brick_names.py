@@ -42,6 +42,7 @@ from .feature_definitions import definition_sha256
 from .plane_errors import MASK_DAMAGED, image_at_fault
 from .report_findings import parse_findings
 from .run.workers import workers_within_memory
+from .run_inputs_findings import pass_findings_on
 from .run_inputs_request import BINARY_MASK_POLICIES
 
 __all__ = [
@@ -77,6 +78,7 @@ __all__ = [
     "workers_within_memory",
     "definition_sha256",
     "parse_findings",
+    "pass_findings_on",
     "defaults_text",
     "settings_used_text",
 ]

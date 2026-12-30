@@ -26,7 +26,7 @@ from ._report_text import texts
 from .image_type import RGB
 from .manifest_volume import VOLUME
 from .mask_follow import FOLLOWS, WITHIN
-from .mask_text import counted_per_plane
+from .outline_checks import AlonePair, alone_pairs, alone_share
 from .report_kit import folded, list_html, note_html, table_html
 from .report_limits import ReportLimits
 from .report_page_design import condition_text, named
@@ -35,7 +35,6 @@ from .report_page_mask_shots import COLOURS, drawn_mask, in_doubt, mask_channel,
 from .report_page_model import About, Action, PageInputs, Shot
 from .report_page_saturation import percent
 from .validation import plural
-from .whole_objects import ImagePartners
 
 say = texts("outlines")
 
@@ -288,59 +287,11 @@ def _conditions(found: Sequence[Missing]) -> list[str]:
 # Outlines without a partner -------------------------------------------------------------------
 
 
-def _share(counts: Sequence[ImagePartners]) -> tuple[int, int, float]:
-    """Return the outlines without a partner, all of them, and the share."""
-    alone, every = sum(c.alone for c in counts), sum(c.parents for c in counts)
-    return alone, every, alone / every if every else 0.0
-
-
-@dataclass(frozen=True)
-class _Pair:
-    """A pair of masks with many outlines without a partner: the mask IDs and the counts."""
-
-    outer: str
-    inner: str
-    counts: Sequence[ImagePartners]
-    shares: Mapping[str, tuple[int, int, float]]
-
-    @property
-    def worst(self) -> list[ImagePartners]:
-        """The images with an outline without a partner, the largest share first."""
-        found = sorted(self.counts, key=lambda p: (-p.alone / p.parents, -p.alone, p.image))
-        return [p for p in found if p.alone]
-
-
-def _alone_pairs(inputs: PageInputs) -> list[_Pair]:
-    """Return the pairs of masks with many outlines without a partner.
-
-    Only for a pair whose outlines usually hold one of the other, as a cell holds one nucleus:
-    a nucleus can hold no or several nucleoli. Not for masks with depth slices, whose objects are
-    counted in each slice.
-    """
-    report = inputs.masks.relationships
-    if report is None:
-        return []
-    ids = {source: mask_id for mask_id, source, _ in inputs.masks.declared}
+def _alone_pairs(inputs: PageInputs) -> list[AlonePair]:
+    """Return the pairs of masks with many outlines without a partner in some condition."""
     conditions = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
-    deep, found = counted_per_plane(report), []
-    for pair in report.relationships:
-        if pair.relation != "inside" or not pair.direct or {pair.child, pair.parent} & set(deep):
-            continue
-        one = pair.evidence["parents_with_1_child"]
-        more = sum(pair.evidence[f"parents_with_{n}"] for n in _SEVERAL)
-        mine = [p for p in report.partners
-                if (p.child, p.parent) == (pair.child, pair.parent) and p.image in conditions
-                and p.parents]  # fmt: skip
-        by_condition: dict[str, list[ImagePartners]] = {}
-        for p in mine:
-            by_condition.setdefault(conditions[p.image], []).append(p)
-        shares = {c: _share(counts) for c, counts in sorted(by_condition.items())}
-        if one >= more and any(
-            share >= inputs.limits.unmatched_outlines_limit for *_, share in shares.values()
-        ):
-            names = ids.get(pair.parent, pair.parent), ids.get(pair.child, pair.child)
-            found.append(_Pair(*names, mine, shares))
-    return found
+    limit = inputs.limits.unmatched_outlines_limit
+    return alone_pairs(inputs.masks.relationships, inputs.masks.declared, conditions, limit)
 
 
 def alone_shots(inputs: PageInputs) -> list[Shot]:
@@ -366,14 +317,13 @@ def alone_card(inputs: PageInputs) -> list[Action]:
     return [_alone(inputs, p, i, conditions) for i, p in enumerate(_alone_pairs(inputs))]
 
 
-_SEVERAL = ("2_children", "3_or_more_children")
-
-
-def _alone(inputs: PageInputs, pair: _Pair, index: int, conditions: Mapping[str, str]) -> Action:
+def _alone(
+    inputs: PageInputs, pair: AlonePair, index: int, conditions: Mapping[str, str]
+) -> Action:
     """Return the card of pair ``index``; ``conditions`` is the condition of each image."""
     outer, inner = pair.outer, pair.inner
     names = {c: condition_text(inputs, c) for c in pair.shares}
-    alone, every, share = _share(pair.counts)
+    alone, every, share = alone_share(pair.counts)
     each = ", ".join(f"{names[c]} {percent(s)}" for c, (*_, s) in pair.shares.items())
     rows = [
         (p.image, names[conditions[p.image]], p.alone, p.parents,

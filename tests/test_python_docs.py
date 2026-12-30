@@ -44,7 +44,10 @@ OUT = "my_experiment_MorphoBricks_Preprocessing"
 # Every marked example of every advanced page, and so every test that runs it: a new example is
 # added here. The masks and calibration examples run in their own test modules.
 DOCUMENTED = {
-    PYTHON: {"quick-start", "changing-description", "reusing", "one-field", "one-field-cellpose"},
+    PYTHON: {
+        "quick-start", "changing-description", "reusing",
+        "one-field", "one-field-cellpose", "field-session", "field-messages",
+    },
     DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
     SETTINGS: {"settings-workflow", "settings-workflow-cli"},
     OUTPUTS: {"review-output"},
@@ -92,7 +95,16 @@ def test_one_new_image_is_registered_as_a_run_of_its_own(tmp_path, monkeypatch):
     assert [f.relative_path for f in found["inputs"].manifest.files] == [image]
 
 
-def test_one_new_image_is_segmented_as_the_others_were(tmp_path, monkeypatch):
+def test_a_new_image_gives_its_messages(tmp_path, monkeypatch, capsys):
+    registered(tmp_path, monkeypatch)
+    _ome(tmp_path / "my_experiment" / "treated" / "repeat_01" / "field_03.tif", seed=3)
+    found = run_python(PYTHON, "field-messages")
+    assert "not_compared_yet" in capsys.readouterr().out
+    assert found["field"].left_out == ()
+
+
+@pytest.mark.parametrize("example", ["one-field-cellpose", "field-session"])
+def test_one_new_image_is_segmented_as_the_others_were(tmp_path, monkeypatch, example):
     registered(tmp_path, monkeypatch)
     install(monkeypatch, tmp_path)  # a stand-in Cellpose
     channel = mp.RunInputs.open(tmp_path / OUT).fovs()[0].channel_ids[0]
@@ -106,7 +118,7 @@ def test_one_new_image_is_segmented_as_the_others_were(tmp_path, monkeypatch):
     ).written
     image = "treated/repeat_01/field_03.tif"
     _ome(tmp_path / "my_experiment" / image, seed=3)
-    run_python(PYTHON, "one-field-cellpose")
+    run_python(PYTHON, example)
     assert (tmp_path / "my_masks" / "Cells" / image).is_file()
 
 

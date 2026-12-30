@@ -21,11 +21,11 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
 from statistics import median
 
 from ._report_text import texts
 from .manifest_files import FileEntry
+from .outline_checks import DEPTH, FEW, Counts, whole_outlines
 from .report_kit import esc, note_html, table_html
 from .report_page_design import MIN_REPRODUCIBLE, named
 from .report_page_mask_shots import CONDITIONS
@@ -42,92 +42,18 @@ from .size_checks import role_size
 
 say = texts("objects")
 
-FEW = 10
-"""Fewer whole objects than this in an image are few, where the typical image has this many."""
 OPEN_ROWS = 10
 """Images shown in an open table; more are folded."""
-DEPTH = say("depth")
 BESIDE = 2
 """Masks whose outlines are counted beside a flagged image at most."""
-_NOT_COUNTED = {
-    "binary": say("binary"),
-    "parent_labels": say("grouped"),
-}
-"""Why the objects of a mask are not counted, by its declared representation."""
 NOT_YET = say("not_yet")
 OTHER_MASKS = say("other_masks")
 
 
-@dataclass(frozen=True)
-class Counts:
-    """One mask's objects and whole objects, by image path.
-
-    ``in_time``: some image has several time points; ``empty``: the images without a whole
-    object in any of them; ``cut``: the outlines the image border cuts, over all images and time
-    points.
-    """
-
-    name: str
-    objects: dict[str, float]
-    whole: dict[str, float]
-    in_time: bool
-    empty: frozenset[str]
-    cut: int = 0
-
-    @property
-    def typical(self) -> float:
-        """The middle value of whole objects over the images."""
-        return median(self.whole.values())
-
-    @property
-    def few(self) -> list[str]:
-        """The images with few whole objects; none when that is usual for this mask."""
-        if self.typical < FEW:
-            return []
-        return [path for path, n in self.whole.items() if n < FEW]
-
-    @property
-    def cut_few(self) -> list[str]:
-        """Of the images with few whole objects, those with enough of them, the cut included."""
-        return [path for path in self.few if self.objects[path] >= FEW]
-
-    @property
-    def uncut(self) -> bool:
-        """True when there are outlines and the image border cuts none, at any time point."""
-        return any(self.objects.values()) and not self.cut
-
-    @property
-    def cut_share(self) -> float | None:
-        """The share of objects the border cuts in the typical image that has an object."""
-        shares = [1 - self.whole[p] / n for p, n in self.objects.items() if n]
-        return median(shares) if shares else None
-
-
 def object_counts(inputs: PageInputs) -> tuple[list[Counts], list[tuple[str, str]]]:
     """Return the counts of each declared mask, and ``(mask, why)`` of those not counted."""
-    report = inputs.masks.relationships
-    counted, not_counted = [], []
-    if report is None:
-        return counted, not_counted
     images = {f.relative_path for f in inputs.manifest.files}
-    for name, source, representation in inputs.masks.declared:
-        mine = [o for o in report.objects if o.mask_type == source and o.image in images]
-        why = _NOT_COUNTED.get(representation, "")
-        if not why and not mine:
-            why = say("no_mask_read")
-        if not why and any(o.planes is None for o in mine):
-            why = DEPTH
-        if why:
-            not_counted.append((name, why))
-            continue
-        # A time-lapse: the middle value of its time points, objects are not followed in time.
-        objects = {o.image: median(p.objects for p in o.planes) for o in mine}
-        whole = {o.image: median(p.whole for p in o.planes) for o in mine}
-        in_time = any(len(o.planes) > 1 for o in mine)
-        empty = frozenset(o.image for o in mine if not any(p.whole for p in o.planes))
-        cut = sum(p.cut for o in mine for p in o.planes)
-        counted.append(Counts(name, objects, whole, in_time, empty, cut))
-    return counted, not_counted
+    return whole_outlines(inputs.masks.relationships, inputs.masks.declared, images)
 
 
 def stack_counts(inputs: PageInputs) -> list[Counts]:

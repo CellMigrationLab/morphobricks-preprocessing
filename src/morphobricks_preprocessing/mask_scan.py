@@ -411,11 +411,18 @@ def scan_masks(
         sums.append(counted)
     if progress is not None:
         progress(len(images), len(images), "")
-    types = {name: _summary(name, sums, limits) for name in inventory.types}
+    return report_of(sums, inventory.types, limits)
+
+
+def report_of(
+    sums: Sequence[ImageSums], types: Sequence[str], limits: Mapping[str, float]
+) -> MaskReport:
+    """Return the report of the images counted: their mask ``types`` and how these relate."""
+    found = {name: _summary(name, sums, limits) for name in types}
     return MaskReport(
-        images=len(images),
-        types=MappingProxyType(types),
-        pairs=_relations(types, _totals(sums), limits),
+        images=len(sums),
+        types=MappingProxyType(found),
+        pairs=_relations(found, _totals(sums), limits),
         thresholds=limits,
         objects=tuple(o for s in sums for o in s.objects),
         partners=tuple(p for s in sums for p in s.partners),

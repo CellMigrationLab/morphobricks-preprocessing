@@ -65,7 +65,7 @@ def test_the_five_names_exist_with_no_brick_name_and_the_shipped_file_is_valid()
         assert callable(getattr(settings, name))
         assert "preprocessing" not in name
     found = declared()
-    assert set(found) == {"common", "cellpose"}
+    assert set(found) == {"common", "cellpose", "live"}
     text = (resources.files(settings.__package__) / settings.DEFAULTS_FILE).read_text("utf-8")
     assert tomllib.loads(text)["settings_version"] == 1
 

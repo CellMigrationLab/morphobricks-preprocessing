@@ -378,6 +378,93 @@ part of its header is refused.
 A small run holds one image, so its intensity and balance checks say nothing about the experiment.
 Run the whole experiment again when acquisition ends: that run is the one to analyse and keep.
 
+**Many images one after another.** `field_session.FieldSession` registers images as above, with the
+same runs and the same refusals, and reads the description and each image once. Say for each mask
+where it comes from before you start:
+
+| Source | What happens |
+|---|---|
+| no mask named | No mask is looked for. |
+| `"folder"` | You save the mask of each image in the masks folder. An image without its mask is refused (`field_mask_missing`). |
+| `"cellpose"` | Cellpose makes the mask, as those of the first images were made. |
+
+<details>
+<summary><strong>Python — Register images one after another</strong></summary>
+
+<!-- example: field-session -->
+```python
+from morphobricks_preprocessing.field_session import FieldSession
+
+session = FieldSession(
+    "my_experiment_MorphoBricks_Preprocessing",
+    {"Cells": "cellpose"},  # leave this out when you use no masks
+    segmented_folder="live/segmented",
+)
+field = session.register("treated/repeat_01/field_03.tif", "live/field_03")
+```
+
+</details>
+
+If you describe or preprocess the experiment again, the next image follows the new description. With
+`"cellpose"`, an image that has a mask Cellpose did not make, or that you corrected, is refused
+(`mask_already_there`), and the mask is not changed. To use your own masks, choose `"folder"`.
+A field taken again under the same name is refused in the same way when it has a mask of the earlier
+image: move that mask away and register the image again, and Cellpose makes a new one.
+
+**Messages while you acquire.** Name a `fields_folder` for the small runs, and the session tells you
+at once what is wrong with an image, so that you can correct the microscope. The checks and limits
+are those of a normal run. A message never stops or drops an image.
+
+<details>
+<summary><strong>Python — Get messages about each image at once</strong></summary>
+
+<!-- example: field-messages -->
+```python
+from morphobricks_preprocessing.field_session import FieldSession
+from morphobricks_preprocessing.settings import live_limits, load_settings
+
+session = FieldSession(
+    "my_experiment_MorphoBricks_Preprocessing",
+    fields_folder="live/fields",
+    leave_out=live_limits(
+        load_settings()
+    ),  # your limits; none are set here, so nothing is left out
+)
+for message in session.at_start:
+    print(message.code, message.text)
+field = session.register("treated/repeat_01/field_03.tif", "live/fields/field_03")
+for message in field.messages:
+    print(message.code, message.text)
+for reason in field.left_out:
+    print("left out:", reason.channel, reason.setting, reason.value, reason.limit)
+```
+
+</details>
+
+| Code | What it says |
+|---|---|
+| `saturated_image`, `saturated_signal` | Too many saturated pixels in a channel. |
+| `no_intensity_spread`, `channel_without_finite_pixels` | A channel is blank. |
+| `image_intensity_outlier` | Far brighter or dimmer than the other images of its condition and repeat. |
+| `possible_channel_swap`, `ambiguous_channel_swap` | Channels look like each other's, compared with those images. |
+| `few_whole_outlines` | Fewer than 10 whole outlines, where the middle one of those images has 10 or more. |
+| `outlines_without_partner` | Many outlines without a partner, such as cells without a nucleus: at least `unmatched_outlines_limit`, and at least `image_fold_limit` times their share in those images. |
+| `not_compared_yet` | A note (`warning` is false): too few images of this condition and repeat, as in a new condition. |
+| `left_out` | Your own limits leave the image out. |
+| `W_AXIS_UNCALIBRATED`, `first_images_not_compared`, `first_masks_not_counted` | Said at the start: no pixel size in micrometres; the first run was made with another version; the masks of the first images were not counted. |
+
+- An image is compared with the first run and the images registered so far, of the same condition and
+  repeat. It can stand out only once others are there: `session.messages()` compares every image
+  registered with all there are now.
+- After a stop, open the session again with the same `fields_folder`: it reads the small runs there
+  and gives the same messages. An image that was changed or removed since is not compared with.
+- `live_messages.json` in the folder of each image keeps its messages, and why it was left out.
+- To leave out poor images automatically, set limits in the
+  [`[live]` section](settings.md#limits-for-a-running-acquisition-live) of your settings file. The
+  image stays in the experiment: exclude it yourself from the run of the whole experiment.
+- Differences between repeats and conditions, uneven light and the final outliers need every image:
+  read them in the report of the whole run.
+
 ## Running again and excluding images
 
 The same rules hold for the notebook, Python (`preprocess_dataset`) and the command line

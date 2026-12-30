@@ -92,7 +92,7 @@ stages are:
 | Validate | `validate_dataset` | `dataset_check`, `run.preflight`, `run.check_step` |
 | Plan | `plan_preprocessing` | `dataset_run`, `run.planned`, `run.recorded`, `run_request` |
 | Preprocess | `preprocess_dataset` | `run.pipeline`, `run.steps`, `run.rows`, `run.resume` |
-| One new image (experimental) | `register_field` | `dataset_field`, composing the stages above, with `field_files`, `field_fit` and `field_masks`; `field_segment` makes its masks |
+| One new image (experimental) | `register_field` | `dataset_field`, composing the stages above, with `field_source`, `field_files`, `field_fit` and `field_masks`; `field_segment` makes its masks; `field_session` for one image after another, with `run.image_reads`; `live_images` reads the images so far, `live_checks` makes the messages about each, `live_limits` holds the limits that leave one out |
 | Open | `RunInputs.open` | `run_inputs`, `run_inputs_resolve`, `sources`, `unrecorded` |
 
 `run.preflight` is pass 1 (folders and headers, no pixels) and `run.run_experiment` is pass 2;
@@ -389,7 +389,7 @@ what to look at before the analysis, then the sections in the design's reading o
   (AGENTS.md, section 7). The vendored plotly bundle is in `report_assets/`.
 - `report_findings` turns the cards to solve first into data, with the page's texts on what was not checked. The page draws its list "solve these
   first" from it, `run/report_step.py` writes it beside the page (`report_findings.json`), and
-  `RunInputs.report_findings` (`run_inputs_findings`) reads it.
+  `RunInputs.report_findings` (`run_inputs_findings`) reads it; `pass_findings_on` there writes it into a brick's output.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.
 
 `report` is the plain-language summary the CLI and the notebook show; it reads no image and

@@ -1,13 +1,9 @@
 # The number of outlines per image, and images with few of them.
 
-depth = "the masks have depth slices"
-binary = "a binary mask has no separate objects"
-grouped = "its labels say which object each part belongs to"
 not_yet = "Not counted yet: run the mask step."
 other_masks = """
 Not counted yet: the mask step read masks that are not the ones the run recorded. Run
 preprocessing again, then the mask step."""
-no_mask_read = "no mask of it was read"
 more_conditions = " and {left} more conditions"
 whole = "{name}: whole outlines in the middle image: {by_condition}"
 range = " (single images: {low} to {high})"

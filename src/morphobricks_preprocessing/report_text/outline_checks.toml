@@ -1,0 +1,6 @@
+# Why the outlines of a mask are not counted, for the report and for the messages during acquisition.
+
+depth = "the masks have depth slices"
+binary = "a binary mask has no separate objects"
+grouped = "its labels say which object each part belongs to"
+no_mask_read = "no mask of it was read"

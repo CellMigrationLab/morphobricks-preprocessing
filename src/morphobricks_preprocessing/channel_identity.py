@@ -90,7 +90,10 @@ _References = Callable[[Unit, str, str], _Reference | None]
 
 
 def check_channel_identity(
-    summaries: Iterable[ImageSummary], settings: ChannelIdentitySettings | None = None
+    summaries: Iterable[ImageSummary],
+    settings: ChannelIdentitySettings | None = None,
+    *,
+    only: Unit | None = None,
 ) -> ChannelIdentityReport:
     """Compare every unit's channels with the same channels of the other units.
 
@@ -100,6 +103,8 @@ def check_channel_identity(
         The image summaries of the table (:attr:`.intensity.IntensityReport.summaries`).
     settings
         The limits; None uses the defaults of :class:`ChannelIdentitySettings`.
+    only
+        Compare this unit alone with the others; None compares every unit.
 
     Returns
     -------
@@ -118,6 +123,8 @@ def check_channel_identity(
     references = cache(partial(_reference, pools, settings))
     places: dict[tuple[Unit, str], _Place] = {}
     for signature in signatures:
+        if only not in (None, signature.unit):
+            continue
         own = references(signature.unit, signature.dtype, signature.channel)
         if own is None:
             reason = say("too_few", n=settings.min_reference)

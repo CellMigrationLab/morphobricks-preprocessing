@@ -67,6 +67,7 @@ from ..required_description import description_required_issue, is_published, und
 from ..validation import ValidationIssue, has_errors, plural, told
 from ._damaged_step import damaged_headers
 from .description_run import RunDescription, load_description
+from .image_reads import ImageReads, known_headers
 from .lock import OutputLockedError, lock_issue, output_lock
 from .mask_records import MaskRecords
 from .newer_run import NewerRunRefused, newer_run_issues
@@ -210,19 +211,16 @@ def prepare_mask_step(
     mask_axes: Mapping[str, str] | None = None,
     verify_content: bool | None = None,
     memory_limit: int | None = None,
+    reads: ImageReads | None = None,
 ) -> MaskStep:
     """Pair the masks the mask step reads, with the inputs the earlier run recorded.
-
-    Each mask is fingerprinted before and after its header is read
-    (:attr:`.masks.MaskFile.bound`); :func:`describe_masks` reads only masks that still
-    have that fingerprint.
 
     Parameters
     ----------
     experiment_root
         The experiment folder; None takes the one the run in ``output_folder`` recorded.
     output_folder
-        The output folder; None is the default next to the experiment.
+        The output folder; None: the default next to the experiment.
     exclude
         Images to leave out; None takes the recorded exclusions, ``()`` clears them.
     masks_folder
@@ -233,15 +231,16 @@ def prepare_mask_step(
         Also compare each mask's content SHA-256 while it is read; None takes the run's
         recorded setting (False without one).
     memory_limit
-        The working-memory limit of the masks' reads, in bytes (:attr:`MaskStep.memory_limit`);
-        None is 1 GiB, a run's default.
+        In bytes (:attr:`MaskStep.memory_limit`); None is 1 GiB, a run's default.
+    reads
+        The header of the one image, just read (:mod:`.image_reads`).
 
     Returns
     -------
     MaskStep
-        With ``refusal`` set when no experiment folder was given or recorded, or when the
-        output folder holds no published description (``A_DESCRIPTION_REQUIRED``; nothing is
-        read), or a run made by a newer preprocessing (``RUN_FOLDER_VERSION``, :mod:`.newer_run`).
+        With ``refusal`` set when no experiment folder was given or recorded, without a published
+        description (``A_DESCRIPTION_REQUIRED``), or for a run of a newer preprocessing
+        (``RUN_FOLDER_VERSION``, :mod:`.newer_run`); nothing is read then.
 
     Raises
     ------
@@ -280,6 +279,7 @@ def prepare_mask_step(
     changes = tuple(
         replace(change, effect=_EFFECT) for change in resolved.changes if change.name in _RECORDED
     )
+    damaged = () if previous is None else previous.damaged_images
     pre = preflight(
         experiment_root,
         output_folder,
@@ -287,7 +287,7 @@ def prepare_mask_step(
         masks_folder=resolved.masks_folder,
         mask_axes=resolved.mask_axes,
         bind_headers=True,
-        recorded=damaged_headers(() if previous is None else previous.damaged_images),
+        recorded=known_headers(reads, damaged_headers(damaged)),
     )
     pre = replace(pre, masks=pre.masks or MaskInventory(folder=None))  # none found
     mask_issues = _binary_pixel_types(pre.masks, load_description(output.resolve())[0])

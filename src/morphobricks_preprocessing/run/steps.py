@@ -39,6 +39,7 @@ from ..z_steps import z_step_warnings
 from ..zarr_missing import ImageChunks, chunk_warnings, image_chunks
 from .check_step import with_copies_refusal
 from .entries import Comparison, compare_with_previous, file_entries
+from .image_reads import ImageReads
 from .modes import FULL
 from .phases import CONTENTS
 from .preflight import Preflight
@@ -230,6 +231,8 @@ class Reporting:
         image's content SHA-256 in a ``verify_content`` run.
     memo
         As :attr:`.modes.RunMode.memo`: the SHA-256s one notebook press already took.
+    reads
+        As :attr:`.modes.RunMode.reads`: what was already read of the image.
     _already_read
         The images this very run read and staged before it started again without a damaged one
         (:mod:`._damaged_step`): their rows are taken from there, in a ``full`` run too.
@@ -239,6 +242,12 @@ class Reporting:
     checking: Callable[[str, int, int, str], None] | None = None
     memo: ContentMemo | None = None
     _already_read: frozenset[str] = frozenset()
+    reads: ImageReads | None = None
+
+    @property
+    def known(self) -> tuple[frozenset[str], ImageReads | None]:
+        """The images already read, as :class:`.resume.FileJob` takes them."""
+        return self._already_read, self.reads
 
     def contents(self, done: int, total: int, path: str) -> None:
         """Report the content SHA-256 of image ``done`` of ``total`` (phase ``contents``)."""
@@ -376,7 +385,7 @@ def compute_rows(
         qc.extend(earlier_qc.get(rel, ()))
         # Kept rows keep the range checks they were written with.
         narrow.extend(entry for entry in previous[0].narrow_ranges if entry.relative_path == rel)
-    job = FileJob(pre, review, settings, entries, output, mode == FULL, reporting._already_read)
+    job = FileJob(pre, review, settings, entries, output, mode == FULL, *reporting.known)
     changed = changed_during_check(job)
     to_read = [
         rel
