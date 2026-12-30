@@ -160,7 +160,9 @@ Experimental. Used only by a session that registers images while they are acquir
 then no image is left out. An image is left out when one channel is beyond one limit; the image
 stays where it is, and the value measured is recorded beside your limit. Use the values of images
 you find good and poor (`image_qc.csv` of the first run) to choose a limit: they differ between
-stains and microscopes. For a film, the middle time point counts. Z-stacks are never left out.
+stains and microscopes. A weak stain or few cells can also cross `min_otsu_separation` and
+`min_laplacian_variance`, and that may be your result. For a film, the middle time point counts.
+Z-stacks are never left out.
 
 | Setting | Default | Unit | What it does, and when to change it | Affects |
 |---|---|---|---|---|
