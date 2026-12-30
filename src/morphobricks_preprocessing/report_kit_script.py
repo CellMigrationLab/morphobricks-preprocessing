@@ -344,7 +344,8 @@ PLOTLY_SCRIPT = r"""
       return [repeat, name].concat(p.note.length ? [place] : [], [value],
         p.flag.length ? [flag] : [], marked ? [mark] : []);
     }
-    return [['condition'].concat(row('biological repeat', 'name', 'plane', spec.ylabel,
+    return [['condition'].concat(row('biological repeat', 'name',
+      p.flag.length ? 'warnings' : 'plane', spec.ylabel,
       'image flagged', 'dimmest or brightest repeat of a flagged difference'))].concat(
       p.cluster.map(function (k, i) {
         var at = spec.clusters[k], name = data.names[p.name[i]];

@@ -50,6 +50,7 @@ map_whole = ", and {n:,} {n:image/images} as a whole"
 map_table = " of the {n} in the table at the top"
 flagged_check = "flagged by a check"
 map_aria = "{channel}: every image against its condition"
+map_title = "{channel}: {measure} of each image, compared within each condition"
 per_block = " {counts} {counts:image/images} in each block of squares."
 map_no_colour = """
  No colour for {plain:,} {plain:image/images}: under {near_zero_limit:g} grey levels, like the

@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of 2026-12-30 22:14 UTC, written by the mask step. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 22:32 UTC, written by the mask step. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -410,7 +410,7 @@ Actin
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Actin: 2 images of the 3 in the table at the top
 
-**Legend: Actin: middle brightness of each image**
+**Legend: Actin: middle brightness of each image, compared within each condition**
 
 How to read this
 
@@ -420,13 +420,13 @@ This assumes: most images of a condition are good, and all of them were taken wi
 
 For a figure legend
 
-Actin: middle brightness of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. Empty squares, no ratio: no value, or too few grey levels. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+Actin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. Empty squares, no ratio: no value, or too few grey levels. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 DNA
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 3 images
 
-**Legend: DNA: brightest pixels of each image**
+**Legend: DNA: brightest pixels of each image, compared within each condition**
 
 How to read this
 
@@ -436,7 +436,7 @@ This assumes: most images of a condition are good, and all of them were taken wi
 
 For a figure legend
 
-DNA: brightest pixels of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+DNA: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 ## What does each channel show?
 

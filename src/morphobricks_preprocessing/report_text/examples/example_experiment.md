@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of 2026-12-30 22:14 UTC, written by the mask step. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 22:32 UTC, written by the mask step. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -312,7 +312,7 @@ Mito
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Mito: 1 image
 
-**Legend: Mito: brightest pixels of each image**
+**Legend: Mito: brightest pixels of each image, compared within each condition**
 
 How to read this
 
@@ -322,13 +322,13 @@ This assumes: most images of a condition are good, and all of them were taken wi
 
 For a figure legend
 
-Mito: brightest pixels of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+Mito: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 AGP
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in AGP: 0 images of the 1 in the table at the top
 
-**Legend: AGP: brightest pixels of each image**
+**Legend: AGP: brightest pixels of each image, compared within each condition**
 
 How to read this
 
@@ -338,13 +338,13 @@ This assumes: most images of a condition are good, and all of them were taken wi
 
 For a figure legend
 
-AGP: brightest pixels of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+AGP: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 DNA
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 0 images of the 1 in the table at the top
 
-**Legend: DNA: brightest pixels of each image**
+**Legend: DNA: brightest pixels of each image, compared within each condition**
 
 How to read this
 
@@ -354,7 +354,7 @@ This assumes: most images of a condition are good, and all of them were taken wi
 
 For a figure legend
 
-DNA: brightest pixels of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+DNA: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 ## What does each channel show?
 

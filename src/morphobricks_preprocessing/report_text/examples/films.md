@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of 2026-12-30 22:15 UTC, written by the run. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 22:32 UTC, written by the run. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -380,7 +380,7 @@ Tubulin
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged: 0 images
 
-**Legend: Tubulin: middle brightness of each image**
+**Legend: Tubulin: middle brightness of each image, compared within each condition**
 
 How to read this
 
@@ -390,7 +390,7 @@ This assumes: most images of a condition are good, and all of them were taken wi
 
 For a figure legend
 
-Tubulin: middle brightness of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 1 image in each. No statistical test was performed.
+Tubulin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 1 image in each. No statistical test was performed.
 
 ## What does each condition look like?
 

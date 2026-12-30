@@ -565,9 +565,11 @@ def _one_map(
         each += say("map_no_colour", plain=plain, near_zero_limit=inputs.limits.near_zero_limit)
     if left + len(repeats) * block > WIDTH:
         each += say("map_scroll")
-    title, value = f"{channel}: {measure} of each image", measured(intensity, statistic)
+    title = say("map_title", channel=channel, measure=measure)
     marks = [name for name, seen in (("framed", " named"), ("blank", "blank")) if seen in drawn]
-    figure = squares(title, value, 2 ** (2.5 * _STEP), marks, _sizes(inputs, groups))
+    figure = squares(
+        title, measured(intensity, statistic), 2 ** (2.5 * _STEP), marks, _sizes(inputs, groups)
+    )
     how = say(
         "map_how",
         beside="" if undescribed_repeats(inputs) else say("map_beside"),
