@@ -27,6 +27,7 @@ from .report_page_findings import (
     StandOut,
     recorded_value,
     same_repeat,
+    set_apart,
     shared_shifts,
     standing_out,
 )
@@ -195,12 +196,11 @@ def plan(inputs: PageInputs) -> list[Shot]:
     intensity = inputs.findings.intensity
     flagged: list[Shot] = []
     shifts: list[Shot] = []
-    named: set[str] = set()
+    named = set_apart(inputs)
     if intensity is not None:
         for index, shift in enumerate(shared_shifts(inputs, intensity)[:SHIFTS]):
             shifts += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
         found = standing_out(intensity)
-        named = {f.path for f in found} | set(inputs.findings.smaller)
         moving = in_named_series(inputs)  # time points: no pair of pictures is shown for them
         for index, item in enumerate([f for f in found if f.path not in moving][:PAIRS]):
             flagged += [s for s in pair_shots(intensity, item, named, index) if s is not None]

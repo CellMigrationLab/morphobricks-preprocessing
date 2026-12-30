@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from base64 import b64encode
 from dataclasses import replace
 from html import unescape
 
@@ -24,7 +25,10 @@ from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.inspection_display import box_grid, read_labels, read_labels_on
 from morphobricks_preprocessing.report_kit_style import CSS
 from morphobricks_preprocessing.report_page import _checked_card
+from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_design import picture_html, repeats_question
+from morphobricks_preprocessing.report_page_findings import standing_out
+from morphobricks_preprocessing.report_page_front import in_named_series
 from morphobricks_preprocessing.report_page_mask_shots import (
     CONDITIONS,
     IN_COLOUR,
@@ -312,6 +316,61 @@ def test_every_condition_has_its_mask_picture_before_the_pictures_that_can_go(in
     keys = [s.key for s in plan(page)]
     first = {m.condition for m in mask_shots(page, set()) if m.shot.key in keys[:9]}
     assert len(first) == 9  # the page leaves out pictures from the end
+
+
+def test_the_pictures_planned_are_those_the_card_shows_also_beside_small_differences(inputs):
+    page = many(inputs, 3, 3)
+    typical = mask_shots(page, set())[0].shot.path
+    page = replace(page, findings=replace(page.findings, smaller=(typical,)))
+    planned = [s for s in plan(page) if s.key.startswith("mask-")]
+    shown = {s.key: Picture(s, png=s.path.encode()) for s in planned}
+    (card,) = [a for a in actions(replace(page, pictures=shown), ()) if a.kind == "look"]
+    for s in planned:
+        assert b64encode(s.path.encode()).decode() in card.body
+    # A key is one mask on one image, whatever other images were chosen.
+    owners = {}
+    for m in mask_shots(page, set()) + mask_shots(page, {typical}):
+        assert owners.setdefault(m.shot.key, (m.mask_id, m.shot.path)) == (m.mask_id, m.shot.path)
+
+
+def test_a_dark_time_point_of_a_film_in_files_leaves_no_picture_out(inputs):
+    """Its time points are no images to check, but the plan avoids the dark one all the same."""
+    values = {c: {"r1": [(100, 500 + i) for i in range(12)]} for c in ("c00", "c01")}
+    values["c00"]["r1"][0] = (20, 60)
+    found, names = intensity(values), {}
+    for s in found.summaries:
+        folder, _, name = s.source_relative_path.rpartition("/")
+        names[s.source_relative_path] = f"{folder}/movie_t{int(name[:2]) + 1:03}.tif"
+    found = replace(
+        found,
+        summaries=tuple(
+            replace(s, source_relative_path=names[s.source_relative_path]) for s in found.summaries
+        ),
+        issues=tuple(
+            replace(i, items=tuple(names.get(p, p) for p in i.items)) for i in found.issues
+        ),
+    )
+    page = many(inputs, 2, 12)
+    files = tuple(
+        replace(f, relative_path=path, labels=(*path.split("/")[:2], "single"))
+        for f, path in zip(page.manifest.files, names.values(), strict=True)
+    )
+    masks = tuple(
+        replace(m, path=f"m/{f.relative_path}", image=f.relative_path)
+        for m, f in zip(page.masks.files, files, strict=True)
+    )
+    page = replace(
+        with_findings(page, found),
+        manifest=replace(page.manifest, files=files),
+        masks=replace(page.masks, files=masks),
+    )
+    dark = "c00/r1/movie_t001.tif"
+    assert dark in {i.path for i in standing_out(found)} & in_named_series(page)
+    planned = [s for s in plan(page) if s.key.startswith("mask-")]
+    assert planned and dark not in {s.path for s in planned}
+    shown = {s.key: Picture(s, png=s.path.encode()) for s in planned}
+    (card,) = [a for a in actions(replace(page, pictures=shown), ()) if a.kind == "look"]
+    assert card.body.count("<figure") == len(planned)
 
 
 def test_a_condition_without_its_picture_is_named(inputs):

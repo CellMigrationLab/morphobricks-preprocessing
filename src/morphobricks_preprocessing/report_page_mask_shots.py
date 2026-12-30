@@ -260,7 +260,7 @@ def mask_shots(inputs: PageInputs, named: set[str]) -> list[MaskShot]:
             drawn_mask(inputs, mask, path),
             mask_channel(inputs, mask, entries[path]),
         )
-        shot = Shot(f"mask-{len(found)}", path, shown, "", (drawn,), not drawn.region, side=side)
+        shot = Shot(f"mask-{mask}-{path}", path, shown, "", (drawn,), not drawn.region, side=side)
         found.append(MaskShot(mask, entries[path].labels[0], why, shot))
     if inputs.manifest.image_type == RGB:  # a region on a stain: a closer look at its edge
         regions = [m for m in found if m.shot.masks[0].region]
