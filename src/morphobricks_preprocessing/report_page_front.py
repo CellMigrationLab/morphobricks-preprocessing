@@ -29,7 +29,6 @@ from .manifest_volume import VOLUME
 from .report_kit import table_html
 from .report_page_findings import StandOut, standing_out
 from .report_page_model import Action, PageInputs
-from .validation import plural
 
 say = texts("front")
 
@@ -193,8 +192,11 @@ def series_card(found: Sequence[StandOut], total: int, unseen: str = "") -> list
                 + say("one_unlike"),
                 say("keep"),
             ),
-            body=f"<details><summary>The {plural(len(found), say('time_point'))}</summary>"
-            f"{table_html(('image', 'channel', 'brightness'), rows)}</details>",
+            body=table_html(
+                ("image", "channel", "brightness"),
+                rows,
+                fold=say("time_points_all", n=len(found)),
+            ),
             sections=("images",),
         )
     ]

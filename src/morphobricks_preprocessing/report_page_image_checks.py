@@ -17,7 +17,7 @@ from ._report_text import texts
 from .image_check_limits import ZERO_SHARE
 from .image_type import RGB
 from .manifest_volume import VOLUME
-from .report_kit import esc, note_html
+from .report_kit import esc, list_html, note_html
 from .report_page_depth import ROWS, first_rows
 from .report_page_design import condition_text, named
 from .report_page_model import About, Action, PageInputs
@@ -115,7 +115,7 @@ def _twice_item(inputs: PageInputs, paths: Sequence[str]) -> str:
     worst = _rank(inputs, paths)
     where = f" ({('conditions', 'repeats')[worst]} " if worst < 2 else ""
     where += f"{named(_spread(inputs, paths)[worst])})" if where else ""
-    return f"<li>{esc(' = '.join(paths) + where)}</li>"
+    return " = ".join(paths) + where
 
 
 def copies(inputs: PageInputs) -> list[list[str]]:
@@ -137,8 +137,8 @@ def twice_card(inputs: PageInputs) -> list[Action]:
     if not found:
         return []
     more = len(found) - ROWS
-    items = "".join(_twice_item(inputs, paths) for paths in found[:ROWS])
-    items += f"<li>{say('more', more=more)}</li>" if more > 0 else ""
+    items = [_twice_item(inputs, paths) for paths in found[:ROWS]]
+    items += [say("more", more=more)] if more > 0 else []
     count = plural(sum(map(len, found)), "file")
     title = _twice_title(inputs, found)
     return [
@@ -146,7 +146,7 @@ def twice_card(inputs: PageInputs) -> list[Action]:
             "check",
             **say("copies", count=count),
             title=title,
-            body=f"<ul>{items}</ul>",
+            body=list_html(items),
             sections=("images",),
             short=title[0].lower() + title[1:],
             about=About("same_image_twice", images=tuple(p for paths in found for p in paths)),

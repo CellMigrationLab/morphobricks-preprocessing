@@ -10,7 +10,7 @@ look_here_first = "Look here first"
 know = "Know this"
 find_one = "Find one of {n} {lower}"
 output_folders_files = "the output folder's files"
-long_table = "Details: {n:,} rows ({columns})"
+long_table = "Show the table: {n:,} rows, with {columns}"
 rows_shown_others = "{n} of {total} rows shown; the others are in {where}."
 light_dark = "Light / dark"
 mask_validation_started_after = """
@@ -83,3 +83,8 @@ how_to_read = [
 ]
 this_assumes = "This assumes:"
 missed_object = "An object without an outline"
+check_outlines = """
+Look at the outlines before you measure shape or position there: where the brightest parts are \
+cut off, edges can shift and neighbouring objects can merge."""
+limits_used = "Limits: {limits}."
+per_plane = "objects counted in each plane, then summed; one nucleus spans several planes"

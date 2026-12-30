@@ -14,10 +14,11 @@ from consumer_tree import manifest_text, write_bundle
 from described_tree import check_masks, run_described
 from morphobricks_preprocessing import AxisMapping, RunInputs, report_page, report_page_volumes
 from morphobricks_preprocessing import report_page_volume_pictures as pictures
+from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
 from morphobricks_preprocessing.manifest import read_manifest
-from morphobricks_preprocessing.mask_text import PER_PLANE, mask_report_summary, mask_type_rows
+from morphobricks_preprocessing.mask_text import mask_report_summary, mask_type_rows
 from morphobricks_preprocessing.preview_render import png_bytes, png_pixels
 from morphobricks_preprocessing.recorded_sizes import STATED, RecordedSize
 from morphobricks_preprocessing.report_page_model import (
@@ -38,6 +39,7 @@ from volume_tree import CALIBRATED, write_ome
 A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
 SQUARE = {**CALIBRATED, "PhysicalSizeY": CALIBRATED["PhysicalSizeX"]}
 NO_Z = {k: v for k, v in SQUARE.items() if "Z" not in k}
+PER_PLANE = texts("mask_text")("per_plane")
 IMAGE = "data:image/png;base64,"
 
 

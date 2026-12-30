@@ -10,6 +10,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 
 from ._report_text import texts
+from .design import DESIGN_FILENAME
 from .frame_intervals import (
     FRAME_INTERVAL_TOLERANCE,
     REGULARITY_TOLERANCE,
@@ -19,7 +20,7 @@ from .frame_intervals import (
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .recorded_sizes import PIXELS
-from .report_kit import esc, note_html, table_html
+from .report_kit import esc, list_html, note_html, table_html
 from .report_page_model import PageInputs
 from .z_steps import EVEN_TOLERANCE, Z_STEP_TOLERANCE, z_step_lines, z_step_rows
 
@@ -55,7 +56,7 @@ def step_tables_html(report: Mapping) -> str:
          say("z_step_columns")),
     )  # fmt: skip
     return "".join(
-        f"<h3>{title}</h3><ul>{''.join(f'<li>{esc(line.strip())}</li>' for line in lines)}</ul>"
+        list_html([line.strip() for line in lines], title)
         + table_html(headers, rows, numeric=(1,))
         + note_html(note)
         for title, lines, rows, note, headers in parts
@@ -164,11 +165,22 @@ def declared_channels_html(inputs: PageInputs) -> str:
     return table_html(say("channel_columns"), rows)
 
 
+def csv_link(inputs: PageInputs, name: str) -> str:
+    """Return the link to a table beside the page, when the run wrote it (MorphoCoverage's)."""
+    if name not in dict(inputs.records_used):
+        return ""
+    return f'<p class="tools"><a class="dl" href="{esc(name)}" download>{say("data_csv")}</a></p>'
+
+
 def technical_table(inputs: PageInputs, units: Mapping[tuple[str, str, str], int]) -> str:
     """Return the images of each technical repeat; what nobody described is called that."""
     rows = [(*inputs.place(unit), n) for unit, n in sorted(units.items())]
     headers = say("counts_columns")
-    return (f"<h3>{say('counts_title')}</h3>") + table_html(headers, rows, numeric=(3,))
+    return (
+        (f"<h3>{say('counts_title')}</h3>")
+        + table_html(headers, rows, numeric=(3,))
+        + csv_link(inputs, DESIGN_FILENAME)
+    )
 
 
 __all__ = [
@@ -176,6 +188,7 @@ __all__ = [
     "calibrated",
     "calibration_table",
     "channels_table",
+    "csv_link",
     "declared_channels_html",
     "dimensions_table",
     "pixels_line",

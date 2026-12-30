@@ -38,7 +38,6 @@ from .report_kit import MANIFEST_META
 from .report_page_model import (
     REFUSED,
     DrawnMask,
-    MaskPage,
     PageInputs,
     Picture,
     Shot,
@@ -111,7 +110,11 @@ def run_pictures(
     """
     each, total = limits
     room = total - sum(len(p.png or b"") for p in inputs.pictures.values())
-    paths = _mask_paths(inputs)
+    paths = {
+        (f["image"], f["type"]): f["path"]
+        for f in (inputs.manifest.masks or {}).get("files", [])
+        if f.get("image")
+    }
     listed: list[StackPicture] = []
     pictures, left_out, parts, copies = dict(inputs.pictures), {}, {}, {}
     ordered = _order(inputs.manifest.files)
@@ -157,12 +160,6 @@ def _stored(chunks: Mapping) -> str:
     return say(
         "others_read", present=present, expected=expected, left=expected - present, fill=fill
     )
-
-
-def _mask_paths(inputs: PageInputs) -> dict[tuple[str, str], str]:
-    """Return ``{(image, mask type): mask path}`` of the masks the run recorded."""
-    files = (inputs.manifest.masks or {}).get("files", [])
-    return {(f["image"], f["type"]): f["path"] for f in files if f.get("image")}
 
 
 def _drawn(evidence: Mapping, item: object, path: str, paths: Mapping) -> tuple[DrawnMask, ...]:
@@ -260,7 +257,7 @@ def kept_pictures(inputs: PageInputs, page: str | None) -> PageInputs:
         listed, told, found = _read_page(page, inputs.manifest_sha256)
     except (ValueError, KeyError, TypeError):
         return replace(inputs, stacks=StackPictures(note=GONE))
-    refused = _unusable(inputs.masks)
+    refused = {(f.image, f.path) for f in inputs.masks.files if f.state == REFUSED or f.changed}
     pictures = dict(inputs.pictures)
     across = {f.relative_path: _across(f) for f in inputs.manifest.files}
     for item, sha256, reason in listed:
@@ -271,11 +268,6 @@ def kept_pictures(inputs: PageInputs, page: str | None) -> PageInputs:
         pictures[item.key] = _picture(item, png, across.get(item.path), reason)
     stacks = StackPictures(tuple(item for item, _, _ in listed), *told)
     return replace(inputs, pictures=pictures, stacks=stacks)
-
-
-def _unusable(masks: MaskPage) -> set[tuple[str, str]]:
-    """Return ``(image, mask path)`` of the files refused or no longer the run's."""
-    return {(f.image, f.path) for f in masks.files if f.state == REFUSED or f.changed}
 
 
 def _read_page(page: str | None, sha256: str) -> tuple[list, tuple, dict]:

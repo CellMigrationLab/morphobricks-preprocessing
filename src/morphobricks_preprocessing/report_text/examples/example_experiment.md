@@ -136,7 +136,7 @@ In 1 well or dish, a channel looks different from the same channel in the others
 
 - If they are right, look up whether the stain or the exposure differed there, or whether the condition itself changes the stain.
 
-- In unit FK-866/repeat_03/H04, channel AGP does not look like AGP in the other units of its condition: its brightness and contrast differ (distance 3.6 to AGP, 1.4 to Mito; limit 3.5). Nearest channel: Mito.
+- In the well or dish FK-866/repeat_03/H04, channel AGP does not look like AGP in the other wells or dishes of its condition: its brightness and contrast differ (distance 3.6 to AGP, 1.4 to Mito; limit 3.5). Nearest channel: Mito.
 
 ⚠️ Please check 4 of 6
 
@@ -382,6 +382,8 @@ FK-866 | repeat_03 | D19 | 1
 
 FK-866 | repeat_03 | H04 | 1
 
+Data (CSV)
+
 Every biological repeat has the number of images the description declares.
 
 ### The run's warnings
@@ -414,7 +416,7 @@ This assumes: the folders say what was done, and the image files hold the right 
 
 ⚠️ Please check
 
-36 channels of single technical repeats compared: 2 channel warnings.
+36 channels of single wells or dishes compared: 2 channel warnings.
 
 channel ID | declared name | names in the image headers
 
@@ -458,11 +460,11 @@ Recomputed when this page was written, from the recorded histogram table with th
 
 code | channel | named | message and what to do
 
-channel_unlike_others | none | FK-866/repeat_01/H04 | In unit FK-866/repeat_01/H04, channel Mito does not look like Mito in the other units of its condition: its level differs (distance 3.8 to Mito, 5.1 to DNA; limit 3.5). Look at this unit's images in this channel: check its channel tag and how the images were exported, and whether the stain, exposure or acquisition differed from the other units. Nothing was changed or blocked.
+channel_unlike_others | none | FK-866/repeat_01/H04 | In the well or dish FK-866/repeat_01/H04, channel Mito does not look like Mito in the other wells or dishes of its condition: its level differs (distance 3.8 to Mito, 5.1 to DNA; limit 3.5). Look at the images of this well or dish in this channel: check its channel tag and how the images were exported, and whether the stain, exposure or acquisition differed from the other wells or dishes. Nothing was changed or blocked.
 
-channel_unlike_others | none | FK-866/repeat_03/H04 | In unit FK-866/repeat_03/H04, channel AGP does not look like AGP in the other units of its condition: its brightness and contrast differ (distance 3.6 to AGP, 1.4 to Mito; limit 3.5). Nearest channel: Mito. Look at this unit's images in this channel: check its channel tag and how the images were exported, and whether the stain, exposure or acquisition differed from the other units. Nothing was changed or blocked.
+channel_unlike_others | none | FK-866/repeat_03/H04 | In the well or dish FK-866/repeat_03/H04, channel AGP does not look like AGP in the other wells or dishes of its condition: its brightness and contrast differ (distance 3.6 to AGP, 1.4 to Mito; limit 3.5). Nearest channel: Mito. Look at the images of this well or dish in this channel: check its channel tag and how the images were exported, and whether the stain, exposure or acquisition differed from the other wells or dishes. Nothing was changed or blocked.
 
-Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other units, robust spread at least 0.2 log units; a swap when two channels of a unit look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
+Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; a swap when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 **How to read this, and what it assumes**
 
@@ -712,7 +714,7 @@ Limits: more than 3 robust deviations from the others, more than 1 % saturated p
 
 code | channel | named | message and what to do
 
-saturated_signal | Mito | FK-866/repeat_02/H04/field_07.tif | Image FK-866/repeat_02/H04/field_07.tif, channel Mito: 9.28 % of its signal is at the highest value the files can hold, above the limit of 5 %. The signal is the pixels above the image's own threshold, 0.225 % of the image; of all its pixels, 0.0208 % are saturated. Saturated pixels have lost their true intensity: do not compare how bright this stain is in this image. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge. Next time, lower the exposure or the laser power.
+saturated_signal | Mito | FK-866/repeat_02/H04/field_07.tif | Image FK-866/repeat_02/H04/field_07.tif, channel Mito: 9.28 % of its signal is at the highest value the files can hold, above the limit of 5 %. The signal is the pixels above the image's own threshold, 0.225 % of the image; of all its pixels, 0.0208 % are saturated. Saturated pixels have lost their true intensity, so this stain is brighter in this image than the values say: keep that in mind when you compare it with others. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge. Next time, a lower exposure or laser power avoids it.
 
 ### Saturated pixels in every image
 
@@ -808,6 +810,8 @@ FK-866 | repeat_02 | 2 | 0 | 12405 | 3380 | 21430
 
 FK-866 | repeat_03 | 2 | 0 | 7276 | 4715 | 9837
 
+Data (CSV)
+
 Otsu separation
 
 Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
@@ -873,6 +877,8 @@ FK-866 | repeat_01 | 2 | 0 | 0.64653 | 0.615814 | 0.677246
 FK-866 | repeat_02 | 2 | 0 | 0.52063 | 0.516509 | 0.524751
 
 FK-866 | repeat_03 | 2 | 0 | 0.671071 | 0.642689 | 0.699454
+
+Data (CSV)
 
 Share above the Otsu threshold
 
@@ -940,6 +946,8 @@ FK-866 | repeat_02 | 2 | 0 | 0.113843 | 0.00224516 | 0.22544
 
 FK-866 | repeat_03 | 2 | 0 | 0.131094 | 0.120002 | 0.142187
 
+Data (CSV)
+
 Entropy
 
 Entropy (entropy, 0 to 6 bits): Shannon entropy of the histogram regrouped into 64 bins over the plane's own range.
@@ -1005,6 +1013,8 @@ FK-866 | repeat_01 | 2 | 0 | 3.22855 | 2.23544 | 4.22167
 FK-866 | repeat_02 | 2 | 0 | 2.27007 | 2.17982 | 2.36032
 
 FK-866 | repeat_03 | 2 | 0 | 3.37965 | 3.18841 | 3.5709
+
+Data (CSV)
 
 Normalised variance
 
@@ -1072,6 +1082,8 @@ FK-866 | repeat_02 | 2 | 0 | 0.392368 | 0.237068 | 0.547668
 
 FK-866 | repeat_03 | 2 | 0 | 0.75618 | 0.496626 | 1.01573
 
+Data (CSV)
+
 Tenengrad (central differences)
 
 Tenengrad (central differences) (tenengrad, 0 or more): Mean squared central difference in X and Y over the squared mean.
@@ -1137,6 +1149,8 @@ FK-866 | repeat_01 | 2 | 0 | 0.0165168 | 0.0120128 | 0.0210209
 FK-866 | repeat_02 | 2 | 0 | 0.0498303 | 0.0284052 | 0.0712554
 
 FK-866 | repeat_03 | 2 | 0 | 0.0216312 | 0.0151205 | 0.0281418
+
+Data (CSV)
 
 Variance of the Laplacian
 
@@ -1204,6 +1218,8 @@ FK-866 | repeat_02 | 2 | 0 | 0.0552073 | 0.0412804 | 0.0691342
 
 FK-866 | repeat_03 | 2 | 0 | 0.0139943 | 0.0098288 | 0.0181598
 
+Data (CSV)
+
 Neighbour correlation at 1 px
 
 Neighbour correlation at 1 px (correlation_1, -1 to 1): Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions).
@@ -1269,6 +1285,8 @@ FK-866 | repeat_01 | 2 | 0 | 0.977909 | 0.976804 | 0.979015
 FK-866 | repeat_02 | 2 | 0 | 0.962009 | 0.961832 | 0.962186
 
 FK-866 | repeat_03 | 2 | 0 | 0.991896 | 0.991506 | 0.992287
+
+Data (CSV)
 
 Neighbour correlation at 4 px
 
@@ -1336,6 +1354,8 @@ FK-866 | repeat_02 | 2 | 0 | 0.701173 | 0.663433 | 0.738914
 
 FK-866 | repeat_03 | 2 | 0 | 0.909858 | 0.905649 | 0.914066
 
+Data (CSV)
+
 Neighbour correlation at 16 px
 
 Neighbour correlation at 16 px (correlation_16, -1 to 1): Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions).
@@ -1401,6 +1421,8 @@ FK-866 | repeat_01 | 2 | 0 | 0.454583 | 0.429396 | 0.479769
 FK-866 | repeat_02 | 2 | 0 | 0.293085 | 0.204126 | 0.382044
 
 FK-866 | repeat_03 | 2 | 0 | 0.428372 | 0.405635 | 0.451108
+
+Data (CSV)
 
 Local variance, median tile
 
@@ -1468,6 +1490,8 @@ FK-866 | repeat_02 | 2 | 0 | 0.0989749 | 0.0856195 | 0.11233
 
 FK-866 | repeat_03 | 2 | 0 | 0.249621 | 0.199075 | 0.300166
 
+Data (CSV)
+
 Local variance, 10th percentile tile
 
 Local variance, 10th percentile tile (local_focus_p10, 0 or more): 10th percentile over the 64 tiles of each tile's variance over the squared mean.
@@ -1533,6 +1557,8 @@ FK-866 | repeat_01 | 2 | 0 | 0.00534751 | 0.0017429 | 0.00895213
 FK-866 | repeat_02 | 2 | 0 | 0.0219665 | 0.0142008 | 0.0297322
 
 FK-866 | repeat_03 | 2 | 0 | 0.00609937 | 0.00447114 | 0.0077276
+
+Data (CSV)
 
 Unevenness of tile means
 
@@ -1600,6 +1626,8 @@ FK-866 | repeat_02 | 2 | 0 | 0.258025 | 0.248825 | 0.267225
 
 FK-866 | repeat_03 | 2 | 0 | 0.451455 | 0.375414 | 0.527496
 
+Data (CSV)
+
 **How to read this, and what it assumes**
 
 Measures of how each image looks, recorded in image_qc.csv: one value for each plane (one channel of one slice at one time point). These measures leave no image out. Two of them are also used to look for missing outlines: the Otsu separation and the share above the Otsu threshold. A blank value is shown as blank with the recorded reason, never as zero.
@@ -1620,7 +1648,7 @@ Cells | Cells | instances | 12 of 12
 
 Nuclei | Nuclei | instances | 12 of 12
 
-**Details: 24 rows (mask, file, image, state, why)**
+**Show the table: 24 rows, with mask, file, image, state, why**
 
 mask | file | image | state | why
 

@@ -20,7 +20,7 @@ from .description_rules import SINGLE
 from .image_type import RGB
 from .intensity import IMAGE_CODES, IMAGE_INTENSITY_OUTLIER
 from .manifest_volume import VOLUME
-from .report_kit import esc, note_html, reading_html, table_html
+from .report_kit import esc, list_html, note_html, reading_html, table_html
 from .report_page_data import pixels_line
 from .report_page_design import (
     NO_CONDITION,
@@ -197,7 +197,7 @@ def experiment_card(inputs: PageInputs, cards: Sequence[Action] = ()) -> str:
         apart = say("some_not_made") if quality_gap(inputs) or not_looked_at(inputs) else ""
         todo = say("nothing_to_look_at", apart=apart)
     body = f"<p>{say('answer', comparison=esc(short_comparison(inputs)), todo=todo)}</p>"
-    body += "<ul>" + "".join(f"<li>{esc(line)}</li>" for line in _facts(inputs)) + "</ul>"
+    body += list_html(_facts(inputs))
     table, outlines = _table(inputs, [*counts, *deep])
     body, how = body + table, []
     if counts:
@@ -211,8 +211,7 @@ def experiment_card(inputs: PageInputs, cards: Sequence[Action] = ()) -> str:
     if deep:
         how.append(say("how_counted_stacks", name=named([c.name for c in deep])))
     uncovered = uncovered_line(inputs, [c.name for c in counts])
-    if facts := [*mask_facts(inputs), *([uncovered] if uncovered else [])]:
-        body += "<h3>Masks</h3><ul>" + "".join(f"<li>{esc(line)}</li>" for line in facts) + "</ul>"
+    body += list_html([*mask_facts(inputs), *([uncovered] if uncovered else [])], "Masks")
     if found := _found(inputs, counts, cards):
         body += f"<p>{say('found', found=esc(found))}</p>"
     if question := repeats_question(inputs):

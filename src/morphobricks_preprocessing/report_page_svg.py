@@ -309,14 +309,6 @@ def ranked_bars(
     return key + plot + legend_html(caption)
 
 
-def _fold_caption(intensity: IntensityReport, limit: float) -> str:
-    """Return what the map's numbers are, and from which one a repeat is flagged."""
-    measured = "" if intensity.tissue else say("or_brightest")
-    return say(
-        "folds", measured=measured, limit=limit_text(limit), intensity=offset_note(intensity)
-    )
-
-
 def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
     """Return channels against conditions: how far the repeats differ; empty without a ratio."""
     limit = intensity.settings.repeat_fold_limit
@@ -371,7 +363,14 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
         left + cell * len(conditions) + 4, 28 + 34 * len(intensity.channel_ids), body,
         say("folds_aria"),
     )  # fmt: skip
-    return plot + legend_html(_fold_caption(intensity, limit))
+    return plot + legend_html(
+        say(
+            "folds",
+            measured="" if intensity.tissue else say("or_brightest"),
+            limit=limit_text(limit),
+            intensity=offset_note(intensity),
+        )
+    )
 
 
 def image_map(

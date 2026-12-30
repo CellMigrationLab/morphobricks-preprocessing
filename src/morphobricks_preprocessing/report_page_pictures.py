@@ -104,11 +104,6 @@ def _mapping(entry: FileEntry) -> AxisMapping:
     return AxisMapping(entry.axes, tuple(entry.roles or ()), entry.singleton_roles)
 
 
-def _cost(shot: Shot, verify: bool) -> int:
-    """Return the reads a shot makes."""
-    return len(shot.channels) + len(shot.masks) + _close(shot) + (2 if verify else 0)
-
-
 def _close(shot: Shot) -> bool:
     """Return True for a closer look at a region, whose mask says where."""
     return shot.centre and bool(shot.masks) and shot.masks[0].region
@@ -558,7 +553,8 @@ def read_pictures(
     spent = 0
     for done, shot in enumerate(shots):
         told(done, len(shots), shot.path)
-        cost = _cost(shot, reader.verify)
+        reads = len(shot.channels) + len(shot.masks)
+        cost = reads + _close(shot) + (2 if reader.verify else 0)
         if spent + cost > MAX_READS:
             pictures[shot.key] = Picture(shot, reason=LEFT_OUT)
             continue

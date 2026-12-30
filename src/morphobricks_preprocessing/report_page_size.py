@@ -31,7 +31,7 @@ from .length_units import to_micrometers
 from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .physical_sizes import same_pixel_size
-from .report_kit import esc, note_html, table_html
+from .report_kit import note_html, table_html
 from .report_page_data import calibrated, stated_in_pixels, step_in_pixels, unsized
 from .report_page_design import channel_orders, named, projection_text
 from .report_page_model import About, Action, PageInputs
@@ -465,7 +465,7 @@ def _table(inputs: PageInputs, sizes: _Sizes) -> str:
         rows[(*shown, _by(i.pixels))].append(i)
     first = 0 if sizes.known else 3  # no column of "not known" only
     headers = say("columns")
-    table = table_html(
+    return table_html(
         (*headers[first:], "images", "conditions", say("which_images")),
         [
             (
@@ -478,10 +478,8 @@ def _table(inputs: PageInputs, sizes: _Sizes) -> str:
         ],
         numeric=(4 - first,),
         where="run_manifest.json",
+        fold=say("all_sizes", n=len(rows)) if len(rows) > OPEN_ROWS else "",
     )
-    if len(rows) <= OPEN_ROWS:
-        return table
-    return f"<details><summary>{esc(say('all_sizes', n=len(rows)))}</summary>{table}</details>"
 
 
 def _image_type(inputs: PageInputs) -> str:

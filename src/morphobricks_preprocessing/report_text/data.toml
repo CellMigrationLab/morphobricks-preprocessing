@@ -35,3 +35,4 @@ none_headers = "none in the headers"
 channel_columns = ["channel ID", "declared name", "names in the image headers"]
 counts_columns = ["condition", "biological repeat", "technical repeat", "images"]
 counts_title = "Images per technical repeat"
+data_csv = "Data (CSV)"

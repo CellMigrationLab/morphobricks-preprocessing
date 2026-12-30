@@ -448,6 +448,8 @@ DMSO | day1 | not described | 8
 
 drug | day1 | not described | 8
 
+Data (CSV)
+
 Every biological repeat has the number of images the description declares.
 
 ### The run's warnings
@@ -496,15 +498,15 @@ Recomputed when this page was written, from the recorded histogram table with th
 
 condition | biological repeat | technical repeat | channel | why
 
-DMSO | day1 | not described | Actin | fewer than 3 other units of its pixel type have this channel
+DMSO | day1 | not described | Actin | fewer than 3 other wells or dishes of its pixel type have this channel
 
-DMSO | day1 | not described | DNA | fewer than 3 other units of its pixel type have this channel
+DMSO | day1 | not described | DNA | fewer than 3 other wells or dishes of its pixel type have this channel
 
-drug | day1 | not described | Actin | fewer than 3 other units of its pixel type have this channel
+drug | day1 | not described | Actin | fewer than 3 other wells or dishes of its pixel type have this channel
 
-drug | day1 | not described | DNA | fewer than 3 other units of its pixel type have this channel
+drug | day1 | not described | DNA | fewer than 3 other wells or dishes of its pixel type have this channel
 
-Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other units, robust spread at least 0.2 log units; a swap when two channels of a unit look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
+Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; a swap when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 **How to read this, and what it assumes**
 
@@ -678,7 +680,7 @@ image_intensity_outlier | DNA | drug/day1/field_4.ome.tif | Image drug/day1/fiel
 
 saturated_image | DNA | DMSO/day1/field_3.ome.tif | Image DMSO/day1/field_3.ome.tif, channel DNA: 5.41 % of its pixels are at the maximum of its pixel type, 65535 (uint16), above the limit of 1 %. Saturated pixels have lost their true intensity, so intensities in those regions are underestimated. Check the exposure, gain or laser power, and consider excluding the image or its saturated regions from intensity measurements.
 
-saturated_signal | DNA | DMSO/day1/field_3.ome.tif | Image DMSO/day1/field_3.ome.tif, channel DNA: 100 % of its signal is at the highest value the files can hold, above the limit of 5 %. The signal is the pixels above the image's own threshold, 5.41 % of the image; of all its pixels, 5.41 % are saturated. Saturated pixels have lost their true intensity: do not compare how bright this stain is in this image. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge. Next time, lower the exposure or the laser power.
+saturated_signal | DNA | DMSO/day1/field_3.ome.tif | Image DMSO/day1/field_3.ome.tif, channel DNA: 100 % of its signal is at the highest value the files can hold, above the limit of 5 %. The signal is the pixels above the image's own threshold, 5.41 % of the image; of all its pixels, 5.41 % are saturated. Saturated pixels have lost their true intensity, so this stain is brighter in this image than the values say: keep that in mind when you compare it with others. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge. Next time, a lower exposure or laser power avoids it.
 
 image_outlier_not_assessable | Actin | DMSO/day1/field_2.ome.tif | Condition 'DMSO', biological repeat 'day1', channel Actin: whether 1 of its 8 images is an outlier in their median intensity cannot be assessed (zero spread): for each, the other images all have the same value (median absolute deviation and standard deviation both 0), so there is no spread to measure a distance in. No action is needed if the values are expected to be identical (a blank or clamped channel, or copies of one image). The check needs some spread among the values compared to judge one of them; look at the images named if one of them could differ.
 
@@ -742,6 +744,8 @@ DMSO | day1 | 8 | 0 | 222.5 | 199 | 224
 
 drug | day1 | 8 | 0 | 223 | 221 | 225
 
+Data (CSV)
+
 Otsu separation
 
 Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
@@ -771,6 +775,8 @@ condition | biological repeat | planes | read in blocks | median | lowest | high
 DMSO | day1 | 8 | 0 | 0.994973 | 0.6383 | 1
 
 drug | day1 | 8 | 0 | 0.995539 | 0.989163 | 0.997776
+
+Data (CSV)
 
 Share above the Otsu threshold
 
@@ -802,6 +808,8 @@ DMSO | day1 | 8 | 0 | 0.0533008 | 0.0480469 | 0.495469
 
 drug | day1 | 8 | 0 | 0.0529102 | 0.0481641 | 0.0553516
 
+Data (CSV)
+
 Entropy
 
 Entropy (entropy, 0 to 6 bits): Shannon entropy of the histogram regrouped into 64 bins over the plane's own range.
@@ -831,6 +839,8 @@ condition | biological repeat | planes | read in blocks | median | lowest | high
 DMSO | day1 | 8 | 0 | 0.445001 | 0.303732 | 4.61991
 
 drug | day1 | 8 | 0 | 0.435471 | 0.408584 | 0.477603
+
+Data (CSV)
 
 Normalised variance
 
@@ -862,6 +872,8 @@ DMSO | day1 | 8 | 0 | 3.56367 | 0.000892164 | 15.6544
 
 drug | day1 | 8 | 0 | 3.62947 | 3.36388 | 3.75994
 
+Data (CSV)
+
 Tenengrad (central differences)
 
 Tenengrad (central differences) (tenengrad, 0 or more): Mean squared central difference in X and Y over the squared mean.
@@ -891,6 +903,8 @@ condition | biological repeat | planes | read in blocks | median | lowest | high
 DMSO | day1 | 8 | 0 | 0.695503 | 0.000900852 | 3.01098
 
 drug | day1 | 8 | 0 | 0.705315 | 0.646853 | 0.743405
+
+Data (CSV)
 
 Variance of the Laplacian
 
@@ -922,6 +936,8 @@ DMSO | day1 | 8 | 0 | 4.45712 | 0.0180621 | 19.298
 
 drug | day1 | 8 | 0 | 4.56683 | 4.13813 | 4.8033
 
+Data (CSV)
+
 Neighbour correlation at 1 px
 
 Neighbour correlation at 1 px (correlation_1, -1 to 1): Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions).
@@ -951,6 +967,8 @@ condition | biological repeat | planes | read in blocks | median | lowest | high
 DMSO | day1 | 8 | 0 | 0.904195 | -0.00644574 | 0.905315
 
 drug | day1 | 8 | 0 | 0.902969 | 0.901367 | 0.905315
+
+Data (CSV)
 
 Neighbour correlation at 4 px
 
@@ -982,6 +1000,8 @@ DMSO | day1 | 8 | 0 | 0.620899 | 0.000548854 | 0.633858
 
 drug | day1 | 8 | 0 | 0.621934 | 0.61329 | 0.627132
 
+Data (CSV)
+
 Neighbour correlation at 16 px
 
 Neighbour correlation at 16 px (correlation_16, -1 to 1): Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions).
@@ -1011,6 +1031,8 @@ condition | biological repeat | planes | read in blocks | median | lowest | high
 DMSO | day1 | 8 | 0 | -0.0544621 | -0.0601094 | -0.000907049
 
 drug | day1 | 8 | 0 | -0.0557733 | -0.0594142 | -0.0455444
+
+Data (CSV)
 
 Local variance, median tile
 
@@ -1042,6 +1064,8 @@ DMSO | day1 | 8 | 0 | 0.00029643 | 2.72473e-06 | 0.000894777
 
 drug | day1 | 8 | 0 | 0.000293474 | 0.000272158 | 0.000319171
 
+Data (CSV)
+
 Local variance, 10th percentile tile
 
 Local variance, 10th percentile tile (local_focus_p10, 0 or more): 10th percentile over the 64 tiles of each tile's variance over the squared mean.
@@ -1071,6 +1095,8 @@ condition | biological repeat | planes | read in blocks | median | lowest | high
 DMSO | day1 | 8 | 0 | 0.000263007 | 2.32585e-06 | 0.000808386
 
 drug | day1 | 8 | 0 | 0.000257331 | 0.000242799 | 0.00027855
+
+Data (CSV)
 
 Unevenness of tile means
 
@@ -1102,6 +1128,8 @@ DMSO | day1 | 8 | 0 | 0.932457 | 0.00117553 | 1.81874
 
 drug | day1 | 8 | 0 | 0.887218 | 0.767442 | 0.944369
 
+Data (CSV)
+
 **How to read this, and what it assumes**
 
 Measures of how each image looks, recorded in image_qc.csv: one value for each plane (one channel of one slice at one time point). These measures leave no image out. Two of them are also used to look for missing outlines: the Otsu separation and the share above the Otsu threshold. A blank value is shown as blank with the recorded reason, never as zero.
@@ -1122,7 +1150,7 @@ Cells | Cells | instances | 16 of 16
 
 Nuclei | Nuclei | instances | 16 of 16
 
-**Details: 32 rows (mask, file, image, state, why)**
+**Show the table: 32 rows, with mask, file, image, state, why**
 
 mask | file | image | state | why
 

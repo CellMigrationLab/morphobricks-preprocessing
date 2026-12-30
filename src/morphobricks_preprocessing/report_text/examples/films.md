@@ -54,7 +54,7 @@ Not judged in any image: focus, debris, bleed-through of one stain into another 
 
 ### Checked, and nothing found
 
-Are the stains in the right order? ✅ No warnings6 channels of single technical repeats compared: each looks like the same channel of the other repeats.How do the biological repeats compare, in numbers? ✅ No warningsno difference flagged among the conditions compared
+Are the stains in the right order? ✅ No warnings6 channels of single wells or dishes compared: each looks like the same channel of the other wells or dishes.How do the biological repeats compare, in numbers? ✅ No warningsno difference flagged among the conditions compared
 
 ### Not checked, or only in part
 
@@ -352,6 +352,8 @@ drug | day2 | not described | 1
 
 drug | day3 | not described | 1
 
+Data (CSV)
+
 Every biological repeat has the number of images the description declares.
 
 ### The run's warnings
@@ -400,7 +402,7 @@ This assumes: the folders say what was done, and the image files hold the right 
 
 ✅ No warnings
 
-6 channels of single technical repeats compared: each looks like the same channel of the other repeats.
+6 channels of single wells or dishes compared: each looks like the same channel of the other wells or dishes.
 
 channel ID | declared name | names in the image headers
 
@@ -422,7 +424,7 @@ drug | day2 | not described | Tubulin | none | 1
 
 drug | day3 | not described | Tubulin | none | 1
 
-Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other units, robust spread at least 0.2 log units; a swap when two channels of a unit look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
+Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; a swap when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 **How to read this, and what it assumes**
 
@@ -554,6 +556,8 @@ drug | day2 | 12 | 0 | 224 | 221 | 226
 
 drug | day3 | 12 | 0 | 223 | 221 | 227
 
+Data (CSV)
+
 Otsu separation
 
 Otsu separation (otsu_separation, 0 to 1): Between-class variance at the Otsu threshold over the total variance.
@@ -579,6 +583,8 @@ drug | day1 | 12 | 0 | 0.99294 | 0.979351 | 0.996825
 drug | day2 | 12 | 0 | 0.993757 | 0.990537 | 0.9972
 
 drug | day3 | 12 | 0 | 0.994908 | 0.989236 | 0.996756
+
+Data (CSV)
 
 Share above the Otsu threshold
 
@@ -606,6 +612,8 @@ drug | day2 | 12 | 0 | 0.250078 | 0.250078 | 0.250078
 
 drug | day3 | 12 | 0 | 0.256641 | 0.256641 | 0.256641
 
+Data (CSV)
+
 Entropy
 
 Entropy (entropy, 0 to 6 bits): Shannon entropy of the histogram regrouped into 64 bins over the plane's own range.
@@ -631,6 +639,8 @@ drug | day1 | 12 | 0 | 2.35526 | 2.03162 | 2.46662
 drug | day2 | 12 | 0 | 2.24968 | 2.08879 | 2.40539
 
 drug | day3 | 12 | 0 | 2.37788 | 2.13987 | 2.93409
+
+Data (CSV)
 
 Normalised variance
 
@@ -658,6 +668,8 @@ drug | day2 | 12 | 0 | 1.27756 | 1.21939 | 1.31379
 
 drug | day3 | 12 | 0 | 0.887663 | 0.378681 | 1.27997
 
+Data (CSV)
+
 Tenengrad (central differences)
 
 Tenengrad (central differences) (tenengrad, 0 or more): Mean squared central difference in X and Y over the squared mean.
@@ -683,6 +695,8 @@ drug | day1 | 12 | 0 | 0.134206 | 0.131886 | 0.137841
 drug | day2 | 12 | 0 | 0.134055 | 0.128639 | 0.13804
 
 drug | day3 | 12 | 0 | 0.0955042 | 0.0412943 | 0.129018
+
+Data (CSV)
 
 Variance of the Laplacian
 
@@ -710,6 +724,8 @@ drug | day2 | 12 | 0 | 0.849974 | 0.817588 | 0.876986
 
 drug | day3 | 12 | 0 | 0.606476 | 0.267254 | 0.830855
 
+Data (CSV)
+
 Neighbour correlation at 1 px
 
 Neighbour correlation at 1 px (correlation_1, -1 to 1): Pearson correlation of each pixel with the pixel 1 to the right and 1 below (the mean of the two directions).
@@ -735,6 +751,8 @@ drug | day1 | 12 | 0 | 0.945743 | 0.945 | 0.947012
 drug | day2 | 12 | 0 | 0.947487 | 0.946991 | 0.948002
 
 drug | day3 | 12 | 0 | 0.945885 | 0.944852 | 0.949477
+
+Data (CSV)
 
 Neighbour correlation at 4 px
 
@@ -762,6 +780,8 @@ drug | day2 | 12 | 0 | 0.790581 | 0.786884 | 0.792847
 
 drug | day3 | 12 | 0 | 0.784194 | 0.781263 | 0.799977
 
+Data (CSV)
+
 Neighbour correlation at 16 px
 
 Neighbour correlation at 16 px (correlation_16, -1 to 1): Pearson correlation of each pixel with the pixel 16 to the right and 16 below (the mean of the two directions).
@@ -787,6 +807,8 @@ drug | day1 | 12 | 0 | 0.186369 | 0.176183 | 0.195184
 drug | day2 | 12 | 0 | 0.215811 | 0.204792 | 0.222079
 
 drug | day3 | 12 | 0 | 0.238175 | 0.209917 | 0.265623
+
+Data (CSV)
 
 Local variance, median tile
 
@@ -814,6 +836,8 @@ drug | day2 | 12 | 0 | 0.419872 | 0.311897 | 0.543087
 
 drug | day3 | 12 | 0 | 0.36377 | 0.214951 | 0.538921
 
+Data (CSV)
+
 Local variance, 10th percentile tile
 
 Local variance, 10th percentile tile (local_focus_p10, 0 or more): 10th percentile over the 64 tiles of each tile's variance over the squared mean.
@@ -840,6 +864,8 @@ drug | day2 | 12 | 0 | 0.000106979 | 9.99216e-05 | 0.000112961
 
 drug | day3 | 12 | 0 | 0.000175946 | 0.000100295 | 0.000350776
 
+Data (CSV)
+
 Unevenness of tile means
 
 Unevenness of tile means (tile_mean_cv, 0 or more): Standard deviation of the 64 tile means over their mean.
@@ -865,6 +891,8 @@ drug | day1 | 12 | 0 | 0.769742 | 0.763535 | 0.795496
 drug | day2 | 12 | 0 | 0.801676 | 0.772897 | 0.831112
 
 drug | day3 | 12 | 0 | 0.634658 | 0.402246 | 0.77492
+
+Data (CSV)
 
 **How to read this, and what it assumes**
 

@@ -17,7 +17,7 @@ from morphobricks_normalization.repeat_comparison import MIN_REPEATS_JUDGED, Rep
 
 from ._report_text import texts
 from .intensity import IntensityReport
-from .report_kit import esc, table_html
+from .report_kit import table_html
 from .report_page_model import PageInputs
 
 say = texts("repeats")
@@ -298,9 +298,7 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
     if not rows:
         return ""
     headers = ("condition", "channel", "measurement", "fold", "dimmest", "brightest", "flagged")
-    return (f"<h3>{say('every_comparison')}</h3>") + table_html(
-        headers, rows, numeric=(3,), first=5
-    )
+    return (f"<h3>{say('every_comparison')}</h3>") + table_html(headers, rows, numeric=(3,))
 
 
 def _repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | None) -> str:
@@ -312,12 +310,6 @@ def _repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | Non
     return f"{inputs.repeat(found.condition, repeat)} ({shown})"
 
 
-def differences_html(inputs: PageInputs, intensity: IntensityReport) -> str:
-    """Return the sentences of :func:`shared_differences` as a list; empty without any."""
-    lines = shared_differences(inputs, intensity)
-    return "<ul>" + "".join(f"<li>{esc(line)}</li>" for line in lines) + "</ul>" if lines else ""
-
-
 __all__ = [
     "HIGH",
     "LOW",
@@ -327,7 +319,6 @@ __all__ = [
     "by_measurement",
     "comparisons_table",
     "coverage",
-    "differences_html",
     "dimmest_repeat",
     "fold_text",
     "found_everywhere",

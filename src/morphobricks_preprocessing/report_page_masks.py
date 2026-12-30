@@ -15,7 +15,7 @@ from statistics import median
 
 from ._report_text import texts
 from .mask_follow import FOLLOWS, ImageFollow
-from .report_kit import esc, legend_html, note_html, reading_html, table_html
+from .report_kit import esc, folded, legend_html, list_html, note_html, reading_html, table_html
 from .report_page_design import condition_text, messages_html, named, picture_html
 from .report_page_mask_shots import (
     COLOUR,
@@ -275,12 +275,8 @@ def _compared(inputs: PageInputs) -> str:
     some = "" if follows.compared == follows.images else f" of {follows.images:,}"
     images = "image" if follows.images == 1 else "images"
     note = say("pairs_note", compared=follows.compared, some=some, images=images)
-    return (
-        (f"<details><summary>{say('pairs_title')}</summary>")
-        + table_html(headers, rows, numeric=(2, 3, 4, 5))
-        + note_html(note)
-        + "</details>"
-    )
+    table = table_html(headers, rows, numeric=(2, 3, 4, 5))
+    return folded(say("pairs_title"), table + note_html(note))
 
 
 def _not_shown(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
@@ -333,11 +329,8 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
             body += f'<div class="pictures large">{pictures}</div>'
     if not body:
         return found
-    lines = mask_content_lines(inputs.masks)
-    if lines:
-        body += f"<h3>{say('counts_title')}</h3><ul>"
-        body += "".join(f"<li>{esc(i)}</li>" for i in lines) + "</ul>"
-        body += note_html(say("counts_note", missed=_missed(inputs)))
+    note = say("counts_note", missed=_missed(inputs))
+    body += list_html(mask_content_lines(inputs.masks), say("counts_title"), note)
     legend = say("astray_elsewhere") if astray else ""
     legend += say("objects_shown_middle_image")
     if follows.compared < follows.images:

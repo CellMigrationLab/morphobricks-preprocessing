@@ -16,10 +16,10 @@ from ._report_text import texts
 from .camera_limit import BELOW, LEAST_PIXELS, PILE
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL
-from .report_kit import esc, note_html, table_html
+from .report_kit import list_html, note_html, table_html
 from .report_page_design import named
 from .report_page_model import About, Action, PageInputs
-from .signal_checks import CHECK_OUTLINES, FIELD, recorded_tissue
+from .signal_checks import FIELD, recorded_tissue
 from .validation import plural
 
 say = texts("saturation")
@@ -31,12 +31,6 @@ SHOWN = 500
 
 
 GLASS = say("glass")
-
-
-def _fewer_bits(inputs: PageInputs) -> str:
-    """Return what is said wherever the page speaks of the highest value a file can hold."""
-    kept = say("not_z_stacks") if inputs.stacks != type(inputs.stacks)() else ""
-    return say("camera_note", kept=kept)
 
 
 def _shares(inputs: PageInputs) -> tuple[list[tuple[float, str, str]], int]:
@@ -136,12 +130,13 @@ def saturation_line(inputs: PageInputs) -> str:
             text += say("none_where", n=len(found), total=len(found) + unknown)
         return f"{text}. {highest_line(inputs)}".rstrip()
     most = percent(share) if share < 1e-5 else say("most", share=percent(share))
+    times = next((f.t_count for f in inputs.manifest.files if f.relative_path == path), 1)
     text = say(
         "most_saturated",
         most=most,
         rsplit=path.rsplit("/", 1)[-1],
         channel=channel,
-        all_times=_all_times(inputs, path),
+        all_times=say("times_together", times=times) if times > 1 else "",
     )
     signal = [(s, key) for key, (_, s) in _of_signal(inputs).items() if s is not None]
     piled = f" {_piled(inputs)}".rstrip()
@@ -152,12 +147,6 @@ def saturation_line(inputs: PageInputs) -> str:
         return say("of_its_signal", text=text, most=percent(most), piled=piled)
     where = f"{image.rsplit('/', 1)[-1]}, {name}"
     return say("of_signal_elsewhere", text=text, most=percent(most), where=where, piled=piled)
-
-
-def _all_times(inputs: PageInputs, path: str) -> str:
-    """Return that a movie's share is of all its time points; empty for any other image."""
-    times = next((f.t_count for f in inputs.manifest.files if f.relative_path == path), 1)
-    return say("times_together", times=times) if times > 1 else ""
 
 
 def saturation_html(inputs: PageInputs) -> str:
@@ -181,7 +170,8 @@ def saturation_html(inputs: PageInputs) -> str:
     if inputs.manifest.image_type == RGB:
         note += f" {GLASS if some else ''}".rstrip()
     else:
-        note += f" {_fewer_bits(inputs)}"
+        kept = say("not_z_stacks") if inputs.stacks != type(inputs.stacks)() else ""
+        note += f" {say('camera_note', kept=kept)}"
     if unknown:
         note += say("cannot_tell", unknown=unknown)
     body = f"<h3>{say('saturated_pixels_every_image')}</h3>"
@@ -226,20 +216,20 @@ def saturation_card(inputs: PageInputs) -> list[Action]:
             lines.append((share if of_signal is None else of_signal, path, channel, share,
                           of_signal))  # fmt: skip
     lines.sort(key=lambda line: (-line[0], line[1], line[2]))
-    items = "".join(
-        f"<li>{esc(path)}, {esc(channel)}: "
+    items = [
+        f"{path}, {channel}: "
         + ("" if of_signal is None else say("of_signal", of_signal=percent(of_signal)))
-        + f"{say('whole_image', share=percent(share))}</li>"
+        + say("whole_image", share=percent(share))
         for _, path, channel, share, of_signal in lines[:LISTED]
-    )
+    ]
     more = len(lines) - LISTED
-    items += f"<li>{say('more_in_table', more=more)}</li>" if more > 0 else ""
+    items += [say("more_in_table", more=more)] if more > 0 else []
     images = plural(len({path for path, _ in named}), "image")
     return [
         Action(
             "check",
-            **say("card", images=images, check_outlines=CHECK_OUTLINES),
-            body=f"<ul>{items}</ul>",
+            **say("card", images=images),
+            body=list_html(items),
             sections=("images",),
             about=About(
                 SATURATED_SIGNAL,
@@ -257,19 +247,18 @@ def camera_card(inputs: PageInputs) -> list[Action]:
         return []
     images = plural(len({f.path for f in found}), "image")
     named = " and ".join(f"{limit:,}" for limit in sorted({f.limit for f in found}))
-    items = "".join(
-        f"<li>{esc(f.path)}, {esc(f.channel)}: {plural(f.pixels, 'pixel')} at {f.limit:,}</li>"
-        for f in found[:LISTED]
-    )
+    items = [
+        f"{f.path}, {f.channel}: {plural(f.pixels, 'pixel')} at {f.limit:,}" for f in found[:LISTED]
+    ]
     more = len(found) - LISTED
-    items += f"<li>{say('more', more=more)}</li>" if more > 0 else ""
+    items += [say("more", more=more)] if more > 0 else []
     return [
         Action(
             "check",
-            **say("camera", named=named, images=images, check_outlines=CHECK_OUTLINES),
-            body=f"<ul>{items}</ul>"
-            + note_html(
-                say("camera_note_limits", least_pixels=LEAST_PIXELS, pile=PILE, below=BELOW)
+            **say("camera", named=named, images=images),
+            body=list_html(
+                items,
+                note=say("camera_note_limits", least_pixels=LEAST_PIXELS, pile=PILE, below=BELOW),
             ),
             sections=("images",),
             about=About(

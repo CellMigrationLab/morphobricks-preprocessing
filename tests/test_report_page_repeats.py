@@ -15,12 +15,12 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison
 from morphobricks_normalization.summaries import ImageSummary
 
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
+from morphobricks_preprocessing.report_kit import list_html
 from morphobricks_preprocessing.report_kit_script import PLOTLY_SCRIPT
 from morphobricks_preprocessing.report_page_repeats import (
     HIGH,
     MEDIAN,
     comparisons_table,
-    differences_html,
     fold_text,
     found_everywhere,
     measures_note,
@@ -168,7 +168,7 @@ def test_repeats_are_shown_by_their_declared_name_and_escaped(inputs):
             return names.get((condition, folder), folder)
 
     values = {"A": {"x": (100, 500), "z": (200, 500)}, "B": {"y": (100, 500), "z": (200, 500)}}
-    shown = differences_html(Named(), report(values))
+    shown = list_html(shared_differences(Named(), report(values)))
     assert "&lt;b&gt;day 1&lt;/b&gt; is the dimmest in each" in shown and "<b>" not in shown
 
 

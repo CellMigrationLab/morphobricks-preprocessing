@@ -46,7 +46,7 @@ CHIPS = {
 TABS_AT_MOST = 12
 """More entries than this: a list to search and pick from instead of tabs (MorphoCoverage's)."""
 LONG_TABLE = 20
-"""Rows shown before a long table's "Show all" button (MorphoCoverage's)."""
+"""The most rows of a table that is not folded."""
 
 
 LONG_TEXT = 24
@@ -65,6 +65,15 @@ def esc(text: object) -> str:
 def note_html(text: str) -> str:
     """Return a small paragraph that explains what is above or below it."""
     return f'<p class="note">{esc(text)}</p>'
+
+
+def list_html(lines: Sequence[str], title: str = "", note: str = "", level: int = 3) -> str:
+    """Return ``lines`` as a list under ``title``, then ``note``; empty without a line."""
+    if not lines:
+        return ""
+    head = f"<h{level}>{esc(title)}</h{level}>" if title else ""
+    items = "".join(f"<li>{esc(line)}</li>" for line in lines)
+    return f"{head}<ul>{items}</ul>" + (note_html(note) if note else "")
 
 
 def legend_html(text: str) -> str:
@@ -90,7 +99,12 @@ def reading_html(how: str, assumes: str = "", more: str = "") -> str:
     if assumes:
         said += f'<p class="note"><strong>{say("this_assumes")}</strong> {esc(assumes)}</p>'
     title = say("how_to_read")[bool(assumes)]
-    return f"<details><summary>{title}</summary>{said}</details>" if said else ""
+    return folded(title, said) if said else ""
+
+
+def folded(summary: str, markup: str) -> str:
+    """Return ``markup`` folded under the line ``summary``."""
+    return f"<details><summary>{esc(summary)}</summary>{markup}</details>"
 
 
 def chip(kind: str) -> str:
@@ -171,11 +185,12 @@ def table_html(
     numeric: Sequence[int] = (),
     total: int | None = None,
     where: str = "",
-    first: int = 0,
+    fold: str = "",
 ) -> str:
-    """Return a sortable table; past :data:`LONG_TABLE` rows, the table is folded.
+    """Return a sortable table; past :data:`LONG_TABLE` rows, it is folded.
 
-    The ``first`` rows of a folded table also stand above the fold: those that matter most.
+    The line to click names the rows and the columns, or is ``fold``: a table given one is
+    always folded.
 
     ``rows`` hold plain values (escaped here). ``numeric`` are the columns aligned as numbers.
     ``total`` is the count of rows before a cap: when larger than ``len(rows)``, a note says
@@ -204,11 +219,9 @@ def table_html(
         f'<div class="table-wrap"><table class="sortable"><thead><tr>{head}</tr></thead>'
         f"<tbody>{body}</tbody></table></div>"
     )
-    if len(rows) > LONG_TABLE:
+    if fold or len(rows) > LONG_TABLE:
         columns = ", ".join(h for h in headers if h)
-        summary = say("long_table", n=len(rows), columns=columns)
-        table = f"<details><summary>{esc(summary)}</summary>{table}</details>"
-        table = (table_html(headers, rows[:first], numeric=numeric) if first else "") + table
+        table = folded(fold or say("long_table", n=len(rows), columns=columns), table)
     if total > len(rows):
         table += note_html(say("rows_shown_others", n=len(rows), total=total, where=where))
     return table
@@ -322,9 +335,11 @@ __all__ = [
     "chip",
     "esc",
     "fold",
+    "folded",
     "row_html",
     "help_icon",
     "json_island",
+    "list_html",
     "page_html",
     "table_html",
     "tabs_html",

@@ -83,11 +83,6 @@ TITLE = say("title")
 
 
 @cache
-def plotly_js() -> str:
-    """Return the vendored plotly.js bundle as text for a ``<script>`` element."""
-    return ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")
-
-
 @dataclass(frozen=True)
 class Report:
     """The page, and what is recorded beside it: the findings its list was drawn from."""
@@ -370,7 +365,14 @@ def _html(
     sha = inputs.manifest_sha256
     if shown == "all":
         island = json_island({"names": figures.names, "figures": figures.specs})
-        return page_html(TITLE, header, nav, cards, (island, plotly_js()), sha)
+        return page_html(
+            TITLE,
+            header,
+            nav,
+            cards,
+            (island, ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")),
+            sha,
+        )
     if shown == "no figures":
         note = card(
             "figures-left-out",
@@ -420,6 +422,5 @@ __all__ = [
     "REPORT_HTML_FILENAME",
     "failure_page",
     "only_findings",
-    "plotly_js",
     "render_report",
 ]

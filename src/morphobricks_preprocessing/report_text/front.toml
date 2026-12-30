@@ -21,7 +21,7 @@ no_room = " (no room there for {unseen}: play these yourself)"
 one_unlike = """
 . One time point unlike those before and after it can be a fault; a slow change can be the
 sample, the dye or bleaching."""
-time_point = "time point"
+time_points_all = "The {n:,} {n:time point/time points}"
 stack_checks = "brightness, saturation, uneven light, dark or empty slices"
 and_time_points = " and time points"
 project = "Make a maximum projection"

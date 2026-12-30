@@ -336,11 +336,8 @@ def _table(inputs: PageInputs, found: list[Counts]) -> str:
         headers,
         [_row(inputs, f, found) for f in files],
         numeric=range(3, len(headers)),
+        fold=say("all_n_images", n=len(files)) if len(files) > OPEN_ROWS else "",
     )
-    if len(files) > OPEN_ROWS:
-        table = (
-            f"<details><summary>{esc(say('all_n_images', n=len(files)))}</summary>{table}</details>"
-        )
     return table + note_html(_how_counted(found))
 
 

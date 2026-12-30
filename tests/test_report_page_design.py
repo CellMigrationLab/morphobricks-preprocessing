@@ -13,13 +13,13 @@ from dataclasses import replace
 import pytest
 
 from morphobricks_preprocessing import links
+from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.description import Repeat
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.mask_scan import PairRelation
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_page import _checked_card
 from morphobricks_preprocessing.report_page_design import (
-    ENOUGH,
     NOTE_CODES,
     comparison_text,
     condition_text,
@@ -95,6 +95,7 @@ def _design(inputs, repeats: dict[str, dict[str, str]], channels=None):
     return replace(inputs, manifest=manifest, description=description)
 
 
+ENOUGH = texts("design")("enough")
 NINE = {f"r{n}": {f"c{i}": f"Day{n}" for i in range(1, 10)} for n in (1, 2, 3)}
 
 

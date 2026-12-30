@@ -6,6 +6,7 @@ import pytest
 
 from morphobricks_preprocessing.report_kit import reading_html, table_html
 from morphobricks_preprocessing.report_page import _overviews, _sections
+from morphobricks_preprocessing.report_page_data import csv_link
 from morphobricks_preprocessing.report_page_pooled import conditions_overview
 from morphobricks_preprocessing.report_page_sections import Figures, data_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
@@ -43,11 +44,18 @@ def test_a_table_has_no_blank_cell_and_wide_columns_only_for_long_texts():
     assert "<td>none</td>" in shown and shown.count('class="long"') == 2
 
 
-def test_the_first_rows_of_a_long_table_stay_visible():
-    rows = [(f"row {n}",) for n in range(30)]
-    above, _, folded = table_html(("a",), rows, first=5).partition("<details>")
-    assert "row 4" in above and "row 5" not in above
-    assert all(name in folded for (name,) in rows)
+def test_a_long_table_is_folded_whole_and_its_line_names_what_is_inside():
+    rows = [(f"row {n}", "b") for n in range(30)]
+    above, _, inside = table_html(("image", "why"), rows).partition("<details><summary>")
+    assert above == "" and inside.startswith("Show the table: 30 rows, with image, why</summary>")
+    assert all(name in inside for name, _ in rows)
+    named = table_html(("image", "why"), rows[:2], fold="Both images")
+    assert named.startswith("<details><summary>Both images</summary>")
+
+
+def test_a_page_links_only_to_the_tables_its_run_wrote(inputs):
+    assert 'href="image_qc.csv" download>Data (CSV)</a>' in csv_link(inputs, "image_qc.csv")
+    assert csv_link(replace(inputs, records_used=()), "image_qc.csv") == ""
 
 
 def test_a_warning_of_an_image_is_listed_once_and_counted_where_it_is_not(inputs):

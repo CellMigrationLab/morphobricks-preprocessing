@@ -19,11 +19,11 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from ._report_text import texts
-from .manifest_checks import MIXED, mixed_text
+from .manifest_checks import MIXED, mixed_issue
 from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .recorded_sizes import STATED
-from .report_kit import esc, json_island, note_html, table_html
+from .report_kit import esc, folded, json_island, list_html, note_html, table_html
 from .report_page_data import calibrated, declared_channels_html, step_in_pixels
 from .report_page_depth import copies_card, copies_text
 from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
@@ -82,7 +82,8 @@ def stacks_section(inputs: PageInputs) -> Section | None:
     body += note_html(say("every_plane"))
     body += note_html(copies_text(inputs))
     if both := _mixed(inputs):
-        body += note_html(" ".join(mixed_text(both)))
+        said = mixed_issue(both)
+        body += note_html(f"{said.message} {said.action}")
     body += note_html(_next_tool(inputs))
     body += table_html(
         say("columns"),
@@ -96,7 +97,8 @@ def stacks_section(inputs: PageInputs) -> Section | None:
         body += note_html(say("parts_note"))
     if lacking:
         body += note_html(say("z_step_note"))
-    body += _picture_list(inputs)
+    data = json_island(picture_data(inputs.stacks, inputs.pictures))
+    body += f'<script type="application/json" id="{ISLAND}">{data}</script>'
     headline = say("every_plane_read", n=len(stacks), lower=NOT_COMPUTED[0].lower())
     headline += NOT_COMPUTED[1:]
     if lacking:
@@ -132,12 +134,6 @@ def _mixed(inputs: PageInputs) -> dict | None:
     return next((c for c in inputs.manifest.checks or () if c["code"] == MIXED), None)
 
 
-def _picture_list(inputs: PageInputs) -> str:
-    """Return the list of the pictures the page holds, each with its PNG's SHA-256."""
-    data = json_island(picture_data(inputs.stacks, inputs.pictures))
-    return f'<script type="application/json" id="{ISLAND}">{data}</script>'
-
-
 # The pictures -------------------------------------------------------------------------------
 
 
@@ -159,11 +155,8 @@ def stacks_overview(inputs: PageInputs) -> Overview | None:
     markup = list(shown.values())
     body = f'<div class="pairs">{"".join(markup[:OPEN_STACKS])}</div>' if markup else ""
     if len(markup) > OPEN_STACKS:
-        body += (
-            f"<details><summary>{say('more_z_stacks', n=len(markup) - OPEN_STACKS)}"
-            f'</summary><div class="pairs">{"".join(markup[OPEN_STACKS:])}</div>'
-            "</details>"
-        )
+        more = f'<div class="pairs">{"".join(markup[OPEN_STACKS:])}</div>'
+        body += folded(say("more_z_stacks", n=len(markup) - OPEN_STACKS), more)
     if inputs.stacks.note:
         body += note_html(inputs.stacks.note)
     elif without := len(stacks) - len(shown):
@@ -194,10 +187,12 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
         if not mixed and calibrated(inputs.manifest.files) == len(inputs.manifest.files):
             told.add("missing_pixel_size")  # only a Z step is missing: this card asks for it
     if both := _mixed(inputs):
-        said, step = mixed_text(both)
+        said = mixed_issue(both)
         title = say("both_kinds")
         sections, about = (SECTION, "data"), About(MIXED)
-        found.append(Action("check", title, said, (step,), "", sections, about=about))
+        found.append(
+            Action("check", title, said.message, (said.action,), "", sections, about=about)
+        )
         told.add(MIXED)
     outlined = [
         p.key
@@ -205,7 +200,9 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
         if p.masks and getattr(inputs.pictures.get(p.key), "png", None) is not None
     ]
     if outlined:
-        found.append(_look_card())
+        link = f'<p><a href="#{OVERVIEW}">{say("masks_link")}</a></p>'
+        said = {**say("masks"), "title": LOOK}
+        found.append(Action("look", **said, body=link, sections=("masks",)))
     return found, told
 
 
@@ -214,21 +211,10 @@ def _z_step_card(lacking: Sequence[FileEntry], total: int) -> Action:
     return Action(
         "check",
         **say("give_z_step", n=len(lacking), total=total),
-        body="<ul>" + f"<li>{esc(named([f.relative_path for f in lacking]))}</li>" + "</ul>",
+        body=list_html([named([f.relative_path for f in lacking])]),
         sections=(SECTION, "data"),
         compare=len(lacking) < total or len({f.z_count for f in lacking}) > 1,
         about=About(AXIS_UNCALIBRATED, images=tuple(f.relative_path for f in lacking)),
-    )
-
-
-def _look_card() -> Action:
-    """Return the card asking to look at the masks drawn on the Z-stacks."""
-    return Action(
-        "look",
-        **say("masks"),
-        title=LOOK,
-        body=(f'<p><a href="#{OVERVIEW}">{say("masks_link")}</a></p>'),
-        sections=("masks",),
     )
 
 

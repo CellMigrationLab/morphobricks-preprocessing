@@ -27,7 +27,7 @@ from .image_type import RGB
 from .manifest_volume import VOLUME
 from .mask_follow import FOLLOWS, WITHIN
 from .mask_text import counted_per_plane
-from .report_kit import esc, note_html, table_html
+from .report_kit import folded, list_html, note_html, table_html
 from .report_limits import ReportLimits
 from .report_page_design import condition_text, named, picture_html
 from .report_page_mask_shots import COLOURS, drawn_mask, in_doubt, mask_channel, mask_files
@@ -140,11 +140,6 @@ def limit_text(limits: ReportLimits) -> str:
     """Return what :func:`missing_outlines` names and what it does not see."""
     limit = f"{limits.outlined_area_fold_limit:g}"
     return say("limit", limit=limit)
-
-
-def _unused_text(limits: ReportLimits) -> str:
-    """Return which images :func:`missing_outlines` leaves out."""
-    return say("not_used", clear_stain_limit=limits.clear_stain_limit)
 
 
 def uncovered_line(inputs: PageInputs, masks: Iterable[str]) -> str:
@@ -262,7 +257,7 @@ def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
             say(
                 "table_note",
                 limits=limit_text(inputs.limits),
-                unused=_unused_text(inputs.limits) + never,
+                unused=say("not_used", clear_stain_limit=inputs.limits.clear_stain_limit) + never,
             )
         )
     )
@@ -462,10 +457,9 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
             images += [path for path, t in empty.items() if t]
     if not titles:
         return []
-    listed = "".join(f"<li>{esc(line)}</li>" for line in lines)
-    body = f"<ul>{listed}</ul>"
+    body = list_html(lines)
     if len(lines) > WORST:
-        body = f"<details><summary>{say('all_films', n=len(lines))}</summary>{body}</details>"
+        body = folded(say("all_films", n=len(lines)), body)
     return [
         Action(
             "check",

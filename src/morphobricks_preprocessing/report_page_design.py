@@ -21,7 +21,7 @@ from ._report_text import texts
 from .description_rules import SINGLE
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
-from .report_kit import esc, note_html
+from .report_kit import esc, folded, note_html
 from .report_page_data import unsized
 from .report_page_front import over_time
 from .report_page_model import Action, PageInputs, Picture, scrub
@@ -120,8 +120,6 @@ NO_CONDITION = say("no_condition")
 MIN_REPRODUCIBLE = 3
 """Biological repeats per condition from which a difference can be said to be reproducible, or
 not (owner decision of 23 December 2026). With fewer, comparing is an exploration."""
-ENOUGH = say("enough")
-"""How the answer starts: it is about the number of repeats, never about the conditions."""
 
 
 def condition_text(inputs: PageInputs, condition: str) -> str:
@@ -388,10 +386,10 @@ def messages_html(messages: Sequence[str], roots: Sequence[str]) -> str:
     body = f"<ul>{''.join(items[:LISTED])}</ul>"
     if len(items) > LISTED:
         rest = items[LISTED:MAX_LISTED]
-        more = f"<summary>{len(items) - LISTED} more</summary><ul>{''.join(rest)}</ul>"
+        more = f"<ul>{''.join(rest)}</ul>"
         if len(items) > MAX_LISTED:
             more += note_html(say("first_listed", max_listed=MAX_LISTED, n=len(items)))
-        body += f"<details>{more}</details>"
+        body += folded(f"{len(items) - LISTED} more", more)
     return body
 
 

@@ -24,7 +24,7 @@ from .axis_check import AXES_NOT_NAMED
 from .channel_identity_text import finding_issues
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
-from .report_kit import chip, esc, legend_html, note_html, row_html, table_html
+from .report_kit import chip, esc, legend_html, list_html, note_html, row_html, table_html
 from .report_page_cores import core_cards
 from .report_page_depth import ends_card
 from .report_page_design import (
@@ -211,7 +211,7 @@ def _other_repeats(
                 if _more_cells_brighter(inputs) and any(c.statistic == MEDIAN for c in others)
                 else ""
             ),
-            body="<ul>" + "".join(f"<li>{esc(i)}</li>" for i in items) + "</ul>",
+            body=list_html(items),
             sections=("repeats",),
             about=repeats_about(others),
         )
@@ -280,12 +280,12 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         )
         for i, f in enumerate(found)
     ]
-    table = table_html(say("images_columns"), rows, numeric=(0,))
     body = (
         f"{ranked_bars(inputs, intensity, found, shown)}{_pairs_html(inputs, intensity, found)}"
     ) + legend_html(say("images_pair", measures=measures_note(intensity)))
     if len(found) > 1:
-        body += f"<details><summary>{say('images_all', n=len(found))}</summary>{table}</details>"
+        fold = say("images_all", n=len(found))
+        body += table_html(say("images_columns"), rows, numeric=(0,), fold=fold)
     title = (
         say("images_title_some", shown=shown, n=len(found))
         if len(found) > shown

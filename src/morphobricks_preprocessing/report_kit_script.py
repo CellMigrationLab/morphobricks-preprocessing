@@ -6,7 +6,8 @@ with the arrow keys, the searchable picker, the light and
 dark switch and figures enlarged on a click. Changed: the page marks itself ``js`` so its
 fallbacks without JavaScript are hidden, tabs and pickers hide their other panels here rather
 than in the markup (every panel is readable without JavaScript), the theme is kept under
-``mb-theme``, and the downloads and glossary drawer, which this report has not, are left out.
+``mb-theme``, the glossary drawer, which this report has not, is left out, and the downloads are
+the pictures and plots of the page itself.
 
 ``PLOTLY_SCRIPT`` follows MorphoCoverage's ``_html_plotly_script.py`` (theme colours from the
 page's CSS variables, escaped hover text, the condition colours, the enlarge button): it draws
@@ -133,6 +134,26 @@ SCRIPT = r"""
     var saved = localStorage.getItem('mb-theme');
     if (saved) document.documentElement.setAttribute('data-theme', saved);
   } catch (e) {}
+  // Under each picture and plot: a button that saves it as a file.
+  function save(name, url) {
+    var link = document.createElement('a');
+    link.download = name; link.href = url;
+    link.click();
+  }
+  window.mbSaver = function (place, format, title, run) {
+    var button = document.createElement('button');
+    button.type = 'button'; button.className = 'dl';
+    button.textContent = format; button.title = title;
+    button.addEventListener('click', run);
+    place.append(' ', button);
+  };
+  document.querySelectorAll('figure').forEach(function (figure) {
+    var image = figure.querySelector('img'), caption = figure.querySelector('figcaption');
+    if (!image || !caption || image.src.indexOf('data:image/png') !== 0) return;
+    var name = image.alt.replace(/[^\w-]+/g, '_').slice(0, 80) + '.png';
+    window.mbSaver(caption, 'PNG', 'Save this picture, without the words drawn over it',
+      function () { save(name, image.src); });
+  });
   // Figures enlarged on a click (or Enter); a click anywhere or Escape closes.
   var lightbox = document.createElement('div');
   lightbox.className = 'lightbox';
@@ -287,6 +308,15 @@ PLOTLY_SCRIPT = r"""
     Plotly.react(plot, traces, layout, config);
     drawn[block.dataset.spec] = block;
   }
+  document.querySelectorAll('.figure-block[data-spec]').forEach(function (block) {
+    ['PNG', 'SVG'].forEach(function (format) {
+      window.mbSaver(block.querySelector('.figure-legend'), format, 'Save this plot',
+        function () {
+          Plotly.downloadImage(block.querySelector('.pl-plot'),
+            { format: format.toLowerCase(), scale: 2, filename: block.dataset.spec });
+        });
+    });
+  });
   function visible(node) { return node && node.offsetParent !== null; }
   window.mbShown = function (panel) {
     if (!panel) return;
