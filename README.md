@@ -27,7 +27,7 @@ One [output folder](docs/advanced/outputs-and-quality-control.md) beside the exp
 With Python 3.11 to 3.14 and Git:
 
 ```bash
-python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.12.0"
+python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.12.1"
 ```
 
 This registers the twelve example images that come with the package:
@@ -58,7 +58,7 @@ With masks, and on the command line: [Example data](docs/advanced/example-data.m
 
 ## Limitations
 
-It is pre-alpha: interfaces and file formats may change between releases. Warnings are prompts to look at the images; they never change a result. The H&E tissue mask is provisional.
+It is pre-alpha: interfaces and file formats may change between releases. Warnings are prompts to look at the images; they never change a result. The H&E tissue mask is provisional. Images are not corrected (no flat-field or background subtraction) and not normalised.
 
 ## Documentation
 

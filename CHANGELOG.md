@@ -6,6 +6,20 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## v0.12.1 (2026-12-30)
+
+Repairs only: the report page's mask pictures (PR #988) and the memory tests with NumPy 2.6.0 (PR #984). No number, file format or dependency pin changes.
+
+### Fixed
+
+- The report page could show a picture of one mask under the name of another mask, or a picture of
+  one condition under the name of another condition, in the card "See whether the masks follow the
+  image". This happened when an image differed a little from the others of its repeat, or in a film
+  saved as one file per time point with a dark time point. Only pictures and their captions were
+  wrong: no number was affected.
+- The memory tests pass with NumPy 2.6.0 again. It loads `pytest` wherever that is installed, which these tests took
+  for a sign that they did not measure in a fresh process. The package itself is unchanged.
+
 ## v0.12.0 (2026-12-27)
 
 ### Added
