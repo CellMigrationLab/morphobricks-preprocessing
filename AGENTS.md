@@ -149,9 +149,12 @@ python -I tools/gates/documentation.py --audit
   A figure legend starts with its title between `**`, then what one point is. Write the names of
   the masks, or "object", not "cell".
   The titles of the action cards are also in `report_findings.json`, which other bricks read.
-- Not in the bank: errors, warnings and what the command line and the notebook print. So the
-  tables of warnings, the lines "Limits: ..." and the suggested mask relationships on the page
-  still come from Python.
+- What the page shares with the command line, the notebook and the run's report has one source, the
+  bank: `warnings.toml` (each warning by its code, `told(code, paths, n=3)` in `validation.py`),
+  `identity.toml` and `intensity.toml` (the channel and intensity checks), `mask_text.toml`. A
+  warning says what was found and what the user can do; it never decides for the user.
+- Not in the bank: errors, the warnings that the normalization brick words, and what only the
+  command line and the notebook print.
 
 ## 8. When an owner decision is needed
 

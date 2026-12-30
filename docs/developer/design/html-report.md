@@ -245,7 +245,7 @@ Rules:
   findings are the warnings themselves.
 - **Z-stacks.** "Objects" is the number of different labels in the whole stack
   (`whole_objects.VolumeLabels`). The other numbers count an object in each plane, then sum: every
-  such number says so (`mask_text.PER_PLANE`).
+  such number says so (`per_plane` of the text bank).
 - **Importance.** Files that are not images and empty folders are "Know this"; a file left out whose
   ending is that of an image format is "Please check".
 - **Outlines, not objects.** A mask's labels are "outlines": what the segmentation missed is in no
@@ -466,7 +466,7 @@ of plane images has none of it.
   points, channels and planes read; "not computed" for histograms, normalization and quality
   measures; the read check (every plane was read; never a claim that the recording is complete),
   with the stored parts of an OME-Zarr image; the next tool's check, or that none was named; a run
-  with both kinds of image (`manifest_checks.mixed_text`).
+  with both kinds of image (`manifest_checks.mixed_issue`).
 - **Sections made from the tables** (channel identity, repeats, images to check, image QC): *Not
   checked* when every image is a Z-stack. With plane images too, they say how many Z-stacks they
   leave out and are never green; so do the map of the images, the map of the repeats and the
@@ -505,7 +505,7 @@ Generic pieces are copied from MorphoCoverage `8019a9c` (`_html_style.py`, `_htm
 `report_kit*.py`, keeping class names (`layout`, `toc`, `card`, `glance-row`, `chip ok|caution|
 problem|na`, `help`, `tabs`, `picker`, `sortable`) and behaviour (sorting,
 tabs, searchable picker, theme switch, enlarged figures). The theme key is `mb-theme`.
-Plotly is copied as described in section 2, with MorphoCoverage's figure script conventions (`_html_plotly_script.py`: theme colours from the CSS variables, escaped hover text, the condition palette `_palette.COLOURS`, enlarge button). Not copied: the glossary drawer, the pairwise matrices, the lasso, embedded downloads, the overflow-to-folder budget.
+Plotly is copied as described in section 2, with MorphoCoverage's figure script conventions (`_html_plotly_script.py`: theme colours from the CSS variables, escaped hover text, the condition palette `_palette.COLOURS`, enlarge button). Not copied: the glossary drawer, the pairwise matrices, the lasso, the overflow-to-folder budget.
 
 - No CDN, external script, font or network request. CSS, the scripts (plotly.js included) and PNG are inline.
 - Every label, file name and message is escaped; JSON islands use `json_island`'s escaping.
