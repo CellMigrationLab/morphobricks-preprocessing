@@ -1,6 +1,7 @@
 """A damaged image is left out, named and recorded, and the run goes on (owner, 25 Dec 2026)."""
 
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -44,6 +45,10 @@ def damage_pixels(path):
     with path.open("r+b") as handle:
         handle.seek(offset)
         handle.write(b"\xff" * count)
+    # A coarse clock (Windows) can give the damaged file the time of the good one: same size, same
+    # time, so the repair is not seen as a change. One second later, on every computer.
+    found = path.stat()
+    os.utime(path, ns=(found.st_atime_ns, found.st_mtime_ns + 1_000_000_000))
 
 
 def cut_short(path):
