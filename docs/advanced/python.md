@@ -3,10 +3,8 @@
 Every step of preparing an experiment can be run from a Python script, a notebook cell or
 another package. The commands `describe`, `check`, `run`, `declare-masks`, `masks` and
 `tissue-mask` call these functions and print their results. The notebook shares the description
-service, the folder check and the run with them, but not everything: the paragraph *Where the
-routes still differ* below lists what is not shared, and the
-[user guide](user_guide.md#1-three-ways-to-run-it-and-where-they-differ) says what the tests
-compare.
+service, the folder check and the run with them. What is not shared, and what the tests compare, is in
+[Three ways to run it](user_guide.md#1-three-ways-to-run-it-and-where-they-differ).
 
 Your scientific decisions stay yours. Nothing below confirms a channel, a repeat's
 comparability, an ID, an axis role, an image type or a mask representation for you: each is
@@ -30,15 +28,6 @@ type) are returned for you to review, never applied by themselves.
 
 The step functions are importable from `morphobricks_preprocessing`; every name of the
 workflow (results, answer types, refusals) is in `morphobricks_preprocessing.workflow`.
-
-Where the routes still differ:
-
-- The notebook's *Check and save* publishes through the same description service as
-  `register_dataset`, but from its saved draft.
-- The command line publishes fast-mode descriptions only; strict answers need Python or the
-  notebook.
-- The Cellpose notebooks' segmentation and the combined notebook's mask registration do not yet
-  call `segment_dataset` and `register_masks`.
 
 The run's settings are resolved by one function on every route
 (`run_request.resolve_run_request`), and `workers` defaults to `"auto"` everywhere.
@@ -519,6 +508,8 @@ in the API. Each one's docstring gives its full signature.
 | `check_table(path, limits)`, `repeat_boxes(report, channel=)` | The intensity checks of any written histogram table, with `IntensityCheckSettings` limits. |
 | `review_axes`, `review_image_type` | The suggested image type and whether RGB is possible. The suggestion is never applied for you. |
 | `scan_masks(masks, folder, thresholds=)`, `write_mask_report` | Read the masks' pixels and suggest their relationships (`hierarchy`, `hierarchy_cycles`); `DEFAULT_THRESHOLDS` holds the thresholds. |
+| `biological_repeats(...)` | The biological-repeat folders as `BiologicalRepeat` objects, technical repeats merged. |
+| `open_ngff(path)` | Opens the first image of an OME-Zarr store as an `NgffImage`, without reading its pixels. |
 | `read_mask`, `check_labels`, `pair_counts`, `piece_counts` | One mask's pixels and the counts behind the relationship report. A negative label or one above 2,147,483,647 (the int32 limit of every MorphoBricks brick) is refused. |
 
 The details that matter when you use them:

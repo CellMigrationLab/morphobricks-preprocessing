@@ -19,7 +19,7 @@ when you need the exact rules.
 |---|---|
 | [Installation in detail](installation.md) | Install extras, set up Colab or JupyterLab, or upgrade |
 | [Settings](settings.md) | Find and change any preprocessing or Cellpose setting |
-| [Notebook guide](user_guide.md) | Follow the notebook step by step, widget by widget |
+| [Rules and message codes](user_guide.md) | See where the routes differ, what the notebook records, and the rules for Cellpose |
 | [Python workflows](python.md) | Script the workflow, change a published description or reuse a dataset |
 | [Command-line reference](cli.md) | Look up every command and option |
 

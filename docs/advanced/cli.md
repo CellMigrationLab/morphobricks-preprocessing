@@ -132,7 +132,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 | `--image-type channels\|rgb` | `channels`: separate stains or markers; `rgb`: colour images (then `--channels R,G,B`). Never inferred | none |
 | `--accept-ids` | Accept every proposed ID; review them with a preview first | off |
 | `--id FOLDER=ID` | Give a folder an ID without renaming it (repeatable) | none |
-| `--planned FOLDER` | A folder you will add later, such as `control/day2/A01` (repeatable) | none |
+| `--planned FOLDER` | A folder you will add later, such as `ctrl/repeat_02` (repeatable) | none |
 | `--comparable` | Your statement that each biological repeat's folders were prepared and acquired comparably | off |
 | `--confirmed-on YYYY-MM-DD` | The date of your statements | none |
 | `--rgb-header-override [FOLDER]` | The three interleaved samples are R, G, B although the TIFF header does not say RGB (repeatable with a folder) | off |
@@ -238,7 +238,7 @@ morphobricks-preprocessing run my_experiment
 ```bash
 morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type channels \
     --accept-ids --comparable --confirmed-on 2026-12-04 --publish \
-    --planned control/day2/A01 --planned drug/day2/B01
+    --planned ctrl/repeat_02 --planned treated/repeat_02
 ```
 
 - They are kept in `planned_folders.json` in the output folder, not in the description. The plan you give
@@ -982,38 +982,6 @@ morphobricks-preprocessing convert my_experiment --to my_experiment_max --axes Z
   slices used, the source SHA-256 of every image), and the report says, for example, "max
   projections of slices 1:4". It reads the conversion record strictly: a record that is missing
   or does not match the run is refused, never read as a plain image.
-
-### In the notebook
-
-When step 2's axis check reports these images, a **Make named-axis copies (optional)** card
-appears under it and calls the same functions as the command:
-
-1. The roles are yours: those confirmed with **Confirm axis roles** (possible with only
-   `axes_not_named`) or, while axis errors keep that button disabled, the roles shown once you
-   pressed **Yes, the preview looks right** and then **Yes, write the copies with these roles**.
-   Changing a role, or the answer about missing axes, takes that answer back. Nothing is taken
-   from the header.
-2. The folder for the copies is required and has no default: paste it or use **Browse…** (on
-   Google Colab, **Copy path** in the **Files** panel). It is checked with the command's rules
-   (`copy_folder_overlaps_experiment`, `copy_folder_overlaps_masks` against the masks folder of
-   step 1 or of the run in the output folder, `copy_folder_not_a_folder`).
-3. **What will happen** shows the command's plan from the headers only: the images written as
-   OME-TIFF (with their axis code), those copied as they are (with `excluded`), the space needed
-   and the free space. Any error that would stop the conversion, or a drive without the space,
-   keeps **Make named-axis copies** disabled.
-4. **Make named-axis copies** writes the copies with a progress bar, holding the folder's lock.
-   Refusals are shown on the card with what to do. A folder locked by a stopped conversion shows
-   its holder and **Remove the lock of a stopped run** (the rule of `--remove-stale-lock`).
-5. Afterwards the card shows the folder, what was written, copied and reused, the path of the
-   conversion record and what to do next. **Check the copies in step 1** sets the experiment
-   folder to the copies, keeps the output folder (an empty box is filled with the originals'
-   default) and checks again. Confirm the labels, the axis roles and the image type again; the
-   design and stated pixel sizes are kept. If you pressed **Yes, they have a single plane
-   there**, press it again. The card lists the copies whose relabelled Y or X has no pixel size
-   (unless the header gave X and Y the same size): state them under **Pixel sizes** in step 1.
-
-The card is not shown when another brick embeds step 1 without the output folder
-(`folder_step(show_output=False)`).
 
 Exit status of `convert`: 0 when the copies were written or reused; 1 when the conversion was
 refused or failed; 2 for an invalid command line (including `--project` without a method and

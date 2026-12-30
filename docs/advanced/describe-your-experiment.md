@@ -20,7 +20,7 @@ you.
 | The description is already published and the folders changed | [Changing a published description](python.md#changing-a-published-description) | Python, notebook |
 
 The command line publishes fast mode only. The notebook covers every case in its steps 3, 5
-and 6 ([user guide](user_guide.md#8-step-5-design)).
+and 6.
 
 ## What you need
 
@@ -100,7 +100,7 @@ control and its confirmation date. `describe_dataset(...).ready` is True and
   [changing a published description](python.md#changing-a-published-description).
 - A folder holding the notebook's saved answers (`morphobricks.draft.json`) is refused
   (`workflow.DraftExists`): finish them in the notebook, or remove that file deliberately.
-- Every refusal code is in the [user guide, Reference G](user_guide.md#reference-g-every-message-code).
+- Every refusal code is in the [list of message codes](user_guide.md#reference-g-every-message-code).
 
 ## Complete examples
 

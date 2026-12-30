@@ -1,6 +1,6 @@
 # Binning Study (October 2026)
 
-Simulations behind the histogram design in [docs/developer/plan.md](../../docs/developer/plan.md). The
+Simulations behind the histogram design ([the histogram table](../../docs/advanced/histogram-table.md)). The
 scripts are kept as they were run; the package in `src/` is the maintained
 implementation.
 
