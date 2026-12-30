@@ -180,7 +180,9 @@ def strip_figure(
         {"name": c, "colour": colours[c], "centre": round(sum(xs[c]) / len(xs[c]), 3)}
         for c in conditions
     ]
-    spec["points"] = points
+    # What is said of no point is left out, so that the page has room for its pictures.
+    said = {"note", "flag", "block"}
+    spec["points"] = {key: v for key, v in points.items() if key not in said or any(v)}
     spec["flagged_left_out"] = left_out
     return spec, len(points["x"]), total
 

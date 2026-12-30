@@ -49,6 +49,9 @@ images_more_cells = """
 brighter even when all is stained the same."""
 images_by_chance = "{found} Some images can stand out by chance when nothing is wrong."
 images_columns = ["", "image", "channels", "differs most in", "of the others"]
+images_pair_range = """
+ In each pair: left, the image that stands out; right, the typical one. The two images of a pair have the
+same display range."""
 images_pair_title = "Images that stand out, each beside a typical image of the same repeat"
 images_pair = "The two images of a pair have one grey range. {measures}"
 images_all = "All {n} images, the strongest first"

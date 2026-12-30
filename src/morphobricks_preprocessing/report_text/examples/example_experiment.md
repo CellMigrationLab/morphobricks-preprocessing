@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of 2026-12-30 21:16 UTC, written by the mask step. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 21:49 UTC, written by the mask step. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -218,7 +218,7 @@ AGP20 µm
 
 DMSO field_06.tif · Cells on AGP · the image these outlines follow least · grey range 1,360 to 13,565
 
-**Legend: Outlines of Cells**
+**Legend: Cells on the images**
 
 How to read this
 
@@ -228,7 +228,7 @@ This assumes: most masks of a type are right: only then can the page point out a
 
 For a figure legend
 
-Outlines of Cells. In order: DMSO, FK-866, DMSO, FK-866, DMSO. Channel: AGP. Yellow lines, outlines of Cells. Each image has its own display range (1,676 to 20,497, 1,185 to 11,334, 2,413 to 18,589, 1,334 to 15,220, 1,360 to 13,565). Scale bar, 20 µm.
+Cells on the images. In order: DMSO, FK-866, DMSO, FK-866, DMSO. Channel: AGP. Yellow lines, outlines of Cells. Each image has its own display range (1,676 to 20,497, 1,185 to 11,334, 2,413 to 18,589, 1,334 to 15,220, 1,360 to 13,565). Scale bar, 20 µm.
 
 ### Nuclei
 
@@ -246,7 +246,7 @@ DNA20 µm
 
 FK-866 field_03.tif · Nuclei on DNA · the image these outlines follow least · grey range 866 to 44,914
 
-**Legend: Outlines of Nuclei**
+**Legend: Nuclei on the images**
 
 How to read this
 
@@ -256,7 +256,7 @@ This assumes: most masks of a type are right: only then can the page point out a
 
 For a figure legend
 
-Outlines of Nuclei. In order: DMSO, FK-866, FK-866. Channel: DNA. Light blue lines, outlines of Nuclei. Each image has its own display range (883 to 20,913, 788 to 24,799, 866 to 44,914). Scale bar, 20 µm.
+Nuclei on the images. In order: DMSO, FK-866, FK-866. Channel: DNA. Light blue lines, outlines of Nuclei. Each image has its own display range (883 to 20,913, 788 to 24,799, 866 to 44,914). Scale bar, 20 µm.
 
 ### Outlines compared with outlines
 
@@ -976,7 +976,7 @@ FK-866 | repeat_02 | 2 | 0 | 12405 | 3380 | 21430
 
 FK-866 | repeat_03 | 2 | 0 | 7276 | 4715 | 9837
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Otsu separation
 
@@ -1068,7 +1068,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.52063 | 0.516509 | 0.524751
 
 FK-866 | repeat_03 | 2 | 0 | 0.671071 | 0.642689 | 0.699454
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Share above the Otsu threshold
 
@@ -1160,7 +1160,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.113843 | 0.00224516 | 0.22544
 
 FK-866 | repeat_03 | 2 | 0 | 0.131094 | 0.120002 | 0.142187
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Entropy
 
@@ -1252,7 +1252,7 @@ FK-866 | repeat_02 | 2 | 0 | 2.27007 | 2.17982 | 2.36032
 
 FK-866 | repeat_03 | 2 | 0 | 3.37965 | 3.18841 | 3.5709
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Normalised variance
 
@@ -1344,7 +1344,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.392368 | 0.237068 | 0.547668
 
 FK-866 | repeat_03 | 2 | 0 | 0.75618 | 0.496626 | 1.01573
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Tenengrad (central differences)
 
@@ -1436,7 +1436,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.0498303 | 0.0284052 | 0.0712554
 
 FK-866 | repeat_03 | 2 | 0 | 0.0216312 | 0.0151205 | 0.0281418
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Variance of the Laplacian
 
@@ -1528,7 +1528,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.0552073 | 0.0412804 | 0.0691342
 
 FK-866 | repeat_03 | 2 | 0 | 0.0139943 | 0.0098288 | 0.0181598
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Neighbour correlation at 1 px
 
@@ -1620,7 +1620,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.962009 | 0.961832 | 0.962186
 
 FK-866 | repeat_03 | 2 | 0 | 0.991896 | 0.991506 | 0.992287
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Neighbour correlation at 4 px
 
@@ -1712,7 +1712,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.701173 | 0.663433 | 0.738914
 
 FK-866 | repeat_03 | 2 | 0 | 0.909858 | 0.905649 | 0.914066
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Neighbour correlation at 16 px
 
@@ -1804,7 +1804,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.293085 | 0.204126 | 0.382044
 
 FK-866 | repeat_03 | 2 | 0 | 0.428372 | 0.405635 | 0.451108
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Local variance, median tile
 
@@ -1896,7 +1896,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.0989749 | 0.0856195 | 0.11233
 
 FK-866 | repeat_03 | 2 | 0 | 0.249621 | 0.199075 | 0.300166
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Local variance, 10th percentile tile
 
@@ -1988,7 +1988,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.0219665 | 0.0142008 | 0.0297322
 
 FK-866 | repeat_03 | 2 | 0 | 0.00609937 | 0.00447114 | 0.0077276
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Unevenness of tile means
 
@@ -2080,7 +2080,7 @@ FK-866 | repeat_02 | 2 | 0 | 0.258025 | 0.248825 | 0.267225
 
 FK-866 | repeat_03 | 2 | 0 | 0.451455 | 0.375414 | 0.527496
 
-Data (CSV)
+Data of all the measures (CSV)
 
 **How to read this, and what it assumes**
 

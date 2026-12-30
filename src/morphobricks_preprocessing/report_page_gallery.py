@@ -141,15 +141,21 @@ def _ranges(pictures: Sequence[Picture]) -> str:
     return say("range_each", ranges=f" ({', '.join(texts_of)})" if listed else "")
 
 
-def pictures_legend(title: str, items: Sequence[Shown], how: str = "", assumes: str = "") -> str:
-    """Return the legend of pictures: ``how`` to read them, and the text for a figure legend."""
+def pictures_legend(
+    title: str, items: Sequence[Shown], how: str = "", assumes: str = "", spans: str = ""
+) -> str:
+    """Return the legend of pictures: ``how`` to read them, and the text for a figure legend.
+
+    ``spans`` replaces the sentences on the order and the display range. Empty when
+    no picture was made.
+    """
     drawn = [i for i in items if i.picture is not None and i.picture.png is not None]
     if not drawn:
-        return legend_html(how, assumes=assumes)
+        return ""
     pictures = [i.picture for i in drawn if i.picture is not None]
     names = [i.title for i in drawn]
     said = f"**{title}.**"
-    if len(set(names)) > 1 and len(names) <= LISTED:
+    if len(set(names)) > 1 and len(names) <= LISTED and not spans:
         said += say("in_order", names=", ".join(names))
     channels = list(dict.fromkeys(p.shot.channels for p in pictures))
     if len(channels[0]) == 1 and not all(c in t for t, c in _titled(drawn)):
@@ -157,7 +163,7 @@ def pictures_legend(title: str, items: Sequence[Shown], how: str = "", assumes: 
     elif len(channels[0]) == 3 and channels[0] != ("R", "G", "B"):
         red, green, blue = channels[0]
         said += say("colours", red=red, green=green, blue=blue)
-    said += _outlines(pictures) + _ranges(pictures)
+    said += _outlines(pictures) + (spans or _ranges(pictures))
     bars = list(dict.fromkeys(text for p in pictures if (text := _scale(p.across)[1])))
     said += say("bar", n=len(bars), bars=", ".join(bars)) if bars else say("no_bar")
     hot = say("framed") if any(i.hot for i in drawn) and len(drawn) > 1 else ""

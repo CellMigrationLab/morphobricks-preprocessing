@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of 2026-12-30 21:16 UTC, written by the run. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 21:49 UTC, written by the run. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -150,7 +150,7 @@ Film DMSO/day2/film.ome.tif. In order: The one before, Dark in Tubulin, The one 
 
 Tubulin, brightest pixels: 1,874 at time point 1 and 1,920 at time point 12 (1.02×). Lowest 276 (time point 7), highest 1,920 (time point 12).
 
-<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+Tubulin over timebrightest pixelsmiddle brightness
 
 **Legend: Tubulin over time in DMSO/day2/film.ome.tif**
 
@@ -186,7 +186,7 @@ Film DMSO/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 tim
 
 Tubulin, brightest pixels: 1,864 at time point 1 and 1,871 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,107 (time point 4).
 
-<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+Tubulin over timebrightest pixelsmiddle brightness
 
 **Legend: Tubulin over time in DMSO/day1/film.ome.tif**
 
@@ -222,7 +222,7 @@ Film drug/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 tim
 
 Tubulin, brightest pixels: 1,865 at time point 1 and 1,872 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,106 (time point 4).
 
-<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+Tubulin over timebrightest pixelsmiddle brightness
 
 **Legend: Tubulin over time in drug/day1/film.ome.tif**
 
@@ -258,7 +258,7 @@ Film drug/day2/film.ome.tif. In order: First of 12 time points, Middle of 12 tim
 
 Tubulin, brightest pixels: 1,874 at time point 1 and 1,922 at time point 12 (1.03×). Lowest 1,720 (time point 8), highest 1,922 (time point 12).
 
-<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+Tubulin over timebrightest pixelsmiddle brightness
 
 **Legend: Tubulin over time in drug/day2/film.ome.tif**
 
@@ -294,7 +294,7 @@ Film DMSO/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 tim
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 1,795 at time point 12 (0.89×). Lowest 1,761 (time point 6), highest 2,015 (time point 1).
 
-<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+Tubulin over timebrightest pixelsmiddle brightness
 
 **Legend: Tubulin over time in DMSO/day3/film.ome.tif**
 
@@ -330,7 +330,7 @@ Film drug/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 tim
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 685 at time point 12 (0.34×). Lowest 685 (time point 12), highest 2,015 (time point 1).
 
-<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+Tubulin over timebrightest pixelsmiddle brightness
 
 **Legend: Tubulin over time in drug/day3/film.ome.tif**
 
@@ -696,7 +696,7 @@ drug | day2 | 12 | 0 | 224 | 221 | 226
 
 drug | day3 | 12 | 0 | 223 | 221 | 227
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Otsu separation
 
@@ -732,7 +732,7 @@ drug | day2 | 12 | 0 | 0.993757 | 0.990537 | 0.9972
 
 drug | day3 | 12 | 0 | 0.994908 | 0.989236 | 0.996756
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Share above the Otsu threshold
 
@@ -768,7 +768,7 @@ drug | day2 | 12 | 0 | 0.250078 | 0.250078 | 0.250078
 
 drug | day3 | 12 | 0 | 0.256641 | 0.256641 | 0.256641
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Entropy
 
@@ -804,7 +804,7 @@ drug | day2 | 12 | 0 | 2.24968 | 2.08879 | 2.40539
 
 drug | day3 | 12 | 0 | 2.37788 | 2.13987 | 2.93409
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Normalised variance
 
@@ -840,7 +840,7 @@ drug | day2 | 12 | 0 | 1.27756 | 1.21939 | 1.31379
 
 drug | day3 | 12 | 0 | 0.887663 | 0.378681 | 1.27997
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Tenengrad (central differences)
 
@@ -876,7 +876,7 @@ drug | day2 | 12 | 0 | 0.134055 | 0.128639 | 0.13804
 
 drug | day3 | 12 | 0 | 0.0955042 | 0.0412943 | 0.129018
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Variance of the Laplacian
 
@@ -912,7 +912,7 @@ drug | day2 | 12 | 0 | 0.849974 | 0.817588 | 0.876986
 
 drug | day3 | 12 | 0 | 0.606476 | 0.267254 | 0.830855
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Neighbour correlation at 1 px
 
@@ -948,7 +948,7 @@ drug | day2 | 12 | 0 | 0.947487 | 0.946991 | 0.948002
 
 drug | day3 | 12 | 0 | 0.945885 | 0.944852 | 0.949477
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Neighbour correlation at 4 px
 
@@ -984,7 +984,7 @@ drug | day2 | 12 | 0 | 0.790581 | 0.786884 | 0.792847
 
 drug | day3 | 12 | 0 | 0.784194 | 0.781263 | 0.799977
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Neighbour correlation at 16 px
 
@@ -1020,7 +1020,7 @@ drug | day2 | 12 | 0 | 0.215811 | 0.204792 | 0.222079
 
 drug | day3 | 12 | 0 | 0.238175 | 0.209917 | 0.265623
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Local variance, median tile
 
@@ -1056,7 +1056,7 @@ drug | day2 | 12 | 0 | 0.419872 | 0.311897 | 0.543087
 
 drug | day3 | 12 | 0 | 0.36377 | 0.214951 | 0.538921
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Local variance, 10th percentile tile
 
@@ -1092,7 +1092,7 @@ drug | day2 | 12 | 0 | 0.000106979 | 9.99216e-05 | 0.000112961
 
 drug | day3 | 12 | 0 | 0.000175946 | 0.000100295 | 0.000350776
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Unevenness of tile means
 
@@ -1128,7 +1128,7 @@ drug | day2 | 12 | 0 | 0.801676 | 0.772897 | 0.831112
 
 drug | day3 | 12 | 0 | 0.634658 | 0.402246 | 0.77492
 
-Data (CSV)
+Data of all the measures (CSV)
 
 **How to read this, and what it assumes**
 

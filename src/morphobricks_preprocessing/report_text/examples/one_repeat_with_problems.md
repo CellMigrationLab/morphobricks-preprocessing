@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of 2026-12-30 21:16 UTC, written by the mask step. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 21:49 UTC, written by the mask step. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -118,7 +118,7 @@ Actin20 µm
 
 drug field_7.ome.tif · Cells on Actin · no channel clearly differs inside these outlines · grey range 185 to 1,233
 
-**Legend: Cells, Nuclei that may not match the image**
+**Legend: Outlines that may not match the image: Cells, Nuclei**
 
 How to read this
 
@@ -126,7 +126,7 @@ Orange frame: the image that the card is about.
 
 For a figure legend
 
-Cells, Nuclei that may not match the image. In order: DMSO, DMSO, DMSO, drug. Channels: Actin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (184 to 215, 184 to 215, 184 to 3,620, 185 to 1,233). Scale bar, 20 µm.
+Outlines that may not match the image: Cells, Nuclei. In order: DMSO, DMSO, DMSO, drug. Channels: Actin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (184 to 215, 184 to 215, 184 to 3,620, 185 to 1,233). Scale bar, 20 µm.
 
 Seen by comparing the pixels inside and outside the outlines in every channel. It is not a warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were wrong, this page could not see it.
 
@@ -236,7 +236,7 @@ The two images of a pair have one grey range. Middle brightness: the median of a
 
 For a figure legend
 
-Images that stand out, each beside a typical image of the same repeat. In order: this image, a typical one, this image, a typical one, this image, a typical one. Channels: Actin, DNA. Each image has its own display range (0 to 1,481, 0 to 1,481, 184 to 65,535, 184 to 65,535, 184 to 3,585, 184 to 3,585). Scale bar, 20 µm.
+Images that stand out, each beside a typical image of the same repeat. Channels: Actin, DNA. In each pair: left, the image that stands out; right, the typical one. The two images of a pair have the same display range. Scale bar, 20 µm.
 
 **All 3 images, the strongest first**
 
@@ -338,7 +338,7 @@ Actin20 µm
 
 drug field_6.ome.tif · Cells on Actin · the image these outlines follow least · grey range 445 to 1,483
 
-**Legend: Outlines of Cells**
+**Legend: Cells on the images**
 
 How to read this
 
@@ -348,7 +348,7 @@ This assumes: most masks of a type are right: only then can the page point out a
 
 For a figure legend
 
-Outlines of Cells. In order: DMSO, drug, drug. Channel: Actin. Yellow lines, outlines of Cells. Each image has its own display range (185 to 1,225, 445 to 1,481, 445 to 1,483). Scale bar, 20 µm.
+Cells on the images. In order: DMSO, drug, drug. Channel: Actin. Yellow lines, outlines of Cells. Each image has its own display range (185 to 1,225, 445 to 1,481, 445 to 1,483). Scale bar, 20 µm.
 
 ### Nuclei
 
@@ -358,7 +358,7 @@ DNA20 µm
 
 DMSO field_0.ome.tif · Nuclei on DNA · the image these outlines follow least · grey range 184 to 3,509
 
-**Legend: Outlines of Nuclei**
+**Legend: Nuclei on the images**
 
 How to read this
 
@@ -368,7 +368,7 @@ This assumes: most masks of a type are right: only then can the page point out a
 
 For a figure legend
 
-Outlines of Nuclei. Channel: DNA. Light blue lines, outlines of Nuclei. Display range 184 to 3,509. Scale bar, 20 µm.
+Nuclei on the images. Channel: DNA. Light blue lines, outlines of Nuclei. Display range 184 to 3,509. Scale bar, 20 µm.
 
 Images whose outlines may not match are in the card on them. Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
 
@@ -858,7 +858,7 @@ DMSO | day1 | 8 | 0 | 222.5 | 199 | 224
 
 drug | day1 | 8 | 0 | 223 | 221 | 225
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Otsu separation
 
@@ -906,7 +906,7 @@ DMSO | day1 | 8 | 0 | 0.994973 | 0.6383 | 1
 
 drug | day1 | 8 | 0 | 0.995539 | 0.989163 | 0.997776
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Share above the Otsu threshold
 
@@ -954,7 +954,7 @@ DMSO | day1 | 8 | 0 | 0.0533008 | 0.0480469 | 0.495469
 
 drug | day1 | 8 | 0 | 0.0529102 | 0.0481641 | 0.0553516
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Entropy
 
@@ -1002,7 +1002,7 @@ DMSO | day1 | 8 | 0 | 0.445001 | 0.303732 | 4.61991
 
 drug | day1 | 8 | 0 | 0.435471 | 0.408584 | 0.477603
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Normalised variance
 
@@ -1050,7 +1050,7 @@ DMSO | day1 | 8 | 0 | 3.56367 | 0.000892164 | 15.6544
 
 drug | day1 | 8 | 0 | 3.62947 | 3.36388 | 3.75994
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Tenengrad (central differences)
 
@@ -1098,7 +1098,7 @@ DMSO | day1 | 8 | 0 | 0.695503 | 0.000900852 | 3.01098
 
 drug | day1 | 8 | 0 | 0.705315 | 0.646853 | 0.743405
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Variance of the Laplacian
 
@@ -1146,7 +1146,7 @@ DMSO | day1 | 8 | 0 | 4.45712 | 0.0180621 | 19.298
 
 drug | day1 | 8 | 0 | 4.56683 | 4.13813 | 4.8033
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Neighbour correlation at 1 px
 
@@ -1194,7 +1194,7 @@ DMSO | day1 | 8 | 0 | 0.904195 | -0.00644574 | 0.905315
 
 drug | day1 | 8 | 0 | 0.902969 | 0.901367 | 0.905315
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Neighbour correlation at 4 px
 
@@ -1242,7 +1242,7 @@ DMSO | day1 | 8 | 0 | 0.620899 | 0.000548854 | 0.633858
 
 drug | day1 | 8 | 0 | 0.621934 | 0.61329 | 0.627132
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Neighbour correlation at 16 px
 
@@ -1290,7 +1290,7 @@ DMSO | day1 | 8 | 0 | -0.0544621 | -0.0601094 | -0.000907049
 
 drug | day1 | 8 | 0 | -0.0557733 | -0.0594142 | -0.0455444
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Local variance, median tile
 
@@ -1338,7 +1338,7 @@ DMSO | day1 | 8 | 0 | 0.00029643 | 2.72473e-06 | 0.000894777
 
 drug | day1 | 8 | 0 | 0.000293474 | 0.000272158 | 0.000319171
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Local variance, 10th percentile tile
 
@@ -1386,7 +1386,7 @@ DMSO | day1 | 8 | 0 | 0.000263007 | 2.32585e-06 | 0.000808386
 
 drug | day1 | 8 | 0 | 0.000257331 | 0.000242799 | 0.00027855
 
-Data (CSV)
+Data of all the measures (CSV)
 
 Unevenness of tile means
 
@@ -1434,7 +1434,7 @@ DMSO | day1 | 8 | 0 | 0.932457 | 0.00117553 | 1.81874
 
 drug | day1 | 8 | 0 | 0.887218 | 0.767442 | 0.944369
 
-Data (CSV)
+Data of all the measures (CSV)
 
 **How to read this, and what it assumes**
 

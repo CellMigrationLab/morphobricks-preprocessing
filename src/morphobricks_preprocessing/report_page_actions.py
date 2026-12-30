@@ -232,7 +232,7 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
             f"{gallery(pair, 'two')}</div>"
         )
     how = say("images_pair", measures=measures_note(intensity))
-    legend = pictures_legend(say("images_pair_title"), items, how)
+    legend = pictures_legend(say("images_pair_title"), items, how, spans=say("images_pair_range"))
     return f'<div class="pairs">{"".join(pairs)}</div>{legend}'
 
 

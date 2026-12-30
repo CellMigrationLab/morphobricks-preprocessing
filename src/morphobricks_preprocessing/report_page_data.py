@@ -165,11 +165,12 @@ def declared_channels_html(inputs: PageInputs) -> str:
     return table_html(say("channel_columns"), rows)
 
 
-def csv_link(inputs: PageInputs, name: str) -> str:
+def csv_link(inputs: PageInputs, name: str, text: str = "") -> str:
     """Return the link to a table beside the page, when the run wrote it (MorphoCoverage's)."""
     if name not in dict(inputs.records_used):
         return ""
-    return f'<p class="tools"><a class="dl" href="{esc(name)}" download>{say("data_csv")}</a></p>'
+    text = text or say("data_csv")
+    return f'<p class="tools"><a class="dl" href="{esc(name)}" download>{text}</a></p>'
 
 
 def technical_table(inputs: PageInputs, units: Mapping[tuple[str, str, str], int]) -> str:

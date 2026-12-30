@@ -142,7 +142,7 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
         )
         block = figure_block(figure_id, legend_html(how, figure))
         tabs.append((channel, block + _qc_table(clusters)))
-    link = csv_link(inputs, IMAGE_QC_FILENAME)
+    link = csv_link(inputs, IMAGE_QC_FILENAME, say("qc_all"))
     return head + tabs_html(f"qc-{metric}", tabs, "Channels") + link
 
 

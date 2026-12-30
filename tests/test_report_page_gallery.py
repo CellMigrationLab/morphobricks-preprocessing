@@ -78,8 +78,7 @@ def test_the_legend_of_pictures_names_only_what_is_drawn():
 
 def test_without_a_picture_there_is_no_text_for_a_figure_legend():
     gone = Shown(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a")
-    assert "For a figure legend" not in pictures_legend("One image", [gone], "Look.")
-    assert pictures_legend("One image", [gone]) == ""
+    assert pictures_legend("One image", [gone], "Look.") == ""
     assert gallery([Shown(None, "a")]) == ""
 
 

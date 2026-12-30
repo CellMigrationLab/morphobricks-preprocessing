@@ -103,7 +103,7 @@ def _svg(width: float, height: float, body: Sequence[str], label: str, axis: str
     """Return the plot; ``axis`` is what its vertical axis shows, written above it."""
     marks = "".join(body)
     if axis:
-        height += 18
+        height, width = height + 18, max(width, 6.2 * len(axis))
         marks = f'{_text(0, 12, axis, "start", "soft")}<g transform="translate(0 18)">{marks}</g>'
     return (
         f'<div class="plot"><svg viewBox="0 0 {width:.0f} {height:.0f}" width="{width:.0f}" '
@@ -118,12 +118,12 @@ def _rule(left: float, right: float, y: float, text: str) -> str:
 
 
 def _key(hot: str, calm: str, lead: str = "") -> str:
-    """Return the line over a plot that says what its orange and its grey marks are."""
+    """Return the line over a plot that names its orange and grey marks, after ``lead`` (markup)."""
     dots = "".join(
         f'<span><i class="dot {kind}"></i>{esc(text)}</span>'
         for kind, text in (("hot", hot), ("calm", calm))
     )
-    return f'<p class="plot-key">{esc(lead)}{dots}</p>'
+    return f'<p class="plot-key">{lead}{dots}</p>'
 
 
 def _figure(name: str, plot: str, legend: str, table: str = "", data: str = "") -> str:
@@ -311,7 +311,7 @@ def time_graph(
         ]
     body.append(_text(left, 140, str(times[0]), "start", "soft"))
     body.append(_text(left + width, 140, say("time_point", time=times[-1]), "end", "soft"))
-    key = _key(measure_name("p_high"), measure_name(MEDIAN), say("over_time", channel=channel))
+    key = _key(measure_name("p_high"), measure_name(MEDIAN), say("over_time", channel=esc(channel)))
     rows = zip(times, middle, high, strict=True)
     data = [f"time point,{measure_name(MEDIAN)},{measure_name('p_high')}"]
     data += [

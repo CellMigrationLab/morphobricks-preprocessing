@@ -326,8 +326,10 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
         items = _pictures(inputs, mine)
         if pictures := gallery(items, "large"):
             body += f"<h3>{esc(mask)}</h3><p>{esc(_choice(inputs, mask, mine))}</p>{pictures}"
+            tinted = any(d.region and d.mask_id == mask for m in mine for d in m.shot.masks)
+            how = say("look_how_region") if tinted else say("look_how")
             title = say("masks_drawn", mask=mask)
-            body += pictures_legend(title, items, say("look_how"), say("look_assumes"))
+            body += pictures_legend(title, items, how, say("look_assumes"))
     if not body:
         return found
     note = say("counts_note", missed=_missed(inputs))

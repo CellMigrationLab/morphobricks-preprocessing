@@ -155,7 +155,7 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         figure_id = f"conditions-{index}"
         figures.add(figure_id, f"{middle}, {channel}", clusters, zero=True)
         how, held = say("medians", one=_unit(inputs)), [s.labels for s in summaries]
-        value = measured(intensity, MEDIAN)
+        value = measured(None, MEDIAN)  # all pixels: a tissue's bare glass is included here
         figure = medians(channel, value, _repeats(inputs, held))
         rows = [
             (

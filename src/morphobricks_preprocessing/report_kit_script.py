@@ -223,25 +223,32 @@ PLOTLY_SCRIPT = r"""
   var store = document.getElementById('figure-data');
   var data = store ? JSON.parse(store.textContent) : { names: [], figures: [] };
   var byId = {}, drawn = {};
-  data.figures.forEach(function (spec) { byId[spec.id] = spec; });
+  data.figures.forEach(function (spec) {
+    byId[spec.id] = spec;
+    if (spec.points) spec.points = merge({ note: [], flag: [], block: [] }, spec.points);
+  });
   // Each returns what plotly draws, for a plot this many pixels wide.
   function curves(spec) {
-    var t = theme(), last = -1;
+    var t = theme();
     var traces = spec.curves.map(function (c) {
-      var k = spec.conditions[c.condition], rest = c.condition > 11;
-      var place = Math.min(c.condition, 12), first = place > last;
-      last = Math.max(last, place);
-      return { type: 'scatter', mode: 'lines', x: c.x, y: c.y, legendgroup: String(place),
-        showlegend: first, name: rest ? 'other conditions' : escape(k.name),
+      var k = spec.conditions[c.condition];
+      return { type: 'scatter', mode: 'lines', x: c.x, y: c.y, showlegend: false,
+        legendgroup: String(Math.min(c.condition, 12)),
         line: { color: k.colour, width: 1.6, dash: c.dash ? 'dash' : 'solid', shape: 'hv' },
         hovertemplate: '<b>' + escape(k.name) + '</b> · ' + escape(c.name) +
           (c.dash ? ' (the dimmest or the brightest repeat)' : '') +
           '<br>%{x}: %{y:.3f}<extra></extra>' };
     });
+    // One solid line for each colour in the key, whatever is dashed.
+    spec.conditions.slice(0, 13).forEach(function (k, i) {
+      traces.push({ type: 'scatter', mode: 'lines', x: [null], y: [null], legendgroup: String(i),
+        name: i > 11 ? 'other conditions' : escape(k.name), line: { color: k.colour, width: 2 } });
+    });
     var layout = merge(base(t), {
       height: 360, margin: { l: 70, r: 40, t: 20, b: 50 }, hovermode: 'closest',
       showlegend: true, legend: { orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom' },
-      xaxis: { title: { text: escape(spec.xlabel) }, gridcolor: t.grid, zeroline: false },
+      xaxis: { title: { text: escape(spec.xlabel) }, separatethousands: true,
+        exponentformat: 'none', gridcolor: t.grid, zeroline: false },
       yaxis: { title: { text: 'share of pixels at or below' }, range: [0, 1],
         gridcolor: t.grid, zeroline: false }
     });
@@ -258,7 +265,7 @@ PLOTLY_SCRIPT = r"""
         if (p.flag[i]) { flagged.x.push(p.x[i]); flagged.y.push(p.y[i]); flagged.text.push(label); }
         if (spec.clusters[k].condition !== ci) return;
         x.push(p.x[i]); y.push(p.y[i]); text.push(label);
-        symbol.push(p.block && p.block[i] ? 'square' : 'circle');
+        symbol.push(p.block[i] ? 'square' : 'circle');
       });
       traces.push({ type: 'scatter', mode: 'markers', x: x, y: y, text: text, name: c.name,
         marker: { color: c.colour, size: 7, opacity: 0.6, symbol: symbol },
@@ -291,7 +298,8 @@ PLOTLY_SCRIPT = r"""
         tickangle: spec.conditions.length > 5 ? -30 : 0, showgrid: false, zeroline: false,
         automargin: true,
         range: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7] },
-      yaxis: { title: { text: escape(spec.ylabel) }, gridcolor: t.grid, zeroline: false,
+      yaxis: { title: { text: escape(spec.ylabel) }, separatethousands: true,
+        exponentformat: spec.log ? 'power' : 'none', gridcolor: t.grid, zeroline: false,
         type: spec.log ? 'log' : 'linear', rangemode: spec.zero ? 'tozero' : 'normal' },
       annotations: spec.clusters.map(function (k, i) {
         return { x: k.x, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false,
