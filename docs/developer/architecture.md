@@ -381,7 +381,7 @@ what to look at before the analysis, then the sections in the design's reading o
   (`report_page_actions`; the one on the size of the images is `report_page_size`, the one on few
   whole outlines `report_page_objects`, those on outlines that may be missing or wrong
   `report_page_outlines`, those on the masks `report_page_masks`), the plots
-  (`report_page_svg`), the texts of their figure legends (`report_page_legends`), the pictures (laid
+  (`report_page_svg`, from the marks of `report_page_marks`), the texts of their figure legends (`report_page_legends`), the pictures (laid
   out with their legend by `report_page_gallery`; chosen by `report_page_shots` and `report_page_mask_shots`, read
   by `report_page_pictures`, which also compares each mask with each channel, `mask_follow`), the Z-stacks (`report_page_volumes`; their pictures, made by the run,
   `report_page_volume_pictures`) and the sections in `report_page_*.py` and the shared

@@ -145,7 +145,8 @@ SAVE_SCRIPT = r"""
     return lines(Array.from(table.rows).map(function (row) {
       return Array.from(row.cells).map(function (c) {
         var text = c.textContent.trim();
-        return c.className === 'num' ? text.replace(/(\d),(?=\d{3})/g, '$1') : text;
+        var number = c.className === 'num' || /^\d{1,3}(,\d{3})+$/.test(text);
+        return number ? text.replace(/(\d),(?=\d{3})/g, '$1') : text;
       });
     }));
   }

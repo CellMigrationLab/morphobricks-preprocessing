@@ -15,9 +15,9 @@ from typing import NamedTuple
 
 from ._report_text import texts
 from .report_kit import esc, legend_html, note_html
+from .report_page_marks import number
 from .report_page_mask_shots import COLOURS
 from .report_page_model import Picture
-from .report_page_svg import number
 
 say = texts("gallery")
 
@@ -170,7 +170,7 @@ def pictures_legend(
     said += say("bar", n=len(bars), bars=", ".join(bars)) if bars else say("no_bar")
     if bars and not all(_scale(p.across)[1] for p in pictures):
         said = f"{said[:-1]}{say('bar_some')}"
-    hot = say("framed") if any(i.hot for i in drawn) and len(drawn) > 1 else ""
+    hot = say("framed") if any(i.hot for i in drawn) else ""
     return legend_html(f"{how} {hot}".strip(), said, assumes)
 
 

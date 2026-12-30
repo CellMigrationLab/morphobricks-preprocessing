@@ -31,9 +31,10 @@ from .report_page_front import listed_time_points, series_of, time_of
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_legends import film as film_legend
 from .report_page_legends import measured
+from .report_page_marks import number
 from .report_page_model import Overview, PageInputs
 from .report_page_repeats import HIGH, MEDIAN
-from .report_page_svg import number, time_graph, times
+from .report_page_svg import time_graph, times
 
 say = texts("films")
 

@@ -47,6 +47,9 @@ missed objects stay under the limit.""",
 If only objects at the image border have none, they may have been left out on purpose: keep the
 masks, and remember that the number per image is without them.""",
     """
+If the objects without an outline are round and very bright, they can be dividing or dying cells. A
+treatment can make more of them: decide before you count whether they should have an outline.""",
+    """
 If every object has its outline, something else is bright (debris, haze, another structure): keep
 the masks.""",
 ]

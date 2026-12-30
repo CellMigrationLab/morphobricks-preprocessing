@@ -4,7 +4,7 @@ follows_least = "the image these outlines follow least"
 no_channel_clearly_differs = "no channel clearly differs inside these outlines"
 doubt_another_mask_image = "in doubt: another mask of this image does not match it"
 astray_line = """
-{path}: {mask}. In {channel} the mean of the reduced picture is {inside} inside the outlines and
+{path}: {mask}. In {channel} the average brightness (of a reduced picture) is {inside} inside the outlines and
 {outside} outside. In the other {n}: {others_inside} inside and {others_outside} outside."""
 these_images = "in {count} of these images"
 astray_doubt = " Doubt also {sorted} {where}: no clear match with their channel either."
@@ -90,7 +90,10 @@ than outside. In {others} one is. This is expected where the stain is weak or ab
 a negative control or a knock-out. Otherwise the mask file may belong to another image, or be
 shifted or turned; or most objects may have no outline.{other_masks}"""
 steps = [
-    "Open the image with its mask: do the outlines lie on the objects, and do most have one?",
+    """
+Open the image with its mask: do the outlines lie on the objects, and do most have one? An image
+without signal, or a copy of another image (see the other cards), comes first: then the mask can be
+right.""",
     """
 If not, find the right mask file or segment the image again, then run preprocessing and the mask
 step again. Measurements made with a wrong mask are wrong.""",

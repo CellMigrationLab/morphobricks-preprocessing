@@ -136,9 +136,9 @@ def squares(title: str, value: str, end: float, marks: Sequence[str], sizes: Map
     return said + "".join(known[mark] for mark in marks) + sample(sizes) + NO_TEST
 
 
-def curves(channel: str, dashed: bool, repeats: Mapping[str, int]) -> str:
-    """Return the legend of the curves of all pixels, one for each repeat."""
-    said = say("curves", channel=channel, one=_unit(repeats))
+def curves(channel: str, points: int, dashed: bool, repeats: Mapping[str, int]) -> str:
+    """Return the legend of the curves of all pixels, one for each repeat, of ``points`` steps."""
+    said = say("curves", channel=channel, one=_unit(repeats), points=points)
     return said + (say("curves_dashed") if dashed else "") + _repeats(repeats) + NO_TEST
 
 

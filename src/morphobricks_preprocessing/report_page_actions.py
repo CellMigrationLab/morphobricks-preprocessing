@@ -58,6 +58,7 @@ from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_illumination import light_card
 from .report_page_image_checks import twice_card, zero_card
 from .report_page_imaging import background_card
+from .report_page_marks import number
 from .report_page_masks import mask_cards
 from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs, scrub
 from .report_page_objects import beside, object_counts, objects_card
@@ -82,7 +83,7 @@ from .report_page_shots import (
 )
 from .report_page_size import size_card, told_codes
 from .report_page_summary import names_card
-from .report_page_svg import STANDING_OUT, number, ranked_bars, ratio_text, repeat_strip
+from .report_page_svg import STANDING_OUT, ranked_bars, ratio_text, repeat_strip
 from .report_page_unread import LEFT_OUT_FILES, importance, issues_about, unread_card
 from .report_page_volumes import stacks_cards
 from .validation import plural

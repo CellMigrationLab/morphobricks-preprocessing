@@ -32,7 +32,8 @@ relative to the median of the images of the condition: blue, lower; red, higher;
 {end:.1f}-fold."""
 curves = """
 **{channel}: distribution of the pixel intensities.** Each line is {one}: share of all its pixels at
-or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition."""
+or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps
+between {points} intensities at most, so between two of them the true line lies higher."""
 curves_dashed = " Dashed lines, the dimmest and the brightest repeat where their difference is flagged."
 medians = """
 **{channel}: intensity of all pixels together.** Each point is {one}: {value}, its images taken
@@ -59,4 +60,4 @@ marked = " ⚠, the dimmest and the brightest repeat where their difference is f
 blocks = " Squares, planes read in parts."
 log = " Log scale."
 framed = " Black frame, image flagged by any check of this channel or of the whole image."
-blank = " Empty squares, no ratio: no value, or too few grey levels."
+blank = " Empty squares, no ratio: no value, a value of 0 or below, or too few grey levels."

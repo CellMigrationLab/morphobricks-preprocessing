@@ -31,11 +31,15 @@ SCRIPT = r"""
         th.setAttribute('aria-sort', down ? 'descending' : 'ascending');
         function key(row) {
           var text = row.cells[column].textContent.trim();
-          var number = parseFloat(text.replace(/[<>≤≥%+]/g, '').replace('−', '-'));
-          return isNaN(number) ? text.toLowerCase() : number;
+          // A number, with or without a sign, a unit or words after it; a date or a name is text.
+          var found = /^[<>≤≥+]?\s*([-−]?[\d,]*\.?\d+(?:e[-+]?\d+)?)(?![\w.-])/i.exec(text);
+          if (/^less than /.test(text)) return 0;
+          return found ? parseFloat(found[1].replace(/,/g, '').replace('−', '-')) :
+            text.toLowerCase();
         }
         rows.sort(function (a, b) {
           var x = key(a), y = key(b);
+          if (typeof x !== typeof y) return typeof x === 'number' ? -1 : 1;
           if (x < y) return down ? 1 : -1;
           if (x > y) return down ? -1 : 1;
           return 0;
@@ -336,7 +340,7 @@ PLOTLY_SCRIPT = r"""
         return rows.concat(c.x.map(function (x, i) {
           return [spec.conditions[c.condition].name, c.name, String(x), String(c.y[i])];
         }));
-      }, [['condition', 'name', spec.xlabel, 'share of pixels at or below']]);
+      }, [['condition', 'biological repeat', spec.xlabel, 'share of pixels at or below']]);
     }
     // Only the columns that say something of this plot.
     var marked = spec.clusters.some(function (k) { return k.marked; });

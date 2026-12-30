@@ -22,9 +22,9 @@ from .physical_sizes import pixel_size_groups
 from .report_kit import note_html, table_html
 from .report_page_design import named
 from .report_page_findings import near_zero, recorded_value
+from .report_page_marks import number
 from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import HIGH, LOW, MEDIAN, TISSUE_ONLY, pixels_of
-from .report_page_svg import number
 
 say = texts("imaging")
 

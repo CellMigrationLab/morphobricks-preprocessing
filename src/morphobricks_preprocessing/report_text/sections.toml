@@ -32,7 +32,7 @@ damaged_note = """
 These images are missing from every result. They are never counted as fields without objects."""
 recorded = " and {n:,} {n:note/notes} recorded"
 besides_small_differences = ", besides small differences in {n:,} {n:image/images}."
-warning_card_own = " Each warning has a card of its own."
+warning_card_own = " What to do is in the cards at the top."
 every_biological_repeat_number = "Every biological repeat has the number of images the description declares."
 not_declared_number_images = "Not the declared number of images"
 count_columns = ["condition", "biological repeat", "declared", "recorded"]

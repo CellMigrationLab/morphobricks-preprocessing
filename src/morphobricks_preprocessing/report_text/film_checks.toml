@@ -66,6 +66,9 @@ film.""",
     """
 Compare shapes and positions rather than brightness, also at one time point: a dye can enter
 faster in one film or condition than in another.""",
+    """
+If a film gets dimmer, think of bleaching first: do the films of the other conditions, taken with the
+same light, fade too? Next time use less light, a shorter exposure or fewer time points.""",
     "If a dye was still entering, let it settle before the first image next time.",
 ]
 short = "{n} of {every:,} {every:film/films} steadily {way} over time"

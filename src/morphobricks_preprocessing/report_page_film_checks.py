@@ -29,9 +29,10 @@ from .report_limits import ReportLimits
 from .report_page_films import SLOW_CHANGE, Film, films, summaries_of
 from .report_page_findings import near_zero, recorded_value, unbound_fold
 from .report_page_front import is_projection
+from .report_page_marks import number
 from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import HIGH
-from .report_page_svg import number, times
+from .report_page_svg import times
 from .validation import plural
 
 say = texts("film_checks")

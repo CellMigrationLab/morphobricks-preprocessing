@@ -4,7 +4,7 @@ more_cells = """
  The middle brightness is that of whole images, so a repeat with more stained material per image
 is brighter even when all is stained the same."""
 one_thin = "1 image with much less tissue than the others"
-many_saturated = "many of them are saturated"
+many_saturated = "many of their brightest pixels are saturated"
 image_saturated = "this image is saturated"
 shift_found = """
 {repeat} is the dimmest repeat in each of the {count} conditions compared. The brightest repeat
@@ -101,7 +101,9 @@ title = "Before you analyse: {count} to look at{apart}"
 [repeats]
 title = "Repeats {shifts}differ in {more}"
 steps = [
-    "See the map of repeats below: which channel, which condition?",
+    """
+See the map of repeats below: which channel, which condition? The dimmest and the brightest repeat of
+each are named under All the details, in the numbers of the repeats.""",
     """
 Look at the images of those repeats: less in the image, a different focus or a different staining?""",
     "If a repeat is faulty, you can leave it out. Repeats also differ when nothing is wrong.",

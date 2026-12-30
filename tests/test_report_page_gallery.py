@@ -13,6 +13,7 @@ from morphobricks_preprocessing.report_page_gallery import (
     picture_html,
     pictures_legend,
 )
+from morphobricks_preprocessing.report_page_marks import csv_text
 from morphobricks_preprocessing.report_page_model import NO_REPEATS, DrawnMask, Picture, Shot
 
 
@@ -61,7 +62,7 @@ def _shown(title, channel="DNA", low=1.0, across=100.0, masks=(), hot=False):
 def test_the_legend_of_pictures_names_only_what_is_drawn():
     pair = [_shown("ctrl", hot=True), _shown("drug")]
     said = pictures_legend("Two images", pair, "Look.", "all is well.")
-    assert "Look. Orange frame: the image that the card is about." in said
+    assert "Look. Orange frame: an image that the card is about." in said
     assert "In order: ctrl, drug. Channel: DNA. Display range 1 to 900" in said
     assert "the same for all images. Scale bar, 20 µm." in said and "outlines" not in said
     other = pictures_legend("Two images", [_shown("ctrl"), _shown("drug", low=5.0, across=None)])
@@ -119,6 +120,11 @@ def test_the_repeats_are_named_from_left_to_right_when_alike():
     assert legends.order_of({("A", "r1"): 1, ("A", "r2"): 1, ("B", "r3"): 1}) == ""
 
 
+def test_a_missing_value_is_an_empty_cell():
+    rows = [("a, b", "x"), (None, 1.5), (float("inf"), 2)]
+    assert csv_text(rows) == '"a, b",x\n,1.5\n,2'
+
+
 def test_planes_of_a_film_are_not_images_of_their_own():
     assert "time points or slices of 1 image." in legends.planes(1, 43)
     assert legends.planes(43, 43) == ""
@@ -132,7 +138,7 @@ def test_every_legend_of_a_plot_says_that_no_test_was_made():
         legends.bars((2, 5, 40), "", 0, False, False),
         legends.folds("median", "1.5", 2.6, True, repeats),
         legends.squares("T", "median", 2.4, ["framed"], {("A", "r1"): 2}),
-        legends.curves("DNA", True, repeats),
+        legends.curves("DNA", 128, True, repeats),
         legends.medians("DNA", "median", {"A": 0}),
         legends.film("DNA", "f.tif", 9, ("a", "b")),
     ]

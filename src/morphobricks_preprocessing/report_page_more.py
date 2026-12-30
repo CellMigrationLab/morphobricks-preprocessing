@@ -107,16 +107,19 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
             + "."
         )
     by_channel: dict[str, dict[tuple[str, str], list[Point]]] = defaultdict(dict)
+    deep = any((r.identity[_Z], r.identity[_T]) != ("0", "0") for r in rows)  # films or Z-stacks
     for row in rows:
         value = getattr(row.qc, metric, None)
         if value is None:
             continue
         key = (row.identity[_CONDITION], row.identity[_REPEAT])
-        note = f"Z {row.identity[_Z]}, T {row.identity[_T]}" + (
-            say("read_blocks") if row.read_in_blocks else ""
-        )
+        z, t = int(row.identity[_Z]) + 1, int(row.identity[_T]) + 1
+        note = [say("plane_place", z=z, t=t)] * deep + [say("read_blocks")] * row.read_in_blocks
         point = Point(
-            float(value), figures.name(row.relative_path), note, in_blocks=row.read_in_blocks
+            float(value),
+            figures.name(row.relative_path),
+            ", ".join(note),
+            in_blocks=row.read_in_blocks,
         )
         by_channel[row.key[1]].setdefault(key, []).append(point)
     if not by_channel:

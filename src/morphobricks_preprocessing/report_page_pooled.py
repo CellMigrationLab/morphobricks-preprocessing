@@ -120,7 +120,9 @@ def pooled_panel(
     how = say("curves", one=_unit(inputs)) + (say("curves_dashed") if dashed else "")
     if drawn < len(curves):
         how += say("curves_left_out", drawn=drawn, n=len(curves))
-    figure = curves_legend(channel, dashed, _repeats(inputs, curves))
+    figure = curves_legend(
+        channel, max(len(x) for _, _, x, _, _ in curves), dashed, _repeats(inputs, curves)
+    )
     return body + figure_block(figure_id, legend_html(how, figure))
 
 

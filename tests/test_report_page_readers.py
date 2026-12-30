@@ -9,6 +9,7 @@ could.
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 import pytest
@@ -313,6 +314,10 @@ def test_the_map_shows_the_measure_that_raised_the_flag(inputs):
     page = with_findings(inputs, found)
     maps = {o.key: o.card for o in _overviews(page, _sections(page, (), Figures([], 0, [])), ())}
     assert "DNA: brightest pixels of each image" in maps["image-map"]
+    saved = re.search(r'data-csv="([^"]*)"', maps["image-map"])[1].splitlines()
+    assert saved[0].endswith("DNA brightest pixels,divided by the middle of its condition,framed")
+    assert len(saved) == 1 + len(SPREAD) + 1 and saved[-1].endswith(",yes")
+    assert saved[-1].split(",")[3] == "9000" and float(saved[-1].split(",")[4]) > 1
     calm = intensity({"A": {"day1": SPREAD}})
     assert flagged_measures(calm, []) == {}
 

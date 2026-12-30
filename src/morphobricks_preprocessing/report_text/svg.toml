@@ -58,7 +58,19 @@ middle of the condition, a ratio says nothing."""
 map_scroll = " Scroll the map sideways to see all of it."
 map_how = """
 Each square is one image{beside}; its colour is its ratio to the middle image of its condition. Grey:
-about the same.{blank}{framed}{each}"""
+about the same.{one}{blank}{framed}{own}{each}"""
+map_columns = [
+    "condition",
+    "biological repeat",
+    "image",
+    "{channel} {measure}",
+    "divided by the middle of its condition",
+    "framed",
+]
+map_one = " A condition with one image is always grey: there is nothing to compare it with."
+map_own = """
+ Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check
+compares an image with those of its own repeat."""
 map_beside = ", beside the others of its biological repeat"
 map_framed = """
  Frame: a check flagged the image. It can be another measure than the one shown, so a framed square
