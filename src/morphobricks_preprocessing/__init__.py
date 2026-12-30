@@ -584,8 +584,6 @@ __all__ = [
     "zarr_available",
     "FastStatements",
     "describe_dataset",
-    "plan_preprocessing",
-    "preprocess_dataset",
     "register_dataset",
     "scan_dataset",
     "settings",
@@ -598,4 +596,5 @@ __all__ += [  # the entry kit (.cross_brick_names), two namespaces, and what bri
     "process_memory", "path_lengths", "edge_distances", "pixel_shapes", "MASK_DAMAGED",
     "validate_dataset", "definition_sha256", "workers_within_memory", "defaults_text",
     "settings_used_text", "workflow", "prepare_folder", "prepare_open_image",
+    "plan_preprocessing", "preprocess_dataset",
 ]  # fmt: skip
