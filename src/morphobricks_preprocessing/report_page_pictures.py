@@ -400,7 +400,7 @@ def _fitted(
         read = again(shot, factor)
         made = _picture(shot, read, limits)
     height, width = read.channels[0].reduced.grid.shape
-    smaller = say("smaller", width=width, height=height)
+    smaller = say("shown_smaller", width=width, height=height)
     return replace(made, note="; ".join(filter(None, (smaller, made.note))))
 
 

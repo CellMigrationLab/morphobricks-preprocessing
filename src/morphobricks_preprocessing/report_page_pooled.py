@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from ._report_text import texts
 from .report_kit import note_html, table_html, tabs_html
+from .report_page_design import NOT_DESCRIBED, undescribed_repeats
 from .report_page_model import NO_REPEATS, PageInputs
 from .report_page_plots import Cluster, Point, figure_block
 from .report_page_repeats import WITH_GLASS, pixels_of
@@ -47,6 +48,12 @@ def _label(inputs: PageInputs, summary: object) -> str:
 
 def _value(value: float | None) -> str:
     return "" if value is None else f"{value:.6g}"
+
+
+def _unit(inputs: PageInputs) -> tuple[str, str]:
+    """Return what one curve or point holds: a repeat, or a condition nobody described those of."""
+    at = undescribed_repeats(inputs)
+    return say("unit")[at], say("one_unit")[at]
 
 
 def pooled_panel(
@@ -99,7 +106,8 @@ def pooled_panel(
     ]
     figure_id = f"curves-{index}"
     drawn = figures.add_curves(figure_id, f"intensity, {channel}", curves)
-    caption = say("curves", channel=channel)
+    unit, one = _unit(inputs)
+    caption = say("curves", channel=channel, unit=unit, one=one)
     if drawn < len(curves):
         caption += say("curves_left_out", drawn=drawn, n=len(curves))
     return body + figure_block(figure_id, caption)
@@ -112,6 +120,8 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         return note_html(inputs.groups.note)
     panels = []
     intensity = inputs.findings.intensity
+    unit, one = _unit(inputs)
+    asked = NOT_DESCRIBED if undescribed_repeats(inputs) else ""
     middle = pixels_of(say("medians_axis"), intensity, WITH_GLASS)
     for index, channel in enumerate(channels):
         summaries = _summaries(inputs, channel)
@@ -121,7 +131,7 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         clusters = [
             Cluster(
                 inputs.condition(condition),
-                "repeats",
+                asked or "repeats",
                 tuple(
                     Point(
                         s.median,
@@ -134,11 +144,11 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         ]
         figure_id = f"conditions-{index}"
         figures.add(figure_id, f"{middle}, {channel}", clusters)
-        caption = say("medians", channel=channel)
+        caption = say("medians", channel=channel, unit=unit, one=one)
         rows = [
             (
                 condition,
-                len(found),
+                asked or len(found),
                 sum(s.xyc_plane_count for s in found),
                 _value(min(s.median for s in found)),
                 _value(max(s.median for s in found)),

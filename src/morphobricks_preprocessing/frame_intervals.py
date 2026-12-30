@@ -7,7 +7,7 @@ whether the frames are regular, and gives the mean time between frames when no s
 
 For every image with a T role, the report says the time between frames, where it comes from
 and whether the frames are regular, or that none is recorded (``frame_intervals`` in
-``discovery_report.json``, a line of ``discovery_report.txt`` and a table of *The data* in
+``discovery_report.json``, a line of ``discovery_report.txt`` and a table of
 ``report.html``). Images with more than one frame are compared, within
 :data:`FRAME_INTERVAL_TOLERANCE` of each other (owner request of 17 December 2026):
 

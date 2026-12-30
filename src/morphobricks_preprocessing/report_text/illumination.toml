@@ -1,10 +1,13 @@
 # The card and the section on uneven light and fixed shadows.
 
 uneven_light_fixed_shadows = "Uneven light and fixed shadows"
+question = "Is the light even across the image?"
 intro = """
 The usual brightness at each place of the image, over all the images of one biological repeat
 and channel. The sample differs from image to image; dirt and uneven light stay. An observation:
 no image is corrected or left out."""
+assumes = """
+the sample lies at another place in each image, so that what stays at one place is the light."""
 no_room = "The picture was left out to keep the page within its size limit."
 uneven_light = ["uneven light", "a fixed shadow"]
 in_repeats = "in repeat {groups}"
@@ -28,8 +31,7 @@ columns = [
     "shadow: darker by",
     "shadow: share of the image",
 ]
-not_judged = "not judged"
-all_images = "all images"
+of_all_images = "all images"
 picture = """
 {upper}{where}, {channel}: usual brightness at each place. Black is {low:g} and white
 {high:g} times the centre."""

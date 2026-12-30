@@ -26,6 +26,7 @@ import numpy as np
 import tifffile
 
 from morphobricks_preprocessing import write_example
+from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.cli import main as command
 
 FOLDER = Path(__file__).resolve().parents[1] / "src/morphobricks_preprocessing/report_text/examples"
@@ -77,8 +78,10 @@ def text(page: str) -> str:
     reader = _Text()
     reader.feed(page)
     reader.end()
-    end = next(i for i, line in enumerate(reader.lines) if "Provenance and files" in line and i > 5)
-    return re.sub(r"\b[0-9a-f]{64}\b", "CHECKSUM", "\n\n".join(reader.lines[:end])) + "\n"
+    title = texts("common")("provenance_title")
+    end = max(i for i, line in enumerate(reader.lines) if title in line)
+    said = re.sub(r"\b[0-9a-f]{64}\b", "CHECKSUM", "\n\n".join(reader.lines[:end]))
+    return re.sub(r"\d{4}-\d\d-\d\dT[\d:]+\+00:00", "DATE", said) + "\n"
 
 
 # The drawn images --------------------------------------------------------------------------------

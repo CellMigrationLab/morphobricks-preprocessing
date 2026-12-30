@@ -7,19 +7,25 @@ glass = """
  The bare glass is included here, and left out of the middle brightness of each image: the two
 values of one image differ."""
 title = "All pixels of each repeat together"
-biological_repeat = "biological repeat"
+unit = [
+    "biological repeat",
+    "condition",
+]
+one_unit = [
+    "one biological repeat",
+    "all images of one condition (the repeats are not described)",
+]
 1st_pct = "1st pct"
 99_8th_pct = "99.8th pct"
 curves = """
-**{channel}: all pixels of each biological repeat.** Each curve is one biological repeat: the
-share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles.
-Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is
-flagged. Curves far apart are a difference to inspect, not a test."""
+**{channel}: all pixels of each {unit}.** Each curve is {one}: the share of its pooled pixels at or
+below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the
+dimmest and the brightest repeat where their difference is flagged. Curves far apart are a
+difference to inspect, not a test."""
 curves_left_out = " {drawn} of {n} curves drawn (the page's point limits)."
-medians_axis = "pooled median of each repeat"
+medians_axis = "pooled median"
 medians = """
-**{channel}: intensity of each biological repeat.** Each point is one biological repeat: the
-median of its pooled pixels, by condition. A condition with more images or time points does not
-weigh more. Descriptive only: no condition is compared with another."""
-biological_repeats = "biological repeats"
-lowest_median = "lowest repeat median"
+**{channel}: intensity of each {unit}.** Each point is {one}: the median of its pooled pixels, by
+condition. A condition with more images or time points does not weigh more. Descriptive only: no
+condition is compared with another."""
+lowest_median = "lowest median"

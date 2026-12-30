@@ -49,6 +49,8 @@ LONG_TABLE = 20
 """Rows shown before a long table's "Show all" button (MorphoCoverage's)."""
 
 
+LONG_TEXT = 24
+"""Letters from which a cell needs a wide column."""
 MAX_ROWS = 2000
 """The most rows a table of the page holds; a note says how many more are recorded elsewhere."""
 MANIFEST_META = "morphobricks-run-manifest-sha256"
@@ -69,6 +71,26 @@ def legend_html(text: str) -> str:
     """Return the legend under a figure; ``**...**`` at its start is its title, in bold."""
     said = re.sub(r"^\*\*(.+?)\*\*", r"<strong>\1</strong>", esc(text))
     return f'<p class="figure-legend">{said}</p>'
+
+
+def answer_html(text: str) -> str:
+    """Return the short answer a card starts with, as a sentence; empty without a text."""
+    if not text:
+        return ""
+    end = "" if text.endswith((".", "?")) else "."
+    return f'<p class="answer">{esc(text[0].upper() + text[1:] + end)}</p>'
+
+
+def reading_html(how: str, assumes: str = "", more: str = "") -> str:
+    """Return the fold at the end of a card: how to read it, and what its answer assumes.
+
+    ``more`` is markup with the rest of the explanation. Empty without any of them.
+    """
+    said = (note_html(how) if how else "") + more
+    if assumes:
+        said += f'<p class="note"><strong>{say("this_assumes")}</strong> {esc(assumes)}</p>'
+    title = say("how_to_read")[bool(assumes)]
+    return f"<details><summary>{title}</summary>{said}</details>" if said else ""
 
 
 def chip(kind: str) -> str:
@@ -149,8 +171,11 @@ def table_html(
     numeric: Sequence[int] = (),
     total: int | None = None,
     where: str = "",
+    first: int = 0,
 ) -> str:
     """Return a sortable table; past :data:`LONG_TABLE` rows, the table is folded.
+
+    The ``first`` rows of a folded table also stand above the fold: those that matter most.
 
     ``rows`` hold plain values (escaped here). ``numeric`` are the columns aligned as numbers.
     ``total`` is the count of rows before a cap: when larger than ``len(rows)``, a note says
@@ -160,15 +185,17 @@ def table_html(
     total = len(rows) if total is None else max(total, len(rows))
     rows = list(rows[:MAX_ROWS])
     where = where or say("output_folders_files")
-    head = "".join(
-        f'<th class="num">{esc(h)}</th>' if i in numeric else f"<th>{esc(h)}</th>"
-        for i, h in enumerate(headers)
-    )
+    long = {i for row in rows for i, v in enumerate(row) if len(str(v)) > LONG_TEXT}
+    kinds = [
+        ' class="num"' if i in numeric else ' class="long"' if i in long else ""
+        for i in range(len(headers))
+    ]
+    head = "".join(f"<th{kind}>{esc(h)}</th>" for kind, h in zip(kinds, headers, strict=True))
     body = "".join(
         "<tr>"
         + "".join(
-            f'<td class="num">{esc(v)}</td>' if i in numeric else f"<td>{esc(v)}</td>"
-            for i, v in enumerate(row)
+            f"<td{kind}>{esc('none' if v == '' else v)}</td>"
+            for kind, v in zip(kinds, row, strict=True)
         )
         + "</tr>"
         for row in rows
@@ -181,6 +208,7 @@ def table_html(
         columns = ", ".join(h for h in headers if h)
         summary = say("long_table", n=len(rows), columns=columns)
         table = f"<details><summary>{esc(summary)}</summary>{table}</details>"
+        table = (table_html(headers, rows[:first], numeric=numeric) if first else "") + table
     if total > len(rows):
         table += note_html(say("rows_shown_others", n=len(rows), total=total, where=where))
     return table
@@ -202,12 +230,12 @@ def row_html(target: str, kind: str, markup: str) -> str:
     return f'<a class="{kind}" href="#{esc(target)}">{markup}</a>'
 
 
-def fold(key: str, title: str, chips: Sequence[str], intro: str, body: str) -> str:
+def fold(key: str, title: str, chips: Sequence[str], body: str) -> str:
     """Return one section folded under its title: opened by a click, or by a link to it."""
     marks = " ".join(chip(kind) for kind in chips)
     return (
         f'<details class="card fold" id="{esc(key)}"><summary><h2>{esc(title)}</h2> {marks}'
-        f'</summary><p class="note">{esc(intro)}</p>{body}</details>'
+        f"</summary>{body}</details>"
     )
 
 
@@ -283,6 +311,8 @@ def mark_pending(page: str) -> str:
 
 __all__ = [
     "MANIFEST_META",
+    "answer_html",
+    "reading_html",
     "PENDING_MARK",
     "mark_pending",
     "CHIPS",

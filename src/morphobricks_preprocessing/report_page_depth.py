@@ -88,7 +88,7 @@ def ends_card(inputs: PageInputs) -> list[Action]:
             continue
         names.append(name)
         cut += [c for c, share in shares.items() if share >= limit]
-        every.append(f"{name}: {total['cut']:,} of {total['objects']:,}")
+        every.append(f"{name}, {total['cut']:,} of {total['objects']:,}")
         rows += [
             (name, inputs.condition(c), n["objects"], n["cut"], percent_text(shares[c]),
              n["first"], n["last"])

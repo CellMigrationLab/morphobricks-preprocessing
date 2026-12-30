@@ -20,7 +20,8 @@ area_differs = "{text} The area they show differs or may differ: see the card on
 one_pixel = "{text} One pixel is {size}, so {sizes} {field} µm."
 it_shows = "it shows"
 each_shows = "each shows"
-area_differs_stacks = " The area they show differs or may differ: the table under Z-stacks lists each."
+area_differs_stacks = """
+ The area they show differs or may differ: the table “{STACKS_TITLE}” lists each."""
 one_pixel_after = " One pixel is {size}, so {sizes} {field} µm."
 z_step_not_known = "{text} The Z step is not known."
 where_known = ", where it is known ({n} of {steps})"
@@ -57,11 +58,9 @@ step_nothing = "Nothing to do for numbers per image: the areas are about the sam
 missing_title = "Give the pixel size: {missing} of {n:,} {n:image/images} {missing:has/have} none"
 missing_found = "Without it, nothing in these images can be measured in micrometres."
 missing_steps = [
-    "Find it in the microscope's settings or in the original files.",
-    """
-State it on the notebook's pixel size card, or type: morphobricks-preprocessing calibrate FOLDER
---size . XY 0.5 um (with your folder and number).""",
-    "Run preprocessing again. No pixel value changes.",
+    "{FIND_SIZE}",
+    "{STATE_SIZE}",
+    "{RUN_AGAIN}",
 ]
 missing_and_differ = ", and the images differ in size"
 missing_times = ": the largest has {times} times as many pixels as the smallest"
@@ -72,7 +71,7 @@ others_not_known = "The area of the other images is not known."
 others_differ = ", and the others do not show the same area"
 known_from_to = " The {n} images with a pixel size show from {low} to {high} µm²."
 known_range = " Where it is known, {pixel_sizes}.{PER_PIXEL}"
-until_then = "Until then, do not compare numbers or totals per image: some {may}."
+until_then = "Until then, numbers and totals per image may not be comparable: some {may}."
 one_image_has = "The image has"
 every_image_has = "Every image has"
 pixels = "{who} {pixels} pixels (height × width)"
@@ -96,4 +95,3 @@ size_not_recorded = "not recorded, or not a plane image"
 pixel_size_recorded = ["Pixel size of X and Y recorded", "{files} of {n:,} {n:image/images}"]
 calibration_file = "Calibration file"
 experiment_folder = "Experiment folder"
-not_recorded = "not recorded"

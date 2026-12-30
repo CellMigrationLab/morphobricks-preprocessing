@@ -128,8 +128,8 @@ def test_one_repeat_per_condition_is_not_compared_and_never_green(inputs):
 def test_two_repeats_are_compared_and_no_repeat_is_called_the_unusual_one(inputs):
     shown, _ = section(inputs, {"A": {"x": (100, 200), "y": (160, 200)}})
     assert shown.headline == "1 difference between repeats flagged"
-    assert "does not say which repeat is unusual" in shown.intro
-    assert "shifted" not in shown.intro + shown.body
+    assert "does not say which repeat is unusual" in shown.how
+    assert "shifted" not in shown.how + shown.body
 
 
 def test_equally_dim_repeats_are_not_told_apart(inputs):

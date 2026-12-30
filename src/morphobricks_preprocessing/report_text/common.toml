@@ -39,3 +39,47 @@ out such repeats too."""
 small_differences = """
 {n:,} {n:image/images} {differ} less than {image_fold_limit:g}-fold from the others of the same
 repeat, or only by a few grey levels: not listed, all in {report_text_filename}."""
+unchecked = "not checked"
+no_mask = "no mask"
+not_recorded = "not recorded"
+less_1 = "less than 1 %"
+more_99 = "more than 99 %"
+core_without_number = "A core without a number"
+shown_smaller = "shown smaller, at {width} × {height} pixels, to keep the page small"
+correct_missed = "If {names} were missed, correct the segmentation before you count or measure."
+run_again = "Run preprocessing again. No pixel value changes."
+find_size = "Find it in the microscope's settings or in the original files."
+state_size = """
+State it on the notebook's pixel size card, or type: morphobricks-preprocessing calibrate FOLDER
+--size . XY 0.5 um (with your folder and number)."""
+chunks_title = "OME-Zarr chunks not stored"
+chunks_note = """
+Writers usually leave out empty regions: zarr reads a chunk that is not stored as one fixed value
+(in a mask, the background). An interrupted copy or download also loses chunks: if the image was
+copied, compare its number of files and bytes with the original's."""
+compare_answer = "<strong>Can conditions be compared?</strong> {comparison_text}"
+images_title = "Which images need a look?"
+identity_title = "Are the stains in the right order?"
+stacks_title = "Can every slice of the Z-stacks be read?"
+provenance_title = "Which files and versions were used?"
+what_not_checked = ", and what was not checked"
+experiment = "What is in this experiment?"
+before_you_analyse = "Before you analyse"
+not_available = "not available"
+biological_repeats = "biological repeats"
+biological_repeat = "biological repeat"
+no_warning = "no warning"
+not_judged = "not judged"
+images_flagged = "images flagged"
+middle_brightness = "middle brightness"
+fold = "{low} to {high}-fold"
+none_found = "none found"
+repeats_assume = """
+all repeats were imaged with the same settings. Only then does a difference come from the staining
+or the biology."""
+how_to_read = [
+    "How to read this",
+    "How to read this, and what it assumes",
+]
+this_assumes = "This assumes:"
+missed_object = "An object without an outline"

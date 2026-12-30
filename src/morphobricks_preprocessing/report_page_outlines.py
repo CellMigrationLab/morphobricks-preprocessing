@@ -158,7 +158,7 @@ def uncovered_line(inputs: PageInputs, masks: Iterable[str]) -> str:
         return ""
     where = say("every_condition")
     if len({f.labels[0] for f in inputs.manifest.files}) == 1:
-        where = say("run")
+        where = say("this_run")
     elif any(m.left_out for m in found):
         where += say("could_checked")
     return say(
@@ -250,7 +250,7 @@ def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
                 else say("not_compared", c=m.used(c))
                 for m in found
             ),
-            say("please_check") if any(c in m.conditions for m in found) else _unnamed(found, c),
+            say("check_this") if any(c in m.conditions for m in found) else _unnamed(found, c),
         )
         for c in conditions
     ]
@@ -272,7 +272,7 @@ def _unnamed(found: Sequence[Missing], condition: str) -> str:
     """Return the result of a condition that is not named: checked in every mask, some or none."""
     unknown = [m.mask for m in found if not m.judged(condition)]
     if len(unknown) == len(found):
-        return say("not_checked")
+        return say("unchecked")
     return say("no_warning_not_checked", unknown=named(unknown)) if unknown else say("no_warning")
 
 
@@ -465,7 +465,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
     listed = "".join(f"<li>{esc(line)}</li>" for line in lines)
     body = f"<ul>{listed}</ul>"
     if len(lines) > WORST:
-        body = f"<details><summary>{say('all_movies', n=len(lines))}</summary>{body}</details>"
+        body = f"<details><summary>{say('all_films', n=len(lines))}</summary>{body}</details>"
     return [
         Action(
             "check",

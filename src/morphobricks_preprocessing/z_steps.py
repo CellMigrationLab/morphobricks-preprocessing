@@ -8,7 +8,7 @@ says when the two differ.
 
 For every image read with more than one plane along Z, the report says the step, where it is
 from and whether the planes are evenly spaced, or that no step is recorded (``z_steps`` in
-``discovery_report.json``, lines of ``discovery_report.txt`` and a table of *The data* in
+``discovery_report.json``, lines of ``discovery_report.txt`` and a table of
 ``report.html``). Images of one condition whose steps differ, and conditions whose steps differ
 from each other, are the warning ``different_z_steps`` (:mod:`.step_groups`); the run goes on.
 Where only some images have a step, ``missing_pixel_size`` says so (:mod:`.pixel_size_checks`).

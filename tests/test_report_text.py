@@ -4,11 +4,11 @@ import ast
 import re
 import sys
 import tomllib
-from collections import Counter
 from importlib.resources import files
 from pathlib import Path
 from string import Formatter
 
+import numpy as np
 import pytest
 
 import morphobricks_preprocessing
@@ -53,6 +53,8 @@ def _asked() -> dict[str, list[tuple[str, set[str], str]]]:
 
 
 ASKED = _asked()
+METRIC_TABLES = {*METRICS, "no_entry"}
+"""The tables of qc.toml: every one is given the values that some of them need."""
 
 
 def _strings(found) -> list[str]:
@@ -62,26 +64,39 @@ def _strings(found) -> list[str]:
     return [text for item in items for text in _strings(item)]
 
 
+def _bank(part: str) -> dict:
+    """Return the texts a part finds: its own, and those every part shares."""
+    return BANK["common"] | BANK[part]
+
+
 def _places(part: str, found) -> set[str]:
     """Return the values that a text needs, with those of the texts it takes in."""
     names = {name for text in _strings(found) for _, name, *_ in Formatter().parse(text) if name}
     own = {name for name in names if name.isupper()}
-    return (names - own).union(*(_places(part, BANK[part][name.lower()]) for name in own))
+    return (names - own).union(*(_places(part, _bank(part)[name.lower()]) for name in own))
 
 
 @pytest.mark.parametrize("part", sorted(BANK))
-def test_every_text_is_used_and_every_place_is_given(part):
-    used = Counter()
+def test_every_place_of_a_text_is_given(part):
     for key, values, where in ASKED[part]:
-        found = BANK[part]
+        found = _bank(part)
         for name in key.split("."):
-            assert name in found, f"{where}: no text {key!r} in {part}.toml"
+            assert name in found, f"{where}: no text {key!r} for {part}"
             found = found[name]
-        used[key.split(".")[0]] += 1
-        assert values == _places(part, found), f"{where}: the values of {key!r}"
-    taken = re.findall(r"\{([A-Z0-9_]+)\}", " ".join(_strings(BANK[part])))
-    used.update(name.lower() for name in taken)
-    assert sorted(set(BANK[part]) - set(used)) == [], f"texts of {part}.toml that nothing shows"
+        assert {*_places(part, found)} <= values, f"{where}: the values of {key!r}"
+        assert key in METRIC_TABLES or values == _places(part, found), f"{where}: {key!r}"
+
+
+def test_every_text_is_used_and_shared_ones_have_one_home():
+    used = {part: {key.split(".")[0] for key, *_ in ASKED[part]} for part in BANK}
+    for part, texts_of in BANK.items():
+        taken = re.findall(r"\{([A-Z0-9_]+)\}", " ".join(_strings(texts_of)))
+        used[part].update(name.lower() for name in taken)
+    everywhere = set().union(*used.values())
+    for part, texts_of in BANK.items():
+        shown = everywhere if part == "common" else used[part]
+        assert sorted(set(texts_of) - shown) == [], f"texts of {part}.toml that nothing shows"
+        assert part == "common" or not set(texts_of) & set(BANK["common"]), part
 
 
 def test_a_text_agrees_with_its_number():
@@ -89,6 +104,7 @@ def test_a_text_agrees_with_its_number():
     one = say("pictures_left_out", count=1, n=9, were="was")
     assert one.startswith("1 picture of 9 was left out")
     assert say("pictures_left_out", count=1200, n=9, were="were").startswith("1,200 pictures")
+    assert say("pictures_left_out", count=np.int64(1), n=9, were="was") == one
 
 
 def test_no_sentence_of_the_page_is_written_in_python():
@@ -117,3 +133,12 @@ def test_a_long_table_is_folded_with_its_rows_and_columns_named():
 def test_a_legend_starts_with_its_title_in_bold():
     assert "<strong>DNA &lt;1&gt;.</strong> Each point" in legend_html("**DNA <1>.** Each point")
     assert "<strong>" not in legend_html("Each point is **one** image.")
+
+
+def test_the_same_words_have_one_home():
+    homes = {}
+    for part, texts_of in BANK.items():
+        for said in {" ".join(t.split()).strip(" .") for t in _strings(texts_of)}:
+            if len(re.findall(r"[a-z]{2,}", re.sub(r"\{.*?\}", "", said))) >= 4:
+                homes.setdefault(said, []).append(part)
+    assert {said: parts for said, parts in homes.items() if parts[1:]} == {}

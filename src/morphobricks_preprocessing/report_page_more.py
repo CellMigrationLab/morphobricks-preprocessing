@@ -1,6 +1,6 @@
 """The HTML report's later sections (``docs/developer/design/html-report.md`` sections 3, 5, 6, 11).
 
-"Image QC metrics", "Masks", "Conditions", "What it cannot tell" and "Provenance and files",
+The image measures, the masks, the conditions, what the page cannot tell, and the provenance,
 each a :class:`.report_page_sections.Section`. Pure: everything comes from
 :class:`.report_page_model.PageInputs`; no QC value is judged, ranked or thresholded.
 """
@@ -46,12 +46,11 @@ from .report_page_model import (
     PageInputs,
     scrub,
 )
-from .report_page_objects import NOT_YET, OTHER_MASKS, how_counted, objects_lines
+from .report_page_objects import NOT_YET, OTHER_MASKS, how_counted, objects_lines, percent_text
 from .report_page_plots import Cluster, Point, figure_block
 from .report_page_pooled import conditions_overview
 from .report_page_qc import metric_info
 from .report_page_sections import Figures, Section, counts_line, drawn_note, findings_chips
-from .validation import plural
 
 say = texts("more")
 
@@ -61,12 +60,12 @@ _Z, _T = IDENTITY.index("z"), IDENTITY.index("t")
 
 
 def qc_section(inputs: PageInputs, figures: Figures) -> Section:
-    """Return "Image QC metrics": every recorded metric, one entry each, descriptive only."""
-    intro = say("qc_intro")
+    """Return the image measures: every recorded metric, one entry each, descriptive only."""
+    reading = say("qc_intro"), say("qc_assumes")
     rows = inputs.qc_rows
     if rows is None:
         body = note_html(inputs.qc_note)
-        return Section("qc", say("qc_title"), ("none",), say("not_available"), intro, body)
+        return Section("qc", say("qc_title"), ("none",), say("not_available"), *reading, body)
     metrics = list(METRICS) + sorted({m for r in rows for m, _ in r.qc.reasons if m not in METRICS})
     blocks = sum(1 for r in rows if r.read_in_blocks)
     body = counts_line(
@@ -81,9 +80,9 @@ def qc_section(inputs: PageInputs, figures: Figures) -> Section:
     panels = [(metric_info(m).name, _metric_panel(m, rows, figures, inputs)) for m in metrics]
     body += tabs_html("qc", panels, "Metrics")
     blank = sum(1 for r in rows if r.qc.reasons)
-    headline = f"{plural(len(metrics), 'metric')} on {plural(len(rows), say('channel_plane'))}"
+    headline = say("qc_answer", metrics=len(metrics), planes=len(rows))
     headline += say("blank_values", blank=blank) if blank else ""
-    return Section("qc", say("qc_title"), (), headline, intro, body)
+    return Section("qc", say("qc_title"), (), headline, *reading, body)
 
 
 def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: PageInputs) -> str:
@@ -161,11 +160,9 @@ def _qc_table(clusters: Sequence[Cluster]) -> str:
 def masks_section(inputs: PageInputs) -> Section:
     """Return "Masks": recorded masks, their validation state, refusals and relationships."""
     masks = inputs.masks
-    intro = say("masks_intro")
+    reading, title = (say("masks_intro"), say("masks_assume")), say("masks_title")
     if not masks.files:
-        return Section(
-            "masks", "Masks", ("na",), say("no_mask_recorded"), intro, note_html(say("no_mask"))
-        )
+        return Section("masks", title, ("na",), say("no_mask_recorded"), *reading, "")
     states = Counter(f.state for f in masks.files)
     body = counts_line([("files", len(masks.files)), *sorted(states.items())])
     body += _completeness(masks, {f.relative_path for f in inputs.manifest.files})
@@ -196,7 +193,7 @@ def masks_section(inputs: PageInputs) -> Section:
     headline = _checked_headline(len(masks.files), checked, refused, unchecked, astray)
     empty = mask_content_lines(masks)
     headline += f". {empty[0]}" if empty else ""
-    return Section("masks", "Masks", chips, headline, intro, body)
+    return Section("masks", title, chips, headline, *reading, body)
 
 
 def _missing_chunks(inputs: PageInputs) -> str:
@@ -305,7 +302,7 @@ def _content_lines(masks: MaskPage) -> tuple[list[str], list[str]]:
                 child=child,
                 none=none,
                 parents=parents,
-                share=_share(none, parents),
+                share=percent_text(none / parents),
                 per_plane=_in_planes(deep, pair),
             )
             if across := e["split_between_parents"] + e["ambiguous_parent"]:
@@ -313,7 +310,9 @@ def _content_lines(masks: MaskPage) -> tuple[list[str], list[str]]:
             empty.append((-none / parents, text))
         if e["outside_parents"]:
             n, of = e["outside_parents"], e["children"]
-            text = say("outside_every", child=child, parent=parent, n=n, of=of, share=_share(n, of))
+            text = say(
+                "outside_every", child=child, parent=parent, n=n, of=of, share=percent_text(n / of)
+            )
             outside.append((-n / of, text + _in_planes(deep, pair)))
     return [text for _, text in sorted(empty)], [text for _, text in sorted(outside)]
 
@@ -321,14 +320,6 @@ def _content_lines(masks: MaskPage) -> tuple[list[str], list[str]]:
 def _in_planes(deep: Sequence[str], pair: PairRelation) -> str:
     """Return how a pair's objects are counted when their masks have depth slices."""
     return f"; {PER_PLANE}" if {pair.child, pair.parent} & set(deep) else ""
-
-
-def _share(n: int, of: int) -> str:
-    """Return ``n`` of ``of`` as a whole percentage, 0 and 100 % only when exact."""
-    share = 100 * n / of
-    if n < of and share > 99:
-        return say("more_99")
-    return say("less_1") if share < 1 else f"{share:.0f} %"
 
 
 def _relationship_tables(masks: MaskPage) -> str:
@@ -396,7 +387,7 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
                 ", ".join(sorted({c for f in mine for c in f.channel_ids})),
             )
         )
-    body = f"<p>{say('can_conditions_compared', comparison_text=esc(comparison_text(inputs)))}</p>"
+    body = f"<p>{say('compare_answer', comparison_text=esc(comparison_text(inputs)))}</p>"
     body += table_html(
         say("condition_columns"),
         rows,
@@ -411,23 +402,21 @@ def conditions_section(inputs: PageInputs, figures: object) -> Section:
     body += note_html(left_out) if left_out else ""
     if any(f.image_kind != VOLUME for f in files):  # else the note says why nothing is shown
         body += conditions_overview(inputs, figures)
-    intro = say("conditions_intro")
-    headline = design_text(inputs)
-    return Section("conditions", "Conditions", (), headline, intro, body)
+    reading = say("conditions_intro"), say("conditions_assume")
+    return Section("conditions", say("conditions_title"), (), design_text(inputs), *reading, body)
 
 
 LIMITS = say("limits")
 
 
 def limits_section() -> Section:
-    """Return "What it cannot tell"."""
+    """Return "What can this page not tell?"."""
     body = '<ul class="checked">' + "".join(f"<li>{esc(t)}</li>" for t in LIMITS) + "</ul>"
-    intro = say("limits_intro")
-    return Section("limits", say("limits_title"), (), "", intro, body)
+    return Section("limits", say("limits_title"), (), say("limits_intro"), "", "", body)
 
 
 def provenance_section(inputs: PageInputs, outputs: Sequence[str]) -> Section:
-    """Return "Provenance and files": the manifest, versions, settings and records used."""
+    """Return the provenance: the manifest, versions, settings and records used."""
     m = inputs.manifest
     facts = [
         (say("run_manifest_sha_256"), inputs.manifest_sha256),
@@ -449,8 +438,8 @@ def provenance_section(inputs: PageInputs, outputs: Sequence[str]) -> Section:
     ]
     body += f"<h3>{say('settings_recorded')}</h3>" + table_html(("setting", "value"), settings)
     body += f"<h3>{say('output_files')}</h3>" + table_html(("file",), [(name,) for name in outputs])
-    intro = say("provenance_intro")
-    return Section("provenance", say("provenance_title"), (), "", intro, body)
+    how, title = say("provenance_intro"), say("provenance_title")
+    return Section("provenance", title, (), say("provenance_answer"), how, "", body)
 
 
 __all__ = [

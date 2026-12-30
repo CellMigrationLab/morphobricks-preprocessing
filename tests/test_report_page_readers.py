@@ -19,7 +19,7 @@ from morphobricks_preprocessing.illumination_text import what_to_do
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_kit import esc
-from morphobricks_preprocessing.report_page import _checked_card, _overviews
+from morphobricks_preprocessing.report_page import _checked_card, _overviews, _sections
 from morphobricks_preprocessing.report_page_actions import actions, todo_card
 from morphobricks_preprocessing.report_page_design import (
     NOT_DESCRIBED,
@@ -86,8 +86,10 @@ def test_cleaning_is_for_a_shadow_and_the_alignment_for_dark_corners(uneven, sha
     steps = " ".join(what_to_do("", data))
     assert ("clean the light path" in steps) is shadow
     assert ("field stop" in steps) is uneven
-    assert "flat-field (shading) correction" in steps and "positions" not in steps
-    assert "If it is the light: before you measure" in steps  # never without that condition
+    assert "flat-field correction" in steps and "positions" not in steps
+    assert (
+        "If it is the light, correct it before you measure" in steps
+    )  # never without that condition
     assert "If it is the sample, do not correct it." in steps
 
 
@@ -307,7 +309,8 @@ def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
 def test_the_map_shows_the_measure_that_raised_the_flag(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
     assert flagged_measures(found, shared_shifts(inputs, found)) == {"DNA": "p_high"}
-    maps = {key: markup for key, _, markup in _overviews(with_findings(inputs, found), True)}
+    page = with_findings(inputs, found)
+    maps = {o.key: o.card for o in _overviews(page, _sections(page, (), Figures([], 0, [])), ())}
     assert "DNA: brightest pixels of each image" in maps["image-map"]
     calm = intensity({"A": {"day1": SPREAD}})
     assert flagged_measures(calm, []) == {}
@@ -318,5 +321,5 @@ def test_the_median_with_the_glass_and_the_one_without_are_named(inputs):
     found = replace(inputs.findings.intensity, tissue=True)
     page = replace(inputs, findings=replace(inputs.findings, intensity=found))
     markup = conditions_overview(page, Figures([], 1000, []))
-    assert "lowest repeat median, with the glass" in markup
+    assert "lowest median, with the glass" in markup
     assert "The bare glass is included here" in markup

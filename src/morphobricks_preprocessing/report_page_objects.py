@@ -203,7 +203,7 @@ def objects_lines(inputs: PageInputs) -> list[str]:
         elif c.cut:
             text += say("border_some")
         if left := total - len(c.whole):
-            text += say("unchecked", left=left)
+            text += say("without_checked_mask", left=left)
         lines.append(text)
     ends = stack_ends(inputs)
     for c in stack_counts(inputs):
@@ -302,7 +302,7 @@ def _found(inputs: PageInputs, found: list[Counts]) -> str:
             also = "" if c.cut_share is None else (
                 say("few_border_share", cut_share=percent_text(c.cut_share))
             )  # fmt: skip
-            text += say("few_cut", name=c.name, n=len(cut), few=len(c.few), limit=FEW, also=also)
+            text += say("few_cut", name=c.name, n=len(cut), limit=FEW, also=also)
     if any(path in c.empty for c in found for path in c.few):
         text += say("few_none")
     text += _where(inputs, found)
@@ -339,7 +339,7 @@ def _table(inputs: PageInputs, found: list[Counts]) -> str:
     )
     if len(files) > OPEN_ROWS:
         table = (
-            f"<details><summary>{esc(say('all_images', n=len(files)))}</summary>{table}</details>"
+            f"<details><summary>{esc(say('all_n_images', n=len(files)))}</summary>{table}</details>"
         )
     return table + note_html(_how_counted(found))
 
@@ -375,10 +375,10 @@ def count_text(value: float) -> str:
 
 def percent_text(share: float) -> str:
     """Return a share as a whole percentage, 0 and 100 % only when exact."""
-    rounded = round(100 * share)
-    if rounded == 0 and share > 0:
+    percent = 100 * share
+    if 0 < percent < 1:
         return say("less_1")
-    return say("more_99") if rounded == 100 and share < 1 else f"{rounded} %"
+    return say("more_99") if 99 < percent < 100 else f"{percent:.0f} %"
 
 
 __all__ = [

@@ -81,6 +81,7 @@ allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/morphobricks_preprocessing"]
+exclude = ["src/morphobricks_preprocessing/report_text/examples"]
 
 [tool.morphobricks.changelog]
 heading = "## v{version} ({date})"

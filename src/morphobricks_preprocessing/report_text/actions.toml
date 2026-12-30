@@ -6,7 +6,6 @@ is brighter even when all is stained the same."""
 one_thin = "1 image with much less tissue than the others"
 many_saturated = "many of them are saturated"
 image_saturated = "this image is saturated"
-fold = "{low} to {high}-fold"
 shift_found = """
 {repeat} is the dimmest repeat in each of the {count} conditions compared. The brightest repeat
 is {size} brighter ({statistic}).{intensity}"""
@@ -16,14 +15,13 @@ and repeat."""
 shift_two_repeats = " With two repeats, nothing says which of them is the unusual one."
 shift_steps = [
     """
-Look up how {channel} was stained and imaged in each repeat: staining batch, exposure, laser or
-lamp power.""",
+Look up how {channel} was stained and imaged in each repeat: staining batch, exposure, laser or lamp
+power.""",
     """
-If that differed: for this channel, compare the conditions inside each repeat, then see whether
-the difference between them is the same in every repeat.""",
+If that differed, compare the conditions within each repeat, then see whether the difference is the
+same in every repeat.""",
     """
-If it did not differ, the samples themselves may differ. Keep the images and note the
-difference.""",
+If it did not differ, the samples themselves may differ. Keep the images and note the difference.""",
 ]
 each_repeat = "each repeat"
 some_repeats = "{n} of its {total} repeats"
@@ -38,7 +36,6 @@ repeats_found = """
 condition.{intensity}"""
 the_others = " the others"
 image = "this image"
-typical_one = "a typical one"
 limit = "{fold:g}-fold or more"
 limit_hidden = ", or {hidden:g}-fold or more where a value is the highest the files can hold"
 images_found = """
@@ -55,7 +52,7 @@ images_columns = ["", "image", "channels", "differs most in", "of the others"]
 images_pair = "The two images of a pair have one grey range. {measures}"
 images_all = "All {n} images, the strongest first"
 images_title_some = "Look at {shown} images first, of {n} that stand out"
-images_title = "Look at {n:,} {n:image/images} that {shown:stands/stand} out"
+images_stand_out = "Look at {n:,} {n:image/images} that {shown:stands/stand} out"
 images_compare = "Compare the pairs below"
 images_open = "Open these images and a few others of their repeat (no picture could be shown)"
 images_steps = [
@@ -63,9 +60,9 @@ images_steps = [
 {look}: out of focus, debris, an empty field, another exposure, or only more or less stained
 material?""",
     """
-If an image is faulty, leave it out and run preprocessing again. In the notebook: list it under
-“Exclude images” on the first page. On the command line: whoever runs the program adds --exclude
-IMAGE to the describe, check and run commands.""",
+If an image is faulty, you can leave it out and run preprocessing again. In the notebook: list it
+under “Exclude images” on the first page. On the command line: whoever runs the program adds
+--exclude IMAGE to the describe, check and run commands.""",
     "If the difference is real, for example little stained material, keep the image.",
 ]
 swapped_title = "Channels may be swapped"
@@ -90,8 +87,6 @@ in_tables = "In the tables: {code}."
 open_section = "Open “{title}” under All the details."
 section_title = "{title}: something to check"
 what_do = "What to do"
-what_not_checked = ", and what was not checked"
-before_you_analyse = "Before you analyse"
 nothing_else = "Nothing else was flagged by"
 nothing_flagged = "No check flagged anything to look at."
 few_checks = " the few checks that were made."
@@ -104,7 +99,7 @@ steps = [
     "See the map of repeats below: which channel, which condition?",
     """
 Look at the images of those repeats: less in the image, a different focus or a different staining?""",
-    "If one repeat is faulty, leave it out. If not, keep it: repeats do vary.",
+    "If a repeat is faulty, you can leave it out. Repeats also differ when nothing is wrong.",
 ]
 short = "repeats {shifts}differ in {more}"
 

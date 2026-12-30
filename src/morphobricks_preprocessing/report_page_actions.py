@@ -289,7 +289,7 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
     title = (
         say("images_title_some", shown=shown, n=len(found))
         if len(found) > shown
-        else say("images_title", n=len(found), shown=shown)
+        else say("images_stand_out", n=len(found), shown=shown)
     )
     text = _images_text(inputs, intensity, found)
     pairs = [p for key, p in inputs.pictures.items() if key.startswith("image-")]
@@ -502,7 +502,7 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
     found += mask_cards(inputs, set_apart(inputs))
     answered = {key for a in found for key in a.sections}
     for s in sections:
-        # "The data" holds the run's warnings, and each of them has a card of its own.
+        # The first section holds the run's warnings, and each of them has a card of its own.
         if s.key not in {*answered, "data"} and {"check", "problem"} & set(s.chips):
             kind = "problem" if "problem" in s.chips else "check"
             steps = (say("open_section", title=s.title),)

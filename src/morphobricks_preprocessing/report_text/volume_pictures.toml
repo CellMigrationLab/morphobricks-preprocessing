@@ -1,15 +1,14 @@
 # The notes on the pictures of Z-stacks.
 
-left_out = "not shown: over the page's limits for pictures"
+over_limits = "not shown: over the page's limits for pictures"
 gone = """
 The pictures of the Z-stacks were made during the run, and the page that held them is not in the
 output folder any more. Run preprocessing again to see them."""
 mask_changed = "it was drawn with a mask file that was refused, or changed since the run"
-one_plane = "One plane"
+one_plane = "One slice"
 maximum_projection = "Maximum projection"
 first_time_point = ", first time point"
 at_first_time_point = " at the first time point"
 not_shown = "not shown"
 others_read = "{present:,} of {expected:,}; the {left:,} others read as {fill}"
 not_kept = "it was not kept"
-smaller = "Shown smaller, at {width} × {height} pixels, to keep the page small."

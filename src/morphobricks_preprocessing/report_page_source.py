@@ -418,7 +418,7 @@ def _page_from(
 def _groups(rows: _Rows, findings: Findings) -> RepeatGroups:
     """Pool each repeat only when the checks could be recomputed with the recorded versions."""
     if findings.intensity is None:
-        return RepeatGroups(note=say("no_pooled_values", reason=findings.reason))
+        return RepeatGroups(note=say("no_pooled_because", reason=findings.reason))
     return rows.groups()
 
 
@@ -476,7 +476,7 @@ def _unavailable(manifest: object) -> Findings | None:
     if differ:
         return Findings(
             UNAVAILABLE,
-            reason=(say("other_versions") + ", ".join(differ) + say("other_versions_end")),
+            reason=say("other_versions", versions=", ".join(differ)),
         )
     return None
 

@@ -1,12 +1,12 @@
 # MorphoBricks preprocessing report
 
-Experiment folder images: what preprocessing recorded, what was checked and what to inspect before analysis.
+Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-A snapshot of the run of 2026-12-29T20:53:06+00:00, written by the run. Your images were read, not changed. This page makes no network request. The record it describes is named under Provenance and files.
+This page describes the run of DATE, written by the run. Your images were not changed. The page works without internet.
 
-## The experiment
+## What is in this experiment?
 
-In short: enough biological repeats to check a difference between conditions; 3 things to look at before you analyse.
+In short: enough biological repeats to check a difference between conditions; 3 things to look at before you analyse, and what was not checked.
 
 - 6 images. Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
 
@@ -14,9 +14,9 @@ In short: enough biological repeats to check a difference between conditions; 3 
 
 - No mask is recorded in this run.
 
-- Every image is a movie: 12 time points.
+- Every image is a film: 12 time points.
 
-- The time between time points is not recorded in 6 of 6 movies: without it, no speed can be given.
+- The time between time points is not recorded in 6 of 6 films: without it, no speed can be given.
 
 - No saturated pixels found. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
 
@@ -30,23 +30,23 @@ What was found: 1 time point darker than the ones before and after; 1 of 6 films
 
 ## Before you analyse: 3 things to look at, and what was not checked
 
-⚠️ Please check1 time point darker than the one before and after, in 1 film⚠️ Please check1 of 6 films grows steadily dimmer, 2-fold or more⚠️ Please checkNo control is marked. Is DMSO the control?
+⚠️ Please check1 time point darker than the one before and after, in 1 film⚠️ Please check1 of 6 films gets steadily dimmer, 2-fold or more⚠️ Please checkNo control is marked. Is DMSO the control?
 
-➖ Not checked Image quality not fully checked: each movie was judged as a whole, and over time only its brightness was checked: a blurred or shifted time point is not seen.
+➖ Not checked Image quality not fully checked: each film was judged as a whole, and over time only its brightness was checked: a blurred or shifted time point is not seen.
 
-## What was checked
+## What was checked?
 
-Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare single objects or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one recording belong together: they are neither repeats nor separate images, so count the recording once.
+Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare single objects or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one film belong together: they are neither repeats nor separate images, so count the film once.
 
-Before you compare, solve these first. Each can look like a difference between conditions, or hide one:
+Before you compare, look at these. Each can look like a difference between conditions, or hide one:
 
 - 1 time point darker than the one before and after, in 1 film
 
-- 1 of 6 films grows steadily dimmer, 2-fold or more
+- 1 of 6 films gets steadily dimmer, 2-fold or more
 
 Uneven light and fixed shadows: Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
 
-Weak signal cut off at 0: none found. Not looked for in decimal numbers.
+Weak signal cut off at 0: none found.
 
 The same image twice: none found, of 6 files. Only exact copies of a file are found, not an image saved again by another program.
 
@@ -54,11 +54,11 @@ Not judged in any image: focus, debris, bleed-through of one stain into another 
 
 ### Checked, and nothing found
 
-Are the stains in the right order? ✅ No warnings6 channels of single technical repeats compared: each looks like the same channel of the other repeats.Biological repeats ✅ No warningsno difference flagged among the conditions compared
+Are the stains in the right order? ✅ No warnings6 channels of single technical repeats compared: each looks like the same channel of the other repeats.How do the biological repeats compare, in numbers? ✅ No warningsno difference flagged among the conditions compared
 
 ### Not checked, or only in part
 
-The data ➖ Partly checked6 images; 2 conditions, 3 biological repeats in each; no warning recorded.Images to check ➖ Partly checkedimages not compared with each other (no group has 5 images or more); each was checked on its own
+What was read from the files? ➖ Partly checked6 images; 2 conditions, 3 biological repeats in each; no warning recorded.Which images need a look? ➖ Partly checkedimages not compared with each other (no group has 5 images or more); each was checked on its own
 
 ⚠️ Please check 1 of 3
 
@@ -70,7 +70,7 @@ The light, the shutter or the focus may have failed there, or the sample was mov
 
 - Open the film at this time point and at the ones before and after it: is it empty, dark in some slices only, or shifted?
 
-- If it is faulty, leave this time point out of what you measure over time.
+- If it is faulty, you can leave this time point out of what you measure over time.
 
 - Look at the other time points too: this check sees only the brightest pixels of each.
 
@@ -86,9 +86,9 @@ Named when the brightest pixels are below 85 % of both neighbours and the drop i
 
 ⚠️ Please check 2 of 3
 
-## 1 of 6 films grows steadily dimmer, 2-fold or more
+## 1 of 6 films gets steadily dimmer, 2-fold or more
 
-A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Do not compare brightness between time points until you know which. The images cannot say which it is.
+A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. The images cannot say which it is.
 
 ### What to do
 
@@ -116,9 +116,9 @@ The description does not say what each condition is compared with, so later step
 
 - If there is no control, nothing needs to be done.
 
-## Films: first, middle and last time point, or a dark one and its neighbours
+## Does a film change over time, or hold a faulty time point?
 
-Look for a time point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures are small and show three time points only, and only the brightness was checked over time: play each film from start to end. The pictures of one film share one grey range. Films with a dark time point come first, with the ones before and after it.
+1 time point darker than the ones before and after; 1 of 6 films steadily dimmer over time.
 
 ### DMSO/day2/film.ome.tif
 
@@ -240,21 +240,31 @@ Tubulin over timebrightest pixelsmiddle brightness
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 685 at time point 12 (0.34×). Lowest 685 (time point 12), highest 2,015 (time point 1).
 
-Each point of a graph is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Do not compare brightness between time points until you know which. A sudden change can be a fault.
+**How to read this, and what it assumes**
+
+Each film is shown by its first, middle and last time point, with one grey range. Look for a time point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures are small and show three time points only, and only the brightness was checked over time: play each film from start to end. Films with a dark time point come first, and are shown by it and its neighbours. Each point of a graph is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault.
+
+This assumes: the light and the exposure stayed the same through each film.
 
 ## How far do the repeats differ?
 
-Each square compares the biological repeats of one condition in one channel. This assumes that all were imaged with the same settings.
+No difference flagged among the conditions compared.
 
 Difference between the biological repeats. Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
-## Uneven light and fixed shadows
+**How to read this, and what it assumes**
+
+Each square compares the biological repeats of one condition in one channel.
+
+This assumes: all repeats were imaged with the same settings. Only then does a difference come from the staining or the biology.
+
+## Is the light even across the image?
 
 Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
 
-## Every image on one map
+## Which images are unlike the others?
 
-One square per image, coloured against the middle image of its condition. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+Images not compared with each other (no group has 5 images or more); each was checked on its own.
 
 Tubulin
 
@@ -262,9 +272,15 @@ dimmer brighter than the middle image of its condition (ends: 2.4× or more)flag
 
 Tubulin: middle brightness of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 1 per repeat.
 
-## One image per condition
+**How to read this, and what it assumes**
 
-One example of each condition, each with its own display range.
+One square per image, coloured against the middle image of its condition. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+
+This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+
+## What does each condition look like?
+
+One example image of each condition.
 
 Tubulin20 µm
 
@@ -274,13 +290,17 @@ Tubulin20 µm
 
 drug film.ome.tif · time point 1 · Tubulin · grey range 184 to 1,862
 
+**How to read this**
+
+Each picture has its own display range, so brightness cannot be compared between them. The images were chosen by a rule, not because they are typical.
+
 ## All the details
 
-## The data
+## What was read from the files?
 
 ➖ Partly checked
 
-What the run recorded about the images: the design, the sizes, the calibration and the channels, and the warnings the run gave. Check that the counts are the experiment you described; a missing or extra image changes every later comparison.
+6 images; 2 conditions, 3 biological repeats in each; no warning recorded.
 
 conditions: 2biological repeats: 3technical repeats, all conditions: not describedimages: 6time points x slices, all images: 72channels: 1
 
@@ -368,13 +388,19 @@ drug/day2/film.ome.tif | 12 | not recorded | no time step in the image metadata
 
 drug/day3/film.ome.tif | 12 | not recorded | no time step in the image metadata
 
-Read from the image metadata, never guessed. Times within 1% of each other count as the same; images and conditions with different times are the warning different_frame_intervals (the run goes on). An image without a recorded time is not compared; a time-lapse where only some images record one is the warning missing_frame_interval. Frames are regular when every step is within 5% of the mean step.
+Read from the image metadata, never guessed. Times within 1% of each other count as the same; images and conditions with different times are the warning different_frame_intervals (the run goes on). An image without a recorded time is not compared; a film where only some images record one is the warning missing_frame_interval. Frames are regular when every step is within 5% of the mean step.
+
+**How to read this, and what it assumes**
+
+What the run recorded about the images: the design, the sizes, the calibration and the channels, and the warnings the run gave. Check that the counts are the experiment you described; a missing or extra image changes every later comparison.
+
+This assumes: the folders say what was done, and the image files hold the right sizes: the design is read from the first, the calibration from the second or from you.
 
 ## Are the stains in the right order?
 
 ✅ No warnings
 
-Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every unit is not seen. This assumes that most wells or dishes are right. If a channel is flagged, open its images and check the acquisition.
+6 channels of single technical repeats compared: each looks like the same channel of the other repeats.
 
 channel ID | declared name | names in the image headers
 
@@ -384,43 +410,45 @@ Tubulin | none | none in the headers
 
 condition | biological repeat | technical repeat | channel IDs | header names | images
 
-DMSO | day1 | not described | Tubulin | - | 1
+DMSO | day1 | not described | Tubulin | none | 1
 
-DMSO | day2 | not described | Tubulin | - | 1
+DMSO | day2 | not described | Tubulin | none | 1
 
-DMSO | day3 | not described | Tubulin | - | 1
+DMSO | day3 | not described | Tubulin | none | 1
 
-drug | day1 | not described | Tubulin | - | 1
+drug | day1 | not described | Tubulin | none | 1
 
-drug | day2 | not described | Tubulin | - | 1
+drug | day2 | not described | Tubulin | none | 1
 
-drug | day3 | not described | Tubulin | - | 1
-
-Result: 6 channels of single technical repeats compared: each looks like the same channel of the other repeats.
+drug | day3 | not described | Tubulin | none | 1
 
 Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other units, robust spread at least 0.2 log units; a swap when two channels of a unit look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
-## Biological repeats
+**How to read this, and what it assumes**
+
+Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every well or dish is not seen. If a channel is flagged, open its images and check the acquisition.
+
+This assumes: most wells or dishes are right.
+
+## How do the biological repeats compare, in numbers?
 
 ✅ No warnings
 
-The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: it can come from the acquisition, the staining or the biology, and this does not say which repeat is unusual. This assumes that all repeats were imaged with the same settings. Conditions are never compared with each other here.
+No difference flagged among the conditions compared.
 
 conditions: 2with 2 or more repeats: 2compared (a ratio in at least one measurement): 2differences flagged: 0
-
-Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
 
 ### Every comparison
 
 condition | channel | measurement | fold | dimmest | brightest | flagged
 
-DMSO | Tubulin | brightest pixels | 1.1 | day2 (1907) | day1 (2093)
+DMSO | Tubulin | brightest pixels | 1.1 | day2 (1907) | day1 (2093) | no
 
-drug | Tubulin | brightest pixels | 1.09 | day2 (1907) | day1 (2083)
+drug | Tubulin | brightest pixels | 1.09 | day2 (1907) | day1 (2083) | no
 
-DMSO | Tubulin | middle brightness | 1 | day1 (202) | day1 (202)
+DMSO | Tubulin | middle brightness | 1 | day1 (202) | day1 (202) | no
 
-drug | Tubulin | middle brightness | 1 | day1 (202) | day1 (202)
+drug | Tubulin | middle brightness | 1 | day1 (202) | day1 (202) | no
 
 Tubulin
 
@@ -430,17 +458,17 @@ Tubulin: middle brightness of each image. Each point is one image, over all its 
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
-DMSO | day1 | DMSO/day1/film.ome.tif | 202 | 2093
+DMSO | day1 | DMSO/day1/film.ome.tif | 202 | 2093 | none
 
-DMSO | day2 | DMSO/day2/film.ome.tif | 202 | 1907
+DMSO | day2 | DMSO/day2/film.ome.tif | 202 | 1907 | none
 
-DMSO | day3 | DMSO/day3/film.ome.tif | 202 | 2001
+DMSO | day3 | DMSO/day3/film.ome.tif | 202 | 2001 | none
 
-drug | day1 | drug/day1/film.ome.tif | 202 | 2083
+drug | day1 | drug/day1/film.ome.tif | 202 | 2083 | none
 
-drug | day2 | drug/day2/film.ome.tif | 202 | 1907
+drug | day2 | drug/day2/film.ome.tif | 202 | 1907 | none
 
-drug | day3 | drug/day3/film.ome.tif | 202 | 2002
+drug | day3 | drug/day3/film.ome.tif | 202 | 2002 | none
 
 ### All pixels of each repeat together
 
@@ -464,11 +492,17 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 Tubulin: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
 
-## Images to check
+**How to read this, and what it assumes**
+
+The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: this does not say which repeat is unusual, nor why. Conditions are never compared with each other here. Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
+
+This assumes: all repeats were imaged with the same settings. Only then does a difference come from the staining or the biology.
+
+## Which images need a look?
 
 ➖ Partly checked
 
-Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier. This assumes that most images of a repeat are good.
+Images not compared with each other (no group has 5 images or more); each was checked on its own.
 
 groups (condition, repeat, channel): 6with fewer than 5 images (not compared): 6images flagged: 0notes (checks that could not be made): 0
 
@@ -482,9 +516,15 @@ channel | highest value | image | pixels at it
 
 Tubulin | 2,120 | DMSO/day1/film.ome.tif | 1
 
-## Image measures, for image analysts
+**How to read this, and what it assumes**
 
-Measures of how each channel plane looks, recorded in image_qc.csv. They describe; no threshold, ranking or exclusion is applied. A blank value is shown as blank with the recorded reason, never as zero.
+Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier.
+
+This assumes: most images of a repeat are good.
+
+## What do the image measures say? (For image analysts)
+
+13 measures of 72 planes: they describe the images, and none is judged.
 
 channel planes: 72metrics: 13
 
@@ -750,7 +790,7 @@ drug | day3 | 12 | 0 | 0.238175 | 0.209917 | 0.265623
 
 Local variance, median tile
 
-Local variance, median tile (local_focus_median, 0 or more): Median over an 8 x 8 grid of tiles of each tile's variance over the squared mean.
+Local variance, median tile (local_focus_median, 0 or more): Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean.
 
 Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
@@ -826,19 +866,29 @@ drug | day2 | 12 | 0 | 0.801676 | 0.772897 | 0.831112
 
 drug | day3 | 12 | 0 | 0.634658 | 0.402246 | 0.77492
 
-## Masks
+**How to read this, and what it assumes**
+
+Measures of how each image looks, recorded in image_qc.csv: one value for each plane (one channel of one slice at one time point). These measures leave no image out. Two of them are also used to look for missing outlines: the Otsu separation and the share above the Otsu threshold. A blank value is shown as blank with the recorded reason, never as zero.
+
+This assumes: the images you compare have the same pixel size, camera and settings: these change most of the measures.
+
+## Can the mask files be used?
 
 ➖ Not applicable
 
-The masks the run recorded and what the mask step checked: that each file opens and holds what was declared (outlines with one number per object, tissue or not, or parts numbered by their object). Whether the outlines fit the image is not checked.
+No mask recorded.
 
-No mask.
+**How to read this, and what it assumes**
 
-## Conditions
+Whether each mask file opens and holds what you declared: outlines with one number per object, tissue or not, or parts numbered by their object. Whether the outlines fit the image is not checked.
 
-What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive only: no condition is compared with another and no test is made.
+This assumes: each mask file has the name of its own image: the names pair them.
 
-Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare single objects or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one recording belong together: they are neither repeats nor separate images, so count the recording once.
+## What does each condition hold?
+
+2 conditions, 3 biological repeats in each.
+
+Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare single objects or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one film belong together: they are neither repeats nor separate images, so count the film once.
 
 condition | compared with | biological repeats | technical repeats | images | planes | channels
 
@@ -846,7 +896,7 @@ DMSO | none | 3 | not described | 3 | 36 | Tubulin
 
 drug | none | 3 | not described | 3 | 36 | Tubulin
 
-The biological repeat is the unit of replication: images and planes are observations within a repeat, and a condition with more images is not better replicated. You can still compare single objects or images between conditions, as an exploration.
+The biological repeat is what counts: more images of the same repeat do not add a repeat. You can still compare single objects or images between conditions, as an exploration.
 
 ### How each condition was imaged
 
@@ -866,7 +916,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 Tubulin: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
 
-condition | biological repeats | planes | lowest repeat median | highest
+condition | biological repeats | planes | lowest median | highest
 
 DMSO | 3 | 36 | 202 | 202
 
@@ -874,9 +924,15 @@ drug | 3 | 36 | 202 | 202
 
 All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
 
-## What it cannot tell
+**How to read this, and what it assumes**
 
-What this page cannot tell you, whatever the chips say.
+What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive only: no condition is compared with another and no test is made.
+
+This assumes: each biological repeat is independent of the others (another animal, patient or culture), and all conditions were imaged with the same settings.
+
+## What can this page not tell?
+
+What this page cannot tell you, even when no warning is shown.
 
 - No warning means that the checks that were made found nothing. Each section says which checks could not be made.
 

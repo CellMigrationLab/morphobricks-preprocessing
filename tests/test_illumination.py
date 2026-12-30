@@ -173,7 +173,7 @@ def test_a_group_of_few_images_is_worded_without_a_word_on_shadows_found_or_not(
     for pattern in (FLAT, VIGNETTE):
         data = illumination_data([*group(pattern, images=12), *many])
         page = SimpleNamespace(run_report={FIELD: data}, manifest=SimpleNamespace(files=()))
-        shown, lines = illumination_overview(page)[2], "\n".join(light_lines({FIELD: data}))
+        shown, lines = illumination_overview(page).card, "\n".join(light_lines({FIELD: data}))
         assert esc(FEW_IMAGES) in shown and FEW_IMAGES in lines
         assert "not judged" in shown and NOTHING not in lines and esc(NOTHING) not in shown
         assert (NOTHING_SOME in lines) == (pattern is FLAT)
@@ -317,7 +317,7 @@ def with_page(out, root):
 
 def card(out, root):
     inputs = recorded_page_inputs(out, root, ((), (None, "")))
-    return illumination_overview(inputs)[2]
+    return illumination_overview(inputs).card
 
 
 @pytest.fixture(scope="module")
@@ -479,10 +479,10 @@ def test_a_stopped_report_with_the_key_is_refused_as_without_it(ran, tmp_path):
 def test_nothing_found_is_said_only_for_what_was_assessed():
     clean = SimpleNamespace(run_report={FIELD: illumination_data(group(FLAT))})
     few = SimpleNamespace(run_report={FIELD: illumination_data(group(FLAT, images=5))})
-    assert esc(NOTHING) in illumination_overview(clean)[2]
-    assert esc(LIMITS[0]) in illumination_overview(clean)[2]
+    assert esc(NOTHING) in illumination_overview(clean).card
+    assert esc(LIMITS[0]) in illumination_overview(clean).card
     assert set(WHY) == light.REASONS
-    assert esc(NOTHING) not in illumination_overview(few)[2]
-    assert "fewer than 10 images" in illumination_overview(few)[2]
+    assert esc(NOTHING) not in illumination_overview(few).card
+    assert "fewer than 10 images" in illumination_overview(few).card
     assert light_card(clean) == light_card(few) == []
     assert light_text(clean) == NOTHING and "fewer than 10 images" in light_text(few)

@@ -291,14 +291,16 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
             fold_text(c, intensity.settings.repeat_fold_limit),
             _repeat_value(inputs, c, c.lowest),
             _repeat_value(inputs, c, c.highest),
-            "yes" if intensity.is_named(c) else "",
+            "yes" if intensity.is_named(c) else "no",
         )
         for c in found
     ]
     if not rows:
         return ""
     headers = ("condition", "channel", "measurement", "fold", "dimmest", "brightest", "flagged")
-    return (f"<h3>{say('every_comparison')}</h3>") + table_html(headers, rows, numeric=(3,))
+    return (f"<h3>{say('every_comparison')}</h3>") + table_html(
+        headers, rows, numeric=(3,), first=5
+    )
 
 
 def _repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | None) -> str:

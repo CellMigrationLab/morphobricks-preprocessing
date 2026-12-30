@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ._report_text import texts
-from .image_qc import METRICS
+from .image_qc import METRICS, TILE_GRID
 
 say = texts("qc")
 
@@ -72,7 +72,11 @@ LOG_SCALE = (
 def _info(metric: str) -> MetricInfo:
     """Return the entry of ``metric``: ``correlation_4`` is the correlation at 4 pixels."""
     name, _, lag = metric.rpartition("_")
-    text = say("correlation", lag=lag) if name == "correlation" else say(metric)
+    text = (
+        say("correlation", lag=lag)
+        if name == "correlation"
+        else say(metric, grid=TILE_GRID, tiles=TILE_GRID**2)
+    )
     return MetricInfo(metric, **text, log_scale=metric in LOG_SCALE)
 
 

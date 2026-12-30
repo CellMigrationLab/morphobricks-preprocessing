@@ -2,13 +2,13 @@
 
 not_in_run = "Not assessed in this run: its report holds no light check."
 nothing = """
-Nothing found: no fixed shadow, and no corner more than 20 % darker than the centre, in what was
-assessed."""
+Nothing found: no fixed shadow, and no corner more than {percent:.0f} % darker than the centre, in
+what was assessed."""
 nothing_some = "Nothing found in what was assessed."
 few_images = """
-Where a repeat has {light_fewest} to {min_images} images, only strong uneven light is looked for
-(a corner more than {percent:.0f} % darker than the centre; this limit is provisional), and no
-fixed shadow: with so few images, a sample that lies in one place looks like one."""
+With {light_fewest} to {min_images} images in a repeat, only strong uneven light is looked for: a
+corner more than {percent:.0f} % darker than the centre (provisional limit). Fixed shadows are not
+looked for, because a sample that lies in one place looks the same."""
 limits = [
     """
 Pixel values are used as stored: a camera offset (the value of an image without light) is not
@@ -43,13 +43,13 @@ clean = """
 If the shadow is dirt, not your sample: clean the light path (camera window, filters, objective)
 before the next acquisition."""
 correct = """
-If it is the light: before you measure intensities in these images, use a flat-field (shading)
-correction made for this repeat and channel (for example with BaSiC or CellProfiler), from blank
-images if you have them. One made from the images themselves can also remove a pattern of the
-sample. If it is the sample, do not correct it. Preprocessing corrects nothing."""
+If it is the light, correct it before you measure brightness: use a flat-field correction for this
+repeat and channel, made from blank images if you have them (for example in BaSiC or CellProfiler).
+One made from the images themselves can also remove a pattern of the sample. If it is the sample, do
+not correct it. Preprocessing corrects nothing."""
 until_then = """
-Until you know, do not compare the brightness in a dark area with that elsewhere in the image,
-also not inside one repeat."""
+Until you know, a difference in brightness between a dark area and the rest of the image can come
+from the light, also inside one repeat."""
 every = "all images (repeats not described)"
 at_least_one_corner = "At least one corner is"
 corners = "The corners are"
@@ -86,9 +86,9 @@ images_not_read = """
 images were taken over from an earlier run without reading them again. To check them, run again
 and recompute everything (command line: --mode full)"""
 same_scene = """
-every image is bright at the same place, as in one position imaged many times, with a bright
-reflection or with a sample that always lies in the middle, so the light cannot be told from the
-sample. A shadow may be there: look at a few images"""
+every image is bright at the same place, so the light cannot be told from the sample. This happens
+with one position imaged many times, a reflection, or a sample always in the middle. A shadow may be
+there: look at a few images"""
 no_light = """
 the usual image has nearly the same value everywhere, as with few labelled objects on an even
 background, in images already corrected or in saturated images, so a shadow would not show"""

@@ -28,7 +28,7 @@ from .report_limits import ReportLimits
 from .report_page_design import condition_text, messages_html, picture_html
 from .report_page_findings import recorded_value, unbound_fold
 from .report_page_front import listed_time_points, series_of, time_of
-from .report_page_model import PageInputs
+from .report_page_model import Overview, PageInputs
 from .report_page_repeats import HIGH
 from .report_page_svg import number, time_graph, times
 
@@ -231,30 +231,27 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
 
 
 def films_overview(
-    inputs: PageInputs, dark: Dark | None = None
-) -> tuple[str, str, str, str] | None:
-    """Return ``(anchor, title, intro, body)`` of the card on films; None without one."""
+    inputs: PageInputs, dark: Dark | None = None, answer: str = ""
+) -> Overview | None:
+    """Return the card on films; None without one. ``answer`` is what the checks of films found."""
     files = inputs.manifest.files
     shown, every = shown_films(files, listed_time_points(inputs), dark), films(files)
     body = "".join(_film(inputs, i, film) for i, film in enumerate(shown))
     if not body:
         return None
-    intro = say("intro")
+    how = say("intro")
     if any(film.dark for film in shown):
-        intro += say("dark_first")
+        how += say("dark_first")
     if len(shown) < len(every):
-        intro += say("films_left_out", n=len(shown), every=len(every))
+        how += say("films_left_out", n=len(shown), every=len(every))
     if any(f.image_kind == VOLUME and f.t_count > 1 for f in files):
-        intro += say("stacks_not_shown")
+        how += say("stacks_not_shown")
     left = sorted({film.name for film in every} - {film.name for film in shown})
     if left:
         body += f"<h3>{say('not_shown', n=len(left))}</h3>"
         body += messages_html(left, inputs.roots)
-    body += note_html(say("how_to_read"))
-    title = say("title")
-    if any(film.dark for film in shown):
-        title += say("title_dark")
-    return "films", title, intro, body
+    how += f" {say('graphs')}"
+    return Overview("films", say("title"), answer, body, how, say("assumes"))
 
 
 __all__ = [

@@ -89,10 +89,10 @@ def test_the_card_names_the_images_with_few_whole_objects(inputs):
         "Whole outlines in the middle image: worms: ctrl 9, drug 20. The images in the table have "
         "fewer than 10. With so few, one unusual outline can change an image's value, so that "
         "value is uncertain. These are outlines in the mask files: the segmentation may have "
-        "missed some worms. worms: 1 of these 2 images has 10 outlines or more, "
-        "but fewer than 10 that the image border does not cut (in the middle image it cuts 10 % of "
-        "them). There the border is the likely cause, not missed worms. An image without any "
-        "whole outline has no such value at all. All of them are in ctrl."
+        "missed some worms. worms: in 1 of these images, the border cuts so many "
+        "outlines that fewer than 10 are whole (in the middle image it cuts 10 % of them). There "
+        "the border is the likely cause, not missed worms. An image without any whole outline has "
+        "no such value at all. All of them are in ctrl."
     )
     assert "larger or stitched images" in card.steps[0]  # where the border is the cause
     assert "are there worms without an outline?" in card.steps[1]
@@ -310,7 +310,7 @@ def test_the_border_is_the_cause_only_where_enough_outlines_are_cut(inputs):
     assert "border is the likely cause" not in calm.found
     assert calm.steps[0].startswith("Open some of these images")
     cut = only(counted(inputs, {"w": [*[(20, 20)] * 4, (4, 9), (2, 8), 3]}))
-    assert "w: 2 of these 3 images have 10 outlines or more" in cut.found
+    assert "w: in 2 of these images, the border cuts so many outlines" in cut.found
     assert "in the middle image it cuts 50 % of them" in cut.found
 
 
@@ -339,7 +339,7 @@ def test_the_card_is_on_the_page_before_the_outlines(inputs):
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(page, set())}
     titles = [a.title for a in actions(replace(page, pictures=shown), [])]
     card = titles.index("Few whole outlines: worms in 1 of 3 images")
-    assert titles[card + 1] == "See whether the masks follow the image"
+    assert titles[card + 1] == "Do the masks follow the image?"
 
 
 def test_the_mask_step_writes_the_line_on_the_page(run):

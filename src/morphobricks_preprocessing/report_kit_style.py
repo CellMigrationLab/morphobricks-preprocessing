@@ -86,12 +86,14 @@ p, li, .meta { overflow-wrap: anywhere; }
 table { border-collapse: collapse; font-size: 13.5px; min-width: 50%; }
 th, td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--grid);
   vertical-align: top; white-space: nowrap; }
-th { color: var(--text-2); font-weight: 600; cursor: pointer; user-select: none; }
+th { color: var(--text-2); font-weight: 600; white-space: normal;
+  vertical-align: bottom; cursor: pointer; user-select: none; }
 th[aria-sort="ascending"]::after { content: " ▲"; font-size: 10px; }
 th[aria-sort="descending"]::after { content: " ▼"; font-size: 10px; }
 th.num { text-align: right; }
 td.num { font-variant-numeric: tabular-nums; text-align: right; }
-td:not(.num) { white-space: normal; overflow-wrap: anywhere; min-width: 18ch; }
+td:not(.num) { white-space: normal; overflow-wrap: break-word; min-width: 8ch; }
+td.long { overflow-wrap: anywhere; min-width: 18ch; }
 td:first-child:not(.num) { min-width: 12ch; }
 ul.significant li, .feature-head h4 { overflow-wrap: anywhere; }
 pre { background: var(--surface-2); padding: 10px 12px; border-radius: 8px; overflow-x: auto;

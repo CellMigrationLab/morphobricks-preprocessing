@@ -20,8 +20,7 @@ from .description_rules import SINGLE
 from .image_type import RGB
 from .intensity import IMAGE_CODES, IMAGE_INTENSITY_OUTLIER
 from .manifest_volume import VOLUME
-from .report_kit import esc, note_html, table_html
-from .report_limits import ReportLimits
+from .report_kit import esc, note_html, reading_html, table_html
 from .report_page_data import pixels_line
 from .report_page_design import (
     NO_CONDITION,
@@ -32,7 +31,7 @@ from .report_page_design import (
     short_comparison,
     shown_repeats,
 )
-from .report_page_front import in_named_series, quality_gap, series_facts
+from .report_page_front import in_named_series, not_looked_at, quality_gap, series_facts
 from .report_page_illumination import light_short
 from .report_page_imaging import (
     backgrounds,
@@ -44,7 +43,7 @@ from .report_page_imaging import (
     unmeasured,
 )
 from .report_page_masks import mask_facts
-from .report_page_model import Action, PageInputs, Shot
+from .report_page_model import Action, Overview, PageInputs, Shot
 from .report_page_objects import Counts, count_text, object_counts, stack_counts
 from .report_page_outlines import (
     doubtful_images,
@@ -81,11 +80,6 @@ def flagged_images(inputs: PageInputs) -> set[str]:
     }
 
 
-def _marks(limits: ReportLimits) -> str:
-    """Return what the column on the outlines says and does not say."""
-    return say("last_column", limits=limit_text(limits))
-
-
 def _spread(values: Sequence[float]) -> str:
     """Return ``middle (lowest to highest)`` of counts; one value alone when all are equal."""
     if not values:
@@ -95,8 +89,8 @@ def _spread(values: Sequence[float]) -> str:
     return text if low == high else f"{text} ({count_text(low)} to {count_text(high)})"
 
 
-def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
-    """Return one row per condition."""
+def _table(inputs: PageInputs, counts: Sequence[Counts]) -> tuple[str, str]:
+    """Return one row per condition, and how to read its column on outlines (empty without)."""
     files, repeats = inputs.manifest.files, shown_repeats(inputs)
     checked = any(f.image_kind != VOLUME for f in files) and inputs.findings.intensity is not None
     flagged, names, rows = flagged_images(inputs), condition_names(inputs), []
@@ -106,13 +100,13 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
         paths = [f.relative_path for f in mine]
         rows.append(
             (
-                say("all_images", no_condition=NO_CONDITION)
+                say("no_condition", no_condition=NO_CONDITION)
                 if condition == SINGLE
                 else names.get(condition, condition),
                 repeats[condition],
                 len(mine),
                 *(_spread([c.objects[p] for p in paths if p in c.objects]) for c in counts),
-                say("not_checked") if not checked else sum(p in flagged for p in paths),
+                say("unchecked") if not checked else sum(p in flagged for p in paths),
                 *([marks[condition]] if marks else []),
             )
         )
@@ -125,9 +119,11 @@ def _table(inputs: PageInputs, counts: Sequence[Counts]) -> str:
     )
     numeric = range(1, len(headers))
     table = table_html((*headers, *(["outlines"] if marks else [])), rows, numeric=numeric)
+    if not marks:
+        return table, ""
     never = named(never_checked(inputs, [c.name for c in counts]))
-    note = _marks(inputs.limits) + (say("never_checked", never=never) if never else "")
-    return table + (note_html(note) if marks else "")
+    note = say("last_column") + (say("never_checked", never=never) if never else "")
+    return table + note_html(note), say("outline_limits", limits=limit_text(inputs.limits))
 
 
 def _facts(inputs: PageInputs) -> list[str]:
@@ -194,21 +190,26 @@ def _found(inputs: PageInputs, counts: Sequence[Counts], cards: Sequence[Action]
 def experiment_card(inputs: PageInputs, cards: Sequence[Action] = ()) -> str:
     """Return the first card of the page; ``cards`` are what the page asks to look at."""
     counts, deep = object_counts(inputs)[0], stack_counts(inputs)
-    todo = say("things_to_look_at", n=len(cards)) if cards else say("nothing_to_look_at")
+    if cards:
+        apart = say("what_not_checked") if quality_gap(inputs) else ""
+        todo = say("things_to_look_at", n=len(cards), apart=apart)
+    else:
+        apart = say("some_not_made") if quality_gap(inputs) or not_looked_at(inputs) else ""
+        todo = say("nothing_to_look_at", apart=apart)
     body = f"<p>{say('answer', comparison=esc(short_comparison(inputs)), todo=todo)}</p>"
     body += "<ul>" + "".join(f"<li>{esc(line)}</li>" for line in _facts(inputs)) + "</ul>"
-    body += _table(inputs, [*counts, *deep])
+    table, outlines = _table(inputs, [*counts, *deep])
+    body, how = body + table, []
     if counts:
-        movie = say("movies_counted") if any(c.in_time for c in counts) else ""
+        film = say("films_counted") if any(c.in_time for c in counts) else ""
         only_cores = {c.name for c in counts} <= set(inputs.masks.cores)
-        missed = say("core_without_number") if only_cores else say("without_outline")
-        body += note_html(
-            say("how_counted", name=named([c.name for c in counts]), missed=missed, movie=movie)
-        )
+        missed = say("core_without_number") if only_cores else say("missed_object")
+        name = named([c.name for c in counts])
+        how.append(say("how_counted", name=name, missed=missed, film=film))
     elif inputs.masks.files and inputs.masks.relationships is None:
         body += note_html(say("run_mask_step"))
     if deep:
-        body += note_html(say("how_counted_stacks", name=named([c.name for c in deep])))
+        how.append(say("how_counted_stacks", name=named([c.name for c in deep])))
     uncovered = uncovered_line(inputs, [c.name for c in counts])
     if facts := [*mask_facts(inputs), *([uncovered] if uncovered else [])]:
         body += "<h3>Masks</h3><ul>" + "".join(f"<li>{esc(line)}</li>" for line in facts) + "</ul>"
@@ -216,6 +217,9 @@ def experiment_card(inputs: PageInputs, cards: Sequence[Action] = ()) -> str:
         body += f"<p>{say('found', found=esc(found))}</p>"
     if question := repeats_question(inputs):
         body += f"<p><strong>{esc(question)}</strong></p>"
+    if outlines:
+        how.append(outlines)
+    body += reading_html(" ".join(how), say("counts_assume") if counts or deep else "")
     return f'<section class="card" id="{ID}"><h2>{say("experiment")}</h2>{body}</section>'
 
 
@@ -243,19 +247,20 @@ def names_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
-def channels_overview(inputs: PageInputs, shots: Sequence[Shot]) -> tuple[str, str, str, str]:
-    """Return ``(anchor, title, intro, body)`` of one image in each of its channels."""
+def channels_overview(inputs: PageInputs, shots: Sequence[Shot]) -> Overview | None:
+    """Return the card with one image in each of its channels; None without a picture."""
     pictures = "".join(
         picture_html(inputs.pictures.get(s.key), f"{i}. {s.channels[0]}")
         for i, s in enumerate(shots, 1)
     )
-    title = say("channels_title")
-    intro = say("channels_how")
-    if shots:
-        entry = next(f for f in inputs.manifest.files if f.relative_path == shots[0].path)
-        if len(entry.channel_ids) > len(shots):
-            intro += say("channels_left_out", n=len(shots), channel_ids=len(entry.channel_ids))
-    return "channels", title, intro, f'<div class="pictures">{pictures}</div>' if pictures else ""
+    if not pictures:
+        return None
+    entry = next(f for f in inputs.manifest.files if f.relative_path == shots[0].path)
+    answer = say("channels_answer")
+    if len(entry.channel_ids) > len(shots):
+        answer += say("channels_left_out", n=len(shots), channel_ids=len(entry.channel_ids))
+    pictures = f'<div class="pictures">{pictures}</div>'
+    return Overview("channels", say("channels_title"), answer, pictures, say("channels_how"))
 
 
 __all__ = ["channels_overview", "experiment_card", "flagged_images", "names_card"]

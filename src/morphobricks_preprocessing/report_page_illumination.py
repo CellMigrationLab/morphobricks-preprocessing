@@ -34,7 +34,7 @@ from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc, note_html, table_html
 from .report_page_design import named
-from .report_page_model import About, Action, PageInputs
+from .report_page_model import About, Action, Overview, PageInputs
 from .size_checks import role_size
 from .validation import plural
 
@@ -213,18 +213,20 @@ def light_gap(inputs: PageInputs) -> str:
     return f"{TITLE}: {' '.join(lines)}" if lines else ""
 
 
-def illumination_overview(inputs: PageInputs) -> tuple[str, str, str]:
-    """Return ``(key, title, markup)`` of the card, as the page's other overview cards."""
+def illumination_overview(inputs: PageInputs) -> Overview:
+    """Return the card on the light: what was found, its pictures, and how to read them."""
     light = _light(inputs)
-    body = note_html(NOT_IN_RUN) if light is None else _body(light)
-    shown = light is not None and any("shadow" in entry for entry in light["groups"])
-    intro = note_html(say("intro")) if shown else ""  # nothing assessed: nothing to explain
-    markup = f'<section class="card overview" id="{KEY}"><h2>{esc(TITLE)}</h2>{intro}{body}'
-    return KEY, TITLE, markup + "</section>"
+    body, answer, title = "" if light is None else _body(light), light_text(inputs), say("question")
+    if light is None or not any("shadow" in entry for entry in light["groups"]):
+        return Overview(KEY, title, answer, body, "")  # nothing assessed: nothing to explain
+    how = " ".join(
+        [say("intro"), *(MEANING if any(map(flagged, light["groups"])) else ()), *LIMITS]
+    )
+    return Overview(KEY, title, answer, body, how, say("assumes"))
 
 
 def _body(light: Mapping) -> str:
-    """Return the observations with their pictures, what to do, and the table of values."""
+    """Return the observations with their pictures, what was not assessed, and the values."""
     found = observations(light)
     body = ""
     for told in found:
@@ -234,16 +236,12 @@ def _body(light: Mapping) -> str:
         elif told.picture_channel:
             body += note_html(NO_ROOM)
         body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences)
-    if found:
-        body += "".join(f"<p>{esc(sentence)}</p>" for sentence in MEANING)
-        body += note_html(say("what_to_do"))
-    elif any("shadow" in entry for entry in light["groups"]):
-        body += note_html(nothing(light))
-    notes = (*few_images(light), *weak_limits(light), *not_assessed(light))
-    body += "".join(note_html(line) for line in notes)
+    body += note_html(say("what_to_do")) if found else ""
     rows = [_row(entry) for entry in light["groups"] if "shadow" in entry]
-    if rows:
-        body += "".join(note_html(sentence) for sentence in LIMITS)
+    if rows:  # else the answer says why nothing was assessed
+        few = few_images(light) if found else ()  # without a finding, the answer says it
+        notes = (*few, *weak_limits(light), *not_assessed(light))
+        body += "".join(note_html(line) for line in notes)
         heads = say("columns")  # fmt: skip
         body += table_html(heads, rows, numeric=(2, 3, 4, 5), where="discovery_report.json")
     return body
@@ -255,7 +253,7 @@ def _row(entry: Mapping) -> tuple[object, ...]:
     if entry["shadow"]:
         shadow = (f"{100 * entry['shadow_depth']:.0f} %", f"{100 * entry['shadow_area']:.1f} %")
     corner = f"{entry['darkest_corner']:.2f}"
-    group = say("all_images") if entry["repeat_group"] == SINGLE else entry["repeat_group"]
+    group = say("of_all_images") if entry["repeat_group"] == SINGLE else entry["repeat_group"]
     return (group, entry["channel"], entry["images_used"], corner, *shadow)
 
 

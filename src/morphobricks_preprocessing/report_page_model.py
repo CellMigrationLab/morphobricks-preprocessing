@@ -35,6 +35,7 @@ from .mask_follow import Follows
 from .mask_scan import MaskReport
 from .notebook_values import natural_key
 from .plane_copies import ChannelCopies
+from .report_kit import answer_html, esc, reading_html
 from .report_limits import ReportLimits
 from .zero_cut import ZeroCut
 
@@ -254,6 +255,29 @@ class Action:
     short: str = ""
     compare: bool = True
     about: About | None = None
+
+
+@dataclass(frozen=True)
+class Overview:
+    """One card with figures: its ``title`` is a question and ``answer`` the short answer.
+
+    ``body`` is markup; ``how`` and ``assumes`` are folded below it.
+    """
+
+    key: str
+    title: str
+    answer: str
+    body: str
+    how: str
+    assumes: str = ""
+
+    @property
+    def card(self) -> str:
+        """The question, the answer, the figures, then how to read them (markup)."""
+        return (
+            f'<section class="card overview" id="{self.key}"><h2>{esc(self.title)}</h2>'
+            f"{answer_html(self.answer)}{self.body}{reading_html(self.how, self.assumes)}</section>"
+        )
 
 
 @dataclass(frozen=True)

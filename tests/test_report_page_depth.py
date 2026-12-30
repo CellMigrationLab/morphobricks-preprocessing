@@ -61,7 +61,7 @@ def test_objects_on_an_end_slice_have_a_card_with_count_and_share(tmp_path):
     told = after_masks(
         tmp_path, {A: boxes((0, 3), (0, 9), (2, 5), (4, 9)), B: boxes((1, 8), (2, 4))}
     )
-    assert "The first or last slice cuts objects: Nuclei: 3 of 6" in told
+    assert "Objects cut by the first or last slice: Nuclei, 3 of 6" in told
     assert re.search(r"Nuclei \S+ 4 3 75 % 2 2 Nuclei \S+ 2 0 0 % 0 0", told)
     assert "the first or last slice cuts 3 of 6 (50 %)" in told
     assert "only if an object keeps its label from slice to slice" in told
@@ -72,7 +72,7 @@ def test_a_small_share_is_a_line_and_no_card(tmp_path, monkeypatch):
     monkeypatch.setattr(report_step, "render_report", lambda *a: kept.append(a[0]) or real(*a))
     inside = [(2, 5)] * 9
     told = after_masks(tmp_path, {A: boxes((0, 3), *inside[1:]), B: boxes(*inside)})
-    assert "The first or last slice cuts objects" in told  # 1 of 9 in one condition: 11 %
+    assert "Objects cut by the first or last slice" in told  # 1 of 9 in one condition: 11 %
     assert "the first or last slice cuts 1 of 18 (6 %)" in told
     limits = ReportLimits(cut_objects_limit=0.12)
     assert ends_card(kept[-1]) and ends_card(replace(kept[-1], limits=limits)) == []

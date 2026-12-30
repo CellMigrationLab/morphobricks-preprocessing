@@ -44,6 +44,8 @@ WIDTH = 735
 _RAMP = 6
 _FULL = math.log2(3.2)  # the fold the darkest step starts near
 _PER_ROW = 9
+_STEP = 0.5
+"""Doublings of brightness between two colours of the map; the last starts at 2.5 of them."""
 _REASONS = {  # normalization's reasons for a comparison without a ratio, in words
     say("fewer_2_biological_repeats"): say("fewer_2_repeats_value"),
     say("not_above_0"): say("value_repeat_0_below"),
@@ -203,7 +205,7 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
     few = _left_out(sum(map(len, drawn)), sum(map(len, clusters.values())))
     key = (
         f'<p class="plot-key"><span><i class="dot hot"></i>{esc(shift.repeat)}'
-        f'</span><span><i class="dot calm">{say("other_repeats_order")}</span>'
+        f'</span><span><i class="dot calm"></i>{say("other_repeats_order")}</span>'
         "</p>"
     )
     line = say("images_mean") if any(len(members) > 2 for members in clusters.values()) else ""
@@ -257,11 +259,11 @@ def time_graph(
             if len(run) > 1
         ]
     body.append(_text(left, 140, str(times[0]), "start", "soft"))
-    body.append(_text(left + width, 140, say("last_time_point", time=times[-1]), "end", "soft"))
+    body.append(_text(left + width, 140, say("time_point", time=times[-1]), "end", "soft"))
     key = (
         f'<p class="plot-key">{say("over_time", channel=esc(channel))}<span>'
-        f'<i class="dot hot">{say("brightest_pixels")}</span><span>'
-        f'<i class="dot calm">{say("middle_brightness")}</span></p>'
+        f'<i class="dot hot"></i>{measure_name("p_high")}</span><span>'
+        f'<i class="dot calm"></i>{measure_name(MEDIAN)}</span></p>'
     )
     return key + _svg(left + width + 10, 146, body, say("brightness_time_point", channel=channel))
 
@@ -293,15 +295,14 @@ def ranked_bars(
             f'y="{128 - tall:.1f}" width="{wide - 2:.1f}" height="{tall:.1f}" rx="2"{tip}/>'
         )
     key = (
-        f'<p class="plot-key"><span><i class="dot hot">{say("shown_below")}'
-        f'</span><span><i class="dot calm">{say("others")}</span></p>'
+        f'<p class="plot-key"><span><i class="dot hot"></i>{say("shown_below")}'
+        f'</span><span><i class="dot calm"></i>{say("others")}</span></p>'
     )
     caption = say("bars")
     if any(f.ratio is not None and f.change > top for f in found):
         caption += say("bars_cut", fold=2**top)
     if without := sum(f.ratio is None for f in found):
         caption += say("no_ratio_images", without=without)
-        caption += say("no_ratio_images_end")
     if total > len(found):
         caption += say("bars_left_out", n=len(found), total=total)
     plot = _svg(width, 138, body, say("bars_aria"))
@@ -396,7 +397,7 @@ def image_map(
         '<p class="plot-key"><span>dimmer '
         + "".join(f'<i class="swatch d{i}"></i>' for i in range(7))
         + (
-            f" {say('brighter_middle_image_condition')}</span><span>"
+            f" {say('brighter_middle_image_condition', end=2 ** (2.5 * _STEP))}</span><span>"
             '<i class="swatch d3 named"></i>flagged'
         )
     )
@@ -428,7 +429,7 @@ def _square(what: str, value: float | None, centre: float | None, few: bool) -> 
     if few:
         return "blank", say("square_few", what=what, value=number(value))
     change = math.log2(value / centre)
-    step = max(-3, min(3, round(change / 0.5))) + 3
+    step = max(-3, min(3, round(change / _STEP))) + 3
     return f"d{step}", say("square", what=what, value=number(value), fold=2**change)
 
 

@@ -123,7 +123,7 @@ def test_the_wrong_mask_file_is_named_and_shown_first(run, inputs):
         assert "Look here first" in page and "It is not a warning of the run" in page
     shown = text(run[2])
     first = shown.index("Before you analyse:")
-    assert shown.index(OBSERVED, first) < shown.index("See whether the masks", first)
+    assert shown.index(OBSERVED, first) < shown.index("Do the masks follow", first)
     assert mask_shots(inputs, set())[0].shot.path == WRONG
     (card,) = astray_card(inputs, [])
     assert re.search(
@@ -410,7 +410,9 @@ def test_the_first_card_has_a_row_for_each_condition(run, inputs):
     alone = "no image flagged (too few images to compare them with each other)"
     assert "1 image whose outlines may not match; " in card and alone in card
     assert "the order can differ" in card and "alphabetical" not in card
-    assert text(run[2]).index("The experiment") < text(run[2]).index("What was checked")
+    assert text(run[2]).index("What is in this experiment?") < text(run[2]).index(
+        "What was checked"
+    )
     assert "Run the mask step to see the number of outlines per image" in run[1]
 
 
@@ -427,7 +429,7 @@ def test_a_run_without_masks_and_one_of_one_image_say_so(inputs):
 def test_what_is_never_checked_is_said_in_the_open(run):
     shown = text(run[2])
     assert "Not judged in any image: focus, debris, bleed-through" in shown and "stitching" in shown
-    assert "Your images were read, not changed." in shown
+    assert "Your images were not changed." in shown
 
 
 def test_conditions_that_differ_never_share_one_number(inputs):
@@ -448,7 +450,7 @@ def test_a_z_stack_has_the_objects_of_the_whole_stack(inputs):
     masks = replace(inputs.masks, relationships=replace(report, objects=objects))
     card = experiment_card(replace(inputs, masks=masks))
     assert "Nuclei per image" in card and re.search(r"<td[^>]*>7</td>", card)
-    assert "the different labels in the whole Z-stack" in card
+    assert "number of different labels in the whole Z-stack" in card
 
 
 def test_undescribed_repeats_are_asked_for_and_not_counted(inputs):

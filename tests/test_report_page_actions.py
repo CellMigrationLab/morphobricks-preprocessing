@@ -391,10 +391,10 @@ def test_every_link_of_the_page_has_its_place(run):
 
 
 def test_a_section_with_a_finding_no_card_answers_for_gets_one(inputs):
-    section = Section("other", "Another check", ("check",), "2 things found", "", "")
+    section = Section("other", "Another check", ("check",), "2 things found", "", "", "")
     found = actions(inputs, [section])
     assert any(a.title == "Another check: something to check" for a in found)
-    quiet = Section("other", "Another check", ("partial",), "not all", "", "")
+    quiet = Section("other", "Another check", ("partial",), "not all", "", "", "")
     assert not any("Another check" in a.title for a in actions(inputs, [quiet]))
 
 

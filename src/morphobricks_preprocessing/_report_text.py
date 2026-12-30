@@ -6,7 +6,9 @@ text has places in braces:
 - ``{n:,}``: a value from the caller, with Python's format codes;
 - ``{n:image/images}``: the first word when the value (or the number of its items) is 1, else
   the second;
-- ``{OTHER_TEXT}``, in capitals: the text ``other_text`` of the same file.
+- ``{OTHER_TEXT}``, in capitals: the text ``other_text`` of the same file, or of ``common.toml``.
+
+A text of ``common.toml`` is found from every part, unless the part has one of the same name.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from importlib.resources import files
+from numbers import Integral
 from string import Formatter
 
 Words = str | tuple | dict
@@ -25,9 +28,11 @@ class _Text(Formatter):
     """Fill the places of the texts of one file (the module's docstring lists them)."""
 
     def __init__(self, part: str) -> None:
-        source = files(__package__) / "report_text" / f"{part}.toml"
-        self.part = part
-        self.texts = tomllib.loads(source.read_text(encoding="utf-8"))
+        folder = files(__package__) / "report_text"
+        self.texts = {}
+        for name in dict.fromkeys(("common", part)):
+            source = folder / f"{name}.toml"
+            self.texts |= tomllib.loads(source.read_text(encoding="utf-8"))
 
     def say(self, key: str, **values: object) -> Words:
         """Return what ``key`` holds, its places filled (``table.name`` for a text of a table)."""
@@ -53,7 +58,7 @@ class _Text(Formatter):
         if "/" not in format_spec:
             return str(super().format_field(value, format_spec))
         one, several = format_spec.split("/")
-        return one if (value if isinstance(value, int) else len(value)) == 1 else several
+        return one if (value if isinstance(value, Integral) else len(value)) == 1 else several
 
 
 @cache

@@ -27,12 +27,6 @@ from .validation import plural
 say = texts("image_checks")
 
 
-def _stacks(inputs: PageInputs, joined: str) -> str:
-    """Return the Z-stacks kept in 3-D after ``joined``, in a run that has some; else empty."""
-    kept = any(f.image_kind == VOLUME for f in inputs.manifest.files)
-    return say("z_stacks_in_3d", joined=joined) if kept else ""
-
-
 # Cut off at 0 -------------------------------------------------------------------------------
 
 
@@ -74,10 +68,13 @@ def zero_text(inputs: PageInputs) -> str:
         return say("zeros_no_histograms")
     cut = {z.path for z in inputs.groups.zeros if not z.filled}
     filled = {z.path for z in inputs.groups.zeros if z.filled} - cut
-    text = say("zeros_look", n=len(cut)) if cut else say("zeros_none")
+    text = say("zeros_look", n=len(cut)) if cut else f"{say('none_found')}."
     if filled:
         text += say("zeros_filled", n=len(filled))
-    return say("zeros_decimal", found=text, stacks=_stacks(inputs, " and in "))
+    decimal = not inputs.manifest.dtype.startswith(("uint", "int"))
+    stacks = any(f.image_kind == VOLUME for f in inputs.manifest.files)
+    unread = [say("decimal")] * decimal + [say("z_stacks_in_3d")] * stacks
+    return text + (say("zeros_decimal", those=" and in ".join(unread)) if unread else "")
 
 
 # The same image twice -----------------------------------------------------------------------
@@ -163,7 +160,7 @@ def twice_text(inputs: PageInputs) -> str:
     if not known:
         return say("copies_not_known")
     found = copies(inputs)
-    said = say("copies_look", n=sum(map(len, found))) if found else say("copies_none")
+    said = say("copies_look", n=sum(map(len, found))) if found else say("none_found")
     return say("copies_note", said=said, known=known)
 
 

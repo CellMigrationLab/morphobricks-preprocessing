@@ -27,7 +27,7 @@ from .report_kit import esc, json_island, note_html, table_html
 from .report_page_data import calibrated, declared_channels_html, step_in_pixels
 from .report_page_depth import copies_card, copies_text
 from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
-from .report_page_model import About, Action, PageInputs
+from .report_page_model import About, Action, Overview, PageInputs
 from .report_page_sections import Section, counts_line
 from .report_page_size import size_cells
 from .report_page_volume_pictures import ISLAND, picture_data
@@ -101,9 +101,9 @@ def stacks_section(inputs: PageInputs) -> Section | None:
     headline += NOT_COMPUTED[1:]
     if lacking:
         headline += say("z_step_missing", n=len(lacking))
-    intro = say("intro")
+    reading = say("intro"), say("assumes")
     chips = ("check", "partial") if lacking else ("partial",)
-    return Section(SECTION, "Z-stacks", chips, headline, intro, body)
+    return Section(SECTION, say("stacks_title"), chips, headline, *reading, body)
 
 
 def _row(inputs: PageInputs, entry: FileEntry) -> tuple:
@@ -141,8 +141,8 @@ def _picture_list(inputs: PageInputs) -> str:
 # The pictures -------------------------------------------------------------------------------
 
 
-def stacks_overview(inputs: PageInputs) -> tuple[str, str, str, str] | None:
-    """Return ``(anchor, title, intro, body)`` of the pictures' card; None without a Z-stack."""
+def stacks_overview(inputs: PageInputs) -> Overview | None:
+    """Return the card of the pictures; None without a Z-stack."""
     stacks = volumes(inputs)
     if not stacks:
         return None
@@ -169,10 +169,11 @@ def stacks_overview(inputs: PageInputs) -> tuple[str, str, str, str] | None:
     elif without := len(stacks) - len(shown):
         body += note_html(say("without_pictures", without=without, n=len(stacks)))
     first = say("first_time_point") if any(f.t_count > 1 for f in stacks) else ""
-    intro = say("pictures_how", first=first)
+    how = say("pictures_how", first=first)
     if any(p.masks for p in inputs.stacks.pictures):
-        intro += say("pictures_masks")
-    return OVERVIEW, say("pictures_title"), intro, body
+        how += say("pictures_masks")
+    answer = say("pictures_answer", n=len(shown))
+    return Overview(OVERVIEW, say("pictures_title"), answer, body, how)
 
 
 # What to do ---------------------------------------------------------------------------------

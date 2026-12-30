@@ -149,7 +149,7 @@ def unmeasured(inputs: PageInputs) -> str:
         left = say("one_stack") if stacks == 1 else say("several_stacks")
         return say("stacks_left_out", stacks=stacks, n=len(files), left=left)
     these = (
-        say("all_images")
+        say("the_images_are")
         if stacks == len(files)
         else say("some_images", stacks=stacks, n=len(files))
     )

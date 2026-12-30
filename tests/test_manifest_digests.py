@@ -115,7 +115,8 @@ def test_a_fabricated_digest_in_the_report_page_is_refused(out, where):
     if where == "meta":
         page = page.replace(f'content="{digest}"', f'content="{FAKE}"', 1)
     else:
-        row = "<td>Run manifest SHA-256</td><td>"
+        row = '>Run manifest SHA-256</td><td class="long">'
+        assert f"{row}{digest}" in page
         page = page.replace(f"{row}{digest}", f"{row}{FAKE}", 1)
     assert digest in page
     _page(out).write_text(page, encoding="utf-8")

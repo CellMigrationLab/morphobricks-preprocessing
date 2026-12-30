@@ -67,13 +67,14 @@ correlation."""
 
 [local_focus_median]
 name = "Local variance, median tile"
-definition = "Median over an 8 x 8 grid of tiles of each tile's variance over the squared mean."
+definition = """
+Median over a grid of {grid} x {grid} tiles of each tile's variance over the squared mean."""
 value_range = "0 or more"
 limits = "Descriptive, best read on dense fields. {OFFSET}"
 
 [local_focus_p10]
 name = "Local variance, 10th percentile tile"
-definition = "10th percentile over the 64 tiles of each tile's variance over the squared mean."
+definition = "10th percentile over the {tiles} tiles of each tile's variance over the squared mean."
 value_range = "0 or more"
 limits = """
 Sensitive to content coverage, especially in sparse fields: it falls with the share of empty
@@ -81,7 +82,7 @@ tiles as well as with blur, so it is not a direct measure of blur. {OFFSET}"""
 
 [tile_mean_cv]
 name = "Unevenness of tile means"
-definition = "Standard deviation of the 64 tile means over their mean."
+definition = "Standard deviation of the {tiles} tile means over their mean."
 value_range = "0 or more"
 limits = "Uneven content or illumination, not illumination alone. {OFFSET}"
 

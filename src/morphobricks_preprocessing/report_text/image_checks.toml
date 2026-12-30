@@ -1,17 +1,17 @@
 # The cards on signal cut off at 0 and on the same image saved twice.
 
-z_stacks_in_3d = "{joined}Z-stacks kept in 3-D"
+z_stacks_in_3d = "Z-stacks kept in 3-D"
 zeros_columns = ["image", "channel", "pixels at 0"]
 zeros_note = """
 Named from {zero_share} of the pixels. This limit is provisional. A film counts as one image."""
 zeros_colour = "not looked for in colour images."
 zeros_no_histograms = "not looked for: there are no histograms to read it from."
 zeros_look = "{n:,} {n:image/images} to look at."
-zeros_none = "none found."
 zeros_filled = """
  In {n:,} {n:image/images} many pixels are 0 but almost none just above it: they look filled in,
 as outside a mask or around a stitched image, and are not named."""
-zeros_decimal = "{found} Not looked for in decimal numbers{stacks}."
+zeros_decimal = " Not looked for in {those}."
+decimal = "decimal numbers"
 copies_across = "{alike:,} images are in more than one {word}"
 copies_two = "The same image is in {count} {word}s"
 copies_many = "{n:,} images are there more than once"
@@ -19,7 +19,6 @@ copies_one = "The same image is there {n} times"
 more = "and {more:,} more"
 copies_not_known = "not looked for: the run did not record the fingerprints of the files."
 copies_look = "{n:,} {n:file/files} to look at"
-copies_none = "none found"
 copies_note = """
 {said}, of {known:,} {known:file/files}. Only exact copies of a file are found, not an image
 saved again by another program."""
@@ -33,13 +32,12 @@ Many pixels are exactly 0, and many just above it. What was weaker than that may
 the background may not be measurable. Some detectors count single photons and give true zeros."""
 steps = [
     """
-Is part of the image empty, for example around a tissue core, or was it masked, stitched or
-turned? Then zeros there are normal.""",
+Check whether part of the image is empty, masked, stitched or turned, or a tissue core was cut out.
+Zeros there are normal.""",
     """
-If not, do not subtract a background and do not compare weak signals in this channel. Bright
-structures can still be measured.""",
-    """
-If you image again: raise the offset of the detector until the empty background is above 0.""",
+If not, weak signals in this channel are not reliable, and a background cannot be subtracted
+correctly. Bright structures can still be measured.""",
+    "If you image again: raise the offset of the detector until the empty background is above 0.",
 ]
 short = "weak signal may be cut off at 0 in {images}"
 

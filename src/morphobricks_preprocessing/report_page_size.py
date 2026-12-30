@@ -201,14 +201,15 @@ def size_gap(inputs: PageInputs) -> str:
     That is when no image has a pixel size and all have the same number of pixels. Empty
     otherwise, and for a single image.
     """
-    for card in size_card(inputs):
-        if not card.compare and say("magnification") in card.found:
-            return f"{card.title}. {say('magnification')}"
+    if len(inputs.manifest.files) > 1:
+        for card in size_card(inputs):
+            if not card.compare:
+                return f"{card.title}. {say('magnification')}"
     return ""
 
 
 def size_note(inputs: PageInputs) -> str:
-    """Return where "The data" says the size warnings are explained, when the card is a note."""
+    """Return where the size warnings are explained, when the card is a note."""
     for card in size_card(inputs):
         if card.kind == "know":
             return say("see_card", title=card.title)

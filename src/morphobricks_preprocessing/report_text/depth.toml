@@ -27,22 +27,22 @@ point is counted."""
 [copies]
 title = "Neighbouring slices are the same image in {stacks}"
 found = """
-In {stacks}, {same:,} of {pairs:,} slices have exactly the pixels of the slice before, all
-channels counted. Two recordings differ at least by the noise of the camera, so one slice is a
-copy of the other: the focus may not have moved, or a program wrote or filled in the slice
-twice. Images without noise, such as simulated or strongly processed ones, can also be alike."""
+In {stacks}, {same:,} of {pairs:,} slices have exactly the pixels of the slice before, all channels
+counted. Two slices differ at least by the noise of the camera, so one slice is a copy of the other:
+the focus may not have moved, or a program wrote or filled in the slice twice. Images without noise,
+such as simulated or strongly processed ones, can also be alike."""
 steps = [
     """
 Open the Z-stack in the microscope's software or in Fiji and go through these slices: does the
 picture change?""",
     """
-If the slices are copies, do not measure depth or volume there. Export the images again from the
+If the slices are copies, depth and volume there are not reliable. Export the images again from the
 original files, if you have them.""",
 ]
 short = "copied slices in {stacks}"
 
 [cut]
-title = "The first or last slice cuts objects: {every}"
+title = "Objects cut by the first or last slice: {every}"
 found = """
 These objects of the masks are on the first or the last slice, so the rest of them may lie
 outside the Z-stack. This is normal when a part of a thicker sample was imaged on purpose. Their
@@ -51,9 +51,7 @@ object keeps its label from slice to slice."""
 steps = [
     """
 Look whether the share is alike in the conditions: if not, volumes differ for that reason alone.""",
-    """
-Where volume or shape matters, leave these objects out. What does not need the whole object,
-such as the mean brightness, can be kept with care.""",
+    "Volume and shape of these objects are not complete. Mean brightness is less affected.",
     "To have whole objects, image more slices above and below next time.",
 ]
 short = "{names} cut by the first or last slice"

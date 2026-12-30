@@ -134,7 +134,6 @@ def saturation_line(inputs: PageInputs) -> str:
         text = say("none")
         if unknown:
             text += say("none_where", n=len(found), total=len(found) + unknown)
-            text += say("none_where_end")
         return f"{text}. {highest_line(inputs)}".rstrip()
     most = percent(share) if share < 1e-5 else say("most", share=percent(share))
     text = say(

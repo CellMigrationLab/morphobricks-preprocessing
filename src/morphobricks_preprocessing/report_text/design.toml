@@ -6,8 +6,8 @@ not_described = "not described"
 repeats_not_described = "{conditions:,} {conditions:condition/conditions}, biological repeats not described"
 found_not_described = "{n:,} {n:condition/conditions}, biological repeats not described"
 in_each = " in each"
-biological_repeat = "biological repeat"
-repeats_range = "{n:,} {n:condition/conditions}, {fewest} to {most} biological repeats in each"
+repeats_range = """
+{n:,} {n:condition/conditions}, between {fewest} and {most} biological repeats per condition"""
 no_condition = "no condition described"
 objects = "single objects"
 enough = "Enough biological repeats:"
@@ -35,8 +35,8 @@ some_conditions = "some conditions have"
 only_stacks = "{NOT_COMPUTED} Every image of this run is a Z-stack, so nothing is shown here."
 planes_only = "Plane images only; {stacks:,} {stacks:Z-stack/Z-stacks} not included. {NOT_COMPUTED}"
 time_points = """
-The time points of one recording belong together: they are neither repeats nor separate images,
-so count the recording once."""
+The time points of one film belong together: they are neither repeats nor separate images, so count
+the film once."""
 unknown_recorded = """
 {UNKNOWN} The run records no declared biological repeats, so this cannot show that a difference
 is reproducible. {together}"""
@@ -70,15 +70,13 @@ reproducible."""
 more = "{shown} and {left} more"
 one_of = "one of {names}"
 pixel_size_missing = """
-The pixel size is missing for {missing} of {n:,} {n:image/images}: nothing in them can be
-measured in micrometres. If you know it, state it on the notebook's pixel size card, or type:
-morphobricks-preprocessing calibrate FOLDER --size . XY 0.5 um (with your folder and number).
-Then run preprocessing again."""
-projection_one_plane = "every image had one plane, so none was projected"
+The pixel size is missing for {missing} of {n:,} {n:image/images}: without it, nothing can be
+measured in micrometres. {STATE_SIZE} Then run preprocessing again."""
+projection_one_plane = "every image had one slice, so none was projected"
 projection = """
-{method} projections along Z, each made from {used} planes before this run; the stacks
-themselves were not analysed"""
-projection_some_one_plane = ". {single:,} {single:image/images} had one plane"
+{method} projections along Z, each made from {used} slices before this run; the stacks themselves
+were not analysed"""
+projection_some_one_plane = ". {single:,} {single:image/images} had one slice"
 are_projections = " The images are Z projections."
 some_projections = " {projected} of {n:,} {n:image/images} are Z projections."
 pair = """

@@ -33,11 +33,11 @@ from morphobricks_preprocessing.report_page_design import (
 )
 from morphobricks_preprocessing.report_page_model import About, Action
 from morphobricks_preprocessing.report_page_more import (
-    _share,
     conditions_section,
     mask_content_lines,
     masks_section,
 )
+from morphobricks_preprocessing.report_page_objects import percent_text
 from morphobricks_preprocessing.report_page_sections import (
     Figures,
     data_section,
@@ -201,7 +201,8 @@ def test_repeats_nobody_described_are_never_counted_as_one(inputs):
     found = replace(found, manifest=replace(found.manifest, files=files))
     found = with_findings(found, intensity(values))
     table = conditions_section(found, Figures([], 0, [])).body
-    assert table.count(">not described</td>") == 4  # biological and technical, two conditions
+    # Biological and technical repeats of two conditions, and the medians of two channels.
+    assert table.count(">not described</td>") == 8
     repeats = repeats_section(found, Figures([], 10_000, [])).body
     assert "nobody described the repeats" in repeats
     assert "one biological repeat" not in repeats and "No action is needed" not in repeats
@@ -276,7 +277,9 @@ def _with_channels(inputs, by_folder):
 
 def test_an_uneven_design_gives_the_range_of_repeats(inputs):
     uneven = {"r1": {"A": "x", "B": "x"}, "r2": {"A": "y"}, "r3": {"A": "z"}}
-    assert design_text(_design(inputs, uneven)) == "2 conditions, 1 to 3 biological repeats in each"
+    assert design_text(_design(inputs, uneven)) == (
+        "2 conditions, between 1 and 3 biological repeats per condition"
+    )
 
 
 def test_names_from_folders_are_escaped_in_the_first_lines_and_the_conditions(inputs):
@@ -304,7 +307,7 @@ def test_the_cards_to_solve_come_with_the_answer_on_the_repeats(inputs):
     assert '<a href="#action-3">card check</a>' in first
     assert "card know" not in card and "card look" not in card
     assert "#action" not in checked(found, cards, False)
-    assert "the checks that were made found nothing to solve first" in checked(found, cards[3:])
+    assert "found nothing that can look like a difference" in checked(found, cards[3:])
     alike = [replace(card, compare=False) for card in cards]
     assert "#action" not in checked(found, alike)
     one = _design(inputs, {"r1": {"A": "x"}})
@@ -362,11 +365,11 @@ def test_a_projection_is_said(inputs):
     assert "The images are Z projections." in data_section(found).headline
     same = {"method": "max", "images": [{"z_range": [0, 5]}, {"z_range": [0, 5]}]}
     found = replace(inputs, manifest=replace(inputs.manifest, projection=same))
-    assert "each made from 5 planes" in projection_text(found)  # never "5 to 5 planes"
+    assert "each made from 5 slices" in projection_text(found)  # never "5 to 5 planes"
     mixed = {"method": "max", "images": [{"z_range": [0, 1]}, {"z_range": [0, 5]}]}
     found = replace(inputs, manifest=replace(inputs.manifest, projection=mixed))
-    assert "each made from 5 planes" in projection_text(found)
-    assert projection_text(found).endswith("1 image had one plane")
+    assert "each made from 5 slices" in projection_text(found)
+    assert projection_text(found).endswith("1 image had one slice")
     assert "1 of 2 images are Z projections." in data_section(found).headline
 
 
@@ -407,7 +410,7 @@ def test_cells_without_a_nucleus_are_said_in_words(inputs):
 
 
 def test_a_share_is_0_or_100_percent_only_when_exact():
-    assert [_share(n, 1632) for n in (1, 1631, 1632)] == [
+    assert [percent_text(n / 1632) for n in (1, 1631, 1632)] == [
         "less than 1 %",
         "more than 99 %",
         "100 %",
@@ -422,7 +425,7 @@ def test_masks_not_checked_are_not_called_wrong(inputs):
     assert headline("not yet checked", "not yet checked").startswith("none of 2 files checked yet")
     partly = headline("checked", "checked", "not yet checked", "not yet checked")
     assert partly.startswith(
-        "2 of 4 files can be opened and hold what was declared, 2 not checked yet"
+        "2 of 4 mask files can be opened and match their declared type, 2 not checked yet"
     )
     assert "1 refused" in headline("checked", "refused")
 

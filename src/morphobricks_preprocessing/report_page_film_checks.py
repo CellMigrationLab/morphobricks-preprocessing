@@ -197,6 +197,18 @@ def odd_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
+def films_answer(inputs: PageInputs, cards: Sequence[Action]) -> str:
+    """Return what the checks of films found, in one line, from the page's ``cards``."""
+    codes = ("dark_time_point", "steady_brightness_change")
+    if said := [a.short for a in cards if a.about is not None and a.about.code in codes]:
+        return "; ".join(said)
+    every = _brightest(inputs)
+    judged = {film.name for film, _, values, _ in every if len(values) >= LEAST_ODD}
+    if not judged:
+        return say("films_not_judged", least_odd=LEAST_ODD)
+    return say("films_clear", n=len(judged), every=len(films(inputs.manifest.files)))
+
+
 def steady_fold(values: Sequence[float], limits: ReportLimits) -> float | None:
     """Return the last values over the first where the change is steady; else None.
 
@@ -236,8 +248,8 @@ def steady_card(inputs: PageInputs) -> list[Action]:
     if not rows:
         return []
     way = " or ".join(sorted(ways))
-    title = say("growing", n=len(names), every=len(every))
-    title += say("change", way=way, film_change_fold_limit=limits.film_change_fold_limit)
+    fold = limits.film_change_fold_limit
+    title = say("growing", n=len(names), every=len(every), way=way, film_change_fold_limit=fold)
     headers = say("change_columns")
     return [
         Action(
@@ -268,6 +280,7 @@ __all__ = [
     "NOT_SEEN",
     "OddPoint",
     "dark_points",
+    "films_answer",
     "odd_card",
     "odd_places",
     "odd_points",

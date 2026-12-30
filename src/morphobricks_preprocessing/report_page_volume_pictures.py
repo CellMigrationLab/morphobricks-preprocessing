@@ -55,7 +55,7 @@ LEAST_PNG = 20_000
 """Bytes one picture keeps when room is shared by every Z-stack: smaller, it shows little."""
 LEAST_FIRST_PNG = 6_000
 """The same for one Z-stack of each condition, so that no condition goes without for its size."""
-LEFT_OUT = say("left_out")
+LEFT_OUT = say("over_limits")
 GONE = say("gone")
 MASK_CHANGED = say("mask_changed")
 TITLES = {"plane": say("one_plane"), "maximum": say("maximum_projection")}
@@ -132,7 +132,7 @@ def run_pictures(
             channel = entry.channel_ids[item.channel]
             masks = _drawn(volume.evidence, item, path, paths)
             text = item.label if entry.t_count > 1 else timeless(item.label)
-            label = scrub(" ".join(filter(None, (text, note))), inputs.roots)
+            label = scrub("; ".join(filter(None, (text, note))), inputs.roots)
             key = f"stack-{number}-{item.channel}-{item.kind}"
             shown = (TITLES[item.kind], label, masks, item.limits)
             made.append((StackPicture(key, path, channel, *shown), png))
@@ -210,7 +210,7 @@ def fitted(png: bytes, limit: int) -> tuple[bytes, str]:
         made = png_bytes(shown[0] if pixels.ndim == 2 else np.stack(shown, axis=-1))
     if factor == 1:
         return png, ""
-    return made, say("smaller", width=-(-width // factor), height=-(-height // factor))
+    return made, say("shown_smaller", width=-(-width // factor), height=-(-height // factor))
 
 
 # Kept by the mask step ----------------------------------------------------------------------

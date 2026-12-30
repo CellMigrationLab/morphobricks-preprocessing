@@ -1,8 +1,8 @@
 """What the report page says first about the experiment (design ``html-report.md`` section 3a).
 
-Plain sentences from the recorded design, for "What was checked", "The data" and "Conditions": how
-many biological repeats there are (the declared repeat groups, never the folders), whether the
-design can show that a difference between conditions is reproducible (from
+Plain sentences from the recorded design, for "What was checked?" and the sections on the files and
+the conditions: how many biological repeats there are (the declared repeat groups, never the
+folders), whether the design can show that a difference between conditions is reproducible (from
 :data:`MIN_REPRODUCIBLE` biological repeats per condition on; with fewer, comparing is an
 exploration), a missing pixel size, a Z
 projection, and which of the run's warnings are only notes. Pure: counts of what the manifest,

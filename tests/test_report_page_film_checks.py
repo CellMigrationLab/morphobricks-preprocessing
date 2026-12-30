@@ -137,7 +137,7 @@ def test_the_card_names_the_films_that_change_and_not_the_cause(inputs):
     page = movies(inputs, power(1.2), power(1 / 1.2), EVEN)
     (found,) = steady_card(page)
     assert found.kind == "check"
-    assert found.title.startswith("2 of 3 films grow steadily brighter or dimmer, 2-fold or more")
+    assert found.title.startswith("2 of 3 films get steadily brighter or dimmer, 2-fold or more")
     assert "film0.tif" in found.body and "film1.tif" in found.body and "film2" not in found.body
     assert ">3.6×</td>" in found.body and "provisional" in found.body
     for cause in ("dye still entering", "bleaching", "biology", "cannot say which"):

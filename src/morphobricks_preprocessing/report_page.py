@@ -19,10 +19,19 @@ from ._report_text import texts
 from .discovery_report import REPORT_HTML_FILENAME
 from .manifest_volume import VOLUME
 from .report_findings import ReportFinding, ReportFindings, findings_of, is_to_solve
-from .report_kit import card, chip, esc, fold, json_island, note_html, page_html, row_html
+from .report_kit import (
+    card,
+    chip,
+    esc,
+    fold,
+    json_island,
+    note_html,
+    page_html,
+    row_html,
+)
 from .report_page_actions import action_card, actions, picture_html, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
-from .report_page_film_checks import dark_points
+from .report_page_film_checks import dark_points, films_answer
 from .report_page_films import films_overview
 from .report_page_findings import flagged_measures, set_apart, shared_shifts
 from .report_page_front import not_checked, not_looked_text, quality_gap
@@ -35,7 +44,7 @@ from .report_page_illumination import (
 )
 from .report_page_image_checks import image_checks_html
 from .report_page_listed import smaller_text
-from .report_page_model import LEFT_OUT, Action, PageInputs
+from .report_page_model import LEFT_OUT, Action, Overview, PageInputs
 from .report_page_more import (
     conditions_section,
     limits_section,
@@ -99,14 +108,9 @@ def _first(
     those = list(zip(places, findings, strict=True))
     if len({f.labels[0] for f in inputs.manifest.files}) < 2:
         return ""
-    gap, every = (
-        not_looked_text(inputs),
-        quality_gap(inputs).startswith(say("image_quality_not_checked")),
-    )
+    every = all(f.image_kind == VOLUME for f in inputs.manifest.files)  # no quality was checked
+    gap = say("cannot_say_nothing") if every else not_looked_text(inputs)
     unread = f" {gap}" if gap else ""
-    if every:
-        unread = say("cannot_say_nothing")
-        unread += say("not_checked_end")
     if not those:
         return f"<p>{say('compare_nothing_to_solve', unread=esc(unread))}</p>"
     items = "".join(
@@ -116,7 +120,7 @@ def _first(
         for i, finding in those
     )
     return (f"<p>{say('compare_solve_first')}</p><ul>{items}</ul>") + (
-        f"<p>{esc(unread.strip())}</p>" if every else ""
+        f"<p>{esc(gap)}</p>" if every else ""
     )
 
 
@@ -149,10 +153,10 @@ def _checked_card(
     body = f"<p>{say('compare_answer', comparison_text=esc(comparison_text(inputs)))}</p>"
     body += _first(inputs, found, findings, linked)
     if smaller := smaller_text(inputs.findings.smaller, inputs.limits):
-        body += f"<p>{say('small_differences', smaller=esc(smaller))}</p>"
+        body += f"<p>{say('small_between_images', smaller=esc(smaller))}</p>"
     body += f"<p>{say('light', light_text=esc(light_text(inputs)))}</p>"
     body += image_checks_html(inputs)
-    body += f"<p>{say('not_judged')}</p>"
+    body += f"<p>{say('never_judged')}</p>"
     if skipped := not_compared(inputs, [c.name for c in object_counts(inputs)[0]]):
         body += f"<p>{say('no_outline', skipped=esc(skipped))}</p>"
     if clear:
@@ -162,42 +166,36 @@ def _checked_card(
     return f'<section class="card" id="checked"><h2>{say("checked")}</h2>{body}</section>'
 
 
-def _overview(key: str, title: str, intro: str, body: str) -> str:
-    """Return one overview plot's card."""
-    return (
-        f'<section class="card overview" id="{key}"><h2>{esc(title)}</h2>'
-        f'<p class="note">{esc(intro)}</p>{body}</section>'
-    )
-
-
-def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
-    """Return ``(anchor, title, card)`` of the overview plots; ``shown`` when fields are."""
-    found = []
+def _overviews(
+    inputs: PageInputs, sections: Sequence[Section], cards: Sequence[Action]
+) -> list[Overview]:
+    """Return the cards with figures; their answers are those of ``sections`` and ``cards``."""
+    found, answers = [], {s.key: s.headline for s in sections}
     if stacks := stacks_overview(inputs):
-        found.append((*stacks[:2], _overview(*stacks)))
-    if films := films_overview(inputs, dark_points(inputs)):
-        found.append((*films[:2], _overview(*films)))
+        found.append(stacks)
+    if films := films_overview(inputs, dark_points(inputs), films_answer(inputs, cards)):
+        found.append(films)
     light_at = len(found)
     intensity = inputs.findings.intensity
     if intensity is not None and intensity.summaries:
         shifts, left_out = shared_shifts(inputs, intensity), left_out_note(inputs)
         left_out = f" {left_out}" if left_out else ""
         if folds := fold_map(inputs, intensity):
-            title = say("repeats_title")
-            intro = say("repeats_how")
-            intro += left_out
-            found.append(("repeat-map", title, _overview("repeat-map", title, intro, folds)))
+            how = say("repeats_how") + left_out
+            words = say("repeats_title"), answers["repeats"], folds, how, say("repeats_assume")
+            found.append(Overview("repeat-map", *words))
             light_at = len(found)
         measured = flagged_measures(intensity, shifts)
-        title = say("map_title", left_out="plane image" if left_out else "image")
-        intro = say("map_how") + left_out
+        title = say("map_title", left_out="plane images" if left_out else "images")
         first = shifts[0].channel if shifts else None
         squares = image_map(inputs, intensity, measured, first, flagged_images(inputs))
-        found.append(("image-map", title, _overview("image-map", title, intro, squares)))
+        words = title, answers["images"], squares, say("map_how") + left_out, say("map_assumes")
+        found.append(Overview("image-map", *words))
     named = set_apart(inputs)
-    if (channels := channels_overview(inputs, channel_shots(inputs, named)))[-1]:
-        found.append((*channels[:2], _overview(*channels)))
-    if not shown:  # without masks to look at, one field per condition
+    if channels := channels_overview(inputs, channel_shots(inputs, named)):
+        found.append(channels)
+    if not any(a.kind == "look" and a.title != LOOK for a in cards):
+        # Without masks to look at, one field per condition.
         shots = field_shots(inputs, named)
         fields = "".join(
             picture_html(
@@ -208,13 +206,13 @@ def _overviews(inputs: PageInputs, shown: bool) -> list[tuple[str, str, str]]:
             for condition, shot in shots
         )
         if fields:
-            title = say("examples_title")
             count = len({f.labels[0] for f in inputs.manifest.files if f.image_kind != VOLUME})
-            intro = say("examples_how")
+            answer = say("examples_answer")
             if count > len(shots):
-                intro += say("examples_left_out", n=len(shots), count=count)
+                answer += say("examples_left_out", n=len(shots), count=count)
             body = f'<div class="pictures">{fields}</div>'
-            found.append(("fields", title, _overview("fields", title, intro, body)))
+            words = say("examples_title"), answer, body, say("examples_how")
+            found.append(Overview("fields", *words))
     found.insert(light_at, illumination_overview(inputs))  # beside the repeats
     return found
 
@@ -347,24 +345,23 @@ def _html(
 ) -> str:
     """Return the HTML of :func:`_page`; ``details`` are its sections and their figures."""
     (sections, figures), gap = details, quality_gap(inputs)
-    looks = any(a.kind == "look" and a.title != LOOK for a in found)
-    overviews = _overviews(inputs, looks)
+    overviews = _overviews(inputs, sections, found)
     cards = [
         experiment_card(inputs, found),
         todo_card(found, gap=gap),
         _checked_card(inputs, sections, found, findings) + _left_out(inputs) + extra,
     ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
-    cards += [markup for _, _, markup in overviews]
+    cards += [o.card for o in overviews]
     cards.append(f'<h2 class="details-title" id="details">{say("all_details")}</h2>')
-    cards += [fold(s.key, s.title, s.chips, s.intro, s.body) for s in sections]
+    cards += [fold(s.key, s.title, s.chips, s.content) for s in sections]
     nav = [
         (SUMMARY, say("experiment")),
         ("todo", say("before_you_analyse")),
         ("checked", say("checked")),
     ]
     nav += [(f"action-{i}", f"{i}. {a.title}") for i, a in enumerate(found, 1)]
-    nav += [(key, title) for key, title, _ in overviews]
+    nav += [(o.key, o.title) for o in overviews]
     nav += [("details", say("all_details"))] + [(s.key, s.title) for s in sections]
     folder = inputs.manifest.experiment_root.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
     header = say(

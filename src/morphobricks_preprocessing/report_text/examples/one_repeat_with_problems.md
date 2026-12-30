@@ -1,10 +1,10 @@
 # MorphoBricks preprocessing report
 
-Experiment folder images: what preprocessing recorded, what was checked and what to inspect before analysis.
+Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-A snapshot of the run of 2026-12-29T20:53:04+00:00, written by the mask step. Your images were read, not changed. This page makes no network request. The record it describes is named under Provenance and files.
+This page describes the run of DATE, written by the mask step. Your images were not changed. The page works without internet.
 
-## The experiment
+## What is in this experiment?
 
 In short: comparing conditions is an exploration, each condition has one biological repeat; 9 things to look at before you analyse.
 
@@ -20,27 +20,31 @@ DMSO | 1 | 8 | 9 | 9 | 2 | the outlines of Cells, Nuclei may be wrong in 2 image
 
 drug | 1 | 8 | 3 | 9 | 1 | many Cells may have no outline; the outlines of Cells, Nuclei may be wrong in 1 image
 
-The last column is about the outlines only: a condition with “no warning” there can still have a card below on something else, such as its background. Many outlines may be missing where the bright stain covers much more of the image than the outlines. Please check: at least 1.5, and at least 1.5 times the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. Not checked: too few images could be used.
-
-Cells, Nuclei per image: the outlines in the mask files, as the middle image (lowest to highest). An object without an outline is not counted.
+The last column is about the outlines only.
 
 ### Masks
 
-- Cells: the image border cuts 34 of 96 outlines (35 %). A cut outline shows only a part of its object, so leave it out of sizes and shapes. Large ones are cut more often, so measuring only whole ones leaves out more large ones.
+- Cells: the image border cuts 34 of 96 outlines (35 %). A cut outline shows only part of its object: its size and shape are not those of the whole object. Large objects are cut more often, so keeping only whole ones favours small ones.
 
 - Nuclei: the image border cuts 8 of 144 outlines (6 %).
 
 What was found: many Cells may have no outline in drug; 3 images whose outlines may not match; the same image is in two conditions; 1 image or slide file not read; no control is marked; 3 images flagged.
 
+**How to read this, and what it assumes**
+
+Cells, Nuclei per image: number of outlines in the middle image; in brackets, the lowest and highest image. An object without an outline is not counted. The column on outlines: a condition with “no warning” there can still have a card below on something else, such as its background. Many outlines may be missing where the bright stain covers much more of the image than the outlines. Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. Not checked: too few images could be used.
+
+This assumes: each outline is one object, and every object has one: the numbers are those of the mask files.
+
 ## Before you analyse: 9 things to look at
 
-👁️ Look here firstThe outlines of Cells, Nuclei may not match the image in 3 images⚠️ Please checkThe same image is in two conditions⚠️ Please checkMany Cells may have no outline in drug⚠️ Please checkLook at 3 images that stand out⚠️ Please checkSaturated signal in 1 image⚠️ Please check1 image or slide file could not be read and is missing from this run (.czi)⚠️ Please checkGive the pixel size: 2 of 16 images have none⚠️ Please checkNo control is marked. Is DMSO the control?👁️ LookSee whether the masks follow the image
+👁️ Look here firstThe outlines of Cells, Nuclei may not match the image in 3 images⚠️ Please checkThe same image is in two conditions⚠️ Please checkMany Cells may have no outline in drug⚠️ Please checkLook at 3 images that stand out⚠️ Please checkSaturated signal in 1 image⚠️ Please check1 image or slide file could not be read and is missing from this run (.czi)⚠️ Please checkGive the pixel size: 2 of 16 images have none⚠️ Please checkNo control is marked. Is DMSO the control?👁️ LookDo the masks follow the image?
 
-## What was checked
+## What was checked?
 
 Can conditions be compared? Enough biological repeats: no. You can compare Cells, Nuclei or images between conditions, as an exploration. Each condition has one biological repeat, so this cannot show that a difference is reproducible.
 
-Before you compare, solve these first. Each can look like a difference between conditions, or hide one:
+Before you compare, look at these. Each can look like a difference between conditions, or hide one:
 
 - The outlines of Cells, Nuclei may not match the image in 3 images
 
@@ -58,9 +62,9 @@ Before you compare, solve these first. Each can look like a difference between c
 
 Small differences between images: 2 images differ less than 2-fold from the others of the same repeat, or only by a few grey levels: not listed, all in discovery_report.txt.
 
-Uneven light and fixed shadows: Nothing found in what was assessed. Where a repeat has 10 to 29 images, only strong uneven light is looked for (a corner more than 30 % darker than the centre; this limit is provisional), and no fixed shadow: with so few images, a sample that lies in one place looks like one.
+Uneven light and fixed shadows: Nothing found in what was assessed. With 10 to 29 images in a repeat, only strong uneven light is looked for: a corner more than 30 % darker than the centre (provisional limit). Fixed shadows are not looked for, because a sample that lies in one place looks the same.
 
-Weak signal cut off at 0: none found. In 1 image many pixels are 0 but almost none just above it: they look filled in, as outside a mask or around a stitched image, and are not named. Not looked for in decimal numbers.
+Weak signal cut off at 0: none found. In 1 image many pixels are 0 but almost none just above it: they look filled in, as outside a mask or around a stitched image, and are not named.
 
 The same image twice: 2 files to look at, of 16 files. Only exact copies of a file are found, not an image saved again by another program.
 
@@ -68,7 +72,7 @@ Not judged in any image: focus, debris, bleed-through of one stain into another 
 
 ### Not checked, or only in part
 
-Are the stains in the right order? ➖ Not checkedno channel could be checked (see the list of what was not checked).Biological repeats ➖ Not checkednot compared: each condition has one biological repeatImages to check ⚠️ Please check ➖ Partly checked3 images flaggedMasks ⚠️ Please check ➖ Fit not checked32 of 32 files can be opened and hold what was declared; in 3 images the outlines may not match. Only your eyes can tell whether outlines fit
+Are the stains in the right order? ➖ Not checkedno channel could be checked (see the list of what was not checked).How do the biological repeats compare, in numbers? ➖ Not checkednot compared: each condition has one biological repeatWhich images need a look? ⚠️ Please check ➖ Partly checked3 images flaggedCan the mask files be used? ⚠️ Please check ➖ Fit not checked32 of 32 mask files can be opened and match their declared type; in 3 images the outlines may not match. Only your eyes can tell whether outlines fit
 
 👁️ Look here first 1 of 9
 
@@ -80,7 +84,7 @@ In these images, no channel is clearly brighter or dimmer inside the outlines th
 
 - Open the image with its mask: do the outlines lie on the objects, and do most have one?
 
-- If not, find the right mask file or segment the image again, then run preprocessing and the mask step again. Do not measure with this mask.
+- If not, find the right mask file or segment the image again, then run preprocessing and the mask step again. Measurements made with a wrong mask are wrong.
 
 - If they lie on the objects but many objects have none, correct the segmentation before you count or measure.
 
@@ -154,7 +158,7 @@ DMSO | 1.0 (7 of 8 images) | 1.0 (6 of 8 images) | no warning
 
 drug | 3.0 (7 of 8 images) | 1.0 (7 of 8 images) | please check
 
-About 1: the outlines cover the stain. Please check: at least 1.5, and at least 1.5 times the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. In brackets: how many images could be used. The bright area is the part of the image above its own threshold (foreground_fraction in image_qc.csv). Not used: time-lapses, Z-stacks, very large images, images in which the stain does not stand out clearly (otsu_separation of 0.65 or less in image_qc.csv), and outlines that do not follow it.
+About 1: the outlines cover the stain. Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. In brackets: how many images could be used. The bright area is the part of the image above its own threshold (foreground_fraction in image_qc.csv). Not used: films, Z-stacks, very large images, images in which the stain does not stand out clearly (otsu_separation of 0.65 or less in image_qc.csv), and outlines that do not follow it.
 
 ⚠️ Please check 4 of 9
 
@@ -166,7 +170,7 @@ About 1: the outlines cover the stain. Please check: at least 1.5, and at least 
 
 - Compare the pairs below: out of focus, debris, an empty field, another exposure, or only more or less stained material?
 
-- If an image is faulty, leave it out and run preprocessing again. In the notebook: list it under “Exclude images” on the first page. On the command line: whoever runs the program adds --exclude IMAGE to the describe, check and run commands.
+- If an image is faulty, you can leave it out and run preprocessing again. In the notebook: list it under “Exclude images” on the first page. On the command line: whoever runs the program adds --exclude IMAGE to the describe, check and run commands.
 
 - If the difference is real, for example little stained material, keep the image.
 
@@ -224,7 +228,7 @@ Many of the brightest pixels are at the highest value the files can hold, so the
 
 ### What to do
 
-- Do not compare how bright this channel is in these images. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
+- In these images the true brightness of this channel is higher than measured, so comparisons of brightness are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
 
 - If you image again: lower the exposure, the laser power or the detector gain until no pixel is at the highest value.
 
@@ -258,7 +262,7 @@ Without it, nothing in these images can be measured in micrometres. Whether all 
 
 - Run preprocessing again. No pixel value changes.
 
-- Until then, do not compare numbers or totals per image: some images may show a larger area than others.
+- Until then, numbers and totals per image may not be comparable: some images may show a larger area than others.
 
 area (µm²) | height × width (µm) | size of a pixel | height × width (pixels) | images | conditions | which images
 
@@ -280,15 +284,15 @@ The description does not say what each condition is compared with, so later step
 
 👁️ Look 9 of 9
 
-## See whether the masks follow the image
+## Do the masks follow the image?
 
-Whether a mask file can be used is checked; whether its outlines fit the image is for you to see. The page names an image only when most masks of its kind are right.
+Whether a mask file can be used is checked; whether its outlines fit the image is for you to see.
 
 ### What to do
 
 - Look for outlines of Cells, Nuclei that are merged, split, missing or drawn on the background.
 
-- Compare the conditions: an error in one condition only looks like an effect of that condition. Correct the segmentation before measuring.
+- Compare the conditions: an error in one condition only looks like an effect of that condition. If you find errors, correct the masks: they change every measurement.
 
 ### Cells
 
@@ -316,6 +320,12 @@ DMSO field_0.ome.tif · Nuclei on DNA · the image these outlines follow least �
 
 Masks on their images. Images whose outlines may not match are in the card on them. Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
 
+**How to read this, and what it assumes**
+
+The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge.
+
+This assumes: most masks of a type are right: only then can the page point out a wrong one.
+
 **For image analysts: every mask against every channel**
 
 mask | channel | pairs of 100 | mean inside | mean outside | images
@@ -328,19 +338,11 @@ Nuclei | DNA | 100 | 3,219 | 200 | 16
 
 Nuclei | Actin | 89 | 1,123 | 426 | 16
 
-Middle values over 16 images. Pairs of 100: of 100 random pairs of one pixel inside the outlines and one outside, how many differ in the same direction (a pair of equal pixels counts as half). 50 is no difference, 100 a complete one. In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
+Middle values over 16 images. 100 pairs of pixels, one inside and one outside the outlines, are compared: in how many is the difference in the same direction? 50 means no difference, 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
 
-## Uneven light and fixed shadows
+## Is the light even across the image?
 
-The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. An observation: no image is corrected or left out.
-
-Nothing found in what was assessed.
-
-Where a repeat has 10 to 29 images, only strong uneven light is looked for (a corner more than 30 % darker than the centre; this limit is provisional), and no fixed shadow: with so few images, a sample that lies in one place looks like one.
-
-Pixel values are used as stored: a camera offset (the value of an image without light) is not taken off. With an offset, shadows and dark corners look weaker than they are, and can be missed altogether.
-
-A shadow in only some images of a repeat looks weaker, or is missed.
+Nothing found in what was assessed. With 10 to 29 images in a repeat, only strong uneven light is looked for: a corner more than 30 % darker than the centre (provisional limit). Fixed shadows are not looked for, because a sample that lies in one place looks the same.
 
 repeat | channel | images | darkest corner / centre | shadow: darker by | shadow: share of the image
 
@@ -348,9 +350,15 @@ day1 | DNA | 16 | 1.00 | not judged | -
 
 day1 | Actin | 15 | 1.00 | not judged | -
 
-## Every image on one map
+**How to read this, and what it assumes**
 
-One square per image, coloured against the middle image of its condition. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. An observation: no image is corrected or left out. Pixel values are used as stored: a camera offset (the value of an image without light) is not taken off. With an offset, shadows and dark corners look weaker than they are, and can be missed altogether. A shadow in only some images of a repeat looks weaker, or is missed.
+
+This assumes: the sample lies at another place in each image, so that what stays at one place is the light.
+
+## Which images are unlike the others?
+
+3 images flagged.
 
 Actin
 
@@ -364,9 +372,15 @@ dimmer brighter than the middle image of its condition (ends: 2.4× or more)flag
 
 DNA: brightest pixels of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 8 per repeat.
 
-## Every channel of one image
+**How to read this, and what it assumes**
 
-One example image in each of its channels, in the order of the file. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+One square per image, coloured against the middle image of its condition. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+
+This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+
+## What does each channel show?
+
+One example image in each of its channels, in the order of the file.
 
 DNA20 µm
 
@@ -376,17 +390,21 @@ Actin20 µm
 
 2. Actin field_0.ome.tif · grey range 185 to 1,225
 
+**How to read this**
+
+Each picture has its own display range, so a weak stain can look as bright as a strong one. The image was chosen by a rule, not because it is typical.
+
 ## All the details
 
-## The data
+## What was read from the files?
 
 ⚠️ Please check
 
-What the run recorded about the images: the design, the sizes, the calibration and the channels, and the warnings the run gave. Check that the counts are the experiment you described; a missing or extra image changes every later comparison.
+16 images; 2 conditions, 1 biological repeat in each; 11 warnings recorded, besides small differences in 2 images. Each warning has a card of its own. Pixel size missing for 2 images.
 
 conditions: 2biological repeats: 1technical repeats, all conditions: not describedimages: 16planes: 16channels: 2
 
-The pixel size is missing for 2 of 16 images: nothing in them can be measured in micrometres. If you know it, state it on the notebook's pixel size card, or type: morphobricks-preprocessing calibrate FOLDER --size . XY 0.5 um (with your folder and number). Then run preprocessing again.
+The pixel size is missing for 2 of 16 images: without it, nothing can be measured in micrometres. State it on the notebook's pixel size card, or type: morphobricks-preprocessing calibrate FOLDER --size . XY 0.5 um (with your folder and number). Then run preprocessing again.
 
 recorded
 
@@ -442,29 +460,21 @@ warning | missing_pixel_size | DMSO/day1/field_5.ome.tif; drug/day1/field_5.ome.
 
 warning | W_AXIS_UNCALIBRATED | DMSO/day1/field_5.ome.tif; drug/day1/field_5.ome.tif | 2 images have no pixel size in a length unit such as micrometres along X and Y (X: 2 images, Y: 2 images). Intensities are not affected, but lengths and areas in these images can only be given in pixels. If you know the size, state it on the notebook's pixel size card, with the calibrate command or in calibration.csv, then run preprocessing again. If pixels are enough, there is nothing to do.
 
-warning | image_intensity_outlier | DMSO/day1/field_2.ome.tif | Image DMSO/day1/field_2.ome.tif, channel Actin: its 99.8th percentile 217 is 62.4 robust deviations from 1235, the median of the other 7 images of condition 'DMSO', biological repeat 'day1' (robust deviation 16.3086; limit 3). Look at the image: an image far from the others of its biological repeat may be out of focus, contain debris or bubbles, or have been acquired with other settings. If it is faulty, remove it from the experiment and run the preprocessing brick again; if the difference is real, no action is needed.
-
-warning | image_intensity_outlier | DMSO/day1/field_2.ome.tif | Image DMSO/day1/field_2.ome.tif, channel DNA: its 99.8th percentile 217 is 31.6 robust deviations from 3595, the median of the other 7 images of condition 'DMSO', biological repeat 'day1' (robust deviation 106.747; limit 3). Look at the image: an image far from the others of its biological repeat may be out of focus, contain debris or bubbles, or have been acquired with other settings. If it is faulty, remove it from the experiment and run the preprocessing brick again; if the difference is real, no action is needed.
-
-warning | image_intensity_outlier | DMSO/day1/field_3.ome.tif | Image DMSO/day1/field_3.ome.tif, channel DNA: its 99.8th percentile 65535 is 543 robust deviations from 3523, the median of the other 7 images of condition 'DMSO', biological repeat 'day1' (robust deviation 114.16; limit 3). Look at the image: an image far from the others of its biological repeat may be out of focus, contain debris or bubbles, or have been acquired with other settings. If it is faulty, remove it from the experiment and run the preprocessing brick again; if the difference is real, no action is needed.
-
-warning | image_intensity_outlier | drug/day1/field_4.ome.tif | Image drug/day1/field_4.ome.tif, channel Actin: its median intensity 0 is 4.7 robust deviations from 462, the median of the other 7 images of condition 'drug', biological repeat 'day1' (robust deviation 98.3345, the standard deviation of the others, since their median absolute deviation is 0; limit 3). Look at the image: an image far from the others of its biological repeat may be out of focus, contain debris or bubbles, or have been acquired with other settings. If it is faulty, remove it from the experiment and run the preprocessing brick again; if the difference is real, no action is needed.
-
-warning | image_intensity_outlier | drug/day1/field_4.ome.tif | Image drug/day1/field_4.ome.tif, channel Actin: its 99.8th percentile 946 is 13.9 robust deviations from 1461, the median of the other 7 images of condition 'drug', biological repeat 'day1' (robust deviation 37.0651; limit 3). Look at the image: an image far from the others of its biological repeat may be out of focus, contain debris or bubbles, or have been acquired with other settings. If it is faulty, remove it from the experiment and run the preprocessing brick again; if the difference is real, no action is needed.
-
-warning | image_intensity_outlier | drug/day1/field_4.ome.tif | Image drug/day1/field_4.ome.tif, channel DNA: its 99.8th percentile 3725 is 3.14 robust deviations from 3474, the median of the other 7 images of condition 'drug', biological repeat 'day1' (robust deviation 80.0605; limit 3). Look at the image: an image far from the others of its biological repeat may be out of focus, contain debris or bubbles, or have been acquired with other settings. If it is faulty, remove it from the experiment and run the preprocessing brick again; if the difference is real, no action is needed.
-
-warning | saturated_image | DMSO/day1/field_3.ome.tif | Image DMSO/day1/field_3.ome.tif, channel DNA: 5.41 % of its pixels are at the maximum of its pixel type, 65535 (uint16), above the limit of 1 %. Saturated pixels have lost their true intensity, so intensities in those regions are underestimated. Check the exposure, gain or laser power, and consider excluding the image or its saturated regions from intensity measurements.
-
-warning | saturated_signal | DMSO/day1/field_3.ome.tif | Image DMSO/day1/field_3.ome.tif, channel DNA: 100 % of its signal is at the highest value the files can hold, above the limit of 5 %. The signal is the pixels above the image's own threshold, 5.41 % of the image; of all its pixels, 5.41 % are saturated. Saturated pixels have lost their true intensity: do not compare how bright this stain is in this image. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge. Next time, lower the exposure or the laser power.
+8 warnings of single images or channels are listed further down, under “Are the stains in the right order?” or “Which images need a look?”.
 
 2 images differ less than 2-fold from the others of the same repeat, or only by a few grey levels: not listed, all in discovery_report.txt.
+
+**How to read this, and what it assumes**
+
+What the run recorded about the images: the design, the sizes, the calibration and the channels, and the warnings the run gave. Check that the counts are the experiment you described; a missing or extra image changes every later comparison.
+
+This assumes: the folders say what was done, and the image files hold the right sizes: the design is read from the first, the calibration from the second or from you.
 
 ## Are the stains in the right order?
 
 ➖ Not checked
 
-Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every unit is not seen. This assumes that most wells or dishes are right. If a channel is flagged, open its images and check the acquisition.
+No channel could be checked (see the list of what was not checked).
 
 channel ID | declared name | names in the image headers
 
@@ -476,13 +486,11 @@ DNA | none | none in the headers
 
 condition | biological repeat | technical repeat | channel IDs | header names | images
 
-DMSO | day1 | not described | DNA, Actin | - | 8
+DMSO | day1 | not described | DNA, Actin | none | 8
 
-drug | day1 | not described | DNA, Actin | - | 8
+drug | day1 | not described | DNA, Actin | none | 8
 
 Recomputed when this page was written, from the recorded histogram table with the run's recorded settings and the same package versions as the run.
-
-Result: no channel could be checked (see the list of what was not checked).
 
 ### Not compared (4)
 
@@ -498,17 +506,21 @@ drug | day1 | not described | DNA | fewer than 3 other units of its pixel type h
 
 Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other units, robust spread at least 0.2 log units; a swap when two channels of a unit look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
-## Biological repeats
+**How to read this, and what it assumes**
+
+Channel identity: whether each channel of each well or dish (one technical repeat) looks like the same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what was imaged: a swap made the same way in every well or dish is not seen. If a channel is flagged, open its images and check the acquisition.
+
+This assumes: most wells or dishes are right.
+
+## How do the biological repeats compare, in numbers?
 
 ➖ Not checked
 
-The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: it can come from the acquisition, the staining or the biology, and this does not say which repeat is unusual. This assumes that all repeats were imaged with the same settings. Conditions are never compared with each other here.
+Not compared: each condition has one biological repeat.
 
 Recomputed when this page was written, from the recorded histogram table with the run's recorded settings and the same package versions as the run.
 
 conditions: 2with 2 or more repeats: 0compared (a ratio in at least one measurement): 0differences flagged: 0
-
-Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
 
 Not compared, with one biological repeat: DMSO, drug.
 
@@ -530,37 +542,37 @@ Actin: middle brightness of each image. Each point is one image, over all its pl
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
-DMSO | day1 | DMSO/day1/field_0.ome.tif | 202 | 1228
+DMSO | day1 | DMSO/day1/field_0.ome.tif | 202 | 1228 | none
 
-DMSO | day1 | DMSO/day1/field_1.ome.tif | 202 | 1236
+DMSO | day1 | DMSO/day1/field_1.ome.tif | 202 | 1236 | none
 
 DMSO | day1 | DMSO/day1/field_2.ome.tif | 200 | 217 | image_intensity_outlier
 
-DMSO | day1 | DMSO/day1/field_3.ome.tif | 202 | 1208
+DMSO | day1 | DMSO/day1/field_3.ome.tif | 202 | 1208 | none
 
-DMSO | day1 | DMSO/day1/field_4.ome.tif | 202 | 1235
+DMSO | day1 | DMSO/day1/field_4.ome.tif | 202 | 1235 | none
 
-DMSO | day1 | DMSO/day1/field_5.ome.tif | 202 | 1246
+DMSO | day1 | DMSO/day1/field_5.ome.tif | 202 | 1246 | none
 
-DMSO | day1 | DMSO/day1/field_6.ome.tif | 202 | 1257
+DMSO | day1 | DMSO/day1/field_6.ome.tif | 202 | 1257 | none
 
-DMSO | day1 | DMSO/day1/field_7.ome.tif | 202 | 1221
+DMSO | day1 | DMSO/day1/field_7.ome.tif | 202 | 1221 | none
 
-drug | day1 | drug/day1/field_0.ome.tif | 462 | 1484
+drug | day1 | drug/day1/field_0.ome.tif | 462 | 1484 | none
 
-drug | day1 | drug/day1/field_1.ome.tif | 463 | 1461
+drug | day1 | drug/day1/field_1.ome.tif | 463 | 1461 | none
 
-drug | day1 | drug/day1/field_2.ome.tif | 462 | 1405
+drug | day1 | drug/day1/field_2.ome.tif | 462 | 1405 | none
 
-drug | day1 | drug/day1/field_3.ome.tif | 462 | 1449
+drug | day1 | drug/day1/field_3.ome.tif | 462 | 1449 | none
 
 drug | day1 | drug/day1/field_4.ome.tif | 0 | 946 | image_intensity_outlier
 
-drug | day1 | drug/day1/field_5.ome.tif | 462 | 1500
+drug | day1 | drug/day1/field_5.ome.tif | 462 | 1500 | none
 
-drug | day1 | drug/day1/field_6.ome.tif | 462 | 1486
+drug | day1 | drug/day1/field_6.ome.tif | 462 | 1486 | none
 
-drug | day1 | drug/day1/field_7.ome.tif | 202 | 1236
+drug | day1 | drug/day1/field_7.ome.tif | 202 | 1236 | none
 
 ### All pixels of each repeat together
 
@@ -584,37 +596,37 @@ DNA: middle brightness of each image. Each point is one image, over all its plan
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
-DMSO | day1 | DMSO/day1/field_0.ome.tif | 200 | 3514
+DMSO | day1 | DMSO/day1/field_0.ome.tif | 200 | 3514 | none
 
-DMSO | day1 | DMSO/day1/field_1.ome.tif | 200 | 3420
+DMSO | day1 | DMSO/day1/field_1.ome.tif | 200 | 3420 | none
 
 DMSO | day1 | DMSO/day1/field_2.ome.tif | 199 | 217 | image_intensity_outlier
 
 DMSO | day1 | DMSO/day1/field_3.ome.tif | 200 | 65535 | image_intensity_outlier, saturated_image, saturated_signal
 
-DMSO | day1 | DMSO/day1/field_4.ome.tif | 200 | 3600
+DMSO | day1 | DMSO/day1/field_4.ome.tif | 200 | 3600 | none
 
-DMSO | day1 | DMSO/day1/field_5.ome.tif | 200 | 3595
+DMSO | day1 | DMSO/day1/field_5.ome.tif | 200 | 3595 | none
 
-DMSO | day1 | DMSO/day1/field_6.ome.tif | 200 | 3628
+DMSO | day1 | DMSO/day1/field_6.ome.tif | 200 | 3628 | none
 
-DMSO | day1 | DMSO/day1/field_7.ome.tif | 200 | 3523
+DMSO | day1 | DMSO/day1/field_7.ome.tif | 200 | 3523 | none
 
-drug | day1 | drug/day1/field_0.ome.tif | 200 | 3470
+drug | day1 | drug/day1/field_0.ome.tif | 200 | 3470 | none
 
-drug | day1 | drug/day1/field_1.ome.tif | 200 | 3614
+drug | day1 | drug/day1/field_1.ome.tif | 200 | 3614 | none
 
-drug | day1 | drug/day1/field_2.ome.tif | 200 | 3721
+drug | day1 | drug/day1/field_2.ome.tif | 200 | 3721 | none
 
-drug | day1 | drug/day1/field_3.ome.tif | 200 | 3458
+drug | day1 | drug/day1/field_3.ome.tif | 200 | 3458 | none
 
 drug | day1 | drug/day1/field_4.ome.tif | 200 | 3725 | image_intensity_outlier
 
-drug | day1 | drug/day1/field_5.ome.tif | 200 | 3679
+drug | day1 | drug/day1/field_5.ome.tif | 200 | 3679 | none
 
-drug | day1 | drug/day1/field_6.ome.tif | 200 | 3474
+drug | day1 | drug/day1/field_6.ome.tif | 200 | 3474 | none
 
-drug | day1 | drug/day1/field_7.ome.tif | 200 | 3420
+drug | day1 | drug/day1/field_7.ome.tif | 200 | 3420 | none
 
 ### All pixels of each repeat together
 
@@ -630,11 +642,17 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 DNA: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
 
-## Images to check
+**How to read this, and what it assumes**
+
+The biological repeats of each condition compared with each other: the brightest divided by the dimmest. A difference is something to inspect: this does not say which repeat is unusual, nor why. Conditions are never compared with each other here. Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Flagged from 1.5-fold (the limit set; default 1.5).
+
+This assumes: all repeats were imaged with the same settings. Only then does a difference come from the staining or the biology.
+
+## Which images need a look?
 
 ⚠️ Please check ➖ Partly checked
 
-Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier. This assumes that most images of a repeat are good.
+3 images flagged.
 
 Recomputed when this page was written, from the recorded histogram table with the run's recorded settings and the same package versions as the run.
 
@@ -682,9 +700,15 @@ Actin | 1,511 | drug/day1/field_5.ome.tif | 1
 
 DNA | 65,535 | DMSO/day1/field_3.ome.tif | 1,386
 
-## Image measures, for image analysts
+**How to read this, and what it assumes**
 
-Measures of how each channel plane looks, recorded in image_qc.csv. They describe; no threshold, ranking or exclusion is applied. A blank value is shown as blank with the recorded reason, never as zero.
+Images far from the other images of their condition and biological repeat, saturated images, images without intensity spread, and channels without finite pixels. A flag is a reason to open the image, not to exclude it: a rare phenotype can look like an outlier.
+
+This assumes: most images of a repeat are good.
+
+## What do the image measures say? (For image analysts)
+
+13 measures of 32 planes: they describe the images, and none is judged.
 
 channel planes: 32metrics: 13
 
@@ -990,7 +1014,7 @@ drug | day1 | 8 | 0 | -0.0557733 | -0.0594142 | -0.0455444
 
 Local variance, median tile
 
-Local variance, median tile (local_focus_median, 0 or more): Median over an 8 x 8 grid of tiles of each tile's variance over the squared mean.
+Local variance, median tile (local_focus_median, 0 or more): Median over a grid of 8 x 8 tiles of each tile's variance over the squared mean.
 
 Descriptive, best read on dense fields. Divided by the plane's mean or its square: a background offset or pedestal changes it, so compare it only between images with the same offset (same camera and settings).
 
@@ -1078,11 +1102,17 @@ DMSO | day1 | 8 | 0 | 0.932457 | 0.00117553 | 1.81874
 
 drug | day1 | 8 | 0 | 0.887218 | 0.767442 | 0.944369
 
-## Masks
+**How to read this, and what it assumes**
+
+Measures of how each image looks, recorded in image_qc.csv: one value for each plane (one channel of one slice at one time point). These measures leave no image out. Two of them are also used to look for missing outlines: the Otsu separation and the share above the Otsu threshold. A blank value is shown as blank with the recorded reason, never as zero.
+
+This assumes: the images you compare have the same pixel size, camera and settings: these change most of the measures.
+
+## Can the mask files be used?
 
 ⚠️ Please check ➖ Fit not checked
 
-The masks the run recorded and what the mask step checked: that each file opens and holds what was declared (outlines with one number per object, tissue or not, or parts numbered by their object). Whether the outlines fit the image is not checked.
+32 of 32 mask files can be opened and match their declared type; in 3 images the outlines may not match. Only your eyes can tell whether outlines fit.
 
 files: 32checked: 32
 
@@ -1096,69 +1126,69 @@ Nuclei | Nuclei | instances | 16 of 16
 
 mask | file | image | state | why
 
-Cells | Cells/DMSO/day1/field_0.ome.tif | DMSO/day1/field_0.ome.tif | checked
+Cells | Cells/DMSO/day1/field_0.ome.tif | DMSO/day1/field_0.ome.tif | checked | none
 
-Cells | Cells/DMSO/day1/field_1.ome.tif | DMSO/day1/field_1.ome.tif | checked
+Cells | Cells/DMSO/day1/field_1.ome.tif | DMSO/day1/field_1.ome.tif | checked | none
 
-Cells | Cells/DMSO/day1/field_2.ome.tif | DMSO/day1/field_2.ome.tif | checked
+Cells | Cells/DMSO/day1/field_2.ome.tif | DMSO/day1/field_2.ome.tif | checked | none
 
-Cells | Cells/DMSO/day1/field_3.ome.tif | DMSO/day1/field_3.ome.tif | checked
+Cells | Cells/DMSO/day1/field_3.ome.tif | DMSO/day1/field_3.ome.tif | checked | none
 
-Cells | Cells/DMSO/day1/field_4.ome.tif | DMSO/day1/field_4.ome.tif | checked
+Cells | Cells/DMSO/day1/field_4.ome.tif | DMSO/day1/field_4.ome.tif | checked | none
 
-Cells | Cells/DMSO/day1/field_5.ome.tif | DMSO/day1/field_5.ome.tif | checked
+Cells | Cells/DMSO/day1/field_5.ome.tif | DMSO/day1/field_5.ome.tif | checked | none
 
-Cells | Cells/DMSO/day1/field_6.ome.tif | DMSO/day1/field_6.ome.tif | checked
+Cells | Cells/DMSO/day1/field_6.ome.tif | DMSO/day1/field_6.ome.tif | checked | none
 
-Cells | Cells/DMSO/day1/field_7.ome.tif | DMSO/day1/field_7.ome.tif | checked
+Cells | Cells/DMSO/day1/field_7.ome.tif | DMSO/day1/field_7.ome.tif | checked | none
 
-Cells | Cells/drug/day1/field_0.ome.tif | drug/day1/field_0.ome.tif | checked
+Cells | Cells/drug/day1/field_0.ome.tif | drug/day1/field_0.ome.tif | checked | none
 
-Cells | Cells/drug/day1/field_1.ome.tif | drug/day1/field_1.ome.tif | checked
+Cells | Cells/drug/day1/field_1.ome.tif | drug/day1/field_1.ome.tif | checked | none
 
-Cells | Cells/drug/day1/field_2.ome.tif | drug/day1/field_2.ome.tif | checked
+Cells | Cells/drug/day1/field_2.ome.tif | drug/day1/field_2.ome.tif | checked | none
 
-Cells | Cells/drug/day1/field_3.ome.tif | drug/day1/field_3.ome.tif | checked
+Cells | Cells/drug/day1/field_3.ome.tif | drug/day1/field_3.ome.tif | checked | none
 
-Cells | Cells/drug/day1/field_4.ome.tif | drug/day1/field_4.ome.tif | checked
+Cells | Cells/drug/day1/field_4.ome.tif | drug/day1/field_4.ome.tif | checked | none
 
-Cells | Cells/drug/day1/field_5.ome.tif | drug/day1/field_5.ome.tif | checked
+Cells | Cells/drug/day1/field_5.ome.tif | drug/day1/field_5.ome.tif | checked | none
 
-Cells | Cells/drug/day1/field_6.ome.tif | drug/day1/field_6.ome.tif | checked
+Cells | Cells/drug/day1/field_6.ome.tif | drug/day1/field_6.ome.tif | checked | none
 
-Cells | Cells/drug/day1/field_7.ome.tif | drug/day1/field_7.ome.tif | checked
+Cells | Cells/drug/day1/field_7.ome.tif | drug/day1/field_7.ome.tif | checked | none
 
-Nuclei | Nuclei/DMSO/day1/field_0.ome.tif | DMSO/day1/field_0.ome.tif | checked
+Nuclei | Nuclei/DMSO/day1/field_0.ome.tif | DMSO/day1/field_0.ome.tif | checked | none
 
-Nuclei | Nuclei/DMSO/day1/field_1.ome.tif | DMSO/day1/field_1.ome.tif | checked
+Nuclei | Nuclei/DMSO/day1/field_1.ome.tif | DMSO/day1/field_1.ome.tif | checked | none
 
-Nuclei | Nuclei/DMSO/day1/field_2.ome.tif | DMSO/day1/field_2.ome.tif | checked
+Nuclei | Nuclei/DMSO/day1/field_2.ome.tif | DMSO/day1/field_2.ome.tif | checked | none
 
-Nuclei | Nuclei/DMSO/day1/field_3.ome.tif | DMSO/day1/field_3.ome.tif | checked
+Nuclei | Nuclei/DMSO/day1/field_3.ome.tif | DMSO/day1/field_3.ome.tif | checked | none
 
-Nuclei | Nuclei/DMSO/day1/field_4.ome.tif | DMSO/day1/field_4.ome.tif | checked
+Nuclei | Nuclei/DMSO/day1/field_4.ome.tif | DMSO/day1/field_4.ome.tif | checked | none
 
-Nuclei | Nuclei/DMSO/day1/field_5.ome.tif | DMSO/day1/field_5.ome.tif | checked
+Nuclei | Nuclei/DMSO/day1/field_5.ome.tif | DMSO/day1/field_5.ome.tif | checked | none
 
-Nuclei | Nuclei/DMSO/day1/field_6.ome.tif | DMSO/day1/field_6.ome.tif | checked
+Nuclei | Nuclei/DMSO/day1/field_6.ome.tif | DMSO/day1/field_6.ome.tif | checked | none
 
-Nuclei | Nuclei/DMSO/day1/field_7.ome.tif | DMSO/day1/field_7.ome.tif | checked
+Nuclei | Nuclei/DMSO/day1/field_7.ome.tif | DMSO/day1/field_7.ome.tif | checked | none
 
-Nuclei | Nuclei/drug/day1/field_0.ome.tif | drug/day1/field_0.ome.tif | checked
+Nuclei | Nuclei/drug/day1/field_0.ome.tif | drug/day1/field_0.ome.tif | checked | none
 
-Nuclei | Nuclei/drug/day1/field_1.ome.tif | drug/day1/field_1.ome.tif | checked
+Nuclei | Nuclei/drug/day1/field_1.ome.tif | drug/day1/field_1.ome.tif | checked | none
 
-Nuclei | Nuclei/drug/day1/field_2.ome.tif | drug/day1/field_2.ome.tif | checked
+Nuclei | Nuclei/drug/day1/field_2.ome.tif | drug/day1/field_2.ome.tif | checked | none
 
-Nuclei | Nuclei/drug/day1/field_3.ome.tif | drug/day1/field_3.ome.tif | checked
+Nuclei | Nuclei/drug/day1/field_3.ome.tif | drug/day1/field_3.ome.tif | checked | none
 
-Nuclei | Nuclei/drug/day1/field_4.ome.tif | drug/day1/field_4.ome.tif | checked
+Nuclei | Nuclei/drug/day1/field_4.ome.tif | drug/day1/field_4.ome.tif | checked | none
 
-Nuclei | Nuclei/drug/day1/field_5.ome.tif | drug/day1/field_5.ome.tif | checked
+Nuclei | Nuclei/drug/day1/field_5.ome.tif | drug/day1/field_5.ome.tif | checked | none
 
-Nuclei | Nuclei/drug/day1/field_6.ome.tif | drug/day1/field_6.ome.tif | checked
+Nuclei | Nuclei/drug/day1/field_6.ome.tif | drug/day1/field_6.ome.tif | checked | none
 
-Nuclei | Nuclei/drug/day1/field_7.ome.tif | drug/day1/field_7.ome.tif | checked
+Nuclei | Nuclei/drug/day1/field_7.ome.tif | drug/day1/field_7.ome.tif | checked | none
 
 Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file is checked again against its recorded fingerprint when this page is written, a label stored inside an OME-Zarr image with its own fingerprint.
 
@@ -1192,9 +1222,15 @@ Thresholds: the defaults.
 
 Suggestions from overlap evidence, not established biological relationships.
 
-## Conditions
+**How to read this, and what it assumes**
 
-What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive only: no condition is compared with another and no test is made.
+Whether each mask file opens and holds what you declared: outlines with one number per object, tissue or not, or parts numbered by their object. Whether the outlines fit the image is not checked.
+
+This assumes: each mask file has the name of its own image: the names pair them.
+
+## What does each condition hold?
+
+2 conditions, 1 biological repeat in each.
 
 Can conditions be compared? Enough biological repeats: no. You can compare Cells, Nuclei or images between conditions, as an exploration. Each condition has one biological repeat, so this cannot show that a difference is reproducible.
 
@@ -1204,7 +1240,7 @@ DMSO | none | 1 | not described | 8 | 8 | Actin, DNA
 
 drug | none | 1 | not described | 8 | 8 | Actin, DNA
 
-The biological repeat is the unit of replication: images and planes are observations within a repeat, and a condition with more images is not better replicated. You can still compare Cells, Nuclei or images between conditions, as an exploration.
+The biological repeat is what counts: more images of the same repeat do not add a repeat. You can still compare Cells, Nuclei or images between conditions, as an exploration.
 
 ### How each condition was imaged
 
@@ -1224,7 +1260,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 Actin: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
 
-condition | biological repeats | planes | lowest repeat median | highest
+condition | biological repeats | planes | lowest median | highest
 
 DMSO | 1 | 8 | 202 | 202
 
@@ -1236,7 +1272,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 DNA: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
 
-condition | biological repeats | planes | lowest repeat median | highest
+condition | biological repeats | planes | lowest median | highest
 
 DMSO | 1 | 8 | 200 | 200
 
@@ -1244,9 +1280,15 @@ drug | 1 | 8 | 200 | 200
 
 All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
 
-## What it cannot tell
+**How to read this, and what it assumes**
 
-What this page cannot tell you, whatever the chips say.
+What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive only: no condition is compared with another and no test is made.
+
+This assumes: each biological repeat is independent of the others (another animal, patient or culture), and all conditions were imaged with the same settings.
+
+## What can this page not tell?
+
+What this page cannot tell you, even when no warning is shown.
 
 - No warning means that the checks that were made found nothing. Each section says which checks could not be made.
 

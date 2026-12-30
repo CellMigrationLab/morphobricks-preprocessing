@@ -66,13 +66,13 @@ def series_facts(inputs: PageInputs) -> list[str]:
     stacks = [f for f in files if f.z_count > 1]
     if movies:
         found.append(
-            say("movies", movies=_who(movies, files), t_count=_span([f.t_count for f in movies]))
+            say("films", films=_who(movies, files), t_count=_span([f.t_count for f in movies]))
         )
         rows = interval_rows(inputs.run_report or {})
         if lacking := sum(time == say("not_recorded") for _, _, time, _ in rows):
             found.append(
                 say("interval_not_known")
-                + (say("in_some_movies", lacking=lacking, n=len(movies)) if len(movies) > 1 else "")
+                + (say("in_some_films", lacking=lacking, n=len(movies)) if len(movies) > 1 else "")
                 + say("no_speed")
             )
     if stacks:
@@ -80,7 +80,7 @@ def series_facts(inputs: PageInputs) -> list[str]:
             say("stacks", stacks=_who(stacks, files), z_count=_span([f.z_count for f in stacks]))
         )
     if recordings := named_series(inputs):
-        found.append(say("series_by_name", n=sum(map(len, recordings)), recordings=len(recordings)))
+        found.append(say("series_by_name", n=sum(map(len, recordings)), films=len(recordings)))
     if note := slices_note(f.relative_path for f in files):
         found.append(note)
     return found
@@ -266,7 +266,7 @@ def quality_gap(inputs: PageInputs) -> str:
     stacks = sum(f.image_kind == VOLUME for f in files)
     movies = any(f.t_count > 1 for f in files)
     if stacks == len(files):
-        why = say("why_stacks") + (say("and_movies") if movies else "")
+        why = say("why_stacks") + (say("and_films") if movies else "")
         return say(
             "quality_not_checked",
             why=why,
@@ -277,9 +277,9 @@ def quality_gap(inputs: PageInputs) -> str:
     if inputs.findings.intensity is None or inputs.qc_rows is None:
         parts.append(say("no_measures"))
     if stacks:
-        parts.append(say("not_checked", files=_unread_in_stacks(files), stacks=stacks))
+        parts.append(say("stacks_not_checked", files=_unread_in_stacks(files), stacks=stacks))
     if movies:
-        parts.append(say("movies_as_a_whole"))
+        parts.append(say("films_as_a_whole"))
     if is_projection(inputs):
         parts.append(say("projections"))
     if not parts:

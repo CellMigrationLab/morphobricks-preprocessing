@@ -1,15 +1,20 @@
 # All the details: image measures, masks, conditions, limits and provenance.
 
-qc_title = "Image measures, for image analysts"
+qc_title = "What do the image measures say? (For image analysts)"
+qc_answer = """
+{metrics} {metrics:measure/measures} of {planes:,} {planes:plane/planes}: they describe the images,
+and none is judged"""
 qc_intro = """
-Measures of how each channel plane looks, recorded in image_qc.csv. They describe; no threshold,
-ranking or exclusion is applied. A blank value is shown as blank with the recorded reason, never
-as zero."""
-not_available = "not available"
+Measures of how each image looks, recorded in image_qc.csv: one value for each plane (one channel of
+one slice at one time point). These measures leave no image out. Two of them are also used to look
+for missing outlines: the Otsu separation and the share above the Otsu threshold. A blank value is
+shown as blank with the recorded reason, never as zero."""
+qc_assumes = """
+the images you compare have the same pixel size, camera and settings: these change most of the
+measures."""
 channel_planes = "channel planes"
 large_read_parts = "large, read in parts"
 qc_blocks = "Some planes were read in blocks; their metrics are those of the whole plane."
-channel_plane = "channel plane"
 blank_values = "; {blank:,} {blank:plane/planes} with blank values"
 blank_recorded_reasons = "Blank, with the recorded reasons: "
 read_blocks = ", read in blocks"
@@ -21,11 +26,11 @@ qc_plot_squares = " Squares are planes read in blocks; their values are those of
 qc_plot_file = " Every value is in image_qc.csv."
 qc_columns = ["condition", "biological repeat", "planes", "read in blocks", "median", "lowest"]
 masks_intro = """
-The masks the run recorded and what the mask step checked: that each file opens and holds what
-was declared (outlines with one number per object, tissue or not, or parts numbered by their
-object). Whether the outlines fit the image is not checked."""
+Whether each mask file opens and holds what you declared: outlines with one number per object,
+tissue or not, or parts numbered by their object. Whether the outlines fit the image is not checked."""
+masks_assume = "each mask file has the name of its own image: the names pair them."
 no_mask_recorded = "no mask recorded"
-no_mask = "No mask."
+masks_title = "Can the mask files be used?"
 files_mask_step_refused = """
 Files the mask step refused are not recorded anywhere: run the mask step again to see its
 refusals on this page."""
@@ -33,16 +38,11 @@ mask_representation_json_sha = "mask_representation.json, SHA-256 {record}."
 validation_record = """
 Validation record used: {used} A mask file is checked again against its recorded fingerprint
 when this page is written, a label stored inside an OME-Zarr image with its own fingerprint."""
-chunks_title = "OME-Zarr chunks not stored"
-chunks_note = """
-Writers usually leave out empty regions: zarr reads a chunk that is not stored as the fill
-value, in a mask the background. An interrupted copy or download also loses chunks, and with
-them objects or parts of objects: if the image was copied, compare its number of files and bytes
-with the original's."""
 outlines_per_image = "Outlines per image"
 not_checked_experiment_description = "Not checked: the experiment description declares no mask."
 none_checked_yet = "none of {files:,} {files:file/files} checked yet"
-can_opened_hold_what = "{checked} of {files:,} {files:file/files} can be opened and hold what was declared"
+can_opened_hold_what = """
+{checked} of {files:,} mask {files:file/files} can be opened and match their declared type"""
 not_checked_yet = "{unchecked} not checked yet"
 outlines_may_not_match = """
 ; in {astray:,} {astray:image/images} the outlines may not match. Only your eyes can tell
@@ -61,8 +61,6 @@ suggestions_overlap_evidence_not = "Suggestions from overlap evidence, not estab
 no_inside = "{parent} with no {child} inside: {none:,} of {parents:,} ({share}){per_plane}"
 cross_border_counted_none = "; {child} that cross the border of {parent}, counted in none: {across:,}"
 outside_every = "{child} outside every {parent}: {n:,} of {of:,} ({share})"
-more_99 = "more than 99 %"
-less_1 = "less than 1 %"
 partner_title = "Objects without a partner"
 partner_note = """
 Some can be real; many can mean that one of the two segmentations missed objects or found false
@@ -74,10 +72,8 @@ two_segmentations_same_objects = "Two segmentations of the same objects"
 objects_given_no_parent = "Objects given no parent (a tie)"
 hierarchy_direct_parents_only = "Hierarchy (direct parents only)"
 unit = """
-The biological repeat is the unit of replication: images and planes are observations within a
-repeat, and a condition with more images is not better replicated. You can still compare
-{objects} or images between conditions, as an exploration."""
-can_conditions_compared = "<strong>Can conditions be compared?</strong> {comparison_text}"
+The biological repeat is what counts: more images of the same repeat do not add a repeat. You can
+still compare {objects} or images between conditions, as an exploration."""
 condition_columns = [
     "condition",
     "compared with",
@@ -95,6 +91,10 @@ intensity_repeat_condition = "Intensity of each repeat, by condition"
 conditions_intro = """
 What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive
 only: no condition is compared with another and no test is made."""
+conditions_assume = """
+each biological repeat is independent of the others (another animal, patient or culture), and all
+conditions were imaged with the same settings."""
+conditions_title = "What does each condition hold?"
 limits = [
     """
 No warning means that the checks that were made found nothing. Each section says which checks
@@ -122,8 +122,8 @@ compared as biology is for you to judge.""",
     "What a typical image looks like: the pictures are examples chosen by a rule.",
     "Whether the files changed since: the page shows the run it names at the top.",
 ]
-limits_intro = "What this page cannot tell you, whatever the chips say."
-limits_title = "What it cannot tell"
+limits_intro = "What this page cannot tell you, even when no warning is shown."
+limits_title = "What can this page not tell?"
 run_manifest_sha_256 = "Run manifest SHA-256"
 written_runs_time = "Written at (the run's time)"
 page_written = "This page written by"
@@ -137,4 +137,4 @@ output_files = "Output files"
 provenance_intro = """
 Which generation this page describes and what it was built from. The page is a snapshot: it is
 not recorded in the manifest, and the folder may have changed since."""
-provenance_title = "Provenance and files"
+provenance_answer = "The files, versions and settings of the run this page describes"

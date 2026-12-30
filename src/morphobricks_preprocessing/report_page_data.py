@@ -1,4 +1,4 @@
-"""The HTML report's tables of what the run recorded per image (design section 2, "The data").
+"""The HTML report's tables of what the run recorded per image (design section 2).
 
 Presentation only: the calibration, the dimensions and the channels each acquisition was read
 with, grouped from the run manifest's file entries; nothing is computed but counts.
@@ -34,7 +34,7 @@ def _size(entry: FileEntry, role: str) -> tuple[str, str]:
     for size in entry.pixel_sizes:
         if size.role == role and size.value is not None:
             return f"{size.value:g} {size.unit or ''}".strip(), size.source or ""
-    return say("not_recorded")
+    return say("not_recorded"), ""
 
 
 def step_tables_html(report: Mapping) -> str:
@@ -65,9 +65,7 @@ def step_tables_html(report: Mapping) -> str:
 
 def calibrated(files: Sequence[FileEntry]) -> int:
     """Return how many images have a recorded pixel size for both X and Y."""
-    return sum(
-        1 for f in files if say("interval_not_recorded") not in (_size(f, "X")[0], _size(f, "Y")[0])
-    )
+    return sum(1 for f in files if say("not_recorded") not in (_size(f, "X")[0], _size(f, "Y")[0]))
 
 
 def stated_in_pixels(entry: FileEntry) -> bool:
@@ -129,7 +127,7 @@ def channels_table(inputs: PageInputs) -> str:
         (
             *inputs.place(f.labels),
             ", ".join(f.channel_ids),
-            ", ".join(name or "-" for name in f.channel_names) or "-",
+            ", ".join(name or "-" for name in f.channel_names),
         )
         for f in inputs.manifest.files
     )

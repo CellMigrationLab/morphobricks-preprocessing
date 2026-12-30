@@ -15,7 +15,7 @@ from statistics import median
 
 from ._report_text import texts
 from .mask_follow import FOLLOWS, ImageFollow
-from .report_kit import esc, legend_html, note_html, table_html
+from .report_kit import esc, legend_html, note_html, reading_html, table_html
 from .report_page_design import condition_text, messages_html, named, picture_html
 from .report_page_mask_shots import (
     COLOUR,
@@ -35,7 +35,7 @@ from .report_page_mask_shots import (
 )
 from .report_page_model import NO_LONGER, REFUSED, About, Action, PageInputs
 from .report_page_more import empty_object_lines, mask_content_lines
-from .report_page_objects import DEPTH, object_counts
+from .report_page_objects import DEPTH, object_counts, percent_text
 from .report_page_svg import number
 from .validation import plural
 
@@ -205,7 +205,7 @@ def mask_facts(inputs: PageInputs) -> list[str]:
                     name=name,
                     cut=cut,
                     total=total,
-                    share=_share(cut, total),
+                    share=percent_text(cut / total),
                     advice="" if found else say("cut_ones"),
                 )
             )
@@ -223,11 +223,6 @@ def mask_facts(inputs: PageInputs) -> list[str]:
     if uncut := [c.name for c in counted if c.uncut]:
         found.append(say("uncut", uncut=named(uncut)))
     return found + [f"{line}." for line in empty_object_lines(inputs.masks)]
-
-
-def _share(n: int, of: int) -> str:
-    share = round(100 * n / of)
-    return say("less_1") if share == 0 else f"{share} %"
 
 
 # The pictures of the outlines -------------------------------------------------------------------
@@ -321,7 +316,7 @@ def _missed(inputs: PageInputs) -> str:
     """Return what no count holds: a core when every mask of objects is one of numbered cores."""
     objects = {mask for mask, _, kind in inputs.masks.declared if kind != "binary"}
     only_cores = objects and objects <= set(inputs.masks.cores)
-    return say("core_without_number") if only_cores else say("without_any_outline")
+    return say("core_without_number") if only_cores else say("missed_object")
 
 
 def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
@@ -350,7 +345,7 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
             "." if inputs.masks.relationships else say("compared_all")
         )
     body += legend_html(say("picture_range", legend=legend + _not_shown(inputs, shots)))
-    body += _compared(inputs)
+    body += reading_html(say("look_how"), say("look_assumes")) + _compared(inputs)
     found.append(
         Action(
             "look",
