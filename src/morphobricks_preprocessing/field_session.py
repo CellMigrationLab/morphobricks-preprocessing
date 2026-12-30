@@ -20,7 +20,8 @@ the same for every image is done once:
 
 A mask of a type declared ``cellpose`` that somebody else saved is never replaced and never used
 without a word: the image is refused (``mask_already_there``). One that Cellpose made, as the record
-beside it says, is used: that of a first image, or of an image registered again after a stop.
+beside it says, is used: that of a first image, or of an image registered again after a stop. It
+is refused in the same way when the image changed since, a field taken again for example.
 """
 
 from __future__ import annotations

@@ -419,6 +419,8 @@ field = session.register("treated/repeat_01/field_03.tif", "live/field_03")
 If you describe or preprocess the experiment again, the next image follows the new description. With
 `"cellpose"`, an image that has a mask Cellpose did not make, or that you corrected, is refused
 (`mask_already_there`), and the mask is not changed. To use your own masks, choose `"folder"`.
+A field taken again under the same name is refused in the same way when it has a mask of the earlier
+image: move that mask away and register the image again, and Cellpose makes a new one.
 
 ## Running again and excluding images
 
