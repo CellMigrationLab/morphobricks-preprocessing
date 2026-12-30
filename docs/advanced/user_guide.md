@@ -247,10 +247,12 @@ These rules hold for `workflow.segment_dataset` and for the notebooks. The compl
 [Settings](settings.md#cellpose-settings-cellpose).
 
 - **Installed separately.** Cellpose 4.2.1.1 and PyTorch are not dependencies; the notebooks install them
-  when you tick the box.
+  when you tick the box. If the installation changes `numpy` or `opencv` while they are loaded, restart
+  the runtime and run cells 1 to 3 again, then cell 4. Histograms are reused, except after an upgrade.
 - **Output and channels.** A cell mask reads the cell channel, then the nuclear one if chosen; a nuclei
   mask reads the nuclear channel. Channels are chosen by ID. The notebooks also take a channel number
-  (from 1), only when every image has the same channels in the same order. A channel that some images lack
+  (from 1), only when every image has the same channels in the same order; the number is turned into
+  that ID once, and the record keeps it as `channel_number`. A channel that some images lack
   is refused (`A_SCOPE_INCOMPLETE`), and so are more than three channels.
 - **Both** (notebooks) writes two mask types, `Cells` and `Nuclei`, each with its own record. A cell is never
   paired with a nucleus by label number: relate them by geometry.
@@ -264,6 +266,8 @@ These rules hold for `workflow.segment_dataset` and for the notebooks. The compl
   commit is refused, not replaced. Restart when it was installed after Cellpose had been loaded.
 - **Device.** `cuda`, `mps` or `cpu`. A GPU that is not available is refused, never replaced by the CPU. On
   `mps`, and when GPU memory is short, Cellpose itself computes some steps on the CPU; the record says so.
+  Torch's "Sparse invariant checks are implicitly disabled" warning is hidden while Cellpose runs; it
+  changes no result, and every other warning is shown.
 - **Diameter** is in pixels; unset is the model's own scale, 0 is refused. **Normalisation** is always
   Cellpose's own, per image.
 - **Time-lapses** are segmented one time point at a time into one mask with axes `TYX`. Labels are not linked

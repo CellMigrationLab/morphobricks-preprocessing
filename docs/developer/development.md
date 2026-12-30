@@ -101,6 +101,8 @@ matrix runs only in a release run. The CI rules and the notebook pins are part o
 - **Scope discipline.** Do the task asked; list unrelated problems as follow-ups.
 - **Keep generated or local files out of commits:** test images, outputs
   (`*_MorphoBricks_Preprocessing/`), editor and agent configuration.
+- **A change of a public interface** (a name in `__init__.py`, an output file, the contract) needs the
+  owner's decision, and updates the contract, the user pages and the programs that embed the API.
 - **Documentation:** every Python or command-line block on the task pages is a tested example
   with an `<!-- example: NAME -->` marker (`tests/test_python_docs.py`); links are checked by
   `tests/test_doc_links.py`, including the paths other repositories link to (`INCOMING`); the

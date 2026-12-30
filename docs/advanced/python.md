@@ -508,6 +508,8 @@ in the API. Each one's docstring gives its full signature.
 | `check_table(path, limits)`, `repeat_boxes(report, channel=)` | The intensity checks of any written histogram table, with `IntensityCheckSettings` limits. |
 | `review_axes`, `review_image_type` | The suggested image type and whether RGB is possible. The suggestion is never applied for you. |
 | `scan_masks(masks, folder, thresholds=)`, `write_mask_report` | Read the masks' pixels and suggest their relationships (`hierarchy`, `hierarchy_cycles`); `DEFAULT_THRESHOLDS` holds the thresholds. |
+| `biological_repeats(...)` | The biological-repeat folders as `BiologicalRepeat` objects, technical repeats merged. |
+| `open_ngff(path)` | Opens the first image of an OME-Zarr store as an `NgffImage`, without reading its pixels. |
 | `read_mask`, `check_labels`, `pair_counts`, `piece_counts` | One mask's pixels and the counts behind the relationship report. A negative label or one above 2,147,483,647 (the int32 limit of every MorphoBricks brick) is refused. |
 
 The details that matter when you use them:

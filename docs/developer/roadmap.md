@@ -23,6 +23,30 @@ Known limits without an issue: linked OME-TIFF sets are refused, not read; missi
 (fax) TIFFs cannot be detected; image levels and a cached mask reader
 ([lazy windows](design/lazy-windows.md#7-still-open)) wait for the Spec and for a user.
 
+## Owner decisions
+
+Numbers never change: other repositories cite them. Dates are in 2026.
+
+1. Compare groups (step 4): its intensity checks were removed (14 December).
+2. Large slides: G1 to G4 and A3 are in Stable 2 (14 December).
+3. The SVS baseline step ([#294](https://github.com/CellMigrationLab/morphobricks-preprocessing/issues/294))
+   was reopened, for `.svs` only (12 December).
+4. The ADR 0005 BM15 amendment for the tiled tissue mask was accepted (13 December).
+5. Spec #118: an automatic dead-code check after Stable 2; the unused functions are removed in Stable 2;
+   flow IDs in docstrings after Stable 2 (15 December).
+6. Documentation gates block at a release, not on every pull request (15 December).
+7. No 0.10.2 tag: Stable 2 is the next minor version (15 December).
+8. Z-stacks are opened in Stable 2 (16 December).
+9. In Stable 2 (16 December): quality values of images read in parts do not depend on the memory limit;
+   missing OME-Zarr chunks are counted, warned for images and reported for masks
+   ([#739](https://github.com/CellMigrationLab/morphobricks-preprocessing/issues/739)); `run` refuses a
+   run folder made by a newer version (Spec #138). "Newer" means a later `manifest_version` only; the
+   refusal is `RUN_FOLDER_VERSION` (17 December).
+10. After Stable 2 (16 December): read linked OME-TIFF sets directly (refused today) and make full-size
+    stain maps ([#714](https://github.com/CellMigrationLab/morphobricks-preprocessing/issues/714)). The
+    small image copies stay unused. Missing rows of CCITT (fax) TIFFs cannot be detected: a documented
+    limit.
+
 ## Decided, not started
 
 **Dead-code gate (Spec #118).** An automatic dead-code check, and flow IDs in docstrings, after Stable 2
