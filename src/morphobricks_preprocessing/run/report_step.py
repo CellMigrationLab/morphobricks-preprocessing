@@ -169,7 +169,8 @@ def write_run_page(
     ``report`` is the run's report as data, with the manifest's SHA-256; ``checks`` the
     intensity and channel identity reports the manifest records; ``qc`` the QC rows;
     ``records`` the histogram rows, for each repeat's pooled pixels; ``volumes`` the Z-stacks'
-    read checks and pictures.
+    read checks and pictures. Nothing is written when the mask step does it at once
+    (:attr:`.image_reads.ImageReads.findings_later`).
     """
     pre = run.pre
     root = pre.discovery.root
@@ -177,6 +178,8 @@ def write_run_page(
     roots = [str(root), str(run.output), str(staged)]
     roots += [str(masks_folder)] if masks_folder else []
     kept = MaskRecords(run.output, root, pre.masks, {})
+    if run.reads is not None and run.reads.findings_later:
+        return kept
     manifest_path = staged / MANIFEST_FILENAME
     try:
         described = None if run.description is None else run.description.description

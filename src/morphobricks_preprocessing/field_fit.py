@@ -23,6 +23,7 @@ from .masks.pairing import ImageNames
 from .planes import Plane, iter_planes
 from .run import preflight
 from .run.description_run import RunDescription, check_description
+from .run.image_reads import ImageReads, known_headers
 from .size_checks import without_z_question
 from .unit_consistency import WHOLE_EXPERIMENT_CODES
 from .validation import ValidationIssue, error
@@ -74,6 +75,7 @@ def experiment_issues(
     image: str,
     mapping: AxisMapping,
     masks: Iterable[str] = (),
+    reads: ImageReads | None = None,
 ) -> tuple[ValidationIssue, ...] | None:
     """Return why the whole experiment's run would refuse the image; None: nothing to compare.
 
@@ -90,6 +92,8 @@ def experiment_issues(
         ones; an image the two read differently is reported (``axes_differ``).
     masks
         The image's masks registered with it, relative to the masks folder.
+    reads
+        The headers already read; that of the recorded image is added.
 
     Returns
     -------
@@ -101,7 +105,10 @@ def experiment_issues(
         return None
     found = discover_experiment(root, output)
     pair = {image, neighbour}
-    pre = preflight(root, output, exclude=[path for path in found.images if path not in pair])
+    others, known = [path for path in found.images if path not in pair], known_headers(reads, {})
+    pre = preflight(root, output, exclude=others, recorded=known)
+    if reads is not None:
+        reads.keep_headers(pre)
     settings = recorded.settings
     review = review_axes(
         pre.metadata,
