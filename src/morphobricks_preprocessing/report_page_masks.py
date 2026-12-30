@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from statistics import median
 
 from .mask_follow import FOLLOWS, ImageFollow
+from .outline_checks import DEPTH
 from .report_kit import esc, table_html
 from .report_page_design import condition_text, messages_html, named, picture_html
 from .report_page_mask_shots import (
@@ -34,7 +35,7 @@ from .report_page_mask_shots import (
 )
 from .report_page_model import NO_LONGER, REFUSED, About, Action, PageInputs
 from .report_page_more import empty_object_lines, mask_content_lines
-from .report_page_objects import DEPTH, object_counts
+from .report_page_objects import object_counts
 from .report_page_svg import number
 from .validation import plural
 

@@ -2,7 +2,7 @@
 
 Settings control how preprocessing runs and how strictly it checks your images; they never
 describe your experiment. This page helps you find the setting for what you want to do, then
-lists every setting of preprocessing and of Cellpose segmentation: what it does, its default and
+lists every setting of preprocessing, of Cellpose segmentation and of a running acquisition: what it does, its default and
 unit, when to change it, and whether it can change your measurements, only the quality warnings,
 or only how the run is carried out. The essential workflow (load, change, save, run) is in
 [Register your dataset](../usage.md#change-the-settings).
@@ -16,6 +16,7 @@ or only how the run is carried out. The essential workflow (load, change, save, 
 | Change how histograms resolve intensities | `bin_count`, `histogram_range`, `robust_quantiles` ([histogram construction](#histogram-construction)) | Yes |
 | Get fewer or more quality warnings | `outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`, `min_central_bins` ([intensity quality checks](#intensity-quality-checks)) | No |
 | Have the report page name more or less | `image_fold_limit` and others ([report page limits](#report-page-limits)) | No |
+| Leave out poor images automatically during an acquisition | the `[live]` limits ([limits for a running acquisition](#limits-for-a-running-acquisition-live)) | No |
 | Segment cells or nuclei differently | `model`, `diameter`, thresholds ([Cellpose settings](#cellpose-settings-cellpose)) | The masks, not the histograms |
 
 Every setting is declared once, with its default, unit and help, in the package's
@@ -151,6 +152,25 @@ thresholds are scientific choices: review the masks.
 | `cellprob_threshold` | `0.0` | | The cell probability threshold, usually between -6 and 6: decrease to find more and larger objects, increase to find fewer and smaller. | masks |
 | `normalize` | `true` | | Always `true`: Cellpose's own per-image normalisation (each channel to its 1st to 99th percentile). Any other value is refused. | masks |
 | `batch_size` | `8` | tiles | Tiles run at once on the device, 1 or more: lower it if the GPU runs out of memory. | execution |
+
+## Limits for a running acquisition (`[live]`)
+
+Experimental. Used only by a session that registers images while they are acquired
+([many images one after another](python.md#registering-one-image-while-others-are-still-being-acquired)). All are unset, and
+then no image is left out. An image is left out when one channel is beyond one limit; the image
+stays where it is, and the value measured is recorded beside your limit. Use the values of images
+you find good and poor (`image_qc.csv` of the first run) to choose a limit: they differ between
+stains and microscopes. A weak stain or few cells can also cross `min_otsu_separation` and
+`min_laplacian_variance`, and that may be your result. For a film, the middle time point counts.
+Z-stacks are never left out.
+
+| Setting | Default | Unit | What it does, and when to change it | Affects |
+|---|---|---|---|---|
+| `channels` | unset: every channel | | The channel IDs the limits are for, such as `["DNA"]`. Use it when one stain is naturally faint. | images left out |
+| `max_saturated_fraction` | unset: off | | Leaves out an image with a larger share of saturated pixels, 0 to 1 (`0.01` is 1 %). | images left out |
+| `min_otsu_separation` | unset: off | | Leaves out an image whose bright part stands out less from the rest, 0 to 1. Noise alone gives 0.64. | images left out |
+| `min_correlation_1` | unset: off | | Leaves out an image whose neighbouring pixels are less alike, -1 to 1: an empty field is near 0. | images left out |
+| `min_laplacian_variance` | unset: off | | Leaves out a less sharp image, 0 or more. The value falls when an image is out of focus. | images left out |
 
 ## Precedence, partial and complete files
 

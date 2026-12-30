@@ -2,12 +2,14 @@
 
 Every MorphoBricks brick exposes the same five functions under the same names, built on the
 vendored Spec module ``_brick_settings``. The defaults are declared once, in the package's
-``defaults.toml``, in two sections:
+``defaults.toml``, in three sections:
 
 - ``common``: the run (:func:`.run.run_experiment`): its mode, workers, memory limit, bins,
   histogram range and the limits of the intensity checks;
 - ``cellpose``: the Cellpose segmentation (:class:`.segmentation_cellpose.Settings`, with the
-  model and the device).
+  model and the device);
+- ``live``: your limits that leave out poor images automatically while they are acquired
+  (:class:`.live_limits.LiveQualityLimits`), each unset: none is left out.
 
 Load, modify, run::
 
@@ -40,6 +42,7 @@ from morphobricks_normalization.checks import IntensityCheckSettings
 from morphobricks_normalization.ranges import HistogramSettings
 
 from . import _brick_settings
+from .live_limits import LiveQualityLimits
 from .report_limits import LIMIT_KEYS, ReportLimits
 from .run.modes import RunMode, run_mode, settings_workers
 from .segmentation_cellpose_model import BUILTIN_MODELS
@@ -52,17 +55,21 @@ COMMON = _brick_settings.COMMON
 """The section of the run's settings."""
 CELLPOSE = "cellpose"
 """The section of the Cellpose segmentation's settings."""
+LIVE = "live"
+"""The section of the limits that leave out images during an acquisition."""
 CELLPOSE_CHOICES = ("model", "device")
 """The keys of :data:`CELLPOSE` that are not fields of :class:`.Settings`."""
 
 
 def default_settings(section: str | None = None) -> dict[str, Any]:
-    """Return the settings at their defaults: every section, or ``common`` and ``section``.
+    """Return the settings at their defaults: ``common`` and ``cellpose``, or ``section``.
+
+    ``live`` has no default: it is there only when it is asked for or set.
 
     A setting off by default (``verify_content``, ``max_ram``, ``bin_count``, ``diameter``)
     is left out: unset, it keeps its meaning (for example the model's native scale).
     """
-    return _brick_settings.default_settings(_defaults(), None if section is None else [section])
+    return _brick_settings.default_settings(_defaults(), [section or CELLPOSE])
 
 
 def limit_help() -> dict[str, str]:
@@ -96,7 +103,7 @@ def load_settings(path_or_mapping: str | os.PathLike | Mapping | None = None) ->
     """
     if path_or_mapping is None:
         return default_settings()
-    return _checked(_brick_settings.load_settings(path_or_mapping, _defaults()))
+    return _checked(_brick_settings.load_settings(path_or_mapping, _defaults(), [CELLPOSE]))
 
 
 def update_settings(settings: Mapping, changes: Mapping) -> dict[str, Any]:
@@ -188,6 +195,18 @@ def cellpose_settings(settings: Mapping) -> Settings:
             f"The device must be one of {', '.join(DEVICES)}, not {params['device']!r}."
         )
     return Settings(**{f.name: params[f.name] for f in fields(Settings) if f.name in params})
+
+
+def live_limits(settings: Mapping) -> LiveQualityLimits | None:
+    """Return the limits of the ``live`` section for a session; None when none is set.
+
+    Raises
+    ------
+    ValueError
+        For a value :class:`.live_limits.LiveQualityLimits` refuses.
+    """
+    found = LiveQualityLimits(**settings.get(LIVE, {}))
+    return found if found.limits else None
 
 
 def limit_sections(settings: Mapping, sections: Iterable[str]) -> dict[str, Any]:
@@ -309,6 +328,7 @@ def _checked(settings: Mapping) -> dict[str, Any]:
         run_arguments(out)
     if CELLPOSE in out:
         cellpose_settings(out)
+    live_limits(out)
     return out
 
 
@@ -317,10 +337,12 @@ __all__ = [
     "CELLPOSE_CHOICES",
     "COMMON",
     "DEFAULTS_FILE",
+    "LIVE",
     "cellpose_settings",
     "default_settings",
     "limit_sections",
     "limit_help",
+    "live_limits",
     "load_settings",
     "request_parameters",
     "run_arguments",

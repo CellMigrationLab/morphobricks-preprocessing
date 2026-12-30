@@ -92,7 +92,7 @@ stages are:
 | Validate | `validate_dataset` | `dataset_check`, `run.preflight`, `run.check_step` |
 | Plan | `plan_preprocessing` | `dataset_run`, `run.planned`, `run.recorded`, `run_request` |
 | Preprocess | `preprocess_dataset` | `run.pipeline`, `run.steps`, `run.rows`, `run.resume` |
-| One new image (experimental) | `register_field` | `dataset_field`, composing the stages above, with `field_source`, `field_files`, `field_fit` and `field_masks`; `field_segment` makes its masks; `field_session` for one image after another, with `run.image_reads` |
+| One new image (experimental) | `register_field` | `dataset_field`, composing the stages above, with `field_source`, `field_files`, `field_fit` and `field_masks`; `field_segment` makes its masks; `field_session` for one image after another, with `run.image_reads`; `live_images` reads the images so far, `live_checks` makes the messages about each, `live_limits` holds the limits that leave one out |
 | Open | `RunInputs.open` | `run_inputs`, `run_inputs_resolve`, `sources`, `unrecorded` |
 
 `run.preflight` is pass 1 (folders and headers, no pixels) and `run.run_experiment` is pass 2;
