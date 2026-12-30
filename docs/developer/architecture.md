@@ -381,10 +381,11 @@ what to look at before the analysis, then the sections in the design's reading o
   (`report_page_actions`; the one on the size of the images is `report_page_size`, the one on few
   whole outlines `report_page_objects`, those on outlines that may be missing or wrong
   `report_page_outlines`, those on the masks `report_page_masks`), the plots
-  (`report_page_svg`), the pictures (chosen by `report_page_shots` and `report_page_mask_shots`, read
+  (`report_page_svg`), the texts of their figure legends (`report_page_legends`), the pictures (laid
+  out with their legend by `report_page_gallery`; chosen by `report_page_shots` and `report_page_mask_shots`, read
   by `report_page_pictures`, which also compares each mask with each channel, `mask_follow`), the Z-stacks (`report_page_volumes`; their pictures, made by the run,
   `report_page_volume_pictures`) and the sections in `report_page_*.py` and the shared
-  kit in `report_kit*.py`. Their words are in `report_text/*.toml`, read by `_report_text.texts`
+  kit in `report_kit*.py` (`report_kit_save` holds the links that save a figure or a table). Their words are in `report_text/*.toml`, read by `_report_text.texts`
   (AGENTS.md, section 7). The vendored plotly bundle is in `report_assets/`.
 - `report_findings` turns the cards to solve first into data, with the page's texts on what was not checked. The page draws its list "solve these
   first" from it, `run/report_step.py` writes it beside the page (`report_findings.json`), and

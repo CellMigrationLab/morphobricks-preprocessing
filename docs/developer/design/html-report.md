@@ -157,10 +157,14 @@ size of the images (section 3b) when images differ.
   brightness alone is only listed: it differs for biological reasons too. For kept Z-stacks the card
   says that brightness and background were not compared (`unmeasured`).
 - **In short.** The first line of the page: what the number of repeats allows, and how many things
-  there are to look at. "What was found", under the counts, names the problems of the cards below in
+  there are to look at. "What was found", in a fold under the counts, names the problems of the cards below in
   a few words each (`Action.short`), the number of flagged images and what was not checked.
-- **Figure legends** (`legend_html`) read as in a manuscript: a title in bold (`**...**` in the text
-  bank), what one point, bar, square or curve is, then what the marks mean.
+- **Legends** (`legend_html`): under each figure one panel with how to read it, what it assumes, and
+  a text for a figure legend, as in a manuscript: a title in bold (`**...**` in the text bank), what
+  one point, bar, square or curve is, what the marks drawn mean, n, and that no test was made.
+- **Links to save** (`report_kit_save`): PDF, PNG, SVG, Data (CSV) and Enlarge under a plot, PDF and
+  PNG under a picture, Data (CSV) under a table. The files are made in the browser from the page, in
+  its light colours. The PDF holds a picture of the figure; the SVG is the drawing.
 - **Names of objects.** A text says the names given to the masks (Cells, Lanes), or "object".
 - **What can look like a difference.** "Before you compare" lists the cards to solve first, without
   those on something alike in all images (`Action.compare`): unnamed axes, extra mask files, a pixel
@@ -423,8 +427,8 @@ named under the picture.
   without one, the caption says so. The channel names are laid over the picture too, on one line with
   a dark band (cut with "..." when too long, whole on hover), with the colour of each in a colour
   picture, and the caption gives the grey range, also of a Z-stack's (#718). They are part of the
-  page, not of the PNG: sharp at any size and readable by a screen reader, but not kept when a
-  picture is saved alone.
+  page, not of the picture: sharp at any size and readable by a screen reader. The links PDF and PNG
+  draw them into the file they save.
 - **Fixed limits:** 160 reads (channels, masks, and 2 per image under `verify_content`); at most
   512 px on the long side, by a whole reduction (a 1,080 px image is 360 px whole); 31 grey levels, each value at the nearest (256 for a dim
   picture, whose few greys cost no more); 320 kB of PNG per picture, read again at the

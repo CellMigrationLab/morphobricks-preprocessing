@@ -149,8 +149,10 @@ python -I tools/gates/documentation.py --audit
 - Style: say what is shown, how to read it and what it assumes; do not interpret one experiment,
   and warn instead of deciding for the user. Every section is a question, a short answer, the
   figure or table, then the fold "How to read this, and what it assumes" (`Section`, `Overview`).
-  A figure legend starts with its title between `**`, then what one point is. Write the names of
-  the masks, or "object", not "cell".
+  Under each figure one panel "Legend" (`legend_html`): how to read it, what it assumes, and the text
+  for a figure legend, which starts with its title between `**`, says what one point is, n, and what
+  is drawn, no more (`report_page_legends` for the plots, `report_page_gallery` for the pictures).
+  Write the names of the masks, or "object", not "cell".
   The titles of the action cards are also in `report_findings.json`, which other bricks read.
 - What the page shares with the command line, the notebook and the run's report has one source, the
   bank: `warnings.toml` (each warning by its code, `told(code, paths, n=3)` in `validation.py`),
