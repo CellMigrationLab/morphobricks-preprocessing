@@ -3,19 +3,23 @@
 The findings are read from ``report_findings.json`` (:mod:`.report_findings`), written with
 ``report.html`` by the run and again by the mask step. The record is no result: ``RunInputs.open``
 does not look at it, and a run without it can be used. But a record that is missing, unreadable
-or of another run is said so, never read as "nothing was found". A brick that passed the record on
-keeps its copy: :func:`warn_older_findings` says when the run's findings are others by now.
+or of another run is said so, never read as "nothing was found". A brick passes the record on with
+:func:`pass_findings_on` and keeps its copy: :func:`warn_older_findings` says when the run's
+findings are others by now.
 """
 
 from __future__ import annotations
 
+import os
 import warnings
 from pathlib import Path
 
+from ._io import write_text_atomic
 from .report_findings import (
     FINDINGS_FILENAME,
     FindingsFormatError,
     ReportFindings,
+    findings_json,
     parse_findings,
 )
 from .run.generation import PUBLISH_FOLDER
@@ -57,6 +61,39 @@ def read_findings(folder: Path, manifest_sha256: str) -> ReportFindings:
     raise RunInputsError(f"{path} {why}. {_UNKNOWN}")
 
 
+def pass_findings_on(inputs: FindingInputs, folder: str | os.PathLike, brick: str) -> bool:
+    """Write the findings of the opened run into ``folder``, for the programs that read this output.
+
+    The file is :data:`.report_findings.FINDINGS_FILENAME`, with the bytes of the run folder's own.
+    A run without readable findings is no reason to stop: nothing is written, and one warning gives
+    the reason in the words of :meth:`FindingInputs.report_findings`.
+
+    Parameters
+    ----------
+    inputs
+        The run, as ``RunInputs.open`` gives it.
+    folder
+        The folder the brick writes its output into (``staging_folder``), before the record that
+        lists its files. A findings file already there is replaced.
+    brick
+        The brick's name, which the warning gives as its source.
+
+    Returns
+    -------
+    bool
+        Whether the file was written.
+    """
+    try:
+        found = inputs.report_findings()
+    except RunInputsError as error:
+        warnings.warn_explicit(str(error), UserWarning, brick, 1)  # no registry: every time
+        return False
+    write_text_atomic(
+        Path(folder) / FINDINGS_FILENAME, findings_json(found, inputs.manifest_sha256)
+    )
+    return True
+
+
 def warn_older_findings(output: Path, run_folder: Path, manifest_sha256: str, brick: str) -> None:
     """Warn when the findings passed on in ``output`` are not the run folder's any more.
 
@@ -91,4 +128,4 @@ class FindingInputs:
         return read_findings(self.output_folder, self.manifest_sha256)
 
 
-__all__ = ["FindingInputs", "read_findings", "warn_older_findings"]
+__all__ = ["FindingInputs", "pass_findings_on", "read_findings", "warn_older_findings"]

@@ -36,6 +36,7 @@ from .. import content_memo
 from .._io import write_text_atomic
 from ..mask_follow import ImageFollow, Separation
 from ..mask_image_sums import SUMS_VERSION, ImageSums
+from ..mask_scan import DEFAULT_THRESHOLDS
 from ..masks import MaskInventory
 from ..report_page_model import Shot
 from ..versions import package_versions, row_versions, versions_known
@@ -159,6 +160,23 @@ class MaskRecords:
             "versions": row_versions(),
         }
         return json.loads(json.dumps(data))
+
+
+def recorded_sums(output: Path, image: str) -> ImageSums | None:
+    """Return an image's counts as the mask step in ``output`` kept them, None without them.
+
+    Only counts that this version makes, with the default thresholds. Whether the masks changed
+    since is not looked at: the caller compares images with what was counted of the others.
+    """
+    path = _path(output / RECORDS_FOLDER, image)
+    try:
+        key = json.loads(path.read_text(encoding="utf-8"))["key"]
+        made = [key[name] for name in ("image", "sums_version", "versions", "thresholds")]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if made != [image, SUMS_VERSION, row_versions(), dict(DEFAULT_THRESHOLDS)]:
+        return None
+    return _read(path, key, "sums", partial(ImageSums.from_dict, image))
 
 
 def _path(folder: Path, image: str, part: str = "") -> Path:

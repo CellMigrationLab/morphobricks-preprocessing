@@ -2,7 +2,7 @@
 
 Settings control how preprocessing runs and how strictly it checks your images; they never
 describe your experiment. This page helps you find the setting for what you want to do, then
-lists every setting of preprocessing and of Cellpose segmentation: what it does, its default and
+lists every setting of preprocessing, of Cellpose segmentation and of a running acquisition: what it does, its default and
 unit, when to change it, and whether it can change your measurements, only the quality warnings,
 or only how the run is carried out. The essential workflow (load, change, save, run) is in
 [Register your dataset](../usage.md#change-the-settings).
@@ -16,6 +16,7 @@ or only how the run is carried out. The essential workflow (load, change, save, 
 | Change how histograms resolve intensities | `bin_count`, `histogram_range`, `robust_quantiles` ([histogram construction](#histogram-construction)) | Yes |
 | Get fewer or more quality warnings | `outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`, `min_central_bins` ([intensity quality checks](#intensity-quality-checks)) | No |
 | Have the report page name more or less | `image_fold_limit` and others ([report page limits](#report-page-limits)) | No |
+| Leave out poor images automatically during an acquisition | the `[live]` limits ([limits for a running acquisition](#limits-for-a-running-acquisition-live)) | No |
 | Segment cells or nuclei differently | `model`, `diameter`, thresholds ([Cellpose settings](#cellpose-settings-cellpose)) | The masks, not the histograms |
 
 Every setting is declared once, with its default, unit and help, in the package's
@@ -138,7 +139,7 @@ channel check, which the run manifest records together.
 ## Cellpose settings (`[cellpose]`)
 
 These configure the optional Cellpose segmentation
-([masks](user_guide.md#making-masks-with-cellpose-optional)); preprocessing itself ignores them.
+([details](user_guide.md#reference-b-cellpose-in-detail)); preprocessing itself ignores them.
 The masks Cellpose makes define the objects later tools measure, so the model and its
 thresholds are scientific choices: review the masks.
 
@@ -151,6 +152,25 @@ thresholds are scientific choices: review the masks.
 | `cellprob_threshold` | `0.0` | | The cell probability threshold, usually between -6 and 6: decrease to find more and larger objects, increase to find fewer and smaller. | masks |
 | `normalize` | `true` | | Always `true`: Cellpose's own per-image normalisation (each channel to its 1st to 99th percentile). Any other value is refused. | masks |
 | `batch_size` | `8` | tiles | Tiles run at once on the device, 1 or more: lower it if the GPU runs out of memory. | execution |
+
+## Limits for a running acquisition (`[live]`)
+
+Experimental. Used only by a session that registers images while they are acquired
+([many images one after another](python.md#registering-one-image-while-others-are-still-being-acquired)). All are unset, and
+then no image is left out. An image is left out when one channel is beyond one limit; the image
+stays where it is, and the value measured is recorded beside your limit. Use the values of images
+you find good and poor (`image_qc.csv` of the first run) to choose a limit: they differ between
+stains and microscopes. A weak stain or few cells can also cross `min_otsu_separation` and
+`min_laplacian_variance`, and that may be your result. For a film, the middle time point counts.
+Z-stacks are never left out.
+
+| Setting | Default | Unit | What it does, and when to change it | Affects |
+|---|---|---|---|---|
+| `channels` | unset: every channel | | The channel IDs the limits are for, such as `["DNA"]`. Use it when one stain is naturally faint. | images left out |
+| `max_saturated_fraction` | unset: off | | Leaves out an image with a larger share of saturated pixels, 0 to 1 (`0.01` is 1 %). | images left out |
+| `min_otsu_separation` | unset: off | | Leaves out an image whose bright part stands out less from the rest, 0 to 1. Noise alone gives 0.64. | images left out |
+| `min_correlation_1` | unset: off | | Leaves out an image whose neighbouring pixels are less alike, -1 to 1: an empty field is near 0. | images left out |
+| `min_laplacian_variance` | unset: off | | Leaves out a less sharp image, 0 or more. The value falls when an image is out of focus. | images left out |
 
 ## Precedence, partial and complete files
 
@@ -199,8 +219,9 @@ In Python, `load_settings(path)` reads either kind and fills unnamed keys that h
 defaults. Loading and saving a partial file can therefore turn inherited values into explicit
 defaults.
 
-The notebook's **Save settings** writes the values its widgets show; which keys it names is
-described in [settings files in detail](#settings-files-in-detail).
+The notebook's **Save settings** writes the values its widgets show. It always names `verify_content` and
+`workers`; it names `max_ram` only when you changed the workers or the cap and kept **Auto**, and leaves out
+`bin_count` when it is the default you did not choose.
 
 ## Complete workflow
 
@@ -256,83 +277,15 @@ merged onto the defaults, and `--section cellpose` writes only `[common]` and `[
 
 ## Settings files in detail
 
-The run's settings and the Cellpose settings are declared once, with their defaults, units and
-help, in the package's `defaults.toml` (MorphoBricks-Spec ADR 0011, the same in every brick).
-The notebook's widgets start from these values. `morphobricks_preprocessing.settings` loads,
-modifies and saves them with five functions that every brick exposes under the same names:
-`load_settings`, `update_settings` and `save_settings` (used in the
-[complete workflow](#complete-workflow) above), `run_arguments(settings)`, which gives the
-keyword arguments of a run, and `cellpose_settings(settings)`, which gives the `[cellpose]`
-section as the settings of a segmentation.
+`morphobricks_preprocessing.settings` has five functions, with the same names in every brick:
+`load_settings`, `update_settings`, `save_settings`, `run_arguments(settings)` (the keyword arguments of a
+run) and `cellpose_settings(settings)` (the `[cellpose]` section for a segmentation).
+`request_parameters(settings, "cellpose")` gives `common` overlaid with one section.
 
-A settings file is TOML (JSON by its `.json` suffix), `settings_version = 1` (the default when left out), then `[common]`
-(the run: `mode`, `verify_content`, `workers`, `max_ram`, `memory_limit`, `bin_count`,
-`histogram_range`, `robust_quantiles`, `min_central_bins` and the intensity checks'
-`outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`, with the
-[report page limits](#report-page-limits)) and `[cellpose]` (`model`, `device`,
-`diameter`, `flow_threshold`, `cellprob_threshold`, `normalize`, `batch_size`). It may keep
-only what it changes:
+Every route reads a file through one resolver,
+`morphobricks_preprocessing.run_request.resolve_run_request(plan, settings)`. It applies the
+[precedence](#precedence-partial-and-complete-files) above, unlike `load_settings`, which fills every other
+key with its default.
 
-```toml
-settings_version = 1
-
-[cellpose]
-diameter = 30.0
-batch_size = 4
-```
-
-`verify_content`, `max_ram`, `bin_count` and `diameter` have no default: unset, they keep
-their meaning (as the earlier run recorded; half the available memory; the pixel type's bin
-count; the model's native scale). An unknown section or key, another `settings_version`,
-or a value the run or Cellpose would refuse is refused when the settings are loaded, updated or saved, naming it.
-`request_parameters(settings, "cellpose")` gives the flat parameters of one request
-(`common` overlaid with the section), as MorphoFeature passes them. The experiment
-description (`morphobricks.toml`), the run manifest and the records are not settings.
-
-**One run request on every route.** `preprocess_dataset(plan, settings=...)`, the command
-line's `run --settings FILE` and the notebook's **Load settings** read a settings file through
-one resolver, `morphobricks_preprocessing.run_request.resolve_run_request(plan, settings)`.
-Each `[common]` key is taken from, in order: the file, when it names the key; the value the
-earlier run in the output folder recorded (the bins, the histogram range and quantiles,
-`min_central_bins`, the intensity checks' limits and `verify_content`); the default. A
-partial file therefore changes only what it names (unlike `load_settings`, which fills every
-other key with its default):
-
-```toml
-settings_version = 1
-
-[common]
-outlier_limit = 4.0
-```
-
-run on an output folder whose earlier run used a robust histogram range keeps the robust range
-and changes only the outlier limit. That is the override form. A file written by `settings -o`
-leaves out `bin_count`, `verify_content` and `max_ram`. One written by **Save settings** always
-names `verify_content` and `workers` (`"auto"` unless you chose a number: loading `workers =
-"auto"` without `max_ram` keeps the default), names `max_ram` only when you changed the workers or
-cap and kept **Auto**, and leaves out `bin_count` only when it is the pixel type's default, you did
-not choose it, and the earlier run did not record another count for this pixel type. A key left
-out keeps the earlier run's value (`max_ram`: the default cap); every other value, the histogram
-range included, is the file's, so editing one key of such a file sets the rest to the file's
-values, not to the earlier run's. **Save settings** writes the values shown in its widgets as
-above (the memory cap only as said). `workers` defaults to `"auto"`
-and `max_ram` to half the memory available when the run starts (`0`: no cap), the same on every
-route.
-
-From the command line, `settings` writes the effective settings, to start a file to edit, keep
-beside the results or share. It reads no experiment and writes nothing else:
-
-```bash
-morphobricks-preprocessing settings -o preprocessing.toml
-morphobricks-preprocessing settings --from mine.toml --section cellpose -o used.json
-morphobricks-preprocessing settings
-```
-
-The first writes every setting at its default (load); edit the file (modify); then pass it to
-`load_settings("preprocessing.toml")` and `run_arguments` or `cellpose_settings` (run), or give
-it to MorphoFeature. `--from FILE` merges a settings file (it may set only what it changes) onto
-the defaults, as `load_settings` does. `--section NAME` (repeatable) writes only `common` and
-the sections named. `-o FILE` writes TOML, or JSON for a `.json` name; without `-o` the TOML is
-printed. An existing file is never replaced unless `--overwrite` is given. An unknown section or
-key, a value the run or Cellpose would refuse, or a file that cannot be read is refused, naming
-it (`Settings not written: ...`, exit status 1), and nothing is written.
+The command that writes a settings file is in the
+[command-line reference](cli.md#writing-a-settings-file-settings).

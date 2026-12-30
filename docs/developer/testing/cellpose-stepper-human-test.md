@@ -1,16 +1,14 @@
 # Cellpose stepper: human test in Google Colab
 
-A click-through of the redesigned segmentation widget (cell 4 of
-`MorphoBricks_Preprocessing_Cellpose.ipynb`). About 20 minutes on a GPU runtime. Tick each box;
-note anything that looks wrong next to it.
+A click-through of the segmentation widget (cell 4 of
+`MorphoBricks_Preprocessing_Cellpose.ipynb`), for a release. About 20 minutes on a GPU runtime. Tick
+each box; note anything that looks wrong next to it.
 
 ## Set up
 
-1. Open the notebook from the PR branch in Colab:
-   `https://colab.research.google.com/github/CellMigrationLab/morphobricks-preprocessing/blob/claude/cellpose-stepper/notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb`
+1. Open the notebook of the release pull request in Colab.
 2. Runtime > Change runtime type > a **GPU**.
-3. In cell 1, show the code and set `RELEASE_REF` to the PR's head commit (the 40-character SHA
-   on the PR page). Do not save the notebook. Run cells 1 and 2.
+3. Run cells 1 and 2. `RELEASE_REF` in cell 1 is the release preparation commit.
 4. Run cell 3 and run preprocessing on a small 2D experiment with a nuclear and a cell stain.
    Give a masks folder **outside** the experiment and the output folder (or none).
 5. Run cell 4. The first time, tick **Install Cellpose 4.2.1.1 (with PyTorch) now** and press

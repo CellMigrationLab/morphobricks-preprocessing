@@ -21,6 +21,7 @@ from described_tree import run_described
 from morphobricks_preprocessing import dataset_field, field_files
 from morphobricks_preprocessing import workflow as wf
 from morphobricks_preprocessing.field_fit import experiment_issues
+from morphobricks_preprocessing.field_source import read_source
 from morphobricks_preprocessing.tiff_incomplete import header_values_lost
 
 DAY = "2026-12-04"
@@ -408,7 +409,7 @@ def test_other_axis_roles_than_the_experiments_are_reported(tmp_path):
     """Time points given as Z slices, say: the whole run would read the image differently."""
     root, out = _experiment(tmp_path, ome=False)
     _image(root / NEW, 99, ome=False)
-    source = dataset_field._source(out)
+    source = read_source(out)
     mapping = source.recorded.mapping
     given = (root, out, source.recorded, source.described, NEW)
     assert experiment_issues(*given, mapping) == ()

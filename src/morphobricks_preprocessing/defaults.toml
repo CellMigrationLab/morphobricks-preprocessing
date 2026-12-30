@@ -1,6 +1,7 @@
 # The preprocessing brick's settings and their defaults (MorphoBricks-Spec ADR 0011).
 # The one source of the defaults of the run (common) and of the Cellpose segmentation
-# (cellpose). tests/test_settings.py keeps every value equal to the configuration classes:
+# (cellpose), and the names of the limits for a running acquisition (live, all off).
+# tests/test_settings.py keeps every value equal to the configuration classes:
 # run_experiment, RunMode, HistogramSettings, IntensityCheckSettings, ReportLimits and the
 # Cellpose Settings.
 # The notebook's widgets start from these values. Load, modify and save settings with
@@ -178,3 +179,23 @@ help = "Always true: Cellpose's own per-image normalisation (each channel to its
 default = 8
 unit = "1"
 help = "Tiles run at once on the device, 1 or more: lower it if the GPU runs out of memory."
+
+[live.channels]
+unit = ""
+help = "Images one by one during an acquisition: the channel IDs that the limits below are for, such as [\"DNA\"]. Unset: every channel."
+
+[live.max_saturated_fraction]
+unit = "1"
+help = "Images one by one during an acquisition: an image with a larger share of saturated pixels is left out; 0 to 1 (0.01 is 1 %). Unset: off."
+
+[live.min_otsu_separation]
+unit = "1"
+help = "Images one by one during an acquisition: an image whose bright part stands out less from the rest is left out (otsu_separation in image_qc.csv; noise alone gives 0.64); 0 to 1. A weak stain or few cells can also cross this limit, and that may be your result. Unset: off."
+
+[live.min_correlation_1]
+unit = "1"
+help = "Images one by one during an acquisition: an image whose neighbouring pixels are less alike is left out, such as an empty field (correlation_1 in image_qc.csv; camera noise alone gives about 0); -1 to 1. Unset: off."
+
+[live.min_laplacian_variance]
+unit = "1"
+help = "Images one by one during an acquisition: a less sharp image is left out (laplacian_variance in image_qc.csv; it falls out of focus). Look at the values of good images first; at least 0. A weak stain or few cells can also cross this limit, and that may be your result. Unset: off."

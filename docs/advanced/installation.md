@@ -47,9 +47,8 @@ From a terminal, follow the CLI example in [Register your dataset](../usage.md#y
 
 Download [`notebooks/MorphoBricks_Preprocessing.ipynb`](../../notebooks/MorphoBricks_Preprocessing.ipynb)
 (or the combined notebook with Cellpose), open it in JupyterLab or Google Colab and run its three
-code cells in order: **1. Install**, **2. Mount Google Drive** and **3. Run preprocessing**. The
-[notebook guide](user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app) explains each
-cell and what to do when one stops.
+code cells in order: **1. Install**, **2. Mount Google Drive** and **3. Run preprocessing**. A cell
+that cannot go on stops with one line that says what to do.
 
 ### Where cell 1 installs from
 
@@ -156,53 +155,14 @@ Google Drive is wiped when it disconnects (after some idle time, or after severa
   for every image, besides reading the pixels of one the run computes. Untick it (CLI `--no-verify-content`) to compare size and time only; the manifest then
   records `verify_content: false`. An output folder keeps the choice of its earlier run.
 
-## For notebook maintainers
-
-[`notebooks/MorphoBricks_Preprocessing.ipynb`](../../notebooks/MorphoBricks_Preprocessing.ipynb)
-is one portable widget app for Google Colab, JupyterLab and LabConstrictor. It follows
-LabConstrictor's
-[notebook portability guide](https://github.com/CellMigrationLab/LabConstrictor/blob/main/.tools/docs/notebook_portability.md):
-
-1. The notebook is intentionally small: a short Markdown introduction and three `# @title …`
-   code cells, each under a heading that explains it, as in the lab's ZeroCostDL4Mic and
-   NucleiSky notebooks: **1. Install MorphoBricks preprocessing** (prepares the environment and
-   reports versions), **2. Mount Google Drive** (Colab only; elsewhere a one-line note) and
-   **3. Run preprocessing** (explicitly displays the complete preprocessing UI). Cell 3 run
-   before cell 1 says in one line to run cell 1 and never runs it for the user; a cell that
-   cannot go on stops with one line, without a traceback. Users never edit code: each code
-   cell is a Colab form with its code hidden, and LabConstrictor may hide it.
-2. Colab-only setup stays inside `if "google.colab" in sys.modules:` and mounts Google Drive.
-   The UI uses only core ipywidgets supported by both ipywidgets 7.7 and 8; it does not force an
-   ipywidgets upgrade/restart or enable Colab's custom-widget manager. Locally the same notebook
-   uses the Jupyter kernel and normal local paths. No shell or line magics are used.
-3. A downloaded/Colab notebook installs one immutable preprocessing commit, recorded as
-   `RELEASE_REF`, rather than moving `main`. A nearby source checkout is preferred for local
-   development, but only when it is exactly the `RELEASE_REF` commit with a clean tree; the setup
-   shows its commit and tree state, and `DEVELOPMENT_OVERRIDE = True` is the explicit, printed
-   way to use another commit or local edits. An installed package is reused only when pip recorded
-   that it is the `RELEASE_REF` commit ([above](#where-cell-1-installs-from)).
-4. `current_version` and `notebook_name` are the variables LabConstrictor reads;
-   [`notebooks/notebook_latest_versions.yaml`](../../notebooks/notebook_latest_versions.yaml) tracks
-   the published notebook version. The setup output also reports preprocessing, normalisation
-   and ipywidgets versions and the selected source.
-5. On Colab the setup installs the `notebook` and `zarr` extras; locally it installs the
-   `notebook` extra when needed. The scientific processing remains in the package:
-   the widget app ultimately calls the same `run_experiment()` pipeline as the CLI.
-6. Notebook/bootstrap changes must be smoke-tested in both a fresh Google Colab runtime and
-   JupyterLab/LabConstrictor before their release candidate is tagged; see
-   [docs/developer/colab-release-check.md](../developer/colab-release-check.md).
-
 ## Upgrading
 
-**Upgrading:** there is no backward compatibility before the first pipeline release (Spec
-ADR 0002 AR10). Every run needs a published experiment description, and a run written before
-v0.5.1 is refused until it is run again; since v0.5.2 so is a run of v0.5.1 (run manifest
-version 4, before the histogram table's schema version 5), since v0.12 a run of v0.5.2 to v0.9
-(run manifest version 5), and a folder of copies made by
-v0.5.1 (conversion record version 3): convert the originals again into a new folder. Nothing is
-converted. Since v0.6.0 (Spec ADR 0005) a mask declared `binary` must hold, in each file, only
-0 and one other value, as integers or booleans: a file that passed before with two positive
-values, or as floats, is refused at the mask step; redeclare the mask `instances` or
-`parent_labels`, or fix the file, and run the mask step again. The other tools read resolver
-contract version 3 (version 5 after v0.10) and an objects use with `RunInputs.read_objects`. See the
-[CHANGELOG](../../CHANGELOG.md).
+There is no backward compatibility before the first pipeline release (Spec ADR 0002 AR10), and nothing is
+converted.
+
+- **A run** made by v0.9 or before is not read. Run preprocessing again; see
+  [Running again](python.md#running-again-and-excluding-images).
+- **A folder of copies** made before v0.5.2 is refused. Convert the originals again into a new folder.
+- **Install all MorphoBricks programs together** in one environment, so that their versions fit.
+
+What each release changed is in the [CHANGELOG](../../CHANGELOG.md).

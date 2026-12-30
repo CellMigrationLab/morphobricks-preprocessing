@@ -37,6 +37,7 @@ from ..content_memo import ContentMemo
 from ..lab_links import LabLinks
 from ..report_limits import ReportLimits
 from .expected import ExpectedSources
+from .image_reads import ImageReads
 
 RESTART = "restart"
 """Reuse the rows of unchanged files; process new or changed ones (the default)."""
@@ -143,6 +144,10 @@ class RunMode:
         False: the report page and its pictures are not made, for the small run of one image
         (:func:`..dataset_field.register_field`); its findings (``report_findings.json``) are.
         Not recorded.
+    reads
+        What the registration of one new image already read of it (:mod:`.image_reads`), used
+        while the file is unchanged. Operational only, like ``checking``; None (the default):
+        everything is read.
     report_limits
         From which size the report page names something (:class:`..report_limits.ReportLimits`),
         recorded in ``run_execution.json``. They change no row. None (the default): as the
@@ -161,6 +166,7 @@ class RunMode:
     consumer: ConsumerRequest | None = field(default=None, compare=False)
     keep_z_stacks: bool | None = None
     page: bool = field(default=True, compare=False)
+    reads: ImageReads | None = field(default=None, compare=False)
     report_limits: ReportLimits | None = None
 
 
@@ -207,6 +213,8 @@ def run_mode(mode: object) -> RunMode:
         raise ValueError(f"report_limits must be ReportLimits or None; found {limits!r}")
     if mode.consumer is not None and not isinstance(mode.consumer, ConsumerRequest):
         raise ValueError(f"consumer must be a ConsumerRequest or None; found {mode.consumer!r}")
+    if mode.reads is not None and not isinstance(mode.reads, ImageReads):
+        raise ValueError(f"reads must be ImageReads or None; found {mode.reads!r}")
     if mode.keep_z_stacks is not None and not isinstance(mode.keep_z_stacks, bool):
         raise ValueError(f"keep_z_stacks must be True, False or None; found {mode.keep_z_stacks!r}")
     return replace(mode, name=check_mode(mode.name))
