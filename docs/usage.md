@@ -19,7 +19,7 @@ The provided notebook installs the package automatically. If you are using the n
 For standalone Python or command-line use, install into a new environment with Python 3.11 to 3.14 and Git:
 
 ```bash
-python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.12.0"
+python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.12.1"
 ```
 
 For optional dependencies, including OME-Zarr support, see [Installation in detail](advanced/installation.md).
@@ -77,7 +77,7 @@ Follow the instructions in the app:
 
 Leave the optional mask step empty if you do not have masks. If your images are Z-stacks, the Axes step asks whether to [keep or project them](advanced/calibration-and-conversion.md#z-stacks-keep-them-or-project-them).
 
-For more help, see the [detailed notebook instructions](advanced/user_guide.md#3-notebook-cells-1-to-3-install-drive-open-the-app).
+What each step records is in [The notebook app](advanced/user_guide.md#2-the-notebook-app).
 
 ### Using Python or the command line
 

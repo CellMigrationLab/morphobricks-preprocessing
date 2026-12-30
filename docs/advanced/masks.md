@@ -46,7 +46,7 @@ arrange the masks folder is on [Organise your data](../organise-your-data.md#org
 | `instances` | Every object has its own whole number; 0 is the background. | Cells or nuclei from Cellpose |
 | `parent_labels` | One number per parent object, whose pixels may lie in several pieces. | Mitochondria labelled with their cell's number |
 
-Every layout rule is in [the user guide, Reference A](user_guide.md#masks-optional).
+Every layout rule is in [the masks folder](user_guide.md#masks-optional).
 
 ## What changes
 
@@ -115,8 +115,8 @@ never overwritten.
 - Cellpose is not a dependency. Its model is never substituted and a GPU that is not
   available is refused, never replaced by the CPU. Review the masks it makes: they define the
   objects later tools measure.
-- Every mask refusal is in the [user guide](user_guide.md#7-step-4-masks-optional) and
-  [Reference G](user_guide.md#reference-g-every-message-code).
+- Every mask refusal is in
+  [every message code](user_guide.md#reference-g-every-message-code).
 
 ## Complete examples
 
@@ -561,4 +561,4 @@ print(mp.RunInputs.open(out).mask_types())  # ('Cells',)
 </details>
 
 Cellpose in detail, its notebooks and its record are in the
-[user guide, Reference B](user_guide.md#reference-b-cellpose-in-detail).
+[Cellpose reference](user_guide.md#reference-b-cellpose-in-detail).

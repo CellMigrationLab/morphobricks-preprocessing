@@ -1,19 +1,11 @@
-# Lazy windows of large images: one access layer for every consumer
+# Lazy windows of large images
 
-> **Current status (December 2026).** The access layer described here is implemented:
-> `WindowReader` and `RunWindowReader` with `close()` and window plans (`window_reader.py`,
-> `run_inputs_window.py`, `window_*.py`), the shared block cache, and `map_windows` /
-> `iter_windows` (`window_map.py`, section 5.5). Still unfinished: a cached mask reader
-> (masks are read through `RunInputs.read_mask_window` without a cache) and image levels,
-> which wait for a Spec amendment. Sections 1–5 describe the current design; section 7 records
-> the steps as they were planned on 17 November 2026.
-
-Status: **design note** (17 November 2026), with its first implementation step in the same pull
-request (deterministic close and a window plan on the reader). It records where lazy, windowed
-reading of a large tiled image lives, the API every consumer uses, what exists at v0.7.0 and what
-is still missing. Its step 3, `map_windows` and `iter_windows` (section 5.5), is implemented
-(owner decision of 17 November 2026). Nothing here is a Spec decision; the window geometry and coordinate types are
-MorphoBricks-Spec ADR 0004's (EW1, EW2, EW4, EW5) and are reused, not redefined.
+One layer reads rectangles of a large image (a whole-slide TIFF, a tiled OME-TIFF, an OME-Zarr) without
+loading the plane. It is implemented: `WindowReader` and `RunWindowReader` (`window_reader.py`,
+`run_inputs_window.py`, `window_*.py`), the shared block cache, and `map_windows` / `iter_windows`
+(`window_map.py`). This page records the design, the measurements behind the memory limits, and what is
+[still open](#7-still-open). Window geometry and coordinates are MorphoBricks-Spec ADR 0004's (EW1, EW2,
+EW4, EW5). The public names are in [contract §9.1](../../advanced/contract.md#91-reading-a-clean-run-runinputs).
 
 ## 1. Principle
 
@@ -37,30 +29,29 @@ Three concerns stay apart:
 All coordinates are in ADR 0004's **plane frame** (EW1, EW2): the plane of the stored image at
 full resolution (level 0), `pixel_edge`, half-open `(y0, y1, x0, x1)`, Y before X whatever the
 stored order, the frame `{plane_shape, axes_offset = (0, 0), downsample = 1}` of a whole source
-at full resolution (the first version of this note called it the "file frame"; it is the same
-frame, and the ADR's name is used here). A window is never padded
+at full resolution. A window is never padded
 or clipped: bounds outside the plane are refused.
 
-| Need | API (v0.7.0 unless marked) | Notes |
+| Need | API | Notes |
 | --- | --- | --- |
 | Open once per image, from a run | `RunInputs.window_reader(fov, *, cache_bytes, memory_limit)` -> `RunWindowReader` | the image's recorded axes, channels and fingerprint; nothing read but the fingerprint |
 | Open once per image, from a file path | `window_reader.WindowReader(path, mapping, *, cache_bytes, memory_limit, fingerprint=None)` | the axis mapping is given (never guessed); channels by C index |
 | Plane size | `RunInputs.plane_shape(fov)`; a `WindowReader`'s `window_plan(...).plane_shape` | header only |
 | Read a window, any channel subset | `read_window(*, t, z, bounds, channels, level=0)` | channels by canonical ID (run) or C index (file), in the order asked; the stored dtype; bitwise the slice of `read_plane` |
-| Plan memory before reading | `WindowReader.window_plan(...)`; **new:** `RunWindowReader.window_plan(*, t, z, bounds, channels, level=0)` | `shape`, `dtype`, `pieces`, `memory_estimate` with the cache counted; header only |
-| Size the cache for a grid | **new:** `window_reader.cache_plan(path, mapping, *, window, margin, channels)`, `RunInputs.window_cache_plan(fov, *, window, margin, channels)` | the bytes a row-by-row grid with margins needs to decode each piece once (below), for the consumer to cap with its budget; header only |
-| Many windows in threads | **new:** `window_map.map_plan(reader, windows, *, channels, workers, t, z, max_in_flight)`, `map_windows(plan, fn, *, memory_budget)`, `iter_windows(plan, *, memory_budget)` | results in window order for any number of workers; memory planned from the header and refused over the budget before any read (section 5.5) |
+| Plan memory before reading | `WindowReader.window_plan(...)`; `RunWindowReader.window_plan(*, t, z, bounds, channels, level=0)` | `shape`, `dtype`, `pieces`, `memory_estimate` with the cache counted; header only |
+| Size the cache for a grid | `window_reader.cache_plan(path, mapping, *, window, margin, channels)`, `RunInputs.window_cache_plan(fov, *, window, margin, channels)` | the bytes a row-by-row grid with margins needs to decode each piece once (below), for the consumer to cap with its budget; header only |
+| Many windows in threads | `window_map.map_plan(reader, windows, *, channels, workers, t, z, max_in_flight)`, `map_windows(plan, fn, *, memory_budget)`, `iter_windows(plan, *, memory_budget)` | results in window order for any number of workers; memory planned from the header and refused over the budget before any read (section 5.5) |
 | Threads | one reader per image, shared by every thread | the cache has one lock, and a piece asked by several threads at once is decoded once (`block_cache`); a read opens its own file handle, so no handle is shared; no per-thread reader is needed |
 | Cache | `cache_bytes`, least recently used dropped first | decoded compressed TIFF strips or tiles and OME-Zarr chunks; a piece larger than the bound is used once, not kept; uncompressed pieces are read from the file, never cached; keyed by the image's path, recorded fingerprint, level and page and piece or chunk; `stats()` gives decodes, hits, evictions and bytes |
 | Identity | the run's recorded fingerprint, checked before and after each window | an image changed or gone is refused (`RunInputsError`, `WindowSourceChangedError`) and the cache emptied, never served |
-| Close | **new:** `close()`, `closed`, and `with reader:` | drops the cache at once, also when the `with` block fails; a later window or plan is refused (`WindowReaderClosedError`); a window being read meanwhile finishes, bitwise, and keeps nothing; the reader holds no open file between windows |
+| Close | `close()`, `closed`, and `with reader:` | drops the cache at once, also when the `with` block fails; a later window or plan is refused (`WindowReaderClosedError`); a window being read meanwhile finishes, bitwise, and keeps nothing; the reader holds no open file between windows |
 | Masks | `RunInputs.read_mask_window`, `mask_window_plan` | the stored labels of a window; **missing:** no cached mask reader yet |
 | Levels | level 0 only (`WindowLevelError` otherwise) | pyramid levels and series need ADR 0004's announced EW2 amendment first |
 
 **Memory for planning.** `window_plan` (and a reader's, which adds its `cache_bytes`) is an
 **upper bound** of a window read's peak working memory, taken from the header before any pixel
 is read (for OME-Zarr an estimate, not an upper bound: contract §9.1), and a read over its limit is refused before any pixel is read
-(`window_memory`; review of this PR, finding 1). It is the plan of the plane read: a
+(`window_memory`). It is the plan of the plane read: a
 compressed TIFF window's pieces are sized from the headers of the pages and pieces that read
 decodes, not from the first page's (#356, P1: a blank first time point next to a noisy one was
 under-planned); a plan asked without a plane holds for any plane (the series' largest piece).
@@ -198,8 +189,7 @@ with every worker thread held for 20 ms after each call (`tests/window_peaks_lat
 what a busy CPU does by chance; without the private pool, or without joining its threads, the
 held case goes over the estimate every time.
 
-**Cache size** (review of this PR, finding 2; the "about two rows" of the first version was
-wrong). A window and its margins span `ceil((window_h + 2 × margin) / tile_h) + 1` rows of pieces
+**Cache size.** A window and its margins span `ceil((window_h + 2 × margin) / tile_h) + 1` rows of pieces
 (one more when it is not aligned on them: a 512-px window with 67-px margins touches the rows
 r − 1, r and r + 1), and the next row of windows reuses them, so a grid read row by row decodes
 each piece once only when the cache holds that many rows of pieces **across the whole plane**,
@@ -244,20 +234,7 @@ with inputs.window_reader(fov, cache_bytes=cache_bytes) as reader:
 
 A helper here that grows bounds by a margin would be a second definition of EW5; there is none.
 
-## 4. Consumers
-
-| Consumer | How it uses the layer | Exists | Missing |
-| --- | --- | --- | --- |
-| MorphoFeature windowed units (`window_reads`) | one `RunWindowReader` per plane, shared by the window thread pool; CellPatcher cuts the grid and gives `context_bounds`; results keep the patch's global `bounds` (EW4) | `read_window` per window (v0.5.0); one reader per plane in MorphoFeature's consumer PR | `close()` once MorphoFeature pins a preprocessing release with it (today it drops its last reference after the plane) |
-| CellPatcher patch extraction from a large image | open a reader per image, read each patch's window (or its `context_bounds`) instead of `read_plane`; `WindowedMask` already counts mask fractions by window | `read_window`, `read_mask_window`, `WindowedMask` | a windowed extraction route in CellPatcher (it reads whole planes today) and a cached mask reader here |
-| A brick run directly (fiberfeatures, MorphoRelate, MorphoObjects, MorphoEmbed) | the same loop as section 3 with the brick's own margin (its filter footprint, ADR 0004 EW6); objects that cross tiles are the brick's concern (ADR 0004: object tiling not decided) | everything in section 2 | per-brick entry points; object tiling (Spec) |
-| LabConstrictor tool behind QuPath | file path in (`WindowReader(path, mapping)` with the mapping the tool states, or a run), tiles out; the tool may take its tiles or ROIs from QuPath and then needs only CellPatcher's `context_bounds` to grow them by its margin (EW5), not CellPatcher's grid; each tile's results written as soon as it is done (partial results), with ADR 0004 EW1's conversions: window-local to plane `pixel_edge` by the window's `origin`, then to the **LabConstrictor result coordinate** `x = e − 0.5` (a `pixel_index` `i` is written as `i`), which today's bridge turns into QuPath's `full_res` (`x0 + (x + 0.5) × d`) | the reader, geometry and conversion table | the bridge tool, its per-tile result table and resume (LabConstrictor-QuPath #50/#51; MorphoFeature roadmap F4); JPEG whole-slide images: read in windows since JPEG's decoding memory is measured (#356; they need **imagecodecs**, not a dependency, review of this PR, finding 5); NDPI (a JPEG header per page) is still refused and is saved again as deflate TIFF or OME-Zarr first |
-
 ## 5. Concurrency
-
-The owner asked whether lazy windows can be read by several threads, and how a consumer is given
-that parallelism. The answers below come from the code at v0.7.0 (tifffile 2026.3.3, zarr 3.1,
-numcodecs 0.16).
 
 ### 5.1 Decoding and the cache
 
@@ -290,7 +267,7 @@ numcodecs 0.16).
   before it finishes.
 - **Read only, enforced** (F5). At v0.7.0 a kept piece was only marked `write=False`, and NumPy
   lets an array that owns its memory be made writable again. A kept piece is now copied once into
-  an immutable `bytes` buffer, outside the cache's lock (review of this PR, finding 4: under the
+  an immutable `bytes` buffer, outside the cache's lock (under the
   lock the copy held every other thread back). Neither the piece nor its storage can be made writable
   (`setflags(write=True)` raises), and the decoder's own array is not the cached one. Windows are
   new arrays, so changing a window changes no cached piece. Tests cover all three points. The
@@ -324,15 +301,15 @@ numcodecs 0.16).
 
 ### 5.2 How a consumer is given parallelism
 
-These options are processing-agnostic. Each takes window bounds from CellPatcher's geometry
-(section 3) and an opaque consumer function. None of them knows what the function computes.
+None of these knows what the consumer computes. Window bounds come from CellPatcher's geometry (section 3).
 
-| Option | What it is | Fits | Where |
-| --- | --- | --- | --- |
-| (a) ordered iterator with prefetch | `iter_windows(plan, *, memory_budget)` yields `(bounds, window)` in the given order while up to `max_in_flight` later windows are read in background threads | a single-threaded consumer; decoding overlaps its compute | preprocessing, **implemented** (section 5.5) |
-| (b) `map_windows` | `map_windows(plan, fn, *, memory_budget)` calls `fn(bounds, window)` in `plan.workers` threads and yields the results **in window order**, whatever finishes first | a consumer whose compute releases the GIL (NumPy, SciPy, torch, numba `nogil`); MorphoFeature's window pool is this pattern | preprocessing, **implemented** (section 5.5); (a) is (b) with `fn` returning the window |
-| (c) process workers | each process opens its **own** reader on the image and is assigned windows by index (for example, contiguous rows of the grid, so its cache still sees neighbours); caches are not shared between processes, and results are merged by window index | GIL-bound consumers | the consumer (MorphoFeature's worker processes already open a run once per process, `fov_files.RunHandle`); preprocessing adds nothing but the reader |
-| (d) streaming partial results | (b) whose results the consumer writes per tile as they arrive in order, each row in the plane frame (EW1's conversions from the window `origin`, then the LabConstrictor result coordinate) with the tile's bounds, so a stopped run keeps the finished tiles | the LabConstrictor/QuPath bridge, MorphoFeature F4 | the bridge or consumer; its result-table contract needs Spec text first |
+- **(a) `iter_windows`** yields the windows in order while later ones are read in threads: for a
+  single-threaded consumer.
+- **(b) `map_windows`** calls the consumer's function in threads and yields the results in window order:
+  for a function that releases the GIL.
+- **(c) Worker processes** each open their own reader; caches are not shared. Preprocessing adds nothing.
+- **(d) Partial results** are (b), written tile by tile by the consumer. The result table needs Spec
+  text first.
 
 ### 5.3 Rules for every option
 
@@ -358,19 +335,9 @@ These options are processing-agnostic. Each takes window bounds from CellPatcher
   processes, a failed window is never re-read serially, and the number of threads is never
   lowered on its own. A codec that needs the GIL is simply slower, never replaced.
 
-### 5.4 Recommendation
-
-Implement **(b) `map_windows` first**, in preprocessing, with (a) as its special case: one small
-pure-orchestration function over a `RunWindowReader` or `WindowReader`, with an ordered,
-bounded, cancel-safe thread pool and a test that 1, 2 and 4 workers give the same bytes. It
-serves MorphoFeature's window pool (which then needs no pool of its own for reading),
-CellPatcher's windowed extraction, a brick run directly, and the bridge's per-tile loop (d).
-(c) needs nothing from preprocessing beyond opening one reader per process. (d) waits for its
-Spec result contract.
-
 ### 5.5 Implemented: `window_map`
 
-Step 3 below, in `window_map` (a pure-orchestration module; the reading stays the reader's):
+In `window_map` (a pure-orchestration module; the reading stays the reader's):
 
 ```python
 from morphobricks_preprocessing.window_map import map_plan, map_windows
@@ -430,23 +397,8 @@ with inputs.window_reader(fov, cache_bytes=cache_bytes) as reader:
   Timings are indicative (the first measurement, before `held_bytes`, at load 1.2 to 1.6, gave
   7.38/7.27, 4.14/3.99 and 3.26/3.26 s); the results are identical for every worker count.
 
-## 6. Spec
+## 7. Still open
 
-Nothing new is needed for this step: EW1 (coordinate types and conversions), EW2 (the frame:
-level 0, offset 0, downsample 1), EW4 (window record) and EW5 (`context_bounds` is CellPatcher's)
-cover it. Later steps need Spec text first: pyramid levels and series (the announced EW2
-amendment), object tiling, and a result-table contract for partial results tile by tile.
-
-## 7. Steps
-
-1. **This pull request (preprocessing):** this note; `close()`, `closed` and the context manager
-   on `WindowReader` and `RunWindowReader` (`BlockCache.close`); `RunWindowReader.window_plan`;
-   the review's fixes: single-flight for unkept pieces, immutable pieces frozen outside the lock,
-   window estimates that bound the measured peak, and `cache_plan` / `window_cache_plan`. Every
-   window is unchanged, bitwise.
-2. **MorphoFeature (separate pull request):** a thin consumer: one reader per plane shared by the
-   window threads, released after the plane's units, also on error; no window or cache logic of
-   its own. It moves to `close()` when it pins a release with it.
-3. **Done here:** `map_windows` / `iter_windows` (section 5.5).
-4. Later, each in its owner: a cached mask reader (here); CellPatcher's windowed extraction; the
-   LabConstrictor/QuPath tool and its per-tile results; levels after the Spec amendment.
+- A cached mask reader: `RunInputs.read_mask_window` has no cache.
+- Image levels: level 0 only, until the Spec amends ADR 0004 EW2.
+- Objects that cross tiles, and a table of partial results tile by tile: Spec text first.

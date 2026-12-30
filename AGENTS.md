@@ -32,10 +32,11 @@ Spatial corrections (flat-field, BaSiC, CLAHE) are out of scope.
 | Current architecture and module responsibilities | [`docs/developer/architecture.md`](docs/developer/architecture.md) |
 | Conventions, tests, gates, notebook UI rules, tifffile notes | [`docs/developer/development.md`](docs/developer/development.md) |
 | Releasing | [`docs/developer/release-checklist.md`](docs/developer/release-checklist.md) |
+| Owner's decisions, by number | [`docs/developer/plan.md`](docs/developer/plan.md) |
 | Unfinished work | [`docs/developer/roadmap.md`](docs/developer/roadmap.md) and GitHub issues |
 | Active designs | [`docs/developer/design/`](docs/developer/README.md#active-designs) |
 | Validation evidence | [`conformance.md`](docs/developer/conformance.md), [`benchmarks.md`](docs/developer/benchmarks.md) |
-| History (plan, old designs, decisions) | [`docs/developer/README.md`](docs/developer/README.md#history), the changelog and Git |
+| History | [`docs/developer/README.md`](docs/developer/README.md#history), the changelog and Git |
 
 A historical page is evidence of why something was decided, not a statement of current
 behaviour. When a historical page and the contract or the code disagree, the contract and the
@@ -95,6 +96,7 @@ code describe the present; report the discrepancy instead of choosing silently.
 
 ```bash
 python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[dev,notebook,zarr]"
 python tools/check.py              # Ruff, formatting, tests and code rules (the pull-request gate)
 python tools/check.py --rules      # the code rules and gates only

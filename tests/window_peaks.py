@@ -68,6 +68,15 @@ def in_child(script, request):
     return json.loads(done.stdout)
 
 
+def in_test_run():
+    """Return True inside a pytest run, which loads the suite's ``conftest``.
+
+    That ``pytest`` is loaded says nothing: from 2.6.0 on, ``numpy.testing`` loads it wherever it
+    is installed, and SciPy loads ``numpy.testing``.
+    """
+    return "conftest" in sys.modules
+
+
 def force_intern_rebuild():
     """Intern throwaway strings until the interned-string table is rebuilt once.
 
@@ -207,5 +216,5 @@ if __name__ == "__main__":
         found = parts(request["path"])
     else:
         found = measure(**request)
-    answer = {"pid": os.getpid(), "pytest": "pytest" in sys.modules, "results": found}
+    answer = {"pid": os.getpid(), "test_run": in_test_run(), "results": found}
     print(json.dumps({**answer, "rebuilds": REBUILDS}))

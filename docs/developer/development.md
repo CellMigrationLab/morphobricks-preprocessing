@@ -9,41 +9,11 @@ code is in [architecture.md](architecture.md); release steps are in
 
 ## Environment
 
-- Python 3.11 or newer.
-- Core dependencies: `numpy`, `tifffile` and `morphobricks-normalization` (installed from
-  its GitHub release tag; it holds the histogram, CSV, pooling and normalization code).
-  Notebook dependencies (`ipywidgets`,
-  `matplotlib`) are in the `notebook` extra, `zarr` (2.18 or 3.x, for OME-Zarr copies) in
-  the `zarr` extra, and development tools in the `dev` extra.
-- Set up a clone with `python -m venv .venv` and `pip install -e ".[dev]"`.
-
-From a clone, the checks to run before a pull request:
-
-```bash
-ruff check .
-ruff format .
-pytest
-```
-
-## Layout
-
-```
-src/morphobricks_preprocessing/   importable package, one module per job
-tests/                            pytest suite with simulated data
-docs/usage.md                     the entry guide (docs/advanced/: user guide, Python, contract)
-docs/developer/                   architecture, designs, these conventions, release checklist
-experiments/                      studies behind design decisions (not part of the package)
-notebooks/                        biologist-facing notebooks, calling the API only
-```
-
-The notebook and the CLI contain no processing logic; they call the same public
-functions the tests use.
-The notebook's Step 0 contains a standalone bootstrap using only the standard library,
-so it can locate a checkout or install missing requirements before importing the package.
-Its environment alternatives are tested without installing packages during the test suite.
-Colab-only setup sits inside `if "google.colab" in sys.modules:` and the GitHub installation
-is pinned to the release in `RELEASE_REF`;
-`tests/test_notebook_file.py` checks these rules and runs the notebook in a real kernel.
+- Python 3.11 or newer. The dependencies and extras are in `pyproject.toml`.
+- Set up a clone and run the checks as in [`AGENTS.md`](../../AGENTS.md#6-commands-and-gates).
+- The code is described in [architecture.md](architecture.md). `experiments/` holds the studies behind
+  design decisions; they are not part of the package.
+- The notebook and the command line contain no processing logic; they call the functions the tests use.
 
 ## Style
 
@@ -131,9 +101,8 @@ matrix runs only in a release run. The CI rules and the notebook pins are part o
 - **Scope discipline.** Do the task asked; list unrelated problems as follow-ups.
 - **Keep generated or local files out of commits:** test images, outputs
   (`*_MorphoBricks_Preprocessing/`), editor and agent configuration.
-- **Changing a public interface** (a name in `__init__.py`, an output file, the contract)
-  needs the owner's decision, an update of `docs/advanced/contract.md` and the user pages, and,
-  for the embedding API, the bricks that embed it.
+- **A change of a public interface** (a name in `__init__.py`, an output file, the contract) needs the
+  owner's decision, and updates the contract, the user pages and the programs that embed the API.
 - **Documentation:** every Python or command-line block on the task pages is a tested example
   with an `<!-- example: NAME -->` marker (`tests/test_python_docs.py`); links are checked by
   `tests/test_doc_links.py`, including the paths other repositories link to (`INCOMING`); the
@@ -182,8 +151,7 @@ matrix runs only in a release run. The CI rules and the notebook pins are part o
   blocks a file can be read in. Consume each lazy plane (and each `XycPlane`'s channels)
   before the next one (the file closes when `iter_planes`/`iter_xyc_planes` ends). The histogram tests, with an independent copy of the
   original whole-plane formulas (`reference_histogram`), are in the normalization brick.
-- **Speed:** rerun tests use 8-bit images (256 bins). Wide 65,536-bin CSVs make every run
-  about 1 s.
+- **Speed:** rerun tests use 8-bit images (256 bins).
 - **Platform-specific tests** (case-sensitive file system, POSIX permissions) skip with a
   reason on Windows.
 - **Notebook widgets are tested headless:** build the pages, drive them with
@@ -230,13 +198,8 @@ recorded in the report quoted with the numbers, and identical output digests in 
 (contract §19) against a checkout without them (`--baseline-src`), whole and in blocks, and
 exits 1 unless every run writes the same `plane_histograms.csv`.
 
-`tools/benchmark_kernels.py` times the kernels under a run one call at a time (#106): the
-plane histogram per pixel type (whole plane and over a region), plane and window reads from
-TIFF (tiled or stripped, zlib or uncompressed) and OME-Zarr, the mask step's kernels
-(`check_labels`, `piece_counts` of the cells and of three pixel-scale masks, `pair_counts`,
-one position's scan) and the channel-identity
-check. `tools/benchmark_description_read.py` times the strict description reader by number of
-repeats, phase by phase, with a `cProfile` of its top functions (#505). Both use
+`tools/benchmark_kernels.py` times the kernels under a run one call at a time (#106), and
+`tools/benchmark_description_read.py` the strict description reader (#505). Both use
 `tools/benchmark_harness.py`: fixed seeded inputs (`tools/benchmark_inputs.py`), the median of
 N timed calls, the peak of the traced memory, and a SHA-256 of each output, so an optimisation
 of one kernel is comparable only with the digest of the baseline. `--quick` is their smoke mode
@@ -269,8 +232,8 @@ The result of the last recorded whole-suite run, with its skips, is in
 ## Versioning
 
 - Semantic versioning for the package.
-- `schema_version` in the CSV changes whenever the contract in `docs/advanced/contract.md`
-  changes in a way readers must know about.
+- The histogram table's schema version is normalization's, and the run manifest's is `MANIFEST_VERSION`
+  (`manifest_versions.py`). Either changes when a reader must know (contract §9).
 
 ## ADR 0014 gates (one core, one orchestration, thin routes)
 
@@ -297,39 +260,18 @@ pytest tests/test_route_equivalence.py                        # G10: Python, CLI
 - **Register** `tools/gates_register.toml` (G3): each math home and its main definition, each
   scientific constant's home and value, the primitives' homes, the wrappers, the routes and
   refusals; add new math or constants there first. Format: `tools/gates/README.md`.
-- **Baseline** `tools/gates_baseline.json` (G2): the migration of 6 December 2026 to the shared
-  tool is the first baseline (515 entries since the re-pin to Spec `3ea85e5`, whose G14 adds
-  the two untested Cellpose notebook routes; G8 wrapper imports of core modules are most of
-  it). The five constants deferred until MorphoBricks-Spec#105 and the notebook's outlier-limit
-  bound are registered with the literal scan on (L34, decision 65). It only shrinks. Raising it,
+- **Baseline** `tools/gates_baseline.json` (G2) only shrinks. Raising it,
   or loosening the register, needs the owner's decision as an `Owner-decision: ...` trailer,
   quoting each subject in backticks, in a commit of the pull request.
 - **Route tests** use the Spec's `tools/gates/equivalence.py` (tables bit for bit, records
   without the run's own timestamps, refusals by code); fast variants would use
   `tools/gates/fast_variants.py`.
 - **Code rules** are the shared `tools/gates/code_rules.py`, vendored with the gates.
-- **Still missing:** the notebooks are executed by this repository's own kernel tests
-  (`tests/test_notebook_file.py`, `tests/test_notebook_cellpose_*.py`), not yet by the shared
-  `tools/gates/notebooks.py` (their cells are rewritten from the release pins at run time);
-  `tools/gates/notebooks.py` runs in CI and checks that each is excluded with a reason; the
-  Cellpose notebooks have no route-equivalence test (two G10 and two G14 entries).
-- **Still missing (S3, one orchestration per task; audit of 6 December 2026, updated by L9):**
-  the notebook's folder check now starts from `dataset_check.check_folder` (as
-  `validate_dataset` and strict answers do) and then writes check's report with
-  `dataset_check.check_findings`; it does not call `validate_dataset` itself, which refuses an
-  undescribed folder (the notebook checks the folder before its description exists). Its
-  *Check and save* goes through `description_service` (`build_candidate`, `review_candidate`,
-  `publish_saved_draft`), the service `register_dataset`'s strict answers use too
-  (`publish_answers`); the two differ only in where the answers come from (the saved draft
-  under its expected generation, or answers held in memory). Still separate: the combined
-  notebook's mask registration (`notebook_mask_register`, cell 5, which declares the masks
-  through the app's *Check and save*) and `register_masks`; the Cellpose notebooks'
-  segmentation (`segmentation_cellpose_run`) and `segment_dataset`; the command line publishes
-  fast mode only (no strict answers file). The run options of every route go through one
-  resolver (`run_request.resolve_run_request`: given, else recorded, else default; Python's
-  `settings=`, `run --settings`, the notebook's Load settings). The run (`plan_preprocessing`,
-  `preprocess_dataset`), the mask check (`check_mask_step`), the tissue masks, the copies, the
-  mask conversion and the calibration already share one function with the command line.
+- **Known gaps:** the notebooks are executed by this repository's own kernel tests
+  (`tests/test_notebook_file.py`, `tests/test_notebook_cellpose_*.py`), not by the shared
+  `tools/gates/notebooks.py`, because their cells are rewritten from the release pins at run time. Where
+  the notebook, Python and the command line still take separate paths is in
+  [architecture.md §12](architecture.md#12-routes-python-cli-and-notebook).
 
 ## Notebook UI guidelines
 
@@ -338,8 +280,7 @@ The lab's standard is the notebooks in
 [CellMigrationLab/LabChronicle](https://github.com/CellMigrationLab/LabChronicle). They use
 plain core ipywidgets with injected CSS and copy their helpers into each notebook; here the
 helpers live in `notebook_style.py` so all steps stay consistent. The notebook UI must remain
-compatible with both ipywidgets 7.7 (Colab) and 8 (modern JupyterLab). The user found the first,
-plainer version "not interactive enough". Descriptive, guided and forgiving is the bar.
+compatible with both ipywidgets 7.7 (Colab) and 8 (modern JupyterLab). Descriptive, guided and forgiving is the bar.
 
 ### Notebook file (`notebooks/MorphoBricks_Preprocessing.ipynb`)
 
@@ -388,9 +329,7 @@ plainer version "not interactive enough". Descriptive, guided and forgiving is t
     outside it, and no custom widget manager is enabled. `current_version`
     and `notebook_name` are LabConstrictor's names; at each release the pin moves, and only
     in the release PR ([release checklist](release-checklist.md#ci-and-notebook-pins)).
-  - Later cells are one call each, e.g. `notebook.folder_step()`.
-- **Step 0** starts the notebook and shows a green "ready" card with the package version.
-- **Runtime callouts:** Steps 0 and 1 carry "**Colab users:**" / "**JupyterLab users:**"
+- **Runtime callouts:** the first cells carry "**Colab users:**" / "**JupyterLab users:**"
   blockquotes (Drive, output folder outside the experiment, one session per output folder
   on Drive, runtime wiped on disconnect, Browse… only locally).
 - **Closing cell:** "✅ After running" checklist and "Common problems" that quote the real
@@ -446,6 +385,15 @@ plainer version "not interactive enough". Descriptive, guided and forgiving is t
   - Escape all dynamic text with `html.escape`.
 
 ### Interaction rules (learned)
+
+**Waits.** Every wait over about a second shows `notebook_progress.Wait`: done of total, the item, the
+time, and the time left once it can be measured. Readers take a `progress` callback; no bare spinner
+(owner, 10 November 2026).
+
+**One screen per step.** The steps fit 1366 x 768: explanations under *About this step*, details in
+collapsed panels, long lists scrolling in their own box (owner, 10 November 2026).
+
+**Paths and file names** in widget text are bold (`<b>`), never `<code>`.
 
 **Disabled actions.** Every disabled button has a visible `notebook_render.blocked_line` beside
 it saying what blocks it; a tooltip alone is a hidden refusal (owner, 10 November 2026).
