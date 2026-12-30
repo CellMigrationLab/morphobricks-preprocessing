@@ -1,5 +1,6 @@
 # The card on the numbers of tissue cores.
 
+cores_legend = "Numbered tissue cores ({mask_id}); each number is that of its core in the mask file"
 cores_columns = ["image", "condition", "cores", "cut by the image border"]
 
 [cores]

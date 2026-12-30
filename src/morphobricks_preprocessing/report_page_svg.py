@@ -26,9 +26,10 @@ from ._report_text import texts
 from .intensity import IntensityReport
 from .report_kit import esc, legend_html, note_html, tabs_html
 from .report_page_findings import SharedShift, StandOut, near_zero, recorded_value
+from .report_page_legends import bars, folds, measured, squares, strip
 from .report_page_model import PageInputs
 from .report_page_plots import Point, allocate
-from .report_page_repeats import MEDIAN, fold_text, limit_text, measure_name, offset_note
+from .report_page_repeats import FOLDS, MEDIAN, fold_text, limit_text, measure_name, offset_note
 from .validation import plural
 
 say = texts("svg")
@@ -51,6 +52,8 @@ _REASONS = {  # normalization's reasons for a comparison without a ratio, in wor
     say("not_above_0"): say("value_repeat_0_below"),
     "overflow": say("values_too_large"),
 }
+STANDING_OUT = "standing-out"
+"""The id of the table with the values of the bars."""
 _LETTER = 7.2  # the width of one letter of a label
 
 
@@ -96,11 +99,57 @@ def _tip(*lines: str) -> str:
     return f' data-tip="{esc("|".join(line.replace("|", "/") for line in lines if line))}"'
 
 
-def _svg(width: float, height: float, body: Sequence[str], label: str) -> str:
+def _svg(width: float, height: float, body: Sequence[str], label: str, axis: str = "") -> str:
+    """Return the plot; ``axis`` is what its vertical axis shows, written above it."""
+    marks = "".join(body)
+    if axis:
+        height += 18
+        marks = f'{_text(0, 12, axis, "start", "soft")}<g transform="translate(0 18)">{marks}</g>'
     return (
         f'<div class="plot"><svg viewBox="0 0 {width:.0f} {height:.0f}" width="{width:.0f}" '
-        f'role="img" aria-label="{esc(label)}">{"".join(body)}</svg></div>'
+        f'role="img" aria-label="{esc(label)}">{marks}</svg></div>'
     )
+
+
+def _rule(left: float, right: float, y: float, text: str) -> str:
+    """Return a line across a plot with its value at the left."""
+    line = f'<line class="rule" x1="{left:.0f}" x2="{right:.0f}" y1="{y:.1f}" y2="{y:.1f}"/>'
+    return line + _text(left - 6, y + 4, text, "end", "soft")
+
+
+def _key(hot: str, calm: str, lead: str = "") -> str:
+    """Return the line over a plot that says what its orange and its grey marks are."""
+    dots = "".join(
+        f'<span><i class="dot {kind}"></i>{esc(text)}</span>'
+        for kind, text in (("hot", hot), ("calm", calm))
+    )
+    return f'<p class="plot-key">{esc(lead)}{dots}</p>'
+
+
+def _figure(name: str, plot: str, legend: str, table: str = "", data: str = "") -> str:
+    """Return a plot with its key, its legend and the place of its links to save it.
+
+    ``name`` is that of the files; ``table`` the id of the table with its values, ``data`` the
+    values themselves (CSV), for the link "Data (CSV)".
+    """
+    held = f' data-table="{esc(table)}"' if table else f' data-csv="{esc(data)}"' if data else ""
+    return (
+        f'<div class="figure-block" data-name="{esc(name)}"{held}>{plot}{legend}'
+        '<p class="tools"></p></div>'
+    )
+
+
+def _sizes(inputs: PageInputs, groups: Mapping[tuple[str, str], Sequence]) -> dict:
+    """Return how many images each condition and repeat has, as the page names them."""
+    found: Counter = Counter()
+    for (condition, folder), members in groups.items():
+        found[inputs.condition(condition), inputs.repeat(condition, folder)] += len(members)
+    return dict(found)
+
+
+def image_table(intensity: IntensityReport, channel: str) -> str:
+    """Return the id of the table with every image's values in ``channel``."""
+    return f"images-of-{list(intensity.channel_ids).index(channel)}"
 
 
 def _text(x: float, y: float, text: str, anchor: str = "middle", kind: str = "") -> str:
@@ -169,10 +218,7 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
     width = 64 + len(clusters) * column + len(conditions) * gap
     body = []
     for tick in _ticks(top):
-        body.append(
-            f'<line class="rule" x1="58" x2="{width:.0f}" y1="{y(tick):.1f}" y2="{y(tick):.1f}"/>'
-        )
-        body.append(_text(52, y(tick) + 4, number(tick) if tick else "0", "end", "soft"))
+        body.append(_rule(58, width, y(tick), number(tick) if tick else "0"))
     x, last = 64.0, None
     centres: dict[str, list[float]] = {}
     for ((source, folder), members), points in zip(clusters.items(), drawn, strict=True):
@@ -195,23 +241,31 @@ def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedSh
             )
         if len(members) > 2:
             mean = fmean(v for _, v in members)
-            tip = _tip(
-                f"{condition}, {repeat}", say("mean_images", n=len(members), mean=number(mean))
-            )
+            told = say("mean_images", n=len(members), mean=number(mean))
             ends = f'x1="{middle - column * 0.42:.1f}" x2="{middle + column * 0.42:.1f}"'
-            body.append(f'<line class="mean" {ends} y1="{y(mean):.1f}" y2="{y(mean):.1f}"{tip}/>')
+            body.append(
+                f'<line class="mean" {ends} y1="{y(mean):.1f}" y2="{y(mean):.1f}"'
+                f"{_tip(f'{condition}, {repeat}', told)}/>"
+            )
         x += column
     body += [_text(fmean(xs), 242, names[c]) for c, xs in centres.items()]
     few = _left_out(sum(map(len, drawn)), sum(map(len, clusters.values())))
-    key = (
-        f'<p class="plot-key"><span><i class="dot hot"></i>{esc(shift.repeat)}'
-        f'</span><span><i class="dot calm"></i>{say("other_repeats_order")}</span>'
-        "</p>"
-    )
-    line = say("images_mean") if any(len(members) > 2 for members in clusters.values()) else ""
-    plot = _svg(width, 252, body, say("images_aria", channel=channel, measure=measure))
-    label = say("images_label", channel=channel, measure=measure, line=line, few=few)
-    return key + plot + legend_html(label)
+    key = _key(shift.repeat, say("other_repeats_order"))
+    said = say("images_aria", channel=channel, measure=measure)
+    plot = _svg(width, 252, body, said, f"{channel}, {measure}")
+    legend = _strip_legend(intensity, shift, _sizes(inputs, clusters), few)
+    return _figure(f"{channel}-repeats", key + plot, legend, image_table(intensity, channel))
+
+
+def _strip_legend(
+    intensity: IntensityReport, shift: SharedShift, sizes: Mapping[tuple[str, str], int], few: str
+) -> str:
+    """Return the legend of :func:`repeat_strip`; ``few`` says how many images are drawn."""
+    means = sum(n > 2 for n in sizes.values())
+    line, measure = say("images_mean") if means else "", measure_name(shift.statistic)
+    label = say("images_label", measure=measure, repeat=shift.repeat, line=line, few=few)
+    value = measured(intensity, shift.statistic)
+    return legend_html(label, strip(shift.channel, value, shift.repeat, means, sizes))
 
 
 def time_graph(
@@ -219,6 +273,7 @@ def time_graph(
     times: Sequence[int],
     middle: Sequence[float | None],
     high: Sequence[float | None],
+    legend: str = "",
 ) -> str:
     """Return a channel's middle brightness and brightest pixels at each time point of a film.
 
@@ -236,11 +291,7 @@ def time_graph(
         return left + across * width, 12 + (top - value) / span * 110
 
     for tick in [low, *_ticks(top)] if low < 0 else _ticks(top):
-        y = at(first, tick)[1]
-        body.append(
-            f'<line class="rule" x1="{left}" x2="{left + width}" y1="{y:.1f}" y2="{y:.1f}"/>'
-        )
-        body.append(_text(left - 6, y + 4, number(tick), "end", "soft"))
+        body.append(_rule(left, left + width, at(first, tick)[1], number(tick)))
     for colour, values in (("hot", high), ("calm", middle)):
         runs: list[list[str]] = [[]]
         for time, value in zip(times, values, strict=True):
@@ -260,12 +311,17 @@ def time_graph(
         ]
     body.append(_text(left, 140, str(times[0]), "start", "soft"))
     body.append(_text(left + width, 140, say("time_point", time=times[-1]), "end", "soft"))
-    key = (
-        f'<p class="plot-key">{say("over_time", channel=esc(channel))}<span>'
-        f'<i class="dot hot"></i>{measure_name("p_high")}</span><span>'
-        f'<i class="dot calm"></i>{measure_name(MEDIAN)}</span></p>'
+    key = _key(measure_name("p_high"), measure_name(MEDIAN), say("over_time", channel=channel))
+    rows = zip(times, middle, high, strict=True)
+    data = [f"time point,{measure_name(MEDIAN)},{measure_name('p_high')}"]
+    data += [
+        ",".join("" if v is None or not math.isfinite(v) else f"{v:.6g}" for v in row)
+        for row in rows
+    ]
+    plot = _svg(
+        left + width + 10, 146, body, say("brightness_time_point", channel=channel), say("grey")
     )
-    return key + _svg(left + width + 10, 146, body, say("brightness_time_point", channel=channel))
+    return _figure(f"{channel}-over-time", key + plot, legend, data="\n".join(data))
 
 
 def ranked_bars(
@@ -278,9 +334,7 @@ def ranked_bars(
     wide = max(5.0, min(18.0, (WIDTH - 46) / max(len(found), 1)))
     width, body = max(46 + wide * len(found), 220.0), []
     for step in range(int(top) + 1):
-        y = 128 - step / top * 112
-        body.append(f'<line class="rule" x1="42" x2="{width:.0f}" y1="{y:.1f}" y2="{y:.1f}"/>')
-        body.append(_text(36, y + 4, f"{2**step}×", "end", "soft"))
+        body.append(_rule(42, width, 128 - step / top * 112, f"{2**step}×"))
     for i, item in enumerate(found):
         tall = max(2.0, min(top, item.change) / top * 112)
         where = item.summary.condition, item.summary.biological_repeat
@@ -294,23 +348,28 @@ def ranked_bars(
             f'<rect class="{"hot" if i < shown else "calm"}" x="{46 + i * wide:.1f}" '
             f'y="{128 - tall:.1f}" width="{wide - 2:.1f}" height="{tall:.1f}" rx="2"{tip}/>'
         )
-    key = (
-        f'<p class="plot-key"><span><i class="dot hot"></i>{say("shown_below")}'
-        f'</span><span><i class="dot calm"></i>{say("others")}</span></p>'
-    )
+    key = _key(say("shown_below"), say("others"))
     caption = say("bars")
-    if any(f.ratio is not None and f.change > top for f in found):
-        caption += say("bars_cut", fold=2**top)
+    over = any(f.ratio is not None and f.change > top for f in found)
+    cut = say("bars_cut", fold=2**top) if over else ""
+    caption += cut
     if without := sum(f.ratio is None for f in found):
         caption += say("no_ratio_images", without=without)
     if total > len(found):
         caption += say("bars_left_out", n=len(found), total=total)
-    plot = _svg(width, 138, body, say("bars_aria"))
-    return key + plot + legend_html(caption)
+    plot = _svg(width, 138, body, say("bars_aria"), say("bars_axis"))
+    figure = bars(shown, total, len(intensity.summaries), cut)
+    table = STANDING_OUT if total > 1 else ""
+    return _figure("images-that-stand-out", key + plot, legend_html(caption, figure), table)
 
 
-def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
-    """Return channels against conditions: how far the repeats differ; empty without a ratio."""
+def fold_map(
+    inputs: PageInputs, intensity: IntensityReport, how: str = "", assumes: str = ""
+) -> str:
+    """Return channels against conditions: how far the repeats differ; empty without a ratio.
+
+    ``how`` and ``assumes`` end the legend's part on how to read it.
+    """
     limit = intensity.settings.repeat_fold_limit
     most: dict[tuple[str, str], RepeatComparison] = {}
     reasons: dict[tuple[str, str], str] = {}
@@ -363,29 +422,47 @@ def fold_map(inputs: PageInputs, intensity: IntensityReport) -> str:
         left + cell * len(conditions) + 4, 28 + 34 * len(intensity.channel_ids), body,
         say("folds_aria"),
     )  # fmt: skip
-    return plot + legend_html(
-        say(
-            "folds",
-            measured="" if intensity.tissue else say("or_brightest"),
-            limit=limit_text(limit),
-            intensity=offset_note(intensity),
-        )
+    blank = any('class="blank"' in mark for mark in body)
+    legend = _fold_legend(intensity, blank, limit_text(limit), (how, assumes))
+    return _figure("repeats", plot, legend, FOLDS)
+
+
+def _fold_legend(
+    intensity: IntensityReport, blank: bool, limit: str, reading: tuple[str, str]
+) -> str:
+    """Return the legend of :func:`fold_map`; ``blank`` when a square has no ratio."""
+    text = say(
+        "folds",
+        measured="" if intensity.tissue else say("or_brightest"),
+        limit=limit,
+        blank=say("folds_blank") if blank else "",
+        intensity=offset_note(intensity),
     )
+    values = measured(intensity, MEDIAN)
+    if not intensity.tissue:
+        values = say("whichever", median=values, high=measured(intensity, "p_high"))
+    repeats = Counter(
+        c for c, _ in {(s.condition, s.biological_repeat) for s in intensity.summaries}
+    )
+    figure = folds(values, limit, blank, repeats)
+    return legend_html(f"{text} {reading[0]}".strip(), figure, reading[1])
 
 
 def image_map(
     inputs: PageInputs,
     intensity: IntensityReport,
-    measured: Mapping[str, str],
+    statistics: Mapping[str, str],
     first: str | None,
     flagged: Collection[str] = (),
+    reading: tuple[str, str] = ("", ""),
 ) -> str:
     """Return one square per image and channel, against the middle image of its condition.
 
-    ``measured`` gives the measurement of each channel (the median when absent), the one its
+    ``statistics`` gives the measurement of each channel (the median when absent), the one its
     repeats or images are flagged in; ``first`` is the channel shown first; ``flagged`` are the
     images the page counts as flagged: each is framed in the channels it is flagged in, or in
-    every one when a check of the whole image named it.
+    every one when a check of the whole image named it. ``reading`` ends each legend: how to read
+    the map, and what it assumes.
     """
     channels = list(intensity.channel_ids)
     if len(channels) * len(intensity.summaries) > MAX_SQUARES:
@@ -411,7 +488,7 @@ def image_map(
             some += say("map_whole", n=len(whole))
         if len(framed) < len(every):
             some += say("map_table", n=len(every))
-        drawn = _one_map(inputs, intensity, (c, measured.get(c, MEDIAN)), framed)
+        drawn = _one_map(inputs, intensity, (c, statistics.get(c, MEDIAN)), framed, reading)
         panels.append((c, f"{scale}{some}</span></p>{drawn}"))
     return tabs_html("image-map", panels, "Channels")
 
@@ -437,6 +514,7 @@ def _one_map(
     intensity: IntensityReport,
     shown: tuple[str, str],
     flagged: Collection[str],
+    reading: tuple[str, str],
 ) -> str:
     """Return the map of one channel and measurement: a row per condition, a block per repeat."""
     channel, statistic = shown
@@ -455,7 +533,7 @@ def _one_map(
     block = max(per * 17 + 18, 16 + _LETTER * max(map(len, names.values())))
     left = 18 + _LETTER * max(len(inputs.condition(c)) for c in rows)
     body = [_text(left + i * block, 12, names[r], "start") for i, r in enumerate(repeats)]
-    measure, y, plain = measure_name(statistic), 22, 0
+    measure, y, plain, drawn = measure_name(statistic), 22, 0, set()
     for condition, found in rows.items():
         values = [v for members in found.values() for _, v in members if v is not None and v > 0]
         centre, deep = median(values) if values else None, 1
@@ -474,6 +552,7 @@ def _one_map(
                 few = few and value > 0
                 kind, said = _square(f"{channel} {measure}", value, centre, few)
                 plain += few
+                drawn |= {kind, frame}
                 tip = _tip(_short(path), where, said, why)
                 body.append(f'<rect class="{kind}{frame}" {box}{tip}/>')
         y += deep * 17 + 8
@@ -484,14 +563,21 @@ def _one_map(
         each += say("map_no_colour", plain=plain, near_zero_limit=inputs.limits.near_zero_limit)
     if left + len(repeats) * block > WIDTH:
         each += say("map_scroll")
-    return plot + legend_html(say("map_title", channel=channel, measure=measure, each=each))
+    title, value = f"{channel}: {measure} of each image", measured(intensity, statistic)
+    marks = [name for name, seen in (("framed", " named"), ("blank", "blank")) if seen in drawn]
+    figure = squares(title, value, 2 ** (2.5 * _STEP), marks, _sizes(inputs, groups))
+    how = say("map_how", each=each, blank=say("map_blank") if "blank" in drawn else "")
+    legend = legend_html(f"{how} {reading[0]}".strip(), figure, reading[1])
+    return _figure(f"{channel}-images", plot, legend, image_table(intensity, channel))
 
 
 __all__ = [
     "MAX_SQUARES",
     "MAX_STRIP",
     "fold_map",
+    "STANDING_OUT",
     "image_map",
+    "image_table",
     "number",
     "ratio_text",
     "time_graph",

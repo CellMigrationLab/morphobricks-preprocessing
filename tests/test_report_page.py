@@ -312,8 +312,7 @@ def test_an_ome_zarr_label_changed_inside_its_image_is_no_longer_checked(tmp_pat
 
 def test_the_point_budgets_are_never_exceeded():
     # Review B4: neither the figure's nor the page's budget is exceeded, flagged points first.
-    from morphobricks_preprocessing.report_page_plots import MAX_POINTS, Cluster, Point
-    from morphobricks_preprocessing.report_page_sections import Figures
+    from morphobricks_preprocessing.report_page_plots import MAX_POINTS, Cluster, Figures, Point
 
     def clusters(n, flagged_every=0):
         return [
@@ -344,8 +343,7 @@ def test_the_point_budgets_are_never_exceeded():
 
 
 def test_flagged_points_past_the_budget_are_counted_as_left_out():
-    from morphobricks_preprocessing.report_page_plots import Cluster, Point
-    from morphobricks_preprocessing.report_page_sections import Figures, drawn_note
+    from morphobricks_preprocessing.report_page_plots import Cluster, Figures, Point, drawn_note
 
     many = [Cluster("c", "r", tuple(Point(float(i), i, flagged=True) for i in range(50)))]
     figures = Figures([], 20, [])

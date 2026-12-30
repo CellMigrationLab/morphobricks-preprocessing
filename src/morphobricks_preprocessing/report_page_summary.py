@@ -20,18 +20,19 @@ from .description_rules import SINGLE
 from .image_type import RGB
 from .intensity import IMAGE_CODES, IMAGE_INTENSITY_OUTLIER
 from .manifest_volume import VOLUME
-from .report_kit import esc, list_html, note_html, reading_html, table_html
+from .report_kit import esc, folded, list_html, note_html, reading_html, table_html
 from .report_page_data import pixels_line
 from .report_page_design import (
     NO_CONDITION,
     channel_orders,
+    condition_text,
     named,
-    picture_html,
     repeats_question,
     short_comparison,
     shown_repeats,
 )
 from .report_page_front import in_named_series, not_looked_at, quality_gap, series_facts
+from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_illumination import light_short
 from .report_page_imaging import (
     backgrounds,
@@ -210,14 +211,16 @@ def experiment_card(inputs: PageInputs, cards: Sequence[Action] = ()) -> str:
         body += note_html(say("run_mask_step"))
     if deep:
         how.append(say("how_counted_stacks", name=named([c.name for c in deep])))
-    uncovered = uncovered_line(inputs, [c.name for c in counts])
-    body += list_html([*mask_facts(inputs), *([uncovered] if uncovered else [])], "Masks")
+    if uncovered := uncovered_line(inputs, [c.name for c in counts]):
+        body += f"<p>{esc(uncovered)}</p>"
+    more = list_html(mask_facts(inputs), "Masks")
     if found := _found(inputs, counts, cards):
-        body += f"<p>{say('found', found=esc(found))}</p>"
+        more = f"<p>{say('found', found=esc(found))}</p>{more}"
     if question := repeats_question(inputs):
         body += f"<p><strong>{esc(question)}</strong></p>"
     if outlines:
         how.append(outlines)
+    body += folded(say("more"), more) if more else ""
     body += reading_html(" ".join(how), say("counts_assume") if counts or deep else "")
     return f'<section class="card" id="{ID}"><h2>{say("experiment")}</h2>{body}</section>'
 
@@ -248,18 +251,18 @@ def names_card(inputs: PageInputs) -> list[Action]:
 
 def channels_overview(inputs: PageInputs, shots: Sequence[Shot]) -> Overview | None:
     """Return the card with one image in each of its channels; None without a picture."""
-    pictures = "".join(
-        picture_html(inputs.pictures.get(s.key), f"{i}. {s.channels[0]}")
-        for i, s in enumerate(shots, 1)
-    )
-    if not pictures:
+    items = [
+        Shown(inputs.pictures.get(s.key), f"{i}. {s.channels[0]}") for i, s in enumerate(shots, 1)
+    ]
+    if not (pictures := gallery(items)):
         return None
     entry = next(f for f in inputs.manifest.files if f.relative_path == shots[0].path)
     answer = say("channels_answer")
     if len(entry.channel_ids) > len(shots):
         answer += say("channels_left_out", n=len(shots), channel_ids=len(entry.channel_ids))
-    pictures = f'<div class="pictures">{pictures}</div>'
-    return Overview("channels", say("channels_title"), answer, pictures, say("channels_how"))
+    name = condition_text(inputs, entry.labels[0])
+    legend = pictures_legend(say("channels_legend", name=name), items, say("channels_how"))
+    return Overview("channels", say("channels_title"), answer, pictures + legend)
 
 
 __all__ = ["channels_overview", "experiment_card", "flagged_images", "names_card"]

@@ -15,8 +15,9 @@ from statistics import median
 
 from ._report_text import texts
 from .mask_follow import FOLLOWS, ImageFollow
-from .report_kit import esc, folded, legend_html, list_html, note_html, reading_html, table_html
-from .report_page_design import condition_text, messages_html, named, picture_html
+from .report_kit import esc, folded, list_html, note_html, table_html
+from .report_page_design import condition_text, messages_html, named
+from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_mask_shots import (
     COLOUR,
     COLOURS,
@@ -130,7 +131,7 @@ def _other_masks(inputs: PageInputs, found: Sequence[ImageFollow]) -> str:
     return say("astray_doubt", sorted=named(sorted({m for m, _ in others})), where=where)
 
 
-def _pictures(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
+def _pictures(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Shown]:
     """Return pictures of masks, each with its condition, channel and why it is shown."""
     found = []
     for m in shots:
@@ -138,10 +139,8 @@ def _pictures(inputs: PageInputs, shots: Sequence[MaskShot]) -> str:
         part = "closer" if m.shot.centre and m.shot.masks[0].region else ""
         note = " · ".join(p for p in (f"{m.mask_id}{shown}", part, _WHY.get(m.why, "")) if p)
         picture = inputs.pictures.get(m.shot.key)
-        found.append(
-            picture_html(picture, condition_text(inputs, m.condition), note, m.why in IN_DOUBT)
-        )
-    return "".join(found)
+        found.append(Shown(picture, condition_text(inputs, m.condition), note, m.why in IN_DOUBT))
+    return found
 
 
 def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
@@ -159,8 +158,8 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
     ]
     pictures = _pictures(inputs, [m for m in shots if m.why in IN_DOUBT])
     body = messages_html(lines, inputs.roots)
-    if pictures:
-        body += f'<div class="pictures large">{pictures}</div>'
+    body += gallery(pictures, "large")
+    body += pictures_legend(say("astray_title", masks=named(masks)), pictures)
     body += note_html(say("astray_note"))
     return [
         Action(
@@ -324,9 +323,11 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
     for mask in dict.fromkeys(m.mask_id for m in shots):
         mine = [m for m in shots if m.mask_id == mask and m.why not in IN_DOUBT]
         mine.sort(key=lambda m: m.why == LEAST)
-        if pictures := _pictures(inputs, mine):
-            body += f"<h3>{esc(mask)}</h3><p>{esc(_choice(inputs, mask, mine))}</p>"
-            body += f'<div class="pictures large">{pictures}</div>'
+        items = _pictures(inputs, mine)
+        if pictures := gallery(items, "large"):
+            body += f"<h3>{esc(mask)}</h3><p>{esc(_choice(inputs, mask, mine))}</p>{pictures}"
+            title = say("masks_drawn", mask=mask)
+            body += pictures_legend(title, items, say("look_how"), say("look_assumes"))
     if not body:
         return found
     note = say("counts_note", missed=_missed(inputs))
@@ -337,8 +338,8 @@ def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
         legend += say("compared", compared=follows.compared, images=follows.images) + (
             "." if inputs.masks.relationships else say("compared_all")
         )
-    body += legend_html(say("picture_range", legend=legend + _not_shown(inputs, shots)))
-    body += reading_html(say("look_how"), say("look_assumes")) + _compared(inputs)
+    legend += _not_shown(inputs, shots)
+    body += note_html(say("picture_range", legend=legend)) + _compared(inputs)
     found.append(
         Action(
             "look",

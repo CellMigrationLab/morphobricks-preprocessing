@@ -30,6 +30,8 @@ typical_one = "a typical one"
 bounds = ["at most", "at least"]
 median_intensity = "median intensity"
 image_channel = "Image {path}, channel {channel}: its "
+points_drawn = " {drawn} of {total} {unit} drawn (the page's point limits)"
+points_flagged_left_out = "; {left_out} flagged {unit} not drawn, listed in the tables."
 needs_javascript = "This figure needs JavaScript; its numbers are in the table below it."
 no_rows = "No pooled values: the histogram table has no rows."
 partial = """
@@ -81,6 +83,8 @@ how_to_read = [
     "How to read this",
     "How to read this, and what it assumes",
 ]
+legend = "Legend"
+for_figure = "For a figure legend"
 this_assumes = "This assumes:"
 missed_object = "An object without an outline"
 check_outlines = """

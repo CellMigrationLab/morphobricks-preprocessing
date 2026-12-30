@@ -26,7 +26,8 @@ from .recorded_sizes import STATED
 from .report_kit import esc, folded, json_island, list_html, note_html, table_html
 from .report_page_data import calibrated, declared_channels_html, step_in_pixels
 from .report_page_depth import copies_card, copies_text
-from .report_page_design import NOT_COMPUTED, left_out_note, named, picture_html
+from .report_page_design import NOT_COMPUTED, left_out_note, named
+from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_model import About, Action, Overview, PageInputs
 from .report_page_sections import Section, counts_line
 from .report_page_size import size_cells
@@ -146,11 +147,13 @@ def stacks_overview(inputs: PageInputs) -> Overview | None:
     for item in inputs.stacks.pictures:
         blocks.setdefault((item.path, item.channel), []).append(item)
     shown: dict[str, str] = {}
+    every: list[Shown] = []
     for (path, channel), items in blocks.items():
-        pictures = "".join(picture_html(inputs.pictures.get(i.key), i.title) for i in items)
+        pair = [Shown(inputs.pictures.get(i.key), i.title) for i in items]
+        every += pair
         shown[path] = shown.get(path, "") + (
             f'<div class="pair"><p><strong>{esc(path)}</strong><br>{esc(channel)}</p>'
-            f'<div class="pictures two">{pictures}</div></div>'
+            f"{gallery(pair, 'two')}</div>"
         )
     markup = list(shown.values())
     body = f'<div class="pairs">{"".join(markup[:OPEN_STACKS])}</div>' if markup else ""
@@ -166,7 +169,8 @@ def stacks_overview(inputs: PageInputs) -> Overview | None:
     if any(p.masks for p in inputs.stacks.pictures):
         how += say("pictures_masks")
     answer = say("pictures_answer", n=len(shown))
-    return Overview(OVERVIEW, say("pictures_title"), answer, body, how)
+    body += pictures_legend(say("pictures_legend"), every, how)
+    return Overview(OVERVIEW, say("pictures_title"), answer, body)
 
 
 # What to do ---------------------------------------------------------------------------------

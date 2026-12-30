@@ -23,10 +23,9 @@ from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.inspection_display import box_grid, read_labels, read_labels_on
-from morphobricks_preprocessing.report_kit_style import CSS
 from morphobricks_preprocessing.report_page import _checked_card
 from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_design import picture_html, repeats_question
+from morphobricks_preprocessing.report_page_design import repeats_question
 from morphobricks_preprocessing.report_page_findings import standing_out
 from morphobricks_preprocessing.report_page_front import in_named_series
 from morphobricks_preprocessing.report_page_mask_shots import (
@@ -535,43 +534,6 @@ def test_a_colour_that_is_full_alone_is_not_called_glass(inputs):
     assert GLASS in saturation_html(page) and "in all three colours" in GLASS
     assert GLASS not in saturation_html(with_findings(page, found))  # nothing is saturated
     assert GLASS not in saturation_html(replace(page, manifest=inputs.manifest))
-
-
-@pytest.mark.parametrize(
-    ("across", "said", "width"),
-    [(100.0, "20 µm", "20.00%"), (4.1, "1 µm", "24.39%"), (12_000.0, "2 mm", "16.67%")],
-)
-def test_the_scale_bar_has_the_length_it_says(across, said, width):
-    shot = Shot("k", "a.tif", ("c",))
-    shown = picture_html(Picture(shot, png=b"x", across=across), "a")
-    assert f'style="width:{width}">{said}<' in shown
-    without = picture_html(Picture(shot, png=b"x"), "a")
-    assert 'class="scale"' not in without and "no scale bar: pixel size not known" in without
-    assert "no scale bar" not in shown
-
-
-def test_a_picture_names_its_channels_and_its_grey_range():
-    one = Picture(Shot("k", "a.tif", ("D<NA",)), png=b"x", low=12.0, high=3400.5)
-    shown = picture_html(one, "a")
-    assert '<span class="channel" title="D&lt;NA">D&lt;NA</span>' in shown
-    assert "grey range 12 to 3,400" in shown
-    wide = picture_html(replace(one, low=6621.0, high=50730.0), "a")
-    assert "grey range 6,621 to 50,730" in wide  # the page's own number(), no exponent
-    colour = picture_html(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a")
-    assert "red: DNA · green: ACTIN · blue: ER" in colour and "grey range" not in colour
-    slide = picture_html(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a")
-    assert '">colour image</span>' in slide and "each colour stretched for display" in slide
-    absent = picture_html(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a")
-    assert 'class="channel"' not in absent and "no scale bar" not in absent
-
-
-def test_a_long_channel_name_takes_one_line_on_a_dark_band():
-    name = "a" * 73
-    shown = picture_html(Picture(Shot("k", "a.tif", (name,)), png=b"x"), "a")
-    assert f'<span class="channel" title="{name}">{name}</span>' in shown  # whole on hover
-    (rule,) = re.findall(r"\n\.channel \{([^}]*)\}", CSS)
-    for part in ("white-space: nowrap", "text-overflow: ellipsis", "background: rgba(0, 0, 0,"):
-        assert part in rule
 
 
 def test_the_scale_bar_follows_the_part_of_the_image_shown(run, inputs):

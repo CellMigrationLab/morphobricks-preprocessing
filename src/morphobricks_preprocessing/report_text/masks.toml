@@ -46,6 +46,8 @@ conditions_left_out = """
 be made; without one: {without}."""
 look_objects = """
 Look for outlines of {objects} that are merged, split, missing or drawn on the background."""
+masks_drawn = "Outlines of {mask}"
+astray_title = "{masks} that may not match the image"
 look_how = """
 The lines are the outlines of the mask file, drawn on the channel named above the pictures. An
 outline that follows its object lies on its edge."""
@@ -62,7 +64,7 @@ astray_elsewhere = "Images whose outlines may not match are in the card on them.
 objects_shown_middle_image = "Objects are shown on the middle of the image, regions on the whole image."
 compared = " {compared:,} of {images:,} images were compared with their outlines"
 compared_all = "; the mask step compares them all."
-picture_range = "**Masks on their images.** {legend} Each picture has its own display range."
+picture_range = "{legend} Each picture has its own display range."
 compare_conditions = """
 Compare the conditions: an error in one condition only looks like an effect of that condition.
 {CORRECT_FIRST}"""

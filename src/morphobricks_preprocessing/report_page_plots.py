@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ._report_text import texts
-from .report_kit import esc, legend_html
+from .report_kit import esc
 
 say = texts("common")
 
@@ -129,24 +129,28 @@ def allocate(usable: Sequence[Sequence[Point]], cap: int) -> tuple[list[list[Poi
 
 
 def strip_figure(
-    figure_id: str, ylabel: str, clusters: Sequence[Cluster], cap: int, log: bool = False
+    figure_id: str,
+    ylabel: str,
+    clusters: Sequence[Cluster],
+    cap: int,
+    log: bool = False,
+    zero: bool = False,
 ) -> tuple[dict, int, int]:
     """Return a strip figure's specification, the points it draws and the points it holds.
 
     ``clusters`` are drawn in the given order, grouped by condition. ``cap`` is the budget of
     points of this figure (at most :data:`MAX_POINTS`). Non-finite values are never drawn
     (a blank value is counted by the caller, never drawn as 0); a log figure leaves out
-    values that are not positive, and its caller says so.
+    values that are not positive, and its caller says so. ``zero`` starts the axis at 0.
     """
-    usable = [
-        [p for p in k.points if np.isfinite(p.value) and (p.value > 0 or not log)] for k in clusters
-    ]
+    usable = [_usable(k, log) for k in clusters]
     total = sum(len(points) for points in usable)
     cap = max(0, min(cap, MAX_POINTS))
     chosen, left_out = allocate(usable, cap)
     conditions = list(dict.fromkeys(k.condition for k in clusters))
     colours = condition_colours(conditions)
-    spec: dict = {"id": figure_id, "ylabel": ylabel, "log": log, "clusters": [], "conditions": []}
+    spec: dict = {"id": figure_id, "ylabel": ylabel, "log": log, "zero": zero}
+    spec |= {"clusters": [], "conditions": []}
     xs: dict[str, list[float]] = {c: [] for c in conditions}
     points = {"x": [], "y": [], "cluster": [], "name": [], "note": [], "flag": [], "block": []}
     x, last = 0.0, None
@@ -231,12 +235,80 @@ def curves_figure(
     return spec, sum(len(c["x"]) for c in drawn), len(drawn)
 
 
-def figure_block(figure_id: str, caption: str) -> str:
-    """Return the markup a figure is drawn into, with its caption (:func:`.legend_html`)."""
+def cluster_sizes(clusters: Sequence[Cluster], log: bool = False) -> dict[tuple[str, str], int]:
+    """Return how many values each condition and repeat has to draw, for the figure legend."""
+    return {(k.condition, k.repeat): len(_usable(k, log)) for k in clusters}
+
+
+def _usable(cluster: Cluster, log: bool) -> list[Point]:
+    """Return the points that can be drawn: a value, above 0 on a log scale."""
+    return [p for p in cluster.points if np.isfinite(p.value) and (p.value > 0 or not log)]
+
+
+@dataclass
+class Figures:
+    """The page's figure specifications, the image names they index and the point budget."""
+
+    names: list[str]
+    budget: int
+    specs: list[dict]
+
+    def __post_init__(self) -> None:
+        self._index = {name: i for i, name in enumerate(self.names)}
+
+    def name(self, path: str) -> int:
+        """Return the index of ``path`` in :attr:`names`, adding it when new."""
+        if path not in self._index:
+            self._index[path] = len(self.names)
+            self.names.append(path)
+        return self._index[path]
+
+    def add(
+        self,
+        figure_id: str,
+        ylabel: str,
+        clusters: Sequence[Cluster],
+        log: bool = False,
+        zero: bool = False,
+    ) -> tuple[int, int, int]:
+        """Add a strip figure within the remaining budget.
+
+        Returns ``(drawn, total, flagged left out)``; the budget never goes below 0, so the
+        page's figures together never draw more than its budget.
+        """
+        spec, drawn, total = strip_figure(figure_id, ylabel, clusters, self.budget, log, zero)
+        self.budget = max(0, self.budget - drawn)
+        self.specs.append(spec)
+        return drawn, total, spec["flagged_left_out"]
+
+    def add_curves(
+        self,
+        figure_id: str,
+        xlabel: str,
+        curves: Sequence[tuple[str, str, tuple[float, ...], tuple[float, ...], bool]],
+    ) -> int:
+        """Add a curves figure within the remaining budget; return the curves it draws."""
+        spec, points, drawn = curves_figure(figure_id, xlabel, curves, self.budget)
+        self.budget = max(0, self.budget - points)
+        self.specs.append(spec)
+        return drawn
+
+
+def drawn_note(drawn: int, total: int, left_out: int, unit: str) -> str:
+    """Return a figure caption's note of the points it leaves out (empty when none)."""
+    if drawn >= total:
+        return ""
+    note = say("points_drawn", drawn=drawn, total=total, unit=unit)
+    note += say("points_flagged_left_out", left_out=left_out, unit=unit) if left_out else "."
+    return note
+
+
+def figure_block(figure_id: str, legend: str) -> str:
+    """Return the markup a figure is drawn into; ``legend`` is :func:`.legend_html`'s."""
     return (
         f'<div class="feature figure-block" data-spec="{esc(figure_id)}">'
         f'<div class="pl-plot"><p class="needs-js">{say("needs_javascript")}'
-        f"</p></div>{legend_html(caption)}</div>"
+        f'</p></div>{legend}<p class="tools"></p></div>'
     )
 
 
@@ -247,10 +319,13 @@ __all__ = [
     "MAX_POINTS",
     "PAGE_POINTS",
     "Cluster",
+    "Figures",
     "Point",
     "allocate",
+    "cluster_sizes",
     "condition_colours",
     "curves_figure",
+    "drawn_note",
     "figure_block",
     "strip_figure",
 ]

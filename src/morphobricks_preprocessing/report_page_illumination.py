@@ -32,7 +32,7 @@ from .illumination_text import (
 )
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
-from .report_kit import esc, note_html, table_html
+from .report_kit import esc, legend_html, note_html, table_html
 from .report_page_design import named
 from .report_page_model import About, Action, Overview, PageInputs
 from .size_checks import role_size
@@ -216,26 +216,42 @@ def light_gap(inputs: PageInputs) -> str:
 def illumination_overview(inputs: PageInputs) -> Overview:
     """Return the card on the light: what was found, its pictures, and how to read them."""
     light = _light(inputs)
-    body, answer, title = "" if light is None else _body(light), light_text(inputs), say("question")
+    answer, title = light_text(inputs), say("question")
     if light is None or not any("shadow" in entry for entry in light["groups"]):
-        return Overview(KEY, title, answer, body, "")  # nothing assessed: nothing to explain
+        body = "" if light is None else _body(light)
+        return Overview(KEY, title, answer, body)  # nothing assessed: nothing to explain
     how = " ".join(
         [say("intro"), *(MEANING if any(map(flagged, light["groups"])) else ()), *LIMITS]
     )
-    return Overview(KEY, title, answer, body, how, say("assumes"))
+    if has_light_pictures(inputs):
+        return Overview(KEY, title, answer, _body(light, _legend(light, how)))
+    return Overview(KEY, title, answer, _body(light), how, say("assumes"))
 
 
-def _body(light: Mapping) -> str:
+def _legend(light: Mapping, how: str) -> str:
+    """Return the legend of the pictures of the light: how to read them, and what each shows."""
+    drawn = [entry for entry in light["groups"] if entry.get("picture")]
+    each = [
+        f"{in_repeats([e['repeat_group']])}, {e['channel']} ({plural(e['images_used'], 'image')})"
+        for e in drawn
+    ]
+    picture = drawn[0]["picture"]
+    figure = say("figure_legend", each="; ".join(each), low=picture["low"], high=picture["high"])
+    return legend_html(how, figure, say("assumes"))
+
+
+def _body(light: Mapping, legend: str = "") -> str:
     """Return the observations with their pictures, what was not assessed, and the values."""
     found = observations(light)
     body = ""
     for told in found:
-        body += f"<h3>{esc(told.title)}</h3>"
+        body += f"<div><h3>{esc(told.title)}</h3>"
         if told.picture is not None:
             body += _picture(told.picture, told.group, told.picture_channel)
         elif told.picture_channel:
             body += note_html(NO_ROOM)
-        body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences)
+        body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences) + "</div>"
+    body = (f'<div class="pairs">{body}</div>' if found else "") + legend
     body += note_html(say("what_to_do")) if found else ""
     rows = [_row(entry) for entry in light["groups"] if "shadow" in entry]
     if rows:  # else the answer says why nothing was assessed

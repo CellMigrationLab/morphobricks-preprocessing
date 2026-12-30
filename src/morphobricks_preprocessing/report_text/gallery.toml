@@ -1,0 +1,24 @@
+# The pictures: the words over and under each, and the text for their figure legend.
+
+colour_image = "colour image"
+red_green_blue = "red: {red} · green: {green} · blue: {blue}"
+colour_stretched_display = "each colour stretched for display"
+grey_range = "grey range {low} to {high}"
+no_scale_bar_pixel = "no scale bar: pixel size not known"
+not_shown = "Not shown: {reason}."
+tinted_outside = "tinted outside"
+
+# For a figure legend, one sentence after the other.
+in_order = " In order: {names}."
+channel = " {n:Channel/Channels}: {channels}."
+colours = " Red, {red}; green, {green}; blue, {blue}."
+outlined = " {colour} lines, outlines of {mask}."
+tinted = " {colour}, area outside {mask}."
+tints = ["Blue", "Green"]
+range = "{low} to {high}"
+range_same = " Display range {range}{n:/, the same for all images}."
+range_each = " Each image has its own display range{ranges}."
+range_colour = " The display range of each colour was stretched in each image."
+bar = " Scale {n:bar/bars}, {bars}."
+no_bar = " No scale bar: there is no size in micrometres."
+framed = "Orange frame: the image that the card is about."

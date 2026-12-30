@@ -1,8 +1,6 @@
 # All the details: "What was read from the files?", "Are the stains in the right order?", "Biological repeats" and
 # "Which images need a look?".
 
-points_drawn = " {drawn} of {total} {unit} drawn (the page's point limits)"
-points_flagged_left_out = "; {left_out} flagged {unit} not drawn, listed in the tables."
 more = "; and {n} more"
 warning_columns = ["code", "channel", "named", "message and what to do"]
 recomputed = """
@@ -67,10 +65,11 @@ short_nobody_described = "not compared: nobody described the biological repeats"
 not_compared_condition_one = "not compared: each condition has one biological repeat"
 not_assessed_no_ratio = "not assessed: no ratio could be computed"
 every_condition_compared = "; in every condition compared: "
-image_plot = """
-**{channel}: {name} of each image{only}.** Each point is one image, over all its planes, by
-condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of
-a condition where their difference is flagged. """
+image_plot_title = "{channel}: {name} of each image"
+image_plot = "Each point is one image, over all its planes, by condition and biological repeat."
+plot_flagged = " Red circles: flagged images."
+plot_marked = """
+ ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged."""
 images_intro = """
 Images far from the other images of their condition and biological repeat, saturated images, images
 without intensity spread, and channels without finite pixels. A flag is a reason to open the image,

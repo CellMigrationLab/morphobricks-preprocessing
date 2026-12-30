@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 
@@ -29,12 +30,13 @@ from .report_kit import (
     page_html,
     row_html,
 )
-from .report_page_actions import action_card, actions, picture_html, todo_card
+from .report_page_actions import action_card, actions, todo_card
 from .report_page_design import comparison_text, condition_text, left_out_note
 from .report_page_film_checks import dark_points, films_answer
 from .report_page_films import films_overview
 from .report_page_findings import flagged_measures, set_apart, shared_shifts
 from .report_page_front import not_checked, not_looked_text, quality_gap
+from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_illumination import (
     has_light_pictures,
     illumination_overview,
@@ -54,9 +56,8 @@ from .report_page_more import (
 )
 from .report_page_objects import object_counts
 from .report_page_outlines import not_compared
-from .report_page_plots import PAGE_POINTS
+from .report_page_plots import PAGE_POINTS, Figures
 from .report_page_sections import (
-    Figures,
     Section,
     data_section,
     identity_section,
@@ -175,39 +176,32 @@ def _overviews(
     if intensity is not None and intensity.summaries:
         shifts, left_out = shared_shifts(inputs, intensity), left_out_note(inputs)
         left_out = f" {left_out}" if left_out else ""
-        if folds := fold_map(inputs, intensity):
-            how = say("repeats_how") + left_out
-            words = say("repeats_title"), answers["repeats"], folds, how, say("repeats_assume")
-            found.append(Overview("repeat-map", *words))
+        if folds := fold_map(inputs, intensity, left_out.strip(), say("repeats_assume")):
+            found.append(Overview("repeat-map", say("repeats_title"), answers["repeats"], folds))
             light_at = len(found)
         measured = flagged_measures(intensity, shifts)
         title = say("map_title", left_out="plane images" if left_out else "images")
         first = shifts[0].channel if shifts else None
-        squares = image_map(inputs, intensity, measured, first, flagged_images(inputs))
-        words = title, answers["images"], squares, say("map_how") + left_out, say("map_assumes")
-        found.append(Overview("image-map", *words))
+        reading = say("map_how") + left_out, say("map_assumes")
+        squares = image_map(inputs, intensity, measured, first, flagged_images(inputs), reading)
+        found.append(Overview("image-map", title, answers["images"], squares))
     named = set_apart(inputs)
     if channels := channels_overview(inputs, channel_shots(inputs, named)):
         found.append(channels)
     if not any(a.kind == "look" and a.title != LOOK for a in cards):
         # Without masks to look at, one field per condition.
         shots = field_shots(inputs, named)
-        fields = "".join(
-            picture_html(
-                inputs.pictures.get(shot.key),
-                condition_text(inputs, condition),
-                ", ".join(shot.channels),
-            )
-            for condition, shot in shots
-        )
-        if fields:
+        items = [
+            Shown(inputs.pictures.get(s.key), condition_text(inputs, c), ", ".join(s.channels))
+            for c, s in shots
+        ]
+        if fields := gallery(items):
             count = len({f.labels[0] for f in inputs.manifest.files if f.image_kind != VOLUME})
             answer = say("examples_answer")
             if count > len(shots):
                 answer += say("examples_left_out", n=len(shots), count=count)
-            body = f'<div class="pictures">{fields}</div>'
-            words = say("examples_title"), answer, body, say("examples_how")
-            found.append(Overview("fields", *words))
+            legend = pictures_legend(say("examples_legend"), items, say("examples_how"))
+            found.append(Overview("fields", say("examples_title"), answer, fields + legend))
     found.insert(light_at, illumination_overview(inputs))  # beside the repeats
     return found
 
@@ -330,6 +324,14 @@ def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "
     return Report(page, recorded)
 
 
+def _when(written_at: str) -> str:
+    """Return a recorded time as a person writes it; as recorded when it is not a time."""
+    try:
+        return f"{datetime.fromisoformat(written_at).astimezone(UTC):%Y-%m-%d %H:%M} UTC"
+    except ValueError:
+        return written_at
+
+
 def _html(
     inputs: PageInputs,
     details: tuple[Sequence[Section], Figures],
@@ -360,7 +362,10 @@ def _html(
     nav += [("details", say("all_details"))] + [(s.key, s.title) for s in sections]
     folder = inputs.manifest.experiment_root.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
     header = say(
-        "intro", folder=folder, written_at=inputs.manifest.written_at, written_by=inputs.written_by
+        "intro",
+        folder=folder,
+        written_at=_when(inputs.manifest.written_at),
+        written_by=inputs.written_by,
     )
     sha = inputs.manifest_sha256
     if shown == "all":

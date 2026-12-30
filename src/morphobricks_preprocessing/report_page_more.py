@@ -27,7 +27,7 @@ from .mask_text import (
     mask_type_rows,
     per_plane_note,
 )
-from .report_kit import esc, list_html, note_html, table_html, tabs_html
+from .report_kit import esc, legend_html, list_html, note_html, table_html, tabs_html
 from .report_page_data import csv_link
 from .report_page_design import (
     comparison_text,
@@ -38,6 +38,7 @@ from .report_page_design import (
     technical_repeats,
 )
 from .report_page_imaging import condition_names, imaging_table
+from .report_page_legends import points
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -48,14 +49,12 @@ from .report_page_model import (
     scrub,
 )
 from .report_page_objects import NOT_YET, OTHER_MASKS, how_counted, objects_lines, percent_text
-from .report_page_plots import Cluster, Point, figure_block
+from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
 from .report_page_pooled import conditions_overview
 from .report_page_qc import metric_info
 from .report_page_sections import (
-    Figures,
     Section,
     counts_line,
-    drawn_note,
     findings_chips,
     without_answer,
 )
@@ -133,14 +132,16 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
         drawn, total, left_out = figures.add(
             figure_id, f"{info.name}, {channel}", clusters, info.log_scale
         )
-        caption = say("qc_plot", metric=info.name, channel=channel)
-        if info.log_scale:
-            caption += say("qc_plot_log")
-        if any(p.in_blocks for k in clusters for p in k.points):
-            caption += say("qc_plot_squares")
-        caption += drawn_note(drawn, total, left_out, "planes")
-        caption += say("qc_plot_file")
-        tabs.append((channel, figure_block(figure_id, caption) + _qc_table(clusters)))
+        how = say("qc_plot") + (say("qc_plot_log") if info.log_scale else say("qc_plot_linear"))
+        if parts := any(p.in_blocks for k in clusters for p in k.points):
+            how += say("qc_plot_squares")
+        how += drawn_note(drawn, total, left_out, "planes") + say("qc_plot_file")
+        marks = [m for m, seen in (("blocks", parts), ("log", info.log_scale)) if seen]
+        figure = points(
+            f"{info.name}, {channel}", cluster_sizes(clusters, info.log_scale), marks, ("plane", "")
+        )
+        block = figure_block(figure_id, legend_html(how, figure))
+        tabs.append((channel, block + _qc_table(clusters)))
     link = csv_link(inputs, IMAGE_QC_FILENAME)
     return head + tabs_html(f"qc-{metric}", tabs, "Channels") + link
 

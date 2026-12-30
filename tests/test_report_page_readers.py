@@ -41,9 +41,10 @@ from morphobricks_preprocessing.report_page_outlines import (
     outlined,
     row_marks,
 )
+from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_pooled import conditions_overview
 from morphobricks_preprocessing.report_page_repeats import OFFSET, measures_note
-from morphobricks_preprocessing.report_page_sections import Figures, data_section
+from morphobricks_preprocessing.report_page_sections import data_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_summary import experiment_card
 from morphobricks_preprocessing.report_page_volume_pictures import timeless

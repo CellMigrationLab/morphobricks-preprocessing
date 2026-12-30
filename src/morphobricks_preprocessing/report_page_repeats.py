@@ -22,6 +22,9 @@ from .report_page_model import PageInputs
 
 say = texts("repeats")
 
+FOLDS = "every-comparison"
+"""The id of the table of comparisons: it holds the values of the map of repeats."""
+
 MEDIAN = "median"
 HIGH = "p_high"
 LOW = "p_low"
@@ -298,7 +301,9 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
     if not rows:
         return ""
     headers = ("condition", "channel", "measurement", "fold", "dimmest", "brightest", "flagged")
-    return (f"<h3>{say('every_comparison')}</h3>") + table_html(headers, rows, numeric=(3,))
+    return (f"<h3>{say('every_comparison')}</h3>") + table_html(
+        headers, rows, numeric=(3,), key=FOLDS
+    )
 
 
 def _repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | None) -> str:

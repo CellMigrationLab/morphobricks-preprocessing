@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of DATE, written by the mask step. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 21:16 UTC, written by the mask step. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -22,13 +22,15 @@ drug | 1 | 8 | 3 | 9 | 1 | many Cells may have no outline; the outlines of Cells
 
 The last column is about the outlines only.
 
+**What was found, and the masks in numbers**
+
+What was found: many Cells may have no outline in drug; 3 images whose outlines may not match; the same image is in two conditions; 1 image or slide file not read; no control is marked; 3 images flagged.
+
 ### Masks
 
 - Cells: the image border cuts 34 of 96 outlines (35 %). A cut outline shows only part of its object: its size and shape are not those of the whole object. Large objects are cut more often, so keeping only whole ones favours small ones.
 
 - Nuclei: the image border cuts 8 of 144 outlines (6 %).
-
-What was found: many Cells may have no outline in drug; 3 images whose outlines may not match; the same image is in two conditions; 1 image or slide file not read; no control is marked; 3 images flagged.
 
 **How to read this, and what it assumes**
 
@@ -116,6 +118,16 @@ Actin20 µm
 
 drug field_7.ome.tif · Cells on Actin · no channel clearly differs inside these outlines · grey range 185 to 1,233
 
+**Legend: Cells, Nuclei that may not match the image**
+
+How to read this
+
+Orange frame: the image that the card is about.
+
+For a figure legend
+
+Cells, Nuclei that may not match the image. In order: DMSO, DMSO, DMSO, drug. Channels: Actin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (184 to 215, 184 to 215, 184 to 3,620, 185 to 1,233). Scale bar, 20 µm.
+
 Seen by comparing the pixels inside and outside the outlines in every channel. It is not a warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were wrong, this page could not see it.
 
 ⚠️ Please check 2 of 9
@@ -176,7 +188,15 @@ About 1: the outlines cover the stain. Please check: the bright area is at least
 
 shown belowthe others
 
-How far each image is from the others of its repeat. Each bar is one image, the strongest first: how many times brighter or dimmer it is, in the channel where it differs most. 1 image without a ratio: a value is 0 or below, or both are close to zero.
+**Legend: Images that differ most from the others of their biological repeat**
+
+How to read this
+
+Each bar is one image, the strongest first: how many times brighter or dimmer it is, in the channel where it differs most. 1 image without a ratio: a value is 0 or below, or both are close to zero.
+
+For a figure legend
+
+Images that differ most from the others of their biological repeat. Bars show individual images: fold difference from the median of the other images of the same condition and repeat, in the channel and the measure where it is largest. Orange, images shown below. n = 3 of 16 images. No statistical test was performed.
 
 field_4.ome.tif drug, day1 Actin middle brightness: no ratio: a value is 0 or below; also DNA Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
 
@@ -208,7 +228,15 @@ DNA
 
 a typical one field_5.ome.tif · DNA · grey range 184 to 3,585 · no scale bar: pixel size not known
 
-The two images of a pair have one grey range. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+**Legend: Images that stand out, each beside a typical image of the same repeat**
+
+How to read this
+
+The two images of a pair have one grey range. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Orange frame: the image that the card is about.
+
+For a figure legend
+
+Images that stand out, each beside a typical image of the same repeat. In order: this image, a typical one, this image, a typical one, this image, a typical one. Channels: Actin, DNA. Each image has its own display range (0 to 1,481, 0 to 1,481, 184 to 65,535, 184 to 65,535, 184 to 3,585, 184 to 3,585). Scale bar, 20 µm.
 
 **All 3 images, the strongest first**
 
@@ -310,6 +338,18 @@ Actin20 µm
 
 drug field_6.ome.tif · Cells on Actin · the image these outlines follow least · grey range 445 to 1,483
 
+**Legend: Outlines of Cells**
+
+How to read this
+
+The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge.
+
+This assumes: most masks of a type are right: only then can the page point out a wrong one.
+
+For a figure legend
+
+Outlines of Cells. In order: DMSO, drug, drug. Channel: Actin. Yellow lines, outlines of Cells. Each image has its own display range (185 to 1,225, 445 to 1,481, 445 to 1,483). Scale bar, 20 µm.
+
 ### Nuclei
 
 Shown on DNA, where inside and outside the outlines differ most; light blue lines.
@@ -318,13 +358,19 @@ DNA20 µm
 
 DMSO field_0.ome.tif · Nuclei on DNA · the image these outlines follow least · grey range 184 to 3,509
 
-Masks on their images. Images whose outlines may not match are in the card on them. Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
+**Legend: Outlines of Nuclei**
 
-**How to read this, and what it assumes**
+How to read this
 
 The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge.
 
 This assumes: most masks of a type are right: only then can the page point out a wrong one.
+
+For a figure legend
+
+Outlines of Nuclei. Channel: DNA. Light blue lines, outlines of Nuclei. Display range 184 to 3,509. Scale bar, 20 µm.
+
+Images whose outlines may not match are in the card on them. Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
 
 **For image analysts: every mask against every channel**
 
@@ -364,19 +410,33 @@ Actin
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Actin: 2 images of the 3 in the table at the top
 
-Actin: middle brightness of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 8 per repeat.
+**Legend: Actin: middle brightness of each image**
+
+How to read this
+
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Empty with a dashed line: no ratio. 8 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+
+This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+
+For a figure legend
+
+Actin: middle brightness of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by a check. Empty squares, no ratio: no value, or too few grey levels. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 DNA
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 3 images
 
-DNA: brightest pixels of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 8 per repeat.
+**Legend: DNA: brightest pixels of each image**
 
-**How to read this, and what it assumes**
+How to read this
 
-One square per image, coloured against the middle image of its condition. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. 8 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
 
 This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+
+For a figure legend
+
+DNA: brightest pixels of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by a check. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 ## What does each channel show?
 
@@ -390,9 +450,15 @@ Actin20 µm
 
 2. Actin field_0.ome.tif · grey range 185 to 1,225
 
-**How to read this**
+**Legend: One image in each of its channels (DMSO)**
+
+How to read this
 
 Each picture has its own display range, so a weak stain can look as bright as a strong one. The image was chosen by a rule, not because it is typical.
+
+For a figure legend
+
+One image in each of its channels (DMSO). In order: 1. DNA, 2. Actin. Each image has its own display range (184 to 3,509, 185 to 1,225). Scale bar, 20 µm.
 
 ## All the details
 
@@ -540,7 +606,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Actin: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+**Legend: Actin: middle brightness of each image**
+
+How to read this
+
+Each point is one image, over all its planes, by condition and biological repeat. Red circles: flagged images.
+
+For a figure legend
+
+Actin: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, flagged images. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -588,13 +662,29 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Actin: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
+**Legend: Actin: distribution of the pixel intensities**
+
+How to read this
+
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
+
+For a figure legend
+
+Actin: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. n = 1 biological repeat per condition. No statistical test was performed.
 
 DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-DNA: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+**Legend: DNA: middle brightness of each image**
+
+How to read this
+
+Each point is one image, over all its planes, by condition and biological repeat. Red circles: flagged images.
+
+For a figure legend
+
+DNA: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, flagged images. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -642,7 +732,15 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-DNA: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
+**Legend: DNA: distribution of the pixel intensities**
+
+How to read this
+
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
+
+For a figure legend
+
+DNA: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. n = 1 biological repeat per condition. No statistical test was performed.
 
 **How to read this, and what it assumes**
 
@@ -724,7 +822,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu threshold, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu threshold, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu threshold, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -736,7 +842,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu threshold, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu threshold, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu threshold, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -756,7 +870,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu separation, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu separation, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu separation, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -768,7 +890,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu separation, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu separation, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu separation, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -788,7 +918,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Share above the Otsu threshold, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Share above the Otsu threshold, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Share above the Otsu threshold, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -800,7 +938,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Share above the Otsu threshold, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Share above the Otsu threshold, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Share above the Otsu threshold, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -820,7 +966,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Entropy, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Entropy, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Entropy, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -832,7 +986,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Entropy, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Entropy, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Entropy, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -852,7 +1014,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Normalised variance, Actin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Normalised variance, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Normalised variance, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -864,7 +1034,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Normalised variance, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Normalised variance, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Normalised variance, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -884,7 +1062,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Tenengrad (central differences), Actin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Tenengrad (central differences), Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Tenengrad (central differences), Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -896,7 +1082,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Tenengrad (central differences), DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Tenengrad (central differences), DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Tenengrad (central differences), DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -916,7 +1110,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Variance of the Laplacian, Actin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Variance of the Laplacian, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Variance of the Laplacian, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -928,7 +1130,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Variance of the Laplacian, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Variance of the Laplacian, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Variance of the Laplacian, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -948,7 +1158,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 1 px, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 1 px, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 1 px, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -960,7 +1178,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 1 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 1 px, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 1 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -980,7 +1206,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 4 px, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 4 px, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 4 px, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -992,7 +1226,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 4 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 4 px, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 4 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1012,7 +1254,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 16 px, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 16 px, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 16 px, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1024,7 +1274,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 16 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 16 px, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 16 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1044,7 +1302,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, median tile, Actin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, median tile, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, median tile, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1056,7 +1322,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, median tile, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, median tile, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, median tile, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1076,7 +1350,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, 10th percentile tile, Actin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, 10th percentile tile, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, 10th percentile tile, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 7 to 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1088,7 +1370,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, 10th percentile tile, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, 10th percentile tile, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, 10th percentile tile, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1108,7 +1398,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Unevenness of tile means, Actin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Unevenness of tile means, Actin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Unevenness of tile means, Actin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1120,7 +1418,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Unevenness of tile means, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Unevenness of tile means, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Unevenness of tile means, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1286,7 +1592,15 @@ Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Actin: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+**Legend: Actin: intensity of all pixels together**
+
+How to read this
+
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+
+For a figure legend
+
+Actin: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 1 biological repeat per condition. No statistical test was performed.
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -1298,7 +1612,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-DNA: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+**Legend: DNA: intensity of all pixels together**
+
+How to read this
+
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+
+For a figure legend
+
+DNA: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 1 biological repeat per condition. No statistical test was performed.
 
 condition | biological repeats | planes | lowest median | highest
 

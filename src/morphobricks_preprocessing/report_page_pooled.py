@@ -13,12 +13,17 @@ Pure, and descriptive only: no condition is compared with another and no test is
 
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Iterable
+
 from ._report_text import texts
-from .report_kit import note_html, table_html, tabs_html
+from .report_kit import legend_html, note_html, table_html, tabs_html
 from .report_page_design import NOT_DESCRIBED, undescribed_repeats
+from .report_page_legends import curves as curves_legend
+from .report_page_legends import measured, medians
 from .report_page_model import NO_REPEATS, PageInputs
 from .report_page_plots import Cluster, Point, figure_block
-from .report_page_repeats import WITH_GLASS, pixels_of
+from .report_page_repeats import MEDIAN, WITH_GLASS, pixels_of
 
 say = texts("pooled")
 
@@ -50,10 +55,15 @@ def _value(value: float | None) -> str:
     return "" if value is None else f"{value:.6g}"
 
 
-def _unit(inputs: PageInputs) -> tuple[str, str]:
+def _unit(inputs: PageInputs) -> str:
     """Return what one curve or point holds: a repeat, or a condition nobody described those of."""
-    at = undescribed_repeats(inputs)
-    return say("unit")[at], say("one_unit")[at]
+    return say("one_unit")[undescribed_repeats(inputs)]
+
+
+def _repeats(inputs: PageInputs, held: Iterable[tuple]) -> dict[str, int]:
+    """Return the repeats of each condition (the first of each of ``held``); 0 undescribed."""
+    found = Counter(condition for condition, *_ in held)
+    return dict.fromkeys(found, 0) if undescribed_repeats(inputs) else dict(found)
 
 
 def pooled_panel(
@@ -106,11 +116,12 @@ def pooled_panel(
     ]
     figure_id = f"curves-{index}"
     drawn = figures.add_curves(figure_id, f"intensity, {channel}", curves)
-    unit, one = _unit(inputs)
-    caption = say("curves", channel=channel, unit=unit, one=one)
+    dashed = any(marked for *_, marked in curves)
+    how = say("curves", one=_unit(inputs)) + (say("curves_dashed") if dashed else "")
     if drawn < len(curves):
-        caption += say("curves_left_out", drawn=drawn, n=len(curves))
-    return body + figure_block(figure_id, caption)
+        how += say("curves_left_out", drawn=drawn, n=len(curves))
+    figure = curves_legend(channel, dashed, _repeats(inputs, curves))
+    return body + figure_block(figure_id, legend_html(how, figure))
 
 
 def conditions_overview(inputs: PageInputs, figures: object) -> str:
@@ -120,7 +131,6 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         return note_html(inputs.groups.note)
     panels = []
     intensity = inputs.findings.intensity
-    unit, one = _unit(inputs)
     asked = NOT_DESCRIBED if undescribed_repeats(inputs) else ""
     middle = pixels_of(say("medians_axis"), intensity, WITH_GLASS)
     for index, channel in enumerate(channels):
@@ -143,8 +153,10 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
             for condition, found in by_condition.items()
         ]
         figure_id = f"conditions-{index}"
-        figures.add(figure_id, f"{middle}, {channel}", clusters)
-        caption = say("medians", channel=channel, unit=unit, one=one)
+        figures.add(figure_id, f"{middle}, {channel}", clusters, zero=True)
+        how, held = say("medians", one=_unit(inputs)), [s.labels for s in summaries]
+        value = measured(intensity, MEDIAN)
+        figure = medians(channel, value, _repeats(inputs, held))
         rows = [
             (
                 condition,
@@ -166,7 +178,7 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
             rows,
             numeric=(1, 2, 3, 4),
         )
-        panels.append((channel, figure_block(figure_id, caption) + table))
+        panels.append((channel, figure_block(figure_id, legend_html(how, figure)) + table))
     note = f"{POOLED_NOTE}{glass_note(inputs)}"
     return tabs_html("conditions", panels, "Channels") + note_html(note)
 

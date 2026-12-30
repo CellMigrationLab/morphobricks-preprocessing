@@ -29,7 +29,8 @@ from .mask_follow import FOLLOWS, WITHIN
 from .mask_text import counted_per_plane
 from .report_kit import folded, list_html, note_html, table_html
 from .report_limits import ReportLimits
-from .report_page_design import condition_text, named, picture_html
+from .report_page_design import condition_text, named
+from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_mask_shots import COLOURS, drawn_mask, in_doubt, mask_channel, mask_files
 from .report_page_model import About, Action, PageInputs, Shot
 from .report_page_saturation import percent
@@ -384,8 +385,9 @@ def _alone(inputs: PageInputs, pair: _Pair, index: int, conditions: Mapping[str,
     picture = inputs.pictures.get(f"alone-{index}")
     if picture is not None:
         lines = [f"{m.mask_id}: {COLOURS[m.colour]} lines" for m in picture.shot.masks]
-        shown = picture_html(picture, say("alone_first"), ", ".join(lines), True)
-        table = f'<div class="pictures large">{shown}</div>{table}'
+        items = [Shown(picture, say("alone_first"), ", ".join(lines), True)]
+        title = f"{outer} without {inner}"
+        table = gallery(items, "large") + pictures_legend(title, items) + table
     return Action(
         "check",
         **say(

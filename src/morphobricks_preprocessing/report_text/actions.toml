@@ -26,8 +26,8 @@ If it did not differ, the samples themselves may differ. Keep the images and not
 each_repeat = "each repeat"
 some_repeats = "{n} of its {total} repeats"
 shift_pictures = """
-{channel}, all with one grey range{grey_range}. For each repeat shown: the image nearest its middle
-value."""
+For each repeat shown: the image nearest its middle value. All have one grey range, so their
+brightness can be compared."""
 shift_every_condition = "{channel}: {repeat} is the dimmest repeat in every condition"
 shift_title = "{repeat} is the dimmest repeat in {channel}"
 repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
@@ -49,6 +49,7 @@ images_more_cells = """
 brighter even when all is stained the same."""
 images_by_chance = "{found} Some images can stand out by chance when nothing is wrong."
 images_columns = ["", "image", "channels", "differs most in", "of the others"]
+images_pair_title = "Images that stand out, each beside a typical image of the same repeat"
 images_pair = "The two images of a pair have one grey range. {measures}"
 images_all = "All {n} images, the strongest first"
 images_title_some = "Look at {shown} images first, of {n} that stand out"

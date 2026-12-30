@@ -6,8 +6,8 @@ with the arrow keys, the searchable picker, the light and
 dark switch and figures enlarged on a click. Changed: the page marks itself ``js`` so its
 fallbacks without JavaScript are hidden, tabs and pickers hide their other panels here rather
 than in the markup (every panel is readable without JavaScript), the theme is kept under
-``mb-theme``, the glossary drawer, which this report has not, is left out, and the downloads are
-the pictures and plots of the page itself.
+``mb-theme``, plots are enlarged too, the glossary drawer, which this report has not, is left out,
+and the downloads are made by :mod:`.report_kit_save`.
 
 ``PLOTLY_SCRIPT`` follows MorphoCoverage's ``_html_plotly_script.py`` (theme colours from the
 page's CSS variables, escaped hover text, the condition colours, the enlarge button): it draws
@@ -134,26 +134,6 @@ SCRIPT = r"""
     var saved = localStorage.getItem('mb-theme');
     if (saved) document.documentElement.setAttribute('data-theme', saved);
   } catch (e) {}
-  // Under each picture and plot: a button that saves it as a file.
-  function save(name, url) {
-    var link = document.createElement('a');
-    link.download = name; link.href = url;
-    link.click();
-  }
-  window.mbSaver = function (place, format, title, run) {
-    var button = document.createElement('button');
-    button.type = 'button'; button.className = 'dl';
-    button.textContent = format; button.title = title;
-    button.addEventListener('click', run);
-    place.append(' ', button);
-  };
-  document.querySelectorAll('figure').forEach(function (figure) {
-    var image = figure.querySelector('img'), caption = figure.querySelector('figcaption');
-    if (!image || !caption || image.src.indexOf('data:image/png') !== 0) return;
-    var name = image.alt.replace(/[^\w-]+/g, '_').slice(0, 80) + '.png';
-    window.mbSaver(caption, 'PNG', 'Save this picture, without the words drawn over it',
-      function () { save(name, image.src); });
-  });
   // Figures enlarged on a click (or Enter); a click anywhere or Escape closes.
   var lightbox = document.createElement('div');
   lightbox.className = 'lightbox';
@@ -168,7 +148,7 @@ SCRIPT = r"""
     var frame = lightbox.querySelector('.frame');
     var copy = node.cloneNode(true);
     ['width', 'loading', 'tabindex'].forEach(function (name) { copy.removeAttribute(name); });
-    frame.className = 'frame';
+    frame.className = node.tagName === 'IMG' ? 'frame' : 'frame wide';
     frame.innerHTML = '';
     frame.appendChild(copy);
     var text = node.getAttribute('alt') || '';
@@ -181,12 +161,23 @@ SCRIPT = r"""
     lightbox.classList.add('open');
     lightbox.querySelector('.close').focus();
   }
+  // A plot: its drawing larger, or drawn again at the size of the window.
+  window.mbEnlarge = function (block) {
+    var svg = block.querySelector('.plot svg');
+    enlarge(svg || document.createElement('div'));
+    var copy = lightbox.querySelector('.frame').firstChild;
+    if (svg) copy.style.maxWidth = 2.5 * svg.viewBox.baseVal.width + 'px';
+    else window.mbDraw(block, copy);
+    opener = block.querySelector('.tools button:last-child');
+  };
   function shut() {
     if (!lightbox.classList.contains('open')) return;
     lightbox.classList.remove('open');
     if (opener) opener.focus();
   }
-  lightbox.addEventListener('click', shut);
+  lightbox.addEventListener('click', function (event) {
+    if (!event.target.closest('.wide')) shut();
+  });
   var zoomable = 'figure img';
   document.querySelectorAll(zoomable).forEach(function (node) {
     node.setAttribute('tabindex', '0');
@@ -217,11 +208,11 @@ PLOTLY_SCRIPT = r"""
   }
   function base(t) {
     return { font: { family: FONT, size: 14, color: t.text }, paper_bgcolor: 'rgba(0,0,0,0)',
+      modebar: { orientation: 'v', bgcolor: 'rgba(0,0,0,0)' },
       plot_bgcolor: 'rgba(0,0,0,0)', hoverlabel: { font: { family: FONT, size: 13 } } };
   }
   var config = { responsive: true, displaylogo: false,
-    modeBarButtonsToRemove: ['autoScale2d', 'select2d', 'lasso2d'],
-    toImageButtonOptions: { format: 'png', scale: 2 } };
+    modeBarButtonsToRemove: ['toImage', 'autoScale2d', 'select2d', 'lasso2d'] };
   // Plotly reads its strings as HTML, so & < > are escaped (as MorphoCoverage does).
   function escape(text) {
     return String(text).replace(/[&<>]/g, function (c) {
@@ -233,30 +224,32 @@ PLOTLY_SCRIPT = r"""
   var data = store ? JSON.parse(store.textContent) : { names: [], figures: [] };
   var byId = {}, drawn = {};
   data.figures.forEach(function (spec) { byId[spec.id] = spec; });
-  function drawCurves(spec, plot, block) {
-    var t = theme();
+  // Each returns what plotly draws, for a plot this many pixels wide.
+  function curves(spec) {
+    var t = theme(), last = -1;
     var traces = spec.curves.map(function (c) {
-      var k = spec.conditions[c.condition];
-      return { type: 'scatter', mode: 'lines', x: c.x, y: c.y, name: escape(c.name),
+      var k = spec.conditions[c.condition], rest = c.condition > 11;
+      var place = Math.min(c.condition, 12), first = place > last;
+      last = Math.max(last, place);
+      return { type: 'scatter', mode: 'lines', x: c.x, y: c.y, legendgroup: String(place),
+        showlegend: first, name: rest ? 'other conditions' : escape(k.name),
         line: { color: k.colour, width: 1.6, dash: c.dash ? 'dash' : 'solid', shape: 'hv' },
         hovertemplate: '<b>' + escape(k.name) + '</b> · ' + escape(c.name) +
           (c.dash ? ' (the dimmest or the brightest repeat)' : '') +
           '<br>%{x}: %{y:.3f}<extra></extra>' };
     });
     var layout = merge(base(t), {
-      height: 400, margin: { l: 70, r: 16, t: 20, b: 60 }, hovermode: 'closest',
-      showlegend: false,
+      height: 360, margin: { l: 70, r: 40, t: 20, b: 50 }, hovermode: 'closest',
+      showlegend: true, legend: { orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom' },
       xaxis: { title: { text: escape(spec.xlabel) }, gridcolor: t.grid, zeroline: false },
       yaxis: { title: { text: 'share of pixels at or below' }, range: [0, 1],
         gridcolor: t.grid, zeroline: false }
     });
-    Plotly.react(plot, traces, layout, config);
-    drawn[block.dataset.spec] = block;
+    return { data: traces, layout: layout, config: config };
   }
-  function draw(block) {
-    var spec = byId[block.dataset.spec], plot = block.querySelector('.pl-plot');
-    if (!spec || !plot) return;
-    if (spec.kind === 'curves') return drawCurves(spec, plot, block);
+  function figure(block, width) {
+    var spec = byId[block.dataset.spec];
+    if (spec.kind === 'curves') return curves(spec);
     var t = theme(), traces = [], p = spec.points, flagged = { x: [], y: [], text: [] };
     spec.conditions.forEach(function (c, ci) {
       var x = [], y = [], text = [], symbol = [];
@@ -274,9 +267,9 @@ PLOTLY_SCRIPT = r"""
     });
     if (flagged.x.length) {
       traces.push({ type: 'scatter', mode: 'markers', x: flagged.x, y: flagged.y,
-        text: flagged.text, name: 'named by a warning', marker: { symbol: 'circle-open',
-          size: 13, line: { width: 2.5, color: t.problem } },
-        hovertemplate: '%{text}<extra>named by a warning</extra>' });
+        text: flagged.text, name: 'flagged', marker: { symbol: 'circle-open',
+          color: t.problem, size: 13, line: { width: 2.5, color: t.problem } },
+        hovertemplate: '%{text}<extra>flagged</extra>' });
     }
     var xs = spec.clusters.map(function (k) { return k.x; });
     // The names of the repeats: slanted where they do not fit side by side, and long ones cut.
@@ -285,12 +278,13 @@ PLOTLY_SCRIPT = r"""
       return name + (k.marked ? ' ⚠' : '');
     });
     var longest = Math.max.apply(null, names.map(function (n) { return n.length; }));
-    var room = (plot.clientWidth - 86) /
+    var room = (width - 110) /
       (Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1.4);
     var slant = longest * 7 + 6 > room;
     var layout = merge(base(t), {
-      height: 420,
-      margin: { l: 70, r: slant ? 5 * longest : 16, t: slant ? 30 + 4.7 * longest : 40, b: 80 },
+      height: 360,
+      margin: { l: 70, r: slant ? Math.max(40, 5 * longest) : 40,
+        t: slant ? 30 + 4.7 * longest : 40, b: 50 },
       hovermode: 'closest', showlegend: false, dragmode: 'zoom',
       xaxis: { tickvals: spec.conditions.map(function (c) { return c.centre; }),
         ticktext: spec.conditions.map(function (c) { return escape(c.name); }),
@@ -298,25 +292,51 @@ PLOTLY_SCRIPT = r"""
         automargin: true,
         range: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7] },
       yaxis: { title: { text: escape(spec.ylabel) }, gridcolor: t.grid, zeroline: false,
-        type: spec.log ? 'log' : 'linear' },
+        type: spec.log ? 'log' : 'linear', rangemode: spec.zero ? 'tozero' : 'normal' },
       annotations: spec.clusters.map(function (k, i) {
         return { x: k.x, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false,
           xanchor: slant ? 'left' : 'center', textangle: slant ? -40 : 0, text: escape(names[i]),
           font: { size: 12, color: k.marked ? t.caution : t.muted } };
       })
     });
-    Plotly.react(plot, traces, layout, config);
+    return { data: traces, layout: layout, config: config };
+  }
+  function draw(block) {
+    var plot = block.querySelector('.pl-plot');
+    if (!plot || !byId[block.dataset.spec]) return;
+    Plotly.react(plot, figure(block, plot.clientWidth));
     drawn[block.dataset.spec] = block;
   }
-  document.querySelectorAll('.figure-block[data-spec]').forEach(function (block) {
-    ['PNG', 'SVG'].forEach(function (format) {
-      window.mbSaver(block.querySelector('.figure-legend'), format, 'Save this plot',
-        function () {
-          Plotly.downloadImage(block.querySelector('.pl-plot'),
-            { format: format.toLowerCase(), scale: 2, filename: block.dataset.spec });
-        });
+  window.mbDraw = function (block, place) {
+    var made = figure(block, place.clientWidth);
+    made.layout.height = Math.round(innerHeight * 0.8);
+    Plotly.newPlot(place, made);
+  };
+  // The plot as a file (SVG text, or a PNG's address), on white.
+  window.mbPlot = function (block, format) {
+    var made = figure(block, 900), size = { width: 900, height: made.layout.height };
+    made.layout.paper_bgcolor = '#ffffff';
+    return Plotly.toImage(made, merge({ format: format, scale: 3 }, size)).then(function (url) {
+      return format === 'svg' ? decodeURIComponent(url.split(',').slice(1).join(',')) : url;
     });
-  });
+  };
+  // The values a plot draws, as rows of text.
+  window.mbData = function (block) {
+    var spec = byId[block.dataset.spec], p = spec.points;
+    if (spec.kind === 'curves') {
+      return spec.curves.reduce(function (rows, c) {
+        return rows.concat(c.x.map(function (x, i) {
+          return [spec.conditions[c.condition].name, c.name, String(x), String(c.y[i])];
+        }));
+      }, [['condition', 'name', spec.xlabel, 'share of pixels at or below']]);
+    }
+    return [['condition', 'biological repeat', 'name', spec.ylabel, 'flagged']].concat(
+      p.cluster.map(function (k, i) {
+        var at = spec.clusters[k];
+        return [spec.conditions[at.condition].name, at.repeat, data.names[p.name[i]],
+          String(p.y[i]), p.flag[i] ? 'yes' : 'no'];
+      }));
+  };
   function visible(node) { return node && node.offsetParent !== null; }
   window.mbShown = function (panel) {
     if (!panel) return;

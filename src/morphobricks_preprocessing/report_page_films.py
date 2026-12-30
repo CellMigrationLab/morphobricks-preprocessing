@@ -25,11 +25,14 @@ from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc, legend_html, note_html
 from .report_limits import ReportLimits
-from .report_page_design import condition_text, messages_html, picture_html
+from .report_page_design import condition_text, messages_html
 from .report_page_findings import recorded_value, unbound_fold
 from .report_page_front import listed_time_points, series_of, time_of
+from .report_page_gallery import Shown, gallery, pictures_legend
+from .report_page_legends import film as film_legend
+from .report_page_legends import measured
 from .report_page_model import Overview, PageInputs
-from .report_page_repeats import HIGH
+from .report_page_repeats import HIGH, MEDIAN
 from .report_page_svg import number, time_graph, times
 
 say = texts("films")
@@ -210,21 +213,25 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
     places = [f"{word} {count}" for word in _PLACES[len(film.shown)]]
     if film.dark is not None:
         places = list(say("dark_pictures", dark=film.dark[1]))
-    pictures = "".join(
-        picture_html(inputs.pictures.get(film_key(index, i)), word, hot=bool(film.dark) and i == 1)
+    items = [
+        Shown(inputs.pictures.get(film_key(index, i)), word, "", bool(film.dark) and i == 1)
         for i, word in enumerate(places)
-    )
+    ]
+    pictures = gallery(items)
     found = summaries_of(inputs, film)
     channels, graphs = found[0].channels if found else (), ""
     for i, channel in enumerate(channels[:CHANNELS]):
         middle, high = [s.median[i] for s in found], [s.p_high[i] for s in found]
-        if graph := time_graph(channel, film.labels, middle, high):
+        names = tuple(measured(inputs.findings.intensity, m) for m in (HIGH, MEDIAN))
+        text = film_legend(channel, film.name, len(found), names)
+        legend = legend_html(say("graphs"), text)
+        if graph := time_graph(channel, film.labels, middle, high, legend):
             change = _change(inputs.limits, film, channel, found)
-            graphs += graph + (legend_html(change) if change else "")
+            graphs += (f"<p>{esc(change)}</p>" if change else "") + graph
     if not pictures and not graphs:
         return ""
     body = f"<h3>{esc(film.name)}</h3><p>{esc(condition_text(inputs, film.condition))}</p>"
-    body += f'<div class="pictures">{pictures}</div>' if pictures else ""
+    body += pictures + pictures_legend(say("pictures_legend", name=film.name), items)
     if len(channels) > CHANNELS:
         graphs += note_html(say("channels_left_out", channels=CHANNELS, n=len(channels)))
     return body + (graphs or note_html(say("no_graph")))
@@ -250,7 +257,6 @@ def films_overview(
     if left:
         body += f"<h3>{say('not_shown', n=len(left))}</h3>"
         body += messages_html(left, inputs.roots)
-    how += f" {say('graphs')}"
     return Overview("films", say("title"), answer, body, how, say("assumes"))
 
 

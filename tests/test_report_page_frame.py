@@ -7,8 +7,9 @@ import pytest
 from morphobricks_preprocessing.report_kit import reading_html, table_html
 from morphobricks_preprocessing.report_page import _overviews, _sections
 from morphobricks_preprocessing.report_page_data import csv_link
+from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_pooled import conditions_overview
-from morphobricks_preprocessing.report_page_sections import Figures, data_section
+from morphobricks_preprocessing.report_page_sections import data_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_summary import experiment_card
 from morphobricks_preprocessing.testing import make_clean_run

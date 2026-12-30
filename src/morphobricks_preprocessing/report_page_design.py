@@ -11,8 +11,6 @@ the description and the run's report record; no image is judged and no condition
 
 from __future__ import annotations
 
-import base64
-import math
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -24,8 +22,7 @@ from .manifest_volume import VOLUME
 from .report_kit import esc, folded, note_html
 from .report_page_data import unsized
 from .report_page_front import over_time
-from .report_page_model import Action, PageInputs, Picture, scrub
-from .report_page_svg import number
+from .report_page_model import Action, PageInputs, scrub
 from .validation import plural
 
 say = texts("design")
@@ -393,79 +390,6 @@ def messages_html(messages: Sequence[str], roots: Sequence[str]) -> str:
     return body
 
 
-def _scale_bar(across: float | None) -> str:
-    """Return a scale bar laid over a picture ``across`` micrometres wide; empty when unknown.
-
-    The longest of 1, 2 or 5 times a power of ten that takes at most a quarter of the width.
-    """
-    if across is None or not 0 < across < math.inf:
-        return ""
-    unit = 10.0 ** math.floor(math.log10(across / 4))
-    length = max(m * unit for m in (1, 2, 5) if m * unit <= across / 4 or m == 1)
-    text = f"{length / 1000:g} mm" if length >= 1000 else f"{length:g} µm"
-    return f'<span class="scale" style="width:{100 * length / across:.2f}%">{text}</span>'
-
-
-def _channel_names(channels: Sequence[str]) -> str:
-    """Return the channels' names laid over a picture, each colour in words (#718).
-
-    A colour image, whose channels are its red, green and blue, is only called one. The names take
-    one line, cut with "..." when longer than the picture is wide; hovering shows them whole.
-    """
-    if len(channels) != 3:
-        text = ", ".join(channels)
-    elif tuple(channels) == ("R", "G", "B"):
-        text = say("colour_image")
-    else:
-        red, green, blue = channels
-        text = say("red_green_blue", red=red, green=green, blue=blue)
-    return f'<span class="channel" title="{esc(text)}">{esc(text)}</span>'
-
-
-def _shown_range(picture: Picture) -> str:
-    """Return the values drawn black and white, for the caption; empty when not known."""
-    if picture.png is not None and len(picture.shot.channels) == 3:
-        return say("colour_stretched_display")
-    if picture.low is None or picture.high is None:
-        return ""
-    return say("grey_range", low=number(picture.low), high=number(picture.high))
-
-
-def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
-    """Return one picture with its caption, or why it is not shown; empty without a picture."""
-    if picture is None:
-        return ""
-    name = picture.shot.path.rsplit("/", 1)[-1]
-    scale = _scale_bar(picture.across)
-    no_scale = "" if scale or picture.png is None else say("no_scale_bar_pixel")
-    told = (picture.plane, note, _shown_range(picture), no_scale, picture.note)
-    lines = [name, *(p for p in told if p)]
-    caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
-    if picture.png is None:
-        return (
-            f'<figure class="shown">{note_html(say("not_shown", reason=picture.reason))}'
-            f"<figcaption>{caption}</figcaption></figure>"
-        )
-    data = base64.b64encode(picture.png).decode("ascii")
-    masks = [
-        f"{m.mask_id} {say('tinted_outside') if m.region else 'outlined'}"
-        for m in picture.shot.masks
-    ]
-    label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
-    if picture.note:
-        label += f" ({picture.note})"
-    numbers = "".join(
-        f'<span class="number" style="left:{100 * x:.1f}%;top:{100 * y:.1f}%">{n}</span>'
-        for n, x, y in picture.numbers
-    )
-    return (
-        f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
-        f'<img src="data:image/png;base64,{data}" alt="{esc(label)}" loading="lazy">'
-        f"{numbers}{_channel_names(picture.shot.channels)}{scale}</span>"
-        f"<figcaption>{caption}</figcaption></figure>"
-    )
-
-
 __all__ = [
     "MIN_REPRODUCIBLE",
     "NOTE_CODES",
@@ -478,7 +402,6 @@ __all__ = [
     "messages_html",
     "named",
     "object_names",
-    "picture_html",
     "pixel_size_text",
     "projection_headline",
     "projection_text",

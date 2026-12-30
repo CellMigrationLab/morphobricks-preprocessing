@@ -12,7 +12,7 @@ import pytest
 
 from consumer_tree import manifest_text, write_bundle
 from described_tree import check_masks, run_described
-from morphobricks_preprocessing import AxisMapping, RunInputs, report_page, report_page_volumes
+from morphobricks_preprocessing import AxisMapping, RunInputs, report_page_volumes
 from morphobricks_preprocessing import report_page_volume_pictures as pictures
 from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.cli import main
@@ -21,6 +21,7 @@ from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.mask_text import mask_report_summary, mask_type_rows
 from morphobricks_preprocessing.preview_render import png_bytes, png_pixels
 from morphobricks_preprocessing.recorded_sizes import STATED, RecordedSize
+from morphobricks_preprocessing.report_page_gallery import picture_html
 from morphobricks_preprocessing.report_page_model import (
     RUN,
     Findings,
@@ -343,7 +344,7 @@ def test_a_picture_with_a_refused_mask_is_not_kept_and_a_foreign_page_is_not_use
     data = report_page_volumes.json_island(pictures.picture_data(made.stacks, made.pictures))
     page = f'<meta name="{pictures.MANIFEST_META}" content="{"a" * 64}">'
     page += f'<script type="application/json" id="{pictures.ISLAND}">{data}</script>'
-    page += "".join(report_page.picture_html(p, "x") for p in made.pictures.values())
+    page += "".join(picture_html(p, "x") for p in made.pictures.values())
     kept = pictures.kept_pictures(asked, page)
     assert kept.stacks == made.stacks
     assert page.count("grey range 3 to 50,730") == 2

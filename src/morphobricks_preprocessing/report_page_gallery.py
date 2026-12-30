@@ -1,0 +1,172 @@
+"""The report's pictures: each with its caption and scale bar, side by side, and their legend.
+
+A card gives its pictures as :class:`Shown`; :func:`gallery` lays them out and
+:func:`pictures_legend` words the panel "Legend" below them: how to read them, and the text for a
+figure legend (what is shown, channels, outlines, display range, scale bar), from what was drawn.
+Pure: the pictures were made by :mod:`.report_page_pictures`.
+"""
+
+from __future__ import annotations
+
+import base64
+import math
+from collections.abc import Sequence
+from typing import NamedTuple
+
+from ._report_text import texts
+from .report_kit import esc, legend_html, note_html
+from .report_page_mask_shots import COLOURS
+from .report_page_model import Picture
+from .report_page_svg import number
+
+say = texts("gallery")
+
+LISTED = 8
+"""Names or display ranges written in one legend at most; more are under the pictures only."""
+
+
+class Shown(NamedTuple):
+    """One picture of a card; ``hot`` frames it: the one the card is about."""
+
+    picture: Picture | None
+    title: str
+    note: str = ""
+    hot: bool = False
+
+
+def _scale(across: float | None) -> tuple[float, str]:
+    """Return a scale bar's length and text for a picture ``across`` micrometres wide.
+
+    The longest of 1, 2 or 5 times a power of ten that takes at most a quarter of the width;
+    ``(0, "")`` when the width is not known.
+    """
+    if across is None or not 0 < across < math.inf:
+        return 0.0, ""
+    unit = 10.0 ** math.floor(math.log10(across / 4))
+    length = max(m * unit for m in (1, 2, 5) if m * unit <= across / 4 or m == 1)
+    return length, f"{length / 1000:g} mm" if length >= 1000 else f"{length:g} µm"
+
+
+def _channel_names(channels: Sequence[str]) -> str:
+    """Return the channels' names laid over a picture, each colour in words (#718).
+
+    A colour image, whose channels are its red, green and blue, is only called one. The names take
+    one line, cut with "..." when longer than the picture is wide; hovering shows them whole.
+    """
+    if len(channels) != 3:
+        text = ", ".join(channels)
+    elif tuple(channels) == ("R", "G", "B"):
+        text = say("colour_image")
+    else:
+        red, green, blue = channels
+        text = say("red_green_blue", red=red, green=green, blue=blue)
+    return f'<span class="channel" title="{esc(text)}">{esc(text)}</span>'
+
+
+def _shown_range(picture: Picture) -> str:
+    """Return the values drawn black and white, for the caption; empty when not known."""
+    if picture.png is not None and len(picture.shot.channels) == 3:
+        return say("colour_stretched_display")
+    if picture.low is None or picture.high is None:
+        return ""
+    return say("grey_range", low=number(picture.low), high=number(picture.high))
+
+
+def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
+    """Return one picture with its caption, or why it is not shown; empty without a picture."""
+    if picture is None:
+        return ""
+    name = picture.shot.path.rsplit("/", 1)[-1]
+    length, text = _scale(picture.across)
+    scale = text and (
+        f'<span class="scale" style="width:{100 * length / picture.across:.2f}%">{text}</span>'
+    )
+    no_scale = "" if scale or picture.png is None else say("no_scale_bar_pixel")
+    told = (picture.plane, note, _shown_range(picture), no_scale, picture.note)
+    lines = [name, *(p for p in told if p)]
+    caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
+    if picture.png is None:
+        return (
+            f'<figure class="shown">{note_html(say("not_shown", reason=picture.reason))}'
+            f"<figcaption>{caption}</figcaption></figure>"
+        )
+    data = base64.b64encode(picture.png).decode("ascii")
+    masks = [
+        f"{m.mask_id} {say('tinted_outside') if m.region else 'outlined'}"
+        for m in picture.shot.masks
+    ]
+    label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
+    if picture.note:
+        label += f" ({picture.note})"
+    numbers = "".join(
+        f'<span class="number" style="left:{100 * x:.1f}%;top:{100 * y:.1f}%">{n}</span>'
+        for n, x, y in picture.numbers
+    )
+    return (
+        f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
+        f'<img src="data:image/png;base64,{data}" alt="{esc(label)}" loading="lazy">'
+        f"{numbers}{_channel_names(picture.shot.channels)}{scale}</span>"
+        f"<figcaption>{caption}</figcaption></figure>"
+    )
+
+
+def gallery(items: Sequence[Shown], kind: str = "") -> str:
+    """Return pictures side by side (``kind``: ``two`` or ``large``); empty without one."""
+    shown = "".join(picture_html(*item) for item in items)
+    return f'<div class="{f"pictures {kind}".strip()}">{shown}</div>' if shown else ""
+
+
+def _outlines(pictures: Sequence[Picture]) -> str:
+    """Return the sentences on the masks drawn, each with its colour."""
+    said = ""
+    drawn = dict.fromkeys((m.mask_id, m.region, m.colour) for p in pictures for m in p.shot.masks)
+    for mask, region, colour in drawn:
+        if region:
+            tint = say("tints")[len(pictures[0].shot.channels) == 3]
+            said += say("tinted", colour=tint, mask=mask)
+        else:
+            said += say("outlined", colour=COLOURS[colour].capitalize(), mask=mask)
+    return said
+
+
+def _ranges(pictures: Sequence[Picture]) -> str:
+    """Return the sentence on the display range: one for all, or each its own."""
+    if any(len(p.shot.channels) == 3 for p in pictures):
+        return say("range_colour")
+    ranges = [(p.low, p.high) for p in pictures if p.low is not None and p.high is not None]
+    texts_of = [say("range", low=number(low), high=number(high)) for low, high in ranges]
+    if len(set(ranges)) == 1:
+        return say("range_same", range=texts_of[0], n=len(pictures))
+    listed = len(ranges) == len(pictures) <= LISTED
+    return say("range_each", ranges=f" ({', '.join(texts_of)})" if listed else "")
+
+
+def pictures_legend(title: str, items: Sequence[Shown], how: str = "", assumes: str = "") -> str:
+    """Return the legend of pictures: ``how`` to read them, and the text for a figure legend."""
+    drawn = [i for i in items if i.picture is not None and i.picture.png is not None]
+    if not drawn:
+        return legend_html(how, assumes=assumes)
+    pictures = [i.picture for i in drawn if i.picture is not None]
+    names = [i.title for i in drawn]
+    said = f"**{title}.**"
+    if len(set(names)) > 1 and len(names) <= LISTED:
+        said += say("in_order", names=", ".join(names))
+    channels = list(dict.fromkeys(p.shot.channels for p in pictures))
+    if len(channels[0]) == 1 and not all(c in t for t, c in _titled(drawn)):
+        said += say("channel", n=len(channels), channels=", ".join(c[0] for c in channels))
+    elif len(channels[0]) == 3 and channels[0] != ("R", "G", "B"):
+        red, green, blue = channels[0]
+        said += say("colours", red=red, green=green, blue=blue)
+    said += _outlines(pictures) + _ranges(pictures)
+    bars = list(dict.fromkeys(text for p in pictures if (text := _scale(p.across)[1])))
+    said += say("bar", n=len(bars), bars=", ".join(bars)) if bars else say("no_bar")
+    hot = say("framed") if any(i.hot for i in drawn) and len(drawn) > 1 else ""
+    return legend_html(f"{how} {hot}".strip(), said, assumes)
+
+
+def _titled(items: Sequence[Shown]) -> list[tuple[str, str]]:
+    """Return each picture's title with its first channel."""
+    return [(i.title, i.picture.shot.channels[0]) for i in items if i.picture is not None]
+
+
+__all__ = ["Shown", "gallery", "picture_html", "pictures_legend"]

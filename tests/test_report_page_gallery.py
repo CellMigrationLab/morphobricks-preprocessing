@@ -1,0 +1,113 @@
+"""The report's pictures and the legends of its pictures and plots, from drawn examples."""
+
+import re
+from dataclasses import replace
+
+import pytest
+
+from morphobricks_preprocessing import report_page_legends as legends
+from morphobricks_preprocessing.report_kit_style import CSS
+from morphobricks_preprocessing.report_page_gallery import (
+    Shown,
+    gallery,
+    picture_html,
+    pictures_legend,
+)
+from morphobricks_preprocessing.report_page_model import NO_REPEATS, DrawnMask, Picture, Shot
+
+
+@pytest.mark.parametrize(
+    ("across", "said", "width"),
+    [(100.0, "20 µm", "20.00%"), (4.1, "1 µm", "24.39%"), (12_000.0, "2 mm", "16.67%")],
+)
+def test_the_scale_bar_has_the_length_it_says(across, said, width):
+    shot = Shot("k", "a.tif", ("c",))
+    shown = picture_html(Picture(shot, png=b"x", across=across), "a")
+    assert f'style="width:{width}">{said}<' in shown
+    without = picture_html(Picture(shot, png=b"x"), "a")
+    assert 'class="scale"' not in without and "no scale bar: pixel size not known" in without
+    assert "no scale bar" not in shown
+
+
+def test_a_picture_names_its_channels_and_its_grey_range():
+    one = Picture(Shot("k", "a.tif", ("D<NA",)), png=b"x", low=12.0, high=3400.5)
+    shown = picture_html(one, "a")
+    assert '<span class="channel" title="D&lt;NA">D&lt;NA</span>' in shown
+    assert "grey range 12 to 3,400" in shown
+    wide = picture_html(replace(one, low=6621.0, high=50730.0), "a")
+    assert "grey range 6,621 to 50,730" in wide  # the page's own number(), no exponent
+    colour = picture_html(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a")
+    assert "red: DNA · green: ACTIN · blue: ER" in colour and "grey range" not in colour
+    slide = picture_html(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a")
+    assert '">colour image</span>' in slide and "each colour stretched for display" in slide
+    absent = picture_html(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a")
+    assert 'class="channel"' not in absent and "no scale bar" not in absent
+
+
+def test_a_long_channel_name_takes_one_line_on_a_dark_band():
+    name = "a" * 73
+    shown = picture_html(Picture(Shot("k", "a.tif", (name,)), png=b"x"), "a")
+    assert f'<span class="channel" title="{name}">{name}</span>' in shown  # whole on hover
+    (rule,) = re.findall(r"\n\.channel \{([^}]*)\}", CSS)
+    for part in ("white-space: nowrap", "text-overflow: ellipsis", "background: rgba(0, 0, 0,"):
+        assert part in rule
+
+
+def _shown(title, channel="DNA", low=1.0, across=100.0, masks=(), hot=False):
+    shot = Shot(title, "a.tif", (channel,), masks=masks)
+    return Shown(Picture(shot, png=b"x", low=low, high=900.0, across=across), title, "", hot)
+
+
+def test_the_legend_of_pictures_names_only_what_is_drawn():
+    pair = [_shown("ctrl", hot=True), _shown("drug")]
+    said = pictures_legend("Two images", pair, "Look.", "all is well.")
+    assert "Look. Orange frame: the image that the card is about." in said
+    assert "In order: ctrl, drug. Channel: DNA. Display range 1 to 900" in said
+    assert "the same for all images. Scale bar, 20 µm." in said and "outlines" not in said
+    other = pictures_legend("Two images", [_shown("ctrl"), _shown("drug", low=5.0, across=None)])
+    assert "Orange frame" not in other
+    assert "Each image has its own display range (1 to 900, 5 to 900). Scale bar, 20 µm." in other
+    outlined = _shown("ctrl", across=None, masks=(DrawnMask("cells", "m.tif", False, 1),))
+    one = pictures_legend("One image", [outlined])
+    assert "Light blue lines, outlines of cells." in one and "In order" not in one
+    assert "No scale bar: there is no size in micrometres." in one
+    slide = Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x")
+    colour = pictures_legend("A slide", [Shown(slide, "ctrl")])
+    assert "each colour was stretched" in colour and "Channel" not in colour
+
+
+def test_without_a_picture_there_is_no_text_for_a_figure_legend():
+    gone = Shown(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a")
+    assert "For a figure legend" not in pictures_legend("One image", [gone], "Look.")
+    assert pictures_legend("One image", [gone]) == ""
+    assert gallery([Shown(None, "a")]) == ""
+
+
+def test_n_counts_the_repeats_and_what_each_holds():
+    even = {("A", "r1"): 2, ("A", "r2"): 2, ("B", "r1"): 2, ("B", "r2"): 2}
+    said = legends.sample(even)
+    assert said == " n = 2 biological repeats per condition, with 2 images in each."
+    uneven = {("A", "r1"): 2, ("A", "r2"): 5, ("B", "r1"): 1}
+    said = legends.sample(uneven, "plane")
+    assert said == " n = 1 to 2 biological repeats per condition, with 1 to 5 planes in each."
+    alone = legends.sample({("A", NO_REPEATS): 1})
+    assert alone == " n = 1 image per condition; the biological repeats were not described."
+    assert legends.sample({("A", "r1"): 0}) == ""
+
+
+def test_every_legend_of_a_plot_says_that_no_test_was_made():
+    repeats = {"A": 3, "B": 2}
+    drawn = [
+        legends.points("T", {("A", "r1"): 2}, ["flagged"]),
+        legends.strip("DNA", "median", "r1", 1, {("A", "r1"): 3, ("A", "r2"): 1}),
+        legends.bars(2, 5, 40, ""),
+        legends.folds("median", "1.5", True, repeats),
+        legends.squares("T", "median", 2.4, ["framed"], {("A", "r1"): 2}),
+        legends.curves("DNA", True, repeats),
+        legends.medians("DNA", "median", {"A": 0}),
+        legends.film("DNA", "f.tif", 9, ("a", "b")),
+    ]
+    assert all(said.startswith("**") and said.endswith(legends.NO_TEST) for said in drawn)
+    assert "Red circles" in drawn[0] and "Red circles" not in legends.points("T", {("A", "r"): 1})
+    assert "three images or more" in drawn[1] and "n = 2 to 3 biological repeats" in drawn[3]
+    assert "biological repeats were not described" in drawn[6]

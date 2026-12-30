@@ -1,0 +1,1 @@
+- The report page: circles around flagged images are red, as their legend says (they were purple).

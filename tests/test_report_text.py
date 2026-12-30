@@ -173,8 +173,12 @@ def test_a_long_table_is_folded_with_its_rows_and_columns_named():
 
 
 def test_a_legend_starts_with_its_title_in_bold():
-    assert "<strong>DNA &lt;1&gt;.</strong> Each point" in legend_html("**DNA <1>.** Each point")
-    assert "<strong>" not in legend_html("Each point is **one** image.")
+    shown = legend_html("Read <up>.", "**DNA <1>.** Each point", "all is well.")
+    assert "<summary>Legend<span>: DNA &lt;1&gt;</span></summary>" in shown
+    assert "<strong>DNA &lt;1&gt;.</strong> Each point" in shown
+    assert shown.index("Read &lt;up&gt;.") < shown.index("all is well.") < shown.index("Each point")
+    assert "<strong>" not in legend_html("Each point is one image.")
+    assert legend_html("") == ""
 
 
 def test_the_same_words_have_one_home():

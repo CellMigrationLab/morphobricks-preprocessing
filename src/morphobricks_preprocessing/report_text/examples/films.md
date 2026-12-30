@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of DATE, written by the run. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 21:16 UTC, written by the run. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -25,6 +25,8 @@ condition | biological repeats | images | images flagged
 DMSO | 3 | 3 | 0
 
 drug | 3 | 3 | 0
+
+**What was found, and the masks in numbers**
 
 What was found: 1 time point darker than the ones before and after; 1 of 6 films steadily dimmer over time; no control is marked; no image flagged (too few images to compare them with each other); image quality not fully checked.
 
@@ -136,9 +138,29 @@ Tubulin20 µm
 
 The one after film.ome.tif · time point 8 · grey range 185 to 1,806
 
-Tubulin over timebrightest pixelsmiddle brightness
+**Legend: Film DMSO/day2/film.ome.tif**
+
+How to read this
+
+Orange frame: the image that the card is about.
+
+For a figure legend
+
+Film DMSO/day2/film.ome.tif. In order: The one before, Dark in Tubulin, The one after. Channel: Tubulin. Display range 185 to 1,806, the same for all images. Scale bar, 20 µm.
 
 Tubulin, brightest pixels: 1,874 at time point 1 and 1,920 at time point 12 (1.02×). Lowest 276 (time point 7), highest 1,920 (time point 12).
+
+<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+
+**Legend: Tubulin over time in DMSO/day2/film.ome.tif**
+
+How to read this
+
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault.
+
+For a figure legend
+
+Tubulin over time in DMSO/day2/film.ome.tif. Orange, 99.8th percentile of all pixels; grey, median of all pixels; of the whole image at each time point. n = 1 film, 12 time points. No statistical test was performed.
 
 ### DMSO/day1/film.ome.tif
 
@@ -156,9 +178,25 @@ Tubulin20 µm
 
 Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,902
 
-Tubulin over timebrightest pixelsmiddle brightness
+**Legend: Film DMSO/day1/film.ome.tif**
+
+For a figure legend
+
+Film DMSO/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,902, the same for all images. Scale bar, 20 µm.
 
 Tubulin, brightest pixels: 1,864 at time point 1 and 1,871 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,107 (time point 4).
+
+<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+
+**Legend: Tubulin over time in DMSO/day1/film.ome.tif**
+
+How to read this
+
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault.
+
+For a figure legend
+
+Tubulin over time in DMSO/day1/film.ome.tif. Orange, 99.8th percentile of all pixels; grey, median of all pixels; of the whole image at each time point. n = 1 film, 12 time points. No statistical test was performed.
 
 ### drug/day1/film.ome.tif
 
@@ -176,9 +214,25 @@ Tubulin20 µm
 
 Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,901
 
-Tubulin over timebrightest pixelsmiddle brightness
+**Legend: Film drug/day1/film.ome.tif**
+
+For a figure legend
+
+Film drug/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,901, the same for all images. Scale bar, 20 µm.
 
 Tubulin, brightest pixels: 1,865 at time point 1 and 1,872 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,106 (time point 4).
+
+<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+
+**Legend: Tubulin over time in drug/day1/film.ome.tif**
+
+How to read this
+
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault.
+
+For a figure legend
+
+Tubulin over time in drug/day1/film.ome.tif. Orange, 99.8th percentile of all pixels; grey, median of all pixels; of the whole image at each time point. n = 1 film, 12 time points. No statistical test was performed.
 
 ### drug/day2/film.ome.tif
 
@@ -196,9 +250,25 @@ Tubulin20 µm
 
 Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,919
 
-Tubulin over timebrightest pixelsmiddle brightness
+**Legend: Film drug/day2/film.ome.tif**
+
+For a figure legend
+
+Film drug/day2/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,919, the same for all images. Scale bar, 20 µm.
 
 Tubulin, brightest pixels: 1,874 at time point 1 and 1,922 at time point 12 (1.03×). Lowest 1,720 (time point 8), highest 1,922 (time point 12).
+
+<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+
+**Legend: Tubulin over time in drug/day2/film.ome.tif**
+
+How to read this
+
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault.
+
+For a figure legend
+
+Tubulin over time in drug/day2/film.ome.tif. Orange, 99.8th percentile of all pixels; grey, median of all pixels; of the whole image at each time point. n = 1 film, 12 time points. No statistical test was performed.
 
 ### DMSO/day3/film.ome.tif
 
@@ -216,9 +286,25 @@ Tubulin20 µm
 
 Last of 12 time points film.ome.tif · time point 12 · grey range 185 to 2,012
 
-Tubulin over timebrightest pixelsmiddle brightness
+**Legend: Film DMSO/day3/film.ome.tif**
+
+For a figure legend
+
+Film DMSO/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 185 to 2,012, the same for all images. Scale bar, 20 µm.
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 1,795 at time point 12 (0.89×). Lowest 1,761 (time point 6), highest 2,015 (time point 1).
+
+<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+
+**Legend: Tubulin over time in DMSO/day3/film.ome.tif**
+
+How to read this
+
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault.
+
+For a figure legend
+
+Tubulin over time in DMSO/day3/film.ome.tif. Orange, 99.8th percentile of all pixels; grey, median of all pixels; of the whole image at each time point. n = 1 film, 12 time points. No statistical test was performed.
 
 ### drug/day3/film.ome.tif
 
@@ -236,13 +322,29 @@ Tubulin20 µm
 
 Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 2,012
 
-Tubulin over timebrightest pixelsmiddle brightness
+**Legend: Film drug/day3/film.ome.tif**
+
+For a figure legend
+
+Film drug/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 2,012, the same for all images. Scale bar, 20 µm.
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 685 at time point 12 (0.34×). Lowest 685 (time point 12), highest 2,015 (time point 1).
 
+<strong>Tubulin over time</strong>brightest pixelsmiddle brightness
+
+**Legend: Tubulin over time in drug/day3/film.ome.tif**
+
+How to read this
+
+Each point is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault.
+
+For a figure legend
+
+Tubulin over time in drug/day3/film.ome.tif. Orange, 99.8th percentile of all pixels; grey, median of all pixels; of the whole image at each time point. n = 1 film, 12 time points. No statistical test was performed.
+
 **How to read this, and what it assumes**
 
-Each film is shown by its first, middle and last time point, with one grey range. Look for a time point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures are small and show three time points only, and only the brightness was checked over time: play each film from start to end. Films with a dark time point come first, and are shown by it and its neighbours. Each point of a graph is one time point: all pixels of the image, background included. A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the biology. Until you know which, a difference in brightness between time points can have any of these causes. A sudden change can be a fault.
+Each film is shown by its first, middle and last time point, with one grey range. Look for a time point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures are small and show three time points only, and only the brightness was checked over time: play each film from start to end. Films with a dark time point come first, and are shown by it and its neighbours.
 
 This assumes: the light and the exposure stayed the same through each film.
 
@@ -250,13 +352,17 @@ This assumes: the light and the exposure stayed the same through each film.
 
 No difference flagged among the conditions compared.
 
-Difference between the biological repeats. Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+**Legend: Differences between the biological repeats**
 
-**How to read this, and what it assumes**
+How to read this
 
-Each square compares the biological repeats of one condition in one channel.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The darker the blue, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 This assumes: all repeats were imaged with the same settings. Only then does a difference come from the staining or the biology.
+
+For a figure legend
+
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more. n = 3 biological repeats per condition. No statistical test was performed.
 
 ## Is the light even across the image?
 
@@ -270,13 +376,17 @@ Tubulin
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged: 0 images
 
-Tubulin: middle brightness of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 1 per repeat.
+**Legend: Tubulin: middle brightness of each image**
 
-**How to read this, and what it assumes**
+How to read this
 
-One square per image, coloured against the middle image of its condition. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. 1 image per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
 
 This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+
+For a figure legend
+
+Tubulin: middle brightness of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 1 image in each. No statistical test was performed.
 
 ## What does each condition look like?
 
@@ -290,9 +400,15 @@ Tubulin20 µm
 
 drug film.ome.tif · time point 1 · Tubulin · grey range 184 to 1,862
 
-**How to read this**
+**Legend: One image of each condition**
+
+How to read this
 
 Each picture has its own display range, so brightness cannot be compared between them. The images were chosen by a rule, not because they are typical.
+
+For a figure legend
+
+One image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image has its own display range (184 to 1,861, 184 to 1,862). Scale bar, 20 µm.
 
 ## All the details
 
@@ -456,7 +572,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Tubulin: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+**Legend: Tubulin: middle brightness of each image**
+
+How to read this
+
+Each point is one image, over all its planes, by condition and biological repeat.
+
+For a figure legend
+
+Tubulin: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 1 image in each. No statistical test was performed.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -492,7 +616,15 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Tubulin: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
+**Legend: Tubulin: distribution of the pixel intensities**
+
+How to read this
+
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
+
+For a figure legend
+
+Tubulin: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
 
 **How to read this, and what it assumes**
 
@@ -540,7 +672,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu threshold, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu threshold, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu threshold, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -568,7 +708,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu separation, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu separation, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu separation, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -596,7 +744,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Share above the Otsu threshold, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Share above the Otsu threshold, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Share above the Otsu threshold, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -624,7 +780,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Entropy, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Entropy, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Entropy, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -652,7 +816,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Normalised variance, Tubulin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Normalised variance, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Normalised variance, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -680,7 +852,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Tenengrad (central differences), Tubulin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Tenengrad (central differences), Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Tenengrad (central differences), Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -708,7 +888,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Variance of the Laplacian, Tubulin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Variance of the Laplacian, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Variance of the Laplacian, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -736,7 +924,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 1 px, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 1 px, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 1 px, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -764,7 +960,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 4 px, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 4 px, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 4 px, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -792,7 +996,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 16 px, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 16 px, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 16 px, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -820,7 +1032,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, median tile, Tubulin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, median tile, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, median tile, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -848,7 +1068,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, 10th percentile tile, Tubulin. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, 10th percentile tile, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, 10th percentile tile, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -876,7 +1104,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Unevenness of tile means, Tubulin. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Unevenness of tile means, Tubulin**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Unevenness of tile means, Tubulin. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 12 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -942,7 +1178,15 @@ Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Tubulin: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+**Legend: Tubulin: intensity of all pixels together**
+
+How to read this
+
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+
+For a figure legend
+
+Tubulin: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
 
 condition | biological repeats | planes | lowest median | highest
 

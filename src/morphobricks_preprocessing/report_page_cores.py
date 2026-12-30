@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from ._report_text import texts
 from .report_kit import table_html
-from .report_page_design import condition_text, picture_html
+from .report_page_design import condition_text
+from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_mask_shots import drawn_mask, mask_channel, mask_files
 from .report_page_model import About, Action, PageInputs, Shot
 
@@ -67,18 +68,19 @@ def core_cards(inputs: PageInputs) -> list[Action]:
         if not counts:
             continue
         rows = [(i, condition_text(inputs, conditions[i]), n, cut) for i, n, cut in counts]
-        pictures = "".join(
-            picture_html(inputs.pictures.get(s.key), condition_text(inputs, conditions[s.path]))
+        items = [
+            Shown(inputs.pictures.get(s.key), condition_text(inputs, conditions[s.path]))
             for s in shots
             if s.masks[0].mask_id == mask_id
-        )
+        ]
         total, lines = sum(n for _, n, _ in counts), inputs.masks.cores[mask_id].values()
         limits = " or ".join(f"{v:g}" for v in sorted({li["smallest_area_mm2"] for li in lines}))
         cards.append(
             Action(
                 "check",
                 **say("cores", total=total, n=len(counts), mask_id=mask_id, limits=limits),
-                body=(f'<div class="pictures large">{pictures}</div>' if pictures else "")
+                body=gallery(items, "large")
+                + pictures_legend(say("cores_legend", mask_id=mask_id), items)
                 + table_html(say("cores_columns"), rows, numeric=(2, 3)),
                 sections=("masks",),
                 about=About(

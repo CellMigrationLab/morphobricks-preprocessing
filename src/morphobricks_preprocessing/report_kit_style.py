@@ -119,16 +119,24 @@ figure img { cursor: zoom-in; }
   max-height: 94vh; overflow: auto; }
 .lightbox img { display: block; max-width: calc(94vw - 20px); max-height: calc(94vh - 60px);
   width: auto; height: auto; }
+.lightbox .wide { background: var(--surface); width: 94vw; cursor: default; }
+.lightbox .wide svg { display: block; width: 100%; height: auto; margin: 0 auto; }
 .lightbox .cap { color: #52514e; font-size: 13px; margin: 6px 2px 0; }
 .lightbox .close { position: fixed; top: 12px; right: 18px; font-size: 28px; line-height: 1;
   border: 0; background: none; color: #ffffff; cursor: pointer; }
 .card > p, ul.checked li, .card > details > p { max-width: 130ch; }
 .feature { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
   padding: 12px 16px; min-width: 0; }
-.pl-plot { width: 100%; min-height: 460px; }
-.figure-legend { color: var(--text-2); font-size: 13.5px; margin-top: 8px; max-width: 130ch; }
-.figure-legend p { margin: 4px 0; }
-.feature .tools { margin: 4px 0; }
+.feature.figure-block { max-width: 900px; }
+.pl-plot { width: 100%; min-height: 360px; }
+details.legend { border: 0; border-left: 3px solid var(--link); background: var(--surface-2);
+  padding: 6px 14px; margin: 8px 0; max-width: 130ch; font-size: 13.5px; }
+details.legend > summary { font-size: 13.5px; }
+details.legend > summary span { color: var(--text-2); font-weight: 400; }
+details.legend h4 { font-size: 13.5px; margin: 8px 0 0; }
+details.legend p { margin: 4px 0; }
+.tools { margin: 4px 0; }
+figcaption .tools { display: block; }
 .dl { border: 1px solid var(--border); background: var(--surface); color: var(--link);
   border-radius: 6px; padding: 1px 8px; font: inherit; font-size: 12px; cursor: pointer; }
 figcaption button.dl { background: #ffffff; color: #1c5cab; border-color: #dddcd7; }
@@ -179,7 +187,7 @@ footer { color: var(--text-3); font-size: 13px; margin-top: 24px; }
 }
 /* Preprocessing additions (not in MorphoCoverage): the figure blocks and the count lines. */
 .needs-js { color: var(--text-3); font-size: 13px; padding: 12px 0; }
-.js .needs-js { display: none; }
+.js .needs-js, .js .tabs ~ .tab-panel > .panel-name { display: none; }
 .counts { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--text-2); font-size: 13.5px;
   margin: 4px 0 10px; }
 .counts b { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -209,13 +217,13 @@ section.action h2 { font-size: 20px; margin: 4px 0 6px; }
 .do ol { margin: 0; padding-left: 20px; }
 .plot { overflow-x: auto; margin-top: 6px; }
 .plot svg { display: block; max-width: none; }
-.plot text { fill: var(--text); font-size: 12.5px; }
-.plot text.soft { fill: var(--text-3); font-size: 11.5px; }
-.plot text.strong { font-weight: 700; }
-.plot text.on-q4, .plot text.on-q5 { fill: var(--on-dark); }
-.plot .rule { stroke: var(--grid); }
-.plot .mean { stroke: var(--text); stroke-width: 2.5; }
-.plot circle { stroke: var(--surface); stroke-width: 1; }
+svg text { fill: var(--text); font-size: 12.5px; }
+.soft { fill: var(--text-3); font-size: 11.5px; }
+text.strong { font-weight: 700; }
+text.on-q4, text.on-q5 { fill: var(--on-dark); }
+.rule { stroke: var(--grid); }
+.mean { stroke: var(--text); stroke-width: 2.5; }
+svg circle { stroke: var(--surface); stroke-width: 1; }
 .hot { fill: var(--hot); } .calm { fill: var(--calm); } .blank { fill: var(--blank); }
 .q0 { fill: var(--q0); } .q1 { fill: var(--q1); } .q2 { fill: var(--q2); }
 .q3 { fill: var(--q3); } .q4 { fill: var(--q4); } .q5 { fill: var(--q5); }
@@ -223,7 +231,7 @@ section.action h2 { font-size: 20px; margin: 4px 0 6px; }
 .d2 { fill: var(--d2); background: var(--d2); } .d3 { fill: var(--d3); background: var(--d3); }
 .d4 { fill: var(--d4); background: var(--d4); } .d5 { fill: var(--d5); background: var(--d5); }
 .d6 { fill: var(--d6); background: var(--d6); }
-.plot rect.named { stroke: var(--text); stroke-width: 2; }
+rect.named { stroke: var(--text); stroke-width: 2; }
 .plot-key { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin: 8px 0 0;
   color: var(--text-2); font-size: 13.5px; }
 .plot-key .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
@@ -257,7 +265,7 @@ figure.shown figcaption { color: var(--text-2); font-size: 12.5px;
 .pair p { margin: 0; font-size: 13.5px; overflow-wrap: anywhere; }
 details.fold > summary { color: var(--text); }
 details.fold > summary h2 { display: inline; font-size: 17px; }
-#tip { position: fixed; pointer-events: none; z-index: 9; max-width: 340px; white-space: pre-line;
+#tip { position: fixed; pointer-events: none; z-index: 70; max-width: 340px; white-space: pre-line;
   background: var(--text); color: var(--surface); font-size: 12.5px; padding: 6px 9px;
   border-radius: 6px; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .pairs { grid-template-columns: minmax(0, 1fr); } }

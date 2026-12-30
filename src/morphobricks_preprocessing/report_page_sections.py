@@ -28,7 +28,16 @@ from .channel_identity_text import channel_identity_summary, not_compared_text
 from .channel_identity_text import describe_settings as identity_limits
 from .discovery_report import left_out_lines
 from .intensity import IMAGE_CODES, IntensityReport, RepeatBox, describe_settings, repeat_boxes
-from .report_kit import answer_html, esc, list_html, note_html, reading_html, table_html, tabs_html
+from .report_kit import (
+    answer_html,
+    esc,
+    legend_html,
+    list_html,
+    note_html,
+    reading_html,
+    table_html,
+    tabs_html,
+)
 from .report_page_data import (
     calibration_table,
     channels_table,
@@ -52,9 +61,10 @@ from .report_page_design import (
     undescribed_repeats,
 )
 from .report_page_front import in_named_series, quality_gap, time_point_advice
+from .report_page_legends import measured, points
 from .report_page_listed import listed_issues, smaller_text
 from .report_page_model import RECOMPUTED, UNAVAILABLE, PageInputs, scrub
-from .report_page_plots import Cluster, Point, curves_figure, figure_block, strip_figure
+from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
 from .report_page_pooled import pooled_panel
 from .report_page_repeats import (
     HIGH,
@@ -73,6 +83,7 @@ from .report_page_repeats import (
 )
 from .report_page_saturation import saturation_html
 from .report_page_size import data_facts, settled_codes, size_note
+from .report_page_svg import image_table
 from .validation import plural
 
 say = texts("sections")
@@ -98,59 +109,6 @@ class Section:
     def content(self) -> str:
         """The answer, what shows it, then how to read it (markup)."""
         return answer_html(self.headline) + self.body + reading_html(self.how, self.assumes)
-
-
-@dataclass
-class Figures:
-    """The page's figure specifications, the image names they index and the point budget."""
-
-    names: list[str]
-    budget: int
-    specs: list[dict]
-
-    def __post_init__(self) -> None:
-        self._index = {name: i for i, name in enumerate(self.names)}
-
-    def name(self, path: str) -> int:
-        """Return the index of ``path`` in :attr:`names`, adding it when new."""
-        if path not in self._index:
-            self._index[path] = len(self.names)
-            self.names.append(path)
-        return self._index[path]
-
-    def add(
-        self, figure_id: str, ylabel: str, clusters: Sequence[Cluster], log: bool = False
-    ) -> tuple[int, int, int]:
-        """Add a strip figure within the remaining budget.
-
-        Returns ``(drawn, total, flagged left out)``; the budget never goes below 0, so the
-        page's figures together never draw more than its budget.
-        """
-        spec, drawn, total = strip_figure(figure_id, ylabel, clusters, self.budget, log)
-        self.budget = max(0, self.budget - drawn)
-        self.specs.append(spec)
-        return drawn, total, spec["flagged_left_out"]
-
-    def add_curves(
-        self,
-        figure_id: str,
-        xlabel: str,
-        curves: Sequence[tuple[str, str, tuple[float, ...], tuple[float, ...], bool]],
-    ) -> int:
-        """Add a curves figure within the remaining budget; return the curves it draws."""
-        spec, points, drawn = curves_figure(figure_id, xlabel, curves, self.budget)
-        self.budget = max(0, self.budget - points)
-        self.specs.append(spec)
-        return drawn
-
-
-def drawn_note(drawn: int, total: int, left_out: int, unit: str) -> str:
-    """Return a figure caption's note of the points it leaves out (empty when none)."""
-    if drawn >= total:
-        return ""
-    note = say("points_drawn", drawn=drawn, total=total, unit=unit)
-    note += say("points_flagged_left_out", left_out=left_out, unit=unit) if left_out else "."
-    return note
 
 
 def findings_chips(warnings: int, errors: int = 0, coverage: str = "full") -> tuple[str, ...]:
@@ -473,6 +431,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
             numeric=(3, 4),
             total=len(rows),
             where="plane_histograms.parquet",
+            key=image_table(intensity, channel),
         )
         pooled = pooled_panel(inputs, channel, index, figures, intensity.shifted_repeats(channel))
         panels.append((channel, body + table + pooled))
@@ -503,10 +462,17 @@ def _repeat_figure(
         )
         for b in boxes
     ]
-    drawn, total, left_out = figures.add(figure_id, f"{name}{only}, {channel}", clusters)
-    caption = say("image_plot", name=name, only=only, channel=channel)
-    caption += drawn_note(drawn, total, left_out, "images").lstrip()
-    return figure_block(figure_id, caption)
+    drawn, total, left_out = figures.add(figure_id, f"{name}{only}, {channel}", clusters, zero=True)
+    flagged = any(p.flagged for k in clusters for p in k.points)
+    how = say("image_plot") + (say("plot_flagged") if flagged else "")
+    how += (say("plot_marked") if named else "") + drawn_note(drawn, total, left_out, "images")
+    marks = [m for m, seen in (("flagged", flagged), ("marked", named)) if seen]
+    title, value = (
+        say("image_plot_title", channel=channel, name=name),
+        measured(intensity, statistic),
+    )
+    figure = points(title, cluster_sizes(clusters), marks, ("image", value))
+    return figure_block(figure_id, legend_html(how, figure))
 
 
 def images_section(inputs: PageInputs) -> Section:
@@ -564,12 +530,10 @@ def images_section(inputs: PageInputs) -> Section:
 
 
 __all__ = [
-    "Figures",
     "Section",
     "UNAVAILABLE",
     "counts_line",
     "data_section",
-    "drawn_note",
     "findings_chips",
     "identity_section",
     "images_section",

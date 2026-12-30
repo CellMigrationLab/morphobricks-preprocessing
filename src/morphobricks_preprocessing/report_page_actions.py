@@ -11,7 +11,7 @@ changed here.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 from morphobricks_normalization.issues import (
     IMAGE_INTENSITY_OUTLIER,
@@ -24,7 +24,7 @@ from .axis_check import AXES_NOT_NAMED
 from .channel_identity_text import finding_issues
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
-from .report_kit import chip, esc, legend_html, list_html, note_html, row_html, table_html
+from .report_kit import chip, esc, list_html, note_html, row_html, table_html
 from .report_page_cores import core_cards
 from .report_page_depth import ends_card
 from .report_page_design import (
@@ -34,7 +34,6 @@ from .report_page_design import (
     gaps_by_channel,
     messages_html,
     named,
-    picture_html,
     repeats_by_condition,
     sort_issues,
 )
@@ -55,11 +54,12 @@ from .report_page_findings import (
     standing_out,
 )
 from .report_page_front import in_named_series, series_card
+from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_illumination import light_card
 from .report_page_image_checks import twice_card, zero_card
 from .report_page_imaging import background_card
 from .report_page_masks import mask_cards
-from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs, Picture, scrub
+from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs, scrub
 from .report_page_objects import beside, object_counts, objects_card
 from .report_page_outlines import alone_card, empty_times_card
 from .report_page_repeats import (
@@ -82,7 +82,7 @@ from .report_page_shots import (
 )
 from .report_page_size import size_card, told_codes
 from .report_page_summary import names_card
-from .report_page_svg import number, ranked_bars, ratio_text, repeat_strip
+from .report_page_svg import STANDING_OUT, ranked_bars, ratio_text, repeat_strip
 from .report_page_unread import LEFT_OUT_FILES, importance, issues_about, unread_card
 from .report_page_volumes import stacks_cards
 from .validation import plural
@@ -101,14 +101,6 @@ NAMED = 20
 def _more_cells_brighter(inputs: PageInputs) -> bool:
     """Return True when more cells make an image brighter: not in colour, where a stain is dark."""
     return inputs.manifest.image_type != RGB
-
-
-def _range(pictures: Iterable[Picture | None]) -> str:
-    """Return the grey range pictures share, as text; empty without one."""
-    for picture in pictures:
-        if picture is not None and picture.low is not None and picture.high is not None:
-            return f" ({number(picture.low)} to {number(picture.high)})"
-    return ""
 
 
 def _shift_action(
@@ -138,9 +130,8 @@ def _shift_action(
     body = repeat_strip(inputs, intensity, shift)
     if index < SHIFTS:
         shots = shift_shots(inputs, intensity, shift, index)
-        pictures = [(repeat, inputs.pictures.get(shot.key)) for repeat, shot in shots]
-        shown = "".join(picture_html(p, r, hot=r == shift.repeat) for r, p in pictures)
-        if shown:
+        items = [Shown(inputs.pictures.get(s.key), r, "", r == shift.repeat) for r, s in shots]
+        if shown := gallery(items):
             condition = shown_condition(shift)
             total = len(next(c.values for c in shift.comparisons if c.condition == condition))
             part = (
@@ -148,16 +139,9 @@ def _shift_action(
                 if len(shots) == total
                 else say("some_repeats", n=len(shots), total=total)
             )
-            body += (
-                f"<h3>{esc(inputs.condition(condition))} in {part}</h3>"
-                f'<div class="pictures">{shown}</div>'
-            ) + legend_html(
-                say(
-                    "shift_pictures",
-                    channel=shift.channel,
-                    grey_range=_range(p for _, p in pictures),
-                )
-            )
+            title = f"{inputs.condition(condition)} in {part}"
+            body += f"<h3>{esc(title)}</h3>{shown}"
+            body += pictures_legend(title, items, say("shift_pictures"))
     title = say("shift_every_condition", channel=shift.channel, repeat=shift.repeat)
     if count < len({s.condition for s in intensity.summaries}):
         title += " compared"
@@ -221,6 +205,7 @@ def _other_repeats(
 def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[StandOut]) -> str:
     """Return the first :data:`PAIRS` images, each beside a typical one of its repeat."""
     outliers, pairs, counts = {f.path for f in found}, [], object_counts(inputs)[0]
+    items: list[Shown] = []
     alone = len(found) == 1  # no list below gives its folder, which --exclude needs
     for index, item in enumerate(found[:PAIRS]):
         shown_name = item.path if alone else item.path.rsplit("/", 1)[-1]
@@ -236,16 +221,19 @@ def _pairs_html(inputs: PageInputs, intensity: IntensityReport, found: Sequence[
         text += f"; also {named(others)}" if others else ""
         same = [o.source_relative_path for o in same_repeat(intensity, s)]
         count = beside(inputs, counts, item.path, same)
-        pictures = picture_html(inputs.pictures.get(this.key), say("image"), item.channel, True)
+        pair = [Shown(inputs.pictures.get(this.key), say("image"), item.channel, True)]
         if typical is not None:
             shown = inputs.pictures.get(typical.key)
-            pictures += picture_html(shown, say("typical_one"), item.channel)
+            pair.append(Shown(shown, say("typical_one"), item.channel))
+        items += pair
         pairs.append(
             f'<div class="pair"><p><strong>{esc(shown_name)}</strong><br>'
-            f"{'<br>'.join(esc(line) for line in (where, text, count) if line)}</p><div class="
-            f'"pictures two">{pictures}</div></div>'
+            f"{'<br>'.join(esc(line) for line in (where, text, count) if line)}</p>"
+            f"{gallery(pair, 'two')}</div>"
         )
-    return f'<div class="pairs">{"".join(pairs)}</div>'
+    how = say("images_pair", measures=measures_note(intensity))
+    legend = pictures_legend(say("images_pair_title"), items, how)
+    return f'<div class="pairs">{"".join(pairs)}</div>{legend}'
 
 
 def _images_text(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> str:
@@ -280,12 +268,10 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         )
         for i, f in enumerate(found)
     ]
-    body = (
-        f"{ranked_bars(inputs, intensity, found, shown)}{_pairs_html(inputs, intensity, found)}"
-    ) + legend_html(say("images_pair", measures=measures_note(intensity)))
+    body = ranked_bars(inputs, intensity, found, shown) + _pairs_html(inputs, intensity, found)
     if len(found) > 1:
         fold = say("images_all", n=len(found))
-        body += table_html(say("images_columns"), rows, numeric=(0,), fold=fold)
+        body += table_html(say("images_columns"), rows, numeric=(0,), fold=fold, key=STANDING_OUT)
     title = (
         say("images_title_some", shown=shown, n=len(found))
         if len(found) > shown
@@ -408,13 +394,11 @@ def _unpaired(inputs: PageInputs) -> tuple[str, str, str]:
 
 def _tissue_html(inputs: PageInputs) -> str:
     """Return the pictures of the images with much less tissue, each beside a typical one."""
-    shown = "".join(
-        picture_html(inputs.pictures.get(shot.key), what, say("colour"), what == say("image"))
+    items = [
+        Shown(inputs.pictures.get(shot.key), what, say("colour"), what == say("image"))
         for what, shot in tissue_shots(inputs, inputs.findings.intensity)
-    )
-    note = say("tissue_share")
-    shown = f'<div class="pictures">{shown}</div>' if shown else ""
-    return shown + note_html(note)
+    ]
+    return gallery(items) + pictures_legend(say("one_thin"), items) + note_html(say("tissue_share"))
 
 
 def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
@@ -555,4 +539,4 @@ def todo_card(found: Sequence[Action], linked: bool = True, gap: str = "") -> st
     )
 
 
-__all__ = ["Action", "action_card", "actions", "picture_html", "todo_card"]
+__all__ = ["Action", "action_card", "actions", "todo_card"]

@@ -37,12 +37,14 @@ slice to slice."""
 counts_assume = """
 each outline is one object, and every object has one: the numbers are those of the mask files."""
 answer = "<strong>In short: {comparison}; {todo}.</strong>"
+more = "What was found, and the masks in numbers"
 found = "<strong>What was found:</strong> {found}."
 channels_title = "What does each channel show?"
 channels_answer = "One example image in each of its channels, in the order of the file."
 channels_how = """
 Each picture has its own display range, so a weak stain can look as bright as a strong one. The
 image was chosen by a rule, not because it is typical."""
+channels_legend = "One image in each of its channels ({name})"
 channels_left_out = " The first {n} of {channel_ids} channels."
 
 [name_channels]

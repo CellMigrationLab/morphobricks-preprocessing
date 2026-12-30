@@ -17,6 +17,7 @@ from morphobricks_normalization.summaries import ImageSummary
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_kit import list_html
 from morphobricks_preprocessing.report_kit_script import PLOTLY_SCRIPT
+from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_repeats import (
     HIGH,
     MEDIAN,
@@ -27,7 +28,7 @@ from morphobricks_preprocessing.report_page_repeats import (
     named_repeats,
     shared_differences,
 )
-from morphobricks_preprocessing.report_page_sections import Figures, repeats_section
+from morphobricks_preprocessing.report_page_sections import repeats_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 

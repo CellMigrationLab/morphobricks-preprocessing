@@ -23,7 +23,8 @@ room for; the others are named below."""
 stacks_not_shown = " Z-stacks over time are not shown here: only their first time point is pictured."
 not_shown = "Not shown: {n:,} {n:film/films}"
 title = "Does a film change over time, or hold a faulty time point?"
+pictures_legend = "Film {name}"
 graphs = """
-Each point of a graph is one time point: all pixels of the image, background included. {SLOW_CHANGE}
+Each point is one time point: all pixels of the image, background included. {SLOW_CHANGE}
 A sudden change can be a fault."""
 assumes = "the light and the exposure stayed the same through each film."

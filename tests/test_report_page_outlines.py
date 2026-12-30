@@ -254,7 +254,7 @@ LARGER = "the bright area is much larger (at least 1.5 times) than the outlines 
 def test_outlines_smaller_than_the_stain_in_every_condition_are_one_plain_line(inputs):
     page = experiment(inputs, {"ctrl": 1.6, "drug": 4.0})
     first = experiment_card(page)
-    assert first.count(f"<li>In every condition, {LARGER}") == 1
+    assert first.count(f"<p>In every condition, {LARGER}") == 1
     assert "This can be normal" in first and "missed everywhere: a few images show which." in first
     assert objects_card(page) == [] and OUTLINES not in first  # a fact, no warning
     calm = experiment(inputs, {"ctrl": 1.4, "drug": 1.4})

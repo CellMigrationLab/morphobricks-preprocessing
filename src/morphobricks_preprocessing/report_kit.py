@@ -20,10 +20,10 @@ from __future__ import annotations
 
 import html
 import json
-import re
 from collections.abc import Sequence
 
 from ._report_text import texts
+from .report_kit_save import SAVE_SCRIPT
 from .report_kit_script import PLOTLY_SCRIPT, SCRIPT
 from .report_kit_style import CSS
 
@@ -76,10 +76,27 @@ def list_html(lines: Sequence[str], title: str = "", note: str = "", level: int 
     return f"{head}<ul>{items}</ul>" + (note_html(note) if note else "")
 
 
-def legend_html(text: str) -> str:
-    """Return the legend under a figure; ``**...**`` at its start is its title, in bold."""
-    said = re.sub(r"^\*\*(.+?)\*\*", r"<strong>\1</strong>", esc(text))
-    return f'<p class="figure-legend">{said}</p>'
+def legend_html(how: str, figure: str = "", assumes: str = "") -> str:
+    """Return the panel "Legend" below a figure; empty without any text.
+
+    ``how`` says how to read the figure and ``assumes`` what it assumes; ``figure`` is the text for
+    a figure legend, its title between ``**``: the line to click names the figure by it.
+    """
+    title, said = "", ""
+    if figure:
+        _, title, rest = figure.split("**", 2)
+        said = f"<h4>{say('for_figure')}</h4><p><strong>{esc(title)}</strong>{esc(rest)}</p>"
+        title = f"<span>: {esc(title.rstrip('.'))}</span>"
+    if how or assumes:
+        read = (f"<p>{esc(how)}</p>" if how else "") + _assumes(assumes)
+        said = f"<h4>{say('how_to_read')[0]}</h4>{read}{said}"
+    head = f"<summary>{say('legend')}{title}</summary>"
+    return f'<details class="legend">{head}{said}</details>' if said else ""
+
+
+def _assumes(text: str) -> str:
+    """Return the line on what an answer assumes; empty without one."""
+    return f"<p><strong>{say('this_assumes')}</strong> {esc(text)}</p>" if text else ""
 
 
 def answer_html(text: str) -> str:
@@ -95,9 +112,7 @@ def reading_html(how: str, assumes: str = "", more: str = "") -> str:
 
     ``more`` is markup with the rest of the explanation. Empty without any of them.
     """
-    said = (note_html(how) if how else "") + more
-    if assumes:
-        said += f'<p class="note"><strong>{say("this_assumes")}</strong> {esc(assumes)}</p>'
+    said = (note_html(how) if how else "") + more + _assumes(assumes)
     title = say("how_to_read")[bool(assumes)]
     return folded(title, said) if said else ""
 
@@ -186,6 +201,7 @@ def table_html(
     total: int | None = None,
     where: str = "",
     fold: str = "",
+    key: str = "",
 ) -> str:
     """Return a sortable table; past :data:`LONG_TABLE` rows, it is folded.
 
@@ -195,7 +211,8 @@ def table_html(
     ``rows`` hold plain values (escaped here). ``numeric`` are the columns aligned as numbers.
     ``total`` is the count of rows before a cap: when larger than ``len(rows)``, a note says
     how many are not shown and ``where`` they are recorded. Every table holds at most
-    :data:`MAX_ROWS` rows, whatever the caller gives.
+    :data:`MAX_ROWS` rows, whatever the caller gives. ``key`` is its id, for a figure whose values
+    it holds.
     """
     total = len(rows) if total is None else max(total, len(rows))
     rows = list(rows[:MAX_ROWS])
@@ -215,8 +232,10 @@ def table_html(
         + "</tr>"
         for row in rows
     )
+    named = f' id="{esc(key)}"' if key else ""
+    named += f' data-part="{len(rows)}"' if total > len(rows) else ""
     table = (
-        f'<div class="table-wrap"><table class="sortable"><thead><tr>{head}</tr></thead>'
+        f'<div class="table-wrap"><table class="sortable"{named}><thead><tr>{head}</tr></thead>'
         f"<tbody>{body}</tbody></table></div>"
     )
     if fold or len(rows) > LONG_TABLE:
@@ -279,6 +298,7 @@ def page_html(
             f'<script type="application/json" id="figure-data">{island}</script>'
             f"<script>{plotly}</script><script>{PLOTLY_SCRIPT}</script>"
         )
+    scripts += f"<script>{SAVE_SCRIPT}</script>"
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -339,6 +359,7 @@ __all__ = [
     "row_html",
     "help_icon",
     "json_island",
+    "legend_html",
     "list_html",
     "page_html",
     "table_html",

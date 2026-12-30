@@ -38,8 +38,8 @@ from morphobricks_preprocessing.report_page_more import (
     masks_section,
 )
 from morphobricks_preprocessing.report_page_objects import percent_text
+from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_sections import (
-    Figures,
     data_section,
     images_section,
     repeats_section,

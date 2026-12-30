@@ -1,0 +1,194 @@
+"""The HTML report's script that saves and enlarges its pictures, plots and tables.
+
+The same small links everywhere: PDF, PNG and, for a plot, SVG and Data (CSV); Data (CSV) under a
+table. Files are made in the browser from what the page shows, in its light colours whatever the
+page's own, so the page needs no connection and nothing leaves it. A picture is saved with its scale
+bar, channel and numbers; a PDF holds one picture of the figure (the SVG is the drawing itself).
+"""
+
+from __future__ import annotations
+
+SAVE_SCRIPT = r"""
+(function () {
+  function save(name, content, type) {
+    var url = typeof content === 'string' && content.indexOf('data:') === 0 ? content :
+      URL.createObjectURL(new Blob([content], { type: type }));
+    var link = document.createElement('a');
+    link.download = name; link.href = url; link.click();
+    if (url !== content) setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
+  function button(place, label, title, run) {
+    var made = document.createElement('button');
+    made.type = 'button'; made.className = 'dl'; made.textContent = label; made.title = title;
+    made.addEventListener('click', run);
+    place.append(made, ' ');
+  }
+  function plain(text) { return text.replace(/[^\w-]+/g, '_').slice(0, 80) || 'figure'; }
+  // Run something with the page in its light colours, and put its own back.
+  function light(run) {
+    var root = document.documentElement, own = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'light');
+    try { return run(); } finally {
+      if (own) root.setAttribute('data-theme', own); else root.removeAttribute('data-theme');
+    }
+  }
+  // An SVG plot as a file of its own: its style written into it.
+  function vector(svg) {
+    return light(function () {
+      var copy = svg.cloneNode(true), box = svg.viewBox.baseVal;
+      var from = svg.querySelectorAll('*'), to = copy.querySelectorAll('*');
+      ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'font-size', 'font-weight',
+        'font-family', 'text-anchor'].forEach(function (name) {
+        from.forEach(function (node, i) {
+          to[i].style.setProperty(name, getComputedStyle(node).getPropertyValue(name));
+        });
+      });
+      var back = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      back.setAttribute('width', box.width); back.setAttribute('height', box.height);
+      back.setAttribute('fill', '#ffffff');
+      copy.insertBefore(back, copy.firstChild);
+      copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      copy.setAttribute('width', box.width); copy.setAttribute('height', box.height);
+      return Promise.resolve(new XMLSerializer().serializeToString(copy));
+    });
+  }
+  function drawing(block) {
+    var svg = block.querySelector('.plot svg');
+    return svg ? vector(svg) : light(function () { return window.mbPlot(block, 'svg'); });
+  }
+  function canvas(width, height) {
+    var made = document.createElement('canvas');
+    made.width = Math.round(width); made.height = Math.round(height);
+    var pen = made.getContext('2d');
+    pen.fillStyle = '#ffffff'; pen.fillRect(0, 0, made.width, made.height);
+    return made;
+  }
+  function pixels(block) {
+    var svg = block.querySelector('.plot svg');
+    var source = svg ? vector(svg).then(function (text) {
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
+    }) : light(function () { return window.mbPlot(block, 'png'); });
+    return source.then(function (url) {
+      return new Promise(function (done) {
+        var image = new Image();
+        image.onload = function () {
+          var times = svg ? 3 : 1, made = canvas(image.width * times, image.height * times);
+          made.getContext('2d').drawImage(image, 0, 0, made.width, made.height);
+          done(made);
+        };
+        image.src = url;
+      });
+    });
+  }
+  // A picture with the words over it, as on the page.
+  function picture(view) {
+    var image = view.querySelector('img') || view;
+    var times = Math.max(1, Math.ceil(900 / image.naturalWidth));
+    var made = canvas(image.naturalWidth * times, image.naturalHeight * times);
+    var pen = made.getContext('2d'), size = view.getBoundingClientRect();
+    var k = made.width / size.width;
+    pen.drawImage(image, 0, 0, made.width, made.height);
+    view.querySelectorAll('.channel, .scale, .number').forEach(function (label) {
+      var at = label.getBoundingClientRect(), bar = label.className === 'scale';
+      var x = (at.left - size.left) * k, y = (at.top - size.top) * k;
+      var wide = at.width * k, high = at.height * k;
+      pen.fillStyle = bar ? '#ffffff' : 'rgba(0, 0, 0, .65)';
+      pen.fillRect(x, y, wide, bar ? 4 * k : high);
+      pen.fillStyle = '#ffffff'; pen.textBaseline = 'middle';
+      pen.font = '600 ' + 12.5 * k + 'px system-ui, sans-serif';
+      pen.textAlign = bar ? 'right' : 'center';
+      if (bar) { pen.shadowColor = '#000000'; pen.shadowBlur = 4 * k; }
+      pen.fillText(label.textContent, bar ? x + wide : x + wide / 2,
+        y + high / 2 + (bar ? 2 * k : 0), bar ? made.width / 2 : wide);
+      pen.shadowBlur = 0;
+    });
+    return made;
+  }
+  // A PDF of one page that holds one picture.
+  function pdf(made) {
+    var jpeg = atob(made.toDataURL('image/jpeg', 0.95).split(',')[1]);
+    var wide = 480, high = Math.round(480 * made.height / made.width);
+    var place = 'q ' + wide + ' 0 0 ' + high + ' 0 0 cm /I Do Q';
+    var parts = ['<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + wide + ' ' + high +
+        '] /Resources << /XObject << /I 5 0 R >> >> /Contents 4 0 R >>',
+      '<< /Length ' + place.length + ' >>\nstream\n' + place + '\nendstream',
+      '<< /Type /XObject /Subtype /Image /Width ' + made.width + ' /Height ' + made.height +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length +
+        ' >>\nstream\n' + jpeg + '\nendstream'];
+    var text = '%PDF-1.4\n', starts = [];
+    parts.forEach(function (part, i) {
+      starts.push(text.length);
+      text += (i + 1) + ' 0 obj\n' + part + '\nendobj\n';
+    });
+    var table = text.length;
+    text += 'xref\n0 6\n0000000000 65535 f \n' + starts.map(function (at) {
+      return String(at).padStart(10, '0') + ' 00000 n \n';
+    }).join('') + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + table + '\n%%EOF\n';
+    return Uint8Array.from(text, function (c) { return c.charCodeAt(0); });
+  }
+  function both(place, name, made) {
+    button(place, 'PDF', 'Save as PDF', function () {
+      made().then(function (c) { save(name + '.pdf', pdf(c), 'application/pdf'); });
+    });
+    button(place, 'PNG', 'Save as PNG', function () {
+      made().then(function (c) { save(name + '.png', c.toDataURL('image/png')); });
+    });
+  }
+  // Data: the cells of a table, or what the page says a plot draws.
+  function cell(text) { return /[",\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text; }
+  function lines(rows) {
+    return rows.map(function (row) { return row.map(cell).join(','); }).join('\n') + '\n';
+  }
+  function values(table) {
+    return lines(Array.from(table.rows).map(function (row) {
+      return Array.from(row.cells).map(function (c) {
+        var text = c.textContent.trim();
+        return c.className === 'num' ? text.replace(/(\d),(?=\d{3})/g, '$1') : text;
+      });
+    }));
+  }
+  function csv(place, name, content) {
+    button(place, 'Data (CSV)', 'Save the values as a table', function () {
+      save(name + '.csv', '\ufeff' + content(), 'text/csv');
+    });
+  }
+  function part(table) { return table.dataset.part ? '-first-' + table.dataset.part : ''; }
+  document.querySelectorAll('.figure-block').forEach(function (block) {
+    var place = block.querySelector('.tools'), table = document.getElementById(block.dataset.table);
+    var name = plain(block.dataset.name || block.dataset.spec);
+    if (block.dataset.spec && !window.Plotly) return;
+    both(place, name, function () { return pixels(block); });
+    button(place, 'SVG', 'Save as SVG: a drawing to edit', function () {
+      drawing(block).then(function (text) { save(name + '.svg', text, 'image/svg+xml'); });
+    });
+    if (block.dataset.spec) csv(place, name, function () { return lines(window.mbData(block)); });
+    else if (block.dataset.csv) csv(place, name, function () { return block.dataset.csv + '\n'; });
+    else if (table) csv(place, name + part(table), function () { return values(table); });
+    button(place, 'Enlarge', 'Show the plot larger', function () { window.mbEnlarge(block); });
+  });
+  document.querySelectorAll('figure').forEach(function (figure) {
+    var image = figure.querySelector('img'), caption = figure.querySelector('figcaption');
+    if (!image || !caption) return;
+    var place = document.createElement('span');
+    place.className = 'tools'; caption.append(place);
+    both(place, plain(image.alt), function () {
+      image.loading = 'eager';
+      return image.decode().then(function () {
+        return picture(figure.querySelector('.view') || image);
+      });
+    });
+  });
+  document.querySelectorAll('.table-wrap').forEach(function (wrap) {
+    var next = wrap.nextElementSibling, table = wrap.querySelector('table');
+    if (next && next.querySelector('a.dl')) return;
+    var place = document.createElement('p'), card = wrap.closest('.card');
+    place.className = 'tools'; wrap.after(place);
+    var name = plain(table.id || (card && card.id) || 'table') + part(table);
+    csv(place, name, function () { return values(table); });
+  });
+})();
+"""
+
+__all__ = ["SAVE_SCRIPT"]

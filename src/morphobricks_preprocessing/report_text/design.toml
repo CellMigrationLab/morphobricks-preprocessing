@@ -85,13 +85,6 @@ do not show that), pair the folders on the notebook's Replicates page and save t
 again."""
 no_action = "No action is needed if a repeat was not made for a condition. {PAIR}"
 first_listed = "The first {max_listed:,} of {n:,} are listed."
-colour_image = "colour image"
-red_green_blue = "red: {red} · green: {green} · blue: {blue}"
-colour_stretched_display = "each colour stretched for display"
-grey_range = "grey range {low} to {high}"
-no_scale_bar_pixel = "no scale bar: pixel size not known"
-not_shown = "Not shown: {reason}."
-tinted_outside = "tinted outside"
 
 [control]
 title = "No control is marked. Is {which} the control?"

@@ -268,7 +268,7 @@ class Overview:
     title: str
     answer: str
     body: str
-    how: str
+    how: str = ""
     assumes: str = ""
 
     @property

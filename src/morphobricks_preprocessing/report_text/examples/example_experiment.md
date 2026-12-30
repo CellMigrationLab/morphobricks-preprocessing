@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of DATE, written by the mask step. Your images were not changed. The page works without internet.
+This page describes the run of 2026-12-30 21:16 UTC, written by the mask step. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
@@ -20,6 +20,10 @@ DMSO | 3 | 6 | 50 (43 to 54) | about 42 (40 to 48) | 0
 
 FK-866 | 3 | 6 | 21 (19 to 39) | 19 (18 to 32) | 1
 
+**What was found, and the masks in numbers**
+
+What was found: repeat_01 is the dimmest repeat in Mito; repeats also differ in AGP, DNA; no control is marked; 1 image flagged.
+
 ### Masks
 
 - Cells: the image border cuts 153 of 451 outlines (34 %). A cut outline shows only part of its object: its size and shape are not those of the whole object. Large objects are cut more often, so keeping only whole ones favours small ones.
@@ -27,8 +31,6 @@ FK-866 | 3 | 6 | 21 (19 to 39) | 19 (18 to 32) | 1
 - Nuclei: the image border cuts 63 of 393 outlines (16 %).
 
 - Cells with no Nuclei inside: 58 of 451 (13 %).
-
-What was found: repeat_01 is the dimmest repeat in Mito; repeats also differ in AGP, DNA; no control is marked; 1 image flagged.
 
 **How to read this, and what it assumes**
 
@@ -84,7 +86,15 @@ repeat_01 is the dimmest repeat in each of the 2 conditions compared. The bright
 
 repeat_01the other repeats, in their order
 
-Mito in each image. Each point is one image: its brightest pixels, by condition and biological repeat.
+**Legend: Mito intensity in each biological repeat**
+
+How to read this
+
+Each point is one image: its brightest pixels, by condition and biological repeat. Orange: repeat_01.
+
+For a figure legend
+
+Mito intensity in each biological repeat. Points show individual images (99.8th percentile of all pixels); orange, repeat_01; grey, the other repeats. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 ### FK-866 in each repeat
 
@@ -100,7 +110,15 @@ Mito50 µm
 
 repeat_03 field_01.tif · grey range 656 to 13,452
 
-Mito, all with one grey range (656 to 13,452). For each repeat shown: the image nearest its middle value.
+**Legend: FK-866 in each repeat**
+
+How to read this
+
+For each repeat shown: the image nearest its middle value. All have one grey range, so their brightness can be compared. Orange frame: the image that the card is about.
+
+For a figure legend
+
+FK-866 in each repeat. In order: repeat_01, repeat_02, repeat_03. Channel: Mito. Display range 656 to 13,452, the same for all images. Scale bar, 50 µm.
 
 ⚠️ Please check 2 of 6
 
@@ -200,6 +218,18 @@ AGP20 µm
 
 DMSO field_06.tif · Cells on AGP · the image these outlines follow least · grey range 1,360 to 13,565
 
+**Legend: Outlines of Cells**
+
+How to read this
+
+The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge.
+
+This assumes: most masks of a type are right: only then can the page point out a wrong one.
+
+For a figure legend
+
+Outlines of Cells. In order: DMSO, FK-866, DMSO, FK-866, DMSO. Channel: AGP. Yellow lines, outlines of Cells. Each image has its own display range (1,676 to 20,497, 1,185 to 11,334, 2,413 to 18,589, 1,334 to 15,220, 1,360 to 13,565). Scale bar, 20 µm.
+
 ### Nuclei
 
 Shown on DNA, where inside and outside the outlines differ most; light blue lines.
@@ -216,19 +246,25 @@ DNA20 µm
 
 FK-866 field_03.tif · Nuclei on DNA · the image these outlines follow least · grey range 866 to 44,914
 
+**Legend: Outlines of Nuclei**
+
+How to read this
+
+The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge.
+
+This assumes: most masks of a type are right: only then can the page point out a wrong one.
+
+For a figure legend
+
+Outlines of Nuclei. In order: DMSO, FK-866, FK-866. Channel: DNA. Light blue lines, outlines of Nuclei. Each image has its own display range (883 to 20,913, 788 to 24,799, 866 to 44,914). Scale bar, 20 µm.
+
 ### Outlines compared with outlines
 
 - Cells with no Nuclei inside: 58 of 451 (13 %)
 
 Only outlines are counted here. An object without an outline is in none of these counts: look for it in the pictures.
 
-Masks on their images. Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
-
-**How to read this, and what it assumes**
-
-The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge.
-
-This assumes: most masks of a type are right: only then can the page point out a wrong one.
+Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
 
 **For image analysts: every mask against every channel**
 
@@ -252,13 +288,17 @@ Middle values over 12 images. 100 pairs of pixels, one inside and one outside th
 
 7 differences between repeats flagged; in every condition compared: Mito, middle brightness (repeat_01 the dimmest in 2 of 2 conditions compared); Mito, brightest pixels (repeat_01 the dimmest in 2 of 2 conditions compared).
 
-Difference between the biological repeats. Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+**Legend: Differences between the biological repeats**
 
-**How to read this, and what it assumes**
+How to read this
 
-Each square compares the biological repeats of one condition in one channel.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The darker the blue, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 This assumes: all repeats were imaged with the same settings. Only then does a difference come from the staining or the biology.
+
+For a figure legend
+
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more. n = 3 biological repeats per condition. No statistical test was performed.
 
 ## Is the light even across the image?
 
@@ -272,25 +312,49 @@ Mito
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Mito: 1 image
 
-Mito: brightest pixels of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 2 per repeat.
+**Legend: Mito: brightest pixels of each image**
+
+How to read this
+
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. 2 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+
+This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+
+For a figure legend
+
+Mito: brightest pixels of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by a check. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 AGP
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in AGP: 0 images of the 1 in the table at the top
 
-AGP: brightest pixels of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 2 per repeat.
+**Legend: AGP: brightest pixels of each image**
+
+How to read this
+
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. 2 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+
+This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+
+For a figure legend
+
+AGP: brightest pixels of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 DNA
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 0 images of the 1 in the table at the top
 
-DNA: brightest pixels of each image. Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. 2 per repeat.
+**Legend: DNA: brightest pixels of each image**
 
-**How to read this, and what it assumes**
+How to read this
 
-One square per image, coloured against the middle image of its condition. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. 2 images per repeat. A dim or bright repeat shows as a block, a single odd image as one square. Conditions are not compared with each other.
 
 This assumes: most images of a condition are good, and all its repeats were imaged with the same settings.
+
+For a figure legend
+
+DNA: brightest pixels of each image. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 ## What does each channel show?
 
@@ -308,9 +372,15 @@ Mito50 µm
 
 3. Mito field_01.tif · grey range 677 to 5,876
 
-**How to read this**
+**Legend: One image in each of its channels (DMSO)**
+
+How to read this
 
 Each picture has its own display range, so a weak stain can look as bright as a strong one. The image was chosen by a rule, not because it is typical.
+
+For a figure legend
+
+One image in each of its channels (DMSO). In order: 1. DNA, 2. AGP, 3. Mito. Each image has its own display range (654 to 21,164, 1,484 to 18,936, 677 to 5,876). Scale bar, 50 µm.
 
 ## All the details
 
@@ -524,11 +594,27 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-AGP: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+**Legend: AGP: middle brightness of each image**
+
+How to read this
+
+Each point is one image, over all its planes, by condition and biological repeat. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+
+For a figure legend
+
+AGP: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. ⚠, the dimmest and the brightest repeat where their difference is flagged. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-AGP: brightest pixels of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+**Legend: AGP: brightest pixels of each image**
+
+How to read this
+
+Each point is one image, over all its planes, by condition and biological repeat. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+
+For a figure legend
+
+AGP: brightest pixels of each image. Points show individual images (99.8th percentile of all pixels), coloured by condition, with the biological repeats side by side. ⚠, the dimmest and the brightest repeat where their difference is flagged. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -576,17 +662,41 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-AGP: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
+**Legend: AGP: distribution of the pixel intensities**
+
+How to read this
+
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test. Dashed: the dimmest and the brightest repeat where their difference is flagged.
+
+For a figure legend
+
+AGP: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Dashed lines, the dimmest and the brightest repeat where their difference is flagged. n = 3 biological repeats per condition. No statistical test was performed.
 
 DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-DNA: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+**Legend: DNA: middle brightness of each image**
+
+How to read this
+
+Each point is one image, over all its planes, by condition and biological repeat.
+
+For a figure legend
+
+DNA: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-DNA: brightest pixels of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+**Legend: DNA: brightest pixels of each image**
+
+How to read this
+
+Each point is one image, over all its planes, by condition and biological repeat. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+
+For a figure legend
+
+DNA: brightest pixels of each image. Points show individual images (99.8th percentile of all pixels), coloured by condition, with the biological repeats side by side. ⚠, the dimmest and the brightest repeat where their difference is flagged. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -634,17 +744,41 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-DNA: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
+**Legend: DNA: distribution of the pixel intensities**
+
+How to read this
+
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test. Dashed: the dimmest and the brightest repeat where their difference is flagged.
+
+For a figure legend
+
+DNA: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Dashed lines, the dimmest and the brightest repeat where their difference is flagged. n = 3 biological repeats per condition. No statistical test was performed.
 
 Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Mito: middle brightness of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+**Legend: Mito: middle brightness of each image**
+
+How to read this
+
+Each point is one image, over all its planes, by condition and biological repeat. Red circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+
+For a figure legend
+
+Mito: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. Red circles, flagged images. ⚠, the dimmest and the brightest repeat where their difference is flagged. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Mito: brightest pixels of each image. Each point is one image, over all its planes, by condition and biological repeat. Circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+**Legend: Mito: brightest pixels of each image**
+
+How to read this
+
+Each point is one image, over all its planes, by condition and biological repeat. Red circles: flagged images. ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged.
+
+For a figure legend
+
+Mito: brightest pixels of each image. Points show individual images (99.8th percentile of all pixels), coloured by condition, with the biological repeats side by side. Red circles, flagged images. ⚠, the dimmest and the brightest repeat where their difference is flagged. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 condition | biological repeat | image | middle brightness | brightest pixels | warnings
 
@@ -692,7 +826,15 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Mito: all pixels of each biological repeat. Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Colours: conditions. Dashed: the dimmest and the brightest repeat where their difference is flagged. Curves far apart are a difference to inspect, not a test.
+**Legend: Mito: distribution of the pixel intensities**
+
+How to read this
+
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test. Dashed: the dimmest and the brightest repeat where their difference is flagged.
+
+For a figure legend
+
+Mito: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Dashed lines, the dimmest and the brightest repeat where their difference is flagged. n = 3 biological repeats per condition. No statistical test was performed.
 
 **How to read this, and what it assumes**
 
@@ -754,7 +896,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu threshold, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu threshold, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu threshold, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -774,7 +924,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu threshold, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu threshold, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu threshold, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -794,7 +952,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu threshold, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu threshold, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu threshold, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -822,7 +988,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu separation, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu separation, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu separation, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -842,7 +1016,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu separation, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu separation, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu separation, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -862,7 +1044,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Otsu separation, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Otsu separation, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Otsu separation, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -890,7 +1080,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Share above the Otsu threshold, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Share above the Otsu threshold, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Share above the Otsu threshold, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -910,7 +1108,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Share above the Otsu threshold, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Share above the Otsu threshold, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Share above the Otsu threshold, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -930,7 +1136,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Share above the Otsu threshold, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Share above the Otsu threshold, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Share above the Otsu threshold, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -958,7 +1172,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Entropy, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Entropy, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Entropy, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -978,7 +1200,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Entropy, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Entropy, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Entropy, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -998,7 +1228,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Entropy, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Entropy, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Entropy, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1026,7 +1264,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Normalised variance, AGP. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Normalised variance, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Normalised variance, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1046,7 +1292,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Normalised variance, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Normalised variance, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Normalised variance, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1066,7 +1320,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Normalised variance, Mito. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Normalised variance, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Normalised variance, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1094,7 +1356,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Tenengrad (central differences), AGP. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Tenengrad (central differences), AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Tenengrad (central differences), AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1114,7 +1384,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Tenengrad (central differences), DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Tenengrad (central differences), DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Tenengrad (central differences), DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1134,7 +1412,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Tenengrad (central differences), Mito. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Tenengrad (central differences), Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Tenengrad (central differences), Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1162,7 +1448,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Variance of the Laplacian, AGP. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Variance of the Laplacian, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Variance of the Laplacian, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1182,7 +1476,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Variance of the Laplacian, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Variance of the Laplacian, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Variance of the Laplacian, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1202,7 +1504,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Variance of the Laplacian, Mito. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Variance of the Laplacian, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Variance of the Laplacian, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1230,7 +1540,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 1 px, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 1 px, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 1 px, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1250,7 +1568,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 1 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 1 px, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 1 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1270,7 +1596,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 1 px, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 1 px, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 1 px, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1298,7 +1632,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 4 px, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 4 px, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 4 px, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1318,7 +1660,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 4 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 4 px, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 4 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1338,7 +1688,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 4 px, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 4 px, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 4 px, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1366,7 +1724,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 16 px, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 16 px, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 16 px, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1386,7 +1752,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 16 px, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 16 px, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 16 px, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1406,7 +1780,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Neighbour correlation at 16 px, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Neighbour correlation at 16 px, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Neighbour correlation at 16 px, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1434,7 +1816,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, median tile, AGP. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, median tile, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, median tile, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1454,7 +1844,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, median tile, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, median tile, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, median tile, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1474,7 +1872,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, median tile, Mito. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, median tile, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, median tile, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1502,7 +1908,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, 10th percentile tile, AGP. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, 10th percentile tile, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, 10th percentile tile, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1522,7 +1936,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, 10th percentile tile, DNA. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, 10th percentile tile, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, 10th percentile tile, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1542,7 +1964,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Local variance, 10th percentile tile, Mito. Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+**Legend: Local variance, 10th percentile tile, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv.
+
+For a figure legend
+
+Local variance, 10th percentile tile, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1570,7 +2000,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Unevenness of tile means, AGP. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Unevenness of tile means, AGP**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Unevenness of tile means, AGP. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1590,7 +2028,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Unevenness of tile means, DNA. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Unevenness of tile means, DNA**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Unevenness of tile means, DNA. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1610,7 +2056,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Unevenness of tile means, Mito. Each point is one plane, by condition and biological repeat. Every value is in image_qc.csv.
+**Legend: Unevenness of tile means, Mito**
+
+How to read this
+
+Each point is one plane, by condition and biological repeat. The scale covers the values and need not start at 0. Every value is in image_qc.csv.
+
+For a figure legend
+
+Unevenness of tile means, Mito. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1776,7 +2230,15 @@ AGP
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-AGP: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+**Legend: AGP: intensity of all pixels together**
+
+How to read this
+
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+
+For a figure legend
+
+AGP: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -1788,7 +2250,15 @@ DNA
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-DNA: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+**Legend: DNA: intensity of all pixels together**
+
+How to read this
+
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+
+For a figure legend
+
+DNA: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -1800,7 +2270,15 @@ Mito
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-Mito: intensity of each biological repeat. Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+**Legend: Mito: intensity of all pixels together**
+
+How to read this
+
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
+
+For a figure legend
+
+Mito: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
 
 condition | biological repeats | planes | lowest median | highest
 

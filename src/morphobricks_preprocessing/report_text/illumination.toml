@@ -31,6 +31,9 @@ columns = [
     "shadow: darker by",
     "shadow: share of the image",
 ]
+figure_legend = """
+**Usual brightness at each place of the image.** In order: {each}. Median over the images, each
+divided by its own median; black, {low:g} and white, {high:g} times the centre."""
 of_all_images = "all images"
 picture = """
 {upper}{where}, {channel}: usual brightness at each place. Black is {low:g} and white
