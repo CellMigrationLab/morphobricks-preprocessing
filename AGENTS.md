@@ -136,16 +136,22 @@ python -I tools/gates/documentation.py --audit
   it there. Python only chooses the text and gives its values: `say = texts("masks")`, then
   `say("missing_title", n=3)`; `_report_text.py` says how places are written (`{n:image/images}`,
   `{OTHER_TEXT}`).
+- A text that two parts need, and every section title that another text names, is in
+  `common.toml`; every part finds it there. A test refuses the same words in two files.
 - To find a sentence, search the TOML files for a few of its words, then `src/` for its key.
 - Read the words in context in `report_text/examples/*.md`, three whole pages as text. Never edit
   them: `python tools/report_examples.py` writes them again after a change (`--html DIR` writes the
   pages, to look at).
 - `python tools/text_outside_bank.py` lists sentences still in Python; a test keeps it empty.
-- Style: say what is shown, how to read it and what it assumes; do not interpret one experiment.
+- Style: say what is shown, how to read it and what it assumes; do not interpret one experiment,
+  and warn instead of deciding for the user. Every section is a question, a short answer, the
+  figure or table, then the fold "How to read this, and what it assumes" (`Section`, `Overview`).
   A figure legend starts with its title between `**`, then what one point is. Write the names of
   the masks, or "object", not "cell".
   The titles of the action cards are also in `report_findings.json`, which other bricks read.
-- Not in the bank: errors, warnings and what the command line and the notebook print.
+- Not in the bank: errors, warnings and what the command line and the notebook print. So the
+  tables of warnings, the lines "Limits: ..." and the suggested mask relationships on the page
+  still come from Python.
 
 ## 8. When an owner decision is needed
 

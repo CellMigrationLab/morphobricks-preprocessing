@@ -15,7 +15,7 @@ checked, and what should I inspect before analysis?** It is a reading aid. It ad
 changes no value, decides nothing and is not a scientific record: the manifest and the files it
 names are.
 
-The page is a **snapshot of one recorded generation**. It names, under Provenance and files, the
+The page is a **snapshot of one recorded generation**. It names, under "Which files and versions were used?", the
 manifest SHA-256 it describes.
 Opened in a browser it cannot know whether the folder changed since; `RunInputs.open` remains the
 only check that a dataset is current.
@@ -40,19 +40,20 @@ sections below follow, folded, under "All the details".
 
 | # | Section | Shows |
 |---|---|---|
-| 1 | The experiment; Before you analyse; What was checked | Section 3b. |
-| 2 | The data | Conditions, repeats, images, image type, calibration (X and Y both recorded; sizes and sources), dimensions (stored axes, roles, planes per image; a manifest before version 7 records no plane size in pixels, and only then the page says so), completeness; the run's metadata warnings. |
-| 2a | Z-stacks | Only in a run that keeps Z-stacks: section 7a. |
+| 1 | What is in this experiment?; Before you analyse; What was checked? | Section 3b. |
+| 2 | What was read from the files? | Conditions, repeats, images, image type, calibration (X and Y both recorded; sizes and sources), dimensions (stored axes, roles, planes per image; a manifest before version 7 records no plane size in pixels, and only then the page says so), completeness; the run's metadata warnings. |
+| 2a | Can every slice of the Z-stacks be read? | Only in a run that keeps Z-stacks: section 7a. |
 | 3 | Are the stains in the right order? (channel identity) | Declared channels, header names when recorded, the channels each technical repeat was read with (channel IDs and header names, in stored order), the consistency check's findings, what it did not compare, and its limits. |
-| 4 | Biological repeats | The repeat-level intensity check; image medians per repeat; each repeat's pooled percentiles (`report.group_summaries`) and cumulative distribution (`intensity.repeat_distributions`, thinned to 128 points), one channel per tab. A channel in only some planes of a repeat is not pooled (`A_SCOPE_INCOMPLETE`), and said so. |
-| 5 | Images to check | Flagged images with their reasons and values (their pictures are in section 3b's card). |
-| 6 | Image measures, for image analysts (the image QC metrics) | Every recorded metric, one per selector entry: values per image (Plotly), missing values with their reasons. |
-| 7 | Masks | Recorded masks, their validation state, refusals, and suggested relationships. |
-| 8 | Conditions | Counts per condition; one point per biological repeat (its pooled median), grouped by condition, with the unit named: a condition with more images does not weigh more, while within a repeat an image with more pixels does. No comparison or test. |
-| 9 | What it cannot tell | The limits of every section. |
-| 10 | Provenance and files | Manifest SHA-256, `written_at`, versions, settings, the records used and the output files. |
+| 4 | How do the biological repeats compare, in numbers? | The repeat-level intensity check; image medians per repeat; each repeat's pooled percentiles (`report.group_summaries`) and cumulative distribution (`intensity.repeat_distributions`, thinned to 128 points), one channel per tab. A channel in only some planes of a repeat is not pooled (`A_SCOPE_INCOMPLETE`), and said so. |
+| 5 | Which images need a look? | Flagged images with their reasons and values (their pictures are in section 3b's card). |
+| 6 | What do the image measures say? (the image QC metrics) | Every recorded metric, one per selector entry: values per image (Plotly), missing values with their reasons. |
+| 7 | Can the mask files be used? | Recorded masks, their validation state, refusals, and suggested relationships. |
+| 8 | What does each condition hold? | Counts per condition; one point per biological repeat (its pooled median), grouped by condition, with the unit named: a condition with more images does not weigh more, while within a repeat an image with more pixels does. No comparison or test. |
+| 9 | What can this page not tell? | The limits of every section. |
+| 10 | Which files and versions were used? | Manifest SHA-256, `written_at`, versions, settings, the records used and the output files. |
 
-Each section opens with what it shows, what it means and what to do when something looks unusual.
+Each section is a question, a short answer, the figure or table, then a fold with how to read it and
+what the answer assumes (`Section.content`, `Overview.card`).
 
 **Two separate properties per section.** *Findings*: **No warnings**, **Please check** (findings
 to inspect) or **Problem** (a recorded validation error). *Coverage*: complete, **Partly checked**
@@ -76,7 +77,7 @@ sentences wrong or missing. `report_page_design` words, from recorded facts only
 | Notes | `NOTE_CODES` (hard links, near-square pixels, planes read in blocks, SVS baseline only) are listed as notes and do not count as warnings. The run's own report is unchanged. An error is never a note. |
 | Masks | *Fit not checked*, never green: the representation is checked, not whether the mask fits its image. *Please check* beside it when the outlines of an image may not match. |
 | Objects without a partner | "Cells with no Nuclei inside: 660 of 1,632 (40 %)", from the relationships' own counts, with the nuclei that cross the border of a cell and so count in none; no share is judged. |
-| Z projection | Said in "The data" when the manifest records one; else that the run did not project and does not know whether it was done before. |
+| Z projection | Said in "What was read from the files?" when the manifest records one; else that the run did not project and does not know whether it was done before. |
 
 The plane size in pixels is recorded since manifest version 7 (`shape`) and shown by the card on the
 size of the images (section 3b) when images differ.
@@ -98,7 +99,7 @@ size of the images (section 3b) when images differ.
 
 - **No false all-clear.** `quality_gap` says at the top which images had no check of quality, in
   grey, what was not checked in them, and for kept Z-stacks to read the page of their maximum
-  projection first; "The data" is then "Partly checked", never green. "Before you compare" never says
+  projection first; "What was read from the files?" is then "Partly checked", never green. "Before you compare" never says
   that nothing has to be solved: it says that the checks made found nothing, and lists what none of
   them looked at (`not_looked_at`).
 - **Nothing described.** `PageInputs.condition` and `repeat` show the placeholder `single` as "all
@@ -137,7 +138,7 @@ size of the images (section 3b) when images differ.
   only: whole-number pixels whose every value has its own bin. The same at 65,472, 65,520 and 65,532
   where every value of the plane is a multiple of 64, 16 or 4: the values of such a camera multiplied
   to fill 16 bits. The first card says it, and gives the highest value of each channel otherwise
-  (`CameraLimits.highest`, from the same rows); "Images to check" has the table.
+  (`CameraLimits.highest`, from the same rows); "Which images need a look?" has the table.
 - **The glass.** Colour images: the first card gives the level of the empty glass the tissue check
   recorded (`glass_line`), as the pictures are stretched for display.
 - **Names.** `PageInputs.condition` shows a condition by its described name in every graph, table,
@@ -194,7 +195,7 @@ size of the images (section 3b) when images differ.
 The owner asked for "actionable items and plots" in place of long tables, saw a prototype on two
 real runs and approved it. The page is now, in this order:
 
-1. **The experiment** (`report_page_summary`): the size of the images in pixels and µm, the
+1. **What is in this experiment?** (`report_page_summary`): the size of the images in pixels and µm, the
    channels in the order of the file, the most saturated image; one row per condition with its
    biological repeats, images, outlines per image of each counted mask (the middle image, lowest
    to highest) and flagged images, and, only when there is something, what to check in the row (many cells
@@ -228,7 +229,7 @@ real runs and approved it. The page is now, in this order:
 | The images do not show the same area, or the same area with other pixels; the pixel size is missing (one card, `report_page_size`) | Each image's height and width in pixels and its pixel size, from the manifest. "Please check" from 1.25 times the smallest area, else a note (owner decision D53). Without every pixel size, the card asks for it and speaks of pixels | One row per size: area, pixels, size of a pixel, images, conditions |
 | Few whole outlines (one card, `report_page_objects`; owner decision D51) | Images with fewer than 10 objects that the border does not cut, only for a mask whose typical image has 10 or more. "Know this": few objects can be an effect of the condition (part of the card above when many cells may have no outline). It names the conditions when all its images are in half of them or fewer. Otherwise one line per mask in "Masks" gives the middle number of each condition, or "Not counted yet". No size limit for an object: the page says that specks count | The images, with whole and all outlines of each such mask |
 | A channel not in every repeat; masks refused or changed | The recorded facts of sections 2 and 7 | The steps |
-| See whether the masks follow the image | Any image mask | One to three images per condition with outlines, each mask on its own channel (section 7) |
+| Do the masks follow the image? | Any image mask | One to three images per condition with outlines, each mask on its own channel (section 7) |
 | Channels named only by a number (`ch0`, `C1`) | The channel IDs, when the description gives no display name | How to name them |
 | Anything else recorded as a warning or error | Its own message, images and suggested action, one card per code | Every message; each with its own action when they differ |
 
@@ -240,7 +241,7 @@ Rules:
   normal, owner decision of 26 December 2026); and, with a few very bright objects such as debris, the
   threshold lies above the cells. The card says "may", and no card does not say that all is well.
 - **Nothing is dropped.** Every recorded warning or error is in a card; a section with a finding
-  that no card answers for gets a card pointing to it (tested). "The data" needs none: its
+  that no card answers for gets a card pointing to it (tested). "What was read from the files?" needs none: its
   findings are the warnings themselves.
 - **Z-stacks.** "Objects" is the number of different labels in the whole stack
   (`whole_objects.VolumeLabels`). The other numbers count an object in each plane, then sum: every
@@ -457,7 +458,7 @@ named under the picture.
 
 ## 7a. Z-stacks (Z-stack plan, step Z4)
 
-A page whose manifest holds a volume has a section *Z-stacks* after *The data*, and a card with
+A page whose manifest holds a volume has a section *Can every slice of the Z-stacks be read?* after *What was read from the files?*, and a card with
 pictures before the overview plots (`report_page_volumes`, `report_page_volume_pictures`). A run
 of plane images has none of it.
 
@@ -617,7 +618,7 @@ the typical and large runs needed the half-size encoding.
 4. *Separate mask page?* No: one page, refreshed by the mask step.
 5. *SVG or Plotly?* Plotly, from MorphoCoverage's vendored bundle (owner, 12 December 2026).
 6. *A first QC outlier check?* No; descriptive only.
-7. *Unsupported conclusions?* Section 11 fixes the wording; the "What it cannot tell" section
+7. *Unsupported conclusions?* Section 11 fixes the wording; the "What can this page not tell?" section
    repeats it.
 
 ## 15. Audit
