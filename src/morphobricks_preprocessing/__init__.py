@@ -263,6 +263,8 @@ from .workflow import (
     FastStatements,
     describe_dataset,
     plan_preprocessing,
+    prepare_folder,
+    prepare_open_image,
     preprocess_dataset,
     register_dataset,
     scan_dataset,
@@ -593,5 +595,5 @@ __all__ += [  # the entry kit (.cross_brick_names), two namespaces, and what bri
     "image_at_fault", "entry_identity", "fov_calibration", "project_stack", "MEMORY_FIGURES",
     "process_memory", "path_lengths", "edge_distances", "pixel_shapes", "MASK_DAMAGED",
     "validate_dataset", "definition_sha256", "workers_within_memory", "defaults_text",
-    "settings_used_text", "workflow",
+    "settings_used_text", "workflow", "prepare_folder", "prepare_open_image",
 ]  # fmt: skip

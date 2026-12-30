@@ -103,6 +103,21 @@ def agree(items: Sized, one: str, several: str) -> str:
     return one if len(items) == 1 else several
 
 
+class StepRefused(ValueError):
+    """What a function that does several steps in one call raises when one of them refuses.
+
+    ``code`` is stable, ``message`` says why and ``action`` what to do (``str()`` is both);
+    ``issues`` are what the checks found, when they refused.
+    """
+
+    def __init__(
+        self, code: str, message: str, action: str, issues: Iterable[ValidationIssue] = ()
+    ) -> None:
+        self.code, self.message, self.action = code, message, action
+        self.issues = tuple(issues)
+        super().__init__(f"{message} {action}")
+
+
 class OutputFolderNeeded(ValueError):
     r"""A drive or root folder as the experiment, and no output folder given (Windows CI).
 
