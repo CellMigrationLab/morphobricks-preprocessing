@@ -221,7 +221,7 @@ def _measured(path, axes, limit, preview):
 def test_the_plan_bounds_the_peak_of_an_ome_zarr_plane_read(tmp_path, name, limit, preview):
     path, axes, data = _store(tmp_path, name)
     measured = _measured(path, axes, limit, preview)
-    assert not measured["pytest"]
+    assert not measured["test_run"]
     assert measured["peak"] <= measured["plan"] <= limit, (name, measured)
     assert (measured["step"] > 1) == preview, measured  # the read asked for is the one measured
     step = measured["step"]
