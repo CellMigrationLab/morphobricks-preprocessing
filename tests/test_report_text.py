@@ -2,7 +2,6 @@
 
 import ast
 import re
-import sys
 import tomllib
 from importlib.resources import files
 from pathlib import Path
@@ -16,9 +15,6 @@ from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.image_qc import METRICS
 from morphobricks_preprocessing.report_kit import LONG_TABLE, legend_html, table_html
 from morphobricks_preprocessing.validation import told
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from text_outside_bank import outside, sentences  # noqa: E402
 
 PACKAGE = files(morphobricks_preprocessing)
 BANK = {
@@ -166,21 +162,6 @@ def test_a_text_agrees_with_its_number():
     assert one.startswith("1 picture of 9 was left out")
     assert say("pictures_left_out", count=1200, n=9, were="were").startswith("1,200 pictures")
     assert say("pictures_left_out", count=np.int64(1), n=9, were="was") == one
-
-
-def test_no_sentence_of_the_page_is_written_in_python():
-    assert outside() == [], "write it in src/morphobricks_preprocessing/report_text/"
-
-
-def test_the_scan_finds_a_sentence_and_leaves_docstrings_errors_and_markup():
-    source = '''
-def f(n):
-    """Return this docstring of many words."""
-    if n:
-        raise ValueError("an error with many words in it")
-    return f"<p>This sentence has {n} words in it</p>", '<p class="one two three four">'
-'''
-    assert sentences(source) == [(6, "<p>This sentence has {} words in it</p>")]
 
 
 def test_a_long_table_is_folded_with_its_rows_and_columns_named():

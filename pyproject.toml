@@ -86,6 +86,13 @@ exclude = ["src/morphobricks_preprocessing/report_text/examples"]
 [tool.morphobricks.changelog]
 heading = "## v{version} ({date})"
 
+[tool.morphobricks.text-bank]
+package = "src/morphobricks_preprocessing"
+texts = "src/morphobricks_preprocessing/report_text"
+# Only the report page: report_page*.py, report_kit*.py and illumination*.py. What the command line
+# and the notebook alone print stays in Python (AGENTS.md, section 7).
+skip = ["[!ir]*", "i[!l]*", "r[!e]*", "re[!p]*", "report.py"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
@@ -95,7 +102,10 @@ line-length = 100
 target-version = "py311"
 src = ["src", "tests", "tools"]
 # The vendored Spec files are byte-exact copies (tests/spec_fixtures/README.md).
-extend-exclude = ["tests/guard_fixtures", "tests/spec_fixtures", "tools/gates", "tools/changelog.py"]
+extend-exclude = [
+    "tests/guard_fixtures", "tests/spec_fixtures", "tools/gates", "tools/changelog.py",
+    "tools/text_outside_bank.py",
+]
 
 [tool.ruff.lint]
 select = [

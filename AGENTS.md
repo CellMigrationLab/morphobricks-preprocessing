@@ -144,7 +144,8 @@ python -I tools/gates/documentation.py --audit
 - Read the words in context in `report_text/examples/*.md`, three whole pages as text. Never edit
   them: `python tools/report_examples.py` writes them again after a change (`--html DIR` writes the
   pages, to look at).
-- `python tools/text_outside_bank.py` lists sentences still in Python; a test keeps it empty.
+- `python tools/text_outside_bank.py report_` lists sentences still in Python; a test lets none be
+  added. The tool is shared, vendored from the Spec: its table in `pyproject.toml` says what it reads.
 - Style: say what is shown, how to read it and what it assumes; do not interpret one experiment,
   and warn instead of deciding for the user. Every section is a question, a short answer, the
   figure or table, then the fold "How to read this, and what it assumes" (`Section`, `Overview`).
