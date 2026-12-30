@@ -10,6 +10,7 @@ import tifffile
 from morphobricks_normalization.histogram import compute_plane_histogram
 from morphobricks_normalization.records import PlaneRecord
 
+from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.axes import prefill_mapping
 from morphobricks_preprocessing.camera_limit import CAMERA_LIMITS, CameraLimit, CameraLimits, pile
 from morphobricks_preprocessing.report_page_actions import actions
@@ -17,7 +18,6 @@ from morphobricks_preprocessing.report_page_saturation import camera_card
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_summary import experiment_card
 from morphobricks_preprocessing.run import run_experiment
-from morphobricks_preprocessing.signal_checks import CHECK_OUTLINES
 from morphobricks_preprocessing.testing import make_clean_run
 
 NOISE = np.random.default_rng(3).normal(600, 150, 64 * 64).clip(50, 1000)
@@ -85,7 +85,7 @@ def test_the_run_and_the_mask_step_find_the_same_and_the_page_says_it(tmp_path):
     ]
     (found,) = camera_card(page)
     assert found.kind == "check" and "cut off at 4,095 in 1 image" in found.title
-    assert CHECK_OUTLINES in " ".join(found.steps)
+    assert texts("common")("check_outlines") in " ".join(found.steps)
     assert "30 pixels at 4,095" in found.body and "provisional" in found.body
     assert found.title in (run.output / "report.html").read_text(encoding="utf-8")
     assert found.title in [a.title for a in actions(page, ())]

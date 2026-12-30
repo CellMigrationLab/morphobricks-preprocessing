@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING
 from .axes import AxisMapping, file_axis_lengths
 from .frame_times import SECONDS
 from .step_groups import ImageStep, StepWords, even_steps, range_text, same_step, step_warnings
-from .validation import ValidationIssue, plural, warning
+from .validation import ValidationIssue, plural, told
 
 if TYPE_CHECKING:
     from .discovery import LeafFolder
@@ -160,15 +160,12 @@ def _missing(intervals: Iterable[ImageInterval]) -> list[ValidationIssue]:
     if not unknown or len(unknown) == len(series):
         return []  # none records a time: the report says so, nothing is flagged
     return [
-        warning(
+        told(
             MISSING_CODE,
-            f"The time between frames is recorded for {len(series) - len(unknown)} of "
-            f"{plural(len(series), 'time series', 'time series')} but not for "
-            f"{plural(len(unknown), 'other')}, so these cannot be compared with the rest.",
             unknown,
-            "If you know the time between frames, export these images again with their "
-            "metadata (OME TimeIncrement or ImageJ finterval). If not, there is nothing to do; "
-            "compare rates in time units only where the time is known.",
+            known=len(series) - len(unknown),
+            total=len(series),
+            n=len(unknown),
         )
     ]
 
@@ -181,22 +178,7 @@ def time_text(seconds: float) -> str:
     return f"{seconds / 3600:.4g} h"
 
 
-WORDS = StepWords(
-    code=CODE,
-    name="time between frames",
-    tolerance=FRAME_INTERVAL_TOLERANCE,
-    text=time_text,
-    ending=(
-        f" (times within {FRAME_INTERVAL_TOLERANCE:.0%} of each other count as the same). "
-        "Anything measured per frame, such as a speed or a rate, then means something different "
-        "in these images."
-    ),
-    action=(
-        "No action needed if the images were acquired at different rates on purpose: compare "
-        "speeds and other rates in time units, not per frame. Otherwise check the acquisition "
-        "settings or the metadata of these images."
-    ),
-)
+WORDS = StepWords(CODE, FRAME_INTERVAL_TOLERANCE, time_text)
 """How the warnings name and compare the time between frames (:mod:`.step_groups`)."""
 
 

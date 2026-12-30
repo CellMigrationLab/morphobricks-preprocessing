@@ -56,22 +56,7 @@ def step_text(micrometers: float) -> str:
     return f"{micrometers:.4g} micrometres"
 
 
-WORDS = StepWords(
-    code=CODE,
-    name="Z step (the distance between planes)",
-    tolerance=Z_STEP_TOLERANCE,
-    text=step_text,
-    ending=(
-        f" (steps within {Z_STEP_TOLERANCE:.0%} of each other count as the same). Anything "
-        "counted in planes, such as a depth or a volume, then means something different in these "
-        "images."
-    ),
-    action=(
-        "No action needed if the images were acquired with different Z steps on purpose: compare "
-        "depths and volumes in micrometres, not in planes. Otherwise check the acquisition "
-        "settings, the metadata of these images or the Z steps stated in calibration.csv."
-    ),
-)
+WORDS = StepWords(CODE, Z_STEP_TOLERANCE, step_text)
 
 
 @dataclass(frozen=True)

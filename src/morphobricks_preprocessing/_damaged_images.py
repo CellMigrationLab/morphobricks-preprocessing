@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from .validation import ValidationIssue, plural, warning
+from .validation import ValidationIssue, told
 
 KEY = "damaged_images"
 """The key of the run manifest and of the run report; left out when there is none."""
@@ -68,18 +68,16 @@ def damaged_issues(entries: Sequence[Mapping]) -> tuple[ValidationIssue, ...]:
     """Return the warning naming the damaged images; ``()`` without any."""
     if not entries:
         return ()
-    one, more = len(entries) == 1, len(entries) - SHOWN
-    texts = "; ".join(damaged_text(entry).rstrip(".") for entry in entries[:SHOWN])
-    issue = warning(
-        DAMAGED_CODE,
-        f"{plural(len(entries), 'image')} cannot be read and {'was' if one else 'were'} left "
-        f"out: {texts}{f'; and {more} more' if more > 0 else ''}. The file may be damaged or "
-        "incomplete. Such an image is missing from every result. It is never counted as a field "
-        "without objects.",
-        damaged_paths(entries),
-        "Copy or export the damaged images again, then run again: the next run reads them.",
+    more = len(entries) - SHOWN
+    listed = "; ".join(damaged_text(entry).rstrip(".") for entry in entries[:SHOWN])
+    return (
+        told(
+            DAMAGED_CODE,
+            damaged_paths(entries),
+            n=len(entries),
+            listed=listed + (f"; and {more} more" if more > 0 else ""),
+        ),
     )
-    return (issue,)
 
 
 __all__ = [

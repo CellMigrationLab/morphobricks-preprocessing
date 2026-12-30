@@ -40,7 +40,7 @@ from .projection_record import (
 from .projection_run import RunProjection, masks_issue, run_projection
 from .record_values import _bits, _choice, _flag, repeated
 from .recorded_sizes import RecordedSize, sizes_from_data, sizes_to_data
-from .validation import ValidationIssue, error, plural, warning
+from .validation import ValidationIssue, error, plural, told
 
 RECORD_FILENAME = ".morphobricks-conversion.json"
 """The conversion record, in the root of the copy tree."""
@@ -518,17 +518,7 @@ def _source_issue(paths: list[str], source_root: str) -> list[ValidationIssue]:
     """Warn about sources changed or gone since the conversion."""
     if not paths:
         return []
-    return [
-        warning(
-            "conversion_source_changed",
-            f"{plural(len(paths), 'source image')} changed or went missing in {source_root} "
-            "after these named-axis copies were made. The copies hold the images as they were "
-            "converted.",
-            paths,
-            "If the originals were corrected or replaced, convert them again into a new folder "
-            "and run preprocessing on that one.",
-        )
-    ]
+    return [told("conversion_source_changed", paths, n=len(paths), source=source_root)]
 
 
 def _copy_issue(paths: list[str]) -> list[ValidationIssue]:

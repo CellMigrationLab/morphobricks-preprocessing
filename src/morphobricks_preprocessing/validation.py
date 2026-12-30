@@ -11,6 +11,8 @@ from collections.abc import Iterable, Sized
 from dataclasses import dataclass
 from enum import StrEnum
 
+from ._report_text import texts
+
 
 class Severity(StrEnum):
     """How serious an issue is."""
@@ -70,6 +72,17 @@ def warning(
 ) -> ValidationIssue:
     """Build a warning issue; ``paths`` are stored sorted."""
     return ValidationIssue(Severity.WARNING, code, message, tuple(sorted(paths)), action)
+
+
+def told(
+    code: str, paths: Iterable[str] = (), /, *, text: str = "", **values: object
+) -> ValidationIssue:
+    """Build the warning ``code`` with its words of ``report_text/warnings.toml``.
+
+    ``values`` fill the places of the words; ``text`` names other words than the code's.
+    """
+    said = texts("warnings")(text or code, **values)
+    return warning(code, said["message"], paths, said["action"])
 
 
 def has_errors(issues: Iterable[ValidationIssue]) -> bool:

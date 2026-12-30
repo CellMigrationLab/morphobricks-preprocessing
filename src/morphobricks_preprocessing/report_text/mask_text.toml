@@ -1,0 +1,38 @@
+# What the masks look like and how they relate: the tables of the page and of the notebook, and the
+# command line's text. Everything here is suggested from the masks' pixels.
+
+kinds.instances = "one object per label"
+kinds.grouped = "each label in several pieces (for example organelles grouped by cell)"
+kinds.one_value = "one value per image (a binary mask or a single object)"
+kinds.empty = "no objects"
+relations.inside = "inside"
+relations.grouped_by = "grouped by the labels of"
+relations.same_objects = "the same objects as"
+through = " (through another mask)"
+per_slice = "Counted once per slice"
+only_if = "It is the number of objects only if a label keeps its number from slice to slice."
+per_plane_note = """
+Z-stacks ({names}): Objects is the number of different labels in the whole stack. {ONLY_IF} \
+“{PER_SLICE}” and the relationships below: {PER_PLANE}."""
+not_described = "not described yet"
+type_columns = ["Mask", "Declared kind", "Kind (suggested)", "Images", "Objects"]
+pieces = "Median pieces per label"
+relationship_columns = [
+    "Mask",
+    "Relationship (suggested)",
+    "Other mask",
+    "Objects inside",
+    "Other mask's objects with 0/1/2/3+",
+    "Outside the other mask",
+    "Split between two of its objects",
+    "Equally in two or more of its objects (no parent)",
+]
+no_parent = """
+{child} in {parent}: {n:,} of {of:,} {child} {of:label/labels} overlap two or more {parent} \
+labels equally; no parent was assigned"""
+cycle = """
+Warning (mask_hierarchy_cycle): the direct parents of {names} form a cycle ({links}), so no \
+parent-child hierarchy can be inferred for them; they are shown together below. Check these masks."""
+thresholds = "Thresholds: {thresholds}"
+defaults = "the defaults."
+others_default = "{changed}; the others the defaults."

@@ -51,6 +51,7 @@ import numpy as np
 from morphobricks_normalization.normalization import NORMAL_CONSISTENCY
 from morphobricks_normalization.summaries import ImageSummary
 
+from ._report_text import texts
 from .channel_identity_model import (
     AMBIGUOUS_CHANNEL_SWAP,
     CHANNEL_IDENTITY_CODES,
@@ -75,7 +76,8 @@ from .channel_identity_text import (
     finding_issues,
     not_compared_text,
 )
-from .validation import plural
+
+say = texts("identity")
 
 MAD_SCALE = NORMAL_CONSISTENCY
 """Makes the MAD a standard deviation for normally distributed values (the normalization
@@ -118,10 +120,7 @@ def check_channel_identity(
     for signature in signatures:
         own = references(signature.unit, signature.dtype, signature.channel)
         if own is None:
-            reason = (
-                f"fewer than {plural(settings.min_reference, 'other unit')} of its pixel type "
-                "have this channel"
-            )
+            reason = say("too_few", n=settings.min_reference)
             not_checked.append(NotChecked(signature.unit, signature.channel, reason))
             continue
         place = _place(pools, signature, references, settings, unit_channels[signature.unit])
@@ -218,13 +217,13 @@ def unit_signatures(
         channels = sorted({c for image in images for c in image.channels})
         dtypes = sorted({str(image.dtype) for image in images})
         if len(dtypes) > 1:
-            reason = f"its images have different pixel types ({', '.join(dtypes)})"
+            reason = say("mixed_types", types=", ".join(dtypes))
             not_checked += [NotChecked(unit, c, reason) for c in channels]
             continue
         for channel in channels:
             offset = offsets.get((dtypes[0], channel))
             if offset is None:
-                reason = f"every intensity of this channel is zero in {dtypes[0]} images"
+                reason = say("all_zero", dtype=dtypes[0])
                 not_checked.append(NotChecked(unit, channel, reason))
                 continue
             found = _signature(unit, channel, dtypes[0], images, offset)
@@ -239,19 +238,19 @@ def _signature(
     rows, saturated = [], []
     if any(channel not in image.channels for image in images):
         # Images of one unit that list different channels: never a partial signature.
-        return NotChecked(unit, channel, "not every image of the unit has this channel")
+        return NotChecked(unit, channel, say("not_every_image"))
     for image in images:
         k = image.channels.index(channel)
         median, low, high = image.median[k], image.p_low[k], image.p_high[k]
         if median is None or low is None or high is None:
             continue  # no finite pixels: named by the intensity checks
         if low < 0:
-            return NotChecked(unit, channel, "it has negative intensities")
+            return NotChecked(unit, channel, say("negative"))
         rows.append((median, high, high - low))
         if image.saturated_fraction[k] is not None:
             saturated.append(image.saturated_fraction[k])
     if not rows:
-        return NotChecked(unit, channel, "no image of the unit has finite pixels in it")
+        return NotChecked(unit, channel, say("no_pixels"))
     raw = tuple(rows)
     level, bright, spread = (float(v) for v in log_values(raw, offset))
     fraction = float(np.median(saturated)) if saturated else None

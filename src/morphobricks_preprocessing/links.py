@@ -41,7 +41,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from .mounts import mounts_below
-from .validation import Severity, ValidationIssue, agree, error, plural, warning
+from .validation import Severity, ValidationIssue, agree, error, plural, told
 
 logger = logging.getLogger(__name__)
 
@@ -316,20 +316,7 @@ class LinkGuard:
         """Return the errors and warnings about the links found so far."""
         issues = []
         if self.outside:
-            issues.append(
-                warning(
-                    LINK_OUTSIDE,
-                    f"{plural(len(self.outside), 'link')} in the {self.what} "
-                    f"{agree(self.outside, 'leads', 'lead')} outside it (link -> resolved "
-                    "target). Followed: the files behind "
-                    f"{agree(self.outside, 'it', 'them')} are read, fingerprinted and recorded "
-                    "as any other, but they could be changed or moved through their other "
-                    "path; a changed file is refused when the run is opened.",
-                    self.outside,
-                    f"Nothing to do if the targets stay where they are. To keep the data with "
-                    f"the run, move (do not copy) it into the {self.what} and remove the links.",
-                )
-            )
+            issues.append(told(LINK_OUTSIDE, self.outside, n=len(self.outside), what=self.what))
         if self.loops:
             issues.append(
                 error(
@@ -372,14 +359,7 @@ class LinkGuard:
         """Return the warning about hard-linked files."""
         if not self.hard_linked:
             return []
-        message = (
-            f"{plural(len(self.hard_linked), 'file')} in the {self.what} "
-            f"{agree(self.hard_linked, 'has', 'have')} other names (hard links), "
-            "perhaps outside it: the file can change through a name the run does not "
-            "see. It is read and checked as any other file."
-        )
-        action = "Replace the hard link with a copy if the file may change through its other names."
-        return [warning(HARD_LINKED, message, self.hard_linked, action)]
+        return [told(HARD_LINKED, self.hard_linked, n=len(self.hard_linked), what=self.what)]
 
 
 def mount_issues(folder: str | os.PathLike) -> list[ValidationIssue]:

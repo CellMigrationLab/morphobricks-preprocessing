@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .folder_rules import FOLDER_RULE_CODES
 from .projection import Projection, ProjectionRefused
-from .validation import ValidationIssue, agree, error, plural, warning
+from .validation import ValidationIssue, agree, error, plural, told
 
 FOLDER_CODES = frozenset({"masks_folder_not_found", *FOLDER_RULE_CODES})
 """The masks-folder errors after which no mask of the folder is looked at (issue #563)."""
@@ -133,16 +133,7 @@ def masks_3d_issue(by_type: Mapping[str, Sequence[str]]) -> ValidationIssue:
     """
     paths = sorted({p for found in by_type.values() for p in found})
     types = ", ".join(sorted(by_type))
-    return warning(
-        "projection_masks_3d",
-        f"Masks of type {types} for {plural(len(paths), 'mask')} have depth slices (Z). "
-        "Masks are never projected (a projected label image merges different objects): the "
-        "images were projected, these masks were not carried to the copies.",
-        paths,
-        "Create new 2-D masks from the projected images and give them to the run on the "
-        "copies. Keep the 3-D masks with the original images: a run that pairs them with "
-        "the projected copies refuses them.",
-    )
+    return told("projection_masks_3d", paths, types=types, n=len(paths))
 
 
 def masks_axes_unknown_issue(paths: Sequence[str]) -> ValidationIssue:

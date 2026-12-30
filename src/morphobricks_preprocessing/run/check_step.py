@@ -20,10 +20,10 @@ from ..chunk_counts import MissingChunks
 from ..discovery import check_output_folder, default_output_folder
 from ..discovery_report import RunOutcome, build_report, with_left_out
 from ..image_names import position_id
-from ..manifest_checks import CheckedImage, compute_checks, mixed_text
+from ..manifest_checks import CheckedImage, compute_checks, mixed_issue
 from ..projection_issues import stacks_beside_copies_issue
 from ..size_checks import Z_STACK_CODE, role_plane_counts, without_z_question
-from ..validation import ValidationIssue, warning
+from ..validation import ValidationIssue
 from .lock import OutputLockedError, lock_issue, output_lock
 from .newer_run import NewerRunRefused
 from .output_guard import output_masks_issues
@@ -147,11 +147,7 @@ def mixed_kinds(pre: Preflight, review: AxisReview) -> list[ValidationIssue]:
         unit = (labels[0], "/".join(labels[:2]), "/".join(labels))
         z_count = role_plane_counts(meta.shape, mapping.roles)["Z"]
         found.append(CheckedImage((*labels, position_id(path)), path, z_count, (), unit))
-    return [
-        warning(check["code"], message, [i["path"] for i in check["images"]], action)
-        for check in compute_checks(found)
-        for message, action in [mixed_text(check)]
-    ]
+    return [mixed_issue(check) for check in compute_checks(found)]
 
 
 MISSING_AXES = "missing_axes"

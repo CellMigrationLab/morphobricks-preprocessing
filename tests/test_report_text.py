@@ -15,6 +15,7 @@ import morphobricks_preprocessing
 from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.image_qc import METRICS
 from morphobricks_preprocessing.report_kit import LONG_TABLE, legend_html, table_html
+from morphobricks_preprocessing.validation import told
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from text_outside_bank import outside, sentences  # noqa: E402
@@ -35,11 +36,15 @@ def _keys(key: ast.expr, part: str, source: str) -> list[str]:
     return [name for name in tables if name in METRICS or f'"{name}", "' in source]
 
 
+def _modules() -> list[tuple[Path, str]]:
+    paths = [Path(str(path)) for path in Path(str(PACKAGE)).rglob("*.py")]
+    return [(path, path.read_text(encoding="utf-8")) for path in sorted(paths)]
+
+
 def _asked() -> dict[str, list[tuple[str, set[str], str]]]:
     """Return, by part, the key and the values of every text the package asks for."""
     found = {part: [] for part in BANK}
-    for path in PACKAGE.iterdir():
-        source = path.read_text(encoding="utf-8") if path.name.endswith(".py") else ""
+    for path, source in _modules():
         part = re.search(r'^say = texts\("(\w+)"\)$', source, re.MULTILINE)
         if not part:
             continue
@@ -71,7 +76,12 @@ def _bank(part: str) -> dict:
 
 def _places(part: str, found) -> set[str]:
     """Return the values that a text needs, with those of the texts it takes in."""
-    names = {name for text in _strings(found) for _, name, *_ in Formatter().parse(text) if name}
+    names = {
+        name.split(".")[0]
+        for text in _strings(found)
+        for _, name, *_ in Formatter().parse(text)
+        if name
+    }
     own = {name for name in names if name.isupper()}
     return (names - own).union(*(_places(part, _bank(part)[name.lower()]) for name in own))
 
@@ -89,6 +99,7 @@ def test_every_place_of_a_text_is_given(part):
 
 def test_every_text_is_used_and_shared_ones_have_one_home():
     used = {part: {key.split(".")[0] for key, *_ in ASKED[part]} for part in BANK}
+    used["warnings"] |= {*WARNINGS}
     for part, texts_of in BANK.items():
         taken = re.findall(r"\{([A-Z0-9_]+)\}", " ".join(_strings(texts_of)))
         used[part].update(name.lower() for name in taken)
@@ -97,6 +108,56 @@ def test_every_text_is_used_and_shared_ones_have_one_home():
         shown = everywhere if part == "common" else used[part]
         assert sorted(set(texts_of) - shown) == [], f"texts of {part}.toml that nothing shows"
         assert part == "common" or not set(texts_of) & set(BANK["common"]), part
+
+
+WARNINGS = {code: text for code, text in BANK["warnings"].items() if isinstance(text, dict)}
+"""The warnings' words, by code, or by the name of other words that ``told`` is given."""
+
+
+def _warned() -> list[tuple[set[str], set[str] | None, str]]:
+    """Return, for each call of ``told``, the words it can ask for, its values, and where it is."""
+    found = []
+    for path, source in _modules():
+        tree = ast.parse(source)
+        named = {
+            target.id: node.value.value
+            for node in tree.body
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+            for target in node.targets
+            if isinstance(target, ast.Name)
+        }
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or getattr(node.func, "id", "") != "told":
+                continue
+            given = {k.arg: k.value for k in node.keywords}
+            code, other = node.args[0], given.pop("text", None)
+            key = code.value if isinstance(code, ast.Constant) else named.get(ast.unparse(code))
+            keys = {n.value for n in ast.walk(other or code) if isinstance(n, ast.Constant)}
+            keys = {k for k in (key, *keys) if k in WARNINGS}
+            found.append(
+                (keys, None if None in given else set(given), f"{path.name}:{node.lineno}")
+            )
+    return found
+
+
+def test_every_place_of_a_warning_is_given():
+    for keys, values, where in _warned():
+        for key in keys if values is not None else ():
+            assert values == _places("warnings", WARNINGS[key]), f"{where}: {key!r}"
+        if values and not keys:  # a code known at run time: some warning takes these values
+            assert values in [_places("warnings", w) for w in WARNINGS.values()], where
+
+
+def test_every_warning_of_the_bank_is_given_and_says_what_to_do():
+    said = "".join(source for _, source in _modules())
+    for code, text in WARNINGS.items():
+        assert {*text} == {"message", "action"}, code
+        assert f'"{code}"' in said or code in said or code.endswith(("_with_data", "_stores")), code
+
+
+def test_a_warning_can_have_a_place_of_any_name():
+    said = told("W_REPEAT_MISSING_CONDITIONS", key="R1", value="drug")
+    assert said.message == "Replicate R1 has no folder of drug."
 
 
 def test_a_text_agrees_with_its_number():
@@ -125,7 +186,7 @@ def f(n):
 def test_a_long_table_is_folded_with_its_rows_and_columns_named():
     rows = [(str(n), "a<b") for n in range(LONG_TABLE + 1)]
     folded = table_html(("image", "why"), rows)
-    assert "<details><summary>Details: 21 rows (image, why)</summary>" in folded
+    assert "<details><summary>Show the table: 21 rows, with image, why</summary>" in folded
     assert folded.count("<tr>") == len(rows) + 1
     assert "<details>" not in table_html(("image", "why"), rows[1:])
 

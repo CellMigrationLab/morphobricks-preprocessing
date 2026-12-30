@@ -19,10 +19,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from ._report_text import texts
 from .physical_sizes import PIXEL_SIZE_TOLERANCE, _same_length, pixel_size_groups
 from .pixel_shapes import square_pixels
 from .recorded_sizes import HEADER, PIXELS, RecordedSize, header_sizes
-from .validation import ValidationIssue, agree, plural, warning
+from .validation import ValidationIssue, plural, told
+
+say = texts("warnings")
 
 if TYPE_CHECKING:
     from .metadata import TiffMetadata
@@ -122,21 +125,7 @@ def _invalid_issue(
     if not found:
         return []
     details = "; ".join(f"{path}: {problem}" for path, problem in found.items())
-    whose = agree(found, "this image's", "these images'")
-    return [
-        warning(
-            "invalid_physical_calibration",
-            f"{plural(len(found), 'image')} {agree(found, 'gives', 'give')} a calibration in "
-            f"{agree(found, 'its', 'their')} metadata that cannot be used ({details}). The "
-            f"sizes it gives are not used: {agree(found, 'this image is', 'these images are')} "
-            "uncalibrated on those axes, and no size is substituted.",
-            list(found),
-            f"Correct the calibration in {whose} metadata (for OME-Zarr images, the "
-            "coordinateTransformations), or state "
-            f"{agree(found, 'its', 'their')} pixel sizes in calibration.csv (the 'calibrate' "
-            "command).",
-        )
-    ]
+    return [told("invalid_physical_calibration", list(found), n=len(found), details=details)]
 
 
 def _shape_issues(
@@ -162,46 +151,16 @@ def _shape_issues(
             detail = f"X {x!r}, Y {y!r} micrometres"
             near = square_pixels(x, y)
             (near_square if near else non_square)[f.relative_path] = detail
-    issues = []
-    if partial:
-        issues.append(
-            warning(
-                "partial_pixel_size",
-                f"{plural(len(partial), 'image')} {agree(partial, 'has', 'have')} a pixel size "
-                f"along only one of X and Y ({_listed(partial)}). Bricks that measure lengths "
-                "will refuse such an image: a partial calibration is never completed or "
-                "approximated.",
-                list(partial),
-                "State both sizes in calibration.csv (the 'calibrate' command), or state both "
-                "as pixels to measure in pixels.",
-            )
-        )
-    if non_square:
-        issues.append(
-            warning(
-                "non_square_pixels",
-                f"{plural(len(non_square), 'image')} {agree(non_square, 'has', 'have')} pixels "
-                f"that are not square: the Y and X sizes differ by more than 0.1 % of the larger "
-                f"({_listed(non_square)}). Bricks that measure lengths (perimeter, Feret "
-                "diameter, axis lengths) will refuse such an image; nothing is approximated.",
-                list(non_square),
-                "If the pixels are square, state both sizes, equal, in calibration.csv (the "
-                "'calibrate' command). No action needed if no lengths are measured.",
-            )
-        )
-    if near_square:
-        issues.append(
-            warning(
-                "near_square_pixels",
-                f"{plural(len(near_square), 'image')} {agree(near_square, 'has', 'have')} Y and "
-                f"X sizes that differ by 0.1 % or less ({_listed(near_square)}). "
-                "They are square (0.1 % of the larger size): bricks measure at both exact "
-                "sizes, never at their mean.",
-                list(near_square),
-                "No action needed.",
-            )
-        )
-    return issues
+    found = {
+        "partial_pixel_size": partial,
+        "non_square_pixels": non_square,
+        "near_square_pixels": near_square,
+    }
+    return [
+        told(code, list(images), n=len(images), listed=_listed(images))
+        for code, images in found.items()
+        if images
+    ]
 
 
 def _shown(micrometers: float | None) -> str:
@@ -253,24 +212,17 @@ def _different_issue(
         for sizes in by_role.values()
         for size in sizes.values()
     )
-    where = ", from the image metadata and calibration.csv," if stated else " in the image metadata"
-    message = (
-        f"The physical pixel sizes{where} differ ("
-        + "; ".join(descriptions)
-        + f"; sizes within {PIXEL_SIZE_TOLERANCE:.1%} of each other count as the same). "
-        "Objects then look larger or smaller in some images than in others."
-    )
-    if drift:
-        message += (
-            " Where the sizes change by small steps, each image has the size of another "
-            "one, so no image stands out and none is listed for that size."
+    return [
+        told(
+            "different_pixel_sizes",
+            sorted(set(differing)),
+            where=say("sizes_from")[stated],
+            described="; ".join(descriptions),
+            tolerance=PIXEL_SIZE_TOLERANCE,
+            drift=say("sizes_drift") if drift else "",
+            stated=say("sizes_check")[stated],
         )
-    action = (
-        "No action needed if the images were acquired with different objectives on "
-        "purpose. Otherwise check the microscope settings or the metadata of these "
-        "images" + (", or the sizes stated in calibration.csv." if stated else ".")
-    )
-    return [warning("different_pixel_sizes", message, sorted(set(differing)), action)]
+    ]
 
 
 def _differences(
@@ -318,23 +270,13 @@ def _missing_issue(
         return []
     paths = sorted({path for found in missing.values() for path in found})
     in_pixels = [path for path in paths if any(s.source == PIXELS for s in by_role[path].values())]
-    message = (
-        "The " + " and the ".join(missing) + f" {agree(missing, 'is', 'are')} known for some "
-        "images but not for others, so it cannot be checked that they match."
-    )
-    if in_pixels:
-        message += (
-            f" {plural(len(in_pixels), 'of these images is', 'of these images are')} measured "
-            "in pixels, as calibration.csv states."
-        )
     return [
-        warning(
+        told(
             "missing_pixel_size",
-            message,
             paths,
-            "If you know the sizes, state them in calibration.csv (the 'calibrate' command), or "
-            "export these images again with their metadata. If pixels are enough, there is "
-            "nothing to do.",
+            names=" and the ".join(missing),
+            n=len(missing),
+            pixels=say("sizes_in_pixels", n=len(in_pixels)) if in_pixels else "",
         )
     ]
 
@@ -365,32 +307,16 @@ def _unit_issue(
     details = "; ".join(f"{path} ({_describe_units(units)})" for path, units in found.items())
     axes = {axis for units in found.values() for axis, _ in units}
     return [
-        warning(
+        told(
             "unsupported_pixel_size_unit",
-            f"{plural(len(found), 'image')} {agree(found, 'gives', 'give')} a pixel size, "
-            f"z-step or time step in a unit that is not supported, or without a unit: {details}. "
-            + "".join(_SUPPORTED[kind] for kind in ("XYZ", "T") if axes & set(kind))
-            + "These sizes are not converted: the images are treated as uncalibrated on those "
-            "axes.",
             list(found),
-            "No action needed if the physical size does not matter. Otherwise export these "
-            "images again with the pixel size in a supported unit"
-            + (
-                ". The time step (T) cannot be stated in calibration.csv ('calibrate' fixes "
-                "only the spatial axes): correct the T metadata and export the images again."
-                if "T" in axes
-                else ", or state it in calibration.csv (the 'calibrate' command)."
-            ),
+            n=len(found),
+            details=details,
+            supported=(say("unit_xyz") if axes & set("XYZ") else "")
+            + (say("unit_t") if "T" in axes else ""),
+            other=say("unit_time") if "T" in axes else say("unit_state"),
         )
     ]
-
-
-_SUPPORTED = {
-    "XYZ": "Only pm, angstrom, nm, micrometre (um, micron), mm, cm and m are converted. ",
-    "T": "A time step is read only in nanoseconds, microseconds, milliseconds, seconds, minutes "
-    "or hours. ",
-}
-"""The units read, named in ``unsupported_pixel_size_unit`` for the axes it names (ASCII)."""
 
 
 def _describe_units(units: Sequence[tuple[str, str]]) -> str:

@@ -31,7 +31,7 @@ from ..planes import (
     Plane,
     iter_xyc_planes,
 )
-from ..validation import ValidationIssue, error, plural, warning
+from ..validation import ValidationIssue, error, told, warning
 
 
 @dataclass(frozen=True)
@@ -204,14 +204,7 @@ def _pixel_issues(records: list[PlaneRecord]) -> list[ValidationIssue]:
     if with_non_finite:
         total = sum(h.non_finite_pixel_count for _, h in channels)
         issues.append(
-            warning(
-                "non_finite_pixels",
-                f"{plural(len(with_non_finite), 'image')} contain {plural(total, 'pixel')} that "
-                "are not numbers or infinite (NaN, ±infinity). They are left out of the "
-                "histograms and counted separately.",
-                with_non_finite,
-                "No action needed if these values mark missing data.",
-            )
+            told("non_finite_pixels", with_non_finite, n=len(with_non_finite), pixels=total)
         )
     empty = [rel for rel, h in channels if h.is_empty]
     if empty and len(empty) == len(channels):
@@ -225,16 +218,7 @@ def _pixel_issues(records: list[PlaneRecord]) -> list[ValidationIssue]:
         )
     elif empty:
         planes = {r.plane_id for r in records if any(h.is_empty for h in r.histograms)}
-        issues.append(
-            warning(
-                "no_finite_pixels",
-                f"{plural(len(planes), 'plane')} have no finite pixel values in at least one "
-                "channel. These channels are kept in the table with zero counts and left out "
-                "of group statistics.",
-                sorted(set(empty)),
-                "No action needed if these planes are expected to be empty.",
-            )
-        )
+        issues.append(told("no_finite_pixels", sorted(set(empty)), n=len(planes)))
     return issues
 
 

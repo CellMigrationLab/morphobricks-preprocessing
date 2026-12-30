@@ -26,7 +26,7 @@ from pathlib import Path
 from .axes import AxisMapping, AxisReview
 from .plane_errors import PlaneReadError
 from .planes import DEFAULT_MEMORY_LIMIT, format_bytes
-from .validation import ValidationIssue, plural, warning
+from .validation import ValidationIssue, told
 from .windows import CHUNK_FIX, _source, smallest_window_memory
 from .zarr_input import is_zarr_store
 
@@ -92,15 +92,13 @@ def check_window_chunks(
         return []
     largest = max(need for _, need in found)
     return [
-        warning(
+        told(
             CODE,
-            f"{plural(len(found), 'OME-Zarr image')} cannot be read in windows within the memory "
-            f"limit of {format_bytes(memory_limit)}: the chunks are so large that even a window "
-            f"of one pixel needs up to {format_bytes(largest)} (a chunk is decoded whole). "
-            "Preprocessing reads them, but a later brick that reads windows (a patch-window "
-            "route) will refuse them.",
             [rel for rel, _ in found],
-            CHUNK_FIX,
+            n=len(found),
+            limit=format_bytes(memory_limit),
+            largest=format_bytes(largest),
+            fix=CHUNK_FIX,
         )
     ]
 

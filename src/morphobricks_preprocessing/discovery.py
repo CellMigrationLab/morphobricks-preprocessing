@@ -36,7 +36,7 @@ from . import validation
 from .image_names import is_image_file_name, is_system_name, position_id
 from .links import LinkGuard, experiment_not_found_issues, relative_inside, sorted_entries
 from .mask_names import mask_name_issues, too_deep_action
-from .validation import ValidationIssue, agree, error, has_errors, plural, warning
+from .validation import ValidationIssue, agree, error, has_errors, plural, told
 from .zarr_input import is_zarr_name
 
 logger = logging.getLogger(__name__)
@@ -538,29 +538,9 @@ class _Walker:
                 )
             )
         if self.non_tiff:
-            issues.append(
-                warning(
-                    "non_tiff_file",
-                    f"{plural(len(self.non_tiff), 'file')} "
-                    f"{agree(self.non_tiff, 'is', 'are')} not in a format that is read "
-                    "(TIFF, Aperio SVS or OME-Zarr) and will not be analysed.",
-                    self.non_tiff,
-                    "No action needed if these are not images. Convert images in other "
-                    "formats to TIFF or OME-Zarr to include them.",
-                )
-            )
+            issues.append(told("non_tiff_file", self.non_tiff, n=len(self.non_tiff)))
         if self.empty:
-            issues.append(
-                warning(
-                    "empty_folder",
-                    f"{plural(len(self.empty), 'folder')} "
-                    f"{agree(self.empty, 'contains', 'contain')} no images "
-                    "and no subfolders and will not be analysed.",
-                    self.empty,
-                    "No action needed if this is expected. Otherwise add the missing images "
-                    "or remove the folders.",
-                )
-            )
+            issues.append(told("empty_folder", self.empty, n=len(self.empty)))
         if self.outside_leaf:
             issues.append(
                 # An error (owner, October 2026): a folder holding images and subfolders

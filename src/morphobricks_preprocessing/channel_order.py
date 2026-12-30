@@ -14,6 +14,7 @@ import re
 from collections.abc import Collection, Iterable, Iterator, Sequence
 from difflib import get_close_matches
 
+from ._report_text import texts
 from .description import Description
 from .description_identity import nfc
 from .discovery import DiscoveryResult
@@ -21,15 +22,12 @@ from .metadata import TiffMetadata
 from .physical_check import declared_units, discovered_units
 from .rgb_override import RGB
 from .shell_words import quote_word
-from .validation import ValidationIssue, agree, plural, warning
+from .validation import ValidationIssue, agree, plural, told
+
+say = texts("warnings")
 
 CHANNEL_ORDER_DIFFERS = "channel_order_differs_from_header"
 CHANNEL_NOT_IN_HEADER = "channel_name_not_in_header"
-_CORRECT = (
-    "before the description is published, describe again with it; after that, correct the "
-    "channels in the notebook, or describe into a new output folder."
-)
-
 Named = tuple[tuple[str, ...], tuple[str | None, ...]]
 """The channel IDs of an image's unit and the names in its header, both in stored order."""
 
@@ -139,16 +137,7 @@ def unknown_name_issues(
     if not unknown:
         return []
     listed = " / ".join(dict.fromkeys(unknown.values()))
-    return [
-        warning(
-            CHANNEL_NOT_IN_HEADER,
-            f"{', '.join(unknown)} {agree(unknown, 'is', 'are')} not among the channel names in "
-            f"the image headers ({listed}).",
-            (),
-            f"If it is a typing error, use the right name: {_CORRECT} If it is your own name for "
-            "the channel, nothing needs to be done.",
-        )
-    ]
+    return [told(CHANNEL_NOT_IN_HEADER, n=len(unknown), channels=", ".join(unknown), listed=listed)]
 
 
 def describe_warnings(
@@ -173,22 +162,14 @@ def _issue(named: Named, paths: list[str]) -> ValidationIssue:
     listed = ", ".join(name or "(no name)" for name in names)
     how = "the same channels in another order" if same else "some of them in another order"
     fix = f" (--channels {quote_word(','.join(order))})" if same else ""
-    return warning(
+    return told(
         CHANNEL_ORDER_DIFFERS,
-        f"The channels may be swapped. Your channel list is {', '.join(channels)}, but the "
-        f"{agree(paths, 'header', 'headers')} "
-        f"of {plural(len(paths), 'image')} {agree(paths, 'names', 'name')} "
-        f"{'the same channel more than once' if repeated else how}: {listed}. Your list is used, "
-        "so if it is in the wrong order, the values of each of these channels are another "
-        "channel's.",
         paths,
-        (
-            "The header cannot give the right order, because it repeats a name: look it up where "
-            f"the images were acquired. If your list is wrong, use the right order: {_CORRECT} "
-            if repeated
-            else f"If the header is right, use its order{fix}: {_CORRECT} "
-        )
-        + "If your list is right, nothing needs to be done.",
+        n=len(paths),
+        channels=", ".join(channels),
+        listed=listed,
+        how="the same channel more than once" if repeated else how,
+        order=say("order_unknown") if repeated else say("order_from_header", fix=fix),
     )
 
 

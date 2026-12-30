@@ -1,0 +1,482 @@
+# The warnings of the checks, by their code: ``message`` says what was found, ``action`` what
+# the user can do about it. The run's report, the command line, the notebook and the report page
+# all read them from here (``validation.told``). A warning informs and guides: it never decides
+# for the user. The codes and what triggers a warning are in Python.
+
+# Said in several warnings.
+compare_files = """
+compare its number of files and bytes with the original's, and copy it again if they differ."""
+read_whole = """
+Nothing needs to be done. To read the planes whole, which is faster, raise the memory limit to \
+{largest} or more if this computer has enough memory."""
+correct_channels = """
+before the description is published, describe again with it; after that, correct the channels in \
+the notebook, or describe into a new output folder."""
+order_from_header = "If the header is right, use its order{fix}: {CORRECT_CHANNELS}"
+order_unknown = """
+The header cannot give the right order, because it repeats a name: look it up where the images \
+were acquired. If your list is wrong, use the right order: {CORRECT_CHANNELS}"""
+not_an_image = """
+{n:,} {n:excluded path does/excluded paths do} not match any analysed image of the experiment."""
+chunks_not_stored = """
+The OME-Zarr image {path}: {n:,} of {total:,} {total:chunk/chunks} {n:is/are} not stored ({share})"""
+chunks_read_as = """
+zarr reads them as {value}, and the run counts those pixels so in the histograms and the image QC."""
+
+# Parts of a warning that is not always the same.
+unsure_glass = """
+ Its bare glass is not clear, so pale tissue may have been counted as glass: the image shows \
+whether this is true."""
+sizes_drift = """
+ Where the sizes change by small steps, each image has the size of another one, so no image \
+stands out and none is listed for that size."""
+sizes_from = [" in the image metadata", ", from the image metadata and calibration.csv,"]
+sizes_check = [".", ", or the sizes stated in calibration.csv."]
+sizes_in_pixels = """
+ {n:,} {n:of these images is/of these images are} measured in pixels, as calibration.csv states."""
+unit_xyz = "Only pm, angstrom, nm, micrometre (um, micron), mm, cm and m are converted. "
+unit_t = """
+A time step is read only in nanoseconds, microseconds, milliseconds, seconds, minutes or hours. """
+unit_state = ", or state it in calibration.csv (the 'calibrate' command)."
+unit_time = """
+. The time step (T) cannot be stated in calibration.csv ('calibrate' fixes only the spatial \
+axes): correct the T metadata and export the images again."""
+stained_pixels = "Measured on the stained pixels, without the bare glass."
+both_kinds_in = " Both kinds are in the same {places}."
+
+[unbalanced_images]
+message = """
+The number of images differs strongly between conditions and biological repeats: the median is \
+{median:,} {median:image/images}, but {described}. Groups with more images weigh more when their \
+pixels are pooled."""
+action = """
+No action needed if this is expected. Otherwise check whether images are missing, misplaced or \
+duplicated in these folders."""
+
+[repeat_missing_conditions]
+message = """
+{n:,} {n:biological repeat is/biological repeats are} not found in every condition: {described}. \
+{n:It is/They are} still used, with the conditions that have them."""
+action = """
+No action needed if a repeat was not acquired for every condition. If the same repeat has a \
+different folder name in another condition, pair the folders on the notebook's Replicates page \
+and save the experiment description again (Check and save)."""
+
+[damaged_images_left_out]
+message = """
+{n:,} {n:image/images} cannot be read and {n:was/were} left out: {listed}. The file may be \
+damaged or incomplete. Such an image is missing from every result. It is never counted as a field \
+without objects."""
+action = "Copy or export the damaged images again, then run again: the next run reads them."
+
+[non_tiff_file]
+message = """
+{n:,} {n:file is/files are} not in a format that is read (TIFF, Aperio SVS or OME-Zarr) and will \
+not be analysed."""
+action = """
+No action needed if these are not images. Convert images in other formats to TIFF or OME-Zarr to \
+include them."""
+
+[empty_folder]
+message = """
+{n:,} {n:folder contains/folders contain} no images and no subfolders and will not be analysed."""
+action = """
+No action needed if this is expected. Otherwise add the missing images or remove the folders."""
+
+[missing_zarr_chunks]
+message = """
+{CHUNKS_NOT_STORED}; {CHUNKS_READ_AS} Writers usually leave out empty regions; an interrupted copy or download also loses \
+chunks, and the files do not tell which."""
+action = """
+Nothing to do if its writer left out empty regions (most writers do). If the image was copied or \
+downloaded, {COMPARE_FILES}"""
+
+[missing_zarr_chunks_with_data]
+message = """
+{CHUNKS_NOT_STORED} where the next pyramid level stores data; {CHUNKS_READ_AS} Writers usually leave out empty \
+regions, also next to data, but these may be lost: an interrupted copy or download loses chunks."""
+action = "If the image was copied or downloaded, {COMPARE_FILES}"
+
+[different_sizes]
+message = """
+The images have different widths or heights (height x width in pixels): {summary}. They can still \
+be processed together."""
+action = """
+No action needed if the sizes are expected, for example images cropped differently. Otherwise \
+check that these images were acquired with the same camera settings."""
+
+[different_plane_counts]
+message = """
+The images have different numbers of planes ({described}). Every plane is still analysed, but \
+images with more planes weigh more in pooled statistics."""
+action = """
+No action needed if this is expected, for example time series of different lengths. Otherwise \
+check that these images were acquired with the same time points."""
+
+[missing_frame_interval]
+message = """
+The time between frames is recorded for {known} of {total:,} time series but not for \
+{n:,} {n:other/others}, so these cannot be compared with the rest."""
+action = """
+If you know the time between frames, export these images again with their metadata (OME \
+TimeIncrement or ImageJ finterval). If not, there is nothing to do: rates in time units can be \
+compared between the images whose time is known."""
+
+[different_frame_intervals]
+message = """
+The time between frames differs {between}: {parts} (times within {tolerance:.0%} of each other \
+count as the same). Anything measured per frame, such as a speed or a rate, then means something \
+different in these images."""
+action = """
+No action needed if the images were acquired at different rates on purpose: speeds and other \
+rates in time units can still be compared. Otherwise check the acquisition settings or the \
+metadata of these images."""
+
+[different_z_steps]
+message = """
+The Z step (the distance between planes) differs {between}: {parts} (steps within \
+{tolerance:.0%} of each other count as the same). Anything counted in planes, such as a depth or \
+a volume, then means something different in these images."""
+action = """
+No action needed if the images were acquired with different Z steps on purpose: depths and \
+volumes in micrometres can still be compared. Otherwise check the acquisition settings, the \
+metadata of these images or the Z steps stated in calibration.csv."""
+
+[axes_not_named]
+message = """
+{n:,} {n:image/images} do not name their axes in their metadata ({details}). {confirmed}"""
+action = """
+Check the roles with the preview. Before segmenting these images in other tools, consider saving \
+named-axis copies (OME-TIFF) with the convert command, so every tool reads the same axes."""
+
+[link_outside_folder]
+message = """
+{n:,} {n:link/links} in the {what} {n:leads/lead} outside it (link -> resolved target). Followed: \
+the files behind {n:it/them} are read, fingerprinted and recorded as any other, but they could be \
+changed or moved through their other path; a changed file is refused when the run is opened."""
+action = """
+Nothing to do if the targets stay where they are. To keep the data with the run, move (do not \
+copy) it into the {what} and remove the links."""
+
+[hard_linked_file]
+message = """
+{n:,} {n:file/files} in the {what} {n:has/have} other names (hard links), perhaps outside it: the \
+file can change through a name the run does not see. It is read and checked as any other file."""
+action = "Replace the hard link with a copy if the file may change through its other names."
+
+[mask_folder_in_experiment]
+message = """
+{n:,} {n:folder/folders} inside the experiment {n:is/are} named like a masks folder and \
+{n:holds/hold} files named as masks of the images ({listed}). They are analysed as images, with \
+the folder as a condition or repeat."""
+action = """
+If they are masks, move the folder out of the experiment folder and give it as the masks folder. \
+If they are images, rename the folder."""
+
+[projection_masks_3d]
+message = """
+Masks of type {types} for {n:,} {n:mask/masks} have depth slices (Z). Masks are never projected (a \
+projected label image merges different objects): the images were projected, these masks were not \
+carried to the copies."""
+action = """
+Create new 2-D masks from the projected images and give them to the run on the copies. Keep the \
+3-D masks with the original images: a run that pairs them with the projected copies refuses them."""
+
+[planes_read_in_blocks]
+message = """
+The planes of {n:,} {n:image/images} are too large to read whole within the limit of {limit}: one \
+plane would need up to {largest}, so blocks are read (exactly the same pixels)."""
+action = "{READ_WHOLE}"
+
+[planes_measured_in_blocks]
+message = """
+The planes of {n:,} {n:image/images} are too large to measure whole within the limit of {limit}: \
+one channel and its histogram would need up to {largest}, so blocks are read (exactly the same \
+histograms). Reading all channels without a histogram needs another amount."""
+action = "{READ_WHOLE}"
+
+[masks_on_projected_images]
+message = """
+{n:,} {n:mask is/masks are} paired with images that are {method} projections of Z-stacks. Masks \
+are never projected: they are used as they are, and nothing says they were drawn on the {method} \
+projection. A label image has no meaningful maximum, mean or sum, so a mask made on the stack \
+would not describe these images."""
+action = """
+Check that the masks were made on, or for, the {method} projections. The run records this warning \
+and the method in the manifest."""
+
+[RUN_FOLDER_VERSION]
+message = """
+RUN_FOLDER_VERSION: {manifest} was written by another preprocessing (run manifest version \
+{found}; this one reads {reads}). The axes, excluded images, masks folder and settings of that \
+run are not taken over: an image it left out is analysed unless you exclude it again."""
+action = "{give_again}"
+
+[mask_status_not_recorded]
+message = """
+The masks were read from {folder}, not from the masks folder the run in this output folder \
+recorded, so their checks are not recorded as the run's: {status_file} and any earlier \
+mask_relationships.json are left as they were, no mask_relationships.json is written for these \
+masks, and the report shows no relationships for them."""
+action = """
+To check the run's masks, run the mask step on the masks folder the run recorded; to use these \
+masks, run preprocessing with this masks folder, then the mask step."""
+
+[mask_over_read_limit]
+message = """
+Some masks keep all their depth slices or time points together, so opening one of them needs more \
+than {limit} of memory. This step could read them with the higher memory limit you gave, but the \
+next steps and the other bricks will refuse them, whatever the limit."""
+action = "{fixes}. Then run preprocessing and this step again."
+
+[mask_in_inspection_folder]
+message = """
+{n:,} {n:TIFF file/TIFF files} in the folder of tissue-mask's pictures {n:is/are} not one of its \
+pictures and will not be used: nothing in that folder is read as a mask."""
+action = "Move the masks to their mask type's folders: <type>/<condition>/.../<image>.tif."
+
+[mask_outside_type_folder]
+message = """
+{n:,} {n:file/files} in the masks folder {n:is/are} not masks and will not be used."""
+action = """
+Keep only masks there: Nuclei/<condition>/.../<image>.tif, or <condition>/.../<image>_Nuclei.tif."""
+
+[mask_without_image]
+message = """
+{n:,} {n:file/files} in the masks folder {n:matches/match} no image of the experiment (same \
+folders and image name) and will not be used."""
+action = "Check the folder names and file names against the experiment."
+
+[mask_without_image_stores]
+message = """
+{n:,} {n:OME-Zarr mask/OME-Zarr masks} in the masks folder will not be used: OME-Zarr masks are \
+not read from the masks folder."""
+action = """
+Save these masks as TIFF files, or as label images inside the OME-Zarr images."""
+
+[mask_of_excluded_image]
+message = """
+{n:,} {n:mask/masks} belong to excluded images (or could belong only to excluded images) and are \
+not used."""
+action = "Nothing to do; analyse the images again to use their masks."
+
+[mask_missing]
+message = """
+{n:,} {n:image has/images have} no {mask_type} mask; their {mask_type} objects cannot be measured."""
+action = "Add the {mask_type} masks of these images, or exclude the images."
+
+[default_cap_read_serially]
+message = """
+{n:,} {n:image/images} need more working memory to read than the default memory cap allows: up to \
+{largest}, with {reserve} of the {cap} cap (half the memory available when the run started) kept \
+for the run itself. The run read one image at a time instead of stopping; the outputs are the \
+same with any number of images read at once. It is recorded in run_execution.json."""
+action = """
+Nothing to do. To read several at once, give a larger memory cap (max_ram, --max-ram) if this \
+computer has the memory; a cap you give stops the run instead."""
+
+[channel_name_not_in_header]
+message = """
+{channels} {n:is/are} not among the channel names in the image headers ({listed})."""
+action = """
+If it is a typing error, use the right name: {CORRECT_CHANNELS} If it is your own name for the \
+channel, nothing needs to be done."""
+
+[channel_order_differs_from_header]
+message = """
+The channels may be swapped. Your channel list is {channels}, but the {n:header/headers} of \
+{n:,} {n:image names/images name} {how}: {listed}. Your list is used, so if it is in the wrong \
+order, the values of each of these channels are another channel's."""
+action = "{order} If your list is right, nothing needs to be done."
+
+[chunks_too_large_for_windows]
+message = """
+{n:,} {n:OME-Zarr image/OME-Zarr images} cannot be read in windows within the memory limit of \
+{limit}: the chunks are so large that even a window of one pixel needs up to {largest} (a chunk \
+is decoded whole). Preprocessing reads them, but a later brick that reads windows (a patch-window \
+route) will refuse them."""
+action = "{fix}"
+
+[non_finite_pixels]
+message = """
+{n:,} {n:image/images} contain {pixels:,} {pixels:pixel/pixels} that are not numbers or infinite \
+(NaN, ±infinity). They are left out of the histograms and counted separately."""
+action = "No action needed if these values mark missing data."
+
+[no_finite_pixels]
+message = """
+{n:,} {n:plane/planes} have no finite pixel values in at least one channel. These channels are \
+kept in the table with zero counts and left out of group statistics."""
+action = "No action needed if these planes are expected to be empty."
+
+[excluded_images]
+message = """
+{n:,} {n:image is/images are} excluded as requested and will not be analysed. Their rows from \
+earlier runs are removed."""
+action = "Remove them from the exclusion list to analyse them again."
+
+[excluded_path_not_found]
+message = "{NOT_AN_IMAGE}"
+action = "Check the spelling of the paths; they are relative to the experiment folder."
+
+[excluded_folder]
+message = "{NOT_AN_IMAGE}"
+action = """
+Give the path of each image to leave out, relative to the experiment folder: only single images \
+can be excluded, and a folder excludes nothing."""
+
+[calibration_axis_absent]
+message = """
+calibration.csv states a {axes} size for {n:,} {n:image/images} that have no such axis: {listed}. \
+No size is recorded for an axis an image does not have."""
+action = """
+No action needed if the statement is meant for other images (for example a statement for the \
+whole experiment). Otherwise give it a narrower target, or remove it."""
+
+[calibration_differs_from_header]
+message = """
+calibration.csv states pixel sizes that differ from the image metadata of {n:,} {n:image/images}: \
+{listed}. The stated sizes are used."""
+action = """
+No action needed if the image metadata are wrong. Otherwise correct or remove the statements in \
+calibration.csv."""
+
+[invalid_physical_calibration]
+message = """
+{n:,} {n:image gives/images give} a calibration in {n:its/their} metadata that cannot be used \
+({details}). The sizes it gives are not used: {n:this image is/these images are} uncalibrated on \
+those axes, and no size is substituted."""
+action = """
+Correct the calibration in {n:this image's/these images'} metadata (for OME-Zarr images, the \
+coordinateTransformations), or state {n:its/their} pixel sizes in calibration.csv (the \
+'calibrate' command)."""
+
+[partial_pixel_size]
+message = """
+{n:,} {n:image has/images have} a pixel size along only one of X and Y ({listed}). Bricks that \
+measure lengths will refuse such an image: a partial calibration is never completed or \
+approximated."""
+action = """
+State both sizes in calibration.csv (the 'calibrate' command), or state both as pixels to measure \
+in pixels."""
+
+[non_square_pixels]
+message = """
+{n:,} {n:image has/images have} pixels that are not square: the Y and X sizes differ by more than \
+0.1 % of the larger ({listed}). Bricks that measure lengths (perimeter, Feret diameter, axis \
+lengths) will refuse such an image; nothing is approximated."""
+action = """
+If the pixels are square, state both sizes, equal, in calibration.csv (the 'calibrate' command). \
+No action needed if no lengths are measured."""
+
+[near_square_pixels]
+message = """
+{n:,} {n:image has/images have} Y and X sizes that differ by 0.1 % or less ({listed}). They are \
+square (0.1 % of the larger size): bricks measure at both exact sizes, never at their mean."""
+action = "No action needed."
+
+[different_pixel_sizes]
+message = """
+The physical pixel sizes{where} differ ({described}; sizes within {tolerance:.1%} of each other \
+count as the same). Objects then look larger or smaller in some images than in others.{drift}"""
+action = """
+No action needed if the images were acquired with different objectives on purpose. Otherwise check \
+the microscope settings or the metadata of these images{stated}."""
+
+[missing_pixel_size]
+message = """
+The {names} {n:is/are} known for some images but not for others, so it cannot be checked that \
+they match.{pixels}"""
+action = """
+If you know the sizes, state them in calibration.csv (the 'calibrate' command), or export these \
+images again with their metadata. If pixels are enough, there is nothing to do."""
+
+[unsupported_pixel_size_unit]
+message = """
+{n:,} {n:image gives/images give} a pixel size, z-step or time step in a unit that is not \
+supported, or without a unit: {details}. {supported}These sizes are not converted: the images are \
+treated as uncalibrated on those axes."""
+action = """
+No action needed if the physical size does not matter. Otherwise export these images again with \
+the pixel size in a supported unit{other}"""
+
+[W_AXIS_UNCALIBRATED]
+message = """
+{n:,} {n:image has/images have} no pixel size in a length unit such as micrometres along {axes} \
+({each}). Intensities are not affected, but lengths and areas in these images can only be given \
+in pixels."""
+action = """
+If you know the size, state it on the notebook's pixel size card, with the calibrate command or \
+in calibration.csv, then run preprocessing again. If pixels are enough, there is nothing to do."""
+
+[W_MIXED_PLANES_AND_VOLUMES]
+message = """
+The run holds both {volumes:,} {volumes:volume/volumes} (Z-stacks) and {planes:,} \
+{planes:plane image/plane images}.{where} Volumes have no histograms or QC metrics. Tools that \
+need one kind per run, such as MorphoFeature, refuse this run as it stands."""
+action = """
+Split it into two experiments, or project the stacks (convert --project). If your next tool takes \
+both kinds, there is nothing to do."""
+
+[conversion_source_changed]
+message = """
+{n:,} {n:source image/source images} changed or went missing in {source} after these named-axis \
+copies were made. The copies hold the images as they were converted."""
+action = """
+If the originals were corrected or replaced, convert them again into a new folder and run \
+preprocessing on that one."""
+
+[svs_baseline_only]
+message = """
+Only the full-resolution baseline image of {n:,} {n:Aperio SVS slide/Aperio SVS slides} is \
+analysed: the reduced resolution levels and the associated images ({names}) are not read."""
+action = "No action needed if the baseline is the image to analyse."
+
+[saturated_signal]
+message = """
+Image {image}, channel {channel}: {share:.3g} % of its signal is at the highest value the files \
+can hold, above the limit of {limit:g} %. The signal is the pixels above the image's own \
+threshold, {signal:.3g} % of the image; of all its pixels, {all:.3g} % are saturated."""
+action = """
+Saturated pixels have lost their true intensity, so this stain is brighter in this image than the \
+values say: keep that in mind when you compare it with others. {CHECK_OUTLINES} Next time, a lower \
+exposure or laser power avoids it."""
+
+[tissue_mostly_lost]
+message = """
+Image {image}: tissue covers {own:.3g} % of it, less than {part} the {others:.3g} % in the middle \
+one of the other {n} images of condition '{condition}', biological repeat '{repeat}'.{unsure}"""
+action = """
+Open the image: was the tissue torn off, folded or out of the field? If so, you can leave the \
+image out, or say that only what is left was measured. If the sample is small, or this field has \
+little tissue, it is as good as the others."""
+
+[partial_channel_coverage]
+message = """
+Some biological repeats have a channel in only some of their wells or dishes (partial presence). \
+Their images are measured as acquired: the missing channel is blank in the histogram table, never \
+zero."""
+action = """
+No action needed for this run. Later analyses that pool such a channel over a whole repeat refuse \
+it (A_SCOPE_INCOMPLETE) unless you choose to use only the wells or dishes that have it; that \
+choice is recorded."""
+
+[channel_missing_from_repeats]
+message = """
+Some channels were not imaged in every biological repeat. The images are measured as acquired: \
+the missing channel is blank in the histogram table, never zero."""
+action = """
+Check that the channels of each folder are declared correctly. If they are, no action is needed \
+for this run: a result about such a channel rests only on the biological repeats that have it."""
+
+[W_UNUSED_CHANNEL]
+message = "The label {key} is declared, but no folder's channels use it."
+action = ""
+
+[W_REPEAT_MISSING_CONDITIONS]
+message = "Replicate {key} has no folder of {value}."
+action = ""
+
+[W_REFERENCE_UNPAIRED]
+message = "{key} and {value}, the condition it is compared against, share no replicate."
+action = ""

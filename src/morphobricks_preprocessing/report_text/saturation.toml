@@ -67,7 +67,7 @@ background is left out."""
 steps = [
     """
 In these images the true brightness of this channel is higher than measured, so comparisons of
-brightness are not reliable. {check_outlines}""",
+brightness are not reliable. {CHECK_OUTLINES}""",
     """
 If you image again: lower the exposure, the laser power or the detector gain until no pixel is at
 the highest value.""",
@@ -85,7 +85,7 @@ Look up how many bits the camera or detector had: 1,023 is 10 bits, 4,095 is 12,
 (65,472, 65,520 and 65,532 where the values were multiplied to fill 16 bits).""",
     """
 If it is its limit, comparisons of the brightness of this channel in these images are not reliable.
-{check_outlines}""",
+{CHECK_OUTLINES}""",
     "If you image again: lower the exposure, the laser power or the detector gain.",
 ]
 short = "{images} may be cut off at the highest value of the camera"

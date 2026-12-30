@@ -34,7 +34,7 @@ class _Text(Formatter):
             source = folder / f"{name}.toml"
             self.texts |= tomllib.loads(source.read_text(encoding="utf-8"))
 
-    def say(self, key: str, **values: object) -> Words:
+    def say(self, key: str, /, **values: object) -> Words:
         """Return what ``key`` holds, its places filled (``table.name`` for a text of a table)."""
         found = self.texts
         for name in key.split("."):

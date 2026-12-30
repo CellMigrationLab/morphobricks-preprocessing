@@ -12,7 +12,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from .validation import ValidationIssue, plural, warning
+from .validation import ValidationIssue, plural, told
 
 
 @dataclass(frozen=True)
@@ -28,16 +28,13 @@ class ImageStep:
 class StepWords:
     """How a kind of step is compared and named in its warnings.
 
-    ``name`` starts the message (``"time between frames"``), ``text`` writes one step and
-    ``ending`` says the tolerance and why a difference matters.
+    ``code`` is the warning's, with its words in ``report_text/warnings.toml``, and ``text``
+    writes one step.
     """
 
     code: str
-    name: str
     tolerance: float
     text: Callable[[float], str]
-    ending: str
-    action: str
 
 
 ROUNDING = 1e-9
@@ -71,11 +68,12 @@ def step_warnings(images: Iterable[ImageStep], words: StepWords) -> list[Validat
         parts = "; ".join(_group_text(group, words) for group in groups)
         whose = f"the condition {condition}" if condition else "the experiment folder"
         found.append(
-            warning(
+            told(
                 words.code,
-                f"The {words.name} differs between the images of {whose}: {parts}{words.ending}",
                 sorted(image.path for group in groups[1:] for image in group),
-                words.action,
+                between=f"between the images of {whose}",
+                parts=parts,
+                tolerance=words.tolerance,
             )
         )
     return [*found, *_between(agreed, words)]
@@ -102,11 +100,12 @@ def _between(agreed: Mapping[str, Sequence[ImageStep]], words: StepWords) -> lis
         for group in groups
     )
     return [
-        warning(
+        told(
             words.code,
-            f"The {words.name} differs between conditions: {parts}{words.ending}",
             sorted(i.path for group in groups[1:] for c in group for i in agreed[c]),
-            words.action,
+            between="between conditions",
+            parts=parts,
+            tolerance=words.tolerance,
         )
     ]
 
