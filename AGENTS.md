@@ -1,5 +1,7 @@
 # AGENTS.md — MorphoBricks preprocessing
 
+To **use** the program for an analysis, read [docs/usage.md](docs/usage.md); this file is for changing the code.
+
 The entry point for coding agents (and people) changing
 [CellMigrationLab/morphobricks-preprocessing](https://github.com/CellMigrationLab/morphobricks-preprocessing).
 It says what the package is, which document is authoritative for what, and the rules that

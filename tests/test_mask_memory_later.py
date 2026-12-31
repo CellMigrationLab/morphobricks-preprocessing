@@ -57,7 +57,9 @@ def test_the_mask_step_warns_of_a_mask_that_later_reads_refuse(
     with pytest.raises(MaskMemoryError, match="it does not help when the mask is read afterwards"):
         RunInputs.open(out).read_mask(image, "tumor_region", t=1)
     assert main(["masks", "--output", str(out), "--memory-limit", "1048576GiB"]) == 0
-    assert "the next steps will refuse them, whatever the limit" in " ".join(capsys.readouterr().out.split())
+    assert "the next steps will refuse them, whatever the limit" in " ".join(
+        capsys.readouterr().out.split()
+    )
 
 
 def test_no_header_is_opened_for_the_warning_within_the_usual_limit(
