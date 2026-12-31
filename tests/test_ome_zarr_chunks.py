@@ -141,7 +141,8 @@ def test_the_same_image_in_one_chunk_per_plane_is_named_and_refused(tmp_path):
     assert window_chunk_need(path, MAPPING, limit) > 4 * PLANE
     (issue,) = check_window_chunks(root, {rel: MAPPING}, memory_limit=limit)
     assert issue.code == CODE and not issue.is_error and issue.paths == (rel,)
-    assert "even a window of one pixel" in issue.message
+    assert "cannot be read in parts" in issue.message
+    assert "reading one pixel needs up to" in issue.message
     assert "convert the original images again into a new folder" in issue.action
     assert "1024 x 1024" in issue.action
     with pytest.raises(WindowMemoryError) as opened:
@@ -165,7 +166,7 @@ def test_check_warns_about_a_slide_stored_in_one_chunk_per_plane(tmp_path, capsy
     capsys.readouterr()
     assert main(["check", str(root), "--output", str(out)]) == 0  # a warning, not an error
     text = capsys.readouterr().out
-    assert "2 OME-Zarr images cannot be read in windows within the memory limit of 1.0 GiB" in text
+    assert "2 OME-Zarr images cannot be read in parts within the memory limit of 1.0 GiB" in text
     assert "  - a/slide.zarr\n  - b/slide.zarr" in text
     assert "convert the original images again" in text
     report = json.loads((out / "discovery_report.json").read_text(encoding="utf-8"))

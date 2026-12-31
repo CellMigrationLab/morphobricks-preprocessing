@@ -31,8 +31,8 @@ no_parent = """
 {child} in {parent}: {n:,} of {of:,} {child} {of:label/labels} overlap two or more {parent} \
 labels equally; no parent was assigned"""
 cycle = """
-{names} each lie inside one another ({links}), which cannot be: check that the right files are in \
-each mask folder. They are shown together below."""
+Warning (mask_hierarchy_cycle): {names} each lie inside one another ({links}), which cannot be: \
+check that the right files are in each mask folder. They are shown together below."""
 thresholds = "Thresholds: {thresholds}"
 defaults = "the defaults."
 others_default = "{changed}; the others the defaults."

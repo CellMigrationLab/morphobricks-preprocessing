@@ -457,7 +457,7 @@ What the masks look like and how they relate: the tables of the page and of the 
 - `through`: (through another mask)
 - `not_described`: not described yet
 - `no_parent`: [child] in [parent]: 3 of 3 [child] labels overlap two or more [parent] labels equally; no parent was assigned
-- `cycle`: [names] each lie inside one another ([links]), which cannot be: check that the right files are in each mask folder. They are shown together below.
+- `cycle`: Warning (mask_hierarchy_cycle): [names] each lie inside one another ([links]), which cannot be: check that the right files are in each mask folder. They are shown together below.
 - `others_default`: [changed]; the others the defaults.
 
 ## masks.toml

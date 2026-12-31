@@ -196,7 +196,8 @@ class _Reader:
             near = SEARCHED * (box[1] - box[0]) if not _close(shot) else max(height, width)
             whole = middle(height, width, min(height, near), min(width, near))
             plane = _Place(wanted, z, t, whole, box_grid(whole, shot.side))
-            box, part = self._edge(shot, plane, box)
+            if _close(shot) or box != whole:  # a picture of the whole image needs no search
+                box, part = self._edge(shot, plane, box)
         sides = (shot.side,) if sparse is None else (shot.side, sparse)
         grids = [box_grid(box, side, least) for side in sides]
         place = _Place(wanted, z, t, box, grids[0])

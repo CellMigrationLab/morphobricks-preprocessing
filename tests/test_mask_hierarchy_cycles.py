@@ -46,8 +46,8 @@ def test_two_masks_inside_each_other_are_a_named_cycle():
     assert r.hierarchy_cycles == (("A", "B"),)
     lines = mask_hierarchy_lines(r)
     (warning,) = warnings(lines)
-    assert "A, B form a cycle (A in B; B in A)" in warning
-    assert "no parent-child hierarchy can be inferred" in warning
+    assert "A, B each lie inside one another (A in B; B in A), which cannot be" in warning
+    assert "check that the right files are in each mask folder" in warning
     assert lines[1:] == ["    [cycle: A, B]"]
 
 
