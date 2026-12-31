@@ -28,7 +28,6 @@ the notebook's *Masks* answer.
 from __future__ import annotations
 
 import os
-import re
 import unicodedata
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -38,7 +37,7 @@ from ._io import write_text_atomic
 from .describe_ids import reasons
 from .description import Description, DescriptionError, Mask
 from .description_rules import REPRESENTATIONS
-from .draft_ids import id_problems, propose_id
+from .draft_ids import free_id, id_problems, propose_id
 from .ignored_masks import (
     IGNORED_FILENAME,
     IgnoredMasksError,
@@ -83,15 +82,6 @@ def _fold(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
 
 
-def _free_id(source_type: str, used: Collection[str]) -> str:
-    """Return a valid example ID made from the mask type's own name that no mask type uses."""
-    base = re.sub(r"[^A-Za-z0-9]+", "_", source_type).strip("_")[:30]
-    folded = {_fold(name) for name in used}
-    stems = [f"{base}_mask", f"Mask_{base}", "Mask"]  # Mask_2, Mask_3, ... are valid
-    names = [*stems[:2], *(f"{s}_{n}" for n in range(2, len(folded) + 3) for s in stems)]
-    return next(n for n in names if _fold(n) not in folded and not id_problems("masks", n))
-
-
 def _mask_id(item: MaskDeclaration, used: Collection[str] = ()) -> str:
     """Return the ID of ``item``: the one given, else the folder name when it is a valid ID.
 
@@ -107,7 +97,7 @@ def _mask_id(item: MaskDeclaration, used: Collection[str] = ()) -> str:
     proposal = propose_id("masks", item.source_type)
     if proposal is None:
         codes = id_problems("masks", item.source_type)
-        free = _free_id(item.source_type, used)
+        free = free_id("masks", item.source_type, used)
         example = quote_word(f"{item.source_type}={item.representation}:{free}")
         raise MaskDeclarationRefused(
             f"The mask type {item.source_type!r} needs a different ID ({', '.join(codes)}). "

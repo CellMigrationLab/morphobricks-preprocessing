@@ -34,6 +34,10 @@ Function                    Reads                                       Writes
 :func:`register_field` registers one new image of a described, preprocessed experiment as a small
 run of its own, while others are still being acquired (experimental).
 
+Two functions do all of the above in one call, for a short form in an image viewer:
+:func:`prepare_open_image` (the image that is open, as a run folder of one image) and
+:func:`prepare_folder` (:class:`FolderAnswers`; with ``check`` it only looks).
+
 After preprocessing: :func:`register_masks` (``declare-masks``), :func:`validate_masks`
 (``masks``), :func:`generate_tissue_masks` (``tissue-mask``) and :func:`segment_dataset` (the
 Cellpose notebook's batch); stated pixel sizes (:func:`calibration_entry`,
@@ -63,6 +67,7 @@ from .dataset_describe import (
     register_dataset,
 )
 from .dataset_field import FieldRefused, RegisteredField, register_field
+from .dataset_folder import FolderAnswers, FolderRow, PreparedFolder, prepare_folder
 from .dataset_mask_convert import MaskConversion, MasksNotConverted, convert_masks
 from .dataset_masks import (
     NO_MASKS,
@@ -74,6 +79,8 @@ from .dataset_masks import (
     register_masks,
     validate_masks,
 )
+from .dataset_open_image import PreparedImage, prepare_open_image
+from .dataset_prepare import NotPrepared
 from .dataset_run import (
     AXES_MISFIT,
     AXES_NEEDED,
@@ -148,6 +155,8 @@ __all__ = [
     "DraftExists",
     "DraftIncomplete",
     "FastStatements",
+    "FolderAnswers",
+    "FolderRow",
     "LayoutAnswer",
     "MaskAnswer",
     "MaskConversion",
@@ -157,8 +166,11 @@ __all__ = [
     "MasksNotConverted",
     "MaskValidation",
     "MasksNotRegistered",
+    "NotPrepared",
     "OpenQuestion",
     "OutputLockedError",
+    "PreparedFolder",
+    "PreparedImage",
     "PreprocessingPlan",
     "Projection",
     "Publication",
@@ -178,6 +190,8 @@ __all__ = [
     "describe_dataset",
     "generate_tissue_masks",
     "plan_preprocessing",
+    "prepare_folder",
+    "prepare_open_image",
     "preprocess_dataset",
     "preview_conversion",
     "read_calibration",
