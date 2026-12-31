@@ -1541,11 +1541,14 @@ with another version, keeps the findings of §14 alone.
 planes that the run found (`run.twice_step`): `version`; `pairs`, each with its two `images`, `found`
 (`same_pixels_twice`, `same_field_twice`, or `same_values` when the pixels could not be compared), `how` (as
 it is, turned or mirrored), `score` (0 to 1), `channel` and `spots`; and `not_compared`, the images
-that could not be searched for the same field, with the reason. All images of one pixel size are
-compared by their bright spots, so a field moved, turned or shared in part is found: `spots` then says
-how many are `matched` of those `shared`, the `share` of the field in common, the `turn` in degrees
-without its direction and the `shift` in pixels, and `score` is the part that meets. Where an image has
-too few spots, `spots` is null and `score` is the likeness of the small copies in the least alike
+that were not compared with all others for the same field, with the reason. Images of one pixel size
+are compared by their bright spots, so a field moved, turned or shared in part is found: a pair's
+`spots` then says how many are `matched` of those `shared`, the `share` of the field in common, the
+`turn` in degrees without its direction, the `shift` in pixels and, where the images were hardly moved,
+in which channels their small copies are `alike` and `differ`; `score` is the part that meets. The
+field `spots` beside `pairs` holds the bright spots of each image (`small_copy.packed`), with which a
+later run compares new images without reading the earlier ones again. Where an image has too few spots,
+a pair's `spots` is null and `score` is the likeness of the small copies in the least alike
 `channel`. Three images alike are two pairs. No warning, exit code, table or exclusion depends on it.
 
 | Rule | Detail |

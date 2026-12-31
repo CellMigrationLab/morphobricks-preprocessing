@@ -164,7 +164,11 @@ def how_found(flag: Flag) -> str:
         return say("how")[flag.measure]
     by = dict(flag.spots)
     turned = say("turned_by", turn=by["turn"]) if by["turn"] >= TURNED else ""
-    return say("spots_meet", matched=by["matched"], shared=by["shared"], share=by["share"]) + turned
+    told = say("spots_meet", matched=by["matched"], shared=by["shared"], share=by["share"]) + turned
+    if by["differ"]:
+        alike = ", ".join(by["alike"] or [flag.channel])
+        told += say("channels_differ", alike=alike, differ=", ".join(by["differ"]))
+    return told
 
 
 def questions_text(flag: Flag) -> str:

@@ -5,8 +5,8 @@ Moved from ``run.py`` (PP-3).
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +20,7 @@ from ..axes import (
 )
 from ..histogram_pools import compact
 from ..illumination import TileMeans, one_image
-from ..image_points import reduction, spots
+from ..image_points import spots
 from ..image_qc import ImageQc, PlaneQc
 from ..image_qc_table import QcRow
 from ..manifest import (
@@ -86,7 +86,7 @@ def _read_file(
     settings: RunSettings,
     position: str,
     channels: tuple[str, ...],
-    spotted: Collection[str] = (),
+    spotted: Mapping[str, int] | None = None,
 ) -> tuple[list[PlaneRecord], list[NarrowRange], list[QcRow], dict[str, SmallCopy]]:
     """Histogram every XYC plane of ``path``, recording the rows under the source ``rel``.
 
@@ -96,7 +96,8 @@ def _read_file(
     whose range check found the central range too narrow, by channel ID, and the image QC
     row of every channel plane, measured in the same pass (contract §19), and the small copy
     of each channel (:mod:`..small_copy`; the median of its frames), with its bright spots for the
-    channels ``spotted``, which are given for an image of one plane only.
+    channels ``spotted``, which are given for an image of one plane only, each with how many pixels
+    along a side make one of the reduced image.
 
     A channel that cannot be measured fails the image (Spec ADR 0003 HV3); the other planes
     are measured still, so that :class:`ChannelReadError` names every failed one.
@@ -115,7 +116,7 @@ def _read_file(
             try:
                 channel_plane = plane.channel(c)
                 in_blocks.append(channel_plane.in_blocks)
-                measured.append(_measure(channel_plane, settings, channels[c] in spotted))
+                measured.append(_measure(channel_plane, settings, (spotted or {}).get(channels[c])))
             except PlaneReadError as exc:
                 # Measure on, so that the error names every failed plane (HV3); none of
                 # this image's rows is used.
@@ -152,24 +153,23 @@ def _read_file(
 
 def _one_copy(frames: list[SmallCopy]) -> SmallCopy:
     """Return the small copy of a channel, over the frames of the image."""
-    return SmallCopy(one_image([frame.tiles for frame in frames]), frames[0].spots)
+    return replace(frames[0], tiles=one_image([frame.tiles for frame in frames]))
 
 
 def _measure(
-    plane: Plane, settings: RunSettings, spotted: bool = True
+    plane: Plane, settings: RunSettings, by: int | None = None
 ) -> tuple[PlaneHistogram, RangeCheck | None, ImageQc, SmallCopy]:
     """Return a channel plane's histogram, range check, QC metrics and small copy, in one read.
 
-    Its bright spots are looked for when ``spotted``. The QC sums and the small copy are taken from
-    the blocks of the histogram's first pass over the plane, so no pixel is read again for them
-    (contract §19).
+    Its bright spots are looked for in the plane reduced by ``by``, if any. The QC sums and
+    the small copy are taken from the blocks of the histogram's first pass over the plane, so no
+    pixel is read again for them (contract §19).
     """
     transposed = plane.reader is not None and plane.reader.transposed
     qc = PlaneQc(plane.shape, plane.dtype, transposed)
     tiles = TileMeans(plane.shape, plane.dtype)
-    by = reduction(plane.shape)
-    grid = tuple(max(1, side // by) for side in plane.shape)
-    reduced = TileMeans(plane.shape, plane.dtype, grid) if spotted else None
+    grid = tuple(max(1, side // (by or 1)) for side in plane.shape)
+    reduced = TileMeans(plane.shape, plane.dtype, grid) if by else None
     passes = []
 
     def blocks() -> Iterator[np.ndarray]:
@@ -187,7 +187,7 @@ def _measure(
     histogram, check = histogram_with_range_check(
         blocks, plane.dtype, settings.bin_count, settings=settings.histogram
     )
-    copy = SmallCopy(tiles.finish(), spots(None if reduced is None else reduced.means()))
+    copy = SmallCopy(tiles.finish(), spots(None if reduced is None else reduced.means()), by or 1)
     return histogram, check, qc.finish(histogram), copy
 
 

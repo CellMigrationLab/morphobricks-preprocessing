@@ -21,17 +21,19 @@ class SmallCopy:
     """One channel of an image: ``GRID`` x ``GRID`` tile means, and its bright spots.
 
     ``tiles`` is None where the light check cannot use the image. ``spots`` are those of an image
-    of one plane (:func:`.image_points.spots`); none of a film or a stack.
+    of one plane (:func:`.image_points.spots`); none of a film or a stack. They were looked for in
+    the image reduced by ``by`` (:func:`.image_points.reductions`).
     """
 
     tiles: np.ndarray | None
     spots: np.ndarray
+    by: int = 1
 
 
-def packed(copies: Mapping[str, SmallCopy]) -> dict[str, list[str | None]]:
+def packed(copies: Mapping[str, SmallCopy]) -> dict[str, list[str | int | None]]:
     """Return an image's small copies as JSON data (:func:`unpacked` reads them back)."""
     return {
-        channel: [None if a is None else _text(a, kind) for a, kind in _parts(copy)]
+        channel: [*(None if a is None else _text(a, kind) for a, kind in _parts(copy)), copy.by]
         for channel, copy in copies.items()
     }
 
@@ -44,16 +46,17 @@ def _text(values: np.ndarray, kind: str) -> str:
     return base64.b64encode(values.astype(kind).tobytes()).decode()
 
 
-def unpacked(data: Mapping[str, list[str | None]]) -> dict[str, SmallCopy]:
+def unpacked(data: Mapping[str, list[str | int | None]]) -> dict[str, SmallCopy]:
     """Return the small copies :func:`packed` gave; ValueError for anything else."""
     found = {}
-    for channel, (tiles, spots) in data.items():
+    for channel, (tiles, spots, by) in data.items():
         grid = None
         if tiles is not None:
             raw = base64.b64decode(tiles, validate=True)
             grid = np.frombuffer(raw, "<f2").reshape(GRID, GRID).astype("f2")
         raw = base64.b64decode(spots, validate=True)
-        found[channel] = SmallCopy(grid, np.frombuffer(raw, "<f4").reshape(-1, 2).astype("f4"))
+        places = np.frombuffer(raw, "<f4").reshape(-1, 2).astype("f4")
+        found[channel] = SmallCopy(grid, places, int(by))
     return found
 
 

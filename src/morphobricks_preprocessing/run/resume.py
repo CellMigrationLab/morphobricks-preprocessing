@@ -135,6 +135,8 @@ class FileJob:
         one (:mod:`._damaged_step`): they count as read, not as resumed.
     reads
         What the registration of one image already read of it (:mod:`.image_reads`), or None.
+    earlier_stain
+        The channel in which the earlier run looked for bright spots, or None.
     stain
         The channel to look for bright spots in; :func:`new_rows` makes it.
     """
@@ -147,6 +149,7 @@ class FileJob:
     full: bool
     _already_read: frozenset[str] = frozenset()
     reads: ImageReads | None = None
+    earlier_stain: str | None = None
     stain: SpotStain = field(default_factory=lambda: SpotStain({}, ()))
 
 
@@ -207,7 +210,7 @@ def new_rows(
     -------
     NewRows
     """
-    job = replace(job, stain=SpotStain(job.entries, to_read))
+    job = replace(job, stain=SpotStain(job.entries, to_read, job.earlier_stain if keep else None))
     found = NewRows()
     staged, found.discarded = load_staged(job.output)
     volumes, volumes_discarded = load_staged_volumes(job.output)

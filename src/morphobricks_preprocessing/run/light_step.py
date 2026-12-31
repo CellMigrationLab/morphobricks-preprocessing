@@ -15,6 +15,7 @@ from ..image_type import RGB
 from ..manifest_files import FileEntry
 from ..manifest_volume import VOLUME
 from ..small_copy import SmallCopy
+from .spot_stain import image_size
 from .state import RunState
 from .steps import Rows
 
@@ -36,11 +37,10 @@ def light_step(run: RunState, rows: Rows) -> dict:
 
 def light_image(entry: FileEntry, group: str, copies: Mapping[str, SmallCopy] | None) -> LightImage:
     """Return one analysed image as the check groups it."""
-    sizes = dict(zip(entry.roles, entry.shape, strict=True))
     return LightImage(
         entry.relative_path,
         group,
-        (int(sizes["Y"]), int(sizes["X"])),
+        image_size(entry),
         tuple(entry.channel_ids),
         volume=entry.image_kind == VOLUME,
         light=None if copies is None else {name: c.tiles for name, c in copies.items()},

@@ -218,7 +218,7 @@ From another reduced image of about 512 pixels, `image_points.spots` takes the b
 channel (`run.spot_stain` chooses it from a sample). A run keeps both for each image
 (`small_copy.SmallCopy`, staged with its rows). They tell images that show one field, or a part of
 it: `image_points` matches the spots, by groups of four after NucleiSky, `image_twice` compares the
-small copies where an image has too few spots, and `run/twice_step.py` also reads the few images
+small copies where an image has too few spots or nothing moved, and `run/twice_step.py` also reads the few images
 with equal histograms to find turned or mirrored copies. Both go into the run's report. The other
 checks of single images need no pixel and are made from the recorded outputs: `image_focus`,
 `image_groups` (unlike the others of the repeat, with normalization's rule for brightness),
