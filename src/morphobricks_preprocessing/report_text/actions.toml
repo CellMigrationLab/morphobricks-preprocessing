@@ -96,6 +96,9 @@ nothing_else = "Nothing else was flagged by"
 nothing_flagged = "No check flagged anything to look at."
 few_checks = " the few checks that were made."
 see_below = "See below what was checked, and what could not be."
+before_comparing = """
+Before you compare conditions, look at {those}: {n:it/each} can look like a difference between
+conditions, or hide one."""
 title = "Before you analyse: {count} to look at{apart}"
 
 [repeats]

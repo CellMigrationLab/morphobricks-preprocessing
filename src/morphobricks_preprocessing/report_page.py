@@ -18,7 +18,7 @@ from pathlib import Path
 from ._report_text import texts
 from .discovery_report import REPORT_HTML_FILENAME
 from .manifest_volume import VOLUME
-from .report_findings import ReportFinding, ReportFindings, findings_of, is_to_solve
+from .report_findings import ReportFindings, findings_of, is_to_solve
 from .report_kit import (
     card,
     chip,
@@ -84,45 +84,37 @@ TITLE = say("title")
 
 @dataclass(frozen=True)
 class Report:
-    """The page, and what is recorded beside it: the findings its list was drawn from."""
+    """The page, and what is recorded beside it: the findings of its cards."""
 
     page: str
     findings: ReportFindings
 
 
-def _first(
-    inputs: PageInputs, found: Sequence[Action], findings: Sequence[ReportFinding], linked: bool
-) -> str:
-    """Return which cards to solve before conditions are compared; empty with one condition.
+def _compares(inputs: PageInputs) -> bool:
+    """Return True when the run holds conditions to compare."""
+    return len({f.labels[0] for f in inputs.manifest.files}) > 1
 
-    The list is drawn from ``findings``, the ones recorded beside the page: one per card to
-    solve, in the order of the cards.
+
+def _first(inputs: PageInputs, found: Sequence[Action]) -> str:
+    """Return how many cards to solve before conditions are compared; empty with one condition.
+
+    Which ones is said once, in the list of the cards (:func:`.report_page_actions.todo_card`).
     """
-    places = [i for i, a in enumerate(found, 1) if is_to_solve(a)]
-    those = list(zip(places, findings, strict=True))
-    if len({f.labels[0] for f in inputs.manifest.files}) < 2:
+    if not _compares(inputs):
         return ""
+    count = sum(map(is_to_solve, found))
     every = all(f.image_kind == VOLUME for f in inputs.manifest.files)  # no quality was checked
     gap = say("cannot_say_nothing") if every else not_looked_text(inputs)
     unread = f" {gap}" if gap else ""
-    if not those:
+    if not count:
         return f"<p>{say('compare_nothing_to_solve', unread=esc(unread))}</p>"
-    items = "".join(
-        f'<li><a href="#action-{i}">{esc(finding.title)}</a></li>'
-        if linked
-        else f"<li>{esc(finding.title)}</li>"
-        for i, finding in those
-    )
-    return (f"<p>{say('compare_solve_first')}</p><ul>{items}</ul>") + (
-        f"<p>{esc(gap)}</p>" if every else ""
-    )
+    return f"<p>{say('compare_solve_first', n=count)}</p>" + (f"<p>{esc(gap)}</p>" if every else "")
 
 
 def _checked_card(
     inputs: PageInputs,
     sections: Sequence[Section],
     found: Sequence[Action],
-    findings: Sequence[ReportFinding],
     linked: bool = True,
 ) -> str:
     """Return what was checked with nothing found, and what could not be checked.
@@ -145,7 +137,7 @@ def _checked_card(
         )
 
     body = f"<p>{say('compare_answer', comparison_text=esc(comparison_text(inputs)))}</p>"
-    body += _first(inputs, found, findings, linked)
+    body += _first(inputs, found)
     if smaller := smaller_text(inputs.findings.smaller, inputs.limits):
         body += f"<p>{say('small_between_images', smaller=esc(smaller))}</p>"
     body += f"<p>{say('light', light_text=esc(light_text(inputs)))}</p>"
@@ -318,7 +310,7 @@ def only_findings(inputs: PageInputs, outputs: Sequence[str]) -> Report:
 def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> Report:
     """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
     sections, figures, found, recorded = _found(inputs, outputs)
-    page = _html(inputs, (sections, figures), found, recorded.findings, shown, extra)
+    page = _html(inputs, (sections, figures), found, shown, extra)
     return Report(page, recorded)
 
 
@@ -334,7 +326,6 @@ def _html(
     inputs: PageInputs,
     details: tuple[Sequence[Section], Figures],
     found: Sequence[Action],
-    findings: Sequence[ReportFinding],
     shown: str,
     extra: str,
 ) -> str:
@@ -343,8 +334,8 @@ def _html(
     overviews = _overviews(inputs, sections, found)
     cards = [
         experiment_card(inputs, found),
-        todo_card(found, gap=gap),
-        _checked_card(inputs, sections, found, findings) + _left_out(inputs) + extra,
+        todo_card(found, gap=gap, compares=_compares(inputs)),
+        _checked_card(inputs, sections, found) + _left_out(inputs) + extra,
     ]
     cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
     cards += [o.card for o in overviews]
@@ -394,8 +385,8 @@ def _html(
     )
     first = [
         cards[0],
-        todo_card(found, False, gap),
-        _checked_card(inputs, sections, found, findings, False),
+        todo_card(found, False, gap, _compares(inputs)),
+        _checked_card(inputs, sections, found, False),
     ]
     return page_html(TITLE, header, nav[:3], [*first, note], ("", ""), sha)
 

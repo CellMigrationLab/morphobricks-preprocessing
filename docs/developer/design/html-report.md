@@ -166,7 +166,8 @@ size of the images (section 3b) when images differ.
   PNG under a picture, Data (CSV) under a table. The files are made in the browser from the page, in
   its light colours. The PDF holds a picture of the figure; the SVG is the drawing.
 - **Names of objects.** A text says the names given to the masks (Cells, Lanes), or "object".
-- **What can look like a difference.** "Before you compare" lists the cards to solve first, without
+- **What can look like a difference.** The end of the list "Before you analyse" names the cards to solve before
+  conditions are compared, by their number; "What was checked" says how many there are and links to it, without
   those on something alike in all images (`Action.compare`): unnamed axes, extra mask files, a pixel
   size or Z step that every image lacks.
 - **Folds.** The camera's offset and the background are in every fold: said where a fold stands.
@@ -205,7 +206,8 @@ real runs and approved it. The page is now, in this order:
    to highest) and flagged images, and, only when there is something, what to check in the row (many cells
    may have no outline; the masks of some images may be wrong); one line on what can be compared. Conditions can differ, so no
    number of outlines is given over all of them.
-2. **Before you analyse: N things to look at.** One line per action, each a link to its card.
+2. **Before you analyse: N things to look at.** One numbered line per action, each a link to its card. The only
+   list of them on the page.
 3. **What was checked.** The sentence on comparing conditions; the sections with nothing found
    (green only under the rule above), then those not checked or checked in part.
 4. **One card per action** (`report_page_actions`): what was found, *What to do* in two or three

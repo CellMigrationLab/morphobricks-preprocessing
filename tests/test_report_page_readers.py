@@ -20,7 +20,7 @@ from morphobricks_preprocessing.illumination_text import what_to_do
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_kit import esc
-from morphobricks_preprocessing.report_page import _checked_card, _overviews, _sections
+from morphobricks_preprocessing.report_page import _overviews, _sections
 from morphobricks_preprocessing.report_page_actions import actions, todo_card
 from morphobricks_preprocessing.report_page_design import (
     NOT_DESCRIBED,
@@ -288,9 +288,7 @@ def test_what_was_not_checked_is_not_counted_among_the_things_to_look_at():
 
 def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
     def listed(page):
-        cards = actions(page, ())
-        card = _checked_card(page, [], cards, findings_of(page, cards))
-        return card.split("Before you compare")[1]
+        return " ".join(f.title for f in findings_of(page, actions(page, ())))
 
     page = with_files(inputs, pixel_sizes=())
     assert any(a.title.startswith("Give the pixel size") for a in actions(page, ()))
@@ -302,7 +300,7 @@ def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
     issue = {"code": "axes_not_named", "severity": "warning", "message": "M.", "paths": []}
     page = replace(inputs, run_report={"issues": [{**issue, "action": "A."}]})
     assert "The files do not name their axes" in [a.title for a in actions(page, ())]
-    assert "Axes not named" not in listed(page)
+    assert "do not name their axes" not in listed(page)
 
 
 # The map and the medians ------------------------------------------------------------------------

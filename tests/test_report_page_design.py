@@ -17,8 +17,8 @@ from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.description import Repeat
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.mask_scan import PairRelation
-from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_page import _checked_card
+from morphobricks_preprocessing.report_page_actions import todo_card
 from morphobricks_preprocessing.report_page_design import (
     NOTE_CODES,
     comparison_text,
@@ -287,30 +287,35 @@ def test_names_from_folders_are_escaped_in_the_first_lines_and_the_conditions(in
     name = "<b>A & co"
     found = _design(inputs, {"r1": {name: "x", "B": "x"}, "r2": {"B": "y"}})
     assert name in comparison_text(found)
-    first = _checked_card(found, [], [], ())
+    first = _checked_card(found, [], [])
     body = conditions_section(found, Figures([], 0, [])).body
     for html in (first, body):
         assert "Can conditions be compared?" in html
         assert "&lt;b&gt;A &amp; co" in html and "<b>A" not in html
 
 
-def test_the_cards_to_solve_come_with_the_answer_on_the_repeats(inputs):
+def test_the_cards_to_solve_are_named_once_in_the_list_of_cards(inputs):
     found = _design(inputs, NINE)
     kinds = ("problem", "observe", "check", "know", "look")
     cards = [Action(kind, f"card {kind}", "", (), about=About(kind)) for kind in kinds]
 
-    def checked(page, some, linked=True):
-        return _checked_card(page, [], some, findings_of(page, some), linked)
+    def checked(page, some):
+        return _checked_card(page, [], some)
 
     card = checked(found, cards)
-    first = card[card.index("Before you compare") :]
-    assert '<a href="#action-1">card problem</a>' in first
-    assert '<a href="#action-3">card check</a>' in first
-    assert "card know" not in card and "card look" not in card
-    assert "#action" not in checked(found, cards, False)
+    assert "3 of the things to look at can look like a difference" in " ".join(card.split())
+    assert '<a href="#todo">Before you analyse</a>' in card
+    assert "#action" not in card and "card problem" not in card  # the list is not there twice
+    listed = todo_card(cards, compares=True)
+    assert all(f"<strong>{i}. card {kind}</strong>" in listed for i, kind in enumerate(kinds, 1))
+    assert "Before you compare conditions, look at 1 to 3: each can look like" in listed
+    assert "look at 1, 3: each" in todo_card([cards[0], replace(cards[1], compare=False), cards[2]],
+                                             compares=True)  # fmt: skip
+    assert "look at 1: it can" in todo_card(cards[2:], False, compares=True)
+    assert "Before you compare" not in todo_card(cards) + todo_card(cards[3:], compares=True)
     assert "found nothing that can look like a difference" in checked(found, cards[3:])
     alike = [replace(card, compare=False) for card in cards]
-    assert "#action" not in checked(found, alike)
+    assert "found nothing that can look like a difference" in checked(found, alike)
     one = _design(inputs, {"r1": {"A": "x"}})
     assert "Before you compare" not in checked(one, cards)
 

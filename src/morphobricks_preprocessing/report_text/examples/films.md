@@ -36,7 +36,9 @@ Images flagged: those far from the others in brightness, saturated, or with litt
 
 ## Before you analyse: 3 things to look at, and what was not checked
 
-⚠️ Please check1 time point darker than the one before and after, in 1 film⚠️ Please check1 of 6 films gets steadily dimmer, 2-fold or more⚠️ Please checkNo control is marked. Is DMSO the control?
+⚠️ Please check1. 1 time point darker than the one before and after, in 1 film⚠️ Please check2. 1 of 6 films gets steadily dimmer, 2-fold or more⚠️ Please check3. No control is marked. Is DMSO the control?
+
+Before you compare conditions, look at 1 to 2: each can look like a difference between conditions, or hide one.
 
 ➖ Not checked Image quality not fully checked: each film was judged as a whole, and over time only its brightness was checked: a blurred or shifted time point is not seen.
 
@@ -44,11 +46,7 @@ Images flagged: those far from the others in brightness, saturated, or with litt
 
 Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare single objects or images. Only the number of repeats is looked at here; this page does not compare the conditions. The time points of one film belong together: they are neither repeats nor separate images, so count the film once.
 
-Before you compare, look at these. Each can look like a difference between conditions, or hide one:
-
-- 1 time point darker than the one before and after, in 1 film
-
-- 1 of 6 films gets steadily dimmer, 2-fold or more
+Before you compare: 2 of the things to look at can look like a difference between conditions, or hide one. They are named at the end of the list Before you analyse.
 
 Uneven light and fixed shadows: Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
 

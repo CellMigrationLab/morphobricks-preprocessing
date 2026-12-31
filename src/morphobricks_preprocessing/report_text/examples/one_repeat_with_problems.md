@@ -40,27 +40,15 @@ This assumes: each outline is one object, and every object has one: the numbers 
 
 ## Before you analyse: 9 things to look at
 
-👁️ Look here firstThe outlines of Cells, Nuclei may not match the image in 3 images⚠️ Please checkThe same image is in two conditions⚠️ Please checkMany Cells may have no outline in drug⚠️ Please checkLook at 3 images that stand out⚠️ Please checkSaturated signal in 1 image⚠️ Please check1 image or slide file could not be read and is missing from this run (.czi)⚠️ Please checkGive the pixel size: 2 of 16 images have none⚠️ Please checkNo control is marked. Is DMSO the control?👁️ LookDo the masks follow the image?
+👁️ Look here first1. The outlines of Cells, Nuclei may not match the image in 3 images⚠️ Please check2. The same image is in two conditions⚠️ Please check3. Many Cells may have no outline in drug⚠️ Please check4. Look at 3 images that stand out⚠️ Please check5. Saturated signal in 1 image⚠️ Please check6. 1 image or slide file could not be read and is missing from this run (.czi)⚠️ Please check7. Give the pixel size: 2 of 16 images have none⚠️ Please check8. No control is marked. Is DMSO the control?👁️ Look9. Do the masks follow the image?
+
+Before you compare conditions, look at 1 to 7: each can look like a difference between conditions, or hide one.
 
 ## What was checked?
 
 Can conditions be compared? Enough biological repeats: no. You can compare Cells, Nuclei or images between conditions, as an exploration. Each condition has one biological repeat, so this cannot show that a difference is reproducible.
 
-Before you compare, look at these. Each can look like a difference between conditions, or hide one:
-
-- The outlines of Cells, Nuclei may not match the image in 3 images
-
-- The same image is in two conditions
-
-- Many Cells may have no outline in drug
-
-- Look at 3 images that stand out
-
-- Saturated signal in 1 image
-
-- 1 image or slide file could not be read and is missing from this run (.czi)
-
-- Give the pixel size: 2 of 16 images have none
+Before you compare: 7 of the things to look at can look like a difference between conditions, or hide one. They are named at the end of the list Before you analyse.
 
 Small differences between images: 2 images differ less than 2-fold from the others of the same repeat, or only by a few grey levels: not listed, all in discovery_report.txt.
 

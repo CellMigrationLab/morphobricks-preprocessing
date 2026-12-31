@@ -24,6 +24,7 @@ from .axis_check import AXES_NOT_NAMED
 from .channel_identity_text import finding_issues
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
+from .report_findings import is_to_solve
 from .report_kit import chip, esc, list_html, note_html, row_html, table_html
 from .report_page_cores import core_cards
 from .report_page_depth import ends_card
@@ -62,7 +63,7 @@ from .report_page_marks import number
 from .report_page_masks import mask_cards
 from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs, scrub
 from .report_page_objects import beside, object_counts, objects_card
-from .report_page_outlines import alone_card, empty_times_card
+from .report_page_outlines import alone_card, empty_times_card, spans
 from .report_page_repeats import (
     MEDIAN,
     fold_text,
@@ -515,12 +516,15 @@ def action_card(action: Action, index: int, total: int) -> str:
     )
 
 
-def todo_card(found: Sequence[Action], linked: bool = True, gap: str = "") -> str:
+def todo_card(
+    found: Sequence[Action], linked: bool = True, gap: str = "", compares: bool = False
+) -> str:
     """Return the page's first card: the actions, each linking to its card when it is there.
 
     ``gap`` says what had no quality check (:func:`.report_page_front.quality_gap`): the title
     names it and it is said apart from the actions, which alone are counted, so that a short or
-    empty list is not read as "all is well".
+    empty list is not read as "all is well". With ``compares``, the run holds conditions to compare:
+    the list says which cards to solve before that (:func:`.report_findings.is_to_solve`).
     """
     said = f"<p>{chip('none')} {esc(gap)}</p>" if gap else ""
     apart = say("what_not_checked") if gap else ""
@@ -535,10 +539,12 @@ def todo_card(found: Sequence[Action], linked: bool = True, gap: str = "") -> st
         row_html(
             f"action-{i}" if linked else "",
             "todo-row",
-            f"{chip(a.kind)}<strong>{esc(a.title)}</strong>",
+            f"{chip(a.kind)}<strong>{i}. {esc(a.title)}</strong>",
         )
         for i, a in enumerate(found, 1)
     )
+    if first := [i for i, a in enumerate(found, 1) if compares and is_to_solve(a)]:
+        rows += f"<p>{esc(say('before_comparing', n=len(first), those=spans(first)))}</p>"
     count = plural(len(found), "thing")
     return (
         '<section class="card" id="todo"><h2>'

@@ -32,11 +32,11 @@ from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_objects import objects_card
 from morphobricks_preprocessing.report_page_outlines import (
     Missing,
-    _spans,
     alone_card,
     empty_times_card,
     missing_outlines,
     missing_title,
+    spans,
     uncovered_line,
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
@@ -421,7 +421,7 @@ def test_time_points_without_an_outline_are_listed(inputs):
     assert card.title in [a.title for a in actions(movie(3, 0, 0, 0, 4, 0), ())]
     assert empty_times_card(movie(3, 1, 1, 1, 4, 2)) == []
     assert empty_times_card(movie(0, 0, 0, 0, 0, 0)) == []  # has a card of its own
-    assert _spans([1, 2, 5]) == "1 to 2, 5"
+    assert spans([1, 2, 5]) == "1 to 2, 5"
 
 
 def test_an_edge_of_the_region_is_shown_never_the_empty_middle():

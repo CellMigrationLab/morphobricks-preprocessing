@@ -66,11 +66,11 @@ def run(made, tmp_path):
 
 
 def _listed(output):
-    """The titles of the page's list "before you compare, look at these"."""
+    """The titles of the cards that the page says to look at before conditions are compared."""
     page = (output / "report.html").read_text(encoding="utf-8")
-    first = page[page.index("Before you compare, look at these") :]
-    first = first[: first.index("</ul>")]
-    return [unescape(title) for title in re.findall(r'<a href="#action-\d+">(.*?)</a>', first)]
+    rows = re.findall(r'class="todo-row".*?<strong>\d+\. (.*?)</strong>', page)
+    first, last = re.search(r"conditions, look at (\d+)(?: to (\d+))?:", page).groups()
+    return [unescape(title) for title in rows[int(first) - 1 : int(last or first)]]
 
 
 def _change(run, change):

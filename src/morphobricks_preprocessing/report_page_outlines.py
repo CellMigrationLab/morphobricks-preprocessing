@@ -368,15 +368,15 @@ def _alone(
 # Time points without an outline ---------------------------------------------------------------
 
 
-def _spans(numbers: Sequence[int]) -> str:
+def spans(numbers: Sequence[int]) -> str:
     """Return increasing numbers as text, consecutive ones as a span: ``1 to 4, 9``."""
-    spans: list[list[int]] = []
+    runs: list[list[int]] = []
     for n in numbers:
-        if spans and n == spans[-1][-1] + 1:
-            spans[-1] = [spans[-1][0], n]
+        if runs and n == runs[-1][-1] + 1:
+            runs[-1] = [runs[-1][0], n]
         else:
-            spans.append([n])
-    return ", ".join(" to ".join(map(str, s)) for s in spans)
+            runs.append([n])
+    return ", ".join(" to ".join(map(str, r)) for r in runs)
 
 
 def empty_times_card(inputs: PageInputs) -> list[Action]:
@@ -401,7 +401,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
         if 0 < none < every:
             titles.append(say("empty_times", name=name, none=none, every=every))
             lines += [
-                say("empty_times_listed", name=name, path=path, t=_spans(t))
+                say("empty_times_listed", name=name, path=path, t=spans(t))
                 for path, t in empty.items()
                 if t
             ]
@@ -491,5 +491,6 @@ __all__ = [
     "not_compared",
     "outlined",
     "row_marks",
+    "spans",
     "uncovered_line",
 ]
