@@ -5,7 +5,7 @@ A run keeps two things of each channel of an image it read (:mod:`.small_copy`),
 
 1. **bright spots** (:mod:`.image_points`): two images whose spots lie on each other after a turn
    and a move show one field, or share a part of it. Two images are compared in a channel both have,
-   the one with the most spots in the run;
+   the one with the best spots in the run;
 2. **small copies**, of 64 x 64 tile means (:class:`.illumination.TileMeans`), only where one of the
    two images has too few spots. Each is divided by the usual one of its channel and image size
    (from :data:`FEWEST_FLAT` images), so that uneven light and fixed dirt, the same in every image,
@@ -37,13 +37,13 @@ from scipy import ndimage
 from .illumination import GRID, LightImage
 from .image_points import (
     FEWEST_SPOTS,
-    MANY_SPOTS,
     Groups,
     Match,
     candidates,
     groups_of,
     match,
     reduction,
+    worth,
 )
 
 VERSION = "2"
@@ -298,19 +298,17 @@ def _of_one_size(members: Sequence[Copies], workers: int) -> tuple[list[Alike], 
 def _spot_groups(spots: Sequence[Mapping[str, np.ndarray]]) -> dict[str, list[Groups | None]]:
     """Return the groups of four spots of every image, for the channels to compare them in.
 
-    That with the most spots; a second one with :data:`MANY_SPOTS` in the usual image; and one more
-    for images with too few spots in those.
+    That with the best spots, and one more for images with too few spots in those before it.
     """
-    total: dict[str, int] = {}
+    total: dict[str, float] = {}
     for of in spots:
         for name, found in of.items():
-            total[name] = total.get(name, 0) + len(found)
+            total[name] = total.get(name, 0) + worth(found)
     chosen: dict[str, list[Groups | None]] = {}
     left = np.ones(len(spots), bool)
     for name in sorted(total, key=lambda name: (-total[name], name)):
-        many = len(chosen) < 2 and total[name] >= MANY_SPOTS * len(spots)
         able = np.array([len(of.get(name, ())) >= FEWEST_SPOTS for of in spots])
-        if not chosen or many or (able & left).any():
+        if (able & left).any():
             chosen[name] = [groups_of(of[name]) if name in of else None for of in spots]
             left &= ~able
     return chosen

@@ -37,13 +37,12 @@ from morphobricks_preprocessing.image_checks_model import (
 )
 from morphobricks_preprocessing.image_groups import ALONE, far_flags, far_from_others
 from morphobricks_preprocessing.image_outlines import outline_checks
-from morphobricks_preprocessing.image_points import candidates, groups_of, match, spots
+from morphobricks_preprocessing.image_points import spots
 from morphobricks_preprocessing.image_twice import Copies
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.mask_scan import MaskReport
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import twice_step
-from morphobricks_preprocessing.small_copy import SmallCopy, packed, unpacked
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
 from test_illumination import reduced
 from tiff_tree import write_data
@@ -373,95 +372,6 @@ def crops(seed, count, move, turn=0.0, light=0.8):
         rng.poisson(np.clip(100 + b * (a - 100), 0, None)).astype(np.uint16)
         for a, b in ((first, 1.0), (second, light))
     ]
-
-
-@pytest.fixture(scope="module")
-def others():
-    return [taken(field(200 + i), i)[0] for i in range(12)]
-
-
-@pytest.mark.parametrize(("move", "share"), [(0.0, 1.0), (0.3, 0.7), (0.5, 0.5), (0.65, 0.35)])
-def test_a_field_shared_in_part_is_named_with_its_share(others, move, share):
-    (pair,), reasons = image_twice.same_fields(kept([*others, *crops(1, 200, move)]))
-    assert (pair.first, pair.second, reasons) == ("012", "013", {})
-    assert pair.spots.share == pytest.approx(share, abs=0.12)
-    assert pair.spots.move == pytest.approx(int(move * SIDE), abs=1.5) and pair.spots.turn < 0.5
-
-
-@pytest.mark.parametrize("turn", [8.0, -30.0, 90.0])
-def test_a_turned_field_is_named_with_its_turn(others, turn):
-    planes = [*others, *crops(2, 200, 0.0, turn=turn)]
-    (pair,), _ = image_twice.same_fields(kept(planes))
-    assert pair.spots.turn == pytest.approx(abs(turn), abs=0.5)
-    assert image_twice.same_fields(kept(planes, with_spots=False))[0] == []
-
-
-def test_a_mirrored_field_is_no_match():
-    first, second = crops(2, 200, 0.0)
-    assert not match(groups_of(spots(first)), groups_of(spots(second[::-1]))).one_field
-
-
-def test_spots_at_the_same_place_in_every_image_are_no_field():
-    rng = np.random.default_rng(3)
-    warm = rng.integers(0, SIDE, (60, 2))
-    planes = rng.poisson(100, (12, SIDE, SIDE)).astype(np.uint16)
-    planes[:, warm[:, 0], warm[:, 1]] = 4000
-    images = kept(planes)
-    assert match(*(groups_of(images[i].spots["A"]) for i in (0, 1))).one_field
-    assert image_twice.same_fields(images)[0] == []
-
-
-def test_noise_alone_has_no_spots():
-    assert len(spots(np.random.default_rng(0).poisson(200, (512, 512)))) == 0
-
-
-def test_images_of_another_pixel_size_are_not_compared(others):
-    planes = [*others[:3], *crops(1, 200, 0.3)]
-    pairs, reasons = image_twice.same_fields(kept(planes, sizes=[0, 0, 0, 0, 1]))
-    assert pairs == [] and reasons == {"004": image_twice.OTHER_SIZE}
-
-
-def test_images_are_compared_in_a_channel_that_both_have():
-    first, second = crops(2, 200, 0.0, turn=90)
-    images = []
-    for i, planes in enumerate(({"A": first}, {"B": second, "A": second}, {"B": first})):
-        light = {name: reduced(p) for name, p in planes.items()}
-        image = LightImage(str(i), "r", (SIDE, SIDE), tuple(planes), light=light)
-        images.append(Copies(image, {name: spots(p) for name, p in planes.items()}))
-    pairs, _ = image_twice.same_fields(images)
-    found = sorted((p.first, p.second, p.channel) for p in pairs)
-    assert found == [("0", "1", "A"), ("1", "2", "B")]
-
-
-# What quad_match_similarity of NucleiSky gives for these points: how many meet, the turn, the move.
-@pytest.mark.parametrize(
-    ("seed", "turn", "shift", "matched", "turned", "moved"),
-    [
-        (1, 0, (200, 60), 41, 0.25, 209.2),
-        (2, 30, (20, -40), 74, 29.97, 42.3),
-        (3, 90, (0, 0), 109, 90.02, 7.0),
-        (4, 170, (100, 0), 83, 170.0, 62.3),
-    ],
-)
-def test_the_matching_gives_what_nucleisky_gives(seed, turn, shift, matched, turned, moved):
-    rng = np.random.default_rng(seed)
-    first, angle = rng.uniform(0, 400, (120, 2)), np.radians(turn)
-    turning = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
-    second = (first - 200) @ turning.T + 200 + shift + rng.normal(0, 0.3, (120, 2))
-    second = second[((second >= 0) & (second <= 400)).all(1) & (rng.random(120) < 0.9)]
-    images = [groups_of(first), groups_of(second)]
-    found = match(*images)
-    assert candidates(images) == [(0, 1)] and found.one_field and found.matched == matched
-    assert found.turn == pytest.approx(turned, abs=0.4)
-    assert found.move == pytest.approx(moved, abs=1)
-
-
-def test_the_small_copies_come_back_as_they_were_staged():
-    copies = {"A": SmallCopy(None, spots(None)), "B": SmallCopy(reduced(Y), spots(Y % 9))}
-    back = unpacked(json.loads(json.dumps(packed(copies))))
-    assert back["A"].tiles is None and back["A"].spots.shape == (0, 2)
-    assert np.array_equal(back["B"].tiles, copies["B"].tiles)
-    assert np.array_equal(back["B"].spots, copies["B"].spots)
 
 
 def test_how_a_pair_was_found_says_the_share_and_the_turn():

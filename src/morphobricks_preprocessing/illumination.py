@@ -136,13 +136,18 @@ class TileMeans:
             for i in range(first, last)
         ]
 
-    def finish(self) -> np.ndarray | None:
-        """Return the tile means over their median, as float16 (0.1 % steps), or None."""
+    def means(self) -> np.ndarray | None:
+        """Return the tile means as they are, or None as :meth:`finish` (any median will do)."""
         if not self.used:
             return None
         means = self.sums / np.outer(*(np.diff(edges) for edges in self.edges))
-        middle = float(np.median(means))
-        if not np.isfinite(means).all() or middle <= 0:
+        return means if np.isfinite(means).all() else None
+
+    def finish(self) -> np.ndarray | None:
+        """Return the tile means over their median, as float16 (0.1 % steps), or None."""
+        means = self.means()
+        middle = 0.0 if means is None else float(np.median(means))
+        if middle <= 0:
             return None
         return np.clip(means / middle, 0, 6e4).astype(np.float16)
 

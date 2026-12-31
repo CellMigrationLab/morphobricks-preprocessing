@@ -39,6 +39,7 @@ LEAST_PART, FEWEST_MEET, FEWEST_SPOTS, MANY_SPOTS = 0.4, 12, 8, 50
 """One field: this part of the spots in the shared area meet, and 12 spots or more (different fields
 of JUMP had 8 at most), or 8 where one image has under 50 spots (none of 373,248 pairs of quarters
 of JUMP images, of 25 spots, had 6). So 8 is also the fewest an image is compared with."""
+_AROUND = 11
 _IN_PLACE = 0.5
 _ALIKE, _AGREE, _VOTES, _TRIED = 12, 4, 6, 8
 """The most alike groups looked at for each one, and how many must agree to make a candidate; how
@@ -56,13 +57,42 @@ def spots(small: np.ndarray | None) -> np.ndarray:
     if small is None:
         return np.zeros((0, 2), np.float32)
     near = ndimage.gaussian_filter(small.astype(np.float32), SPOT)
-    # A blur of a blur: together twice the size of a spot.
-    contrast = near - ndimage.gaussian_filter(near, SPOT * 3**0.5)
-    some = contrast[::2, ::2]
-    top = contrast == ndimage.maximum_filter(contrast, int(3 * SPOT))
-    y, x = np.nonzero(top & (contrast > np.median(some) + NOISE * usual_spread(some)))
+    # The mean of 11 x 11 of these: with the first blur, about twice the size of a spot.
+    contrast = near - ndimage.uniform_filter(near, _AROUND)
+    some = contrast[::4, ::4]
+    least = max(NOISE * usual_spread(some), 1e-5 * float(near.max()))  # not a rounding error
+    y, x = _tops(contrast, float(np.median(some)) + least)
     order = np.argsort(-contrast[y, x], kind="stable")[:MOST_SPOTS]
     return np.stack([y, x], axis=1)[order].astype(np.float32)
+
+
+def _tops(values: np.ndarray, limit: float) -> tuple[np.ndarray, np.ndarray]:
+    """Return the pixels over ``limit`` that are the highest within the size of a spot.
+
+    The nearest pixels are asked first and few pixels are left after them, which is five times as
+    fast as a maximum filter.
+    """
+    reach = int(1.5 * SPOT)
+    padded = np.pad(values, reach, constant_values=-np.inf)
+    row = padded.shape[1]
+    flat = padded.ravel()
+    at = np.flatnonzero(flat > limit)
+    steps = [(y, x) for y in range(-reach, reach + 1) for x in range(-reach, reach + 1) if y or x]
+    for y, x in sorted(steps, key=lambda step: step[0] ** 2 + step[1] ** 2):
+        other = flat[at + y * row + x]
+        at = at[(flat[at] > other) | ((flat[at] == other) & ((y, x) > (0, 0)))]
+    y, x = np.divmod(at, row)
+    return y - reach, x - reach
+
+
+def worth(found: np.ndarray) -> float:
+    """Return how good the spots of an image are to match: their number, times how far apart.
+
+    Spots crowded in a few places, as in nuclei, say less of a part of the field.
+    """
+    if len(found) < 2:
+        return 0.0
+    return len(found) * float(cKDTree(found).query(found, k=2)[0][:, 1].mean())
 
 
 @dataclass(frozen=True)
@@ -227,7 +257,6 @@ def _laid(
 
 __all__ = [
     "FEWEST_SPOTS",
-    "MANY_SPOTS",
     "Groups",
     "Match",
     "candidates",
@@ -235,4 +264,5 @@ __all__ = [
     "match",
     "reduction",
     "spots",
+    "worth",
 ]

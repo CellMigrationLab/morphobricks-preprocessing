@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from morphobricks_normalization.records import PlaneRecord
@@ -40,6 +40,7 @@ from ..versions import versions_known
 from .image_reads import ImageReads
 from .preflight import Preflight
 from .rows import ChannelReadError, _read_file
+from .spot_stain import SpotStain
 from .staging import StagedFile, discard_staged, load_staged, stage_file, staging_key
 from .volume_read import mask_identity, read_volume
 from .volume_staging import (
@@ -134,6 +135,8 @@ class FileJob:
         one (:mod:`._damaged_step`): they count as read, not as resumed.
     reads
         What the registration of one image already read of it (:mod:`.image_reads`), or None.
+    stain
+        The channel to look for bright spots in; :func:`new_rows` makes it.
     """
 
     pre: Preflight
@@ -144,6 +147,7 @@ class FileJob:
     full: bool
     _already_read: frozenset[str] = frozenset()
     reads: ImageReads | None = None
+    stain: SpotStain = field(default_factory=lambda: SpotStain({}, ()))
 
 
 def changed_during_check(job: FileJob) -> list[str]:
@@ -202,6 +206,7 @@ def new_rows(
     -------
     NewRows
     """
+    job = replace(job, stain=SpotStain(job.entries, to_read))
     found = NewRows()
     staged, found.discarded = load_staged(job.output)
     volumes, volumes_discarded = load_staged_volumes(job.output)
@@ -226,10 +231,12 @@ def new_rows(
                 progress(done, len(to_read), rel)
             if not _resumed(job, rel, keys[rel], staged.get(rel), found):
                 _take(job, keys[rel], _read_checked(job, rel), found)
+            job.stain.seen(rel, found.light.get(rel, {}))
     else:
         _read_in_workers(job, to_read, keys, staged, found, (workers, progress))
     if progress is not None:
         progress(len(to_read), len(to_read), "")
+    found.light = {rel: job.stain.only(rel, copies) for rel, copies in found.light.items()}
     return found
 
 
@@ -352,6 +359,7 @@ def _read_in_workers(
     pending = []
     for rel in to_read:
         if _resumed(job, rel, keys[rel], staged.get(rel), found):
+            job.stain.seen(rel, found.light.get(rel, {}))
             if progress is not None:
                 progress(done, total, rel)
             done += 1
@@ -374,6 +382,7 @@ def _read_in_workers(
             result = future.result()  # a worker's exception is raised here, in this thread
             if result.status == READ:
                 _stage(job, keys[result.relative_path], result)
+            job.stain.seen(result.relative_path, result.light)
             results[result.relative_path] = result
             if progress is not None:
                 progress(done, total, result.relative_path)
@@ -456,6 +465,7 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
             job.settings,
             job.entries[rel].position_id,
             job.entries[rel].channel_ids,
+            job.stain.wanted(rel),
         )
     except ChannelReadError as exc:
         logger.warning("Cannot read the planes of %s", rel, exc_info=True)
