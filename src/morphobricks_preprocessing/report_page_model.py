@@ -143,8 +143,9 @@ class Shot:
     """One picture the page wants (:mod:`.report_page_shots` plans them, purely).
 
     ``channels`` is one channel ID, or the three of a colour image. The pictures of one
-    ``group`` share their grey range. ``centre`` shows the middle of the plane instead of all
-    of it. ``t`` is the time point shown, counted from 0 (0 in an image without any).
+    ``group`` share their grey range: that of the ones that ``lead``, or of all of them.
+    ``centre`` shows the middle of the plane instead of all of it. ``t`` is the time point
+    shown, counted from 0 (0 in an image without any).
     ``side`` is the picture's long side at most, ``within`` (0: no limit) the source
     pixels read on each side of the middle of the plane at most. ``numbered`` writes the
     numbers of its first mask's objects on it (tissue cores). ``cut`` colours what is at this
@@ -162,6 +163,7 @@ class Shot:
     t: int = 0
     numbered: bool = False
     cut: float | None = None
+    lead: bool = False
 
 
 @dataclass(frozen=True)

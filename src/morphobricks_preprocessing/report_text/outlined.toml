@@ -1,5 +1,6 @@
 # What the sections on the objects and on the tissue show.
 
+how_counted = "How the outlines are counted"
 strip = "Outlines of {name} in each image"
 strip_how = "Each point is one image, by condition and, where described, biological repeat."
 few = "few or no whole outlines"

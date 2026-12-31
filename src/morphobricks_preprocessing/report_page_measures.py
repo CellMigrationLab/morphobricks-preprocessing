@@ -14,7 +14,7 @@ from ._report_text import texts
 from .image_qc import METRICS
 from .image_qc_record import IMAGE_QC_FILENAME
 from .image_qc_table import IDENTITY, QcRow
-from .report_kit import esc, legend_html, note_html, table_html, tabs_html
+from .report_kit import esc, folded, legend_html, note_html, table_html, tabs_html
 from .report_page_data import csv_link
 from .report_page_legends import planes, points
 from .report_page_model import PageInputs
@@ -40,9 +40,10 @@ def measures_html(inputs: PageInputs, figures: Figures, sharpness: bool) -> str:
         for m in metrics
         if (m in SHARPNESS) == sharpness
     ]
-    body = f"<h3>{say('title')[sharpness]}</h3>" + note_html(say("intro"))
+    body = note_html(say("intro"))
     body += note_html(say("blocks")) if any(r.read_in_blocks for r in rows) else ""
-    return body + tabs_html(f"qc-{'sharp' if sharpness else 'other'}", panels, "Measures")
+    tabs = tabs_html(f"qc-{'sharp' if sharpness else 'other'}", panels, "Measures")
+    return folded(say("title")[sharpness], body + tabs)
 
 
 def _notes(rows: Sequence[QcRow]) -> list[str]:

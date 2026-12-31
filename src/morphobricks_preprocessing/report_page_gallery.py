@@ -26,12 +26,16 @@ LISTED = 8
 
 
 class Shown(NamedTuple):
-    """One picture of a card; ``hot`` frames it: the one the card is about."""
+    """One picture of a card; ``hot`` frames it: the one the card is about.
+
+    ``more`` is said after the ``note``; in a small picture, only when it is enlarged.
+    """
 
     picture: Picture | None
     title: str
     note: str = ""
     hot: bool = False
+    more: str = ""
 
 
 def _scale(across: float | None) -> tuple[float, str]:
@@ -72,8 +76,9 @@ def _shown_range(picture: Picture) -> str:
     return say("grey_range", low=number(picture.low), high=number(picture.high))
 
 
-def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool = False) -> str:
+def picture_html(shown: Shown) -> str:
     """Return one picture with its caption, or why it is not shown; empty without a picture."""
+    picture, title, note, hot, more = shown
     if picture is None:
         return ""
     name = picture.shot.path.rsplit("/", 1)[-1]
@@ -82,9 +87,10 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
         f'<span class="scale" style="width:{100 * length / picture.across:.2f}%">{text}</span>'
     )
     no_scale = "" if scale or picture.png is None else say("no_scale_bar_pixel")
-    told = (picture.plane, note, _shown_range(picture), no_scale, picture.note)
-    lines = [name, *(p for p in told if p)]
+    lines = [p for p in (name, note) if p]
+    rest = [p for p in (picture.plane, more, _shown_range(picture), no_scale, picture.note) if p]
     caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
+    caption += f'<span class="more"> · {esc(" · ".join(rest))}</span>' if rest else ""
     if picture.png is None:
         return (
             f'<figure class="shown">{note_html(say("not_shown", reason=picture.reason))}'
@@ -96,8 +102,6 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
         for m in picture.shot.masks
     ]
     label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
-    if picture.note:
-        label += f" ({picture.note})"
     numbers = "".join(
         f'<span class="number" style="left:{100 * x:.1f}%;top:{100 * y:.1f}%">{n}</span>'
         for n, x, y in picture.numbers
@@ -112,7 +116,7 @@ def picture_html(picture: Picture | None, title: str, note: str = "", hot: bool 
 
 def gallery(items: Sequence[Shown], kind: str = "") -> str:
     """Return pictures side by side (``kind``: ``two`` or ``large``); empty without one."""
-    shown = "".join(picture_html(*item) for item in items)
+    shown = "".join(picture_html(item) for item in items)
     return f'<div class="{f"pictures {kind}".strip()}">{shown}</div>' if shown else ""
 
 

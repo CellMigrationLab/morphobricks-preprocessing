@@ -20,23 +20,29 @@ from .mask_text import (
     mask_type_rows,
     per_plane_note,
 )
-from .report_kit import esc, list_html, note_html, table_html
-from .report_page_model import MaskPage, PageInputs, scrub
+from .report_kit import esc, folded, list_html, note_html, table_html
+from .report_page_model import CHECKED, MaskPage, PageInputs, scrub
 from .report_page_objects import percent_text
 
 say = texts("mask_files")
+
+FILES = 200
+"""Rows of the table of files at most: those with something to say first."""
 
 
 def files_html(inputs: PageInputs) -> str:
     """Return every mask file with its state, and the images without one."""
     masks = inputs.masks
+    first = sorted(masks.files, key=lambda f: f.state == CHECKED)  # those to look at
     body = _completeness(masks, {f.relative_path for f in inputs.manifest.files})
     body += table_html(
         ("mask", "file", "image", "state", "why"),
         [
             (f.mask_id, f.path, f.image, f.state, scrub(f.message, inputs.roots))
-            for f in masks.files
+            for f in first[:FILES]
         ],
+        total=len(first),
+        where="mask_representation.json",
     )
     body += _missing_chunks(inputs)
     if not masks.written_by_mask_step:
@@ -70,12 +76,12 @@ def _completeness(masks: MaskPage, images: set[str]) -> str:
 
 def relationships_html(masks: MaskPage) -> str:
     """Return the suggested relationships, bound to the recorded masks, or why none are shown."""
-    body = f"<h3>{say('suggested_relationships')}</h3>"
+    title = say("suggested_relationships")
     if masks.relationships is None:
-        return body + note_html(masks.relationships_note)
-    body += note_html(say("relationships_intro", sha256=masks.relationships_sha256 or "none"))
+        return f"<h3>{title}</h3>{note_html(masks.relationships_note)}"
+    body = note_html(say("relationships_intro", sha256=masks.relationships_sha256 or "none"))
     body += _relationship_tables(masks)
-    return body + note_html(say("suggestions_overlap_evidence_not"))
+    return folded(title, body + note_html(say("suggestions_overlap_evidence_not")))
 
 
 def mask_content_lines(masks: MaskPage) -> list[str]:

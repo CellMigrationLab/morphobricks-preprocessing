@@ -14,7 +14,7 @@ from morphobricks_preprocessing.report_kit import esc, table_html
 from morphobricks_preprocessing.report_page import render_report
 from morphobricks_preprocessing.report_page_card import first_part
 from morphobricks_preprocessing.report_page_data import csv_link
-from morphobricks_preprocessing.report_page_model import Coverage
+from morphobricks_preprocessing.report_page_model import About, Action, Coverage
 from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_pooled import conditions_overview
 from morphobricks_preprocessing.report_page_sections import (
@@ -133,6 +133,20 @@ def test_nothing_to_look_at_is_no_all_clear_where_checks_were_not_made(inputs):
     (body, _) = first_part([replace(r, warned=()) for r in rows_of(inputs)], compares=True)
     assert "This says nothing about what was not checked." in body
     assert "Not checked, or only in part:" in body
+
+
+def test_the_first_list_counts_what_is_not_named_and_says_when_all_can_mislead(inputs):
+    rows, about = rows_of(inputs), About("x", images=("c/a.tif",))
+    named = Action("a.tif is unlike the others", "", (), about)
+    counted = Action("Images differ", "", (), replace(about, images=("c/a.tif", "b.tif")))
+
+    def told(*found):
+        warned = tuple(enumerate(found, 1))
+        return first_part([replace(rows[0], warned=warned)], compares=True)[0]
+
+    assert "each of these can look like" in told(named, counted)
+    assert "1 of these can look like" in told(named, replace(counted, compare=False))
+    assert told(named, counted).count('class="note"') == 1 and "2 images" in told(counted)
 
 
 def test_a_page_is_not_kept_once_it_is_written(inputs):

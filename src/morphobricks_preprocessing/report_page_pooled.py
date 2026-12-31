@@ -19,6 +19,7 @@ from collections.abc import Iterable
 from ._report_text import texts
 from .report_kit import legend_html, note_html, table_html, tabs_html
 from .report_page_design import NOT_DESCRIBED, undescribed_repeats
+from .report_page_findings import warned_channels
 from .report_page_legends import curves as curves_legend
 from .report_page_legends import measured, medians
 from .report_page_model import NO_REPEATS, PageInputs
@@ -182,7 +183,8 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         )
         panels.append((channel, figure_block(figure_id, legend_html(how, figure)) + table))
     note = f"{POOLED_NOTE}{glass_note(inputs)}"
-    return tabs_html("conditions", panels, "Channels") + note_html(note)
+    warned = warned_channels(inputs, intensity) if intensity is not None else ()
+    return tabs_html("conditions", panels, "Channels", warned) + note_html(note)
 
 
 __all__ = ["POOLED_NOTE", "conditions_overview", "pooled_panel"]

@@ -70,7 +70,7 @@ SCRIPT = r"""
         buttons[next].focus();
       });
     });
-    show(0);
+    show(buttons.findIndex(function (b) { return b.getAttribute('aria-selected') === 'true'; }));
   });
   // Many entries: the search box filters the list, the one picked is shown.
   document.querySelectorAll('.picker').forEach(function (picker) {
@@ -155,7 +155,9 @@ SCRIPT = r"""
     frame.className = node.tagName === 'IMG' ? 'frame' : 'frame wide';
     frame.innerHTML = '';
     frame.appendChild(copy);
-    var text = node.getAttribute('alt') || '';
+    var text = node.getAttribute('alt') || '', figure = node.closest('figure');
+    var more = figure && figure.querySelector('.more');
+    if (more) text += more.textContent;
     if (text) {
       var caption = document.createElement('p');
       caption.className = 'cap'; caption.textContent = text;

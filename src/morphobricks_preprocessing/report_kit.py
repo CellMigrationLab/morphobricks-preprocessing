@@ -114,17 +114,23 @@ def json_island(data: object) -> str:
     return text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
-def tabs_html(name: str, items: Sequence[tuple[str, str]], label: str) -> str:
+def tabs_html(
+    name: str, items: Sequence[tuple[str, str]], label: str, warned: Sequence[str] = ()
+) -> str:
     """Return tabs called ``name`` (an id prefix) from ``(title, markup)`` items.
 
     Above :data:`TABS_AT_MOST` items, a list to search and pick from. ``label`` names the
-    list for a screen reader.
+    list for a screen reader. ``warned`` are the titles with a warning, the first one open.
     """
+    titles = [text for text, _ in items]
+    first = next((titles.index(text) for text in warned if text in titles), 0)
+    marked = [f"{text} ⚠" if text in warned else text for text in titles]
+    items = [(text, markup) for text, (_, markup) in zip(marked, items, strict=True)]
     if len(items) > TABS_AT_MOST:
-        return _picker(name, items, label)
+        return _picker(name, items, label, first)
     buttons = "".join(
         f'<button type="button" role="tab" id="{name}-tab-{i}" aria-controls="{name}-panel-{i}" '
-        f'aria-selected="{str(i == 0).lower()}" tabindex="{0 if i == 0 else -1}">'
+        f'aria-selected="{str(i == first).lower()}" tabindex="{0 if i == first else -1}">'
         f"{esc(text)}</button>"
         for i, (text, _) in enumerate(items)
     )
@@ -139,10 +145,10 @@ def tabs_html(name: str, items: Sequence[tuple[str, str]], label: str) -> str:
     )
 
 
-def _picker(name: str, items: Sequence[tuple[str, str]], label: str) -> str:
+def _picker(name: str, items: Sequence[tuple[str, str]], label: str, first: int) -> str:
     """Return many items as a search box filtering a list, the picked item's panel shown."""
     options = "".join(
-        f'<option value="{i}"{" selected" if i == 0 else ""}>{esc(text)}</option>'
+        f'<option value="{i}"{" selected" if i == first else ""}>{esc(text)}</option>'
         for i, (text, _) in enumerate(items)
     )
     panels = "".join(

@@ -17,7 +17,7 @@ from ._report_text import texts
 from .image_checks import set_apart
 from .mask_follow import FOLLOWS, ImageFollow
 from .outline_checks import DEPTH
-from .report_kit import esc, folded, note_html, table_html
+from .report_kit import esc, folded, note_html, table_html, tabs_html
 from .report_page_design import condition_text, messages_html, named
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_marks import number
@@ -319,14 +319,21 @@ def masks_part(inputs: PageInputs, figures: object = None) -> Part:
     shots, follows = mask_shots(inputs, set_apart(inputs)), inputs.follows
     first = {m.condition: m for m in reversed(shots) if m.why not in IN_DOUBT}
     chosen = [m for m in shots if m.why in IN_DOUBT or m is first[m.condition]]
-    items, details = _pictures(inputs, chosen), ""
+    items = _pictures(inputs, chosen)
     how = " ".join([*_look_for(inputs, shots), say("look_how")]) if chosen else ""
     legend = pictures_legend(say("masks_drawn"), items, how)
+    panels = []
     for mask in dict.fromkeys(m.mask_id for m in shots):
         mine = [m for m in shots if m.mask_id == mask]
         more = _pictures(inputs, [m for m in mine if m not in chosen])
-        details += f"<h3>{esc(mask)}</h3><p>{esc(_choice(inputs, mask, mine))}</p>"
-        details += gallery(more, "large")
+        panels.append(
+            (
+                mask,
+                f"<p>{esc(_choice(inputs, mask, mine))}</p>"
+                f"{gallery(more, 'large') or note_html(say('above'))}",
+            )
+        )
+    details = tabs_html("outlines-of", panels, "Masks", [m for m, _ in in_doubt(inputs)])
     said = say("objects_shown_middle_image")
     if follows.compared < follows.images:
         said += say("compared", compared=follows.compared, images=follows.images)

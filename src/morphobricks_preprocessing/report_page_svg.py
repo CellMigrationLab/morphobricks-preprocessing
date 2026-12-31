@@ -405,8 +405,6 @@ def image_map(
     channels = list(intensity.channel_ids)
     if len(channels) * len(intensity.summaries) > MAX_SQUARES:
         return note_html(say("map_too_large", max_squares=MAX_SQUARES))
-    if first in channels:
-        channels = [first, *(c for c in channels if c != first)]
     scale = (
         '<p class="plot-key"><span>dimmer '
         + "".join(f'<i class="swatch d{i}"></i>' for i in range(7))
@@ -428,7 +426,8 @@ def image_map(
             some += say("map_table", n=len(every))
         drawn = _one_map(inputs, intensity, (c, statistics.get(c, MEDIAN)), framed, reading)
         panels.append((c, f"{scale}{some}</span></p>{drawn}"))
-    return tabs_html("image-map", panels, "Channels")
+    warned = [c for c in channels if here[c]]
+    return tabs_html("image-map", panels, "Channels", [first, *warned] if first else warned)
 
 
 def _square(what: str, value: float | None, centre: float | None, few: bool) -> tuple[str, str]:

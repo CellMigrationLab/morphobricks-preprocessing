@@ -23,31 +23,31 @@ from morphobricks_preprocessing.report_page_model import NO_REPEATS, DrawnMask, 
 )
 def test_the_scale_bar_has_the_length_it_says(across, said, width):
     shot = Shot("k", "a.tif", ("c",))
-    shown = picture_html(Picture(shot, png=b"x", across=across), "a")
+    shown = picture_html(Shown(Picture(shot, png=b"x", across=across), "a"))
     assert f'style="width:{width}">{said}<' in shown
-    without = picture_html(Picture(shot, png=b"x"), "a")
+    without = picture_html(Shown(Picture(shot, png=b"x"), "a"))
     assert 'class="scale"' not in without and "no scale bar: pixel size not known" in without
     assert "no scale bar" not in shown
 
 
 def test_a_picture_names_its_channels_and_its_grey_range():
     one = Picture(Shot("k", "a.tif", ("D<NA",)), png=b"x", low=12.0, high=3400.5)
-    shown = picture_html(one, "a")
+    shown = picture_html(Shown(one, "a"))
     assert '<span class="channel" title="D&lt;NA">D&lt;NA</span>' in shown
     assert "grey range 12 to 3,400" in shown
-    wide = picture_html(replace(one, low=6621.0, high=50730.0), "a")
+    wide = picture_html(Shown(replace(one, low=6621.0, high=50730.0), "a"))
     assert "grey range 6,621 to 50,730" in wide  # the page's own number(), no exponent
-    colour = picture_html(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a")
+    colour = picture_html(Shown(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a"))
     assert "red: DNA · green: ACTIN · blue: ER" in colour and "grey range" not in colour
-    slide = picture_html(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a")
+    slide = picture_html(Shown(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a"))
     assert '">colour image</span>' in slide and "each colour stretched for display" in slide
-    absent = picture_html(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a")
+    absent = picture_html(Shown(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a"))
     assert 'class="channel"' not in absent and "no scale bar" not in absent
 
 
 def test_a_long_channel_name_takes_one_line_on_a_dark_band():
     name = "a" * 73
-    shown = picture_html(Picture(Shot("k", "a.tif", (name,)), png=b"x"), "a")
+    shown = picture_html(Shown(Picture(Shot("k", "a.tif", (name,)), png=b"x"), "a"))
     assert f'<span class="channel" title="{name}">{name}</span>' in shown  # whole on hover
     (rule,) = re.findall(r"\n\.channel \{([^}]*)\}", CSS)
     for part in ("white-space: nowrap", "text-overflow: ellipsis", "background: rgba(0, 0, 0,"):

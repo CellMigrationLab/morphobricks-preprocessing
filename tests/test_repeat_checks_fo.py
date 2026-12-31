@@ -24,7 +24,6 @@ from morphobricks_preprocessing.report_page_repeats import (
     coverage,
     fold_text,
     limit_text,
-    shared_differences,
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
@@ -165,10 +164,6 @@ def test_mixed_coverage_is_partial_and_scoped(inputs):
     assert compared == {"A", "B"} and {c for c, *_ in missing} == {"C"}
     shown = section(inputs, values)
     assert shown.coverage.done < shown.coverage.total
-    (line,) = [
-        x for x in shared_differences(inputs, found) if x.startswith("DNA, middle brightness")
-    ]
-    assert "in 2 of 2 conditions compared" in line and "not assessed in 1 condition" in line
     assert "Not assessed" in shown.part.details and ">C<" in shown.part.details
     assert comparisons_table(inputs, found).count("<tr>") == 1 + 4  # ratios only
 

@@ -87,7 +87,8 @@ def text(card):
 
 
 def test_the_card_names_the_images_with_few_whole_objects(inputs):
-    card = only(counted(inputs, {"worms": [(12, 3), (9, 5), 10, 30, 0]}))
+    page = counted(inputs, {"worms": [(12, 3), (9, 5), 10, 30, 0]})
+    card = only(page)
     assert is_note(card) and HOME[card.about.code].key == "objects"
     assert card.title == "Few whole outlines: worms in 2 of 5 images"
     assert card.found == (
@@ -112,8 +113,8 @@ def test_the_card_names_the_images_with_few_whole_objects(inputs):
     assert len(rows) == 2
     assert "004.tif" in rows[0] and '<td class="num">0</td><td class="num">0</td>' in rows[0]
     assert "001.tif" in rows[1] and '<td class="num">9</td><td class="num">14</td>' in rows[1]
-    assert "An outline that touches the image border is cut, not whole" in card.body
-    assert "One in several pieces is one outline." in card.body
+    assert "An outline that touches the image border is cut, not whole" in how_counted(page)
+    assert "One in several pieces is one outline." in how_counted(page)
     assert SPECKS in card.body
     assert "time" not in text(card)
     for word in ("object", "quality", "statistic"):
@@ -202,7 +203,7 @@ def test_a_time_lapse_counts_each_time_point_and_uses_the_middle_one(inputs):
     card = only(page)
     assert card.title == "Few whole outlines: worms in 1 of 3 images"
     assert '<td class="num">4</td><td class="num">6</td>' in card.body
-    assert "each time point is counted; the middle value is used" in card.body
+    assert "each time point is counted; the middle value is used" in how_counted(page)
     assert "each time point is counted" in how_counted(page)
 
 

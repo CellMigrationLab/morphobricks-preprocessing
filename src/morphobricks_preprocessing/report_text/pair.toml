@@ -7,7 +7,9 @@ titles = [
 ]
 this = "Look at this one first"
 typical = "A typical one"
+typical_of = "A typical one in {channel}"
 other = "Number {i}"
 beside = "On the left the image that differs most, on the right a typical one of the same repeat. "
 how = """
-{beside}Pictures of one channel share one display range, so their brightness can be compared. {how}"""
+{beside}Pictures of one channel share the display range of the typical one, so their brightness can be
+compared. A much brighter image has white areas. Enlarge a picture to read more. {how}"""

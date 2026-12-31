@@ -79,7 +79,7 @@ def test_the_pooled_values_are_the_runs_own_functions(run):
 def test_the_repeats_and_conditions_have_their_pooled_figures(run):
     page = _page(run.output)
     assert "<h3>All pixels of each repeat together</h3>" in page
-    assert "<h3>Brightness of each repeat, by condition</h3>" in page
+    assert "<summary>Brightness of each repeat, by condition</summary>" in page
     figures = {f["id"]: f for f in _figures(page)}
     curves = [f for f in figures.values() if f.get("kind") == "curves"]
     assert curves and all(c["curves"] for c in curves)

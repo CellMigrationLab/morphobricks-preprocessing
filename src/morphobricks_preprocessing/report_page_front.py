@@ -20,6 +20,7 @@ from .image_type import RGB
 from .manifest_files import FileEntry
 from .report_kit import table_html
 from .report_page_findings import StandOut, standing_out
+from .report_page_legends import span
 from .report_page_model import About, Action, PageInputs
 
 say = texts("front")
@@ -31,11 +32,6 @@ _SLICE = re.compile(r"(?<=[_\-. ])z(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
 SERIES = 3
 """Images whose names differ only in the time point (or slice), from which they are one recording
 (or Z-stack)."""
-
-
-def _span(values: Sequence[int]) -> str:
-    low, high = min(values), max(values)
-    return f"{low:,}" if low == high else f"{low:,} to {high:,}"
 
 
 # Movies and stacks --------------------------------------------------------------------------
@@ -55,11 +51,11 @@ def series_facts(inputs: PageInputs) -> list[str]:
     stacks = [f for f in files if f.z_count > 1]
     if movies:
         found.append(
-            say("films", films=_who(movies, files), t_count=_span([f.t_count for f in movies]))
+            say("films", films=_who(movies, files), t_count=span([f.t_count for f in movies]))
         )
     if stacks:
         found.append(
-            say("stacks", stacks=_who(stacks, files), z_count=_span([f.z_count for f in stacks]))
+            say("stacks", stacks=_who(stacks, files), z_count=span([f.z_count for f in stacks]))
         )
     if movies or named_series(inputs):
         found.append(say("together"))

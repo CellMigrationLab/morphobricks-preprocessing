@@ -9,7 +9,7 @@ from ._report_text import texts
 from .image_checks import image_checks
 from .image_type import RGB
 from .outline_checks import Counts
-from .report_kit import legend_html, list_html, note_html, table_html
+from .report_kit import folded, legend_html, list_html, note_html, table_html, tabs_html
 from .report_page_design import named
 from .report_page_image_checks import noted_table, scores
 from .report_page_imaging import condition_names
@@ -99,10 +99,15 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
     if not counts:
         return Part(details=list_html(objects_lines(inputs)) + relationships_html(inputs.masks))
     strips = [_strip(inputs, figures, c, i) for i, c in enumerate(counts)]
-    details = "".join(strips[1:]) + _by_condition(inputs, counts)
-    checks = image_checks(inputs)
+    checks, warned = image_checks(inputs), [c.name for c in counts if c.few or c.empty]
+    warned += [f.channel for r in (checks.outline_number, checks.outlines_cut) for f in r.flags]
+    others = [(c.name, strip) for c, strip in zip(counts[1:], strips[1:], strict=True)]
+    several = len(others) > 1
+    details = tabs_html("outlines", others, "Masks", warned) if several else "".join(strips[1:])
+    details += _by_condition(inputs, counts)
     details += noted_table(inputs, checks.outline_number, checks.outlines_cut)
-    details += list_html(objects_lines(inputs), note=how_counted(inputs))
+    lines = list_html(objects_lines(inputs), note=how_counted(inputs))
+    details += folded(say("how_counted"), lines)
     details += list_html(mask_facts(inputs)) + note_html(say("stacks")) * bool(deep)
     if uncovered := uncovered_line(inputs, [c.name for c in whole]):
         details += note_html(uncovered)

@@ -19,7 +19,7 @@ from .image_focus import sharpness_by_group
 from .image_groups import Values, measured
 from .report_kit import legend_html, note_html, tabs_html
 from .report_page_design import channel_orders
-from .report_page_findings import recorded_value
+from .report_page_findings import recorded_value, warned_channels
 from .report_page_legends import repeat_ratios
 from .report_page_marks import csv_text, figure_html, number, svg_html, text_mark, tip_attribute
 from .report_page_model import PageInputs
@@ -148,7 +148,9 @@ def repeat_map(inputs: PageInputs) -> str:
         for channel in channel_orders(inputs)[0]
         if (drawn := _one_channel(inputs, channel, ratios, flagged))
     ]
-    return tabs_html("repeat-map", panels, "Channels") if panels else ""
+    warned = warned_channels(inputs, inputs.findings.intensity)
+    warned += sorted({place[2] for _, place in flagged})
+    return tabs_html("repeat-map", panels, "Channels", warned) if panels else ""
 
 
 __all__ = ["repeat_map"]

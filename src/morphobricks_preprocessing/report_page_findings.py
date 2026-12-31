@@ -222,6 +222,12 @@ def _full(summary: ImageSummary, value: float) -> bool:
     return dtype.kind in "iu" and value >= np.iinfo(dtype).max
 
 
+def warned_channels(inputs: PageInputs, intensity: IntensityReport) -> list[str]:
+    """Return the channels in which a check names a repeat, the most important first."""
+    first = [shift.channel for shift in shared_shifts(inputs, intensity)]
+    return first + [c for c in intensity.channel_ids if intensity.shifted_repeats(c)]
+
+
 def flagged_measures(intensity: IntensityReport, shifts: Sequence[SharedShift]) -> dict[str, str]:
     """Return, by channel, the measurement that raised its largest flag; none where none did.
 

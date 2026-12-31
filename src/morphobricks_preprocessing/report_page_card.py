@@ -155,9 +155,11 @@ def _link(section: Section, linked: bool) -> str:
 
 
 def _count(action: Action) -> str:
-    """Return the number of images a finding is about, unless its title says it."""
+    """Return the number of images a finding is about, unless its title says it or names them."""
+    images = {path.rsplit("/", 1)[-1] for path in action.about.images}
     n = len(set(action.about.images))
-    return say("images", n=n) if n and not re.search(rf"\b{n:,}\b", action.title) else ""
+    told = all(name in action.title for name in images) or re.search(rf"\b{n:,}\b", action.title)
+    return "" if told else say("images", n=n)
 
 
 def first_part(rows: Sequence[Row], compares: bool, linked: bool = True) -> tuple[str, str]:
@@ -181,7 +183,8 @@ def first_part(rows: Sequence[Row], compares: bool, linked: bool = True) -> tupl
     if (left := len(warned) - LISTED) > 0:
         body += note_html(say("more_lines", n=left))
     differs = sum(a.compare for _, a in warned)
-    body += f"<p>{esc(say('compare', n=differs))}</p>" if compares and differs else ""
+    each = say("compare_all") if differs == len(warned) > 1 else say("compare_some", n=differs)
+    body += f"<p>{esc(say('compare', each=each))}</p>" if compares and differs else ""
     lines = (
         (say("nothing_in"), [r.section for r in rows if r.mark == "ok"]),
         (say("not_in"), [r.section for r in rows if r.mark in ("partial", "none")]),
@@ -235,7 +238,7 @@ def unchecked_part(
 def nav_of(rows: Sequence[Row]) -> list[tuple[str, str, str]]:
     """Return the side menu: ``(anchor, mark, title)``, a group's line without an anchor."""
     found, group = [], ""
-    names = words_of_groups()
+    names = texts("sections")("groups")  # empty for the first
     for r in rows:
         if r.section.group != group:
             group = r.section.group
@@ -244,11 +247,6 @@ def nav_of(rows: Sequence[Row]) -> list[tuple[str, str, str]]:
         icon = CHIPS[r.mark][1] if r.mark else ""
         found.append((r.section.key, icon, words(r.section)["title"]))
     return found
-
-
-def words_of_groups() -> dict[str, str]:
-    """Return the title of each group of sections; empty for the first."""
-    return texts("sections")("groups")
 
 
 def plain_section(key: str, body: str, details: str = "") -> str:

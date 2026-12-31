@@ -34,7 +34,7 @@ def sample(sizes: Mapping[tuple[str, str], int], one: str = "image") -> str:
     sizes = {key: n for key, n in sizes.items() if n}
     if not sizes:
         return ""
-    counts = _span(list(sizes.values()))
+    counts = span(list(sizes.values()))
     each = say("many", one=one, counts=counts, n=max(sizes.values()))
     if all(repeat == NO_REPEATS for _, repeat in sizes):
         return say("n_undescribed", each=each)
@@ -42,10 +42,10 @@ def sample(sizes: Mapping[tuple[str, str], int], one: str = "image") -> str:
     for condition, _ in sizes:
         repeats[condition] = repeats.get(condition, 0) + 1
     most = max(repeats.values())
-    return say("n", repeats=_span(list(repeats.values())), most=most, each=each)
+    return say("n", repeats=span(list(repeats.values())), most=most, each=each)
 
 
-def _span(counts: Sequence[int]) -> str:
+def span(counts: Sequence[int]) -> str:
     """Return one number, or the lowest to the highest."""
     low, high = min(counts), max(counts)
     return f"{low:,}" if low == high else f"{low:,} to {high:,}"
@@ -161,7 +161,7 @@ def _repeats(repeats: Mapping[str, int]) -> str:
     """Return the sentence on n where one mark is a whole repeat, counted by condition."""
     if not any(repeats.values()):
         return say("n_none")
-    return say("n_repeats", n=_span(list(repeats.values())), most=max(repeats.values()))
+    return say("n_repeats", n=span(list(repeats.values())), most=max(repeats.values()))
 
 
 def film(channel: str, name: str, points_of: int, values: tuple[str, str]) -> str:
@@ -182,6 +182,7 @@ __all__ = [
     "points",
     "repeat_ratios",
     "sample",
+    "span",
     "squares",
     "strip",
 ]

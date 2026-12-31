@@ -10,6 +10,7 @@ Each repeat's value is the mean of its images' values, for the middle brightness
 brightest pixels (for a stain that covers less than half of an image). {intensity} Named from
 {limit}-fold (the limit set; default {default:g}). This does not say which repeat is unusual, nor why."""
 one_repeat = "Not compared, with one biological repeat: {names}."
+every_image = "Brightness of each image, by repeat"
 by_condition = "Brightness of each repeat, by condition"
 image_plot_title = "{channel}: {name} of each image"
 image_plot = "Each point is one image, over all its planes, by condition and, where described, biological repeat."

@@ -12,11 +12,12 @@ from dataclasses import replace
 
 from ._report_text import texts
 from .description_rules import SINGLE
-from .illumination import ASSESSED, FIELD, flagged
+from .illumination import ASSESSED, CORNER_LIMIT, FIELD, flagged
 from .illumination_text import (
     EVERY,
     LIMITS,
     MEANING,
+    corner_values,
     dark_corners,
     few_images,
     in_repeats,
@@ -180,7 +181,7 @@ def light_part(inputs: PageInputs, figures: object = None) -> Part:
     worst = min(drawn, key=lambda e: e["darkest_corner"], default=None)
     figure = legend = ""
     if worst is not None:
-        figure = _picture(worst["picture"], worst["repeat_group"], worst["channel"])
+        figure = _picture(worst)
         legend = _legend([worst], say("how"))
     corners = [e["darkest_corner"] for e in light["groups"] if e.get("darkest_corner")]
     answer = say("darkest", share=percent_text(min(corners))) if corners else ""
@@ -208,7 +209,7 @@ def _body(light: Mapping, drawn: Sequence[Mapping]) -> str:
         body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences)
         body += note_html(NO_ROOM) if told.picture is None and told.picture_channel else ""
     if len(drawn) > 1:
-        pictures = (_picture(e["picture"], e["repeat_group"], e["channel"]) for e in drawn)
+        pictures = (_picture(entry) for entry in drawn)
         body += f'<div class="pairs">{"".join(pictures)}</div>' + _legend(drawn, say("how"))
     notes = (*few_images(light), *weak_limits(light), *not_assessed(light))
     body += "".join(note_html(line) for line in notes)
@@ -230,21 +231,26 @@ def _row(entry: Mapping) -> tuple[object, ...]:
     return (group, entry["channel"], entry["images_used"], corner, *shadow)
 
 
-def _picture(picture: Mapping, group: str, channel: str) -> str:
-    """Return the pattern's picture with what black and white stand for."""
-    where = in_repeats([group])
+def _picture(entry: Mapping) -> str:
+    """Return the pattern's picture, its corners marked, with what black and white stand for."""
+    picture, where = entry["picture"], in_repeats([entry["repeat_group"]])
     caption = say(
         "picture",
         upper=where[0].upper(),
         where=where[1:],
-        channel=channel,
+        channel=entry["channel"],
         low=picture["low"],
         high=picture["high"],
     )
+    corners = "".join(
+        f'<span class="number corner {name}{" low" * (value < CORNER_LIMIT)}">'
+        f"{100 * value:.0f} %</span>"
+        for name, value in corner_values(entry).items()
+    )
     return (
-        f'<figure class="shown"><img src="data:image/png;base64,{esc(picture["png"])}" '
-        f'alt="{esc(caption)}" style="width:320px;height:auto" loading="lazy">'
-        f"<figcaption>{esc(caption)}</figcaption></figure>"
+        '<figure class="shown"><span class="view light">'
+        f'<img src="data:image/png;base64,{esc(picture["png"])}" alt="{esc(caption)}" '
+        f'loading="lazy">{corners}</span><figcaption>{esc(caption)}</figcaption></figure>'
     )
 
 

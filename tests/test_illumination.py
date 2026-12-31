@@ -28,6 +28,7 @@ from morphobricks_preprocessing.illumination_text import (
     NOTHING_SOME,
     ONE_REPEAT,
     WHY,
+    corner_values,
     light_lines,
     observations,
 )
@@ -36,6 +37,7 @@ from morphobricks_preprocessing.preview_render import png_pixels
 from morphobricks_preprocessing.report_kit import esc
 from morphobricks_preprocessing.report_page_illumination import (
     NO_ROOM,
+    _picture,
     light_card,
     light_part,
 )
@@ -132,6 +134,16 @@ def test_only_the_darkest_corner_is_shown_when_nothing_is_found():
     even, darker = illumination_data(images)["groups"]
     assert not (light.flagged(even) or light.flagged(darker))
     assert "picture" not in even and "picture" in darker
+
+
+def test_each_corner_of_the_picture_says_its_brightness_with_the_darkest_as_recorded():
+    found = only(group(VIGNETTE))
+    corners = corner_values(found)
+    assert set(corners) == {"top left", "top right", "bottom left", "bottom right"}
+    assert min(corners.values()) == found["darkest_corner"] and corner_values({}) == {}
+    shown = _picture({**found, "repeat_group": "r1", "channel": "DNA"})
+    assert shown.count('class="number corner') == 4 == shown.count(" low")
+    assert f">{100 * found['darkest_corner']:.0f} %<" in shown
 
 
 def test_the_picture_shows_the_shadow_where_it_is():

@@ -14,8 +14,9 @@ from morphobricks_normalization.issues import REPEAT_SHIFT_NOT_ASSESSABLE
 from ._report_text import texts
 from .image_checks import image_checks, not_checked_texts
 from .intensity import IntensityReport, RepeatBox, repeat_boxes
-from .report_kit import legend_html, list_html, note_html, table_html, tabs_html
+from .report_kit import folded, legend_html, list_html, note_html, table_html, tabs_html
 from .report_page_design import left_out_note, undescribed_repeats
+from .report_page_findings import warned_channels
 from .report_page_imaging import condition_names, imaging_table, setting_facts
 from .report_page_legends import measured, points
 from .report_page_model import PageInputs, Part
@@ -33,7 +34,6 @@ from .report_page_repeats import (
     named_repeats,
     not_assessed_table,
     pixels_of,
-    shared_differences,
 )
 from .report_page_svg import fold_map, image_table
 
@@ -66,10 +66,11 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
         details += list_html([i.message for i in notes])
     if why := "; ".join(not_checked_texts(image_checks(inputs).repeats_less_sharp)):
         details += note_html(say("sharpness_not", why=why))
-    details += not_assessed_table(intensity) + list_html(shared_differences(inputs, intensity))
-    details += comparisons_table(inputs, intensity) + _repeat_figures(inputs, intensity, figures)
-    details += f"<h3>{say('by_condition')}</h3>{conditions_overview(inputs, figures)}"
+    details += not_assessed_table(intensity)
     details += f"<h3>{say('by_channel')}</h3>{fold_map(inputs, intensity)}"
+    details += comparisons_table(inputs, intensity)
+    details += folded(say("every_image"), _repeat_figures(inputs, intensity, figures))
+    details += folded(say("by_condition"), conditions_overview(inputs, figures))
     return Part(facts, repeat_map(inputs), details=details)
 
 
@@ -121,7 +122,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
         )
         pooled = pooled_panel(inputs, channel, index, figures, intensity.shifted_repeats(channel))
         panels.append((channel, body + table + pooled))
-    return tabs_html("repeats", panels, "Channels")
+    return tabs_html("repeats", panels, "Channels", warned_channels(inputs, intensity))
 
 
 def _repeat_figure(

@@ -73,7 +73,8 @@ or **Not checked**, with the reason. `report_page_coverage` counts what was look
 of one question, what all of them looked at. A note changes no mark. Sections 2, 17 and 18 have none.
 
 **Images a check names** are drawn by one function (`report_page_pair.pair_figure`): the first beside a
-typical one of its repeat with one grey range, then up to 10 others, each with its score.
+typical one of its repeat, then up to 10 others. The pictures of one channel share the grey range of
+a typical one. Under a small picture stand the file and what stands out; enlarged, all of it.
 
 ### 3a. What the page says first (report audit of 15 December 2026, step 1)
 

@@ -17,12 +17,5 @@ brightest {percent:.3g} % of the pixels pass (the {intensity}). Fewer pixels tha
 speck of very bright debris, do not show in it. {OFFSET}"""
 not_assessed = "Not assessed"
 columns = ["condition", "channel", "measurement", "why no ratio"]
-not_assessed_in = "; not assessed in {unassessed:,} {unassessed:condition/conditions}."
 too_large = "past float64 (more than 1.8e308)"
-fold_in = "{size} in {n} of {compared:,} {compared:condition/conditions} compared"
-dimmest = "; {dimmest} is the dimmest"
-dimmest_in_each = "; {dimmest} is the dimmest in each"
-shared_cause = """
-, so look first at what the images of one repeat share: the day, the staining or the microscope
-settings"""
 every_comparison = "Every comparison"

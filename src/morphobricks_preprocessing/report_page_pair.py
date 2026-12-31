@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from ._report_text import texts
+from .image_checks import questions_text
 from .image_checks_model import Flag
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_model import PageInputs, Shot
@@ -31,21 +32,29 @@ def flagged_channels(inputs: PageInputs, flag: Flag) -> tuple[str, ...]:
     return ids if len(ids) == 3 else ids[:1]
 
 
+def _typical_key(key: str, flag: Flag, first: bool) -> str:
+    """Return the key of the typical picture of a flag's channel; ``first``: the large one."""
+    return f"{key}-typical" + ("" if first else f"-{flag.channel}")
+
+
 def pair_shots(
     inputs: PageInputs, key: str, flags: Sequence[Flag], cut: float | None = None
 ) -> list[Shot]:
     """Return the pictures of ``flags``, called after ``key``; ``cut`` as in :class:`.Shot`.
 
-    Those of one channel share their display range.
+    Those of one channel share the display range of a typical one, so that one very bright image
+    does not make the others dark.
     """
-    found = []
+    found, led = [], set()
     for i, flag in enumerate(flags[: MORE + 1]):
         channels = flagged_channels(inputs, flag)
         group = f"{key}-{channels[0]}" if len(channels) == 1 else ""
         side = SMALL if i else Shot.side
         found.append(Shot(f"{key}-{i}", flag.images[0], channels, group, side=side, cut=cut))
-        if not i and flag.typical is not None:
-            found.append(Shot(f"{key}-typical", flag.typical, channels, group, cut=cut))
+        if flag.typical is not None and channels not in led:
+            led.add(channels)
+            name = _typical_key(key, flag, first=not i)
+            found.append(Shot(name, flag.typical, channels, group, side=side, cut=cut, lead=True))
     return found
 
 
@@ -67,10 +76,14 @@ def pair_figure(
     pair = [Shown(pictures.get(f"{key}-0"), calm[1] if calm else say("this"), score, not calm)]
     if first.typical is not None:
         pair.append(Shown(pictures.get(f"{key}-typical"), say("typical")))
-    others = [
-        Shown(pictures.get(f"{key}-{i}"), say("other", i=i + 1), score)
-        for i, (_, score) in enumerate(found[1 : MORE + 1], 1)
-    ]
+    others, typical = [], {}
+    for i, (flag, score) in enumerate(found[1 : MORE + 1], 1):
+        picture, asked = pictures.get(f"{key}-{i}"), questions_text(flag)
+        more = score if asked else ""
+        others.append(Shown(picture, say("other", i=i + 1), asked or score, more=more))
+        if beside := pictures.get(name := _typical_key(key, flag, first=False)):
+            typical[name] = Shown(beside, say("typical_of", channel=flag.channel or ""))
+    others += typical.values()
     figure = gallery(pair, "two") + gallery(others, "small")
     beside = say("beside") if len(pair) > 1 else ""
     title = calm[0] if calm else say("titles")[0 if others else len(pair)]

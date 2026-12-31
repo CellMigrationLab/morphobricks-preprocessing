@@ -12,7 +12,7 @@ from morphobricks_preprocessing import report_page
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
-from morphobricks_preprocessing.report_page_gallery import picture_html
+from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
 from morphobricks_preprocessing.report_page_model import DrawnMask, MaskPage, Picture, Shot
 from morphobricks_preprocessing.report_page_sections import rows_of
 from morphobricks_preprocessing.report_page_shots import plan
@@ -159,8 +159,9 @@ def test_the_text_of_a_picture_names_its_masks_and_what_is_special():
     masks = (DrawnMask("Cells", "m", False), DrawnMask("Tissue", "t", True))
     shot = Shot("k", "c/a.tif", ("DNA",), masks=masks)
     note = "shown smaller, at 410 × 410 pixels, to keep the page small; 1 non-finite pixel"
-    shown = picture_html(Picture(shot, png=b"x", note=note), "ctrl")
-    assert f'alt="ctrl: a.tif, DNA, Cells outlined, Tissue tinted outside ({note})"' in shown
+    shown = picture_html(Shown(Picture(shot, png=b"x", note=note), "ctrl"))
+    assert 'alt="ctrl: a.tif, DNA, Cells outlined, Tissue tinted outside"' in shown
+    assert f'<span class="more"> · no scale bar: pixel size not known · {note}</span>' in shown
 
 
 def test_pictures_are_left_out_until_the_notebook_can_show_the_page(inputs):

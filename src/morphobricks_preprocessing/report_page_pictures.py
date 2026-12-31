@@ -57,7 +57,7 @@ say = texts("pictures")
 if TYPE_CHECKING:
     from .run.mask_records import MaskRecords
 
-MAX_READS = 160
+MAX_READS = 240
 """Reads at most: channel planes, masks, and each content check of an image."""
 FOLLOW_IMAGES = 2000
 """Images whose masks are compared with their channels at most; more: an even sample."""
@@ -576,12 +576,9 @@ def read_pictures(
     for shot in shots:
         if shot.key not in read:
             continue
-        together = [
-            c
-            for s in shots
-            if shot.group and s.group == shot.group and s.key in read
-            for c in read[s.key].channels
-        ]
+        group = [s for s in shots if shot.group and s.group == shot.group and s.key in read]
+        leads = [s for s in group if s.lead] or group
+        together = [c for s in leads for c in read[s.key].channels]
         try:
             made = _fitted(
                 again, shot, read[shot.key], shared_limits(together), MAX_TOTAL_PNG - total

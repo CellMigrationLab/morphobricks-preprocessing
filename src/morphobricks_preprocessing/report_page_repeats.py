@@ -1,8 +1,7 @@
 """The report page's account of how far biological repeats differ (design ``html-report.md``).
 
 From normalization's own comparisons (``compare_repeats``, one per condition, channel and
-measurement): a table of them all, and one sentence per channel and measurement saying in how
-many conditions a difference was named and whether the same repeat is the dimmest each time.
+measurement): a table of them all, and the words for a ratio and a measure.
 Pure: nothing is measured here, and which repeat is unusual is never said.
 """
 
@@ -94,31 +93,6 @@ def not_assessed_table(intensity: IntensityReport) -> str:
     return f"<h3>{say('not_assessed')}</h3>{table_html(say('columns'), rows)}" if rows else ""
 
 
-def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[str]:
-    """Return one sentence per channel and measurement with a named difference.
-
-    Repeats are named by their declared ID, so the same day is recognised in every condition. A
-    difference found in one condition only, or not always with the same repeat, says so by its
-    counts; no cause is named as certain.
-    """
-    lines = []
-    _, missing = coverage(intensity)
-    for (channel, statistic), compared in by_measurement(intensity).items():
-        named = [c for c in compared if intensity.is_named(c)]
-        if named:
-            limit = intensity.settings.repeat_fold_limit
-            text = _difference(inputs, named, len(compared), limit)
-            if unassessed := _unassessed(missing, channel, statistic):
-                text = text[:-1] + say("not_assessed_in", unassessed=unassessed)
-            lines.append(f"{channel}, {measure_name(statistic)}: {text}")
-    return lines
-
-
-def _unassessed(missing: Sequence[tuple[str, str, str, str]], channel: str, statistic: str) -> int:
-    """Return how many conditions have no ratio in one measurement."""
-    return sum(1 for _, ch, st, _ in missing if (ch, st) == (channel, statistic))
-
-
 def dimmest_repeat(inputs: PageInputs, compared: Sequence[RepeatComparison]) -> str | None:
     """Return the repeat that is the dimmest in every one of ``compared``, by its declared ID.
 
@@ -191,25 +165,6 @@ def coverage(intensity: IntensityReport) -> tuple[set[str], list[tuple[str, str,
     return compared, missing
 
 
-def _difference(
-    inputs: PageInputs, named: Sequence[RepeatComparison], compared: int, limit: float
-) -> str:
-    """Return how far the repeats differ, in how many conditions, and which repeat is dimmest."""
-    ordered = sorted(named, key=lambda c: c.fold or 0.0)
-    low, high = fold_text(ordered[0], limit), fold_text(ordered[-1], limit)
-    size = f"{low}-fold" if low == high else say("fold", low=low, high=high)
-    text = say("fold_in", size=size, n=len(named), compared=compared)
-    dimmest = dimmest_repeat(inputs, named)
-    if len(named) == 1:
-        where = say("dimmest", dimmest=dimmest) if dimmest else ""
-        return f"{text} ({inputs.condition(named[0].condition)}{where})."
-    if dimmest:
-        text += say("dimmest_in_each", dimmest=dimmest)
-        if len(named) == compared:
-            text += say("shared_cause")
-    return f"{text}."
-
-
 def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
     """Return the table of every comparison with a ratio, the largest first."""
     found = [c for c in intensity.comparisons if c.fold is not None]
@@ -229,9 +184,7 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
     if not rows:
         return ""
     headers = ("condition", "channel", "measurement", "fold", "dimmest", "brightest", "flagged")
-    return (f"<h3>{say('every_comparison')}</h3>") + table_html(
-        headers, rows, numeric=(3,), key=FOLDS
-    )
+    return table_html(headers, rows, numeric=(3,), key=FOLDS, fold=say("every_comparison"))
 
 
 def repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | None) -> str:
@@ -260,5 +213,4 @@ __all__ = [
     "percentile_name",
     "named_repeats",
     "repeat_value",
-    "shared_differences",
 ]

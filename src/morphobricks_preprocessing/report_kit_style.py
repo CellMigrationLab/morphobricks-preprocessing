@@ -72,7 +72,8 @@ section.card > h2 { font-size: 18px; margin: 0 0 10px; display: flex; gap: 10px;
 p { margin: 6px 0; }
 p.status-line { padding-left: 1.6em; text-indent: -1.6em; }
 .key { color: var(--text-3); font-size: 13px; margin: 0 0 8px; }
-.table-wrap { overflow-x: auto; margin: 8px 0 12px; }
+.table-wrap { overflow: auto; max-height: 60vh; margin: 8px 0 12px; }
+.table-wrap th { position: sticky; top: 0; background: var(--surface); }
 p, li, .meta { overflow-wrap: anywhere; }
 table { border-collapse: collapse; font-size: 13.5px; min-width: 50%; }
 th, td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--grid);
@@ -167,6 +168,7 @@ footer { color: var(--text-3); font-size: 13px; margin-top: 24px; }
   nav.toc, .theme-toggle, .lightbox { display: none; }
   .layout { display: block; }
   details { display: block; }
+  .table-wrap { max-height: none; }
   details::details-content { content-visibility: visible; display: block; }
   section.card { break-inside: avoid-page; }
 }
@@ -227,13 +229,18 @@ rect.named { stroke: var(--text); stroke-width: 2; }
 .pictures.small { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .pictures.two { grid-template-columns: 1fr 1fr; }
 .pictures.large { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+.pictures.small .more { display: none; }
 .view { position: relative; display: block; }
+.view.light { width: 320px; max-width: 100%; }
 .channel { position: absolute; left: 0; top: 0; max-width: 100%; box-sizing: border-box;
   padding: 3px 8px; background: rgba(0, 0, 0, .65); color: #ffffff; font-size: 12.5px;
   line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .number { position: absolute; transform: translate(-50%, -50%); padding: 0 4px; font-size: 13px;
   font-weight: 700; line-height: 1.3; border-radius: 3px; background: rgba(0, 0, 0, .7);
   color: #ffffff; }
+.corner { transform: none; } .corner.low { background: #b34700; }
+.corner.top { top: 4px; } .corner.bottom { bottom: 4px; }
+.corner.left { left: 4px; } .corner.right { right: 4px; }
 .scale { position: absolute; right: 3%; bottom: 3%; border-top: 4px solid #ffffff; color: #ffffff;
   font-size: 12.5px; line-height: 1.25; white-space: nowrap;
   display: flex; justify-content: flex-end;

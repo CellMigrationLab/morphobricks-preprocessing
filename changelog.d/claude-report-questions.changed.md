@@ -11,3 +11,9 @@
   (`discovery_report.json`, `illumination`) then holds that one picture.
 - A mask without any outline in some of the images, while others have outlines, is a warning with these images.
 - A brightness difference between repeats names both, the dimmest and the brightest, with their values.
+- The details of a section are at most about three screens in the largest test run: long tables scroll in a
+  box, values of every image and measures for image analysts are in folds, and masks and channels are in tabs.
+- The tab with the first warning is open, and tabs with a warning are marked.
+- Images a check names share the grey range of a typical image of their channel, so one very bright image no
+  longer makes the others dark; under small pictures only the file and what stands out are written.
+- The average image of the light has the brightness of each corner written on it.

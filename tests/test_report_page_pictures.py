@@ -20,10 +20,11 @@ from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.content_memo import REUSE, ContentMemo
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
+from morphobricks_preprocessing.image_checks_model import Flag
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.planes import PlaneMemoryError
 from morphobricks_preprocessing.preview_render import outline
-from morphobricks_preprocessing.report_page_gallery import picture_html
+from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
 from morphobricks_preprocessing.report_page_mask_shots import mask_shots
 from morphobricks_preprocessing.report_page_model import (
     CHECKED,
@@ -35,7 +36,7 @@ from morphobricks_preprocessing.report_page_model import (
     Picture,
     Shot,
 )
-from morphobricks_preprocessing.report_page_pair import MORE
+from morphobricks_preprocessing.report_page_pair import MORE, pair_figure, pair_shots
 from morphobricks_preprocessing.report_page_sections import HOME
 from morphobricks_preprocessing.report_page_shots import (
     FIELDS,
@@ -172,8 +173,8 @@ def test_a_mask_keeps_its_colour_in_every_condition(inputs):
     }
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
     body = section_of(replace(found, pictures=shown), "masks")
-    assert "yellow lines" in body.split("<h3>Nuclei</h3>")[0]
-    assert "light blue lines" in body.split("<h3>Nuclei</h3>")[1]
+    assert "yellow lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[0]
+    assert "light blue lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[1]
     only = replace(page, files=page.files[:1])
     found = replace(inputs, masks=only, pictures=shown)
     assert shown_masks(found) == [("Cells", first, 0)]
@@ -296,7 +297,7 @@ def test_a_condition_with_only_the_third_mask_is_shown_with_it(inputs):
     found = replace(inputs, masks=page)
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
     body = section_of(replace(found, pictures=shown), "masks")
-    assert "<h3>Vesicles</h3>" in body and "No picture of" not in body
+    assert '<h4 class="panel-name">Vesicles</h4>' in body and "No picture of" not in body
 
 
 def test_what_is_kept_of_a_shot_is_only_its_picture_s_pixels(run, inputs):
@@ -317,6 +318,24 @@ def test_the_pictures_of_a_group_share_their_grey_range(run, inputs):
     two = pictures.read_pictures(inputs, both, run.experiment, None)
     ends = {(p.low, p.high) for p in two.values()}
     assert ends == {(min(p.low for p in one.values()), max(p.high for p in one.values()))}
+    led = pictures.read_pictures(
+        inputs, [both[0], replace(both[1], lead=True)], run.experiment, None
+    )
+    assert {(p.low, p.high) for p in led.values()} == {(one["a1"].low, one["a1"].high)}
+
+
+def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_channel(inputs):
+    one, two = "DNA", "ACTIN"
+    flags = [Flag((f"{i}.tif",), c, typical="a.tif") for i, c in enumerate((one, two, one, two))]
+    planned = pair_shots(inputs, "k", flags)
+    assert [s.key for s in planned] == ["k-0", "k-typical", "k-1", "k-typical-ACTIN", "k-2", "k-3"]
+    assert [s.key for s in planned if s.lead] == ["k-typical", "k-typical-ACTIN"]
+    assert {(s.group, s.channels) for s in planned} == {("k-DNA", (one,)), ("k-ACTIN", (two,))}
+    made = {s.key: Picture(s, png=b"x", low=1.0, high=9.0) for s in planned}
+    said = [(flag, f"{flag.channel}: score") for flag in flags]
+    figure, legend = pair_figure(replace(inputs, pictures=made), "k", said)
+    assert figure.count("<strong>A typical one") == 2 and "A typical one in ACTIN" in figure
+    assert "share the display range of the typical one" in legend
 
 
 def test_a_picture_over_its_size_takes_the_next_whole_reduction(run, inputs, monkeypatch):
@@ -575,7 +594,7 @@ def test_bad_pixels_are_said_under_the_picture(run, inputs):
     channels = read_shown(lambda _: plane[None], box, box_grid(box, 64), 64)
     path = inputs.manifest.files[0].relative_path
     made = pictures._picture(Shot("a", path, ("c",)), pictures._Read(channels, [], ""), None)
-    caption = picture_html(made, "ctrl")
+    caption = picture_html(Shown(made, "ctrl"))
     assert "1 non-finite pixel (NaN or infinity): each magenta square" in caption
 
 
