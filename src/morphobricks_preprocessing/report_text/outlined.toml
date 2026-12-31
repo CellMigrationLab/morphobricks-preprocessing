@@ -1,0 +1,17 @@
+# What the sections on the objects and on the tissue show.
+
+strip = "Outlines of {name} in each image"
+strip_how = "Each point is one image, by condition and, where described, biological repeat."
+strip_few = " Red circles: images with few or no whole outlines."
+per_image = "{name} per image"
+spread = "Per image: the middle image; in brackets, the lowest and the highest."
+outlines_only = """
+ “No warning” in the table is about the outlines only: a condition can have another finding, such as
+its background."""
+never_checked = "Missing outlines cannot be checked in any condition for {never}."
+stacks = """
+For Z-stacks, the number of different labels in the whole stack. This is the number of objects only
+if a label keeps its number from slice to slice."""
+tissue_share = """
+The share of tissue is measured on the image itself, not on a tissue mask, so the two can
+differ."""

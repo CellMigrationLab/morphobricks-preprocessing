@@ -27,6 +27,7 @@ from morphobricks_preprocessing.notebook_report_link import report_link_html
 from morphobricks_preprocessing.report_page import MAX_PAGE_BYTES, failure_page
 from morphobricks_preprocessing.report_page_model import CHECKED, NO_LONGER, RECOMPUTED, scrub
 from morphobricks_preprocessing.report_page_qc import QC_METRICS, metric_info
+from morphobricks_preprocessing.report_page_sections import SECTIONS
 from morphobricks_preprocessing.report_page_source import (
     RUN_NOTE,
     ReportSourceError,
@@ -39,19 +40,6 @@ from report_page_fixtures import render_page
 
 ASSETS = Path(report_kit.__file__).parent / "report_assets"
 BUNDLE_SHA256 = "79542150855a52c567260e3137095dbe2b744e6d702a5cabe67da246942fba7a"
-SECTIONS = (
-    "todo",
-    "checked",
-    "data",
-    "identity",
-    "repeats",
-    "images",
-    "qc",
-    "masks",
-    "conditions",
-    "limits",
-    "provenance",
-)
 
 
 @pytest.fixture(scope="module")
@@ -86,7 +74,8 @@ def test_a_run_writes_every_section_and_names_its_manifest(run):
     page = _page(run.output)
     digest = hashlib.sha256((run.output / "run_manifest.json").read_bytes()).hexdigest()
     assert f'<meta name="{report_kit.MANIFEST_META}" content="{digest}">' in page
-    for key in SECTIONS:
+    given = {"steps", "films", "stacks", "tissue"}  # single planes in grey
+    for key in {s.key for s in SECTIONS} - given:
         assert f'id="{key}"' in page, key
     assert "The full report is not available" not in page
     assert len(page.encode("utf-8")) <= MAX_PAGE_BYTES
@@ -192,7 +181,7 @@ def test_the_mask_step_writes_the_page_again(tmp_path):
     describe_masks(step)
     page = _page(clean.output)
     assert "written by the mask step" in page
-    assert "4 of 4 mask files can be opened and match their declared type" in page
+    assert "Nothing found in 4 of 4 mask files" in page
     relationships = clean.output / "mask_relationships.json"
     digest = hashlib.sha256(relationships.read_bytes()).hexdigest()
     assert f"Written to mask_relationships.json, SHA-256 {digest}" in page

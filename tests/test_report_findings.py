@@ -66,11 +66,12 @@ def run(made, tmp_path):
 
 
 def _listed(output):
-    """The titles of the cards that the page says to look at before conditions are compared."""
+    """The warnings that the page says can look like a difference between conditions."""
     page = (output / "report.html").read_text(encoding="utf-8")
-    rows = re.findall(r'class="todo-row".*?<strong>\d+\. (.*?)</strong>', page)
-    first, last = re.search(r"conditions, look at (\d+)(?: to (\d+))?:", page).groups()
-    return [unescape(title) for title in rows[int(first) - 1 : int(last or first)]]
+    first = page[page.index('id="first"') : page.index('id="read"')]
+    rows = re.findall(r"<tr>(.*?)</tr>", first.partition("<tbody>")[2] or first)
+    cells = [re.findall(r"<td[^>]*>(.*?)</td>", row) for row in rows]
+    return [unescape(c[1]) for c in cells if c and c[-1] == "yes" and not c[1].endswith("(note)")]
 
 
 def _change(run, change):
@@ -211,13 +212,15 @@ def test_kept_stacks_without_a_finding_are_recorded_as_not_checked(tmp_path):
     assert run_described(root, AxisMapping("ZYX", "ZYX"), output_folder=out, mode=mode).written
     found = mp.RunInputs.open(out).report_findings()
     assert found.findings == ()
-    quality, unread = found.not_checked
-    assert quality.startswith("Image quality not checked: these are Z-stacks kept in 3-D")
-    assert unread.startswith("Not looked at: brightness, saturation, uneven light")
+    asked = ("Is the light even", "Is the signal too bright", "Which images are unlike the others?")
+    for question in asked:
+        (said,) = [text for text in found.not_checked if text.startswith(question)]
+        assert "Z-stacks kept in 3-D have no such check: run it on their maximum projection" in said
     page = unescape((out / "report.html").read_text(encoding="utf-8"))
-    assert (
-        quality.removesuffix(".") in page and "This page cannot say that nothing is wrong" in page
-    )
+    assert "Not checked, or only in part:" in page
+    for key in ("light", "bright", "unlike"):
+        section = page[page.index(f'id="{key}"') :]
+        assert section[: section.index("</h2>")].endswith("Not checked</span>")
 
 
 @pytest.mark.parametrize("stated", [None, "a/r1/0.tif"], ids=["no size", "one in pixels"])
@@ -236,17 +239,16 @@ def test_few_images_without_a_pixel_size_are_recorded_as_not_checked(tmp_path, s
         assert main(command) == main(["run", str(root), "--output", str(out)]) == 0
     found = mp.RunInputs.open(out, root).report_findings()
     assert found.findings == ()
-    few, size, light = found.not_checked
-    assert few == (
-        "Not looked at: differences between images where a repeat has fewer than 5 images."
-    )
-    title, magnification = size.split(". ")
+    said = {text.split("?")[0]: text for text in found.not_checked}
+    assert "with fewer than 5 images in a repeat" in said["Which images are unlike the others"]
+    light = said["Is the light even across the image"]
+    (size,) = [text for text in found.not_checked if text.startswith("Give the pixel size")]
+    title, *_, magnification = size.split(". ")
     assert title == f"Give the pixel size: {4 if stated is None else 3} of 4 images have none"
     assert magnification == "The magnification could still differ between the images."
-    assert light.startswith("Uneven light and fixed shadows: Not assessed (")
     assert "fewer than 10 images" in light
     page = unescape((out / "report.html").read_text(encoding="utf-8"))
-    assert title in page and magnification in page and light.split(": ", 1)[1] in page
+    assert title in page and magnification in page and light.split("? ")[1] in page
 
 
 def test_uneven_light_names_the_conditions_of_its_channel_and_size():
@@ -299,9 +301,8 @@ def test_the_conditions_a_finding_concerns(about, expected):
         manifest=SimpleNamespace(files=files), description=SimpleNamespace(conditions=conditions)
     )
     cards = [
-        Action("know", "a note", "", (), about=About("note")),
-        Action("check", "alike", "", (), compare=False),
-        Action("check", "One", "", (), about=About("one", **about)),
+        Action("alike", "", (), About("alike"), compare=False),
+        Action("One", "", (), About("one", **about)),
     ]
     images = tuple(about.get("images", ()))
     assert record.findings_of(inputs, cards) == (
@@ -315,17 +316,6 @@ def _calls(name):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call) and getattr(node.func, "id", None) == name:
                 yield path.name, node
-
-
-def test_every_card_to_solve_first_says_what_it_is_about():
-    lacking = []
-    for module, call in _calls("Action"):
-        given = {k.arg: k.value for k in call.keywords}
-        kind = getattr(call.args[0], "value", None)
-        never = getattr(given.get("compare"), "value", None) is False
-        if "about" not in given and kind not in ("know", "look") and not never:
-            lacking.append(f"{module}:{call.lineno}")
-    assert not lacking
 
 
 def test_every_code_of_the_page_itself_is_in_the_contract():

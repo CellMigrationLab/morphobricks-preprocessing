@@ -1,9 +1,9 @@
-"""Which card of the report page may come from which other one: the cause goes first.
+"""Which finding of the report page may come from which other one: the cause goes first.
 
-One cause can give several cards: a copied image is unlike the others of its repeat, and its mask
-does not fit. Every card stays; one that another card may explain names it, with a link
+One cause can give several findings: a copied image is unlike the others of its repeat, and its mask
+does not fit. Every finding stays; one that another may explain names it, with a link
 (:func:`causes_first`). :data:`CAUSES` is the only list of such pairs. A pair counts only where both
-cards name the same image, time point, or mask and condition. Pure.
+name the same image, time point, or mask and condition. Pure.
 """
 
 from __future__ import annotations
@@ -33,8 +33,6 @@ CAUSES = (
 def _in_both(cause: Action, card: Action) -> tuple[str, ...]:
     """Return the images or masks for which ``card`` may come from ``cause``; none: it does not."""
     a, b = cause.about, card.about
-    if a is None or b is None:
-        return ()
     both = [
         set(getattr(a, part)) & set(getattr(b, part))
         for first, then, part in CAUSES
@@ -46,7 +44,7 @@ def _in_both(cause: Action, card: Action) -> tuple[str, ...]:
 def causes_first(found: Sequence[Action]) -> list[Action]:
     """Return all the cards, each after those it may come from and naming them (``causes``).
 
-    The order stays otherwise. "Look here first" becomes "Please check" on a card with a cause.
+    The order stays otherwise.
     """
     causes = [
         {i: both for i, c in enumerate(found) if (both := _in_both(c, card))} for card in found
@@ -65,7 +63,6 @@ def causes_first(found: Sequence[Action]) -> list[Action]:
         replace(
             found[i],
             causes=tuple(sorted((order.index(j) + 1, both) for j, both in causes[i].items())),
-            kind="check" if causes[i] and found[i].kind == "observe" else found[i].kind,
         )
         for i in order
     ]

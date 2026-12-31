@@ -35,9 +35,10 @@ from morphobricks_preprocessing.report_page_model import (
     Picture,
     Shot,
 )
+from morphobricks_preprocessing.report_page_pair import MORE
+from morphobricks_preprocessing.report_page_sections import HOME
 from morphobricks_preprocessing.report_page_shots import (
     FIELDS,
-    PAIRS,
     field_shots,
     plan,
 )
@@ -47,7 +48,7 @@ from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mas
 from morphobricks_preprocessing.testing import make_clean_run
 from morphobricks_preprocessing.validation import error
 from morphobricks_preprocessing.windows import WindowLayoutError
-from report_page_fixtures import SPREAD, card, intensity, render_page, with_findings
+from report_page_fixtures import SPREAD, card, intensity, render_page, section_of, with_findings
 
 
 @pytest.fixture(scope="module")
@@ -81,7 +82,7 @@ def test_each_condition_is_shown_with_its_mask_outlines(run, inputs):
         ]
         assert found.png != plain.png
     page = render_page(replace(inputs, pictures=shown), ())
-    assert "Do the masks follow the image?" in page and "; yellow lines." in page
+    assert "Do the masks belong to these images?" in page and "; yellow lines." in page
 
 
 def test_the_run_writes_the_pictures_into_its_page(run):
@@ -170,13 +171,13 @@ def test_a_mask_keeps_its_colour_in_every_condition(inputs):
         ("Nuclei", second, 1),
     }
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
-    body = card(replace(found, pictures=shown), "Do the masks follow").body
+    body = section_of(replace(found, pictures=shown), "masks")
     assert "yellow lines" in body.split("<h3>Nuclei</h3>")[0]
     assert "light blue lines" in body.split("<h3>Nuclei</h3>")[1]
     only = replace(page, files=page.files[:1])
     found = replace(inputs, masks=only, pictures=shown)
     assert shown_masks(found) == [("Cells", first, 0)]
-    assert f"No picture of {second}: none of the masks" in card(found, "Do the masks follow").body
+    assert f"No picture of {second}: none of the masks" in section_of(found, "masks")
 
 
 def test_the_example_avoids_named_images_and_images_without_a_mask(inputs):
@@ -210,8 +211,9 @@ def test_a_replaced_mask_is_named_and_never_drawn(tmp_path, monkeypatch):
     assert "run preprocessing again, then the mask step" in page
     name = masks[0].relative_to(clean.masks).as_posix()
     assert f"<li>{name}: the file changed, or is missing, since the run" in page
-    body = page.split("Do the masks follow the image?</h2>")[1].split("</section>")[0]
-    assert masks[0].name not in body and "data:image/png" in body  # another field is shown
+    body = page.split('<section class="card" id="masks">')[1].split("</section>")[0]
+    drawn = body.partition('<div class="do">')[0]
+    assert masks[0].name not in drawn and "data:image/png" in drawn  # another field is shown
 
 
 def test_every_mask_refused_for_a_condition_is_said(inputs):
@@ -222,7 +224,7 @@ def test_every_mask_refused_for_a_condition_is_said(inputs):
     found = replace(inputs, masks=replace(inputs.masks, files=files))
     assert "ctrl" not in {condition for _, condition, _ in shown_masks(found)}
     shown = card(found, "2 mask files refused")
-    assert shown.kind == "problem" and "values 1 and 3" in shown.body
+    assert "mask_refused" in HOME["mask_refused"].serious and "values 1 and 3" in shown.body
     changed = tuple(
         replace(f, state=NO_LONGER, message="m", changed=True) for f in inputs.masks.files
     )
@@ -277,7 +279,7 @@ def test_a_deleted_mask_is_named_after_the_mask_step_too(tmp_path, monkeypatch):
     describe_masks(prepare_mask_step(clean.experiment, clean.output))
     page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
     assert "1 mask file no longer as recorded" in page and "or is missing, since" in page
-    body = page.split("Do the masks follow the image?</h2>")[1].split("</section>")[0]
+    body = page.split('<section class="card" id="masks">')[1].split("</section>")[0]
     assert "Not shown" not in body and "No picture of" not in body  # the other image is drawn
 
 
@@ -293,7 +295,7 @@ def test_a_condition_with_only_the_third_mask_is_shown_with_it(inputs):
     )
     found = replace(inputs, masks=page)
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
-    body = card(replace(found, pictures=shown), "Do the masks follow").body
+    body = section_of(replace(found, pictures=shown), "masks")
     assert "<h3>Vesicles</h3>" in body and "No picture of" not in body
 
 
@@ -498,10 +500,10 @@ def test_the_plan_is_bounded(inputs):
     found = replace(found, masks=MaskPage())
     shots = plan(found)
     assert sum(s.key.startswith("field") for s in shots) == FIELDS
-    assert sum(s.key.startswith("image") for s in shots) == 2 * PAIRS
+    assert sum(s.key.startswith("unlike") for s in shots) == 1 + 1 + MORE  # worst, typical
     assert len({s.key for s in shots}) == len(shots)
     page = render_page(replace(found, pictures={s.key: Picture(s, reason="r") for s in shots}), ())
-    assert f"Look at {PAIRS} images first, of 30 that stand out" in page
+    assert page.count("images are unlike the others") >= 1
 
 
 PLAIN = AxisMapping("YX", ("Y", "X"), ())

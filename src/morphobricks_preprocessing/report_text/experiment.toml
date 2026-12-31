@@ -1,0 +1,44 @@
+# What each section on the experiment shows: what was imaged, the files, the channels, the steps.
+
+channels_differ = "The channels, or their order, differ between images ({n} lists)."
+colour = "Colour images (RGB)."
+channels = "{n} {n:channel/channels}: {ids}."
+condition = "condition"
+images = "all images"
+grid_many = ["biological repeats", "images in each repeat"]
+none = "none"
+condition_columns = ["condition", "compared with", "biological repeats", "wells or dishes", "images"]
+as_declared = "Every biological repeat has the number of images the description declares."
+not_as_declared = "Not the declared number of images"
+count_columns = ["condition", "biological repeat", "declared", "found"]
+whole = "Whole image"
+example_legend = [
+    "One image",
+    "One image, in each of its channels",
+    "One image, in its first three channels together and in each channel",
+]
+example_how = """
+Each picture has its own display range, so a weak stain can look as bright as a strong one. The
+image was chosen by a rule, not because it is typical."""
+fields = "One image of each condition"
+pixel_sizes = "Pixel sizes"
+dimensions = "Dimensions"
+by_you = "you left it out"
+left_out_title = "Files left out of every result"
+left_out_columns = ["file", "why"]
+chunks_no_warning = """
+{CHUNKS_NOTE} These are not warnings: the next pyramid level gives no sign of data there. Chunks the
+next level stores data for have the warning missing_zarr_chunks."""
+run_notes = "What the run also noted"
+missing = "missing"
+may_be = "looks like {other}"
+unlike = "unlike itself"
+as_repeat = "differs, as this repeat does in every condition"
+not_compared = "there, not compared"
+ok = "as expected"
+unit_columns = ["condition", "biological repeat", "well or dish"]
+second_legend = "Another image, in each of its channels"
+by_acquisition = "Channels of the files, in stored order"
+not_compared_title = "Not compared ({n})"
+step_columns = ["images", "Z step", "time step"]
+step = "{what}: {values}."

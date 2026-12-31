@@ -312,6 +312,15 @@ def explained_by(
     )
 
 
+def unexplained(inputs: PageInputs) -> list[ChannelFinding]:
+    """Return the channels that look unlike themselves for no difference between repeats."""
+    intensity, identity = inputs.findings.intensity, inputs.findings.identity
+    shifts = [] if intensity is None else shared_shifts(inputs, intensity)
+    return [
+        f for f in (identity.findings if identity else ()) if not explained_by(f, shifts, inputs)
+    ]
+
+
 __all__ = [
     "AT_LEAST",
     "AT_MOST",
@@ -327,6 +336,7 @@ __all__ = [
     "same_repeat",
     "set_apart",
     "shared_shifts",
+    "unexplained",
     "standing_out",
     "unbound_fold",
 ]

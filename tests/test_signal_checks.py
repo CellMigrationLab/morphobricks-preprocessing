@@ -396,7 +396,7 @@ def test_the_page_of_colour_images_says_the_glass_is_no_finding(tmp_path):
     page = (result.output_folder / "report.html").read_text("utf-8")
     assert "Saturated signal in" not in page and "Do not compare how bright" not in page
     assert "the share of the stain itself" not in page
-    assert "bare, white glass" in page and "no image flagged" in page
+    assert "bare, white glass" in page and "Nothing found in 6 of 6 images" in page
 
 
 @pytest.mark.parametrize("dtype", [np.uint8, np.uint16])

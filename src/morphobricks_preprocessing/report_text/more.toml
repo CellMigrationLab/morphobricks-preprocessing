@@ -1,103 +1,9 @@
-# All the details: image measures, masks, conditions, limits and provenance.
+# What no check can tell, and the files, versions and settings of the run.
 
-qc_title = "What do the image measures say? (For image analysts)"
-qc_answer = """
-{metrics} {metrics:measure/measures} of {planes:,} {planes:plane/planes}: they describe the images,
-and none is judged"""
-qc_intro = """
-Measures of how each image looks, recorded in image_qc.csv: one value for each plane (one channel of
-one slice at one time point). These measures leave no image out. Two of them are also used to look
-for missing outlines: the Otsu separation and the share above the Otsu threshold. A blank value is
-shown as blank with the recorded reason, never as zero."""
-qc_assumes = """
-the images you compare have the same pixel size, camera and settings: these change most of the
-measures."""
-channel_planes = "channel planes"
-large_read_parts = "large, read in parts"
-qc_blocks = "Some planes were read in blocks; their metrics are those of the whole plane."
-blank_values = "; {blank:,} {blank:plane/planes} with blank values"
-blank_recorded_reasons = "Blank, with the recorded reasons: "
-read_blocks = "read in blocks"
-no_plane_value = "No plane has a value."
-qc_all = "Data of all the measures (CSV)"
-qc_plot = "Each point is one plane, by condition and, where described, biological repeat."
-qc_plot_linear = " The scale covers the values and need not start at 0."
-qc_plot_log = " Log scale: values of 0 are not drawn."
-qc_plot_squares = " Squares are planes read in blocks; their values are those of the whole plane."
-qc_plot_file = " Every value is in image_qc.csv, where slices and time points count from 0."
-plane_place = "slice {z}, time point {t}"
-qc_columns = ["condition", "biological repeat", "planes", "read in blocks", "median", "lowest"]
-masks_intro = """
-Whether each mask file opens and holds what you declared: outlines with one number per object,
-tissue or not, or parts numbered by their object. Whether the outlines fit the image is not checked."""
-masks_assume = "each mask file has the name of its own image: the names pair them."
-no_mask_recorded = "no mask recorded"
-masks_title = "Can the mask files be used?"
-files_mask_step_refused = """
-Files the mask step refused are not recorded anywhere: run the mask step again to see its
-refusals on this page."""
-mask_representation_json_sha = "mask_representation.json, SHA-256 {record}."
-validation_record = """
-Validation record used: {used} A mask file is checked again against its recorded fingerprint
-when this page is written, a label stored inside an OME-Zarr image with its own fingerprint."""
-outlines_per_image = "Outlines per image"
-not_checked_experiment_description = "Not checked: the experiment description declares no mask."
-none_checked_yet = "none of {files:,} {files:file/files} checked yet"
-can_opened_hold_what = """
-{checked} of {files:,} mask {files:file/files} can be opened and {files:matches its/match their} declared type"""
-not_checked_yet = "{unchecked} not checked yet"
-outlines_may_not_match = """
-; in {astray:,} {astray:image/images} the outlines may not match. Only your eyes can tell
-whether outlines fit"""
-whether_outlines_fit_images = "; whether the outlines fit the images was not checked"
-mask_columns = ["mask", "source type", "representation", "images with a file"]
-some_images_no_file = """
-Some images have no file of a declared mask: a later analysis that needs that mask cannot use
-those images."""
-suggested_relationships = "Suggested relationships"
-relationships_intro = """
-Computed by the mask step from the mask files the run recorded: the same paths, types, images
-and axes, with the fingerprints bound when their headers were read. Written to
-mask_relationships.json, SHA-256 {sha256}."""
-suggestions_overlap_evidence_not = "Suggestions from overlap evidence, not established biological relationships."
-no_inside = "{parent} with no {child} inside: {none:,} of {parents:,} ({share}){per_plane}"
-cross_border_counted_none = "; {child} that cross the border of {parent}, counted in none: {across:,}"
-outside_every = "{child} outside every {parent}: {n:,} of {of:,} ({share})"
-partner_title = "Objects without a partner"
-partner_note = """
-Some can be real; many can mean that one of the two segmentations missed objects or found false
-ones. Open a few images with their masks."""
-mask_types_suggested_kinds = "Mask types (suggested kinds)"
-relationships_found = "Relationships found"
-none_no_mask_type = "None: no mask type is inside or grouped by another."
-two_segmentations_same_objects = "Two segmentations of the same objects"
-objects_given_no_parent = "Objects given no parent (a tie)"
-hierarchy_direct_parents_only = "Hierarchy (direct parents only)"
-unit = """
-The biological repeat is what counts: more images of the same repeat do not add a repeat. You can
-still compare {objects} or images between conditions, as an exploration."""
-condition_columns = [
-    "condition",
-    "compared with",
-    "biological repeats",
-    "technical repeats",
-    "images",
-    "planes",
-    "channels",
-]
-imaging_title = "How bright the images of each condition are"
-imaging_note = """
-Settings that differ between images, and the middle image's brightness. A difference between
-conditions can come from the microscope, the staining or the condition. The exposure, the laser power
-and the gain are not read from the files: compare them yourself."""
-intensity_repeat_condition = "Intensity of each repeat, by condition"
-conditions_intro = """
-What each condition holds, and each repeat's pooled intensity grouped by condition. Descriptive
-only: no condition is compared with another and no test is made."""
-conditions_assume = """
-each biological repeat is independent of the others (another animal, patient or culture), and all
-conditions were imaged with the same settings."""
-conditions_title = "What does each condition hold?"
+where = "The results are beside this page: {files}. Your images were not changed."
+snapshot = """
+This page describes one run. It is not recorded in the manifest, and the folder may have changed
+since."""
 limits = [
     """
 No warning means that the checks that were made found nothing. Each section says which checks
@@ -114,8 +20,8 @@ settings are not read from the files.""",
 Whether most images of a repeat share a fault. An image is compared with the others of its
 condition and repeat only, so when about half of them are wrong in the same way, none is named.""",
     """
-Whether an image is in focus. The image measures describe: a bright area is not always an object, a
-low local variance is not always blur, and uneven tiles can be the sample or the light.""",
+What an image measure means: a bright area is not always an object, a low local variance is not always
+blur, and uneven tiles can be the sample or the light.""",
     """
 Whether the outlines are right. The mask files can be read; which mask lies inside which is a
 suggestion from their overlap.""",
@@ -125,8 +31,6 @@ compared as biology is for you to judge.""",
     "What a typical image looks like: the pictures are examples chosen by a rule.",
     "Whether the files changed since: the page shows the run it names at the top.",
 ]
-limits_intro = "What this page cannot tell you, even when no warning is shown."
-limits_title = "What can this page not tell?"
 run_manifest_sha_256 = "Run manifest SHA-256"
 written_runs_time = "Written at (the run's time)"
 page_written = "This page written by"
@@ -137,7 +41,3 @@ memory_limit_bytes = "memory limit (bytes)"
 verify_content = "verify content"
 settings_recorded = "Settings recorded"
 output_files = "Output files"
-provenance_intro = """
-Which generation this page describes and what it was built from. The page is a snapshot: it is
-not recorded in the manifest, and the folder may have changed since."""
-provenance_answer = "The files, versions and settings of the run this page describes"

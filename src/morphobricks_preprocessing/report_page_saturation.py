@@ -201,40 +201,47 @@ def _highest_table(inputs: PageInputs) -> str:
     return table_html(say("highest_columns"), rows, numeric=(1, 3))
 
 
-def saturation_card(inputs: PageInputs) -> list[Action]:
-    """Return one card for the images either saturation check names; none without any."""
+def saturated(inputs: PageInputs) -> list[tuple[float, str, str, float, float | None]]:
+    """Return the image channels either saturation check names, the largest share first.
+
+    Each as ``(share judged, image, channel, share of the image, share of its signal)``.
+    """
     intensity = inputs.findings.intensity
     codes = {SATURATED_IMAGE, SATURATED_SIGNAL}
     warnings = () if intensity is None else intensity.warnings
     named = {(path, i.channel) for i in warnings if i.code in codes for path in i.items}
-    if not named:
-        return []
     signal, lines = _of_signal(inputs), []
     for share, path, channel in _shares(inputs)[0]:
         if (path, channel) in named:
             of_signal = signal.get((path, channel), (0.0, None))[1]
             lines.append((share if of_signal is None else of_signal, path, channel, share,
                           of_signal))  # fmt: skip
-    lines.sort(key=lambda line: (-line[0], line[1], line[2]))
-    items = [
-        f"{path}, {channel}: "
-        + ("" if of_signal is None else say("of_signal", of_signal=percent(of_signal)))
-        + say("whole_image", share=percent(share))
-        for _, path, channel, share, of_signal in lines[:LISTED]
-    ]
+    return sorted(lines, key=lambda line: (-line[0], line[1], line[2]))
+
+
+def share_text(share: float, of_signal: float | None) -> str:
+    """Return how much of an image is saturated, in words."""
+    signal = "" if of_signal is None else say("of_signal", of_signal=percent(of_signal))
+    return signal + say("whole_image", share=percent(share))
+
+
+def saturation_card(inputs: PageInputs) -> list[Action]:
+    """Return one finding for the images either saturation check names; none without any."""
+    lines = saturated(inputs)
+    if not lines:
+        return []
+    items = [f"{path}, {channel}: {share_text(*of)}" for _, path, channel, *of in lines[:LISTED]]
     more = len(lines) - LISTED
     items += [say("more_in_table", more=more)] if more > 0 else []
-    images = plural(len({path for path, _ in named}), "image")
+    images = plural(len({path for _, path, *_ in lines}), "image")
     return [
         Action(
-            "check",
             **say("card", images=images),
             body=list_html(items),
-            sections=("images",),
             about=About(
                 SATURATED_SIGNAL,
-                images=tuple(path for path, _ in named),
-                channels=tuple(channel for _, channel in named if channel),
+                images=tuple(line[1] for line in lines),
+                channels=tuple(line[2] for line in lines),
             ),
         )
     ]
@@ -254,13 +261,11 @@ def camera_card(inputs: PageInputs) -> list[Action]:
     items += [say("more", more=more)] if more > 0 else []
     return [
         Action(
-            "check",
             **say("camera", named=named, images=images),
             body=list_html(
                 items,
                 note=say("camera_note_limits", least_pixels=LEAST_PIXELS, pile=PILE, below=BELOW),
             ),
-            sections=("images",),
             about=About(
                 "cut_at_camera_limit",
                 images=tuple(f.path for f in found),
@@ -282,7 +287,9 @@ __all__ = [
     "camera_card",
     "glass_line",
     "highest_line",
+    "saturated",
     "saturation_card",
     "saturation_html",
     "saturation_line",
+    "share_text",
 ]

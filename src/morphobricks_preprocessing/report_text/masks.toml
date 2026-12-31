@@ -1,4 +1,4 @@
-# The card "Do the masks follow the image?" and the cards on masks to correct.
+# The section on the masks, and the findings on masks to correct.
 
 follows_least = "the image these outlines follow least"
 no_channel_clearly_differs = "no channel clearly differs inside these outlines"
@@ -46,31 +46,19 @@ conditions_left_out = """
 be made; without one: {without}."""
 look_objects = """
 Look for outlines of {objects} that are merged, split, missing or drawn on the background."""
-masks_drawn = "{mask} on the images"
-astray_title = "Outlines that may not match the image: {masks}"
+look_yourself = "Look at the outlines yourself: no check says that they are right."
+masks_drawn = "The outlines of the masks, on one image of each condition"
 look_how = """
 The lines are the outlines of the mask file, drawn on the channel named above the pictures. An
 outline that follows its object lies on its edge."""
-look_how_region = """
-What the mask leaves out is tinted. The edge of the tint should follow the edge of the region."""
-look_assumes = "most masks of a type are right: only then can the page point out a wrong one."
 look_regions = "Look for tissue that is left out, and for background that is taken in."
 look_cores = """
 In {cores}, look for dirt with a number, two cores with one number, and one core with two
 numbers."""
-counts_title = "Outlines compared with outlines"
-counts_note = """
-Only outlines are counted here. {missed} is in none of these counts: look for it in the
-pictures."""
-astray_elsewhere = "Images whose outlines may not match are in the card on them. "
 objects_shown_middle_image = "Objects are shown on the middle of the image, regions on the whole image."
 compared = " {compared:,} of {images:,} images were compared with their outlines"
 compared_all = "; the mask step compares them all."
 picture_range = "{legend} Each picture has its own display range."
-compare_conditions = """
-Compare the conditions: an error in one condition only looks like an effect of that condition.
-{CORRECT_FIRST}"""
-correct_first = "If you find errors, correct the masks: they change every measurement."
 
 [empty]
 title = "No outline in any image: {empty}"
@@ -92,7 +80,7 @@ shifted or turned; or most objects may have no outline.{other_masks}"""
 steps = [
     """
 Open the image with its mask: do the outlines lie on the objects, and do most have one? An image
-without signal, or a copy of another image (see the other cards), comes first: then the mask can be
+without signal, or a copy of another image (see the other findings), comes first: then the mask can be
 right.""",
     """
 If not, find the right mask file or segment the image again, then run preprocessing and the mask
@@ -102,11 +90,6 @@ If they lie on the objects but many objects have none, correct the segmentation 
 measure.""",
     "If the outlines are right, for example where the stain is absent or failed, keep the mask.",
 ]
-
-[look]
-title = "Do the masks follow the image?"
-found = """
-Whether a mask file can be used is checked; whether its outlines fit the image is for you to see."""
 
 [mask_refused]
 title = "{n:,} {n:mask file/mask files} refused"

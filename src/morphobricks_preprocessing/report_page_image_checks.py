@@ -17,12 +17,13 @@ from ._report_text import texts
 from .image_check_limits import ZERO_SHARE
 from .image_type import RGB
 from .manifest_volume import VOLUME
-from .report_kit import esc, list_html, note_html
+from .report_kit import list_html, note_html
 from .report_page_depth import ROWS, first_rows
 from .report_page_design import condition_text, named
 from .report_page_model import About, Action, PageInputs
 from .report_page_objects import percent_text
 from .validation import plural
+from .zero_cut import ZeroCut
 
 say = texts("image_checks")
 
@@ -30,19 +31,23 @@ say = texts("image_checks")
 # Cut off at 0 -------------------------------------------------------------------------------
 
 
-def zero_card(inputs: PageInputs) -> list[Action]:
-    """Return the card on images whose weak signal is cut off at 0; none without any."""
+def zero_images(inputs: PageInputs) -> list[ZeroCut]:
+    """Return the image channels whose weak signal is cut off at 0, the largest share first."""
     if inputs.manifest.image_type == RGB:
         return []
     found = [z for z in inputs.groups.zeros if not z.filled]
+    return sorted(found, key=lambda z: (-z.share, z.path, z.channel))
+
+
+def zero_card(inputs: PageInputs) -> list[Action]:
+    """Return the finding of images whose weak signal is cut off at 0; none without any."""
+    found = zero_images(inputs)
     if not found:
         return []
     images = plural(len({z.path for z in found}), "image")
     channels = named(sorted({z.channel for z in found}))
-    found.sort(key=lambda z: (-z.share, z.path, z.channel))
     return [
         Action(
-            "check",
             **say("zeros", images=images, channels=channels),
             body=first_rows(
                 say("zeros_columns"),
@@ -50,7 +55,6 @@ def zero_card(inputs: PageInputs) -> list[Action]:
                 range(2, 3),
             )
             + note_html(say("zeros_note", zero_share=percent_text(ZERO_SHARE))),
-            sections=("images",),
             about=About(
                 "signal_cut_at_zero",
                 images=tuple(z.path for z in found),
@@ -143,12 +147,9 @@ def twice_card(inputs: PageInputs) -> list[Action]:
     title = _twice_title(inputs, found)
     return [
         Action(
-            "check",
             **say("copies", count=count),
             title=title,
             body=list_html(items),
-            sections=("images",),
-            short=title[0].lower() + title[1:],
             about=About(
                 "same_image_twice",
                 images=tuple(p for paths in found for p in paths),
@@ -168,18 +169,8 @@ def twice_text(inputs: PageInputs) -> str:
     return say("copies_note", said=said, known=known)
 
 
-def image_checks_html(inputs: PageInputs) -> str:
-    """Return one line per check of single images: what it found and what it did not look at."""
-    lines = (
-        (say("zeros_check"), zero_text(inputs)),
-        (say("copies_check"), twice_text(inputs)),
-    )
-    return "".join(f"<p><strong>{esc(name)}:</strong> {esc(text)}</p>" for name, text in lines)
-
-
 __all__ = [
     "copies",
-    "image_checks_html",
     "twice_card",
     "zero_card",
 ]

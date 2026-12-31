@@ -40,7 +40,6 @@ picture change?""",
 If the slices are copies, depth and volume there are not reliable. Export the images again from the
 original files, if you have them.""",
 ]
-short = "copied slices in {stacks}"
 
 [cut]
 title = "Objects cut by the first or last slice: {every}"
@@ -55,4 +54,3 @@ Look whether the share is alike in the conditions: if not, volumes differ for th
     "Volume and shape of these objects are not complete. Mean brightness is less affected.",
     "To have whole objects, image more slices above and below next time.",
 ]
-short = "{names} cut by the first or last slice"

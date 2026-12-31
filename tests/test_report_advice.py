@@ -21,7 +21,9 @@ from morphobricks_preprocessing.mask_text import (
     mask_type_rows,
     stack_objects,
 )
-from morphobricks_preprocessing.report_page_unread import importance
+from morphobricks_preprocessing.report_page_model import About, Action
+from morphobricks_preprocessing.report_page_sections import is_note
+from morphobricks_preprocessing.report_page_unread import title_of
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects, VolumeLabels
 from test_mask_step_windows_route import _one_image
 
@@ -47,12 +49,12 @@ def test_planes_and_stacks_have_their_own_columns():
 
 
 @pytest.mark.parametrize(
-    ("code", "kind"),
-    [("non_tiff_file", "know"), ("empty_folder", "know"), ("anything_else", "check")],
+    ("code", "note"), [("files_beside_images", True), ("empty_folder", True), ("else", False)]
 )
-def test_harmless_files_are_to_know_and_any_other_warning_to_check(code, kind):
-    found, title = importance(code, ())
-    assert found == kind and "tiff" not in title.lower()
+def test_harmless_files_are_a_note_and_any_other_warning_to_check(code, note):
+    assert is_note(Action("", "", (), About(code))) is note
+    assert not is_note(Action("", "", (), About(code), error=True))
+    assert "tiff" not in title_of(code).lower()
 
 
 def test_masks_already_read_in_parts_are_not_told_to_change_format():

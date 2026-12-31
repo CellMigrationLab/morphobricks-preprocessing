@@ -251,13 +251,11 @@ def background_card(inputs: PageInputs) -> list[Action]:
     )
     return [
         Action(
-            "check",
             **say("background_card", channel=named([b.channel for b in found])),
             found=say("background_found") + " ".join(said) + say("background_why"),
             body=(f"<h3>{say('pictures_title')}</h3>")
             + table_html(headers, rows, numeric=(2, 3, 4))
             + note_html(note),
-            sections=("conditions",),
             about=About(
                 "background_differs",
                 channels=tuple(b.channel for b in found),

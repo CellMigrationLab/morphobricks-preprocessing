@@ -23,7 +23,6 @@ from morphobricks_preprocessing.channel_identity_model import (
     Unit,
 )
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
-from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_findings import (
@@ -37,12 +36,10 @@ from morphobricks_preprocessing.report_page_model import (
     PageInputs,
     Picture,
 )
+from morphobricks_preprocessing.report_page_pair import pair_shots
 from morphobricks_preprocessing.report_page_repeats import HIGH
-from morphobricks_preprocessing.report_page_sections import Section
-from morphobricks_preprocessing.report_page_shots import (
-    pair_shots,
-    shift_shots,
-)
+from morphobricks_preprocessing.report_page_sections import HOME, SECTIONS, in_order, is_note
+from morphobricks_preprocessing.report_page_shots import image_flags, shift_shots
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import DIM_DAY, ODD, SPREAD, card, intensity, render_page, with_findings
@@ -60,8 +57,8 @@ def inputs(run):
     return replace(found, description=None)  # repeats are then shown by their folder
 
 
-def titles(inputs, sections=()):
-    return [a.title for a in actions(inputs, sections)]
+def titles(inputs):
+    return [a.title for a in actions(inputs)]
 
 
 def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
@@ -76,7 +73,7 @@ def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     assert "each of the 2 conditions compared" in shown.found
     assert "2.67 to" not in shown.found and "3-fold brighter" in shown.found
     assert "1 warning of the channel-identity check concerns the same" in shown.found
-    assert shown.sections == ("repeats", "identity")
+    assert HOME[shown.about.code].key == "alike"
     left = card(found, "A channel does not look like itself: DNA")  # day1's is not explained
     assert left.found.startswith("In 1 well or dish,")
     assert sum(t.startswith("DNA:") for t in titles(found)) == 1
@@ -121,7 +118,7 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
     assert ranked[1].ratio < 1 and ranked[1].statistic == "median"
     flagged = {p for i in found.warnings if i.code == "image_intensity_outlier" for p in i.items}
     assert {r.path for r in ranked} == flagged  # the check decides who is named, nothing else
-    shown = card(with_findings(inputs, found), "Look at 3 images that stand out")
+    shown = card(with_findings(inputs, found), "3 images stand out")
     assert "3 of 13 images are far from the others of the same repeat" in shown.found
     assert "(2-fold or more, and outside the usual spread of these" in shown.found
     assert shown.found.endswith("Some images can stand out by chance when nothing is wrong.")
@@ -130,19 +127,15 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
 @pytest.mark.parametrize(
     ("others", "value", "said"),
     [
-        ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31× the others (many of"),
-        ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2× the others (this image is"),
-        ([64000, 64100, 64200, 64300, 65535], 20000, "><DNA brightest pixels: 0.31× the others</p"),
+        ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31× (many of"),
+        ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2× (this image is"),
+        ([64000, 64100, 64200, 64300, 65535], 20000, ">0.31×</td>"),
     ],
 )
 def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said):
     found = intensity({"A": {"day1": [(100, v) for v in (*others, value)]}})
     (item,) = [i for i in standing_out(found) if i.value == value]
-    shown = page_actions._pairs_html(inputs, found, [item])
-    assert said in shown.replace("<br>", "><")
-    colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
-    shown = page_actions._pairs_html(colour, found, [item])
-    assert "saturated" not in shown  # the highest value is usually the white glass there
+    assert said in page_actions._images_action(inputs, found, [item]).body
 
 
 @pytest.mark.parametrize(
@@ -161,33 +154,35 @@ def test_a_saturated_value_leaves_open_whether_a_difference_is_twofold(ratio, bo
 def test_the_card_does_not_deny_what_a_saturated_value_hides(inputs):
     others = [(100, v) for v in (34000, 34100, 34200, 34300, 34400)]
     found = with_findings(inputs, intensity({"A": {"day1": [*others, (100, 65535)]}}))
-    text = card(found, "Look at 1 image that stands out").found
+    text = card(found, "1 image stands out").found
     assert "This is not certain: a value is the highest the files can hold." in text
     assert "(2-fold or more, or 1.5-fold or more where a value is the highest the files can" in text
 
 
 def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
-    body = card(with_findings(inputs, found), "Look at 1 image that stands out").body
-    assert "strongest first</summary>" not in body and "18× the others" in body
-    assert "<strong>A/day1/10.tif</strong>" in body  # the path --exclude needs
+    body = card(with_findings(inputs, found), "1 image stands out").body
+    assert body.count("<tr>") == 2 and ">18×<" in body
+    assert ">A/day1/10.tif<" in body  # the path --exclude needs
 
 
 def test_a_typical_image_is_never_one_that_is_named(inputs):
     found = intensity(ODD)
-    ranked = standing_out(found)
-    named = {r.path for r in ranked}
-    for index, item in enumerate(ranked):
-        this, typical = pair_shots(found, item, named, index)
-        assert this.path == item.path and typical.path not in named
-        assert this.group == typical.group and this.channels == typical.channels
+    named = {r.path for r in standing_out(found)}
+    flags = [flag for flag, _ in image_flags(with_findings(inputs, found))]
+    assert [flag.images[0] for flag in flags] == [r.path for r in standing_out(found)]
+    assert named.isdisjoint(flag.typical for flag in flags)
+    this, typical, *others = pair_shots(inputs, "unlike", flags)
+    assert (this.path, typical.path) == (flags[0].images[0], flags[0].typical)
+    assert {(s.group, s.channels) for s in (this, typical, *others)} == {("unlike-DNA", ("DNA",))}
+    assert [s.path for s in others] == [flag.images[0] for flag in flags[1:]]
 
 
 def test_an_image_without_a_positive_value_is_shown_first_without_a_ratio(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (0, 0)]}})
     first = standing_out(found)[0]
     assert first.path.endswith("10.tif") and first.ratio is None
-    body = card(with_findings(inputs, found), "Look at 1 image that stands out").body
+    body = card(with_findings(inputs, found), "1 image stands out").body
     assert "no ratio" in body and "inf" not in body.lower().replace("information", "")
 
 
@@ -202,8 +197,9 @@ def test_every_recorded_warning_is_in_the_list(inputs):
         {"code": "broken", "severity": "error", "message": "bad", "action": ""},
         {"code": "just_a_note", "severity": "info", "message": "fine", "action": ""},
     ]
-    found = actions(replace(inputs, run_report={"issues": issues}), ())
-    assert found[0].kind == "problem" and found[0].title == "Broken"  # a problem comes first
+    found = in_order(actions(replace(inputs, run_report={"issues": issues})))
+    assert found[0].error and found[0].title == "Broken"  # an error comes first
+    assert not is_note(found[0])
     new = next(a for a in found if a.title == "Some new code")
     assert new.steps == ("Do X.",) and "&lt;b&gt;new&lt;/b&gt;" in new.body
     assert not any("note" in a.title for a in found)
@@ -240,7 +236,7 @@ def test_a_missing_pixel_size_and_a_saturated_image_have_their_cards(inputs):
     flat = intensity({"A": {"day1": [(1, 1), (5, 500)]}})  # 1 is also the lowest percentile
     full = [replace(s, saturated_fraction=(0.4,)) for s in flat.summaries]
     report = summaries_report(full, IntensityCheckSettings())
-    shown = " ".join(a.found for a in actions(with_findings(inputs, report), ()))
+    shown = " ".join(a.found for a in actions(with_findings(inputs, report)))
     assert "true brightness is lost" in shown
     assert "Saturated signal in 2 images" in titles(with_findings(inputs, report))
     assert "no_intensity_spread" not in shown  # a code is no word of a card
@@ -281,8 +277,8 @@ def test_only_a_measurement_the_check_named_is_shown(inputs):
     first, second = standing_out(found)
     assert (first.path[-6:], first.statistic, round(first.ratio)) == ("10.tif", "p_high", 17)
     assert (second.path[-6:], second.statistic) == ("11.tif", "p_high")
-    shown = card(with_findings(inputs, found), "Look at 2 images")
-    assert "no ratio" not in shown.body and "17× the others" in shown.body
+    shown = card(with_findings(inputs, found), "2 images stand out")
+    assert "no ratio" not in shown.body and ">17×<" in shown.body
 
 
 def test_the_start_of_the_outlier_warning_says_its_measurement():
@@ -322,8 +318,6 @@ def test_an_empty_channel_among_others_outranks_any_ratio(inputs):
     (one,) = standing_out(found)
     assert (one.statistic, one.ratio, one.change) == ("median", None, float("inf"))
     assert replace(one, reference=0.0).change == 0.0
-    drawn = svg.ranked_bars(inputs, found, [one], 1)
-    assert "1 image without a ratio" in drawn and "are cut at" not in drawn
 
 
 def test_a_path_is_said_only_when_the_message_names_it_whole():
@@ -352,7 +346,7 @@ def test_the_map_frames_an_image_only_in_the_channel_it_is_flagged_in(inputs):
     found = replace(found, issues=tuple(i for i in found.issues if i.channel == "DNA"))
     drawn = svg.image_map(inputs, found, {}, None, {"A/day1/10.tif"})
     assert "flagged in DNA: 1 image<" in drawn
-    assert "flagged in RNA: 0 images of the 1 in the table at the top<" in drawn
+    assert "flagged in RNA: 0 images of the 1 flagged<" in drawn
     assert len(re.findall(r'<rect class="d\d named"', drawn)) == 1
 
 
@@ -390,24 +384,16 @@ def test_every_link_of_the_page_has_its_place(run):
     assert set(re.findall(r'href="#([^"]+)"', page)) <= set(re.findall(r'id="([^"]+)"', page))
 
 
-def test_a_section_with_a_finding_no_card_answers_for_gets_one(inputs):
-    section = Section("other", "Another check", ("check",), "2 things found", "", "", "")
-    found = actions(inputs, [section])
-    assert any(a.title == "Another check: something to check" for a in found)
-    quiet = Section("other", "Another check", ("partial",), "not all", "", "", "")
-    assert not any("Another check" in a.title for a in actions(inputs, [quiet]))
-
-
-def test_the_page_lists_each_action_with_its_card_and_folds_the_sections(inputs):
+def test_the_page_lists_each_finding_with_its_place_and_has_its_sections_in_order(inputs):
     page = render_page(with_findings(inputs, intensity(DIM_DAY)), ())
-    wanted = re.findall(r'class="todo-row" href="#(action-\d+)"', page)
-    cards = re.findall(r'<section class="card action" id="(action-\d+)"', page)
-    assert wanted == cards == ["action-1", "action-2"]  # the dim repeat, the channels' names
-    assert "Before you analyse: 2 things to look at" in page
-    assert page.index('id="todo"') < page.index('id="checked"') < page.index('id="action-1"')
-    assert page.index(f'id="{cards[-1]}"') < page.index('id="details"') < page.index('id="data"')
-    for key in ("data", "identity", "repeats", "images", "qc", "masks", "conditions"):
-        assert f'<details class="card fold" id="{key}">' in page
+    first = page[page.index('id="first"') : page.index('id="read"')]
+    wanted = re.findall(r'<li><a href="#(finding-\d+)"', first)
+    assert wanted == ["finding-1", "finding-2"]  # the channels' names, the dim repeat
+    assert "2 things to check, the most serious first." in first
+    assert all(page.count(f'id="{place}"') == 1 for place in wanted)
+    shown = re.findall(r'<section class="card" id="(\w+)"', page)
+    assert shown == [s.key for s in SECTIONS if s.key in shown] and len(shown) >= 11
+    assert re.findall(r'<a href="#(\w+)"><span class="icon">', page) == shown  # the side menu
     assert render_page(with_findings(inputs, intensity(DIM_DAY)), ()) == page
 
 

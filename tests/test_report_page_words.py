@@ -19,8 +19,8 @@ from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.mask_follow import Follows, ImageFollow, Separation
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_film_checks import dark_points, odd_card
-from morphobricks_preprocessing.report_page_films import CONDITIONS, films_overview, shown_films
-from morphobricks_preprocessing.report_page_front import not_looked_at, quality_gap
+from morphobricks_preprocessing.report_page_films import CONDITIONS, films_details, shown_films
+from morphobricks_preprocessing.report_page_front import unseen
 from morphobricks_preprocessing.report_page_mask_shots import mask_channel
 from morphobricks_preprocessing.report_page_model import scrub
 from morphobricks_preprocessing.report_page_outlines import alone_shots
@@ -29,9 +29,10 @@ from morphobricks_preprocessing.report_page_saturation import (
     saturation_html,
     saturation_line,
 )
+from morphobricks_preprocessing.report_page_sections import is_note, rows_of
 from morphobricks_preprocessing.report_page_shots import film_shots, plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.report_page_unread import importance
+from morphobricks_preprocessing.report_page_unread import title_of
 from morphobricks_preprocessing.signal_checks import FIELD, SIGNAL_CHECKS_VERSION
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import intensity, render_page, with_findings
@@ -62,41 +63,46 @@ def projected(page):
 # What was not looked at ----------------------------------------------------------------------
 
 
+def why(page):
+    """Why each question was not looked at in every image, and its mark, by the section's key."""
+    return {r.section.key: (r.mark, "; ".join(r.coverage.why)) for r in rows_of(page) if r.coverage}
+
+
 def test_a_page_of_kept_stacks_never_says_that_nothing_is_wrong(inputs):
     kept = with_files(inputs, image_kind=VOLUME)
     kept = replace(kept, findings=replace(kept.findings, intensity=None))
-    gap = quality_gap(kept)
-    for unread in ("brightness", "saturation", "uneven light", "dark or empty slices"):
-        assert unread in gap and unread in not_looked_at(kept)
-    assert "time points were not checked" in gap
-    assert "Make a maximum projection, run preprocessing on it and read that page first" in gap
+    said = why(kept)
+    assert said["channels"][0] == "check"  # they have no name
+    for key in ("alike", "light", "bright", "unlike"):
+        assert said[key][0] == "none"
+        assert "run it on their maximum projection" in said[key][1]
     page = render_page(kept, ())
-    assert "This page cannot say that nothing is wrong" in page
-    assert "nothing was found that has to be solved" not in page
+    assert "Not checked, or only in part:" in page
 
 
 def test_a_zarr_stack_is_projected_in_another_program(inputs):
     kept = with_files(inputs, image_kind=VOLUME, relative_path="a/x.ome.zarr")
-    assert "(OME-Zarr: in another program, such as Fiji)" in quality_gap(kept)
-    assert "another program" not in quality_gap(with_files(inputs, image_kind=VOLUME))
+    assert "(OME-Zarr: make it in another program, such as Fiji)" in why(kept)["light"][1]
+    assert "another program" not in why(with_files(inputs, image_kind=VOLUME))["light"][1]
 
 
 def test_some_stacks_among_planes_are_said_to_be_unchecked(inputs):
     first, *others = inputs.manifest.files
     files = (replace(first, image_kind=VOLUME), *others)
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
-    assert "were not checked in 1 Z-stack" in quality_gap(page)
-    assert "in the Z-stacks" in not_looked_at(page)
+    assert why(page)["bright"][0] == "partial"
+    assert why(page)["bright"][1].startswith("Z-stacks kept in 3-D have no such check")
 
 
 def test_films_projections_and_colour_images_say_what_they_leave_out(inputs):
-    few = "differences between images where a repeat has fewer than 5 images"
-    assert not_looked_at(inputs) == f"{few}; blurred or shifted time points"
-    assert "slices lost in the stacks" in not_looked_at(projected(inputs))
+    assert "with fewer than 5 images in a repeat" in why(inputs)["unlike"][1]
+    assert unseen(inputs) == ["blurred or shifted time points: play the films"]
+    assert "slices lost in the stacks" in unseen(projected(inputs))[1]
     colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
-    assert "uneven light and signal cut off at 0" in not_looked_at(colour)
+    assert "signal cut off at 0" in unseen(colour)[-1]
+    assert why(colour)["light"] == ("none", "colour images have no such check")
     nothing = replace(inputs, findings=replace(inputs.findings, intensity=None))
-    assert "brightness and saturation" in not_looked_at(nothing)
+    assert why(nothing)["bright"][0] == why(nothing)["unlike"][0] == "none"
 
 
 # A dark time point ---------------------------------------------------------------------------
@@ -120,9 +126,8 @@ def test_a_film_with_a_dark_time_point_is_shown_at_it_with_its_neighbours(inputs
     assert {s.channels for s in first} == {("DNA",)} and channel
     others = [s.t for s in film_shots(page) if s.group == "film-1"]
     assert others == [0, 5, 9] or others == [0, 4, 9]  # first, middle and last, as before
-    intro = films_overview(page, dark_points(page)).how
-    assert "Films with a dark time point come first" in intro
-    assert "dark time point come first" not in films_overview(page).how
+    assert "Films with a dark time point come first" in films_details(page, dark_points(page))
+    assert "dark time point come first" not in films_details(page)
 
 
 def test_every_film_with_a_dark_time_point_has_room_up_to_the_limit(inputs):
@@ -280,9 +285,10 @@ def test_cells_that_follow_nothing_are_not_drawn_on_the_stain_of_the_nuclei(mask
 
 def test_a_stray_file_beside_the_masks_is_to_know_and_an_image_to_check(inputs):
     code = "mask_outside_type_folder"
-    assert importance(code, ["notes.json"])[0] == "know"
-    assert importance(code, ["notes.json", "cells.TIF"])[0] == "check"
     issue = {"code": code, "severity": "warning", "message": "M.", "action": "A."}
     page = replace(inputs, run_report={"issues": [{**issue, "paths": ["notes.json"]}]})
-    (found,) = [a for a in actions(page, ()) if a.title.startswith("Extra files")]
-    assert found.kind == "know" and found.found == ""
+    (found,) = [a for a in actions(page) if a.title.startswith("Extra files")]
+    assert is_note(found) and found.found == ""
+    page = replace(inputs, run_report={"issues": [{**issue, "paths": ["notes.json", "cells.TIF"]}]})
+    (found,) = [a for a in actions(page) if a.title == title_of(code)]
+    assert not is_note(found)

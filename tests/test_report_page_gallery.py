@@ -62,7 +62,7 @@ def _shown(title, channel="DNA", low=1.0, across=100.0, masks=(), hot=False):
 def test_the_legend_of_pictures_names_only_what_is_drawn():
     pair = [_shown("ctrl", hot=True), _shown("drug")]
     said = pictures_legend("Two images", pair, "Look.", "all is well.")
-    assert "Look. Orange frame: an image that the card is about." in said
+    assert "Look. Orange frame: an image that a check names." in said
     assert "In order: ctrl, drug. Channel: DNA. Display range 1 to 900" in said
     assert "the same for all images. Scale bar, 20 µm." in said and "outlines" not in said
     other = pictures_legend("Two images", [_shown("ctrl"), _shown("drug", low=5.0, across=None)])

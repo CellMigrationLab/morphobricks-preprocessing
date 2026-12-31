@@ -137,6 +137,10 @@ def _measured(files: Sequence[FileEntry], stacks: bool = False) -> _Sizes | None
     return _Sizes(tuple(images), tuple(i for i in images if i.size is not None))
 
 
+SMALL_DIFFERENCE = "small_size_difference"
+"""The code of images that show about the same area with other pixels: a note."""
+
+
 def settled_codes(inputs: PageInputs) -> set[str]:
     """Return the warning that only says what the user stated: sizes or Z steps in pixels.
 
@@ -184,36 +188,20 @@ def size_card(inputs: PageInputs) -> list[Action]:
     larger = sizes.ratio >= limit
     return [
         Action(
-            "check" if larger else "know",
             _title(sizes, larger),
             _found(sizes, larger, limit),
             _steps(sizes, larger),
-            _table(inputs, sizes) + note_html(say("please_check_from", limit=limit)),
-            ("data",),
-            about=About("different_pixel_sizes" if sizes.size_differs else "different_sizes"),
+            body=_table(inputs, sizes) + note_html(say("please_check_from", limit=limit)),
+            compare=larger,
+            about=About(
+                SMALL_DIFFERENCE
+                if not larger
+                else "different_pixel_sizes"
+                if sizes.size_differs
+                else "different_sizes"
+            ),
         )
     ]
-
-
-def size_gap(inputs: PageInputs) -> str:
-    """Return what stays unknown when the card on a missing size is not one to solve first.
-
-    That is when no image has a pixel size and all have the same number of pixels. Empty
-    otherwise, and for a single image.
-    """
-    if len(inputs.manifest.files) > 1:
-        for card in size_card(inputs):
-            if not card.compare:
-                return f"{card.title}. {say('magnification')}"
-    return ""
-
-
-def size_note(inputs: PageInputs) -> str:
-    """Return where the size warnings are explained, when the card is a note."""
-    for card in size_card(inputs):
-        if card.kind == "know":
-            return say("see_card", title=card.title)
-    return ""
 
 
 def size_text(inputs: PageInputs) -> str:
@@ -370,9 +358,7 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
         if len(inputs.manifest.files) > 1:
             found += f" {say('magnification')}"
         about = About("missing_pixel_size", paths=lacking)  # no list of them on this card
-        return Action(
-            "check", title, found, steps, sections=("data",), compare=not same, about=about
-        )
+        return Action(title, found, steps, about, compare=not same)
     if sizes.pixels_differ:
         title += say("missing_and_differ")
         low, high = _ends(sizes.images, "count")
@@ -400,7 +386,7 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
     found += f" {unknown}"
     steps += (say("until_then", may=may),)
     about = About("missing_pixel_size", images=lacking)
-    return Action("check", title, found, steps, _table(inputs, sizes), ("data",), about=about)
+    return Action(title, found, steps, about, _table(inputs, sizes))
 
 
 # Words and the table -------------------------------------------------------------------------
@@ -524,9 +510,7 @@ __all__ = [
     "pixel_micrometres",
     "settled_codes",
     "size_card",
-    "size_gap",
     "size_cells",
-    "size_note",
     "size_text",
     "told_codes",
     "z_micrometres",

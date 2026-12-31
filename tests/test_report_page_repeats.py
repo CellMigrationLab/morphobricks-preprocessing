@@ -17,20 +17,20 @@ from morphobricks_normalization.summaries import ImageSummary
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_kit import list_html
 from morphobricks_preprocessing.report_kit_script import PLOTLY_SCRIPT
+from morphobricks_preprocessing.report_page_card import answer_text
 from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_repeats import (
     HIGH,
     MEDIAN,
     comparisons_table,
     fold_text,
-    found_everywhere,
     measures_note,
     named_repeats,
     shared_differences,
 )
-from morphobricks_preprocessing.report_page_sections import repeats_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
+from report_page_fixtures import row_of
 
 
 @pytest.fixture(scope="module")
@@ -62,7 +62,12 @@ SAME_DAY = {
 def section(inputs, values, limit=1.5):
     figures = Figures([], 10_000, [])
     found = replace(inputs, findings=replace(inputs.findings, intensity=report(values, limit)))
-    return repeats_section(found, figures), figures
+    first, files = inputs.manifest.files[0], []
+    for s in found.findings.intensity.summaries:
+        labels = (s.condition, s.biological_repeat, "single")
+        files.append(replace(first, relative_path=s.source_relative_path, labels=labels))
+    found = replace(found, manifest=replace(inputs.manifest, files=tuple(files)))
+    return row_of(found, "alike", figures), figures
 
 
 def test_the_same_repeat_in_every_condition_is_said_once(inputs):
@@ -77,7 +82,6 @@ def test_the_same_repeat_in_every_condition_is_said_once(inputs):
 
 def test_a_difference_in_some_conditions_points_to_nothing(inputs):
     values = {**SAME_DAY, "D": {"day1": (100, 500), "day2": (100, 500)}}
-    assert found_everywhere(inputs, report(values)) == []
     (line,) = shared_differences(inputs, report(values))
     assert "in 3 of 4 conditions compared; day2 is the dimmest in each." in line
     assert "look first" not in line
@@ -106,31 +110,24 @@ def test_every_comparison_is_listed_with_its_values(inputs):
 
 def test_the_section_draws_the_measurement_in_which_a_difference_is_named(inputs):
     shown, figures = section(inputs, SAME_DAY)
-    assert shown.headline == (
-        "3 differences between repeats flagged; in every condition compared: DNA, brightest "
-        "pixels (day2 the dimmest in 3 of 3 conditions compared)"
-    )
-    assert "check" in shown.chips
+    assert shown.mark == "check"
+    assert answer_text(shown).startswith("DNA: day2 is the dimmest repeat in every condition.")
     assert [s["id"] for s in figures.specs][:2] == ["repeats-0", "repeats-0-high"]
     quiet, figures = section(inputs, SAME_DAY, limit=3)
-    assert quiet.headline == "no difference flagged among the conditions compared"
-    assert quiet.chips == ("ok",)
+    assert quiet.mark == "ok" and answer_text(quiet).startswith("Nothing found in 9 of 9 images")
     assert "repeats-0-high" not in [s["id"] for s in figures.specs]
 
 
 def test_one_repeat_per_condition_is_not_compared_and_never_green(inputs):
     shown, _ = section(inputs, {"A": {"x": (1, 2)}, "B": {"x": (5, 9)}})
-    assert shown.headline == "not compared: each condition has one biological repeat"
-    assert shown.chips == ("none",) and "Not compared, with one biological repeat: A, B." in (
-        shown.body
-    )
+    assert shown.mark == "none" and "a condition needs two biological repeats" in answer_text(shown)
+    assert "Not compared, with one biological repeat: A, B." in shown.part.details
 
 
 def test_two_repeats_are_compared_and_no_repeat_is_called_the_unusual_one(inputs):
     shown, _ = section(inputs, {"A": {"x": (100, 200), "y": (160, 200)}})
-    assert shown.headline == "1 difference between repeats flagged"
-    assert "does not say which repeat is unusual" in shown.how
-    assert "shifted" not in shown.how + shown.body
+    assert len(shown.warned) == 1 and "does not say which repeat is unusual" in shown.part.details
+    assert "shifted" not in shown.part.figure + shown.part.details
 
 
 def test_equally_dim_repeats_are_not_told_apart(inputs):
@@ -138,7 +135,6 @@ def test_equally_dim_repeats_are_not_told_apart(inputs):
     assert shared_differences(inputs, report(values)) == [
         "DNA, middle brightness: 2-fold in 2 of 2 conditions compared."
     ]
-    assert found_everywhere(inputs, report(values)) == []
 
 
 def test_a_ratio_just_below_the_limit_is_never_written_as_the_limit():

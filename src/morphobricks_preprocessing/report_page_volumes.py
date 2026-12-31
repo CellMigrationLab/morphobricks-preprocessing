@@ -16,7 +16,6 @@ A page without a volume has none of it, byte for byte. Pure: everything comes fr
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
 
 from ._report_text import texts
 from .manifest_checks import MIXED, mixed_issue
@@ -24,25 +23,18 @@ from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .recorded_sizes import STATED
 from .report_kit import esc, folded, json_island, list_html, note_html, table_html
-from .report_page_data import calibrated, declared_channels_html, step_in_pixels
+from .report_page_data import calibrated, step_in_pixels
 from .report_page_depth import copies_card, copies_text
-from .report_page_design import NOT_COMPUTED, left_out_note, named
+from .report_page_design import named
 from .report_page_gallery import Shown, gallery, pictures_legend
-from .report_page_model import About, Action, Overview, PageInputs
-from .report_page_sections import Section, counts_line
+from .report_page_model import About, Action, PageInputs, Part
 from .report_page_size import size_cells
 from .report_page_volume_pictures import ISLAND, picture_data
 
 say = texts("volumes")
 
-SECTION, OVERVIEW = "stacks", "stack-pictures"
-"""The anchors of the details section and of the pictures' card."""
-LOOK = say("look")
-"""The title of the card on the masks drawn on the Z-stacks."""
 OPEN_STACKS = 12
 """Z-stacks whose pictures are open; the others are folded."""
-STATISTICS = ("identity", "repeats", "images", "qc")
-"""The sections made from the histogram and image quality tables."""
 
 
 def volumes(inputs: PageInputs) -> list[FileEntry]:
@@ -66,47 +58,28 @@ def _without_z_step(stacks: Sequence[FileEntry]) -> list[FileEntry]:
     return [f for f in stacks if _z_step(f)[1] == "-"]
 
 
-# The details section ------------------------------------------------------------------------
+# The section -------------------------------------------------------------------------------
 
 
-def stacks_section(inputs: PageInputs) -> Section | None:
-    """Return "Z-stacks"; None when the run has none."""
+def stacks_part(inputs: PageInputs, figures: object = None) -> Part:
+    """Return the Z-stacks' numbers and pictures, and the pictures as data for the mask step."""
     stacks = volumes(inputs)
-    if not stacks:
-        return None
-    planes = sum(f.plane_count * len(f.channel_ids) for f in stacks)
-    flat = len(inputs.manifest.files) - len(stacks)
-    lacking = _without_z_step(stacks)
-    counts = [("Z-stacks", len(stacks)), say("planes_read", planes=planes)]
-    body = counts_line([*counts, (say("plane_images"), flat)] if flat else counts)
-    body += f"<p><strong>{esc(NOT_COMPUTED)}</strong></p>"
-    body += note_html(say("every_plane"))
-    body += note_html(copies_text(inputs))
-    if both := _mixed(inputs):
-        said = mixed_issue(both)
-        body += note_html(f"{said.message} {said.action}")
-    body += note_html(_next_tool(inputs))
-    body += table_html(
+    details = note_html(copies_text(inputs)) + note_html(say("every_plane"))
+    details += note_html(_next_tool(inputs))
+    details += table_html(
         say("columns"),
         [_row(inputs, f) for f in stacks],
         numeric=(3, 6, 8),
         where="run_manifest.json",
-    )  # fmt: skip
+    )
     if inputs.stacks.parts:
-        body += f"<h3>{say('parts_title')}</h3>"
-        body += table_html(say("parts_columns"), sorted(inputs.stacks.parts.items()))
-        body += note_html(say("parts_note"))
-    if lacking:
-        body += note_html(say("z_step_note"))
+        details += f"<h3>{say('parts_title')}</h3>"
+        details += table_html(say("parts_columns"), sorted(inputs.stacks.parts.items()))
+        details += note_html(say("parts_note"))
+    details += _pictures(inputs, stacks)
     data = json_island(picture_data(inputs.stacks, inputs.pictures))
-    body += f'<script type="application/json" id="{ISLAND}">{data}</script>'
-    headline = say("every_plane_read", n=len(stacks), lower=NOT_COMPUTED[0].lower())
-    headline += NOT_COMPUTED[1:]
-    if lacking:
-        headline += say("z_step_missing", n=len(lacking))
-    reading = say("intro"), say("assumes")
-    chips = ("check", "partial") if lacking else ("partial",)
-    return Section(SECTION, say("stacks_title"), chips, headline, *reading, body)
+    details += f'<script type="application/json" id="{ISLAND}">{data}</script>'
+    return Part(say("every_plane_read", n=len(stacks)), details=details)
 
 
 def _row(inputs: PageInputs, entry: FileEntry) -> tuple:
@@ -138,11 +111,8 @@ def _mixed(inputs: PageInputs) -> dict | None:
 # The pictures -------------------------------------------------------------------------------
 
 
-def stacks_overview(inputs: PageInputs) -> Overview | None:
-    """Return the card of the pictures; None without a Z-stack."""
-    stacks = volumes(inputs)
-    if not stacks:
-        return None
+def _pictures(inputs: PageInputs, stacks: Sequence[FileEntry]) -> str:
+    """Return one slice and the maximum projection of each Z-stack, with their legend."""
     blocks = {}
     for item in inputs.stacks.pictures:
         blocks.setdefault((item.path, item.channel), []).append(item)
@@ -168,9 +138,8 @@ def stacks_overview(inputs: PageInputs) -> Overview | None:
     how = say("pictures_how", first=first)
     if any(p.masks for p in inputs.stacks.pictures):
         how += say("pictures_masks")
-    answer = say("pictures_answer", n=len(shown))
-    body += pictures_legend(say("pictures_legend"), every, how)
-    return Overview(OVERVIEW, say("pictures_title"), answer, body)
+    title = f"<h3>{say('pictures_title')}</h3>"
+    return title + body + pictures_legend(say("pictures_legend"), every, how)
 
 
 # What to do ---------------------------------------------------------------------------------
@@ -193,77 +162,19 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
     if both := _mixed(inputs):
         said = mixed_issue(both)
         title = say("both_kinds")
-        sections, about = (SECTION, "data"), About(MIXED)
-        found.append(
-            Action("check", title, said.message, (said.action,), "", sections, about=about)
-        )
+        found.append(Action(title, said.message, (said.action,), About(MIXED)))
         told.add(MIXED)
-    outlined = [
-        p.key
-        for p in inputs.stacks.pictures
-        if p.masks and getattr(inputs.pictures.get(p.key), "png", None) is not None
-    ]
-    if outlined:
-        link = f'<p><a href="#{OVERVIEW}">{say("masks_link")}</a></p>'
-        said = {**say("masks"), "title": LOOK}
-        found.append(Action("look", **said, body=link, sections=("masks",)))
     return found, told
 
 
 def _z_step_card(lacking: Sequence[FileEntry], total: int) -> Action:
     """Return the card asking for the Z step."""
     return Action(
-        "check",
         **say("give_z_step", n=len(lacking), total=total),
         body=list_html([named([f.relative_path for f in lacking])]),
-        sections=(SECTION, "data"),
         compare=len(lacking) < total or len({f.z_count for f in lacking}) > 1,
-        about=About(AXIS_UNCALIBRATED, images=tuple(f.relative_path for f in lacking)),
+        about=About("missing_z_step", images=tuple(f.relative_path for f in lacking)),
     )
 
 
-# The sections made from the tables ----------------------------------------------------------
-
-
-def without_statistics(inputs: PageInputs, sections: Sequence[Section]) -> list[Section]:
-    """Return the sections, those about intensity and quality saying what they leave out."""
-    stacks, total = len(volumes(inputs)), len(inputs.manifest.files)
-    if not stacks:
-        return list(sections)
-    change = _nothing_computed if stacks == total else _planes_only
-    return [change(inputs, s, stacks) if s.key in STATISTICS else s for s in sections]
-
-
-def _nothing_computed(inputs: PageInputs, section: Section, stacks: int) -> Section:
-    """Return a section of a run of Z-stacks only: not assessed, and why."""
-    body = note_html(left_out_note(inputs))
-    if section.key == "identity":
-        body = declared_channels_html(inputs) + body
-    headline = say("stacks_not_computed")
-    return replace(section, chips=("none",), headline=headline, body=body)
-
-
-def _planes_only(inputs: PageInputs, section: Section, stacks: int) -> Section:
-    """Return a section of a run with both kinds: never "no warnings" for all the images."""
-    left = say("not_included", stacks=stacks)
-    chips = section.chips
-    if chips == ("ok",):
-        chips = ("partial",)
-    elif chips and not {"partial", "none"} & set(chips):
-        chips = (*chips, "partial")
-    body = note_html(left_out_note(inputs)) + section.body
-    headline = say("plane_images_only", headline=section.headline, left=left)
-    return replace(section, chips=chips, headline=headline, body=body)
-
-
-__all__ = [
-    "LOOK",
-    "NOT_COMPUTED",
-    "OVERVIEW",
-    "SECTION",
-    "stacks_cards",
-    "stacks_overview",
-    "stacks_section",
-    "volumes",
-    "without_statistics",
-]
+__all__ = ["stacks_cards", "stacks_part", "volumes"]

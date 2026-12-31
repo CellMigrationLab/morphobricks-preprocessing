@@ -1,4 +1,4 @@
-# "Before you analyse": the cards of things to look at.
+# The findings: what was found, and what to do.
 
 more_cells = """
  The middle brightness is that of whole images, so a repeat with more stained material per image
@@ -29,13 +29,10 @@ shift_pictures = """
 For each repeat shown: the image nearest its middle value. All have one grey range, so their
 brightness can be compared."""
 shift_every_condition = "{channel}: {repeat} is the dimmest repeat in every condition"
-shift_title = "{repeat} is the dimmest repeat in {channel}"
 repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
 repeats_found = """
 {n:,} {n:difference/differences} of {limit}-fold or more between the repeats of the same
 condition.{intensity}"""
-the_others = " the others"
-image = "this image"
 limit = "{fold:g}-fold or more"
 limit_hidden = ", or {hidden:g}-fold or more where a value is the highest the files can hold"
 images_found = """
@@ -48,22 +45,12 @@ images_more_cells = """
  The middle brightness is that of the whole image: an image with more stained material is
 brighter even when all is stained the same."""
 images_by_chance = "{found} Some images can stand out by chance when nothing is wrong."
-images_columns = ["", "image", "channels", "differs most in", "of the others"]
-images_pair_range = """
- In each pair: left, the image that stands out; right, a typical one, with the same display range.
-{pairs}."""
-images_pair_one = "Pair {i}: {what}, {low} to {high}"
-images_pair_title = "Images that stand out, each beside a typical one"
-images_pair = "The two images of a pair have one grey range. {measures}"
-images_all = "All {n} images, the strongest first"
-images_title_some = "Look at {shown} images first, of {n} that stand out"
-images_stand_out = "Look at {n:,} {n:image/images} that {shown:stands/stand} out"
-images_compare = "Compare the pairs below"
-images_open = "Open these images and a few others of their repeat (no picture could be shown)"
+images_columns = ["", "image", "channels", "differs most in", "of the others", "outlines"]
+images_stand_out = "{n:,} {n:image/images} {n:stands/stand} out"
 images_steps = [
     """
-{look}: out of focus, debris, an empty field, another exposure, or only more or less stained
-material?""",
+Look at the pictures: out of focus, debris, an empty field, another exposure, or only more or less
+stained material?""",
     """
 If an image is faulty, you can leave it out and run preprocessing again. In the notebook: list it
 under “Exclude images” on the first page. On the command line: whoever runs the program adds
@@ -82,39 +69,20 @@ one_condition_each = "Each biological repeat is in one condition only"
 one_condition_each_note = "Nothing is missing when each animal, embryo or patient belongs to one group. "
 not_in_every_condition = "Some biological repeats are not in every condition"
 not_in_every_condition_note = "No action is needed if a repeat was not made for a condition. "
-colour = "in colour"
-tissue_share = """
-The share of tissue is measured on the image itself, not on a tissue mask, so the two can
-differ."""
 of_this_kind = "{said} of this kind."
-read_messages = "Read the messages below, and what each asks for."
-in_tables = "In the tables: {code}."
-open_section = "Open “{title}” under All the details."
-section_title = "{title}: something to check"
-what_do = "What to do"
-nothing_else = "Nothing else was flagged by"
-nothing_flagged = "No check flagged anything to look at."
-few_checks = " the few checks that were made."
-see_below = "See below what was checked, and what could not be."
-may_come_from = """
-<strong>This may come from another card,</strong> at least for what is in brackets. Look there first:"""
-from = "may come from {cards}"
-before_comparing = """
-Before you compare conditions, look at {those}: {n:it/each} can look like a difference between
-conditions, or hide one."""
-title = "Before you analyse: {count} to look at{apart}"
+read_messages = "Read the messages in the Details, and what each asks for."
+in_tables = "Recorded by the run as {code}."
 
 [repeats]
 title = "Repeats {shifts}differ in {more}"
 steps = [
     """
-See the map of repeats below: which channel, which condition? The dimmest and the brightest repeat of
-each are named under All the details, in the numbers of the repeats.""",
+See the map of the repeats: which channel, which condition? The dimmest and the brightest repeat of
+each are named in the Details.""",
     """
 Look at the images of those repeats: less in the image, a different focus or a different staining?""",
     "If a repeat is faulty, you can leave it out. Repeats also differ when nothing is wrong.",
 ]
-short = "repeats {shifts}differ in {more}"
 
 [identity]
 found = """

@@ -1,0 +1,37 @@
+# How a section says its answer, the first list, and what was not checked.
+
+clear = "Nothing found in {total:,} of {total:,} {unit}."
+partly_done = "Nothing found in {done:,} of {total:,} {unit}. Not checked in the others: {why}."
+none = "Not checked: {why}."
+no_check_beside = "This comes from the files alone: none of {total:,} {unit} had the check itself, because {why}."
+rest = "Only {done:,} of {total:,} {unit} were checked: {why}."
+several = "{n} things to check."
+what_to_do = "What to do"
+details = "Details"
+more_steps = "What to do next"
+more_findings = "{n} more in the Details."
+notes = "Also noted (nothing to do for most experiments)"
+may_come_from = "This may come from another finding, at least for what is in brackets. Look there first:"
+cause = "{title} ({names})"
+to_check = "{n} {n:thing/things} to check, the most serious first."
+nothing_first = "No check found anything to look at."
+only_checked = "This says nothing about what was not checked."
+compare = """
+Before you compare conditions: {n:,} of these can look like a difference between conditions, or hide
+one."""
+images = "{n:,} {n:image/images}"
+nothing_in = "Nothing found in:"
+not_in = "Not checked, or only in part:"
+more_lines = "{n} more in the Details."
+table_columns = ["", "what was found", "section", "images", "can look like a difference between conditions"]
+yes_no = ["no", "yes"]
+notes_too = "The findings marked “note” need nothing for most experiments."
+note = "note"
+all_done = "Every check could be made on every image."
+never_title = "{NO_CHECK}"
+never = """
+debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure
+and laser or lamp power, and where on the plate an image was taken{unseen}."""
+absent = "Not in this run"
+limits = "What no check can tell"
+partly = "{done:,} of {total:,} {unit} checked: {why}."

@@ -1,13 +1,9 @@
 # Words used in more than one part of the page: chips, tables, and small notes.
 
-no_warnings = "No warnings"
+no_warnings = "Nothing to check"
 please_check = "Please check"
-fit_not_checked = "Fit not checked"
 partly_checked = "Partly checked"
 not_checked = "Not checked"
-not_applicable = "Not applicable"
-look_here_first = "Look here first"
-know = "Know this"
 find_one = "Find one of {n} {lower}"
 output_folders_files = "the output folder's files"
 long_table = "Show the table: {n:,} rows, with {columns}"
@@ -25,8 +21,6 @@ all_images = ["all images", "not described"]
 single = ["condition '{single}', biological repeat '{single}'", "this run"]
 single_repeat = [", biological repeat '{single}'", ""]
 run = "the run"
-this_image = "this image"
-typical_one = "a typical one"
 bounds = ["at most", "at least"]
 median_intensity = "median intensity"
 image_channel = "Image {path}, channel {channel}: its "
@@ -46,7 +40,6 @@ no_mask = "no mask"
 not_recorded = "not recorded"
 less_1 = "less than 1 %"
 more_99 = "more than 99 %"
-core_without_number = "A core without a number"
 shown_smaller = "shown smaller, at {width} × {height} pixels, to keep the page small"
 correct_missed = "If {names} were missed, correct the segmentation before you count or measure."
 run_again = "Run preprocessing again. No pixel value changes."
@@ -59,26 +52,14 @@ chunks_note = """
 Writers usually leave out empty regions: zarr reads a chunk that is not stored as one fixed value
 (in a mask, the background). An interrupted copy or download also loses chunks: if the image was
 copied, compare its number of files and bytes with the original's."""
-compare_answer = "<strong>Can conditions be compared?</strong> {comparison_text}"
-images_title = "Which images need a look?"
-identity_title = "Are the stains in the right order?"
 stacks_title = "Can every slice of the Z-stacks be read?"
-provenance_title = "Which files and versions were used?"
-what_not_checked = ", and what was not checked"
-experiment = "What is in this experiment?"
-before_you_analyse = "Before you analyse"
-not_available = "not available"
 biological_repeats = "biological repeats"
 biological_repeat = "biological repeat"
 no_warning = "no warning"
 not_judged = "not judged"
-images_flagged = "images flagged"
 middle_brightness = "middle brightness"
 fold = "{low} to {high}-fold"
 none_found = "none found"
-repeats_assume = """
-all repeats were imaged with the same settings. Only then does a difference come from the staining
-or the biology."""
 how_to_read = [
     "How to read this",
     "How to read this, and what it assumes",
@@ -86,9 +67,9 @@ how_to_read = [
 legend = "Legend"
 for_figure = "For a figure legend"
 this_assumes = "This assumes:"
-missed_object = "An object without an outline"
 check_outlines = """
 Look at the outlines before you measure shape or position there: where the brightest parts are \
 cut off, edges can shift and neighbouring objects can merge."""
 limits_used = "Limits: {limits}."
 per_plane = "objects counted in each plane, then summed; one nucleus spans several planes"
+no_check = "No check looks for:"

@@ -1,10 +1,9 @@
 """The preprocessing report as one HTML page (``docs/developer/design/html-report.md``).
 
-:func:`render_report` turns one :class:`.report_page_model.PageInputs` into ``report.html``: what
-to look at before the analysis, what was checked, a card per thing to look at, the overview
-plots, then the sections in the design's reading order, folded, the figures' specifications and the
-plotly.js bundle MorphoCoverage vendors (``report_assets/``), all inside the page.
-:func:`failure_page` is the short page written when the full one cannot be built. Pure apart
+:func:`render_report` turns one :class:`.report_page_model.PageInputs` into ``report.html``: the 18
+questions of :data:`.report_page_sections.SECTIONS`, drawn by :mod:`.report_page_card`, the figures'
+specifications and the plotly.js bundle MorphoCoverage vendors (``report_assets/``), all inside the
+page. :func:`failure_page` is the short page written when the full one cannot be built. Pure apart
 from reading the bundle once; the page holds no clock, worker count, duration or absolute path.
 """
 
@@ -17,58 +16,22 @@ from pathlib import Path
 
 from ._report_text import texts
 from .discovery_report import REPORT_HTML_FILENAME
-from .manifest_volume import VOLUME
-from .report_findings import ReportFindings, findings_of, is_to_solve
-from .report_kit import (
-    card,
-    chip,
-    esc,
-    fold,
-    json_island,
-    note_html,
-    page_html,
-    row_html,
+from .report_findings import ReportFindings, findings_of
+from .report_kit import card, esc, json_island, note_html, page_html
+from .report_page_card import (
+    files_section,
+    first_part,
+    nav_of,
+    plain_section,
+    section_html,
+    unchecked_part,
 )
-from .report_page_actions import action_card, actions, todo_card
-from .report_page_design import comparison_text, condition_text, left_out_note
-from .report_page_film_checks import dark_points, films_answer
-from .report_page_films import films_overview
-from .report_page_findings import flagged_measures, set_apart, shared_shifts
-from .report_page_front import not_checked, not_looked_text, quality_gap
-from .report_page_gallery import Shown, gallery, pictures_legend
-from .report_page_illumination import (
-    has_light_pictures,
-    illumination_overview,
-    light_gap,
-    light_text,
-    without_light_pictures,
-)
-from .report_page_image_checks import image_checks_html
-from .report_page_listed import smaller_text
-from .report_page_model import LEFT_OUT, Action, Overview, PageInputs
-from .report_page_more import (
-    conditions_section,
-    limits_section,
-    masks_section,
-    provenance_section,
-    qc_section,
-)
-from .report_page_objects import object_counts
-from .report_page_outlines import not_compared
+from .report_page_front import unseen
+from .report_page_illumination import has_light_pictures, without_light_pictures
+from .report_page_model import LEFT_OUT, PageInputs
+from .report_page_more import files_part
 from .report_page_plots import PAGE_POINTS, Figures
-from .report_page_sections import (
-    Section,
-    data_section,
-    identity_section,
-    images_section,
-    repeats_section,
-)
-from .report_page_shots import channel_shots, field_shots
-from .report_page_size import size_gap
-from .report_page_summary import ID as SUMMARY
-from .report_page_summary import channels_overview, experiment_card, flagged_images
-from .report_page_svg import fold_map, image_map
-from .report_page_volumes import LOOK, stacks_overview, stacks_section, without_statistics
+from .report_page_sections import Row, drawn, rows_of, unchecked, words
 
 say = texts("page")
 
@@ -80,6 +43,9 @@ NOTEBOOK_BYTES = 5_000_000
 unless the page is larger without any picture."""
 NO_ROOM = say("no_room")
 TITLE = say("title")
+NO_CHECK = say("no_check")
+NO_SIZE = "missing_pixel_size"
+"""The finding that is also something not known: whether the images show the same area."""
 
 
 @dataclass(frozen=True)
@@ -93,107 +59,6 @@ class Report:
 def _compares(inputs: PageInputs) -> bool:
     """Return True when the run holds conditions to compare."""
     return len({f.labels[0] for f in inputs.manifest.files}) > 1
-
-
-def _first(inputs: PageInputs, found: Sequence[Action]) -> str:
-    """Return how many cards to solve before conditions are compared; empty with one condition.
-
-    Which ones is said once, in the list of the cards (:func:`.report_page_actions.todo_card`).
-    """
-    if not _compares(inputs):
-        return ""
-    count = sum(map(is_to_solve, found))
-    every = all(f.image_kind == VOLUME for f in inputs.manifest.files)  # no quality was checked
-    gap = say("cannot_say_nothing") if every else not_looked_text(inputs)
-    unread = f" {gap}" if gap else ""
-    if not count:
-        return f"<p>{say('compare_nothing_to_solve', unread=esc(unread))}</p>"
-    return f"<p>{say('compare_solve_first', n=count)}</p>" + (f"<p>{esc(gap)}</p>" if every else "")
-
-
-def _checked_card(
-    inputs: PageInputs,
-    sections: Sequence[Section],
-    found: Sequence[Action],
-    linked: bool = True,
-) -> str:
-    """Return what was checked with nothing found, and what could not be checked.
-
-    From each section's own chips: green only with complete coverage and nothing found. The
-    differences between images that the page does not list are counted here.
-    """
-    clear = [s for s in sections if "ok" in s.chips]
-    open_ = [s for s in sections if {"partial", "none", "format"} & set(s.chips)]
-
-    def rows(found: Sequence[Section]) -> str:
-        return "".join(
-            row_html(
-                s.key if linked else "",
-                "glance-row",
-                f'<span class="q">{esc(s.title)}<br>{" ".join(chip(k) for k in s.chips)}</span>'
-                f'<span class="a">{esc(s.headline)}</span>',
-            )
-            for s in found
-        )
-
-    body = f"<p>{say('compare_answer', comparison_text=esc(comparison_text(inputs)))}</p>"
-    body += _first(inputs, found)
-    if smaller := smaller_text(inputs.findings.smaller, inputs.limits):
-        body += f"<p>{say('small_between_images', smaller=esc(smaller))}</p>"
-    body += f"<p>{say('light', light_text=esc(light_text(inputs)))}</p>"
-    body += image_checks_html(inputs)
-    body += f"<p>{say('never_judged')}</p>"
-    if skipped := not_compared(inputs, [c.name for c in object_counts(inputs)[0]]):
-        body += f"<p>{say('no_outline', skipped=esc(skipped))}</p>"
-    if clear:
-        body += f"<h3>{say('nothing_found')}</h3>{rows(clear)}"
-    if open_:
-        body += f"<h3>{say('not_checked_title')}</h3>{rows(open_)}"
-    return f'<section class="card" id="checked"><h2>{say("checked")}</h2>{body}</section>'
-
-
-def _overviews(
-    inputs: PageInputs, sections: Sequence[Section], cards: Sequence[Action]
-) -> list[Overview]:
-    """Return the cards with figures; their answers are those of ``sections`` and ``cards``."""
-    found, answers = [], {s.key: s.headline for s in sections}
-    if stacks := stacks_overview(inputs):
-        found.append(stacks)
-    if films := films_overview(inputs, dark_points(inputs), films_answer(inputs, cards)):
-        found.append(films)
-    light_at = len(found)
-    intensity = inputs.findings.intensity
-    if intensity is not None and intensity.summaries:
-        shifts, left_out = shared_shifts(inputs, intensity), left_out_note(inputs)
-        left_out = f" {left_out}" if left_out else ""
-        if folds := fold_map(inputs, intensity, left_out.strip(), say("repeats_assume")):
-            found.append(Overview("repeat-map", say("repeats_title"), answers["repeats"], folds))
-            light_at = len(found)
-        measured = flagged_measures(intensity, shifts)
-        title = say("map_title", left_out="plane images" if left_out else "images")
-        first = shifts[0].channel if shifts else None
-        reading = say("map_how") + left_out, say("map_assumes")
-        squares = image_map(inputs, intensity, measured, first, flagged_images(inputs), reading)
-        found.append(Overview("image-map", title, answers["images"], squares))
-    named = set_apart(inputs)
-    if channels := channels_overview(inputs, channel_shots(inputs, named)):
-        found.append(channels)
-    if not any(a.kind == "look" and a.title != LOOK for a in cards):
-        # Without masks to look at, one field per condition.
-        shots = field_shots(inputs, named)
-        items = [
-            Shown(inputs.pictures.get(s.key), condition_text(inputs, c), ", ".join(s.channels))
-            for c, s in shots
-        ]
-        if fields := gallery(items):
-            count = len({f.labels[0] for f in inputs.manifest.files if f.image_kind != VOLUME})
-            answer = say("examples_answer")
-            if count > len(shots):
-                answer += say("examples_left_out", n=len(shots), count=count)
-            legend = pictures_legend(say("examples_legend"), items, say("examples_how"))
-            found.append(Overview("fields", say("examples_title"), answer, fields + legend))
-    found.insert(light_at, illumination_overview(inputs))  # beside the repeats
-    return found
 
 
 def _too_large(page: str, limit: int | None = None) -> int:
@@ -271,47 +136,28 @@ def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
     return _page(inputs, outputs, "summary")
 
 
-def _sections(inputs: PageInputs, outputs: Sequence[str], figures: Figures) -> list[Section]:
-    """Return the detail sections in the page's order; their plots are added to ``figures``."""
-    sections = [
-        data_section(inputs),
-        identity_section(inputs),
-        repeats_section(inputs, figures),
-        images_section(inputs),
-        qc_section(inputs, figures),
-        masks_section(inputs),
-        conditions_section(inputs, figures),
-        limits_section(),
-        provenance_section(inputs, outputs),
-    ]
-    if stacks := stacks_section(inputs):
-        sections = [sections[0], stacks, *without_statistics(inputs, sections[1:])]
-    return sections
-
-
-def _found(
-    inputs: PageInputs, outputs: Sequence[str]
-) -> tuple[Sequence[Section], Figures, Sequence[Action], ReportFindings]:
-    """Return the page's sections with their figures, its cards, and what is recorded of them."""
-    names = sorted(f.relative_path for f in inputs.manifest.files)
-    figures = Figures(names, PAGE_POINTS, [])
-    sections = _sections(inputs, outputs, figures)
-    found = actions(inputs, sections)
-    gaps = (size_gap(inputs), light_gap(inputs))
-    unread = (*not_checked(inputs), *(gap for gap in gaps if gap))
-    return sections, figures, found, ReportFindings(findings_of(inputs, found), unread)
+def _recorded(inputs: PageInputs, rows: Sequence[Row]) -> ReportFindings:
+    """Return what is recorded beside the page: its warnings, and what was not checked."""
+    warned = sorted((pair for r in rows for pair in r.warned), key=lambda pair: pair[0])
+    unread = [f"{words(section)['title']} {why}." for section, why in unchecked(list(rows))]
+    sizes = [a for _, a in warned if a.about.code == NO_SIZE and not a.compare]
+    unread += [f"{a.title}. {a.found}" for a in sizes]
+    unread += [f"{NO_CHECK} {what}." for what in unseen(inputs)]
+    return ReportFindings(findings_of(inputs, [a for _, a in warned]), tuple(unread))
 
 
 def only_findings(inputs: PageInputs, outputs: Sequence[str]) -> Report:
     """Return the findings :func:`render_report` returns with the page; the page is empty."""
-    return Report("", _found(inputs, outputs)[-1])
+    return Report("", _recorded(inputs, rows_of(inputs)))
 
 
 def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> Report:
     """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
-    sections, figures, found, recorded = _found(inputs, outputs)
-    page = _html(inputs, (sections, figures), found, shown, extra)
-    return Report(page, recorded)
+    rows = rows_of(inputs)
+    names = sorted(f.relative_path for f in inputs.manifest.files)
+    figures = Figures(names, PAGE_POINTS, [])
+    page = _html(inputs, (rows, figures, outputs), shown, extra)
+    return Report(page, _recorded(inputs, rows))
 
 
 def _when(written_at: str) -> str:
@@ -322,73 +168,55 @@ def _when(written_at: str) -> str:
         return written_at
 
 
+def _header(inputs: PageInputs) -> list[str]:
+    """Return the lines under the page's title."""
+    folder = inputs.manifest.experiment_root.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+    written_at = _when(inputs.manifest.written_at)
+    return say("intro", folder=folder, written_at=written_at, written_by=inputs.written_by)
+
+
+def _size_note(shown: str) -> str:
+    """Return the card on what the page has no room for; ``shown`` as in :func:`_page`."""
+    most = MAX_PAGE_BYTES // 1024**2
+    if shown == "no figures":
+        why = say("figures_left_out_why", max_page_bytes=most)
+        return card("figures-left-out", say("figures_left_out"), ("partial",), note_html(why))
+    why = say("details_left_out_why", max_page_bytes=most)
+    return card("too-large", say("details_left_out"), ("partial",), note_html(why))
+
+
 def _html(
     inputs: PageInputs,
-    details: tuple[Sequence[Section], Figures],
-    found: Sequence[Action],
+    made: tuple[list[Row], Figures, Sequence[str]],
     shown: str,
     extra: str,
 ) -> str:
-    """Return the HTML of :func:`_page`; ``details`` are its sections and their figures."""
-    (sections, figures), gap = details, quality_gap(inputs)
-    overviews = _overviews(inputs, sections, found)
-    cards = [
-        experiment_card(inputs, found),
-        todo_card(found, gap=gap, compares=_compares(inputs)),
-        _checked_card(inputs, sections, found) + _left_out(inputs) + extra,
-    ]
-    cards += [action_card(a, i, found) for i, a in enumerate(found, 1)]
-    cards += [o.card for o in overviews]
-    cards.append(f'<h2 class="details-title" id="details">{say("all_details")}</h2>')
-    cards += [fold(s.key, s.title, s.chips, s.content) for s in sections]
-    nav = [
-        (SUMMARY, say("experiment")),
-        ("todo", say("before_you_analyse")),
-        ("checked", say("checked")),
-    ]
-    nav += [(f"action-{i}", f"{i}. {a.title}") for i, a in enumerate(found, 1)]
-    nav += [(o.key, o.title) for o in overviews]
-    nav += [("details", say("all_details"))] + [(s.key, s.title) for s in sections]
-    folder = inputs.manifest.experiment_root.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
-    header = say(
-        "intro",
-        folder=folder,
-        written_at=_when(inputs.manifest.written_at),
-        written_by=inputs.written_by,
-    )
-    sha = inputs.manifest_sha256
+    """Return the HTML of :func:`_page`; ``made`` are its rows, its figures and the output files."""
+    rows, figures, outputs = made
+    found = [a for _, a in sorted((p for r in rows for p in (*r.warned, *r.noted)),
+                                  key=lambda pair: pair[0])]  # fmt: skip
+    summary, seen = shown == "summary", [r for r in rows if r.shown]
+    first, every = first_part(rows, _compares(inputs), linked=not summary)
+    left = unchecked_part(rows, unseen(inputs), linked=not summary)
+    sections = {
+        "first": plain_section("first", first + _left_out(inputs) + extra, every),
+        "unchecked": plain_section("unchecked", *left),
+        "files": files_section(files_part(inputs, outputs)),
+    }
+    if summary:
+        seen = [r for r in seen if r.section.key in ("first", "unchecked")]
+    else:
+        for row in drawn(rows, inputs, figures):
+            if row.section.build:
+                sections[row.section.key] = section_html(row, found)
+    cards = [sections[r.section.key] for r in seen]
+    island = ("", "")
     if shown == "all":
-        island = json_island({"names": figures.names, "figures": figures.specs})
-        return page_html(
-            TITLE,
-            header,
-            nav,
-            cards,
-            (island, ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")),
-            sha,
-        )
-    if shown == "no figures":
-        note = card(
-            "figures-left-out",
-            say("figures_left_out"),
-            ("partial",),
-            say("size_limit"),
-            note_html(say("figures_left_out_why", max_page_bytes=MAX_PAGE_BYTES // 1024**2)),
-        )
-        return page_html(TITLE, header, nav, [*cards[:3], note, *cards[3:]], ("", ""), sha)
-    note = card(
-        "too-large",
-        say("details_left_out"),
-        ("partial",),
-        say("size_limit"),
-        note_html(say("details_left_out_why", max_page_bytes=MAX_PAGE_BYTES // 1024**2)),
-    )
-    first = [
-        cards[0],
-        todo_card(found, False, gap, _compares(inputs)),
-        _checked_card(inputs, sections, found, False),
-    ]
-    return page_html(TITLE, header, nav[:3], [*first, note], ("", ""), sha)
+        plotly = ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")
+        island = json_island({"names": figures.names, "figures": figures.specs}), plotly
+    else:
+        cards.insert(1 if summary else 2, _size_note(shown))
+    return page_html(TITLE, _header(inputs), nav_of(seen), cards, island, inputs.manifest_sha256)
 
 
 def failure_page(manifest_sha256: str | None, problem: str) -> str:
@@ -405,7 +233,7 @@ def failure_page(manifest_sha256: str | None, problem: str) -> str:
         f'<p>{esc(problem)}</p><p class="note">'
         f"{say('failure_what_holds', reference=esc(reference))}</p>"
     )
-    cards = [card("problem", say("failure_title"), ("problem",), problem, body)]
+    cards = [card("problem", say("failure_title"), ("problem",), body)]
     header = say("failure_chip")
     return page_html(TITLE, header, [], cards, ("", ""), manifest_sha256)
 

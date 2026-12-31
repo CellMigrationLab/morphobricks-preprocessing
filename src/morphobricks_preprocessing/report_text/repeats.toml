@@ -15,14 +15,9 @@ Middle brightness: the median of all pixels of the image, background included, s
 depends on how much of the image the sample covers. Brightest pixels: the value that only the
 brightest {percent:.3g} % of the pixels pass (the {intensity}). Fewer pixels than that, such as a
 speck of very bright debris, do not show in it. {OFFSET}"""
-enough_repeats = "with {min_repeats_judged} or more repeats"
-with_a_ratio = "compared (a ratio in at least one measurement)"
 not_assessed = "Not assessed"
 columns = ["condition", "channel", "measurement", "why no ratio"]
 not_assessed_in = "; not assessed in {unassessed:,} {unassessed:condition/conditions}."
-compared_in = "{n} of {n} conditions compared"
-some_not_assessed = "; not assessed in {unassessed}"
-dimmest_in = "{channel}, {measure} ({dimmest} the dimmest in {scope})"
 too_large = "past float64 (more than 1.8e308)"
 fold_in = "{size} in {n} of {compared:,} {compared:condition/conditions} compared"
 dimmest = "; {dimmest} is the dimmest"

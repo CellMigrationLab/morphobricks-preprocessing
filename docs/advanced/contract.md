@@ -1237,13 +1237,13 @@ same manifest: the same findings, unless a limit of the report page was changed,
 |---|---|
 | `findings_version` | `"1"`, a string. |
 | `manifest_sha256` | The SHA-256 of the `run_manifest.json` it belongs to. |
-| `not_checked` | The page's own texts on what was not checked: which images had no check of quality or brightness, what no check of this run looked at ("Not looked at: ...", also when a repeat has too few images to compare them with each other; the page shows this one only beside an empty list), that no image has a pixel size although all have the same number of pixels ("The magnification could still differ between the images."), and which repeats and channels had no check of uneven light or only a part of it. Empty when none applies. |
+| `not_checked` | The page's own texts on what was not checked: each question of the page that was not looked at in every image, followed by why; that no image has a pixel size although all have the same number of pixels ("The magnification could still differ between the images."); and what no check looks at in the films, projections or colour images of this run ("No check looks for: ..."). Empty when none applies. |
 | `findings` | One object per finding, in the page's order, with exactly the keys below. |
 | `code` | What kind of finding it is: the code of the recorded warning it is about, else one of the page's own (below). Several findings can have one code. |
 | `title` | The title on the page. |
 | `conditions` | The IDs of the conditions it concerns (`Fov.condition_id`), sorted; `null` when it concerns the whole run: every condition, or nothing that names one. |
 | `masks`, `channels` | The mask and channel IDs it is about, sorted; empty when it is about none in particular. |
-| `images` | The images of the run its card names, by relative path, sorted, all of them also where the card shortens a long list; empty when the card names none. |
+| `images` | The images of the run it names, by relative path, sorted, all of them also where the page shortens a long list; empty when it names none. |
 
 The lists of one finding are separate, not pairs: saturation in one channel of `ctrl` and in another
 of `drug` is one finding with both conditions and both channels, and does not say which goes with which.
@@ -1252,8 +1252,11 @@ The page's own codes: `same_image_twice`, `outlines_missing`, `objects_cut_by_st
 `background_differs`, `uneven_light` (uneven light or a fixed shadow), `steady_brightness_change`,
 `outlines_without_partner`, `time_points_without_outline`, `numbered_cores`, `cut_at_camera_limit`,
 `signal_cut_at_zero`, `same_slice_twice`, `outlines_may_not_match`, `mask_refused`,
-`mask_to_check_again`, `mask_changed`, `mask_without_outline`, and `section_` with a section's key for
-a section that has something to check and no card.
+`mask_to_check_again`, `mask_changed`, `mask_without_outline`, `missing_z_step`,
+`one_file_per_time_point` and `one_file_per_slice`. The page also shows `no_control_marked`,
+`channels_without_name`, `time_point_unlike_others`, `small_size_difference` and
+`repeats_in_one_condition`, which cannot look like a difference between conditions and are never in
+the record.
 
 `RunInputs.report_findings()` returns a `ReportFindings` with both parts: `findings` (`ReportFinding`
 objects, tuples for the lists, None for `null`) and `not_checked`. `RunInputs.open` does not look at the file, and a run without it can be used. A record that is

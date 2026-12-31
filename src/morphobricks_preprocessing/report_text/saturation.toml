@@ -1,4 +1,4 @@
-# Saturated pixels: the card, its table, and the card on the limit of a camera.
+# Saturated pixels: the values, their table, and the finding on the limit of a camera.
 
 glass = """
 These are colour images: bare, white glass can be at the highest value in all three colours,
@@ -15,7 +15,7 @@ of_the_most = " of the {most:,} the files can hold"
 highest_value = "Highest value: {named}{limit}."
 piled = """
 Pixels pile up at {values}, the highest value of a camera with fewer bits, in {n:,}
-{n:image/images} ({sorted}): see the card on it."""
+{n:image/images} ({sorted}): see the finding on it."""
 glass_level = "Level of the empty glass (255 is the highest value): {middle}"
 glass_lowest = " in the middle image, lowest {values:.0f} in {name}"
 glass_not_known = "; not known in {without:,} {without:image/images}"
@@ -51,7 +51,7 @@ columns = [
 highest_columns = ["channel", "highest value", "image", "pixels at it"]
 of_signal = "{of_signal} of the signal, "
 whole_image = "{share} of the whole image"
-more_in_table = "and {more} more, in the table under “{IMAGES_TITLE}”"
+more_in_table = "and {more} more, in the table under “Which images are unlike the others?”"
 more = "and {more} more"
 camera_note_limits = """
 Named when the highest value of a plane is one of these, with {least_pixels} pixels or more at
@@ -88,4 +88,3 @@ If it is its limit, comparisons of the brightness of this channel in these image
 {CHECK_OUTLINES}""",
     "If you image again: lower the exposure, the laser power or the detector gain.",
 ]
-short = "{images} may be cut off at the highest value of the camera"

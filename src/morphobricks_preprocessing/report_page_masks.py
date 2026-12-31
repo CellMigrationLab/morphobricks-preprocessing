@@ -2,8 +2,8 @@
 
 - :func:`astray_card`: images in which a mask follows no channel although it does in others: an
   observation to look at, never a warning of the run (:mod:`.mask_follow`);
-- :func:`mask_cards`: masks refused, to check again or changed since the run, then the pictures of
-  the outlines, each mask on the channel it follows best.
+- :func:`state_cards`: these, and masks refused, to check again or changed since the run;
+- :func:`masks_part`: the pictures of the outlines, each mask on the channel it follows best.
 
 Pure: the measurements and pictures were made by :mod:`.report_page_pictures`.
 """
@@ -16,10 +16,12 @@ from statistics import median
 from ._report_text import texts
 from .mask_follow import FOLLOWS, ImageFollow
 from .outline_checks import DEPTH
-from .report_kit import esc, folded, list_html, note_html, table_html
+from .report_kit import esc, folded, note_html, table_html
 from .report_page_design import condition_text, messages_html, named
+from .report_page_findings import set_apart
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_marks import number
+from .report_page_mask_files import empty_object_lines, files_html
 from .report_page_mask_shots import (
     COLOUR,
     COLOURS,
@@ -36,17 +38,16 @@ from .report_page_mask_shots import (
     mask_files,
     mask_shots,
 )
-from .report_page_model import NO_LONGER, REFUSED, About, Action, PageInputs
-from .report_page_more import empty_object_lines, mask_content_lines
+from .report_page_model import NO_LONGER, REFUSED, About, Action, PageInputs, Part
 from .report_page_objects import object_counts, percent_text
 from .validation import plural
 
 say = texts("masks")
 
-_MASK_STATES = (  # state, changed, code, kind
-    (REFUSED, False, "mask_refused", "problem"),
-    (NO_LONGER, False, "mask_to_check_again", "check"),
-    (NO_LONGER, True, "mask_changed", "check"),
+_MASK_STATES = (  # state, changed, code
+    (REFUSED, False, "mask_refused"),
+    (NO_LONGER, False, "mask_to_check_again"),
+    (NO_LONGER, True, "mask_changed"),
 )
 _WHY = {
     LEAST: say("follows_least"),
@@ -58,15 +59,13 @@ _WHY = {
 def _mask_states(inputs: PageInputs) -> list[Action]:
     """Return a card for the refused masks, those to check again and those that changed."""
     files, found = inputs.masks.files, []
-    for state, changed, code, kind in _MASK_STATES:
+    for state, changed, code in _MASK_STATES:
         those = [f for f in files if (f.state, f.changed) == (state, changed)]
         if those:
             found.append(
                 Action(
-                    kind,
                     **say(code, n=len(those), files=len(files)),
                     body=messages_html([f"{f.path}: {f.message}" for f in those], inputs.roots),
-                    sections=("masks",),
                     about=About(
                         code,
                         masks=tuple(f.mask_id for f in those),
@@ -85,9 +84,7 @@ def _empty_card(inputs: PageInputs) -> list[Action]:
         return []
     return [
         Action(
-            "check",
             **say("empty", empty=named(empty)),
-            sections=("masks",),
             about=About("mask_without_outline", masks=tuple(empty)),
         )
     ]
@@ -144,7 +141,7 @@ def _pictures(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Shown]:
     return found
 
 
-def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
+def astray_card(inputs: PageInputs) -> list[Action]:
     """Return the card naming the images in which a mask follows no channel; none without one."""
     found = inputs.follows.astray()
     if not found:
@@ -157,14 +154,8 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
     lines = [
         _astray_line(inputs, i, {f.path for f in found if f.mask_id == i.mask_id}) for i in found
     ]
-    pictures = _pictures(inputs, [m for m in shots if m.why in IN_DOUBT])
-    body = messages_html(lines, inputs.roots)
-    body += gallery(pictures, "large")
-    body += pictures_legend(say("astray_title", masks=named(masks)), pictures)
-    body += note_html(say("astray_note"))
     return [
         Action(
-            "observe",
             **say(
                 "astray",
                 masks=named(masks),
@@ -173,8 +164,7 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
                 others=others,
                 other_masks=_other_masks(inputs, found),
             ),
-            body=body,
-            sections=("masks",),
+            body=messages_html(lines, inputs.roots) + note_html(say("astray_note")),
             about=About(
                 "outlines_may_not_match",
                 tuple(paths),
@@ -313,56 +303,32 @@ def _look_for(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[str]:
     return found
 
 
-def _missed(inputs: PageInputs) -> str:
-    """Return what no count holds: a core when every mask of objects is one of numbered cores."""
-    objects = {mask for mask, _, kind in inputs.masks.declared if kind != "binary"}
-    only_cores = objects and objects <= set(inputs.masks.cores)
-    return say("core_without_number") if only_cores else say("missed_object")
+def state_cards(inputs: PageInputs) -> list[Action]:
+    """Return the findings about the masks: images they do not follow, their states, empty ones."""
+    return astray_card(inputs) + _mask_states(inputs) + _empty_card(inputs)
 
 
-def mask_cards(inputs: PageInputs, outliers: set[str]) -> list[Action]:
-    """Return the masks' cards: images they do not follow, their states, then the outlines."""
-    shots = mask_shots(inputs, outliers)
-    follows, astray = inputs.follows, astray_card(inputs, shots)
-    found = astray + _mask_states(inputs) + _empty_card(inputs)
-    body = ""
+def masks_part(inputs: PageInputs, figures: object = None) -> Part:
+    """Return the outlines on one image of each condition, those in doubt first; then all."""
+    shots, follows = mask_shots(inputs, set_apart(inputs)), inputs.follows
+    first = {m.condition: m for m in reversed(shots) if m.why not in IN_DOUBT}
+    chosen = [m for m in shots if m.why in IN_DOUBT or m is first[m.condition]]
+    items, details = _pictures(inputs, chosen), ""
+    how = " ".join([*_look_for(inputs, shots), say("look_how")]) if chosen else ""
+    legend = pictures_legend(say("masks_drawn"), items, how)
     for mask in dict.fromkeys(m.mask_id for m in shots):
-        mine = [m for m in shots if m.mask_id == mask and m.why not in IN_DOUBT]
-        mine.sort(key=lambda m: m.why == LEAST)
-        items = _pictures(inputs, mine)
-        if pictures := gallery(items, "large"):
-            body += f"<h3>{esc(mask)}</h3><p>{esc(_choice(inputs, mask, mine))}</p>{pictures}"
-            tinted = any(d.region and d.mask_id == mask for m in mine for d in m.shot.masks)
-            how = say("look_how_region") if tinted else say("look_how")
-            title = say("masks_drawn", mask=mask)
-            body += pictures_legend(title, items, how, say("look_assumes"))
-    if not body:
-        return found
-    note = say("counts_note", missed=_missed(inputs))
-    body += list_html(mask_content_lines(inputs.masks), say("counts_title"), note)
-    legend = say("astray_elsewhere") if astray else ""
-    legend += say("objects_shown_middle_image")
+        mine = [m for m in shots if m.mask_id == mask]
+        more = _pictures(inputs, [m for m in mine if m not in chosen])
+        details += f"<h3>{esc(mask)}</h3><p>{esc(_choice(inputs, mask, mine))}</p>"
+        details += gallery(more, "large")
+    said = say("objects_shown_middle_image")
     if follows.compared < follows.images:
-        legend += say("compared", compared=follows.compared, images=follows.images) + (
-            "." if inputs.masks.relationships else say("compared_all")
-        )
-    legend += _not_shown(inputs, shots)
-    body += note_html(say("picture_range", legend=legend)) + _compared(inputs)
-    found.append(
-        Action(
-            "look",
-            **say("look"),
-            steps=(
-                *_look_for(inputs, shots),
-                say("compare_conditions")
-                if len({f.labels[0] for f in inputs.manifest.files}) > 1
-                else say("correct_first"),
-            ),
-            body=body,
-            sections=("masks",),
-        )
-    )
-    return found
+        said += say("compared", compared=follows.compared, images=follows.images)
+        said += "." if inputs.masks.relationships else say("compared_all")
+    if shots:
+        details += note_html(say("picture_range", legend=said + _not_shown(inputs, shots)))
+    details += _compared(inputs) + files_html(inputs)
+    return Part(say("look_yourself"), gallery(items, "large"), legend, details)
 
 
-__all__ = ["astray_card", "mask_cards", "mask_facts"]
+__all__ = ["astray_card", "mask_facts", "masks_part", "state_cards"]

@@ -1,4 +1,4 @@
-# The cards on signal cut off at 0 and on the same image saved twice.
+# The findings on signal cut off at 0 and on the same image saved twice.
 
 z_stacks_in_3d = "Z-stacks kept in 3-D"
 zeros_columns = ["image", "channel", "pixels at 0"]
@@ -22,8 +22,6 @@ copies_look = "{n:,} {n:file/files} to look at"
 copies_note = """
 {said}, of {known:,} {known:file/files}. Only exact copies of a file are found, not an image
 saved again by another program."""
-zeros_check = "Weak signal cut off at 0"
-copies_check = "The same image twice"
 
 [zeros]
 title = "Weak signal may be cut off at 0 in {images} ({channels})"
@@ -39,7 +37,6 @@ If not, weak signals in this channel are not reliable, and a background cannot b
 correctly. Bright structures can still be measured.""",
     "If you image again: raise the offset of the detector until the empty background is above 0.",
 ]
-short = "weak signal may be cut off at 0 in {images}"
 
 [copies]
 found = """

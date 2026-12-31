@@ -1,0 +1,18 @@
+# The section on the repeats and the conditions.
+
+imaging_title = "How bright the images of each condition are"
+imaging_note = """
+Settings that differ between images, and the middle image's brightness. A difference between
+conditions can come from the microscope, the staining or the condition. The exposure, the laser power
+and the gain are not read from the files: compare them yourself."""
+how = """
+Each repeat's value is the mean of its images' values, for the middle brightness and for the
+brightest pixels (for a stain that covers less than half of an image). {intensity} Named from
+{limit}-fold (the limit set; default {default:g}). This does not say which repeat is unusual, nor why."""
+one_repeat = "Not compared, with one biological repeat: {names}."
+by_condition = "Brightness of each repeat, by condition"
+image_plot_title = "{channel}: {name} of each image"
+image_plot = "Each point is one image, over all its planes, by condition and, where described, biological repeat."
+plot_flagged = " Red circles: images flagged in this channel, in this or another measure."
+plot_marked = """
+ ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged."""

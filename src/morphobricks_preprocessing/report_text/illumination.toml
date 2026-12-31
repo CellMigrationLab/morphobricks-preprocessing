@@ -1,13 +1,10 @@
-# The card and the section on uneven light and fixed shadows.
+# The section on uneven light and fixed shadows.
 
 uneven_light_fixed_shadows = "Uneven light and fixed shadows"
-question = "Is the light even across the image?"
-intro = """
+how = """
 The usual brightness at each place of the image, over all the images of one biological repeat
-and channel. The sample differs from image to image; dirt and uneven light stay. An observation:
-no image is corrected or left out."""
-assumes = """
-the sample lies at another place in each image, so that what stays at one place is the light."""
+and channel. The sample differs from image to image; dirt and uneven light stay. No
+image is corrected or left out."""
 no_room = "The picture was left out to keep the page within its size limit."
 uneven_light = ["uneven light", "a fixed shadow"]
 in_repeats = "in repeat {groups}"
@@ -17,12 +14,6 @@ shadow = """
 One or more areas are always darker {repeats}: up to {percent:.0f} % darker than their
 surroundings ({channel}). """
 title = "{capitalize}: the sample looks dimmer at some places of the image"
-of_the_pattern = " of the pattern (link below)"
-link = "Go to the pictures and the values"
-short = "{what}, which can change the intensities you measure"
-partly_assessed = "Assessed in {done} of {n} channels only, counted per repeat. "
-see_card = "{part}{upper}{short}: see the card on it."
-what_to_do = "What to do is in the card on it, among the first of this page."
 columns = [
     "repeat",
     "channel",

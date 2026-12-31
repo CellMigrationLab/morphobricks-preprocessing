@@ -24,21 +24,20 @@ from morphobricks_preprocessing.report_page_films import (
     FILMS,
     film_paths,
     films,
-    films_overview,
+    films_details,
     shown_films,
     unseen_films,
 )
-from morphobricks_preprocessing.report_page_front import LOOK, listed_time_points
+from morphobricks_preprocessing.report_page_front import listed_time_points
 from morphobricks_preprocessing.report_page_groups import repeat_groups, with_times
 from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_pictures import read_pictures
-from morphobricks_preprocessing.report_page_sections import data_section, images_section
 from morphobricks_preprocessing.report_page_shots import film_shots, plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_svg import time_graph
 from morphobricks_preprocessing.run_inputs import RunInputs
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import SPREAD, card, intensity, render_page, with_findings
+from report_page_fixtures import SPREAD, card, intensity, render_page, row_of, with_findings
 
 TIMES = 5
 
@@ -89,20 +88,19 @@ def test_the_graph_has_the_numbers_of_the_table_from_the_run_and_from_the_mask_s
         assert summary.median[0] == pytest.approx(
             np.median(tifffile.imread(run.experiment / path)[t]), abs=1
         )
-    card = films_overview(inputs).body
+    card = films_details(inputs)
     by_run = (run.output / "report.html").read_text(encoding="utf-8")
     graphs = re.findall(r"<svg.*?</svg>", card, flags=re.S)
     assert graphs and all(graph in by_run for graph in graphs)
 
 
 def test_the_card_judges_nothing_and_says_what_to_look_for(inputs):
-    before = [a.title for a in actions(replace(inputs, groups=type(inputs.groups)()), ())]
-    assert [a.title for a in actions(inputs, ())] == before
-    shown = films_overview(inputs)
-    assert (shown.key, shown.title[-1]) == ("films", "?")
-    assert "dark, blurred, shifted or empty" in shown.how
-    assert "only the brightness was checked over time" in shown.how
-    assert f"time point {TIMES}" in shown.body
+    before = [a.title for a in actions(replace(inputs, groups=type(inputs.groups)()))]
+    assert [a.title for a in actions(inputs)] == before
+    shown = films_details(inputs)
+    assert "dark, blurred, shifted or empty" in shown
+    assert "only the brightness was checked over time" in shown
+    assert f"time point {TIMES}" in shown
     page = render_page(inputs, ())
     assert 'id="films"' in page and 'href="#films"' in page
 
@@ -119,7 +117,7 @@ def test_a_recording_saved_as_one_file_per_time_point_is_a_film_in_order_of_time
         replace(s, source_relative_path=p) for s, p in zip(found.summaries, names, strict=True)
     ]
     page = with_findings(page, replace(found, summaries=tuple(summaries)))
-    body = films_overview(page).body
+    body = films_details(page)
     assert body.count("<circle") == 8
     assert "time point 51" in body and "brightest pixels: 600" in body
 
@@ -136,12 +134,12 @@ def test_one_film_of_each_condition_comes_first_and_the_others_are_counted(input
     assert [film.condition for film in shown[:3]] == ["c00", "c01", "c02"]
     assert len(shown) == FILMS
     page = planned(page)
-    assert "6 of 12 films are shown" in films_overview(page).how
+    assert "6 of 12 films are shown" in films_details(page)
     wide = with_files(inputs, *((f"c{c:02}/rep1/a.tif", 3) for c in range(15)))
     assert len(shown_films(wide.manifest.files)) == CONDITIONS
-    shown = films_overview(planned(wide))
-    assert "12 of 15 films are shown" in shown.how and "Not shown: 3 films" in shown.body
-    assert all(f"<li>c{c}/rep1/a.tif</li>" in shown.body for c in (12, 13, 14))
+    shown = films_details(planned(wide))
+    assert "12 of 15 films are shown" in shown and "Not shown: 3 films" in shown
+    assert all(f"<li>c{c}/rep1/a.tif</li>" in shown for c in (12, 13, 14))
 
 
 def test_every_condition_and_technical_repeat_has_a_film_where_there_is_room(inputs):
@@ -166,7 +164,7 @@ def growing(inputs, highs, full=None):
         replace(s, source_relative_path=p) for s, p in zip(found.summaries, names, strict=True)
     )
     page = with_files(inputs, *((p, 1) for p in names))
-    return films_overview(with_findings(page, replace(found, summaries=summaries))).body
+    return films_details(with_findings(page, replace(found, summaries=summaries)))
 
 
 def test_a_film_says_how_much_its_brightest_pixels_change_and_calls_nothing_usual(inputs):
@@ -196,7 +194,7 @@ def test_the_recordings_of_the_listed_time_points_are_the_ones_shown(inputs):
     paths = [s.path for s in film_shots(page) if s.key.endswith("-0")]
     assert paths == [f"a/e{n}/E{n}_t1.tif" for n in (7, 8, 0, 1, 2, 3)]
     assert unseen_films(page) == [] and "no room there" not in " ".join(steps(page))
-    body = films_overview(planned(page)).body
+    body = films_details(planned(page))
     assert body.index("E7_t1") < body.index("E0_t1")
 
 
@@ -219,13 +217,15 @@ def test_no_table_says_to_remove_a_listed_time_point(inputs):
     issue = {"code": "image_intensity_outlier", "severity": "warning", "message": "Far."}
     issues = [{**issue, "paths": [path], "action": remove}]
     page = replace(page, run_report={**(inputs.run_report or {}), "issues": issues})
-    for section in (images_section(page), data_section(page)):
-        assert remove not in section.body and LOOK in section.body
+    shown = render_page(page, ())
+    assert (
+        remove not in shown and "Do not leave a time point out only because it is listed" in shown
+    )
 
 
 def test_planes_and_kept_stacks_have_no_film(inputs):
     planes = with_files(inputs, ("a/rep1/x.tif", 1), ("a/rep1/y.tif", 1))
-    assert film_shots(planes) == [] and films_overview(planes) is None
+    assert film_shots(planes) == [] and row_of(planes, "films") is None
     assert not [s for s in plan(planes) if s.key.startswith("film")]
     files = tuple(replace(f, image_kind=VOLUME) for f in inputs.manifest.files)
     assert films(files) == []

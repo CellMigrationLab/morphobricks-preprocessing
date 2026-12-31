@@ -2,9 +2,8 @@
 
 What these tests hold: the steps on uneven light and on a shadow are those of its cause; a fold
 says what it leaves in; Z-stacks say that their brightness was not compared; outlines say on how
-many images they were judged; time points are no repeats; the one line of the first card holds the
-problems of the cards below it; and what cannot differ between conditions is not listed as if it
-could.
+many images they were judged; time points are no repeats; and what cannot differ between conditions
+is not listed as if it could.
 """
 
 from __future__ import annotations
@@ -20,21 +19,15 @@ from morphobricks_preprocessing.illumination_text import what_to_do
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_kit import esc
-from morphobricks_preprocessing.report_page import _overviews, _sections
-from morphobricks_preprocessing.report_page_actions import actions, todo_card
+from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_design import (
     NOT_DESCRIBED,
     PAIR,
-    TIME_POINTS,
-    comparison_text,
-    short_comparison,
     shown_repeats,
 )
 from morphobricks_preprocessing.report_page_findings import flagged_measures, shared_shifts
-from morphobricks_preprocessing.report_page_front import quality_gap
 from morphobricks_preprocessing.report_page_imaging import in_text, setting_facts, unmeasured
 from morphobricks_preprocessing.report_page_masks import astray_card
-from morphobricks_preprocessing.report_page_model import Action
 from morphobricks_preprocessing.report_page_outlines import (
     _usable,
     missing_table,
@@ -45,12 +38,10 @@ from morphobricks_preprocessing.report_page_outlines import (
 from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_pooled import conditions_overview
 from morphobricks_preprocessing.report_page_repeats import OFFSET, measures_note
-from morphobricks_preprocessing.report_page_sections import data_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.report_page_summary import experiment_card
 from morphobricks_preprocessing.report_page_volume_pictures import timeless
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import DIM_DAY, SPREAD, card, intensity, with_findings
+from report_page_fixtures import DIM_DAY, SPREAD, card, intensity, row_of, section_of, with_findings
 from test_report_page_design import _design
 from test_report_page_outlines import experiment
 
@@ -66,15 +57,14 @@ def inputs(tmp_path_factory):
     return recorded_page_inputs(run.output, run.experiment, ((), (None, "")))
 
 
+def imaged(page):
+    """The words of the first section."""
+    return " ".join(re.sub(r"<[^>]+>", " ", section_of(page, "imaged")).split())
+
+
 def with_files(inputs, **change):
     files = tuple(replace(f, **change) for f in inputs.manifest.files)
     return replace(inputs, manifest=replace(inputs.manifest, files=files))
-
-
-def found_line(page, cards=None):
-    """The line of the first card that says what was found."""
-    markup = experiment_card(page, actions(page, ()) if cards is None else cards)
-    return markup.split("What was found:</strong>")[1].split("</p>")[0]
 
 
 # Uneven light -------------------------------------------------------------------------------
@@ -129,13 +119,9 @@ def test_the_legend_names_the_line_of_the_mean_only_where_one_is_drawn(inputs):
 def test_kept_stacks_say_that_their_brightness_was_not_compared(inputs):
     kept = with_files(inputs, image_kind=VOLUME)
     kept = replace(kept, findings=replace(kept.findings, intensity=None))
-    said = " ".join(setting_facts(kept))
-    assert "Brightness and background were not compared" in said
-    assert "Make a maximum projection" in quality_gap(kept)
-    assert "brightness not compared between the conditions" in found_line(kept)
-    issue = {"code": "x", "severity": "warning", "message": "M.", "paths": [], "action": "A."}
-    kept = replace(kept, run_report={"issues": [issue]})
-    assert "nothing else was found" not in data_section(kept).headline
+    assert "Brightness and background were not compared" in " ".join(setting_facts(kept))
+    alike = row_of(kept, "alike")
+    assert alike.mark == "none" and "maximum projection" in " ".join(alike.coverage.why)
     assert unmeasured(inputs) == ""
     one = tuple(replace(f, labels=("a", *f.labels[1:])) for f in kept.manifest.files)
     assert unmeasured(replace(kept, manifest=replace(kept.manifest, files=one))) == ""
@@ -157,9 +143,6 @@ def test_stacks_beside_plane_images_are_said_to_be_left_out(inputs, stacks, said
     )
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
     assert unmeasured(page).startswith(said) and "not compared between" not in unmeasured(page)
-    line = found_line(page, [])
-    assert "brightness of the Z-stacks not compared" in line
-    assert "brightness not compared between" not in line
 
 
 def test_a_stack_with_one_time_point_is_not_called_the_first():
@@ -204,7 +187,7 @@ def test_the_two_cards_on_missed_cells_ask_for_the_same(inputs):
     page = replace(
         page, follows=replace(page.follows, found=(replace(first, channels=seen), *others))
     )
-    (found,) = astray_card(page, [])
+    (found,) = astray_card(page)
     assert not any("count no cells" in step for step in found.steps)
     assert any("correct the segmentation before you count" in step for step in found.steps)
 
@@ -212,55 +195,35 @@ def test_the_two_cards_on_missed_cells_ask_for_the_same(inputs):
 # Time points and repeats ----------------------------------------------------------------------
 
 
-def test_time_points_are_said_to_be_no_repeats_wherever_images_are_compared(inputs):
-    assert TIME_POINTS not in comparison_text(inputs)
-    assert TIME_POINTS in comparison_text(with_files(inputs, t_count=5))
-    assert TIME_POINTS in comparison_text(replace(with_files(inputs, t_count=5), description=None))
+def test_time_points_are_said_to_be_no_repeats_in_what_was_imaged(inputs):
+    said = "The time points of one film belong together"
+    assert said not in imaged(inputs)
+    assert said in imaged(with_files(inputs, t_count=5))
+    assert said in imaged(replace(with_files(inputs, t_count=5), description=None))
     files = tuple(
         replace(f, relative_path=f"{f.labels[0]}/r/E{i}_t{t}.tif")
         for i, f in enumerate(inputs.manifest.files)
         for t in (1, 2, 3)
     )
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
-    assert TIME_POINTS in comparison_text(page)
+    assert said in imaged(page)
 
 
 def test_one_image_nobody_described_has_no_number_of_repeats(inputs):
     page = _design(inputs, {"r": {"A": SINGLE, "B": SINGLE}})  # one image in each
     assert set(shown_repeats(page).values()) == {NOT_DESCRIBED}
-    assert "biological repeats not described" in data_section(page).headline
+    assert "biological repeats not described" in imaged(page)
 
 
 def test_the_table_of_warnings_gives_the_same_advice_on_pairing_as_the_card(inputs):
     issue = {"code": "repeat_missing_conditions", "severity": "warning", "message": "M.",
              "paths": [], "action": "Pair the folders."}  # fmt: skip
     page = replace(inputs, run_report={"issues": [issue]})
-    body = data_section(page).body
+    body = section_of(page, "imaged")
     assert PAIR.replace("'", "&#x27;") in body and "M. Pair the folders." not in body
 
 
-# In short ----------------------------------------------------------------------------------
-
-
-def test_the_first_card_holds_what_the_cards_say_and_points_to_them(inputs):
-    page = with_findings(inputs, intensity(DIM_DAY))
-    line = found_line(page)
-    assert "day2 is the dimmest repeat in DNA" in line
-    top = experiment_card(page, actions(page, ()))
-    answer = (
-        f"In short: {short_comparison(page)}; {len(actions(page, ()))} things to look at before"
-    )
-    assert answer in top and top.index("In short:") < top.index("<ul>") < top.index(
-        "What was found"
-    )
-    said = Action("check", "Long title", "", (), short="30 % of the Cells have no Nuclei inside")
-    line = found_line(inputs, [said])
-    assert "30 % of the Cells have no Nuclei inside" in line
-    assert "1 thing to look at before" in experiment_card(inputs, [said])
-    assert "no check flagged anything" in experiment_card(inputs, [])
-
-
-def test_the_first_card_names_a_size_only_when_it_is_a_setting(inputs):
+def test_a_size_is_named_only_when_it_is_a_setting(inputs):
     first = inputs.manifest.files[0]
 
     def line(**sides):
@@ -270,28 +233,20 @@ def test_the_first_card_names_a_size_only_when_it_is_a_setting(inputs):
             for i, n in enumerate(sizes)
         )
         page = replace(inputs, manifest=replace(inputs.manifest, files=files))
-        line = found_line(page, [])  # and the list of facts above it names the same settings
-        assert ("Image size: " in " ".join(setting_facts(page))) is ("image size" in line)
-        return line
+        return " ".join(setting_facts(page))
 
-    assert "image size differs between the conditions" in line(a=(64, 64), b=(32, 32))
-    assert "image size" not in line(a=(64, 60), b=(32, 30))  # cores or crops, each its own
-    assert "image size" not in line(a=(64,), b=(32,))  # one slide each
+    assert "Image size: " in line(a=(64, 64), b=(32, 32))
+    assert "Image size" not in line(a=(64, 60), b=(32, 30))  # cores or crops, each its own
+    assert "Image size" not in line(a=(64,), b=(32,))  # one slide each
     assert in_text("Z step") == "Z step" and in_text("Image size") == "image size"
-
-
-def test_what_was_not_checked_is_not_counted_among_the_things_to_look_at():
-    card = todo_card([Action("check", "One", "", ())], gap="Quality not checked.")
-    assert "Before you analyse: 1 thing to look at, and what was not checked</h2>" in card
-    assert card.index("One") < card.index("Quality not checked.")
 
 
 def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
     def listed(page):
-        return " ".join(f.title for f in findings_of(page, actions(page, ())))
+        return " ".join(f.title for f in findings_of(page, actions(page)))
 
     page = with_files(inputs, pixel_sizes=())
-    assert any(a.title.startswith("Give the pixel size") for a in actions(page, ()))
+    assert any(a.title.startswith("Give the pixel size") for a in actions(page))
     assert "Give the pixel size" not in listed(page)
     first, *others = page.manifest.files
     uneven = (replace(first, shape=(2, 32, 32)), *others)
@@ -299,7 +254,7 @@ def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
     assert "Give the pixel size" in listed(page)  # some may show a larger area
     issue = {"code": "axes_not_named", "severity": "warning", "message": "M.", "paths": []}
     page = replace(inputs, run_report={"issues": [{**issue, "action": "A."}]})
-    assert "The files do not name their axes" in [a.title for a in actions(page, ())]
+    assert "The files do not name their axes" in [a.title for a in actions(page)]
     assert "do not name their axes" not in listed(page)
 
 
@@ -310,9 +265,9 @@ def test_the_map_shows_the_measure_that_raised_the_flag(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
     assert flagged_measures(found, shared_shifts(inputs, found)) == {"DNA": "p_high"}
     page = with_findings(inputs, found)
-    maps = {o.key: o.card for o in _overviews(page, _sections(page, (), Figures([], 0, [])), ())}
-    assert "DNA: brightest pixels of each image" in maps["image-map"]
-    saved = re.search(r'data-csv="([^"]*)"', maps["image-map"])[1].splitlines()
+    drawn = section_of(page, "unlike")
+    assert "DNA: brightest pixels of each image" in drawn
+    saved = re.search(r'data-csv="([^"]*divided by the middle[^"]*)"', drawn)[1].splitlines()
     assert saved[0].endswith("DNA brightest pixels,divided by the middle of its condition,framed")
     assert len(saved) == 1 + len(SPREAD) + 1 and saved[-1].endswith(",yes")
     assert saved[-1].split(",")[3] == "9000" and float(saved[-1].split(",")[4]) > 1

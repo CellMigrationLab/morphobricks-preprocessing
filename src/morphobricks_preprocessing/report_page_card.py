@@ -1,0 +1,267 @@
+"""How the report page draws a section, its first list, and what was not checked.
+
+Every section of :data:`.report_page_sections.SECTIONS` is drawn by :func:`section_html`, in one
+order: the question with its mark, a short answer, one figure with its legend, what to do, what the
+answer assumes, then the details. :func:`first_part` and :func:`unchecked_part` are made from the
+same rows, so that nothing is listed twice. Pure.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from ._report_text import texts
+from .report_kit import CHIPS, chip, esc, folded, list_html, note_html, table_html
+from .report_page_model import Action, Part
+from .report_page_more import LIMITS
+from .report_page_sections import SECTIONS, Row, Section, is_note, unchecked, words
+from .validation import plural
+
+say = texts("card")
+
+LINES = 3
+"""Lines of "What to do" at most."""
+LISTED = 8
+"""Findings in the first list at most."""
+
+
+def _anchor(number: int) -> str:
+    return f"finding-{number}"
+
+
+def _sentence(text: str) -> str:
+    return text + ("" if not text or text.endswith((".", "?", ":")) else ".")
+
+
+def _why(row: Row) -> str:
+    """Return why not every image was looked at, to end a sentence with."""
+    return "; ".join(row.coverage.why).rstrip(".")
+
+
+def _unit(row: Row) -> str:
+    """Return what the check looks at, in the number of all of them."""
+    return plural(row.coverage.total, row.coverage.unit).split(" ", 1)[-1]
+
+
+def _looked_at(row: Row) -> str:
+    """Return in how much of the run a question without a warning was looked at, and why not all."""
+    cover, unit = row.coverage, _unit(row)
+    if row.mark == "ok":
+        return say("clear", total=cover.total, unit=unit)
+    if row.mark == "partial":
+        return say("partly_done", done=cover.done, total=cover.total, unit=unit, why=_why(row))
+    return say("none", why=_why(row))
+
+
+def _not_all(row: Row) -> str:
+    """Return in how much of the run a question with a warning was looked at, and why not all."""
+    cover, unit, why = row.coverage, _unit(row), _why(row)
+    if not cover.done:
+        return say("no_check_beside", total=cover.total, unit=unit, why=why)
+    return say("rest", done=cover.done, total=cover.total, unit=unit, why=why)
+
+
+def answer_text(row: Row) -> str:
+    """Return the short answer: what was found, in how much of the run, then the section's own."""
+    cover, said = row.coverage, ""
+    if row.warned:
+        one = len(row.warned) == 1  # else each has its line in "What to do"
+        said = _sentence(row.warned[0][1].title) if one else say("several", n=len(row.warned))
+        if cover is not None and cover.done < cover.total:
+            said += f" {_not_all(row)}"
+    elif cover is not None:
+        said = _looked_at(row)
+    return " ".join(text for text in (said, _sentence(row.part.answer)) if text)
+
+
+def _causes_html(action: Action, found: Sequence[Action]) -> str:
+    """Return the links to the findings this one may come from; empty without any."""
+    links = [
+        f'<a href="#{_anchor(i)}">'
+        + esc(say("cause", title=found[i - 1].title, names=", ".join(names[:LINES])))
+        + "</a>"
+        for i, names in action.causes
+    ]
+    return f'<p class="note">{esc(say("may_come_from"))} {"; ".join(links)}</p>' if links else ""
+
+
+def _to_do(row: Row, found: Sequence[Action]) -> str:
+    """Return what to do: the steps of one finding, or a line for each of the first ones."""
+    if not row.warned:
+        return ""
+    if len(row.warned) == 1:
+        number, action = row.warned[0]
+        items = [f"<li>{esc(step)}</li>" for step in action.steps[:LINES]]
+        body = f'<ul id="{_anchor(number)}">{"".join(items)}</ul>'
+    else:
+        items = [
+            f'<li id="{_anchor(i)}"><strong>{esc(a.title)}.</strong> '
+            f"{esc(next(iter(a.steps), ''))}</li>"
+            for i, a in row.warned[:LINES]
+        ]
+        body = f"<ul>{''.join(items)}</ul>"
+        if (left := len(row.warned) - LINES) > 0:
+            body += note_html(say("more_findings", n=left))
+    causes = "".join(_causes_html(a, found) for _, a in row.warned)
+    return f'<div class="do"><h3>{say("what_to_do")}</h3>{body}{causes}</div>'
+
+
+def _finding_html(number: int, action: Action, told: bool, only: bool) -> str:
+    """Return a finding in the details; ``told``: named above, ``only``: with its first steps."""
+    steps = action.steps[LINES:] if only else action.steps[1:] if told else action.steps
+    anchor = "" if told else f' id="{_anchor(number)}"'
+    body = f"<h3{anchor}>{esc(action.title)}</h3>"
+    body += f"<p>{esc(action.found)}</p>" if action.found else ""
+    return body + list_html(steps, say("more_steps") if told else "", level=4) + action.body
+
+
+def section_html(row: Row, found: Sequence[Action]) -> str:
+    """Return one section of the page; ``found`` are all the page's findings, in their order."""
+    part, texts_ = row.part, words(row.section)
+    drawn = [a.figure for _, a in row.warned if a.figure]
+    figure = "".join(drawn[:1]) or part.figure + part.legend
+    aside = part.figure + part.legend if drawn else ""
+    if row.section.short and not row.warned:  # nothing to see: the figure is in the details
+        figure, aside = "", figure + aside
+    details = "".join(
+        _finding_html(i, a, at < LINES, len(row.warned) == 1)
+        for at, (i, a) in enumerate(row.warned)
+    )
+    details += "".join(drawn[1:]) + aside
+    if row.noted:
+        details += f"<h3>{say('notes')}</h3>"
+        details += "".join(_finding_html(i, a, False, False) for i, a in row.noted)
+    details += part.details
+    body = f'<p class="answer">{esc(said)}</p>' if (said := answer_text(row)) else ""
+    body += figure + _to_do(row, found)
+    if assumes := texts_.get("assumes"):
+        body += f'<p class="assumes"><strong>{say("this_assumes")}</strong> {esc(assumes)}</p>'
+    body += folded(say("details"), details) if details else ""
+    mark = f" {chip(row.mark)}" if row.mark else ""
+    head = f"<h2>{esc(texts_['title'])}{mark}</h2>"
+    return f'<section class="card" id="{row.section.key}">{head}{body}</section>'
+
+
+def _link(section: Section, linked: bool) -> str:
+    """Return the question of a section, a link where the page has the section."""
+    title = esc(words(section)["title"])
+    return f'<a href="#{section.key}">{title}</a>' if linked else title
+
+
+def _count(action: Action) -> str:
+    n = len(set(action.about.images))
+    return say("images", n=n) if n else ""
+
+
+def first_part(rows: Sequence[Row], compares: bool, linked: bool = True) -> tuple[str, str]:
+    """Return the list of what to look at first, and the table of every finding, as markup.
+
+    Without ``linked`` the page has no other section to go to.
+    """
+    warned = sorted((pair for r in rows for pair in r.warned), key=lambda pair: pair[0])
+    home = {i: r.section for r in rows for i, _ in (*r.warned, *r.noted)}
+    said = say("to_check", n=len(warned)) if warned else say("nothing_first")
+    unread = any(r.mark in ("partial", "none") for r in rows)
+    said += f" {say('only_checked')}" if not warned and unread else ""
+    body = f'<p class="answer">{said}</p>'
+    items = [
+        (f'<li><a href="#{_anchor(i)}">{esc(a.title)}</a>' if linked else f"<li>{esc(a.title)}")
+        + (f' <span class="note">{esc(count)}</span>' if (count := _count(a)) else "")
+        + "</li>"
+        for i, a in warned[:LISTED]
+    ]
+    body += f"<ol>{''.join(items)}</ol>" if items else ""
+    if (left := len(warned) - LISTED) > 0:
+        body += note_html(say("more_lines", n=left))
+    differs = sum(a.compare for _, a in warned)
+    body += f"<p>{esc(say('compare', n=differs))}</p>" if compares and differs else ""
+    lines = (
+        (say("nothing_in"), [r.section for r in rows if r.mark == "ok"]),
+        (say("not_in"), [r.section for r in rows if r.mark in ("partial", "none")]),
+    )
+    for said, sections in lines:
+        if sections:
+            links = "; ".join(_link(s, linked) for s in sections)
+            body += f"<p><strong>{said}</strong> {links}</p>"
+    every = sorted((p for r in rows for p in (*r.warned, *r.noted)), key=lambda pair: pair[0])
+    table = [
+        (
+            i,
+            a.title + (f" ({say('note')})" if is_note(a) else ""),
+            words(home[i])["title"],
+            len(set(a.about.images)) or "-",
+            say("yes_no")[a.compare],
+        )
+        for i, a in every
+    ]
+    details = table_html(say("table_columns"), table, numeric=(0, 3)) if table else ""
+    return body, details + (
+        note_html(say("notes_too")) if any(is_note(a) for _, a in every) else ""
+    )
+
+
+def unchecked_part(
+    rows: Sequence[Row], unseen: Sequence[str], linked: bool = True
+) -> tuple[str, str]:
+    """Return the questions not looked at in every image, and what no check can tell, as markup.
+
+    ``unseen`` is what no check looks at in the images of this run in particular.
+    """
+    items, asked = [], dict(unchecked(list(rows)))
+    for r in rows:
+        if r.section in asked:
+            cover, why = r.coverage, _why(r)
+            said = say("none", why=why)
+            if cover.done:
+                said = say("partly", done=cover.done, total=cover.total, unit=_unit(r), why=why)
+            items.append(f"<li>{_link(r.section, linked)} {esc(said)}</li>")
+    body = f"<ul>{''.join(items)}</ul>" if items else f"<p>{say('all_done')}</p>"
+    absent = [words(r.section)["absent"] for r in rows if not r.shown]
+    if absent:
+        body += f"<p><strong>{say('absent')}:</strong> {esc(' '.join(absent))}</p>"
+    never = say("never", unseen="".join(f"; {what}" for what in unseen))
+    body += f"<p><strong>{say('never_title')}</strong> {esc(never)}</p>"
+    return body, list_html(LIMITS, say("limits"))
+
+
+def nav_of(rows: Sequence[Row]) -> list[tuple[str, str, str]]:
+    """Return the side menu: ``(anchor, mark, title)``, a group's line without an anchor."""
+    found, group = [], ""
+    names = words_of_groups()
+    for r in rows:
+        if r.section.group != group:
+            group = r.section.group
+            if names[group]:
+                found.append(("", "", names[group]))
+        icon = CHIPS[r.mark][1] if r.mark else ""
+        found.append((r.section.key, icon, words(r.section)["title"]))
+    return found
+
+
+def words_of_groups() -> dict[str, str]:
+    """Return the title of each group of sections; empty for the first."""
+    return texts("sections")("groups")
+
+
+def plain_section(key: str, body: str, details: str = "") -> str:
+    """Return a section without a mark, of markup made here."""
+    title = words(next(s for s in SECTIONS if s.key == key))["title"]
+    body += folded(say("details"), details) if details else ""
+    return f'<section class="card" id="{key}"><h2>{esc(title)}</h2>{body}</section>'
+
+
+def files_section(part: Part) -> str:
+    """Return the last section."""
+    body = f'<p class="answer">{esc(part.answer)}</p>' if part.answer else ""
+    return plain_section("files", body, part.details)
+
+
+__all__ = [
+    "answer_text",
+    "files_section",
+    "first_part",
+    "nav_of",
+    "plain_section",
+    "section_html",
+    "unchecked_part",
+]

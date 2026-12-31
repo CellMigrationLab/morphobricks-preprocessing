@@ -16,13 +16,13 @@ from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_image_checks import (
     copies,
-    image_checks_html,
     twice_card,
     zero_card,
 )
+from morphobricks_preprocessing.report_page_sections import in_order, is_note
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.zero_cut import ZeroCuts, zeros
-from report_page_fixtures import render_page
+from report_page_fixtures import render_page, row_of, section_of
 from tiff_tree import write_data
 
 CYX = prefill_mapping("CYX")
@@ -75,16 +75,16 @@ def faulty(tmp_path_factory):
 def test_the_run_and_the_mask_step_name_each_planted_fault_and_nothing_else(faulty):
     inputs, html = faulty
     (twice,), (zero,) = twice_card(inputs), zero_card(inputs)
-    assert twice.kind == zero.kind == "check"
+    assert not is_note(twice) and not is_note(zero)
     assert twice.title == "The same image is in two conditions"
-    assert [a for a in actions(inputs, ()) if a.kind == "check"][0] == twice
+    assert in_order(actions(inputs))[0] == twice
     assert copies(inputs) == [["ctrl/r1/1.tif", "drug/r1/copy.tif"]]
     assert "ctrl/r1/1.tif = drug/r1/copy.tif" in twice.body
     assert {(z.path, z.filled) for z in inputs.groups.zeros} == {("drug/r1/4.tif", False)}
     assert "tissue core" in zero.steps[0] and "provisional" in zero.body
     for card in (twice, zero):  # the run's own page, and the one written again
         assert card.title in html and card.title in render_page(inputs, ())
-        assert card.title in [a.title for a in actions(inputs, ())]
+        assert card.title in [a.title for a in actions(inputs)]
 
 
 def test_ordinary_images_stay_silent_and_the_page_says_what_was_looked_at(tmp_path):
@@ -93,13 +93,14 @@ def test_ordinary_images_stay_silent_and_the_page_says_what_was_looked_at(tmp_pa
     )
     assert twice_card(inputs) == zero_card(inputs) == []
     assert "none found, of 12 files" in html
+    assert row_of(inputs, "twice").mark == "ok"
 
 
 def test_colour_images_are_not_asked_about_zeros(faulty):
     inputs = faulty[0]
     colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
     assert zero_card(inputs) and zero_card(colour) == []
-    assert "not looked for in colour images" in image_checks_html(colour)
+    assert "not looked for in colour images" in section_of(colour, "bright")
 
 
 def with_copies(inputs, *groups):
@@ -146,7 +147,8 @@ def test_without_fingerprints_the_page_says_copies_were_not_looked_for(faulty):
     inputs = faulty[0]
     files = tuple(replace(f, content_sha256=None) for f in inputs.manifest.files)
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
-    assert twice_card(page) == [] and "did not record the fingerprints" in image_checks_html(page)
+    assert twice_card(page) == [] and "did not record the fingerprints" in section_of(page, "twice")
+    assert row_of(page, "twice").mark == "none"
 
 
 def record(pixels, t=0):

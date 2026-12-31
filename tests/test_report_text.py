@@ -14,6 +14,7 @@ import morphobricks_preprocessing
 from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.image_qc import METRICS
 from morphobricks_preprocessing.report_kit import LONG_TABLE, legend_html, table_html
+from morphobricks_preprocessing.report_page_sections import SECTIONS
 from morphobricks_preprocessing.validation import told
 
 PACKAGE = files(morphobricks_preprocessing)
@@ -29,7 +30,8 @@ def _keys(key: ast.expr, part: str, source: str) -> list[str]:
     if isinstance(key, ast.Constant):
         return [key.value]
     tables = [name for name, text in BANK[part].items() if isinstance(text, dict)]
-    return [name for name in tables if name in METRICS or f'"{name}", "' in source]
+    named = {name for name in tables if re.search(rf'"{name}"(, ("|_[A-Z])|\),$)', source, re.M)}
+    return [name for name in tables if name in METRICS or name in named]
 
 
 def _modules() -> list[tuple[Path, str]]:
@@ -96,6 +98,7 @@ def test_every_place_of_a_text_is_given(part):
 def test_every_text_is_used_and_shared_ones_have_one_home():
     used = {part: {key.split(".")[0] for key, *_ in ASKED[part]} for part in BANK}
     used["warnings"] |= {*WARNINGS}
+    used["sections"] |= {s.key for s in SECTIONS} | {"groups"}
     for part, texts_of in BANK.items():
         taken = re.findall(r"\{([A-Z0-9_]+)\}", " ".join(_strings(texts_of)))
         used[part].update(name.lower() for name in taken)
@@ -103,7 +106,7 @@ def test_every_text_is_used_and_shared_ones_have_one_home():
     for part, texts_of in BANK.items():
         shown = everywhere if part == "common" else used[part]
         assert sorted(set(texts_of) - shown) == [], f"texts of {part}.toml that nothing shows"
-        assert part == "common" or not set(texts_of) & set(BANK["common"]), part
+        assert part in ("common", "sections") or not set(texts_of) & set(BANK["common"]), part
 
 
 WARNINGS = {code: text for code, text in BANK["warnings"].items() if isinstance(text, dict)}

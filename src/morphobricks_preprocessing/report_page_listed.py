@@ -9,7 +9,7 @@ warnings and exit code keep every difference. Every other check is listed whatev
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection
 from dataclasses import replace
 
 from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
@@ -62,18 +62,6 @@ def listed_findings(findings: Findings) -> Findings:
     return replace(findings, intensity=report, smaller=smaller)
 
 
-def listed_issues(issues: Sequence[Mapping], smaller: Collection[str]) -> list[Mapping]:
-    """Return the run's recorded issues without the outlier warnings of the ``smaller`` images."""
-    left_out = set(smaller)
-    return [
-        i
-        for i in issues
-        if i.get("code") != IMAGE_INTENSITY_OUTLIER
-        or not i.get("paths")
-        or not left_out.issuperset(i["paths"])
-    ]
-
-
 def smaller_text(smaller: Collection[str], limits: ReportLimits) -> str:
     """Return the one line on the differences that are not listed; empty without any."""
     if not smaller:
@@ -92,6 +80,5 @@ __all__ = [
     "is_listed",
     "listed",
     "listed_findings",
-    "listed_issues",
     "smaller_text",
 ]

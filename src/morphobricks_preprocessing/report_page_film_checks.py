@@ -26,13 +26,13 @@ from .description_rules import SINGLE
 from .mask_follow import ranked
 from .report_kit import note_html, table_html
 from .report_limits import ReportLimits
-from .report_page_films import SLOW_CHANGE, Film, films, summaries_of
+from .report_page_films import SLOW_CHANGE, Film, films, films_details, summaries_of
 from .report_page_findings import near_zero, recorded_value, unbound_fold
 from .report_page_front import is_projection
 from .report_page_marks import number
-from .report_page_model import About, Action, PageInputs
+from .report_page_model import About, Action, PageInputs, Part
 from .report_page_repeats import HIGH
-from .report_page_svg import times
+from .report_page_svg import films_graph, times
 from .validation import plural
 
 say = texts("film_checks")
@@ -90,7 +90,7 @@ def odd_places(values: Sequence[float], limits: ReportLimits) -> list[int]:
     return found
 
 
-def _brightest(inputs: PageInputs) -> list[tuple[Film, str, list[float], Sequence]]:
+def brightest(inputs: PageInputs) -> list[tuple[Film, str, list[float], Sequence]]:
     """Return each film and channel whose brightest pixels are known at every time point."""
     found = []
     for film in films(inputs.manifest.files):
@@ -106,7 +106,7 @@ def odd_points(inputs: PageInputs) -> list[OddPoint]:
     """Return the odd time points of every film, shown or not, the darkest first."""
     found = [
         OddPoint(film, channel, i, tuple(values[i - 1 : i + 2]))
-        for film, channel, values, summaries in _brightest(inputs)
+        for film, channel, values, summaries in brightest(inputs)
         for i in odd_places(values, inputs.limits)
         if not near_zero(inputs.limits, summaries[i], *values[i - 1 : i + 2])
     ]
@@ -169,8 +169,7 @@ def odd_card(inputs: PageInputs) -> list[Action]:
     headers = say("dark_columns")  # fmt: skip
     return [
         Action(
-            "check",
-            **say("dark", together=_together(inputs, found), points=points),
+            **say("dark", together=_together(inputs, found)),
             title=title,
             steps=(
                 say("dark_open"),
@@ -179,7 +178,6 @@ def odd_card(inputs: PageInputs) -> list[Action]:
                 say("dark_keep"),
             ),
             body=table_html(headers, rows, numeric=range(2, len(headers)))
-            + f'<p><a href="#films">{say("dark_link")}</a></p>'
             + note_html(
                 say(
                     "dark_note",
@@ -188,7 +186,6 @@ def odd_card(inputs: PageInputs) -> list[Action]:
                     not_seen=NOT_SEEN,
                 )
             ),
-            sections=("images",),
             about=About(
                 "dark_time_point",
                 images=tuple(o.film.points[o.place][0] for o in found),
@@ -199,16 +196,9 @@ def odd_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
-def films_answer(inputs: PageInputs, cards: Sequence[Action]) -> str:
-    """Return what the checks of films found, in one line, from the page's ``cards``."""
-    codes = ("dark_time_point", "steady_brightness_change")
-    if said := [a.short for a in cards if a.about is not None and a.about.code in codes]:
-        return "; ".join(said)
-    every = _brightest(inputs)
-    judged = {film.name for film, _, values, _ in every if len(values) >= LEAST_ODD}
-    if not judged:
-        return say("films_not_judged", least_odd=LEAST_ODD)
-    return say("films_clear", n=len(judged), every=len(films(inputs.manifest.files)))
+def judged_films(inputs: PageInputs) -> set[str]:
+    """Return the films long enough, with a known brightness, for the checks over time."""
+    return {film.name for film, _, values, _ in brightest(inputs) if len(values) >= LEAST_ODD}
 
 
 def steady_fold(values: Sequence[float], limits: ReportLimits) -> float | None:
@@ -228,16 +218,25 @@ def steady_fold(values: Sequence[float], limits: ReportLimits) -> float | None:
     return last / first if abs(follows) >= limits.film_trend_limit else None
 
 
+def _steady(inputs: PageInputs) -> list[tuple]:
+    """Return the films whose brightness grows or fades throughout, and how much.
+
+    Each as ``(film, channel, summaries, first value, last value, last over first)``.
+    """
+    found = []
+    for film, channel, values, summaries in brightest(inputs):
+        fold = steady_fold(values, inputs.limits)
+        first, last = median(values[:ENDS]), median(values[-ENDS:])
+        if fold is not None and not near_zero(inputs.limits, summaries[0], first, last):
+            found.append((film, channel, summaries, first, last, fold))
+    return found
+
+
 def steady_card(inputs: PageInputs) -> list[Action]:
     """Return the card on the films whose brightness grows or fades throughout; none without."""
-    every, rows, names, ways, images = set(), [], set(), set(), []
-    limits = inputs.limits
-    for film, channel, values, summaries in _brightest(inputs):
-        every.add(film.name)
-        fold = steady_fold(values, limits)
-        first, last = median(values[:ENDS]), median(values[-ENDS:])
-        if fold is None or near_zero(limits, summaries[0], first, last):
-            continue
+    rows, names, ways, images = [], set(), set(), []
+    every, limits = {film.name for film, *_ in brightest(inputs)}, inputs.limits
+    for film, channel, summaries, first, last, fold in _steady(inputs):
         saturated = unbound_fold(limits, summaries[0], first, summaries[-1], last) is None
         size = (say("at_least") if saturated else "") + times(
             max(fold, 1 / fold), limits.film_change_fold_limit
@@ -255,8 +254,7 @@ def steady_card(inputs: PageInputs) -> list[Action]:
     headers = say("change_columns")
     return [
         Action(
-            "check",
-            **say("change_card", slow_change=SLOW_CHANGE, n=len(names), every=len(every), way=way),
+            **say("change_card", slow_change=SLOW_CHANGE),
             title=title,
             body=table_html(headers, rows, numeric=(2, 3, 5))
             + note_html(
@@ -267,7 +265,6 @@ def steady_card(inputs: PageInputs) -> list[Action]:
                     film_trend_limit=limits.film_trend_limit,
                 )
             ),
-            sections=("images",),
             about=About(
                 "steady_brightness_change",
                 images=tuple(images),
@@ -277,12 +274,34 @@ def steady_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
+def films_part(inputs: PageInputs, figures: object = None) -> Part:
+    """Return the brightness of every film over time, in one graph for the channel shown."""
+    every = brightest(inputs)
+    flagged = {(o.film.name, o.channel) for o in odd_points(inputs)}
+    flagged |= {(film.name, channel) for film, channel, *_ in _steady(inputs)}
+    channels = Counter(channel for _, channel in flagged) or Counter(c for _, c, *_ in every)
+    figure = ""
+    if channels:
+        shown = channels.most_common(1)[0][0]
+        lines = [
+            (film.name, film.labels, values, (film.name, shown) in flagged)
+            for film, channel, values, _ in every
+            if channel == shown
+        ]
+        figure = films_graph(shown, lines)
+    return Part(
+        "", figure, details=films_details(inputs, dark_points(inputs)) + note_html(NOT_SEEN)
+    )
+
+
 __all__ = [
     "LEAST_ODD",
     "NOT_SEEN",
     "OddPoint",
     "dark_points",
-    "films_answer",
+    "brightest",
+    "films_part",
+    "judged_films",
     "odd_card",
     "odd_places",
     "odd_points",

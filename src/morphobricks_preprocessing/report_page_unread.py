@@ -40,7 +40,6 @@ def unread_card(inputs: PageInputs) -> list[Action]:
     more = say("others_left_out", others=others)
     return [
         Action(
-            "check",
             **say(
                 "unread",
                 count=count,
@@ -50,7 +49,6 @@ def unread_card(inputs: PageInputs) -> list[Action]:
                 more=more if others else "",
             ),
             body=messages_html(images, inputs.roots),
-            sections=("data",),
             about=About(LEFT_OUT_FILES, paths=tuple(images)),
         )
     ]
@@ -67,25 +65,25 @@ _TITLES = {
 """Titles that say what was found, for codes whose own words do not."""
 
 
-def importance(code: str, paths: Iterable[str]) -> tuple[str, str]:
-    """Return a warning's kind and title: files beside the images usually need no action.
+BESIDE = {
+    LEFT_OUT_FILES: "files_beside_images",
+    "mask_outside_type_folder": "files_beside_masks",
+}
+"""What files that are no images are called: only a note, unlike images that were not read."""
 
-    Those that may be images have their own card (:func:`unread_card`); in the masks folder they
-    are worth a check, as they may be masks in the wrong place.
-    """
-    title = CHECK_TITLES.get(code) or _TITLES.get(code) or code.replace("_", " ").capitalize()
-    beside = code in ("empty_folder", LEFT_OUT_FILES) or (
-        code == "mask_outside_type_folder"
-        and not any(str(p).lower().endswith(IMAGE_ENDINGS) for p in paths)
-    )
-    return "know" if beside else "check", title
+
+def title_of(code: str) -> str:
+    """Return the title of the recorded warnings of one code."""
+    return CHECK_TITLES.get(code) or _TITLES.get(code) or code.replace("_", " ").capitalize()
 
 
 def issues_about(inputs: PageInputs, code: str, issues: Iterable[Mapping]) -> About:
     """Return recorded warnings of one code as data: the images they name, else their files."""
     paths = {str(p) for i in issues for p in i["paths"]}
+    if not any(p.lower().endswith(IMAGE_ENDINGS) for p in paths):
+        code = BESIDE.get(code, code)
     images = paths & {f.relative_path for f in inputs.manifest.files}
     return About(code, images=tuple(images), paths=tuple(paths - images))
 
 
-__all__ = ["IMAGE_ENDINGS", "LEFT_OUT_FILES", "importance", "issues_about", "unread_card"]
+__all__ = ["IMAGE_ENDINGS", "LEFT_OUT_FILES", "issues_about", "title_of", "unread_card"]

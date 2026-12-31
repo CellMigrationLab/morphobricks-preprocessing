@@ -1,0 +1,159 @@
+"""The report page's section on the biological repeats and the conditions: imaged alike or not.
+
+How far the repeats of each condition differ (a map), then in the details every image's value by
+repeat, the pooled distributions, how each condition was imaged and how bright it is. Nothing is
+said of the conditions beyond their settings and values, and no test is made. Pure.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from morphobricks_normalization.issues import REPEAT_SHIFT_NOT_ASSESSABLE
+
+from ._report_text import texts
+from .intensity import IntensityReport, RepeatBox, repeat_boxes
+from .report_kit import legend_html, list_html, note_html, table_html, tabs_html
+from .report_page_design import left_out_note, undescribed_repeats
+from .report_page_imaging import condition_names, imaging_table, setting_facts
+from .report_page_legends import measured, points
+from .report_page_model import PageInputs, Part
+from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
+from .report_page_pooled import conditions_overview, pooled_panel
+from .report_page_repeats import (
+    HIGH,
+    MEDIAN,
+    TISSUE_ONLY,
+    comparisons_table,
+    limit_text,
+    measure_name,
+    measures_note,
+    named_repeats,
+    not_assessed_table,
+    pixels_of,
+    shared_differences,
+)
+from .report_page_svg import fold_map, image_table
+
+say = texts("alike")
+
+
+def alike_part(inputs: PageInputs, figures: Figures) -> Part:
+    """Return the map of the repeats, and every value behind it."""
+    facts, details = " ".join(setting_facts(inputs)), ""
+    if imaging := imaging_table(inputs, condition_names(inputs)):
+        details += f"<h3>{say('imaging_title')}</h3>{imaging}{note_html(say('imaging_note'))}"
+    intensity = inputs.findings.intensity
+    if intensity is None or not intensity.summaries:
+        return Part(facts, details=details)
+    left_out = left_out_note(inputs)
+    details += note_html(left_out) if left_out else ""
+    limit = intensity.settings.repeat_fold_limit
+    details += note_html(
+        say(
+            "how",
+            intensity=measures_note(intensity),
+            limit=limit_text(limit),
+            default=type(intensity.settings)().repeat_fold_limit,
+        )
+    )
+    if not undescribed_repeats(inputs):  # else section 1 asks what the repeats are
+        few = sorted(c for c, _ in intensity.conditions_with_few_repeats())
+        details += note_html(say("one_repeat", names=", ".join(few))) if few else ""
+        notes = [i for i in intensity.notes if i.code == REPEAT_SHIFT_NOT_ASSESSABLE]
+        details += list_html([i.message for i in notes])
+    details += not_assessed_table(intensity) + list_html(shared_differences(inputs, intensity))
+    details += comparisons_table(inputs, intensity) + _repeat_figures(inputs, intensity, figures)
+    details += f"<h3>{say('by_condition')}</h3>{conditions_overview(inputs, figures)}"
+    return Part(facts, fold_map(inputs, intensity), details=details)
+
+
+def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Figures) -> str:
+    """Return one tab per channel: the images' values per repeat, and their table.
+
+    The median is always drawn; the high percentile too where a difference is named in it.
+    """
+    panels = []
+    for index, channel in enumerate(intensity.channel_ids):
+        boxes = sorted(
+            repeat_boxes(intensity, channel),
+            key=lambda b: inputs.repeat_order(b.condition, b.biological_repeat),
+        )
+        body = ""
+        for statistic in (MEDIAN, HIGH):
+            named = named_repeats(intensity, channel, statistic)
+            if statistic == MEDIAN or named:
+                figure = (f"repeats-{index}" + ("" if statistic == MEDIAN else "-high"), statistic)
+                body += _repeat_figure(inputs, figures, figure, channel, (boxes, named))
+        rows = [
+            (
+                inputs.condition(b.condition),
+                inputs.repeat(b.condition, b.biological_repeat),
+                path,
+                f"{median:.6g}",
+                "-" if high is None else f"{high:.6g}",
+                ", ".join(codes),
+            )
+            for b in boxes
+            for path, median, high, codes in zip(
+                b.paths, b.medians, b.highs, b.flagged, strict=True
+            )
+        ]
+        table = table_html(
+            (
+                "condition",
+                say("biological_repeat"),
+                "image",
+                pixels_of(measure_name(MEDIAN), intensity, TISSUE_ONLY),
+                measure_name(HIGH),
+                "warnings",
+            ),
+            rows[:2000],
+            numeric=(3, 4),
+            total=len(rows),
+            where="plane_histograms.parquet",
+            key=image_table(intensity, channel),
+        )
+        pooled = pooled_panel(inputs, channel, index, figures, intensity.shifted_repeats(channel))
+        panels.append((channel, body + table + pooled))
+    return tabs_html("repeats", panels, "Channels")
+
+
+def _repeat_figure(
+    inputs: PageInputs,
+    figures: Figures,
+    figure: tuple[str, str],
+    channel: str,
+    data: tuple[Sequence[RepeatBox], set[tuple[str, str]]],
+) -> str:
+    """Return one strip figure of ``channel``; ``figure`` is its ID and statistic."""
+    (figure_id, statistic), (boxes, named), intensity = figure, data, inputs.findings.intensity
+    name, only = measure_name(statistic), pixels_of("", intensity, TISSUE_ONLY)
+    clusters = [
+        Cluster(
+            inputs.condition(b.condition),
+            inputs.repeat(b.condition, b.biological_repeat),
+            tuple(
+                Point(value, figures.name(path), ", ".join(codes), bool(codes))
+                for path, value, codes in zip(
+                    b.paths, b.medians if statistic == MEDIAN else b.highs, b.flagged, strict=True
+                )
+            ),
+            (b.condition, b.biological_repeat) in named,
+        )
+        for b in boxes
+    ]
+    drawn, total, left_out = figures.add(figure_id, f"{name}{only}, {channel}", clusters, zero=True)
+    flagged = any(p.flagged for k in clusters for p in k.points)
+    how = say("image_plot") + (say("plot_flagged") if flagged else "")
+    how += (say("plot_marked") if named else "") + drawn_note(drawn, total, left_out, "images")
+    marks = [m for m, seen in (("flagged", flagged), ("marked", named)) if seen]
+    title, value = (
+        say("image_plot_title", channel=channel, name=name),
+        measured(intensity, statistic),
+    )
+    figure = points(title, cluster_sizes(clusters), marks, ("image", value))
+    return figure_block(figure_id, legend_html(how, figure))
+
+
+__all__ = ["alike_part"]

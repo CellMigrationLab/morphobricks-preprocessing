@@ -44,11 +44,6 @@ WORST = 10
 """Images named in the table of outlines without a partner at most."""
 
 
-def doubtful_images(inputs: PageInputs) -> set[str]:
-    """Return the images of which a mask matches no channel (:mod:`.mask_follow`)."""
-    return {i.path for i in inputs.follows.astray()}
-
-
 # Cells that may have no outline ---------------------------------------------------------------
 
 
@@ -341,7 +336,6 @@ def _alone(
         title = f"{outer} without {inner}"
         table = gallery(items, "large") + pictures_legend(title, items) + table
     return Action(
-        "check",
         **say(
             "alone",
             outer=outer,
@@ -353,7 +347,6 @@ def _alone(
         ),
         body=f"<h3>{say('alone_images')}</h3>{table}"
         + note_html(say("alone_note", percent=100 * inputs.limits.unmatched_outlines_limit)),
-        sections=("masks",),
         about=About(
             "outlines_without_partner",
             images=tuple(p.image for p in pair.worst[:WORST]),
@@ -416,10 +409,8 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
         body = folded(say("all_films", n=len(lines)), body)
     return [
         Action(
-            "check",
             **say("empty", titles="; ".join(titles)),
             body=body,
-            sections=("masks",),
             about=About(
                 "time_points_without_outline",
                 tuple(dict.fromkeys(path for path, _ in times)),
@@ -487,7 +478,6 @@ __all__ = [
     "Missing",
     "alone_card",
     "alone_shots",
-    "doubtful_images",
     "empty_times_card",
     "missing_outlines",
     "missing_steps",

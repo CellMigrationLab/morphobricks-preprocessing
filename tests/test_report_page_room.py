@@ -12,13 +12,11 @@ from morphobricks_preprocessing import report_page
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
-from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_gallery import picture_html
 from morphobricks_preprocessing.report_page_model import DrawnMask, MaskPage, Picture, Shot
-from morphobricks_preprocessing.report_page_sections import images_section
+from morphobricks_preprocessing.report_page_sections import rows_of
 from morphobricks_preprocessing.report_page_shots import plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.report_page_summary import flagged_images
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import ODD, intensity, render_page, with_findings
 from test_preview_render import decode
@@ -105,17 +103,8 @@ def test_the_pictures_of_flagged_images_are_the_last_left_out(inputs):
     )  # fmt: skip
     found = replace(found, manifest=replace(inputs.manifest, files=files), masks=MaskPage())
     keys = [shot.key.split("-")[0] for shot in plan(found)]
-    assert keys[0] == "image" and set(keys) >= {"image", "shift", "field"}
-    assert keys.index("shift") == keys.count("image")  # all of them, then the others
-
-
-def test_a_card_without_pictures_does_not_send_the_reader_to_them(inputs):
-    found = with_findings(inputs, intensity(ODD))
-    shots = [s for s in plan(found) if s.key.startswith("image-")]
-    for png, said in ((b"x", True), (None, False)):
-        given = replace(found, pictures={s.key: Picture(s, png=png) for s in shots})
-        (card,) = [a for a in actions(given, ()) if a.title.startswith("Look at")]
-        assert ("Compare the pairs below" in card.steps[0]) is said
+    assert keys[0] == "unlike" and set(keys) >= {"unlike", "shift", "field"}
+    assert keys[: keys.count("unlike")] == ["unlike"] * keys.count("unlike")  # then the others
 
 
 def test_without_room_for_the_plots_the_pictures_come_back(inputs, monkeypatch):
@@ -196,7 +185,7 @@ def test_a_page_the_notebook_cannot_show_says_so(inputs, monkeypatch):
     assert "larger than the notebook can show" in render_page(large, ())
 
 
-def test_both_cards_count_the_time_points_of_a_recording_alike(inputs):
+def test_a_time_point_unlike_the_others_is_a_note_on_the_films(inputs):
     entry, channels = inputs.manifest.files[0], ("ch1",)
     values = [(100, 900), (101, 910), (99, 905), (102, 899), (400, 3600)]
     found = with_findings(inputs, intensity({"cond": {"day": values}}, channels))
@@ -217,8 +206,7 @@ def test_both_cards_count_the_time_points_of_a_recording_alike(inputs):
         for p in names.values()
     )
     page = with_findings(replace(inputs, manifest=replace(inputs.manifest, files=files)), report)
-    assert report.warnings and not flagged_images(page)
-    section = images_section(page)
-    assert "no image flagged" in section.headline
-    assert "1 time point unlike the rest of the repeat" in section.headline
-    assert "check" not in section.chips  # a note, on both cards
+    rows = {r.section.key: r for r in rows_of(page)}
+    assert report.warnings and not rows["unlike"].warned  # a time point is no faulty image
+    ((_, note),) = rows["films"].noted
+    assert note.title == "1 time point differs in brightness from the rest of the repeat"

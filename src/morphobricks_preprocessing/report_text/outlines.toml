@@ -16,7 +16,7 @@ In {where}, the bright area is much larger (at least {outlined_area_fold_limit:g
 outlines of {mask}. This can be normal (a stain larger than the outline), or objects are missed
 everywhere: a few images show which."""
 not_checked_why = """
-not checked for {where}: fewer than {least} images can be used there. An image can be used when it
+missing outlines were not looked for in {where}: fewer than {least} images can be used there. An image can be used when it
 has one slice and one time point, a clear stain, and outlines that follow the stain."""
 missed_title = "Many {masks} may have no outline in {where}"
 missed_title_more = ", and many {masks} in {where}"
@@ -71,7 +71,7 @@ title = "{outer} with no {inner} inside: {alone:,} of {every:,} outlines ({share
 found = """
 By condition: {each}. Such outlines can be small pieces left by the segmentation, or objects
 whose {inner} outline was missed or crosses their border. They are counted in the {outer} per
-image at the top, and measured like the others."""
+image, and measured like the others."""
 steps = [
     "Open the first images of the table with both masks: small pieces, or real objects?",
     """
@@ -81,7 +81,6 @@ again.""",
 If they are real, correct the {inner} masks, or keep them if nothing is wrong (for example when the
 other outline lies outside the slice or outside the image).""",
 ]
-short = "{share} of the {outer} outlines have no {inner} inside"
 
 [empty]
 title = "No outline at some time points: {titles}"
@@ -95,4 +94,3 @@ If there are, segment again, then run preprocessing and the mask step again. Loo
 the other time points too.""",
     "If there are none, keep the masks.",
 ]
-short = "no outline at some time points"

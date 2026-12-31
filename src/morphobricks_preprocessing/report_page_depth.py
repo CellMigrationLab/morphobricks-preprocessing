@@ -14,7 +14,6 @@ from collections import Counter
 
 from ._report_text import texts
 from .report_kit import note_html, table_html
-from .report_page_design import named
 from .report_page_model import About, Action, PageInputs
 from .report_page_objects import percent_text, stack_ends
 from .validation import plural
@@ -23,8 +22,6 @@ say = texts("depth")
 
 ROWS = 20
 """Rows of a table at most; the card says how many are left out."""
-SECTION = "stacks"
-"""The anchor of the page's section on Z-stacks."""
 
 
 def first_rows(headers: tuple[str, ...], rows: list[tuple], numeric: range) -> str:
@@ -60,14 +57,12 @@ def copies_card(inputs: PageInputs) -> list[Action]:
     same, pairs = sum(c.same for c in found), sum(c.pairs for c in found)
     return [
         Action(
-            "check",
             **say("copies", stacks=stacks, same=same, pairs=pairs),
             body=first_rows(
                 say("copies_columns"),
                 rows,
                 range(2, 4),
             ),
-            sections=(SECTION,),
             about=About(
                 "same_slice_twice",
                 images=tuple(copies),
@@ -98,15 +93,13 @@ def ends_card(inputs: PageInputs) -> list[Action]:
         return []
     return [
         Action(
-            "check",
-            **say("cut", every="; ".join(every), names=named(names)),
+            **say("cut", every="; ".join(every)),
             body=first_rows(
                 say("cut_columns"),
                 rows,
                 range(2, 7),
             )  # fmt: skip
             + note_html(say("cut_note", percent=100 * limit)),
-            sections=("masks",),
             about=About("objects_cut_by_stack", masks=tuple(names), conditions=tuple(cut)),
         )
     ]

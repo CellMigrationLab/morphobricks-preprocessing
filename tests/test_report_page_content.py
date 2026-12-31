@@ -45,7 +45,7 @@ def _figures(page: str) -> list[dict]:
 
 def test_the_data_shows_sizes_sources_dimensions_and_acquisitions(run):
     page = _page(run.output)
-    for heading in ("Pixel sizes", "Dimensions", "Channels by acquisition"):
+    for heading in ("Pixel sizes", "Dimensions", "Channels of the files, in stored order"):
         assert f"<h3>{heading}</h3>" in page
     assert "Pixel size of X and Y recorded" in page
 
@@ -79,7 +79,7 @@ def test_the_pooled_values_are_the_runs_own_functions(run):
 def test_the_repeats_and_conditions_have_their_pooled_figures(run):
     page = _page(run.output)
     assert "<h3>All pixels of each repeat together</h3>" in page
-    assert "<h3>Intensity of each repeat, by condition</h3>" in page
+    assert "<h3>Brightness of each repeat, by condition</h3>" in page
     figures = {f["id"]: f for f in _figures(page)}
     curves = [f for f in figures.values() if f.get("kind") == "curves"]
     assert curves and all(c["curves"] for c in curves)
@@ -119,7 +119,7 @@ def test_curves_never_draw_more_points_than_their_budget(count, cap):
 
 
 def test_planes_read_in_blocks_are_drawn_as_squares_and_counted():
-    from morphobricks_preprocessing.report_page_more import _qc_table
+    from morphobricks_preprocessing.report_page_measures import _qc_table
     from morphobricks_preprocessing.report_page_plots import Cluster, Point, strip_figure
 
     points = (Point(1.0, 0), Point(2.0, 1, in_blocks=True))

@@ -27,7 +27,7 @@ from morphobricks_preprocessing.report_page_mask_shots import (
     in_doubt,
     mask_shots,
 )
-from morphobricks_preprocessing.report_page_masks import astray_card, mask_cards
+from morphobricks_preprocessing.report_page_masks import astray_card, masks_part
 from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_objects import objects_card
 from morphobricks_preprocessing.report_page_outlines import (
@@ -39,8 +39,8 @@ from morphobricks_preprocessing.report_page_outlines import (
     spans,
     uncovered_line,
 )
+from morphobricks_preprocessing.report_page_sections import is_note
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.report_page_summary import experiment_card
 from morphobricks_preprocessing.testing import make_clean_run
 from morphobricks_preprocessing.whole_objects import (
     ImageObjects,
@@ -48,7 +48,7 @@ from morphobricks_preprocessing.whole_objects import (
     PlaneObjects,
     image_partners,
 )
-from report_page_fixtures import intensity, render_page, with_findings
+from report_page_fixtures import intensity, render_page, row_of, with_findings
 
 EACH = 6
 OUTLINES = ">outlines</th>"
@@ -106,19 +106,24 @@ def experiment(inputs, bright, *, value=0.9, each=EACH, objects=20, clear=0.8):
     )
 
 
+def table_of(page):
+    """What the section on the outlines says of itself: its answer, figure and details."""
+    part = row_of(page, "objects").part
+    return part.answer + part.figure + part.legend + part.details
+
+
 # Many cells may have no outline -------------------------------------------------------------------
 
 
 def test_cells_that_may_have_no_outline_are_said_first_and_in_the_table(inputs):
     page = experiment(inputs, {"ctrl": 1.1, "drug": 2.5, "other": 1.3})
     (card,) = objects_card(page)
-    assert card.kind == "check"
+    assert not is_note(card)
     assert card.title == "Many Cells and Nuclei may have no outline in drug"
     assert "too low in drug" in card.found and "come from the segmentation" in card.found
     assert "<td>drug</td>" in card.body and "2.5 (6 images)" in card.body
-    assert next(a for a in actions(page, ()) if a.kind == "check") == card
-    first = experiment_card(page)
-    assert first.count("many Cells and Nuclei may have no outline") == 2  # the row, the line
+    assert row_of(page, "objects").warned[0][1].title == card.title
+    first = table_of(page)
     row = next(r for r in first.split("<tr>") if r.startswith("<td>drug</td>"))
     assert "may have no outline" in row
     assert "may have no outline" not in next(
@@ -133,7 +138,7 @@ def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
         for r in page.qc_rows
     )
     page = replace(page, qc_rows=rows)
-    first, (card,) = experiment_card(page), objects_card(page)
+    first, (card,) = table_of(page), objects_card(page)
 
     def last(markup, condition):
         row = next(r for r in markup.split("<tr>") if r.startswith(f"<td>{condition}</td>"))
@@ -157,8 +162,8 @@ def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
     small = replace(page, follows=replace(page.follows, found=follows))
     (card,) = objects_card(small)
     assert "Nuclei, on" not in card.body and "in no condition: Nuclei." in card.body
-    assert last(experiment_card(small), "ctrl") == "no warning"
-    assert "Not checked in any condition: Nuclei." in experiment_card(small)
+    assert last(table_of(small), "ctrl") == "no warning"
+    assert "cannot be checked in any condition for Nuclei." in table_of(small)
     assert any("higher than the others'" in step for step in card.steps)
     (border,) = [step for step in card.steps if "image border" in step]
     assert "every cell has its outline" not in border  # cells left out there have none
@@ -170,8 +175,8 @@ def test_no_warning_on_outlines_is_not_read_as_no_warning_at_all(inputs):
     dark = {"ctrl": 100.0, "drug": 100.0, "hazy": 400.0}
     levels = [replace(s, p_low=(dark[s.condition],) * len(s.channels)) for s in found.summaries]
     page = with_findings(page, replace(found, summaries=tuple(levels)))
-    assert any("background" in a.title and "in hazy" in a.found for a in actions(page, ()))
-    first = experiment_card(page)
+    assert any("background" in a.title and "in hazy" in a.found for a in actions(page))
+    first = table_of(page)
     assert OUTLINES in first and ">please check</th>" not in first
     row = next(r for r in first.split("<tr>") if r.startswith("<td>hazy</td>"))
     assert ">no warning</td>" in row
@@ -191,7 +196,7 @@ def test_no_warning_on_outlines_is_not_read_as_no_warning_at_all(inputs):
 def test_nothing_is_said_of_missing_outlines_without_the_evidence(inputs, changed):
     page = experiment(inputs, **changed)
     assert missing_outlines(page, ["Cells", "Nuclei"]) == []
-    assert objects_card(page) == [] and OUTLINES not in experiment_card(page)
+    assert objects_card(page) == [] and OUTLINES not in table_of(page)
 
 
 def test_the_users_limits_decide_what_is_clear_and_what_is_not_outlined(inputs):
@@ -217,7 +222,7 @@ def test_a_faint_image_whose_threshold_splits_the_noise_is_not_compared(inputs, 
     )
     page = replace(page, qc_rows=rows)
     assert missing_outlines(page, ["Cells"]) == []
-    said = "not checked for Cells, Nuclei in drug (0 of 6 images): fewer than"
+    said = "Cells, Nuclei in drug (0 of 6 images)"
     assert said in render_page(page, ())
 
 
@@ -241,11 +246,11 @@ def test_the_images_with_few_outlines_stay_on_the_card(inputs):
     )
     page = replace(page, masks=replace(page.masks, relationships=replace(report, objects=few)))
     (card,) = objects_card(page)
-    assert card.kind == "check" and "drug/day1/00.tif" in card.body
+    assert not is_note(card) and "drug/day1/00.tif" in card.body
     assert card.steps[-1] == COMPARE
     calm = replace(page, qc_rows=())
     (card,) = objects_card(calm)
-    assert card.kind == "know" and card.steps[-1] == COMPARE
+    assert is_note(card) and card.steps[-1] == COMPARE
 
 
 LARGER = "the bright area is much larger (at least 1.5 times) than the outlines of "
@@ -253,12 +258,12 @@ LARGER = "the bright area is much larger (at least 1.5 times) than the outlines 
 
 def test_outlines_smaller_than_the_stain_in_every_condition_are_one_plain_line(inputs):
     page = experiment(inputs, {"ctrl": 1.6, "drug": 4.0})
-    first = experiment_card(page)
-    assert first.count(f"<p>In every condition, {LARGER}") == 1
+    first = table_of(page)
+    assert first.count(f"In every condition, {LARGER}") == 1
     assert "This can be normal" in first and "missed everywhere: a few images show which." in first
     assert objects_card(page) == [] and OUTLINES not in first  # a fact, no warning
     calm = experiment(inputs, {"ctrl": 1.4, "drug": 1.4})
-    assert [a.title for a in actions(page, ())] == [a.title for a in actions(calm, ())]
+    assert [a.title for a in actions(page)] == [a.title for a in actions(calm)]
     only = experiment(inputs, {"ctrl": 2.0})
     assert uncovered_line(only, ["Cells"]).startswith(f"In this run, {LARGER}Cells. ")
 
@@ -275,7 +280,7 @@ def test_outlines_smaller_than_the_stain_in_every_condition_are_one_plain_line(i
 )
 def test_no_line_on_smaller_outlines_without_the_evidence(inputs, changed):
     page = experiment(inputs, **changed)
-    assert uncovered_line(page, ["Cells", "Nuclei"]) == "" and LARGER not in experiment_card(page)
+    assert uncovered_line(page, ["Cells", "Nuclei"]) == "" and LARGER not in table_of(page)
 
 
 def test_the_line_on_smaller_outlines_says_when_a_condition_could_not_be_checked(inputs):
@@ -310,12 +315,12 @@ def test_all_masks_of_an_image_are_in_doubt_when_one_matches_nothing(inputs):
     ]
     assert shots[0].why in IN_DOUBT and shots[1].why in IN_DOUBT
     page = replace(page, pictures={m.shot.key: Picture(m.shot, png=b"x") for m in shots})
-    (card,) = astray_card(page, shots)
+    (card,) = astray_card(page)
     assert "Doubt also Cells there: no clear match with their channel either." in card.found
-    assert "in doubt: another mask of this image does not match it" in card.body
-    (look,) = [c for c in mask_cards(page, shots) if c.kind == "look"]
-    assert look.body.count("<img") == len(shots) - 2 and "in doubt" not in look.body
-    first = experiment_card(page)
+    assert "in doubt: another mask of this image does not match it" in masks_part(page).figure
+    part = masks_part(page)
+    assert (part.figure + part.details).count("<img") == len(shots)
+    first = table_of(page)
     row = next(r for r in first.split("<tr>") if r.startswith("<td>ctrl</td>"))
     assert "the outlines of Cells, Nuclei may be wrong in 1 image" in row
 
@@ -333,8 +338,8 @@ def test_a_mask_that_follows_its_channel_is_not_in_doubt(inputs):
     shots = mask_shots(page, set())
     shown = {(m.condition, m.why) for m in shots if m.mask_id == "Nuclei"}
     assert ("knock-out", DOUBTED) not in shown and any(c == "knock-out" for c, _ in shown)
-    assert "Doubt also" not in astray_card(page, shots)[0].found
-    assert "the outlines of Cells may be wrong in 6 images" in experiment_card(page)
+    assert "Doubt also" not in astray_card(page)[0].found
+    assert "the outlines of Cells may be wrong in 6 images" in table_of(page)
 
 
 def test_each_mask_is_named_with_its_own_conditions(inputs):
@@ -370,7 +375,7 @@ def test_many_cells_without_a_nucleus_have_a_card_with_the_worst_images(inputs):
     page = experiment(inputs, {"ctrl": 1.1, "drug": 1.1})
     page = pairs(page, {"ctrl": [0] * EACH, "drug": [1, 5, 2, 0, 3, 1]})
     (card,) = alone_card(page)
-    assert card.kind == "check"
+    assert not is_note(card)
     assert card.title == "Cells with no Nuclei inside: 12 of 120 outlines (10 %)"
     assert "drug 20 %" in card.found and "ctrl 0 %" in card.found
     linked = {("Nuclei", "drug"), ("drug/day1/01.tif", "Cells"), ("drug/day1/01.tif", "Nuclei")}
@@ -378,7 +383,7 @@ def test_many_cells_without_a_nucleus_have_a_card_with_the_worst_images(inputs):
     rows = [r for r in card.body.split("<tr>") if r.startswith("<td>drug/")]
     assert rows[0].startswith("<td>drug/day1/01.tif</td>") and len(rows) == 5
     assert "outside the slice or outside the image" in card.steps[-1]
-    assert card.title in [a.title for a in actions(page, ())]
+    assert card.title in [a.title for a in actions(page)]
 
 
 def test_few_outlines_without_a_partner_or_a_partner_that_is_not_expected_have_none(inputs):
@@ -417,10 +422,10 @@ def test_time_points_without_an_outline_are_listed(inputs):
         return replace(page, manifest=replace(page.manifest, files=files), masks=masks)
 
     (card,) = empty_times_card(movie(3, 0, 0, 0, 4, 0))
-    assert card.kind == "check"
+    assert not is_note(card)
     assert card.title == "No outline at some time points: Cells in 4 of 6 time points"
     assert f"Cells, {path}: time points 2 to 4, 6" in card.body
-    assert card.title in [a.title for a in actions(movie(3, 0, 0, 0, 4, 0), ())]
+    assert card.title in [a.title for a in actions(movie(3, 0, 0, 0, 4, 0))]
     assert card.about.pairs == ((path, 1), (path, 2), (path, 3), (path, 5))  # from 0
     assert empty_times_card(movie(3, 1, 1, 1, 4, 2)) == []
     assert empty_times_card(movie(0, 0, 0, 0, 0, 0)) == []  # has a card of its own

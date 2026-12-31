@@ -19,10 +19,10 @@ from morphobricks_preprocessing.report_page_film_checks import (
     usual_step,
 )
 from morphobricks_preprocessing.report_page_films import FILMS
+from morphobricks_preprocessing.report_page_sections import is_note
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.report_page_summary import experiment_card
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import intensity, with_findings
+from report_page_fixtures import intensity, row_of, with_findings
 
 EVEN = [1000, 1020, 1030, 1050, 1060, 1080, 1090, 1110, 1120, 1140]
 _odd_places, _steady_fold = (partial(f, limits=ReportLimits()) for f in (odd_places, steady_fold))
@@ -82,15 +82,13 @@ def test_what_the_card_says_is_not_covered_is_not_covered():
 def test_the_card_names_the_film_the_channel_and_the_time_point(inputs):
     page = movies(inputs, EVEN, dimmed(EVEN, 4, 0.5))
     (found,) = odd_card(page)
-    assert (
-        found.kind == "check" and "1 time point darker than the one before and after" in found.title
-    )
+    assert not is_note(found) and "1 time point darker than the one before and after" in found.title
     assert "film1.tif" in found.body and "film0.tif" not in found.body
     assert ">5</td>" in found.body and ">50 %</td>" in found.body  # counted from 1
     assert NOT_SEEN in found.body and "provisional" in found.body
     assert found.about.pairs == ((found.about.images[0], 4),)  # from 0, as the outlines' card
-    assert found.title in [a.title for a in actions(page, ())]
-    assert found.short in experiment_card(page, [found])
+    assert found.title in [a.title for a in actions(page)]
+    assert found.title in [a.title for _, a in row_of(page, "films").warned]
     assert not odd_card(movies(inputs, EVEN))
 
 
@@ -137,14 +135,14 @@ def test_a_change_is_steady_from_two_fold_and_the_same_way():
 def test_the_card_names_the_films_that_change_and_not_the_cause(inputs):
     page = movies(inputs, power(1.2), power(1 / 1.2), EVEN)
     (found,) = steady_card(page)
-    assert found.kind == "check"
+    assert not is_note(found)
     assert found.title.startswith("2 of 3 films get steadily brighter or dimmer, 2-fold or more")
     assert "film0.tif" in found.body and "film1.tif" in found.body and "film2" not in found.body
     assert ">3.6×</td>" in found.body and "provisional" in found.body
     for cause in ("dye still entering", "bleaching", "biology", "cannot say which"):
         assert cause in found.found
-    assert found.title in [a.title for a in actions(page, ())]
-    assert found.short in experiment_card(page, [found])
+    assert found.title in [a.title for a in actions(page)]
+    assert found.title in [a.title for _, a in row_of(page, "films").warned]
     assert not steady_card(movies(inputs, EVEN))
     assert not odd_card(page)  # a steady change holds no odd time point
 

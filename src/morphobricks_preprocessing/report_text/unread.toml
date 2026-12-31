@@ -20,4 +20,3 @@ If it belongs to the experiment, convert it to OME-TIFF or OME-Zarr, with the pi
 run preprocessing again.""",
     "If it does not, for example a picture for a talk, nothing needs to be done.",
 ]
-short = "{count} not read"

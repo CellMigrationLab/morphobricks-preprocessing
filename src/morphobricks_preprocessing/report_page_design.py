@@ -20,9 +20,7 @@ from .description_rules import SINGLE
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc, folded, note_html
-from .report_page_data import unsized
-from .report_page_front import over_time
-from .report_page_model import Action, PageInputs, scrub
+from .report_page_model import About, Action, PageInputs, scrub
 from .validation import plural
 
 say = texts("design")
@@ -38,13 +36,14 @@ CONTROL_WORD = re.compile(
 """A whole word that makes a condition's name look like the control (:func:`control_card`).
 
 Also siCtrl or DMSO1; not WT1, which is a gene."""
+_NUMBERED = re.compile(r"(?:ch|c|channel)?[ _-]?\d+", re.IGNORECASE)
+"""A channel ID that says only which channel it is, not what it shows."""
 NAMED_AT_MOST = 6
 """Conditions named in one sentence at most."""
 LISTED = 10
 """Messages of one card shown before the rest is folded."""
 MAX_LISTED = 2000
 """Messages of one card at most."""
-NOT_COMPUTED = say("not_computed")
 
 
 def repeats_by_condition(inputs: PageInputs) -> dict[str, set[str]]:
@@ -59,12 +58,6 @@ def repeats_by_condition(inputs: PageInputs) -> dict[str, set[str]]:
             return {}
         found[key[0]].add(ids[key])
     return dict(sorted(found.items()))
-
-
-def repeat_count(inputs: PageInputs) -> int | None:
-    """Return how many biological repeats the run has; None when none are declared."""
-    found = repeats_by_condition(inputs)
-    return len(set().union(*found.values())) if found else None
 
 
 NOT_DESCRIBED = say("not_described")
@@ -132,27 +125,6 @@ def repeats_question(inputs: PageInputs) -> str:
     return say("nobody_described")
 
 
-def short_comparison(inputs: PageInputs) -> str:
-    """Return in a few words what the design allows (:func:`comparison_text` says it whole)."""
-    found = repeats_by_condition(inputs)
-    if not found:
-        return say("biological_repeats_not_known")
-    if len(found) == 1:
-        text = say("one_condition_no_conditions")
-    elif undescribed_repeats(inputs):
-        text = say("short_not_described")
-    elif not (few := [c for c, repeats in found.items() if len(repeats) < MIN_REPRODUCIBLE]):
-        text = say("enough_to_check")
-    else:
-        counts = {len(found[c]) for c in few}
-        many = say("one_biological_repeat") if counts == {1} else (
-            say("fewer_biological_repeats", min_reproducible=MIN_REPRODUCIBLE)
-        )  # fmt: skip
-        each = say("condition") if len(few) == len(found) else say("some_conditions")
-        text = f"{say('short')}, {each} {many}"
-    return text
-
-
 def channel_orders(inputs: PageInputs) -> list[tuple[str, ...]]:
     """Return the distinct lists of channels, each in the order of the file."""
     return sorted({tuple(f.channel_ids) for f in inputs.manifest.files})
@@ -167,65 +139,6 @@ def left_out_note(inputs: PageInputs) -> str:
     if stacks == len(files):
         return say("only_stacks")
     return say("planes_only", stacks=stacks)
-
-
-TIME_POINTS = say("time_points")
-"""Said wherever images can be compared and some are time points."""
-
-
-def object_names(inputs: PageInputs) -> str:
-    """Return what the masks outline, by the names given to them (``Cells, Nuclei``)."""
-    outlined = [mask for mask, _, kind in inputs.masks.declared if kind != "binary"]
-    return named(outlined) if outlined else say("objects")
-
-
-def comparison_text(inputs: PageInputs) -> str:
-    """Return what the design allows to be said about a difference between conditions.
-
-    Only the number of biological repeats is read. Cells and images can always be compared, as an
-    exploration; that a difference is reproducible can be shown only when every condition has
-    :data:`MIN_REPRODUCIBLE` or more. Whether the conditions differ is never said.
-    """
-    found, together = repeats_by_condition(inputs), TIME_POINTS if over_time(inputs) else ""
-    objects = object_names(inputs)
-    if not found:
-        if len({f.labels[0] for f in inputs.manifest.files}) < 2:
-            return f"{say('one', objects=objects)} {together}".rstrip()
-        return (say("unknown_recorded", objects=objects, together=together)).rstrip()
-    if len(found) == 1:
-        return " ".join(
-            [say("one", objects=objects), *filter(None, [together]), *channel_gaps(inputs, found)]
-        )
-    single = [inputs.condition(c) for c, repeats in found.items() if len(repeats) == 1]
-    few = any(len(repeats) < MIN_REPRODUCIBLE for repeats in found.values())
-    if undescribed_repeats(inputs):
-        see = say("see_question_top") if repeats_question(inputs) else ""
-        text = say("unknown_not_described", objects=objects, see=see)
-    elif len(single) == len(found):
-        text = say("one_repeat_each", objects=objects)
-    elif single:
-        text = say(
-            "one_repeat_some",
-            min_reproducible=MIN_REPRODUCIBLE,
-            objects=objects,
-            single=named(single),
-            n=len(single),
-        )
-    elif few:
-        text = say(
-            "design",
-            min_reproducible=MIN_REPRODUCIBLE,
-            objects=objects,
-            design_text=design_text(inputs),
-        )
-    else:
-        text = say("enough_yes", objects=objects, design_text=design_text(inputs))
-    return " ".join([text, *filter(None, [together]), *channel_gaps(inputs, found)])
-
-
-def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]:
-    """Return one sentence per channel imaged in fewer repeats than its condition has."""
-    return [text for _, text, _ in gaps_by_channel(inputs, found)]
 
 
 def gaps_by_channel(
@@ -296,7 +209,7 @@ def _like_a_control(names: Sequence[str]) -> list[str]:
 
 
 def control_card(inputs: PageInputs) -> list[Action]:
-    """Return the question whether a condition named like a control is the control.
+    """Return the note asking whether a condition named like a control is the control.
 
     Only when the description marks none. Without such a name nothing is asked: the description
     does not record that there is no control, so the page cannot tell it from a missing answer.
@@ -308,20 +221,32 @@ def control_card(inputs: PageInputs) -> list[Action]:
     if not names:
         return []
     which = " or ".join(names) if len(names) < 3 else say("one_of", names=named(names))
+    return [Action(**say("control", which=which), about=About("no_control_marked"), compare=False)]
+
+
+def names_card(inputs: PageInputs) -> list[Action]:
+    """Return the card asking what the channels show; none when a name says it."""
+    declared = {} if inputs.description is None else inputs.description.channels
+    ids = list(dict.fromkeys(c for order in channel_orders(inputs) for c in order))
+    unnamed = [
+        c
+        for c in ids
+        if _NUMBERED.fullmatch(c) and not (c in declared and declared[c].display_name)
+    ]
+    if not unnamed:
+        return []
     return [
         Action(
-            "check", **say("control", which=which), body="", sections=("conditions",), compare=False
+            **say(
+                "name_channels",
+                unnamed=named(unnamed),
+                n=len(unnamed),
+                labels=", ".join(unnamed),
+            ),
+            about=About("channels_without_name", channels=tuple(unnamed)),
+            compare=False,
         )
     ]
-
-
-def pixel_size_text(inputs: PageInputs) -> str:
-    """Return what a missing pixel size means and how to give it; empty when none is unknown."""
-    files = inputs.manifest.files
-    missing = unsized(files)
-    if not missing:
-        return ""
-    return say("pixel_size_missing", missing=missing, n=len(files))
 
 
 def projection_text(inputs: PageInputs) -> str:
@@ -371,12 +296,6 @@ PAIR = say("pair")
 """When to pair folders: said of that warning, in its card and in the table of the warnings."""
 
 
-def pairing_advice(issues: Iterable[Mapping]) -> list[Mapping]:
-    """Return recorded ``issues``, the one on repeats that lack a condition with :data:`PAIR`."""
-    advice = say("no_action")
-    return [{**i, "action": advice} if i.get("code") == UNPAIRED else i for i in issues]
-
-
 def messages_html(messages: Sequence[str], roots: Sequence[str]) -> str:
     """Return messages as a list, those past :data:`LISTED` folded."""
     items = [f"<li>{esc(scrub(m, roots))}</li>" for m in messages]
@@ -394,23 +313,17 @@ __all__ = [
     "MIN_REPRODUCIBLE",
     "NOTE_CODES",
     "NAMED_AT_MOST",
-    "channel_gaps",
     "channel_orders",
-    "comparison_text",
     "control_card",
     "design_text",
     "messages_html",
     "named",
-    "object_names",
-    "pixel_size_text",
+    "names_card",
     "projection_headline",
     "projection_text",
-    "repeat_count",
     "gaps_by_channel",
-    "pairing_advice",
     "repeats_question",
     "undescribed_repeats",
-    "short_comparison",
     "shown_repeats",
     "repeats_by_condition",
     "sort_issues",

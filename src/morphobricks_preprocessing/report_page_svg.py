@@ -3,7 +3,7 @@
 Four plots, each answering one question of an action card or an overview:
 
 - :func:`repeat_strip`: how far does one repeat lie from the others? One point per image.
-- :func:`ranked_bars`: which images stand out most?
+- :func:`films_graph`: does the brightness of a film change over time?
 - :func:`fold_map`: in which channels and conditions do repeats differ?
 - :func:`image_map`: is it one image, or a whole repeat? One square per image.
 
@@ -27,7 +27,7 @@ from .intensity import IntensityReport
 from .report_kit import esc, legend_html, note_html, tabs_html
 from .report_page_design import undescribed_repeats
 from .report_page_findings import SharedShift, StandOut, near_zero, recorded_value
-from .report_page_legends import bars, folds, measured, order_of, squares, strip
+from .report_page_legends import folds, measured, order_of, squares, strip
 from .report_page_marks import (
     csv_text,
     figure_html,
@@ -66,8 +66,6 @@ _REASONS = {  # normalization's reasons for a comparison without a ratio, in wor
     say("not_above_0"): say("value_repeat_0_below"),
     "overflow": say("values_too_large"),
 }
-STANDING_OUT = "standing-out"
-"""The id of the table with the values of the bars."""
 _LETTER = 7.2  # the width of one letter of a label
 
 
@@ -265,44 +263,42 @@ def time_graph(
     return figure_html(key + plot, legend, data=data)
 
 
-def ranked_bars(
-    inputs: PageInputs, intensity: IntensityReport, found: Sequence[StandOut], shown: int
+MOST_LINES = 60
+"""Films with a line of their own in :func:`films_graph` at most."""
+
+
+def films_graph(
+    channel: str, films: Sequence[tuple[str, Sequence[int], Sequence[float], bool]]
 ) -> str:
-    """Return one bar per image that stands out, the strongest first; ``shown`` are pictured."""
-    total, found = len(found), list(found[:200])
-    finite = [f.change for f in found if math.isfinite(f.change)]
-    top = max(1.2, min(5.0, max(finite, default=1.2)))
-    wide = max(5.0, min(18.0, (WIDTH - 46) / max(len(found), 1)))
-    width, body = max(46 + wide * len(found), 220.0), []
-    for step in range(int(top) + 1):
-        body.append(rule(42, width, 128 - step / top * 112, f"{2**step}×"))
-    for i, item in enumerate(found):
-        tall = max(2.0, min(top, item.change) / top * 112)
-        where = item.summary.condition, item.summary.biological_repeat
-        tip = tip_attribute(
-            f"{i + 1}. {file_name(item.path)}",
-            f"{inputs.condition(where[0])}, {inputs.repeat(*where)}",
-            f"{item.channel} {measure_name(item.statistic)}: {ratio_text(item)}",
-            "" if item.ratio is None else say("middle_other_images"),
-        )
+    """Return the brightest pixels of ``channel`` over time, one line per film, from 0.
+
+    ``films`` are ``(name, time points, values, named by a check)``; those named are drawn last.
+    """
+    shown = sorted(films, key=lambda f: f[3], reverse=True)[:MOST_LINES]
+    top = max(0.0, *(v for _, _, values, _ in shown for v in values)) or 1.0
+    first = min(times[0] for _, times, *_ in shown)
+    last = max(times[-1] for _, times, *_ in shown)
+    left, width, body = 64.0, 560.0, []
+    body += [rule(left, left + width, 122 - tick / top * 110, number(tick)) for tick in ticks(top)]
+    for name, times, values, named in reversed(shown):
+        across = [left + (t - first) / ((last - first) or 1) * width for t in times]
+        up = [122 - max(v, 0) / top * 110 for v in values]
+        at = " ".join(f"{x:.1f},{y:.1f}" for x, y in zip(across, up, strict=True))
+        colour = "hot" if named else "calm"
         body.append(
-            f'<rect class="{"hot" if i < shown else "calm"}" x="{46 + i * wide:.1f}" '
-            f'y="{128 - tall:.1f}" width="{wide - 2:.1f}" height="{tall:.1f}" rx="2"{tip}/>'
+            f'<polyline points="{at}" style="fill:none;stroke:var(--{colour});stroke-width:'
+            f'{2.5 if named else 1.5}"{tip_attribute(name)}/>'
         )
-    key = key_html(say("shown_below"), say("others"))
-    caption = say("bars")
-    over = any(f.ratio is not None and f.change > top for f in found)
-    cut = say("bars_cut", fold=2**top) if over else ""
-    if without := sum(f.ratio is None for f in found):
-        caption += say("no_ratio_images", without=without)
-    if total > len(found):
-        cut += say("bars_left_out", n=len(found), total=total)
-    caption += cut
-    plot = svg_html(width, 138, body, say("bars_aria"), say("bars_axis"))
-    counts, bound = (shown, total, len(intensity.summaries)), any(f.bound for f in found)
-    figure = bars(counts, cut, without, bound, undescribed_repeats(inputs))
-    table = STANDING_OUT if total > 1 else ""
-    return figure_html(key + plot, legend_html(caption, figure), table)
+    body.append(text_mark(left, 140, say("time_point", time=first), "start", "soft"))
+    body.append(text_mark(left + width, 140, say("time_point", time=last), "end", "soft"))
+    key = key_html(say("films_named"), say("films_others"), say("over_time", channel=esc(channel)))
+    plot = svg_html(
+        left + width + 10, 146, body, say("films_aria", channel=channel), say("films_axis")
+    )
+    rows = [(n, t, v) for n, times, values, _ in films for t, v in zip(times, values, strict=True)]
+    figure = say("films_legend", channel=channel, n=len(films), shown=len(shown))
+    data = csv_text([("film", "time point", measure_name("p_high")), *rows])
+    return figure_html(key + plot, legend_html(say("films_how"), figure), data=data)
 
 
 def fold_map(
@@ -538,12 +534,11 @@ __all__ = [
     "MAX_SQUARES",
     "MAX_STRIP",
     "fold_map",
-    "STANDING_OUT",
     "image_map",
     "image_table",
     "ratio_text",
     "time_graph",
     "times",
-    "ranked_bars",
+    "films_graph",
     "repeat_strip",
 ]

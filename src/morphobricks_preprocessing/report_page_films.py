@@ -32,7 +32,7 @@ from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_legends import film as film_legend
 from .report_page_legends import measured
 from .report_page_marks import number
-from .report_page_model import Overview, PageInputs
+from .report_page_model import PageInputs
 from .report_page_repeats import HIGH, MEDIAN
 from .report_page_svg import time_graph, times
 
@@ -238,27 +238,18 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
     return body + (graphs or note_html(say("no_graph")))
 
 
-def films_overview(
-    inputs: PageInputs, dark: Dark | None = None, answer: str = ""
-) -> Overview | None:
-    """Return the card on films; None without one. ``answer`` is what the checks of films found."""
+def films_details(inputs: PageInputs, dark: Dark | None = None) -> str:
+    """Return the pictures and the graphs of the films shown, and the names of the others."""
     files = inputs.manifest.files
     shown, every = shown_films(files, listed_time_points(inputs), dark), films(files)
     body = "".join(_film(inputs, i, film) for i, film in enumerate(shown))
-    if not body:
-        return None
-    how = say("intro")
-    if any(film.dark for film in shown):
-        how += say("dark_first")
-    if len(shown) < len(every):
-        how += say("films_left_out", n=len(shown), every=len(every))
+    how = say("intro") + (say("dark_first") if any(film.dark for film in shown) else "")
     if any(f.image_kind == VOLUME and f.t_count > 1 for f in files):
         how += say("stacks_not_shown")
-    left = sorted({film.name for film in every} - {film.name for film in shown})
-    if left:
-        body += f"<h3>{say('not_shown', n=len(left))}</h3>"
-        body += messages_html(left, inputs.roots)
-    return Overview("films", say("title"), answer, body, how, say("assumes"))
+    if left := sorted({film.name for film in every} - {film.name for film in shown}):
+        how += say("films_left_out", n=len(shown), every=len(every))
+        body += f"<h3>{say('not_shown', n=len(left))}</h3>" + messages_html(left, inputs.roots)
+    return note_html(how) + body
 
 
 __all__ = [
@@ -267,7 +258,7 @@ __all__ = [
     "film_key",
     "film_paths",
     "films",
-    "films_overview",
+    "films_details",
     "shown_films",
     "summaries_of",
     "unseen_films",

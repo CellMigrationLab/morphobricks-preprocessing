@@ -9,6 +9,9 @@ from morphobricks_normalization.summaries import ImageSummary
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page import render_report
 from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_card import section_html
+from morphobricks_preprocessing.report_page_plots import Figures
+from morphobricks_preprocessing.report_page_sections import drawn, in_order, rows_of
 
 
 def intensity(values, channels=("DNA",), **settings):
@@ -32,6 +35,17 @@ def render_page(inputs, outputs):
     return render_report(inputs, outputs).page
 
 
+def row_of(inputs, key, figures=None):
+    """One section of the page, drawn; None where the page does not have it."""
+    rows = [r for r in rows_of(inputs) if r.section.key == key]
+    return next(iter(drawn(rows, inputs, figures or Figures([], 10_000, []))), None)
+
+
+def section_of(inputs, key, figures=None):
+    """The markup of one section of the page."""
+    return section_html(row_of(inputs, key, figures), in_order(actions(inputs)))
+
+
 def with_findings(inputs, found, identity=None):
     return replace(inputs, findings=replace(inputs.findings, intensity=found, identity=identity))
 
@@ -42,5 +56,5 @@ ODD = {"A": {"day1": [*SPREAD, (100, 2000), (100, 9000), (20, 500)]}}
 
 
 def card(inputs, start):
-    (found,) = [a for a in actions(inputs, ()) if a.title.startswith(start)]
+    (found,) = [a for a in actions(inputs) if a.title.startswith(start)]
     return found

@@ -10,10 +10,9 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
 
 import numpy as np
-from morphobricks_normalization.repeat_comparison import MIN_REPEATS_JUDGED, RepeatComparison
+from morphobricks_normalization.repeat_comparison import RepeatComparison
 
 from ._report_text import texts
 from .intensity import IntensityReport
@@ -69,16 +68,6 @@ def measures_note(intensity: IntensityReport) -> str:
     )
 
 
-def outlier_groups(intensity: IntensityReport) -> tuple[int, int]:
-    """Return the groups of the image comparison and those below ``min_images``.
-
-    Counted here for the page (design section 3), never judged here.
-    """
-    sizes = intensity.group_sizes
-    small = sum(1 for n in sizes.values() if n < intensity.settings.min_images)
-    return len(sizes), small
-
-
 def named_repeats(intensity: IntensityReport, channel: str, statistic: str) -> set[tuple[str, str]]:
     """Return the ``(condition, repeat)`` pairs named as different in one measurement."""
     return {
@@ -99,49 +88,10 @@ def by_measurement(intensity: IntensityReport) -> dict[tuple[str, str], list[Rep
     return groups
 
 
-@dataclass(frozen=True)
-class Assessed:
-    """What the repeat section says it assessed (:func:`assessed`, ChatGPT fo F4)."""
-
-    compared: int
-    unassessed: int
-    coverage: str
-    counts: tuple[tuple[str, int], ...]
-    table: str
-
-
-def assessed(intensity: IntensityReport, notes: bool) -> Assessed:
-    """Return the conditions compared (with a ratio), those not assessed, and the table of why.
-
-    ``coverage`` is ``none`` without any ratio, ``partial`` with a condition of one repeat, a
-    measurement without a ratio or a note (``notes``), else ``full``: never green without a ratio.
-    """
-    few = intensity.conditions_with_few_repeats()
-    conditions = {s.condition for s in intensity.summaries}
-    with_ratio, missing = coverage(intensity)
-    compared = len(with_ratio)
-    partial = few or notes or missing
-    counts = (
-        ("conditions", len(conditions)),
-        (say("enough_repeats", min_repeats_judged=MIN_REPEATS_JUDGED), len(conditions) - len(few)),
-        (say("with_a_ratio"), compared),
-    )
-    table = (
-        (f"<h3>{say('not_assessed')}</h3>")
-        + table_html(
-            say("columns"),
-            [(c, ch, measure_name(st), why) for c, ch, st, why in missing],
-        )
-        if missing
-        else ""
-    )
-    return Assessed(
-        compared,
-        len(conditions) - len(few) - compared,
-        "none" if compared == 0 else "partial" if partial else "full",
-        counts,
-        table,
-    )
+def not_assessed_table(intensity: IntensityReport) -> str:
+    """Return the measurements of the conditions without a ratio, with why; empty without any."""
+    rows = [(c, ch, measure_name(st), why) for c, ch, st, why in coverage(intensity)[1]]
+    return f"<h3>{say('not_assessed')}</h3>{table_html(say('columns'), rows)}" if rows else ""
 
 
 def shared_differences(inputs: PageInputs, intensity: IntensityReport) -> list[str]:
@@ -182,28 +132,6 @@ def dimmest_repeat(inputs: PageInputs, compared: Sequence[RepeatComparison]) -> 
             return None
         found.add(inputs.repeat(comparison.condition, equal[0]))
     return found.pop() if len(found) == 1 else None
-
-
-def found_everywhere(inputs: PageInputs, intensity: IntensityReport) -> list[str]:
-    """Return ``channel (repeat)`` where a difference is named in every condition compared.
-
-    Only where the same repeat is the dimmest in each, and with two or more conditions
-    compared: one condition shows nothing shared.
-    """
-    shared = {}
-    _, missing = coverage(intensity)
-    for (channel, statistic), compared in by_measurement(intensity).items():
-        dimmest = dimmest_repeat(inputs, compared)
-        if len(compared) > 1 and dimmest and all(map(intensity.is_named, compared)):
-            # Scoped to the measurement and its conditions with a ratio (ChatGPT fo F4).
-            n, unassessed = len(compared), _unassessed(missing, channel, statistic)
-            scope = say("compared_in", n=n)
-            scope += say("some_not_assessed", unassessed=unassessed) if unassessed else ""
-            measure = measure_name(statistic)
-            shared[
-                say("dimmest_in", channel=channel, measure=measure, dimmest=dimmest, scope=scope)
-            ] = None
-    return list(shared)
 
 
 def limit_text(limit: float) -> str:
@@ -318,21 +246,17 @@ def _repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | Non
 __all__ = [
     "HIGH",
     "LOW",
-    "Assessed",
     "MEDIAN",
-    "assessed",
     "by_measurement",
     "comparisons_table",
     "coverage",
     "dimmest_repeat",
     "fold_text",
-    "found_everywhere",
     "limit_text",
     "measure_name",
     "measures_note",
     "offset_note",
     "pixels_of",
-    "outlier_groups",
     "percentile_name",
     "named_repeats",
     "shared_differences",

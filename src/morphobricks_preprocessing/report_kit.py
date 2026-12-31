@@ -3,8 +3,7 @@
 Adapted from MorphoCoverage ``8019a9ca3560b205012bf63bd69a80ba2e32f32d`` (MIT,
 CellMigrationLab), with its markup and class names, so the two reports look and behave alike:
 
-- ``chip`` and ``help_icon``: ``_html_render.chip`` and ``_html_cards.help_icon`` (a coloured
-  chip with an icon and a word, never colour alone; a "?" that explains a title);
+- ``chip``: ``_html_render.chip`` (a coloured chip with an icon and a word, never colour alone);
 - ``tabs_html``: ``_html_tabs.tabs_html`` and its searchable picker above ``TABS_AT_MOST``
   entries; every panel is in the page, the script hides the others (readable without
   JavaScript);
@@ -35,13 +34,8 @@ CHIPS = {
     "ok": ("ok", "✅", say("no_warnings")),
     "check": ("caution", "⚠️", say("please_check")),
     "problem": ("problem", "❌", "Problem"),
-    "format": ("na", "➖", say("fit_not_checked")),
     "partial": ("na", "➖", say("partly_checked")),
     "none": ("na", "➖", say("not_checked")),
-    "na": ("na", "➖", say("not_applicable")),
-    "look": ("na", "👁️", "Look"),
-    "observe": ("caution", "👁️", say("look_here_first")),
-    "know": ("na", "ℹ️", say("know")),
 }
 TABS_AT_MOST = 12
 """More entries than this: a list to search and pick from instead of tabs (MorphoCoverage's)."""
@@ -99,24 +93,6 @@ def _assumes(text: str) -> str:
     return f"<p><strong>{say('this_assumes')}</strong> {esc(text)}</p>" if text else ""
 
 
-def answer_html(text: str) -> str:
-    """Return the short answer a card starts with, as a sentence; empty without a text."""
-    if not text:
-        return ""
-    end = "" if text.endswith((".", "?")) else "."
-    return f'<p class="answer">{esc(text[0].upper() + text[1:] + end)}</p>'
-
-
-def reading_html(how: str, assumes: str = "", more: str = "") -> str:
-    """Return the fold at the end of a card: how to read it, and what its answer assumes.
-
-    ``more`` is markup with the rest of the explanation. Empty without any of them.
-    """
-    said = (note_html(how) if how else "") + more + _assumes(assumes)
-    title = say("how_to_read")[bool(assumes)]
-    return folded(title, said) if said else ""
-
-
 def folded(summary: str, markup: str) -> str:
     """Return ``markup`` folded under the line ``summary``."""
     return f"<details><summary>{esc(summary)}</summary>{markup}</details>"
@@ -126,15 +102,6 @@ def chip(kind: str) -> str:
     """Return the chip of one of :data:`CHIPS`: its marker and word."""
     style, marker, word = CHIPS[kind]
     return f'<span class="chip {style}"><span aria-hidden="true">{marker}</span> {word}</span>'
-
-
-def help_icon(text: str) -> str:
-    """Return a "?" beside a title that shows ``text`` on hover, focus or a tap."""
-    words = esc(text)
-    return (
-        f'<span class="help" tabindex="0" role="note" aria-label="{words}" '
-        f'data-help="{words}">?</span>'
-    )
 
 
 def json_island(data: object) -> str:
@@ -246,35 +213,16 @@ def table_html(
     return table
 
 
-def card(key: str, title: str, chips: Sequence[str], intro: str, body: str) -> str:
-    """Return one section's card: its title, chips and "?" help, then ``body`` (markup)."""
+def card(key: str, title: str, chips: Sequence[str], body: str) -> str:
+    """Return a card: its title and chips, then ``body`` (markup)."""
     marks = " ".join(chip(kind) for kind in chips)
-    return (
-        f'<section class="card" id="{esc(key)}"><h2>{esc(title)} {marks} {help_icon(intro)}'
-        f"</h2>{body}</section>"
-    )
-
-
-def row_html(target: str, kind: str, markup: str) -> str:
-    """Return one row of a list: a link to ``target``, or plain when that is not on the page."""
-    if not target:
-        return f'<div class="{kind}">{markup}</div>'
-    return f'<a class="{kind}" href="#{esc(target)}">{markup}</a>'
-
-
-def fold(key: str, title: str, chips: Sequence[str], body: str) -> str:
-    """Return one section folded under its title: opened by a click, or by a link to it."""
-    marks = " ".join(chip(kind) for kind in chips)
-    return (
-        f'<details class="card fold" id="{esc(key)}"><summary><h2>{esc(title)}</h2> {marks}'
-        f"</summary>{body}</details>"
-    )
+    return f'<section class="card" id="{esc(key)}"><h2>{esc(title)} {marks}</h2>{body}</section>'
 
 
 def page_html(
     title: str,
     header: tuple[str, str],
-    nav: Sequence[tuple[str, str]],
+    nav: Sequence[tuple[str, str, str]],
     cards: Sequence[str],
     figures: tuple[str, str],
     manifest_sha256: str | None = None,
@@ -288,8 +236,10 @@ def page_html(
     """
     subtitle, meta = header
     links = "".join(
-        f'<a href="#{esc(anchor)}"><span class="icon"></span><span>{esc(text)}</span></a>'
-        for anchor, text in nav
+        f'<a href="#{esc(anchor)}"><span class="icon">{icon}</span><span>{esc(text)}</span></a>'
+        if anchor
+        else f'<p class="group">{esc(text)}</p>'
+        for anchor, icon, text in nav
     )
     island, plotly = figures
     scripts = f"<script>{SCRIPT}</script>"
@@ -344,8 +294,6 @@ def mark_pending(page: str) -> str:
 
 __all__ = [
     "MANIFEST_META",
-    "answer_html",
-    "reading_html",
     "PENDING_MARK",
     "mark_pending",
     "CHIPS",
@@ -354,10 +302,7 @@ __all__ = [
     "card",
     "chip",
     "esc",
-    "fold",
     "folded",
-    "row_html",
-    "help_icon",
     "json_island",
     "legend_html",
     "list_html",

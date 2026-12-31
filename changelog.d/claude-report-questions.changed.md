@@ -1,0 +1,7 @@
+- **The report page asks 18 questions, in the order you would check an experiment.** Each has a mark
+  (nothing found, please check, checked in part, or not checked), a short answer, at most one figure, what
+  to do when something was found, and what the answer assumes. Everything else is in its Details. The side
+  menu, "What should I look at first?" and "What was not checked?" come from the same table of questions.
+- An image that a check names is shown beside a typical one of its repeat, the same way in every section.
+- The parts "What was checked?" and "Can conditions be compared?" are gone: each finding is in the section
+  of its question. A run in which no control is marked now has a note in the first section.

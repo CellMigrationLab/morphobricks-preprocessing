@@ -1,8 +1,8 @@
 """The findings to solve first, as data: ``report_findings.json`` beside ``report.html``.
 
-The report page says which of its cards to solve before conditions are compared (the end of the
-list "Before you analyse"). Each of them is one :class:`ReportFinding`, made here from the page's
-own cards (:func:`is_to_solve`, which the page asks too), and the findings are written
+A warning of the report page that can look like a difference between conditions, or hide one, is to
+be solved before they are compared (:attr:`.report_page_model.Action.compare`). Each of them is one
+:class:`ReportFinding`, made here from the page's own warnings, and the findings are written
 beside the page (:mod:`.run.report_step`), with the page's own texts on what was not checked, so
 that an empty list is not read as "nothing is wrong". There is no second list of rules: no check,
 limit or sentence is here. A later brick reads the file through ``RunInputs.report_findings``
@@ -19,8 +19,6 @@ from .report_page_model import About, Action, PageInputs
 
 FINDINGS_FILENAME = "report_findings.json"
 FINDINGS_VERSION = "1"
-TO_CHECK = ("problem", "observe", "check")
-"""The kinds of card to solve before conditions are compared."""
 
 
 class FindingsFormatError(ValueError):
@@ -76,13 +74,8 @@ class ReportFindings:
     not_checked: tuple[str, ...]
 
 
-def is_to_solve(action: Action) -> bool:
-    """Return whether a card is one to solve before conditions are compared."""
-    return action.kind in TO_CHECK and action.compare
-
-
 def findings_of(inputs: PageInputs, cards: Iterable[Action]) -> tuple[ReportFinding, ...]:
-    """Return the findings of the ``cards`` to solve first, in the page's order."""
+    """Return the findings of the page's warnings to solve first, in the page's order."""
     return tuple(
         ReportFinding(
             code=card.about.code,
@@ -93,7 +86,7 @@ def findings_of(inputs: PageInputs, cards: Iterable[Action]) -> tuple[ReportFind
             images=tuple(sorted(set(card.about.images))),
         )
         for card in cards
-        if is_to_solve(card)
+        if card.compare
     )
 
 
@@ -186,6 +179,5 @@ __all__ = [
     "ReportFindings",
     "findings_json",
     "findings_of",
-    "is_to_solve",
     "parse_findings",
 ]

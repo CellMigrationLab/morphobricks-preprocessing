@@ -83,8 +83,9 @@ MAX_TOTAL_PNG = 2_400_000
 OUTLINES = ((255, 210, 60), (90, 220, 255), (255, 140, 255), (0, 170, 60))
 """The outline colours (:data:`.report_page_mask_shots.COLOURS`): green for a colour image."""
 OUTSIDE = ((10, 60, 110), (0, 95, 20))
-"""Laid over what is outside a region (a binary mask): blue on grey, green on a colour image,
-whose stains are often blue."""
+"""Laid over what is outside a region (a binary mask): blue on grey, green on a colour image."""
+CUT = (128, 20, 0)
+"""Laid over the pixels that are cut off (:attr:`.report_page_model.Shot.cut`): orange."""
 LEVELS = 31
 """Grey levels: the most with which the ten audit runs keep every picture at its size."""
 SAMPLED = 8
@@ -358,10 +359,13 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
     marks = [
         Mark(found, _colour(m), m.region) for m, found in zip(shot.masks, read.labels, strict=True)
     ]
+    if shot.cut is not None:
+        values = read.channels[0].reduced.values
+        marks.append(Mark(values > 0 if shot.cut == 0 else values < shot.cut, CUT, True))
     faint = any(c.faint(limits) for c in read.channels)
     # A faint picture has few greys, all dark: every one is kept, in as few bytes.
     made = draw(read.channels, limits, marks=marks, levels=256 if faint else LEVELS)
-    sampled = marks and read.channels[0].reduced.grid.factor >= SAMPLED
+    sampled = shot.masks and read.channels[0].reduced.grid.factor >= SAMPLED
     notes = made.note, faint and say("dim"), sampled and say("small_objects")
     note = "; ".join(filter(None, notes))
     low, high = made.limits or (None, None)
