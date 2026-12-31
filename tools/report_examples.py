@@ -81,7 +81,7 @@ def text(page: str) -> str:
     title = texts("common")("provenance_title")
     end = max(i for i, line in enumerate(reader.lines) if title in line)
     said = re.sub(r"\b[0-9a-f]{64}\b", "CHECKSUM", "\n\n".join(reader.lines[:end]))
-    return re.sub(r"\d{4}-\d\d-\d\dT[\d:]+\+00:00", "DATE", said) + "\n"
+    return re.sub(r"\d{4}-\d\d-\d\d(T[\d:]+\+00:00| \d\d:\d\d UTC)", "DATE", said) + "\n"
 
 
 # The drawn images --------------------------------------------------------------------------------

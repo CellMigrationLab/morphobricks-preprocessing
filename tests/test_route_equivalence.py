@@ -84,7 +84,7 @@ def _report_text(first: bytes, second: bytes, name: str) -> list[str]:
 
 
 PAGE_META = re.compile(rb'<meta name="morphobricks-run-manifest-sha256" content="([0-9a-f]{64})">')
-WRITTEN_AT = re.compile(rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00")
+WRITTEN_AT = re.compile(rb"\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\d\+00:00| \d\d:\d\d UTC)")
 
 
 def masked_page(page: bytes) -> bytes:

@@ -2,7 +2,7 @@
 
 Experiment folder images: what was read, what was checked, and what to look at before you analyse.
 
-This page describes the run of 2026-12-30 23:53 UTC, written by the mask step. Your images were not changed. The page works without internet.
+This page describes the run of DATE, written by the mask step. Your images were not changed. The page works without internet.
 
 ## What is in this experiment?
 
