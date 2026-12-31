@@ -6,8 +6,8 @@ A run keeps two things of each channel of an image it read (:mod:`.small_copy`),
 1. **bright spots** (:mod:`.image_points`): two images whose spots lie on each other after a turn
    and a move show one field, or share a part of it. Two images are compared in a channel both have,
    the one with the best spots in the run. A crop is compared with a larger image by its strongest
-   spots, as many as the larger one has in such an area. Spots that meet in several ways are a
-   regular pattern, which every field shows: such images are not named, and said so;
+   spots, as many as the larger one has in such an area. A repetitive staining or
+   pattern can make different fields look alike;
 2. **small copies**, of 64 x 64 tile means (:class:`.illumination.TileMeans`), only where one of two
    images of one size has too few spots. Each is divided by the usual one of its channel and size
    (from :data:`FEWEST_FLAT` images), so that uneven light and fixed dirt, the same in every image,
@@ -49,7 +49,7 @@ from .image_points import (
     worth,
 )
 
-VERSION = "3"
+VERSION = "4"
 FIELD = "images_twice"
 """The key of ``discovery_report.json``."""
 SAME_FILE, SAME_PIXELS = "same_image_twice", "same_pixels_twice"
@@ -76,7 +76,7 @@ _HARDLY = 1.0
 
 NOT_READ, SMALL, EMPTY = "images_not_read", "small_images", "nearly_empty"
 OTHER_SIZE, IMAGE_SIZE = "other_pixel_size", "other_image_size"
-PATTERN, IN_PLACE = "regular_pattern", "spots_in_place"
+FEW_SPOTS, IN_PLACE = "few_spots", "spots_in_place"
 """Why an image is not compared (in words: ``reasons`` of ``image_findings.toml``)."""
 
 
@@ -157,7 +157,9 @@ def _channel(name: str, images: Sequence[LightImage]) -> _Channel:
             part = members[start : start + _BLOCK]
             found[part] = patterns(grids[start : start + _BLOCK], usual)
             number, neighbour = things(found[part])
-            able = (number >= FEWEST_THINGS) & (neighbour >= LEAST_NEIGHBOUR)
+            # Divided by the usual one, an empty image is the usual one upside down.
+            signal = things(patterns(grids[start : start + _BLOCK], 1.0))[1] >= LEAST_NEIGHBOUR
+            able = signal & (number >= FEWEST_THINGS) & (neighbour >= LEAST_NEIGHBOUR)
             limit[part] = np.where(able, np.maximum(ALIKE, CHANCE / np.sqrt(number)), np.inf)
     return _Channel(name, found, limit)
 
@@ -320,8 +322,6 @@ def _of_one_pixel_size(
         spotted += [np.array(of) & table.own for of in able]
         missed |= table.seen & ~np.any([*able, np.zeros(len(images), bool)], axis=0)
         _by_spots(images, channels, table, workers, (found, unsure))
-    regular = {path for path, why in unsure.items() if why == PATTERN}
-    found = {at: pair for at, pair in found.items() if not regular & {pair.first, pair.second}}
     kinds = np.array(spotted, bool).reshape(-1, len(images)).T
     size = np.unique(sizes, axis=0, return_inverse=True)[1].ravel()
     for first, second in _candidates(channels, kinds.astype(np.float32), size):
@@ -331,11 +331,14 @@ def _of_one_pixel_size(
     missed |= by != np.bincount(by).argmax()
     mixed = size.any() or np.ptp(by) > 0
     usable = np.any([c.usable for c in channels], axis=0)
+    few = ~kinds.any(axis=1)
     for i, image in enumerate(images):
-        if not usable[i] and not kinds[i].any():
+        if few[i] and not usable[i]:
             unsure[image.path] = NOT_READ if image.light is None else EMPTY
         elif missed[i] and mixed:
             unsure[image.path] = IMAGE_SIZE
+        elif few[i] and not few.all():
+            unsure[image.path] = FEW_SPOTS
     return list(found.values()), unsure
 
 
@@ -396,11 +399,9 @@ def _by_spots(
             near = best.turn <= _HARDLY and best.move <= reach
             if near and first.size == second.size:
                 agree = _agreement(channels, a, b)
-            doubt = best.in_place and first.size == second.size and not agree.get(name)
-            if best.regular or doubt:
-                if best.regular or name not in agree and (first.light or second.light):
-                    why = PATTERN if best.regular else IN_PLACE
-                    unsure |= dict.fromkeys((first.path, second.path), why)
+            if best.in_place and first.size == second.size and not agree.get(name):
+                if name not in agree and (first.light or second.light):
+                    unsure |= dict.fromkeys((first.path, second.path), IN_PLACE)
                 continue
             score = round(best.matched / best.shared, 2)
             told = [tuple(n for n, same in agree.items() if same == want) for want in (True, False)]
@@ -472,10 +473,10 @@ def same_pixels(first: Sequence[np.ndarray], second: Sequence[np.ndarray]) -> st
 __all__ = [
     "ALIKE",
     "EMPTY",
+    "FEW_SPOTS",
     "FIELD",
     "IN_PLACE",
     "NOT_READ",
-    "PATTERN",
     "SAME_FIELD",
     "SAME_FILE",
     "SAME_PIXELS",

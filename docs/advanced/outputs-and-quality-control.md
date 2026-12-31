@@ -141,6 +141,8 @@ Read it as a description, not a verdict:
 - **The same image twice**: a card names files that hold exactly the same bytes, first those in
   different conditions or repeats. An image saved again by
   another program is not found.
+- **The same field twice**: a repetitive staining or pattern (such as micropatterns) can make
+  different fields look alike and trigger this flag: look at the two pictures.
 - The time points of one recording belong together: they are neither repeats nor separate images.
 - Every fold includes the camera's offset and the background, so the true fold above the background
   is usually larger.

@@ -40,16 +40,11 @@ LEAST_PART, FEWEST_MEET, FEWEST_SPOTS, MANY_SPOTS = 0.4, 12, 8, 50
 """One field: this part of the spots in the shared area meet, and 12 spots or more (different fields
 of JUMP had 8 at most), or 8 where one image has under 50 spots (none of 373,248 pairs of quarters
 of JUMP images, of 25 spots, had 6). So 8 is also the fewest an image is compared with."""
-REGULAR = 0.5
-"""A regular pattern: laid in a clearly other way, this part of the most spots meets too. In 865
-pairs of one field of JUMP it was 0.48 at most."""
 _AROUND = 11
 _IN_PLACE = 0.5
 _ALIKE, _AGREE, _VOTES, _TRIED = 12, 4, 6, 8
 """The most alike groups looked at for each one, and how many must agree to make a candidate; how
 many votes a turn and move needs to be tried, and how many of them are."""
-_OTHER_WAY = 6 * RADIUS
-"""From so far apart on, at the edge of the spots, two ways to lay them are not the same one."""
 _BLOCK = 200_000
 
 
@@ -193,8 +188,8 @@ class Match:
     """How the spots of an image lie on another's: how many meet, of how many in the shared area.
 
     ``share`` is the part of the image's spots in that area, ``turn`` in degrees, without its
-    direction, ``move`` how far the middle of the spots goes, in reduced pixels, ``needed`` how
-    many must meet, and ``other`` how many meet at most when they are laid in a clearly other way.
+    direction, ``move`` how far the middle of the spots goes, in reduced pixels, and ``needed`` how
+    many must meet.
     """
 
     matched: int = 0
@@ -203,17 +198,11 @@ class Match:
     turn: float = 0.0
     move: float = 0.0
     needed: int = FEWEST_MEET
-    other: int = 0
 
     @property
     def one_field(self) -> bool:
         """Whether the two images show one field, or a part of it."""
         return self.matched >= max(self.needed, LEAST_PART * self.shared)
-
-    @property
-    def regular(self) -> bool:
-        """Whether the spots meet in several ways, as in a regular pattern: any field may do so."""
-        return self.other > _AGREE and self.other >= REGULAR * self.matched
 
     @property
     def in_place(self) -> bool:
@@ -228,13 +217,13 @@ def match(first: Groups, second: Groups) -> Match:
     to, middle = alike[1][i, n], first.points.mean()
     turn = second.turns[to] / first.turns[i]
     move = second.centres[to] - (first.centres[i] - middle) * turn
+    best = Match()
     if len(i) < _VOTES:
-        return Match()
+        return best
     size = np.abs(first.points - middle).max()
     votes = np.concatenate([_plane(move), _plane(turn * size)], axis=1)
     tree, goal = cKDTree(votes), cKDTree(_plane(second.points))
     left = tree.query_ball_point(votes, 3 * RADIUS, return_length=True)
-    laid = [(Match(), 1 + 0j, 0j)]
     for _ in range(_TRIED):
         most = int(left.argmax())
         if left[most] < _VOTES:
@@ -242,14 +231,10 @@ def match(first: Groups, second: Groups) -> Match:
         same = tree.query_ball_point(votes[most], 3 * RADIUS)
         left[same] = 0
         start = turn[same].mean(), complex(*np.median(votes[same, :2], axis=0))
-        laid.append(_laid(first.points - middle, second.points, goal, start, middle))
-    best, turned, moved = max(laid, key=lambda way: way[0].matched)
-    other = max(
-        (m.matched for m, t, to in laid if abs(t - turned) * size + abs(to - moved) > _OTHER_WAY),
-        default=0,
-    )
+        found = _laid(first.points - middle, second.points, goal, start, middle)
+        best = max(best, found, key=lambda m: m.matched)
     few = min(len(first.points), len(second.points)) < MANY_SPOTS
-    return replace(best, needed=FEWEST_SPOTS if few else FEWEST_MEET, other=other)
+    return replace(best, needed=FEWEST_SPOTS if few else FEWEST_MEET)
 
 
 def _plane(points: np.ndarray) -> np.ndarray:
@@ -262,8 +247,8 @@ def _laid(
     goal: cKDTree,
     start: tuple[complex, complex],
     middle: complex,
-) -> tuple[Match, complex, complex]:
-    """Return how many of ``points`` meet ``others``, and the turn and move made better twice."""
+) -> Match:
+    """Return how many of ``points`` meet ``others``, from a turn and move made better twice."""
     (turn, move), low, high = start, goal.mins - RADIUS, goal.maxes + RADIUS
     best = Match()
     for _ in range(3):
@@ -280,7 +265,7 @@ def _laid(
         a, b = points[on], others[to[on]]
         turn = np.sum(np.conj(a - a.mean()) * (b - b.mean()))
         move = b.mean() - a.mean() * turn / abs(turn)
-    return best, turn / abs(turn), move
+    return best
 
 
 __all__ = [

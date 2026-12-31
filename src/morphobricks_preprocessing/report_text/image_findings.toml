@@ -20,9 +20,11 @@ Blur in only part of an image is not looked for: a gap between the cells gives t
 same_field_twice = """
 Images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of
 the field in common. The share told is that of the larger image. Not found: a field imaged again
-mirrored or at another magnification, and most fields with less than about a third in common. A pair
-can also be missed when the image has few cells or spots. Images that were not compared with all the
-others are counted, with the reason."""
+mirrored or at another magnification, with its channels saved in another order, or with the channel
+that was compared exchanged for another; and most fields with less than about a third in common. A
+pair can also be missed when the image has few cells or spots. Images that were not compared with all the
+others are counted, with the reason. A repetitive staining or pattern (such as micropatterns) can make
+different fields look alike and trigger this flag: look at the two pictures."""
 image_channels_exchanged = """
 This check compares only the brightness of the channels. It misses most exchanges between two stains
 of similar brightness, so look at a few images of each repeat yourself."""
@@ -53,12 +55,15 @@ images"""
 other_pixel_size = "another pixel size than the rest, or none known, so not compared with the rest"
 other_image_size = """
 too small, too large or too few bright spots to compare with the images of another size"""
-regular_pattern = "a regular pattern: this check cannot tell fields apart here"
+few_spots = """
+too few bright spots in the channel compared, so only a field at about the same place would be
+found"""
 spots_in_place = """
 bright spots at the very same place as in another image, and too little else to tell one field from
 bright pixels of the camera"""
 small_images = "images under 128 pixels wide or high"
-nearly_empty = "too few things in the image to tell one field from another"
+nearly_empty = """
+almost no signal, or too few things in the image to tell one field from another"""
 
 [questions]
 brightness = "brightness"
