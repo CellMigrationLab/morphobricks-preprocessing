@@ -132,7 +132,7 @@ def density(inputs: PageInputs, flag: Flag) -> str:
 def _score(code: str, flag: Flag) -> str:
     """Return the score of one flag in words."""
     if flag.pair:
-        score = say("alike", score=flag.score) if code == SAME_FIELD else ""
+        score = say("alike", score=flag.score) if code == SAME_FIELD and flag.spots is None else ""
         return how_found(flag) + score
     if code in (LESS_SHARP, ONE_CHANNEL, REPEAT):
         return say("sharp", share=percent_text(flag.score))

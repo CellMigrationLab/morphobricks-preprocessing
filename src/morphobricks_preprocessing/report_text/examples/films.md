@@ -950,7 +950,7 @@ Data of all the measures (CSV)
 
 Nothing found, but not every check could be made: films have no such check.
 
-This assumes: two different fields do not look alike in every channel. A field imaged again after a large move, or one with few things in it, is mostly missed.
+This assumes: the bright spots of two different fields never lie in the same pattern.
 
 ## Are my films good from start to end? ⚠️ Please check
 

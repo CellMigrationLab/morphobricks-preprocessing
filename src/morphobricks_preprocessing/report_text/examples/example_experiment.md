@@ -2074,7 +2074,7 @@ Data of all the measures (CSV)
 
 Nothing found in 12 of 12 images. All images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. Such a pair can be missed when under a third of the field is in common, or when the image has few cells or spots.
 
-This assumes: two different fields do not look alike in every channel. A field imaged again after a large move, or one with few things in it, is mostly missed.
+This assumes: the bright spots of two different fields never lie in the same pattern.
 
 ## Do the masks belong to these images? ✅ Nothing to check
 

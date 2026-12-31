@@ -59,8 +59,7 @@ repeat."""
 [twice]
 title = "Is any image there twice?"
 assumes = """
-two different fields do not look alike in every channel. A field imaged again after a large move, or
-one with few things in it, is mostly missed."""
+the bright spots of two different fields never lie in the same pattern."""
 
 [films]
 title = "Are my films good from start to end?"

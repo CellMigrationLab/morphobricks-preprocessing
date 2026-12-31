@@ -1362,7 +1362,7 @@ Images that are there twice, side by side. In order: DMSO/day1, drug/day1. Chann
 
 - Put the missing image back, or leave the extra copy out. Then run preprocessing again.
 
-This assumes: two different fields do not look alike in every channel. A field imaged again after a large move, or one with few things in it, is mostly missed.
+This assumes: the bright spots of two different fields never lie in the same pattern.
 
 **Details**
 
