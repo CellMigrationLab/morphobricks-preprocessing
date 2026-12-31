@@ -1,0 +1,91 @@
+# Saturated pixels: the card, its table, and the card on the limit of a camera.
+
+glass = """
+These are colour images: bare, white glass can be at the highest value in all three colours,
+which says nothing about the stains. Where one colour has a larger share than the others, some
+pixels are at it in some colours only: tinted glass, or a strong stain whose colour is cut off.
+No image is flagged for either."""
+not_z_stacks = " (not in the Z-stacks)"
+camera_note = """
+A camera with fewer bits than the files saturates below that value (a 12-bit camera at 4,095).
+This page looks for pixels piled up at 1,023, 4,095 and 16,383, and at these values multiplied
+to fill 16 bits{kept}."""
+less_0_001 = "less than 0.001 %"
+of_the_most = " of the {most:,} the files can hold"
+highest_value = "Highest value: {named}{limit}."
+piled = """
+Pixels pile up at {values}, the highest value of a camera with fewer bits, in {n:,}
+{n:image/images} ({sorted}): see the card on it."""
+glass_level = "Level of the empty glass (255 is the highest value): {middle}"
+glass_lowest = " in the middle image, lowest {values:.0f} in {name}"
+glass_not_known = "; not known in {without:,} {without:image/images}"
+glass_pictures = """
+{text}. The pictures here are stretched for display, so glass looks white also where it is
+darker."""
+none = "No saturated pixels found"
+none_where = ", in the {n} of {total} image channels where this can be told"
+most = "at most {share}"
+most_saturated = "Saturated pixels: {most} of an image ({rsplit}, {channel}{all_times})"
+of_its_signal = "{text}, {most} of its signal.{piled}"
+of_signal_elsewhere = "{text}, and {most} of the signal ({where}).{piled}"
+times_together = "; its {times} time points together, one alone can have more"
+share_image = """
+The share of all pixels of the image that are at the highest value the files can hold, the empty
+background included"""
+share_small_stain = ". Where a stain covers little of the image, its own share is larger"
+share_signal = """
+: the share of the signal, the pixels above the image's own threshold (Otsu). It is not judged
+where less than 0.1 % of the image is signal. """
+every_channel = "Every image channel measured has some."
+others_none = "The other {n:,} of {found:,} image channels have none."
+none_at_all = "None of the {n:,} image channels has one."
+cannot_tell = " In {unknown:,} it cannot be told (decimal numbers, or no pixel value)."
+saturated_pixels_every_image = "Saturated pixels in every image"
+columns = [
+    "image",
+    "channel",
+    "saturated, of the image",
+    "saturated, of its signal",
+    "signal, of the image",
+]
+highest_columns = ["channel", "highest value", "image", "pixels at it"]
+of_signal = "{of_signal} of the signal, "
+whole_image = "{share} of the whole image"
+more_in_table = "and {more} more, in the table under “{IMAGES_TITLE}”"
+more = "and {more} more"
+camera_note_limits = """
+Named when the highest value of a plane is one of these, with {least_pixels} pixels or more at
+it and more than {pile} times the mean number at each of the {below} values below. These limits
+are provisional. Images kept as Z-stacks are not looked at."""
+
+[card]
+title = "Saturated signal in {images}"
+found = """
+Many of the brightest pixels are at the highest value the files can hold, so their true
+brightness is lost. The signal is what is brighter than the image's own threshold; the empty
+background is left out."""
+steps = [
+    """
+In these images the true brightness of this channel is higher than measured, so comparisons of
+brightness are not reliable. {CHECK_OUTLINES}""",
+    """
+If you image again: lower the exposure, the laser power or the detector gain until no pixel is at
+the highest value.""",
+]
+
+[camera]
+title = "Brightness may be cut off at {named} in {images}"
+found = """
+The highest value there is exactly {named}, the highest a 10-, 12- or 14-bit camera or detector
+gives, and pixels pile up at it. Their true brightness is then lost, although the files could
+hold higher values."""
+steps = [
+    """
+Look up how many bits the camera or detector had: 1,023 is 10 bits, 4,095 is 12, 16,383 is 14
+(65,472, 65,520 and 65,532 where the values were multiplied to fill 16 bits).""",
+    """
+If it is its limit, comparisons of the brightness of this channel in these images are not reliable.
+{CHECK_OUTLINES}""",
+    "If you image again: lower the exposure, the laser power or the detector gain.",
+]
+short = "{images} may be cut off at the highest value of the camera"

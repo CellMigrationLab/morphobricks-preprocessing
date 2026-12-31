@@ -32,7 +32,7 @@ from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.consumer_check import _spatial
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
 from morphobricks_preprocessing.consumer_rules import ImageFacts, offences
-from morphobricks_preprocessing.manifest_checks import uncalibrated_text
+from morphobricks_preprocessing.manifest_checks import uncalibrated_issue
 from morphobricks_preprocessing.manifest_versions import MANIFEST_VERSION
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
 from morphobricks_preprocessing.report import format_issues
@@ -161,8 +161,12 @@ def test_vz30_an_image_that_lacks_one_axis_is_not_said_to_have_no_size(tree):
 
 
 def test_vz30_the_counts_say_how_many_images_lack_each_axis():
-    check = {"images": [{}, {}, {}], "counts": {"x": 3, "y": 2}}
-    message, _ = uncalibrated_text(check)
+    check = {
+        "code": WARNING,
+        "images": [{"path": name} for name in "abc"],
+        "counts": {"x": 3, "y": 2},
+    }
+    message = uncalibrated_issue(check).message
     assert "along at least one of X and Y (X: 3 images, Y: 2 images)" in message
 
 

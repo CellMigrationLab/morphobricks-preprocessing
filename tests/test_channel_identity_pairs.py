@@ -319,6 +319,7 @@ def test_the_ambiguous_message_says_what_the_tolerance_measures_and_why_no_pair(
         f"within {PAIR_TOLERANCE:g} robust deviations of each other in the larger of their two "
         "cross distances, so no pair is named." in issue.message
     )
-    assert "A and Cy look alike in the other units, which is why no pair can be chosen" in (
-        issue.message
+    assert (
+        "A and Cy look alike in the other wells or dishes, which is why no pair can be chosen"
+        in (issue.message)
     )

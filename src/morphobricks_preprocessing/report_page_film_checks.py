@@ -21,17 +21,21 @@ from statistics import correlation, median
 
 import numpy as np
 
+from ._report_text import texts
 from .description_rules import SINGLE
 from .mask_follow import ranked
-from .report_kit import table_html
+from .report_kit import note_html, table_html
 from .report_limits import ReportLimits
 from .report_page_films import SLOW_CHANGE, Film, films, summaries_of
 from .report_page_findings import near_zero, recorded_value, unbound_fold
 from .report_page_front import is_projection
+from .report_page_marks import number
 from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import HIGH
-from .report_page_svg import number, times
+from .report_page_svg import times
 from .validation import plural
+
+say = texts("film_checks")
 
 LEAST_ODD = 9
 """Time points from which a film is judged: in a shorter one, the odd time point and its two
@@ -131,20 +135,14 @@ def _together(inputs: PageInputs, found: Sequence[OddPoint]) -> str:
         if len(names) == 1 and (name := names.pop()) != SINGLE:
             every = [f for f in films(inputs.manifest.files) if f.repeats[place] == name]
             shown = name if place else inputs.repeat(those[0].condition, name)
-            part = "every film" if len(every) == len(those) else "films"
-            where = f", in {part} of {word} repeat {shown}"
+            part = say("every_film") if len(every) == len(those) else "films"
+            where = say("in_repeats", part=part, word=word, shown=shown)
             break
-    of = "All" if count == len(points) else f"{count} of the {len(points)}"
-    return (
-        f"{of} are time point {label}{where}. The same time point in several films points "
-        "to something done to all of them (the microscope, or adding a drug), not to one sample. "
-    )
+    of = "All" if count == len(points) else say("count_of", count=count, n=len(points))
+    return say("together", of=of, label=label, where=where)
 
 
-NOT_SEEN = (
-    "Not found by this check: two dark time points in a row, a dark first or last time point, a "
-    f"blurred one, and any in a film of fewer than {LEAST_ODD} time points. Play each film."
-)
+NOT_SEEN = say("not_seen", least_odd=LEAST_ODD)
 
 
 def odd_card(inputs: PageInputs) -> list[Action]:
@@ -154,13 +152,10 @@ def odd_card(inputs: PageInputs) -> list[Action]:
         return []
     points = len({(o.film.name, o.place) for o in found})
     where = plural(len({o.film.name for o in found}), "film")
-    title = f"{plural(points, 'time point')} darker than the one before and after, in {where}"
-    others = "Look at the other time points too: this check sees only the brightest pixels of each."
+    title = say("dark_title", points=points, where=where)
+    others = say("look_at_others")
     if is_projection(inputs):
-        others = (
-            "The images are Z projections, which hide slices lost at other time points: go through "
-            "the slices of the original stacks before you use the rest of these films."
-        )
+        others = say("projections")
     rows = [
         (
             o.film.name,
@@ -171,29 +166,29 @@ def odd_card(inputs: PageInputs) -> list[Action]:
         )
         for o in found
     ]
-    headers = ("film", "channel", "time point", "brightest pixels", "before", "after",
-               "of its darker neighbour")  # fmt: skip
+    headers = say("dark_columns")  # fmt: skip
     return [
         Action(
             "check",
-            title,
-            f"{_together(inputs, found)}The light, the shutter or the focus may have failed there, "
-            "or the sample was moved. It can also be real: look before you decide.",
-            (
-                "Open the film at this time point and at the ones before and after it: is it "
-                "empty, dark in some slices only, or shifted?",
-                "If it is faulty, leave this time point out of what you measure over time.",
+            **say("dark", together=_together(inputs, found), points=points),
+            title=title,
+            steps=(
+                say("dark_open"),
+                say("dark_faulty"),
                 others,
-                "If the image is good, keep it.",
+                say("dark_keep"),
             ),
-            table_html(headers, rows, numeric=range(2, len(headers)))
-            + '<p><a href="#films">Go to the pictures of these films</a></p>'
-            + f'<p class="note">Named when the brightest pixels are below '
-            f"{100 * inputs.limits.dark_time_point_limit:g} % of both neighbours and the drop is "
-            f"at least {inputs.limits.dark_time_point_steps:g} times the usual step of the film. "
-            f"These limits are provisional. {NOT_SEEN}</p>",
-            ("images",),
-            f"{plural(points, 'time point')} darker than the ones before and after",
+            body=table_html(headers, rows, numeric=range(2, len(headers)))
+            + f'<p><a href="#films">{say("dark_link")}</a></p>'
+            + note_html(
+                say(
+                    "dark_note",
+                    percent=100 * inputs.limits.dark_time_point_limit,
+                    dark_time_point_steps=inputs.limits.dark_time_point_steps,
+                    not_seen=NOT_SEEN,
+                )
+            ),
+            sections=("images",),
             about=About(
                 "dark_time_point",
                 images=tuple(o.film.points[o.place][0] for o in found),
@@ -201,6 +196,18 @@ def odd_card(inputs: PageInputs) -> list[Action]:
             ),
         )
     ]
+
+
+def films_answer(inputs: PageInputs, cards: Sequence[Action]) -> str:
+    """Return what the checks of films found, in one line, from the page's ``cards``."""
+    codes = ("dark_time_point", "steady_brightness_change")
+    if said := [a.short for a in cards if a.about is not None and a.about.code in codes]:
+        return "; ".join(said)
+    every = _brightest(inputs)
+    judged = {film.name for film, _, values, _ in every if len(values) >= LEAST_ODD}
+    if not judged:
+        return say("films_not_judged", least_odd=LEAST_ODD)
+    return say("films_clear", n=len(judged), every=len(films(inputs.manifest.files)))
 
 
 def steady_fold(values: Sequence[float], limits: ReportLimits) -> float | None:
@@ -231,7 +238,7 @@ def steady_card(inputs: PageInputs) -> list[Action]:
         if fold is None or near_zero(limits, summaries[0], first, last):
             continue
         saturated = unbound_fold(limits, summaries[0], first, summaries[-1], last) is None
-        size = ("at least " if saturated else "") + times(
+        size = (say("at_least") if saturated else "") + times(
             max(fold, 1 / fold), limits.film_change_fold_limit
         )
         way = "brighter" if fold > 1 else "dimmer"
@@ -242,29 +249,24 @@ def steady_card(inputs: PageInputs) -> list[Action]:
     if not rows:
         return []
     way = " or ".join(sorted(ways))
-    title = f"{len(names)} of {plural(len(every), 'film')} grow{'s' if len(names) == 1 else ''} "
-    title += f"steadily {way}, {limits.film_change_fold_limit:g}-fold or more"
-    headers = ("film", "channel", "first time points", "last time points", "change", "how much")
+    fold = limits.film_change_fold_limit
+    title = say("growing", n=len(names), every=len(every), way=way, film_change_fold_limit=fold)
+    headers = say("change_columns")
     return [
         Action(
             "check",
-            title,
-            f"{SLOW_CHANGE} The images cannot say which it is.",
-            (
-                "Look up when the dye was added, and whether the light or the exposure was changed "
-                "during the film.",
-                "Compare shapes and positions rather than brightness, also at one time point: a "
-                "dye can enter faster in one film or condition than in another.",
-                "If a dye was still entering, let it settle before the first image next time.",
+            **say("change_card", slow_change=SLOW_CHANGE, n=len(names), every=len(every), way=way),
+            title=title,
+            body=table_html(headers, rows, numeric=(2, 3, 5))
+            + note_html(
+                say(
+                    "change_note",
+                    ends=ENDS,
+                    film_change_fold_limit=limits.film_change_fold_limit,
+                    film_trend_limit=limits.film_trend_limit,
+                )
             ),
-            table_html(headers, rows, numeric=(2, 3, 5))
-            + f'<p class="note">The middle value of the brightest pixels in the first {ENDS} and '
-            f"the last {ENDS} time points, the camera's offset and the background included. "
-            f"Named from {limits.film_change_fold_limit:g}-fold, when the brightness goes the same "
-            f"way through the film (rank correlation with time of {limits.film_trend_limit:g} or "
-            "more). These limits are provisional.</p>",
-            ("images",),
-            f"{len(names)} of {plural(len(every), 'film')} steadily {way} over time",
+            sections=("images",),
             about=About(
                 "steady_brightness_change",
                 images=tuple(images),
@@ -279,6 +281,7 @@ __all__ = [
     "NOT_SEEN",
     "OddPoint",
     "dark_points",
+    "films_answer",
     "odd_card",
     "odd_places",
     "odd_points",

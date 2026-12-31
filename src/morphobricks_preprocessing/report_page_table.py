@@ -156,7 +156,10 @@ def scan_table(
         raise other_channels(other, recorded)
     check_row_planes(planes, manifest)
     if settings is not None:
-        scan.intensity = _intensity(images, settings)
+        try:
+            scan.intensity = summaries_report(images.close(), settings)
+        except Exception as exc:  # any refusal: read the table whole
+            raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
         scan.others = {
             "times": dict(sorted(images.times.items())),
             "limits": images.limits.found(),
@@ -174,14 +177,6 @@ def _add(images: _Images, pools: RepeatPools, record: PlaneRecord) -> None:
     except PartsUnusable:
         raise
     except Exception as exc:  # the whole table's read says it, in its own order
-        raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
-
-
-def _intensity(images: _Images, settings: IntensityCheckSettings) -> IntensityReport:
-    """Return the intensity checks of every image; any refusal: read the table whole."""
-    try:
-        return summaries_report(images.close(), settings)
-    except Exception as exc:
         raise PartsUnusable(f"{type(exc).__name__}: {exc}") from exc
 
 

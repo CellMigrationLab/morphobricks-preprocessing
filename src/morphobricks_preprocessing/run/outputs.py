@@ -34,7 +34,7 @@ from ..manifest import (
     package_versions,
     write_manifest,
 )
-from ..manifest_checks import MIXED, compute_checks, mixed_text, uncalibrated_text
+from ..manifest_checks import MIXED, compute_checks, mixed_issue, uncalibrated_issue
 from ..manifest_versions import MANIFEST_VERSION
 from ..manifest_volume import (
     ARTIFACTS_COMPUTED,
@@ -45,7 +45,7 @@ from ..manifest_volume import (
 )
 from ..mask_record import same_masks
 from ..mask_scan import MASK_REPORT_FILENAME
-from ..validation import ValidationIssue, warning
+from ..validation import ValidationIssue
 from .description_run import manifest_entry
 from .generation import REMOVABLE
 from .modes import FULL
@@ -140,13 +140,8 @@ def recorded_warnings(run: RunState, rows: Rows) -> list[ValidationIssue]:
     images and volumes (VZ31). They block nothing.
     """
     found = compute_checks(checked_images(run.description.description, rows.entries.values()))
-    texts = {AXIS_UNCALIBRATED: uncalibrated_text, MIXED: mixed_text}
-    return [_warning(check, *texts[check["code"]](check)) for check in found]
-
-
-def _warning(check: dict, message: str, action: str) -> ValidationIssue:
-    """Return a recorded check as a warning naming its images."""
-    return warning(check["code"], message, [i["path"] for i in check["images"]], action)
+    issue = {AXIS_UNCALIBRATED: uncalibrated_issue, MIXED: mixed_issue}
+    return [issue[check["code"]](check) for check in found]
 
 
 def _counted(

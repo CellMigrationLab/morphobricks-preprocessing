@@ -131,6 +131,36 @@ python -I tools/gates/documentation.py --audit
 - User-facing text is plain British English, with a suggested action and the affected paths;
   text the command line prints is ASCII-safe.
 
+### The words of the report page: the text bank
+
+- Every sentence of `report.html` is in `src/morphobricks_preprocessing/report_text/*.toml`, one
+  file per part of the page; the first line of a file says which part. To change a sentence, change
+  it there. Python only chooses the text and gives its values: `say = texts("masks")`, then
+  `say("missing_title", n=3)`; `_report_text.py` says how places are written (`{n:image/images}`,
+  `{OTHER_TEXT}`).
+- A text that two parts need, and every section title that another text names, is in
+  `common.toml`; every part finds it there. A test refuses the same words in two files.
+- To find a sentence, search the TOML files for a few of its words, then `src/` for its key.
+- Read the words in context in `report_text/examples/*.md`, three whole pages as text. Never edit
+  them: `python tools/report_examples.py` writes them again after a change (`--html DIR` writes the
+  pages, to look at).
+- `python tools/text_outside_bank.py report_` lists sentences still in Python; a test lets none be
+  added. The tool is shared, vendored from the Spec: its table in `pyproject.toml` says what it reads.
+- Style: say what is shown, how to read it and what it assumes; do not interpret one experiment,
+  and warn instead of deciding for the user. Every section is a question, a short answer, the
+  figure or table, then the fold "How to read this, and what it assumes" (`Section`, `Overview`).
+  Under each figure one panel "Legend" (`legend_html`): how to read it, what it assumes, and the text
+  for a figure legend, which starts with its title between `**`, says what one point is, n, and what
+  is drawn, no more (`report_page_legends` for the plots, `report_page_gallery` for the pictures).
+  Write the names of the masks, or "object", not "cell".
+  The titles of the action cards are also in `report_findings.json`, which other bricks read.
+- What the page shares with the command line, the notebook and the run's report has one source, the
+  bank: `warnings.toml` (each warning by its code, `told(code, paths, n=3)` in `validation.py`),
+  `identity.toml` and `intensity.toml` (the channel and intensity checks), `mask_text.toml`. A
+  warning says what was found and what the user can do; it never decides for the user.
+- Not in the bank: errors, the warnings that the normalization brick words, and what only the
+  command line and the notebook print.
+
 ## 8. When an owner decision is needed
 
 Stop and ask before:

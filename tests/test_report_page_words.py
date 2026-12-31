@@ -120,9 +120,9 @@ def test_a_film_with_a_dark_time_point_is_shown_at_it_with_its_neighbours(inputs
     assert {s.channels for s in first} == {("DNA",)} and channel
     others = [s.t for s in film_shots(page) if s.group == "film-1"]
     assert others == [0, 5, 9] or others == [0, 4, 9]  # first, middle and last, as before
-    intro = films_overview(page, dark_points(page))[2]
+    intro = films_overview(page, dark_points(page)).how
     assert "Films with a dark time point come first" in intro
-    assert "dark time point come first" not in films_overview(page)[2]
+    assert "dark time point come first" not in films_overview(page).how
 
 
 def test_every_film_with_a_dark_time_point_has_room_up_to_the_limit(inputs):

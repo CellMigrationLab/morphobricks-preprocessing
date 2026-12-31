@@ -126,7 +126,8 @@ own manifest SHA-256 or paths): each digest is checked against the file before i
 
 def record_digest_pattern(name: str) -> re.Pattern:
     """Return the pattern of a digest the page gives for ``name`` (table cell or sentence)."""
-    return re.compile(rf"{re.escape(name)}(?:</td><td>|, SHA-256 )([0-9a-f]{{64}})".encode())
+    cell = '</td><td(?: class="long")?>'
+    return re.compile(rf"{re.escape(name)}(?:{cell}|, SHA-256 )([0-9a-f]{{64}})".encode())
 
 
 def checked_record_digests(out: Path) -> None:

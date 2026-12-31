@@ -7,11 +7,14 @@ image, and the request to check it: the step that numbers them cannot know what 
 
 from __future__ import annotations
 
+from ._report_text import texts
 from .report_kit import table_html
-from .report_page_design import condition_text, picture_html
+from .report_page_design import condition_text
+from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_mask_shots import drawn_mask, mask_channel, mask_files
 from .report_page_model import About, Action, PageInputs, Shot
-from .validation import plural
+
+say = texts("cores")
 
 OVERVIEWS = 4
 """Images shown with their numbers at most, per mask."""
@@ -65,32 +68,21 @@ def core_cards(inputs: PageInputs) -> list[Action]:
         if not counts:
             continue
         rows = [(i, condition_text(inputs, conditions[i]), n, cut) for i, n, cut in counts]
-        pictures = "".join(
-            picture_html(inputs.pictures.get(s.key), condition_text(inputs, conditions[s.path]))
+        items = [
+            Shown(inputs.pictures.get(s.key), condition_text(inputs, conditions[s.path]))
             for s in shots
             if s.masks[0].mask_id == mask_id
-        )
+        ]
         total, lines = sum(n for _, n, _ in counts), inputs.masks.cores[mask_id].values()
         limits = " or ".join(f"{v:g}" for v in sorted({li["smallest_area_mm2"] for li in lines}))
         cards.append(
             Action(
                 "check",
-                f"Please check the number of cores: {total:,} in {plural(len(counts), 'image')}",
-                f"{mask_id} gives a number to each separate piece of tissue of at least {limits} "
-                "mm². It cannot know what a core is: large dirt gets a number too, cores that "
-                "touch share one, and a core in several large parts gets several.",
-                (
-                    "Compare the number of cores in the table with the slide.",
-                    "If dirt has a number, leave that number out of your results, or number the "
-                    "cores again, as a new mask, with a larger limit.",
-                    "If cores share a number, or one has several, correct the mask by hand, then "
-                    "run preprocessing and the mask step again.",
-                ),
-                (f'<div class="pictures large">{pictures}</div>' if pictures else "")
-                + table_html(
-                    ("image", "condition", "cores", "cut by the image border"), rows, numeric=(2, 3)
-                ),
-                ("masks",),
+                **say("cores", total=total, n=len(counts), mask_id=mask_id, limits=limits),
+                body=gallery(items, "large")
+                + pictures_legend(say("cores_legend", mask_id=mask_id), items)
+                + table_html(say("cores_columns"), rows, numeric=(2, 3)),
+                sections=("masks",),
                 about=About(
                     "numbered_cores", images=tuple(i for i, *_ in counts), masks=(mask_id,)
                 ),

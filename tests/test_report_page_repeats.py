@@ -15,19 +15,20 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison
 from morphobricks_normalization.summaries import ImageSummary
 
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
+from morphobricks_preprocessing.report_kit import list_html
 from morphobricks_preprocessing.report_kit_script import PLOTLY_SCRIPT
+from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_repeats import (
     HIGH,
     MEDIAN,
     comparisons_table,
-    differences_html,
     fold_text,
     found_everywhere,
     measures_note,
     named_repeats,
     shared_differences,
 )
-from morphobricks_preprocessing.report_page_sections import Figures, repeats_section
+from morphobricks_preprocessing.report_page_sections import repeats_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 
@@ -128,8 +129,8 @@ def test_one_repeat_per_condition_is_not_compared_and_never_green(inputs):
 def test_two_repeats_are_compared_and_no_repeat_is_called_the_unusual_one(inputs):
     shown, _ = section(inputs, {"A": {"x": (100, 200), "y": (160, 200)}})
     assert shown.headline == "1 difference between repeats flagged"
-    assert "does not say which repeat is unusual" in shown.intro
-    assert "shifted" not in shown.intro + shown.body
+    assert "does not say which repeat is unusual" in shown.how
+    assert "shifted" not in shown.how + shown.body
 
 
 def test_equally_dim_repeats_are_not_told_apart(inputs):
@@ -168,7 +169,7 @@ def test_repeats_are_shown_by_their_declared_name_and_escaped(inputs):
             return names.get((condition, folder), folder)
 
     values = {"A": {"x": (100, 500), "z": (200, 500)}, "B": {"y": (100, 500), "z": (200, 500)}}
-    shown = differences_html(Named(), report(values))
+    shown = list_html(shared_differences(Named(), report(values)))
     assert "&lt;b&gt;day 1&lt;/b&gt; is the dimmest in each" in shown and "<b>" not in shown
 
 

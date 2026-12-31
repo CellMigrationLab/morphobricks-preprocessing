@@ -21,11 +21,14 @@ from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER, REPEAT_IN
 from morphobricks_normalization.repeat_comparison import RepeatComparison
 from morphobricks_normalization.summaries import ImageSummary
 
+from ._report_text import texts
 from .channel_identity_model import ChannelFinding
 from .intensity import IntensityReport
 from .report_limits import ReportLimits
 from .report_page_model import About, PageInputs
 from .report_page_repeats import HIGH, MEDIAN, by_measurement, dimmest_repeat, percentile_name
+
+say = texts("common")
 
 UNLIKE_OTHERS = "channel_unlike_others"
 
@@ -103,7 +106,7 @@ def other_differences(
     ]
 
 
-AT_MOST, AT_LEAST = "at most", "at least"
+AT_MOST, AT_LEAST = say("bounds")
 """What a ratio is when the other images, or the image itself, are saturated."""
 
 
@@ -186,13 +189,13 @@ def _named_in(intensity: IntensityReport) -> dict[str, dict[str, set[str]]]:
     The warning says the measurement only in its message, whose start is fixed by the image,
     the channel and the measurement's name; a message that starts otherwise counts for both.
     """
-    names = {MEDIAN: "median intensity", HIGH: percentile_name(intensity)}
+    names = {MEDIAN: say("median_intensity"), HIGH: percentile_name(intensity)}
     found: dict[str, dict[str, set[str]]] = {}
     for issue in intensity.warnings:
         if issue.code != IMAGE_INTENSITY_OUTLIER or issue.channel is None:
             continue
         for path in issue.items:
-            start = f"Image {path}, channel {issue.channel}: its "
+            start = say("image_channel", path=path, channel=issue.channel)
             said = {s for s, name in names.items() if issue.message.startswith(f"{start}{name} ")}
             found.setdefault(path, {}).setdefault(issue.channel, set()).update(said or names)
     return found

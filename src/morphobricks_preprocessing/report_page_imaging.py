@@ -15,16 +15,18 @@ from statistics import median
 
 from morphobricks_normalization.summaries import ImageSummary
 
+from ._report_text import texts
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .physical_sizes import pixel_size_groups
-from .report_kit import esc, table_html
+from .report_kit import note_html, table_html
 from .report_page_design import named
 from .report_page_findings import near_zero, recorded_value
+from .report_page_marks import number
 from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import HIGH, LOW, MEDIAN, TISSUE_ONLY, pixels_of
-from .report_page_svg import number
-from .validation import plural
+
+say = texts("imaging")
 
 NEGLIGIBLE = 0.01
 """A difference of background up to this part of the images' bright range is not named."""
@@ -60,15 +62,13 @@ def _planes(files: Sequence[FileEntry]) -> dict[str, str]:
 
 
 _SETTINGS: tuple[tuple[str, Callable[[Sequence[FileEntry]], dict[str, str]]], ...] = (
-    ("Image size", _planes),
-    ("Pixel size", lambda files: _sizes(files, "YX")),
-    ("Z step", lambda files: _sizes(files, "Z")),
+    (say("image_size"), _planes),
+    (say("pixel_size"), lambda files: _sizes(files, "YX")),
+    (say("z_step"), lambda files: _sizes(files, "Z")),
     ("Slices", lambda files: {f.relative_path: str(f.z_count) for f in files}),
-    ("Time points", lambda files: {f.relative_path: str(f.t_count) for f in files}),
+    (say("time_points"), lambda files: {f.relative_path: str(f.t_count) for f in files}),
 )
 """Each setting's value by image, as text; an image without a known value is left out."""
-_EXTENTS = ("Image size", "Slices", "Time points")
-"""How much an image holds: a setting only where the images of a condition share it."""
 
 
 def _by_condition(inputs: PageInputs) -> dict[str, list[FileEntry]]:
@@ -80,7 +80,7 @@ def _by_condition(inputs: PageInputs) -> dict[str, list[FileEntry]]:
 
 def _few(values: set[str]) -> str:
     """Return the values of one setting in a condition; only their number when many."""
-    return ", ".join(sorted(values)) if len(values) <= 2 else f"{len(values)} different values"
+    return ", ".join(sorted(values)) if len(values) <= 2 else say("different_values", n=len(values))
 
 
 def in_text(setting: str) -> str:
@@ -107,7 +107,7 @@ def settings_apart(inputs: PageInputs) -> dict[str, str]:
         }
         values = {c: v for c, v in values.items() if v}
         sets = list(values.values())
-        if name in _EXTENTS:
+        if name in say("extents"):
             several = all(len(conditions[c]) > 1 and len(v) == 1 for c, v in values.items())
             if not several:
                 continue
@@ -127,15 +127,9 @@ def setting_facts(inputs: PageInputs) -> list[str]:
     dark = [b.text(inputs) for b in backgrounds(inputs)]
     found = []
     if settings:
-        found.append(
-            "Imaged differently between conditions, which can look like an effect of the "
-            f"condition. {'; '.join(settings)}."
-        )
+        found.append(say("settings_differ", settings="; ".join(settings)))
     if dark:
-        found.append(
-            "The background differs between conditions, because of the imaging or the sample. "
-            f"{'; '.join(dark)}."
-        )
+        found.append(say("background_differs_between_conditions", dark="; ".join(dark)))
     return found + ([unmeasured(inputs)] if unmeasured(inputs) else [])
 
 
@@ -152,13 +146,14 @@ def unmeasured(inputs: PageInputs) -> str:
     if not stacks or len({f.labels[0] for f in files}) < 2:
         return ""
     if planes_compared(inputs):
-        left = "is a Z-stack and was" if stacks == 1 else "are Z-stacks and were"
-        return (
-            f"{stacks} of {len(files)} images {left} left out when brightness and background were "
-            "compared."
-        )
-    these = "the images are" if stacks == len(files) else f"{stacks} of {len(files)} images are"
-    return f"Brightness and background were not compared between the conditions: {these} Z-stacks."
+        left = say("one_stack") if stacks == 1 else say("several_stacks")
+        return say("stacks_left_out", stacks=stacks, n=len(files), left=left)
+    these = (
+        say("the_images_are")
+        if stacks == len(files)
+        else say("some_images", stacks=stacks, n=len(files))
+    )
+    return say("not_compared", these=these)
 
 
 @dataclass(frozen=True)
@@ -179,9 +174,7 @@ class Background:
             named([f"{inputs.condition(c)} {number(median(v))}" for c, v in values.items() if v])
             for values in (self.dark, self.bright)
         )
-        return (
-            f"Background of {self.channel} (darkest pixels): {shown}; its brightest pixels: {most}"
-        )
+        return say("background", channel=self.channel, shown=shown, most=most)
 
 
 def backgrounds(inputs: PageInputs) -> list[Background]:
@@ -234,8 +227,14 @@ def background_card(inputs: PageInputs) -> list[Action]:
         middle = sorted((median(v), c) for c, v in b.dark.items())
         (low, darkest), (high, brightest) = middle[0], middle[-1]
         said.append(
-            f"{b.channel}: {number(low)} in {inputs.condition(darkest)}, {number(high)} in "
-            f"{inputs.condition(brightest)}."
+            say(
+                "background_values",
+                channel=b.channel,
+                low=number(low),
+                darkest=inputs.condition(darkest),
+                high=number(high),
+                brightest=inputs.condition(brightest),
+            )
         )
         rows += [
             (b.channel, inputs.condition(c), len(v), number(median(v)),
@@ -243,38 +242,22 @@ def background_card(inputs: PageInputs) -> list[Action]:
             for c, v in b.dark.items()
         ]  # fmt: skip
     least = inputs.findings.intensity.settings.min_images
-    headers = ("channel", "condition", "images", "darkest pixels", "brightest pixels")
-    note = (
-        f"Listed when every image of one condition has a brighter background than every image of "
-        f"another, and the middle image at least {inputs.limits.background_fold_limit:g} times "
-        "brighter. Not listed: a difference of "
-        f"{100 * NEGLIGIBLE:g} % or less of the bright range, or of a few grey levels. "
-        f"Conditions with fewer than {plural(least, 'image')} are not compared."
+    headers = say("background_columns")
+    note = say(
+        "background_note",
+        background_fold_limit=inputs.limits.background_fold_limit,
+        percent=100 * NEGLIGIBLE,
+        least=least,
     )
     return [
         Action(
             "check",
-            f"The background of {named([b.channel for b in found])} differs between conditions",
-            "The darkest pixels of an image are taken as its background. Where the sample fills "
-            "the image, they are sample. In the middle images, "
-            + " ".join(said)
-            + " Another exposure, laser or lamp power, gain or camera offset does this, and so can "
-            "haze, unbound stain or cells that fill the image. Such a difference is in every "
-            "brightness you measure, and can look like an effect of the condition.",
-            (
-                "Look up the exposure, the laser or lamp power, the gain and the camera settings "
-                "of each condition, and the day it was imaged.",
-                "If they differ, do not compare the brightness of this channel between these "
-                "conditions. Before you compare shape or position, look whether the outlines fit "
-                "equally well in each condition.",
-                "If they are the same, open an image of each condition with one display range: is "
-                "it haze or unbound stain, or an image full of cells? Subtract the background only "
-                "where you can see a part of the image without sample.",
-            ),
-            "<h3>The middle image of each condition</h3>"
+            **say("background_card", channel=named([b.channel for b in found])),
+            found=say("background_found") + " ".join(said) + say("background_why"),
+            body=(f"<h3>{say('pictures_title')}</h3>")
             + table_html(headers, rows, numeric=(2, 3, 4))
-            + f'<p class="note">{esc(note)}</p>',
-            ("conditions",),
+            + note_html(note),
+            sections=("conditions",),
             about=About(
                 "background_differs",
                 channels=tuple(b.channel for b in found),
@@ -292,7 +275,7 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
     shown = []
     for name, read in _SETTINGS:
         known = read(inputs.manifest.files)
-        texts = {f.relative_path: "not recorded" for f in inputs.manifest.files} | known
+        texts = {f.relative_path: say("not_recorded") for f in inputs.manifest.files} | known
         if len(set(texts.values())) > 1:
             shown.append((name, texts))
     intensity = inputs.findings.intensity
@@ -314,8 +297,8 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
         rows.append(row)
     headers = ["condition", *(in_text(n) for n, _ in shown)]
     for channel in channels:
-        middle = pixels_of("middle brightness", intensity, TISSUE_ONLY)
-        headers += [f"{channel}: {middle}", f"{channel}: brightest pixels"]
+        middle = pixels_of(say("middle_brightness"), intensity, TISSUE_ONLY)
+        headers += list(say("brightness_columns", channel=channel, middle=middle))
     if len(headers) == 1:
         return ""
     return table_html(headers, rows, numeric=range(1 + len(shown), len(headers)))

@@ -29,7 +29,7 @@ from ..name_issues import (
     non_nfc_mask_types_issue,
 )
 from ..segmentation_record import RECORD_FILENAME
-from ..validation import ValidationIssue, agree, error, has_errors, plural, warning
+from ..validation import ValidationIssue, agree, error, has_errors, plural, told, warning
 from ..zarr_input import (
     NgffError,
     ZarrUnavailableError,
@@ -321,16 +321,7 @@ def _hidden_issues(hidden: list[str]) -> list[ValidationIssue]:
     """Warn about TIFF files among the pictures of ``tissue-mask`` that it did not write."""
     if not hidden:
         return []
-    return [
-        warning(
-            "mask_in_inspection_folder",
-            f"{plural(len(hidden), 'TIFF file')} in the folder of tissue-mask's pictures "
-            f"{agree(hidden, 'is', 'are')} not one of its pictures and will not be used: nothing "
-            "in that folder is read as a mask.",
-            hidden,
-            "Move the masks to their mask type's folders: <type>/<condition>/.../<image>.tif.",
-        )
-    ]
+    return [told("mask_in_inspection_folder", hidden, n=len(hidden))]
 
 
 def _skipped(name: str) -> bool:
@@ -346,42 +337,24 @@ def _store_of(relative: Path) -> str | None:
     return None
 
 
+_PARTS = ("message", "action")
+
+
 def _layout_issues(
     loose: list[str], unpaired: list[str], stores: Collection[str]
 ) -> list[ValidationIssue]:
     """Warn about files that are not masks, masks that match no image and OME-Zarr masks."""
     issues = []
     if loose:
-        issues.append(
-            warning(
-                "mask_outside_type_folder",
-                f"{plural(len(loose), 'file')} in the masks folder "
-                f"{agree(loose, 'is', 'are')} not masks "
-                "and will not be used.",
-                loose,
-                "Keep only masks there: Nuclei/<condition>/.../<image>.tif, or "
-                "<condition>/.../<image>_Nuclei.tif.",
-            )
-        )
-    said, action = [], []
+        issues.append(told("mask_outside_type_folder", loose, n=len(loose)))
+    code, said = "mask_without_image", []
     if stores:
-        said.append(
-            f"{plural(len(stores), 'OME-Zarr mask')} in the masks folder will not be used: "
-            "OME-Zarr masks are not read from the masks folder."
-        )
-        action.append(
-            "Save these masks as TIFF files, or as label images inside the OME-Zarr images."
-        )
+        said.append(told(code, text=f"{code}_stores", n=len(stores)))
     if unpaired:
-        said.append(
-            f"{plural(len(unpaired), 'file')} in the masks folder "
-            f"{agree(unpaired, 'matches', 'match')} no "
-            "image of the experiment (same folders and image name) and will not be used."
-        )
-        action.append("Check the folder names and file names against the experiment.")
+        said.append(told(code, n=len(unpaired)))
     if said:
-        paths = [*sorted(stores), *unpaired]
-        issues.append(warning("mask_without_image", " ".join(said), paths, " ".join(action)))
+        message, action = (" ".join(getattr(i, part) for i in said) for part in _PARTS)
+        issues.append(warning(code, message, [*sorted(stores), *unpaired], action))
     return issues
 
 
@@ -389,15 +362,7 @@ def _excluded_issues(excluded: list[str]) -> list[ValidationIssue]:
     """Report the masks of excluded images apart from unpaired masks: they are not used."""
     if not excluded:
         return []
-    return [
-        warning(
-            "mask_of_excluded_image",
-            f"{plural(len(excluded), 'mask')} belong to excluded images (or could belong only to "
-            "excluded images) and are not used.",
-            excluded,
-            "Nothing to do; analyse the images again to use their masks.",
-        )
-    ]
+    return [told("mask_of_excluded_image", excluded, n=len(excluded))]
 
 
 def _unknown_type_issues(stated: Mapping[str, str], types: tuple[str, ...]) -> list:
@@ -505,14 +470,5 @@ def _missing_issues(
     for mask_type in types:
         missing = sorted(image for image in images if (image, mask_type) not in have)
         if missing:
-            issues.append(
-                warning(
-                    "mask_missing",
-                    f"{plural(len(missing), 'image')} "
-                    f"{agree(missing, 'has', 'have')} no {mask_type} mask; "
-                    f"their {mask_type} objects cannot be measured.",
-                    missing,
-                    f"Add the {mask_type} masks of these images, or exclude the images.",
-                )
-            )
+            issues.append(told("mask_missing", missing, n=len(missing), mask_type=mask_type))
     return issues

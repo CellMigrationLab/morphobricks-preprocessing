@@ -386,7 +386,7 @@ def test_v17_partial_repeat_is_recorded_and_its_statistics_need_a_choice(tmp_pat
     result, out, _ = described_run(tmp_path, VALID["v17"].data)
     assert result.written
     (warned,) = [i for i in result.issues if i.code == "partial_channel_coverage"]
-    assert warned.paths == ("R002: PHASE in 1 of 2 imaging units",)
+    assert warned.paths == ("R002: PHASE in 1 of 2 wells or dishes",)
     (absent,) = [i for i in result.issues if i.code == "channel_missing_from_repeats"]
     assert absent.paths == ("PHASE: in 1 of 2 biological repeats (not in R001)",)
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
@@ -414,9 +414,9 @@ def test_the_coverage_warning_counts_imaging_units_and_the_scope_refusal_images(
     # units of rep1, which hold 2 of its 4 images); the codes are unchanged.
     result, out, _ = described_run(tmp_path, VALID["v05"].data)
     (warned,) = [i for i in result.issues if i.code == "partial_channel_coverage"]
-    assert warned.paths == ("rep1: PHASE in 1 of 2 imaging units",)
-    assert "only some of their imaging units" in warned.message
-    assert "imaging units that have it" in warned.action
+    assert warned.paths == ("rep1: PHASE in 1 of 2 wells or dishes",)
+    assert "only some of their wells or dishes" in warned.message
+    assert "wells or dishes that have it" in warned.action
     (refusal,) = RunInputs.open(out).resolve_request(Request(("PHASE",))).refusals
     assert refusal.code == "A_SCOPE_INCOMPLETE"
     assert "The channel 'PHASE' is present in 2 of 4 images; the images without it:" in (
@@ -433,7 +433,7 @@ def test_v05_phase_request_leaves_rep1_partial_and_no_repeat_unavailable(tmp_pat
     result, out, _ = described_run(tmp_path, VALID["v05"].data)
     assert result.written, [(i.code, i.message) for i in result.issues]
     (warned,) = [i for i in result.issues if i.code == "partial_channel_coverage"]
-    assert warned.paths == ("rep1: PHASE in 1 of 2 imaging units",)
+    assert warned.paths == ("rep1: PHASE in 1 of 2 wells or dishes",)
     assert "channel_missing_from_repeats" not in {i.code for i in result.issues}  # one repeat
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
     coverage = manifest["experiment_description"]["channel_coverage"]

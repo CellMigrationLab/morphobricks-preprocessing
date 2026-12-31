@@ -1,0 +1,33 @@
+# The comparison of the biological repeats.
+
+no_values = "no image of the condition has pixels in the channel"
+brightest_pixels = "brightest pixels"
+tissue_only = ["tissue only", "with the glass"]
+percentile = "{high_percentile:g}th percentile"
+offset = """
+The camera's offset and the background are not taken off, so the true fold above the background
+is usually larger."""
+median_of_tissue = """
+Middle brightness: the median of the stained pixels of the image, the bare glass left out, so an
+image with less tissue is not brighter for that."""
+median_of_all = """
+Middle brightness: the median of all pixels of the image, background included, so it also
+depends on how much of the image the sample covers. Brightest pixels: the value that only the
+brightest {percent:.3g} % of the pixels pass (the {intensity}). Fewer pixels than that, such as a
+speck of very bright debris, do not show in it. {OFFSET}"""
+enough_repeats = "with {min_repeats_judged} or more repeats"
+with_a_ratio = "compared (a ratio in at least one measurement)"
+not_assessed = "Not assessed"
+columns = ["condition", "channel", "measurement", "why no ratio"]
+not_assessed_in = "; not assessed in {unassessed:,} {unassessed:condition/conditions}."
+compared_in = "{n} of {n} conditions compared"
+some_not_assessed = "; not assessed in {unassessed}"
+dimmest_in = "{channel}, {measure} ({dimmest} the dimmest in {scope})"
+too_large = "past float64 (more than 1.8e308)"
+fold_in = "{size} in {n} of {compared:,} {compared:condition/conditions} compared"
+dimmest = "; {dimmest} is the dimmest"
+dimmest_in_each = "; {dimmest} is the dimmest in each"
+shared_cause = """
+, so look first at what the images of one repeat share: the day, the staining or the microscope
+settings"""
+every_comparison = "Every comparison"

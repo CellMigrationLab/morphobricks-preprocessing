@@ -14,12 +14,14 @@ from dataclasses import replace
 
 from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
 
+from ._report_text import texts
 from .discovery_report import REPORT_TEXT_FILENAME
 from .intensity import IntensityReport
 from .report_limits import ReportLimits
 from .report_page_findings import StandOut, standing_out
 from .report_page_model import Findings
-from .validation import plural
+
+say = texts("common")
 
 
 def is_listed(item: StandOut) -> bool:
@@ -77,10 +79,12 @@ def smaller_text(smaller: Collection[str], limits: ReportLimits) -> str:
     if not smaller:
         return ""
     differ = "differs" if len(smaller) == 1 else "differ"
-    return (
-        f"{plural(len(smaller), 'image')} {differ} less than {limits.image_fold_limit:g}-fold from "
-        f"the others of the same repeat, or only by a few grey levels: not listed, all in "
-        f"{REPORT_TEXT_FILENAME}."
+    return say(
+        "small_differences",
+        n=len(smaller),
+        differ=differ,
+        image_fold_limit=limits.image_fold_limit,
+        report_text_filename=REPORT_TEXT_FILENAME,
     )
 
 

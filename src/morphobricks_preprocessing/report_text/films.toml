@@ -1,0 +1,31 @@
+# The card with the pictures and graphs of the films.
+
+slow_change = """
+A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the
+biology. Until you know which, a difference in brightness between time points can have any of these
+causes."""
+graph_label = """
+{channel}, brightest pixels: {first} at time point {start} and {last} at time point
+{end}{change}. Lowest {low} (time point {low_place}), highest {high} (time point {high_place})."""
+of_time_points = "of {n} time points"
+dark_pictures = ["The one before", "Dark in {dark}", "The one after"]
+channels_left_out = "The first {channels} of {n} channels."
+no_graph = "No brightness over time: not recorded."
+intro = """
+Each film is shown by its first, middle and last time point, with one grey range. Look for a time
+point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures
+are small and show three time points only, and only the brightness was checked over time: play each
+film from start to end."""
+dark_first = " Films with a dark time point come first, and are shown by it and its neighbours."
+films_left_out = """
+ {n} of {every:,} {every:film/films} are shown, from as many conditions and repeats as there is
+room for; the others are named below."""
+stacks_not_shown = " Z-stacks over time are not shown here: only their first time point is pictured."
+not_shown = "Not shown: {n:,} {n:film/films}"
+title = "Does a film change over time, or hold a faulty time point?"
+pictures_legend = "Film {name}"
+graphs = """
+Each point is one time point: all pixels of the image, background included. {SLOW_CHANGE}
+A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in
+it."""
+assumes = "the light and the exposure stayed the same through each film."

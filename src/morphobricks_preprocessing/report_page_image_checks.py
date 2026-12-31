@@ -13,21 +13,18 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Sequence
 
+from ._report_text import texts
 from .image_check_limits import ZERO_SHARE
 from .image_type import RGB
 from .manifest_volume import VOLUME
-from .report_kit import esc
+from .report_kit import esc, list_html, note_html
 from .report_page_depth import ROWS, first_rows
 from .report_page_design import condition_text, named
 from .report_page_model import About, Action, PageInputs
 from .report_page_objects import percent_text
 from .validation import plural
 
-
-def _stacks(inputs: PageInputs, joined: str) -> str:
-    """Return the Z-stacks kept in 3-D after ``joined``, in a run that has some; else empty."""
-    kept = any(f.image_kind == VOLUME for f in inputs.manifest.files)
-    return f"{joined}Z-stacks kept in 3-D" if kept else ""
+say = texts("image_checks")
 
 
 # Cut off at 0 -------------------------------------------------------------------------------
@@ -46,27 +43,14 @@ def zero_card(inputs: PageInputs) -> list[Action]:
     return [
         Action(
             "check",
-            f"Weak signal may be cut off at 0 in {images} ({channels})",
-            "Many pixels are exactly 0, and many just above it. What was weaker than that may "
-            "be lost, and the background may not be measurable. Some detectors count single "
-            "photons and give true zeros.",
-            (
-                "Is part of the image empty, for example around a tissue core, or was it masked, "
-                "stitched or turned? Then zeros there are normal.",
-                "If not, do not subtract a background and do not compare weak signals in this "
-                "channel. Bright structures can still be measured.",
-                "If you image again: raise the offset of the detector until the empty background "
-                "is above 0.",
-            ),
-            first_rows(
-                ("image", "channel", "pixels at 0"),
+            **say("zeros", images=images, channels=channels),
+            body=first_rows(
+                say("zeros_columns"),
                 [(z.path, z.channel, percent_text(z.share)) for z in found],
                 range(2, 3),
             )
-            + f'<p class="note">Named from {percent_text(ZERO_SHARE)} of the pixels. This limit is '
-            "provisional. A film counts as one image.</p>",
-            ("images",),
-            f"weak signal may be cut off at 0 in {images}",
+            + note_html(say("zeros_note", zero_share=percent_text(ZERO_SHARE))),
+            sections=("images",),
             about=About(
                 "signal_cut_at_zero",
                 images=tuple(z.path for z in found),
@@ -79,19 +63,18 @@ def zero_card(inputs: PageInputs) -> list[Action]:
 def zero_text(inputs: PageInputs) -> str:
     """Return what the check of pixels at 0 looked at."""
     if inputs.manifest.image_type == RGB:
-        return "not looked for in colour images."
+        return say("zeros_colour")
     if not inputs.groups.summaries and not inputs.groups.zeros:
-        return "not looked for: there are no histograms to read it from."
+        return say("zeros_no_histograms")
     cut = {z.path for z in inputs.groups.zeros if not z.filled}
     filled = {z.path for z in inputs.groups.zeros if z.filled} - cut
-    text = f"{plural(len(cut), 'image')} to look at." if cut else "none found."
+    text = say("zeros_look", n=len(cut)) if cut else f"{say('none_found')}."
     if filled:
-        text += (
-            f" In {plural(len(filled), 'image')} many pixels are 0 but almost none just above "
-            "it: they look filled in, as outside a mask or around a stitched image, and are not "
-            "named."
-        )
-    return f"{text} Not looked for in decimal numbers{_stacks(inputs, ' and in ')}."
+        text += say("zeros_filled", names=named(sorted(filled)))
+    decimal = not inputs.manifest.dtype.startswith(("uint", "int"))
+    stacks = any(f.image_kind == VOLUME for f in inputs.manifest.files)
+    unread = [say("decimal")] * decimal + [say("z_stacks_in_3d")] * stacks
+    return text + (say("zeros_decimal", those=" and in ".join(unread)) if unread else "")
 
 
 # The same image twice -----------------------------------------------------------------------
@@ -119,12 +102,12 @@ def _twice_title(inputs: PageInputs, found: Sequence[Sequence[str]]) -> str:
         alike = sum(_rank(inputs, paths) == worst for paths in found)
         word = ("condition", "repeat")[worst]
         if alike > 1:
-            return f"{alike:,} images are in more than one {word}"
+            return say("copies_across", alike=alike, word=word)
         count = len(_spread(inputs, found[0])[worst])
-        return f"The same image is in {'two' if count == 2 else count} {word}s"
+        return say("copies_two", count="two" if count == 2 else count, word=word)
     if len(found) > 1:
-        return f"{len(found):,} images are there more than once"
-    return f"The same image is there {len(found[0])} times"
+        return say("copies_many", n=len(found))
+    return say("copies_one", n=len(found[0]))
 
 
 def _twice_item(inputs: PageInputs, paths: Sequence[str]) -> str:
@@ -132,7 +115,7 @@ def _twice_item(inputs: PageInputs, paths: Sequence[str]) -> str:
     worst = _rank(inputs, paths)
     where = f" ({('conditions', 'repeats')[worst]} " if worst < 2 else ""
     where += f"{named(_spread(inputs, paths)[worst])})" if where else ""
-    return f"<li>{esc(' = '.join(paths) + where)}</li>"
+    return " = ".join(paths) + where
 
 
 def copies(inputs: PageInputs) -> list[list[str]]:
@@ -154,26 +137,18 @@ def twice_card(inputs: PageInputs) -> list[Action]:
     if not found:
         return []
     more = len(found) - ROWS
-    items = "".join(_twice_item(inputs, paths) for paths in found[:ROWS])
-    items += f"<li>and {more:,} more</li>" if more > 0 else ""
+    items = [_twice_item(inputs, paths) for paths in found[:ROWS]]
+    items += [say("more", more=more)] if more > 0 else []
     count = plural(sum(map(len, found)), "file")
     title = _twice_title(inputs, found)
     return [
         Action(
             "check",
-            title,
-            f"{count} are exact copies of each other. The same cells are then counted more than "
-            "once, and where the copies lie in different conditions or repeats, one of them is in "
-            "the wrong place.",
-            (
-                "Find out which name is right, and whether another image was lost when the files "
-                "were copied.",
-                "Put the missing image back or leave the extra copy out, then run preprocessing "
-                "again.",
-            ),
-            f"<ul>{items}</ul>",
-            ("images",),
-            title[0].lower() + title[1:],
+            **say("copies", count=count),
+            title=title,
+            body=list_html(items),
+            sections=("images",),
+            short=title[0].lower() + title[1:],
             about=About("same_image_twice", images=tuple(p for paths in found for p in paths)),
         )
     ]
@@ -183,20 +158,17 @@ def twice_text(inputs: PageInputs) -> str:
     """Return what the search for copies looked at."""
     known = sum(f.content_sha256 is not None for f in inputs.manifest.files)
     if not known:
-        return "not looked for: the run did not record the fingerprints of the files."
+        return say("copies_not_known")
     found = copies(inputs)
-    said = f"{plural(sum(map(len, found)), 'file')} to look at" if found else "none found"
-    return (
-        f"{said}, of {plural(known, 'file')}. Only exact copies of a file are found, not an image "
-        "saved again by another program."
-    )
+    said = say("copies_look", n=sum(map(len, found))) if found else say("none_found")
+    return say("copies_note", said=said, known=known)
 
 
 def image_checks_html(inputs: PageInputs) -> str:
     """Return one line per check of single images: what it found and what it did not look at."""
     lines = (
-        ("Weak signal cut off at 0", zero_text(inputs)),
-        ("The same image twice", twice_text(inputs)),
+        (say("zeros_check"), zero_text(inputs)),
+        (say("copies_check"), twice_text(inputs)),
     )
     return "".join(f"<p><strong>{esc(name)}:</strong> {esc(text)}</p>" for name, text in lines)
 

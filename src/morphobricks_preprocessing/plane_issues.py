@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .codec_bounds import FIX
-from .validation import ValidationIssue, error, plural, warning
+from .validation import ValidationIssue, error, plural, told
 
 if TYPE_CHECKING:
     from .planes import PlaneLayout
@@ -20,25 +20,13 @@ def _blocks_issue(
 ) -> ValidationIssue:
     """Return the warning naming images whose planes are read in blocks."""
     largest = format_bytes(max(layout.memory_estimate for _, layout in blocked))
-    images, limit = plural(len(blocked), "image"), format_bytes(memory_limit)
-    if measure:
-        message = (
-            f"The planes of {images} are too large to measure whole "
-            f"within the limit of {limit}: one channel and its histogram "
-            f"would need up to {largest}, so blocks are read (exactly the same "
-            "histograms). Reading all channels without a histogram needs another amount."
-        )
-    else:
-        message = (
-            f"The planes of {images} are too large to read whole within the limit of {limit}: "
-            f"one plane would need up to {largest}, so blocks are read (exactly the same pixels)."
-        )
-    return warning(
+    return told(
         "planes_read_in_blocks",
-        message,
         [rel for rel, _ in blocked],
-        "Nothing needs to be done. To read the planes whole, which is faster, raise "
-        f"the memory limit to {largest} or more if this computer has enough memory.",
+        text="planes_measured_in_blocks" if measure else "",
+        n=len(blocked),
+        limit=format_bytes(memory_limit),
+        largest=largest,
     )
 
 

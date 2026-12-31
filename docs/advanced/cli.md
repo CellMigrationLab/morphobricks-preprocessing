@@ -556,9 +556,10 @@ Under **Notes** it lists the checks that could not be made (for example the repe
 of a condition with only one biological repeat); these are not warnings. It draws no plots
 (the report page, `report.html`, does).
 
-Then it prints the channel check: each imaging unit's channels compared with the same channels
-of the other units of its condition (a treatment effect is not reported when the condition has
-at least 3 other units). It gives these warnings, and lists the channels it could not check:
+Then it prints the channel check: the channels of each well or dish compared with the same
+channels of the other wells or dishes of its condition (a treatment effect is not reported when
+the condition has at least 3 others). It gives these warnings, and lists the channels it could
+not check:
 
 - `channel_unlike_others`: a channel does not look like the same channel elsewhere.
 - `possible_channel_swap`: for example "channels DAPI and GFP look swapped".

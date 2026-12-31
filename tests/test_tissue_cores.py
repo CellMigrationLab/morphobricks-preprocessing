@@ -238,7 +238,7 @@ def test_the_report_shows_the_numbers_and_asks_to_check_them(tmp_path, calibrate
     picture = card[: card.index("</figure>")]
     assert "In Cores, look for dirt with a number, two cores with one number" in page
     assert "Look for tissue that is left out" in page
-    assert "A cell without an outline is not counted." in page  # it holds nuclei too
+    assert "An object without an outline is not counted." in page  # it holds nuclei too
     inputs = first_card.call_args.args[0]
     alone = tuple(m for m in inputs.masks.declared if m[0] != "Nuclei")
     inputs = dataclasses.replace(inputs, masks=dataclasses.replace(inputs.masks, declared=alone))

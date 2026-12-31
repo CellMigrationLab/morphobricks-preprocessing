@@ -1,0 +1,5 @@
+# The vendored text scan: do not edit; regenerate with MorphoBricks-Spec tools/vendor_changelog.py --tool text_outside_bank.
+repository = "https://github.com/CellMigrationLab/MorphoBricks-Spec"
+commit = "5055f1e54db9723170fc7c708cf85e84172dd3a2"
+source = "tools/text_outside_bank.py"
+blob = "8cb8c78b54dd86670519342ce18ba6d135d6269c"

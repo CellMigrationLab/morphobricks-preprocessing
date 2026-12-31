@@ -23,6 +23,7 @@ from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 from morphobricks_normalization.summaries import ImageSummary
 
+from ._report_text import texts
 from .camera_limit import CameraLimit, Highest
 from .channel_identity_model import ChannelIdentityReport
 from .description import Description
@@ -34,8 +35,11 @@ from .mask_follow import Follows
 from .mask_scan import MaskReport
 from .notebook_values import natural_key
 from .plane_copies import ChannelCopies
+from .report_kit import answer_html, esc, reading_html
 from .report_limits import ReportLimits
 from .zero_cut import ZeroCut
+
+say = texts("common")
 
 RUN = "run"
 """Findings computed by the run that wrote the page's generation."""
@@ -44,8 +48,8 @@ RECOMPUTED = "recomputed"
 UNAVAILABLE = "unavailable"
 
 CHECKED = "checked"
-NOT_CHECKED = "not yet checked"
-NO_LONGER = "validation no longer applies"
+NOT_CHECKED = say("not_yet_checked")
+NO_LONGER = say("no_longer")
 REFUSED = "refused"
 
 
@@ -117,7 +121,7 @@ class MaskPage:
     cores: Mapping[str, Mapping[str, Mapping]] = field(default_factory=dict)
 
 
-LEFT_OUT = "it is over the page's limits for pictures"
+LEFT_OUT = say("left_out")
 """Why a picture is not shown when the others took the room for pictures."""
 
 
@@ -254,6 +258,29 @@ class Action:
 
 
 @dataclass(frozen=True)
+class Overview:
+    """One card with figures: its ``title`` is a question and ``answer`` the short answer.
+
+    ``body`` is markup; ``how`` and ``assumes`` are folded below it.
+    """
+
+    key: str
+    title: str
+    answer: str
+    body: str
+    how: str = ""
+    assumes: str = ""
+
+    @property
+    def card(self) -> str:
+        """The question, the answer, the figures, then how to read them (markup)."""
+        return (
+            f'<section class="card overview" id="{self.key}"><h2>{esc(self.title)}</h2>'
+            f"{answer_html(self.answer)}{self.body}{reading_html(self.how, self.assumes)}</section>"
+        )
+
+
+@dataclass(frozen=True)
 class Curve:
     """One biological repeat's cumulative intensity distribution in one channel, thinned."""
 
@@ -277,18 +304,18 @@ class RepeatGroups:
 
     summaries: tuple = ()
     curves: Mapping[str, tuple[Curve, ...]] = field(default_factory=dict)
-    note: str = "No pooled values: the page was built without the histogram rows."
+    note: str = say("no_pooled_values")
     times: Mapping[str, tuple[ImageSummary, ...]] = field(default_factory=dict)
     limits: tuple[CameraLimit, ...] = ()
     zeros: tuple[ZeroCut, ...] = ()
     highest: tuple[Highest, ...] = ()
 
 
-ALL_IMAGES, NO_REPEATS = "all images", "not described"
+ALL_IMAGES, NO_REPEATS = say("all_images")
 """Said in place of a condition and a biological repeat that nobody described."""
 _UNNAMED = (
-    (f"condition '{SINGLE}', biological repeat '{SINGLE}'", "this run"),
-    (f", biological repeat '{SINGLE}'", ""),
+    say("single", single=SINGLE),
+    say("single_repeat", single=SINGLE),
 )
 """How the recorded messages name them, and what the page says instead."""
 
@@ -338,7 +365,7 @@ class PageInputs:
     qc_rows: tuple[QcRow, ...] | None = None
     masks: MaskPage = field(default_factory=MaskPage)
     pictures: Mapping[str, Picture] = field(default_factory=dict)
-    written_by: str = "the run"
+    written_by: str = say("run")
     run_report_note: str = ""
     qc_note: str = ""
     roots: tuple[str, ...] = ()

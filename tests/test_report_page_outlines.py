@@ -53,8 +53,8 @@ from report_page_fixtures import intensity, render_page, with_findings
 EACH = 6
 OUTLINES = ">outlines</th>"
 COMPARE = (
-    "You can compare the cells themselves (exploratory). An image with few cells then adds "
-    "little to the result. To say that a difference is reproducible, compare at least 3 "
+    "You can compare Cells, Nuclei with each other (exploratory). An image with few of them "
+    "then adds little to the result. To say that a difference is reproducible, compare at least 3 "
     "biological repeats."
 )
 
@@ -147,7 +147,10 @@ def test_each_condition_says_no_warning_or_not_checked_with_the_limit(inputs):
     assert "<td>-</td>" not in first and "at least 1.5" in first
     results = [last(card.body, c) for c in ("ctrl", "drug", "faint", "near")]
     assert results == ["no warning", "please check", "not checked", "no warning"]
-    assert "at least 1.5 times the lowest condition" in card.body and "time-lapses" in card.body
+    assert (
+        "at least 1.5 times that of the lowest condition" in card.body
+        and "films, Z-stacks" in card.body
+    )
     follows = tuple(
         replace(f, covered=0.01) if f.mask_id == "Nuclei" else f for f in page.follows.found
     )  # as nucleoli on a nuclear stain: they cover it nowhere, so nothing says what is usual
@@ -171,7 +174,7 @@ def test_no_warning_on_outlines_is_not_read_as_no_warning_at_all(inputs):
     first = experiment_card(page)
     assert OUTLINES in first and ">please check</th>" not in first
     row = next(r for r in first.split("<tr>") if r.startswith("<td>hazy</td>"))
-    assert "<td>no warning</td>" in row
+    assert ">no warning</td>" in row
     assert "about the outlines only" in first and "such as its background" in first
 
 
@@ -196,12 +199,12 @@ def test_the_users_limits_decide_what_is_clear_and_what_is_not_outlined(inputs):
     assert missing_outlines(page, ["Cells"]) == []
     clear = replace(page, limits=ReportLimits(clear_stain_limit=0.5))
     assert [m.conditions for m in missing_outlines(clear, ["Cells"])] == [("drug",)]
-    assert "at least 1.5, and at least 1.5 times the lowest" in render_page(clear, ())
+    assert "at least 1.5 times the outlined area, and this ratio" in render_page(clear, ())
     assert "(otsu_separation of 0.5 or less in image_qc.csv)" in render_page(clear, ())
     higher = replace(page, limits=replace(clear.limits, outlined_area_fold_limit=1.8))
     assert missing_outlines(higher, ["Cells"]) == []
     lower = replace(page, limits=replace(clear.limits, outlined_area_fold_limit=1.4))
-    assert "at least 1.4, and at least 1.4 times the lowest" in render_page(lower, ())
+    assert "this ratio is at least 1.4 times that of" in render_page(lower, ())
 
 
 @pytest.mark.parametrize("clear", [0.45, 0.62, None])
@@ -214,9 +217,8 @@ def test_a_faint_image_whose_threshold_splits_the_noise_is_not_compared(inputs, 
     )
     page = replace(page, qc_rows=rows)
     assert missing_outlines(page, ["Cells"]) == []
-    assert "could not be checked for Cells and Nuclei in drug (0 of 6 images)." in render_page(
-        page, ()
-    ).replace("Cells, Nuclei in", "Cells and Nuclei in")
+    said = "not checked for Cells, Nuclei in drug (0 of 6 images): fewer than"
+    assert said in render_page(page, ())
 
 
 def test_a_movie_a_stack_and_a_colour_image_are_not_compared(inputs):
@@ -252,8 +254,8 @@ LARGER = "the bright area is much larger (at least 1.5 times) than the outlines 
 def test_outlines_smaller_than_the_stain_in_every_condition_are_one_plain_line(inputs):
     page = experiment(inputs, {"ctrl": 1.6, "drug": 4.0})
     first = experiment_card(page)
-    assert first.count(f"<li>In every condition, {LARGER}") == 1
-    assert "This can be normal" in first and "missed everywhere: look at a few images." in first
+    assert first.count(f"<p>In every condition, {LARGER}") == 1
+    assert "This can be normal" in first and "missed everywhere: a few images show which." in first
     assert objects_card(page) == [] and OUTLINES not in first  # a fact, no warning
     calm = experiment(inputs, {"ctrl": 1.4, "drug": 1.4})
     assert [a.title for a in actions(page, ())] == [a.title for a in actions(calm, ())]
@@ -373,7 +375,7 @@ def test_many_cells_without_a_nucleus_have_a_card_with_the_worst_images(inputs):
     assert "drug 20 %" in card.found and "ctrl 0 %" in card.found
     rows = [r for r in card.body.split("<tr>") if r.startswith("<td>drug/")]
     assert rows[0].startswith("<td>drug/day1/01.tif</td>") and len(rows) == 5
-    assert "outside the plane or outside the image" in card.steps[-1]
+    assert "outside the slice or outside the image" in card.steps[-1]
     assert card.title in [a.title for a in actions(page, ())]
 
 

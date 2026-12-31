@@ -29,7 +29,7 @@ from ..manifest import MANIFEST_FILENAME
 from ..manifest_versions import MANIFEST_VERSION, is_later
 from ..required_description import is_published
 from ..run_folder_errors import GIVE_AGAIN, VERSION, run_folder_version_newer
-from ..validation import ValidationIssue, error, warning
+from ..validation import ValidationIssue, error, told
 
 NEWER_RUN = VERSION
 """The code of an output folder whose run was made by a newer preprocessing:
@@ -104,14 +104,13 @@ def older_run_issues(output: Path) -> list[ValidationIssue]:
     manifest = Path(output) / MANIFEST_FILENAME
     shown = found if isinstance(found, str) else repr(found)
     return [
-        warning(
+        told(
             VERSION,
-            f"{VERSION}: {manifest} was written by another preprocessing (run manifest version "
-            f"{shown}; this one reads {MANIFEST_VERSION}). The axes, excluded images, masks "
-            "folder and settings of that run are not taken over: an image it left out is analysed "
-            "unless you exclude it again.",
             [manifest.as_posix()],
-            GIVE_AGAIN.strip(),
+            manifest=manifest,
+            found=shown,
+            reads=MANIFEST_VERSION,
+            give_again=GIVE_AGAIN.strip(),
         )
     ]
 

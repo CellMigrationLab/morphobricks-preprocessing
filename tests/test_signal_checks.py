@@ -11,6 +11,7 @@ from morphobricks_normalization.records import PlaneRecord
 
 from described_tree import run_described
 from morphobricks_preprocessing import signal_checks
+from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.axes import prefill_mapping
 from morphobricks_preprocessing.he_tissue_array import he_tissue_mask_array
 from morphobricks_preprocessing.he_tissue_rule import BRIGHTNESS, joint_histogram, rule_record
@@ -463,4 +464,4 @@ def test_shares_near_all_pixels_are_written_as_numbers():
 def test_one_image_with_little_tissue_has_a_title_of_its_own():
     assert ONE_TITLE["tissue_mostly_lost"].startswith("1 image with much less tissue")
     assert CHECK_TITLES["tissue_mostly_lost"].startswith("Images with much less tissue")
-    assert "little tissue" in signal_checks.LOST_ACTION
+    assert "little tissue" in texts("warnings")("tissue_mostly_lost.action")

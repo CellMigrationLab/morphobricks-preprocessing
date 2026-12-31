@@ -25,6 +25,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from ._report_text import texts
 from .channel_identity import check_channel_identity
 from .description import Description
 from .discovery_report import REPORT_FILENAME, WRITTEN
@@ -71,21 +72,16 @@ from .tissue_cores import recorded_cores
 from .validation import ValidationIssue
 from .versions import other_versions
 
+say = texts("source")
+
 logger = logging.getLogger(__name__)
 
 PARTS_ERRORS = (PartsUnusable, AttributeError, TypeError, ImportError)
 """What sends the table to the whole read: a table the parts cannot give, or a normalization
 internal the parts use that was renamed or changed (``AttributeError``, ``TypeError``,
 ``ImportError``)."""
-RUN_NOTE = (
-    "The run's own report is no longer in the output folder (a later folder check or a stopped "
-    "run replaced it), so its warnings cannot be shown here; run preprocessing again to see "
-    "them."
-)
-RELATIONSHIPS_AT_RUN = (
-    "A page written by a run cannot tell which masks mask_relationships.json was computed "
-    "from, so no relationship is shown as this dataset's: run the mask step to see them."
-)
+RUN_NOTE = say("run_note")
+RELATIONSHIPS_AT_RUN = say("relationships_at_run")
 
 
 RUN_OWN = Path("<the run's own report>")
@@ -125,7 +121,7 @@ def page_inputs(
         limits=findings.intensity.limits,
         qc_rows=tuple(sorted(qc, key=QcRow.order)),
         masks=masks,
-        written_by="the run",
+        written_by=say("run"),
         roots=tuple(roots),
         records_used=_records_used(manifest, sha256, masks, RUN_OWN),
         groups=groups or RepeatGroups(),
@@ -150,7 +146,7 @@ def _records_used(
     if manifest.experiment_design_sha256:
         used.append(("experiment_design.csv", manifest.experiment_design_sha256))
     if report == RUN_OWN:  # the run's own report, from memory, written in the same generation
-        used.append((REPORT_FILENAME, "this run's own, written with this page"))
+        used.append((REPORT_FILENAME, say("this_runs_own")))
     elif report is not None and report.is_file() and not report.is_symlink():
         used.append((REPORT_FILENAME, file_sha256(report)))
     used.append((REPRESENTATION_FILENAME, masks.record_sha256 or "none"))
@@ -189,7 +185,7 @@ def mask_page(
     for entry in recorded:
         if not any(mask.source_type == entry["type"] for mask in declared.values()):
             # Recorded but declared by no mask of the description: never shown as checked.
-            why = "no mask of the published description has this source type"
+            why = say("no_such_mask")
             files.append(
                 MaskFileState(entry["type"], entry["path"], entry["image"], NOT_CHECKED, why)
             )
@@ -212,11 +208,7 @@ def mask_page(
                 stale = changed or _stale(table, mask_id, mask, entry["path"])
                 state = NO_LONGER if stale else NOT_CHECKED
             if state == NO_LONGER:
-                message = (
-                    "the file changed, or is missing, since the run recorded it"
-                    if changed
-                    else "the check on record is of an earlier file or declaration"
-                )
+                message = say("file_changed") if changed else say("check_of_earlier")
             found = MaskFileState(mask_id, entry["path"], entry["image"], state, message, changed)
             files.append(found)
     report, note = relationships
@@ -414,7 +406,7 @@ def _page_from(
         limits=limits,
         qc_rows=qc,
         masks=mask_states,
-        written_by="the mask step",
+        written_by=say("mask_step"),
         roots=tuple(r for r in roots if r),
         records_used=_records_used(
             manifest, sha256, mask_states, output / REPORT_FILENAME if report else None
@@ -426,7 +418,7 @@ def _page_from(
 def _groups(rows: _Rows, findings: Findings) -> RepeatGroups:
     """Pool each repeat only when the checks could be recomputed with the recorded versions."""
     if findings.intensity is None:
-        return RepeatGroups(note=f"No pooled values: {findings.reason}")
+        return RepeatGroups(note=say("no_pooled_because", reason=findings.reason))
     return rows.groups()
 
 
@@ -479,17 +471,12 @@ def _unavailable(manifest: object) -> Findings | None:
     if manifest.intensity_checks is None or manifest.channel_identity is None:
         return Findings(
             UNAVAILABLE,
-            reason="Not shown: the run manifest does not record the limits of the checks.",
+            reason=say("limits_not_recorded"),
         )
     if differ:
         return Findings(
             UNAVAILABLE,
-            reason=(
-                "Not shown: the run was made with "
-                + ", ".join(differ)
-                + ", so findings computed now would not be the run's. Run preprocessing again "
-                "to see them."
-            ),
+            reason=say("other_versions", versions=", ".join(differ)),
         )
     return None
 

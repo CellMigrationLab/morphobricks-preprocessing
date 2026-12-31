@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 
-from .validation import ValidationIssue, agree, error, plural, warning
+from .validation import ValidationIssue, agree, error, plural, told
 
 _PLANE_NAMES = {"T": "time points"}
 """What the planes along each dimension are called in messages."""
@@ -176,17 +176,7 @@ def image_size_issues(sizes: Mapping[str, tuple[int, int]]) -> list[ValidationIs
     if len(set(sizes.values())) < 2:
         return []
     summary, minority = breakdown(sizes, lambda shape: " x ".join(str(n) for n in shape))
-    return [
-        warning(
-            "different_sizes",
-            "The images have different widths or heights (height x width in pixels): "
-            f"{summary}. They can still be processed together.",
-            minority,
-            "No action needed if the sizes are expected, for example images cropped "
-            "differently. Otherwise check that these images were acquired with the same "
-            "camera settings.",
-        )
-    ]
+    return [told("different_sizes", minority, summary=summary)]
 
 
 def plane_count_issues(counts: Mapping[str, Mapping[str, int]]) -> list[ValidationIssue]:
@@ -217,17 +207,7 @@ def plane_count_issues(counts: Mapping[str, Mapping[str, int]]) -> list[Validati
     if not differing:
         return []
     return [
-        warning(
-            "different_plane_counts",
-            "The images have different numbers of planes ("
-            + "; ".join(descriptions)
-            + "). Every plane is still analysed, but images with more planes weigh more "
-            "in pooled statistics.",
-            sorted(set(differing)),
-            "No action needed if this is expected, for example time series of different "
-            "lengths. Otherwise check that these images were acquired with the same "
-            "time points.",
-        )
+        told("different_plane_counts", sorted(set(differing)), described="; ".join(descriptions))
     ]
 
 

@@ -21,6 +21,7 @@ from typing import Any
 
 from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
 
+from ._report_text import texts
 from .frame_intervals import interval_rows
 from .image_type import RGB
 from .manifest_files import FileEntry
@@ -28,14 +29,14 @@ from .manifest_volume import VOLUME
 from .report_kit import table_html
 from .report_page_findings import StandOut, standing_out
 from .report_page_model import Action, PageInputs
-from .validation import agree, plural
+
+say = texts("front")
 
 _TIME = re.compile(r"(?<=[_\-. ])t(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
 """A time point in an image's name, such as ``embryo1_t051``."""
 _SLICE = re.compile(r"(?<=[_\-. ])z(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
 """A slice in an image's name, such as ``embryo1_z07``."""
-KEEP = "Do not leave a time point out only because it is listed: a sample changes with time."
-LOOK = f"Look at it beside the time points before and after it. {KEEP}"
+LOOK = say("look")
 """The advice for one listed time point, in place of the image check's own."""
 SERIES = 3
 """Images whose names differ only in the time point (or slice), from which they are one recording
@@ -53,8 +54,8 @@ def _span(values: Sequence[int]) -> str:
 def _who(some: Sequence[FileEntry], files: Sequence[FileEntry]) -> str:
     """Return the start of a sentence on ``some`` of the images, up to its verb."""
     if len(some) < len(files):
-        return f"{len(some)} of the {len(files)} images {'is' if len(some) == 1 else 'are each'}"
-    return "The image is" if len(files) == 1 else "Every image is"
+        return say("some_images", n=len(some), files=len(files))
+    return say("the_image_is") if len(files) == 1 else say("every_image_is")
 
 
 def series_facts(inputs: PageInputs) -> list[str]:
@@ -64,24 +65,21 @@ def series_facts(inputs: PageInputs) -> list[str]:
     stacks = [f for f in files if f.z_count > 1]
     if movies:
         found.append(
-            f"{_who(movies, files)} a movie: {_span([f.t_count for f in movies])} time points."
+            say("films", films=_who(movies, files), t_count=_span([f.t_count for f in movies]))
         )
         rows = interval_rows(inputs.run_report or {})
-        if lacking := sum(time == "not recorded" for _, _, time, _ in rows):
+        if lacking := sum(time == say("not_recorded") for _, _, time, _ in rows):
             found.append(
-                "The time between time points is not recorded"
-                + (f" in {lacking} of {len(movies)} movies" if len(movies) > 1 else "")
-                + ": without it, no speed can be given."
+                say("interval_not_known")
+                + (say("in_some_films", lacking=lacking, n=len(movies)) if len(movies) > 1 else "")
+                + say("no_speed")
             )
     if stacks:
         found.append(
-            f"{_who(stacks, files)} a Z-stack: {_span([f.z_count for f in stacks])} slices."
+            say("stacks", stacks=_who(stacks, files), z_count=_span([f.z_count for f in stacks]))
         )
     if recordings := named_series(inputs):
-        found.append(
-            f"By their names, {plural(sum(map(len, recordings)), 'image')} are time points of "
-            f"{plural(len(recordings), 'recording')}."
-        )
+        found.append(say("series_by_name", n=sum(map(len, recordings)), films=len(recordings)))
     if note := slices_note(f.relative_path for f in files):
         found.append(note)
     return found
@@ -95,11 +93,7 @@ def slices_note(paths: Iterable[str]) -> str | None:
     apart = series_of(paths, _SLICE)
     if not apart:
         return None
-    return (
-        f"By their names, {plural(sum(map(len, apart)), 'image')} look like slices of "
-        f"{plural(len(apart), 'Z-stack')}. Each counts as an image of its own: to keep a stack "
-        "together, save it as one file."
-    )
+    return say("slices_by_name", n=sum(map(len, apart)), apart=len(apart))
 
 
 def named_series(inputs: PageInputs) -> list[list[str]]:
@@ -182,28 +176,28 @@ def series_card(found: Sequence[StandOut], total: int, unseen: str = "") -> list
         (
             i.path,
             i.channel,
-            "-" if i.ratio is None else f"{i.bound} {i.ratio:.2g}x the others".strip(),
+            "-"
+            if i.ratio is None
+            else say("times_the_others", bound=i.bound, ratio=i.ratio).strip(),
         )
         for i in found
     ]
     return [
         Action(
             "know",
-            f"{plural(len(found), 'time point')} {agree(found, 'differs', 'differ')} in brightness "
-            "from the rest of the repeat",
-            f"{len(found)} of {plural(total, 'image')}. By their names these images are time "
-            "points of recordings. A sample changes with time (cells divide, tissue grows), so "
-            "they are not listed as images that may be faulty.",
-            (
-                "Look at brightness along each recording, in the card on films"
-                + (f" (no room there for {unseen}: play these yourself)" if unseen else "")
-                + ". One time point unlike those before and after it can be a fault; a slow "
-                "change can be the sample, the dye or bleaching.",
-                KEEP,
+            **say("time_points", n=len(found), total=total),
+            steps=(
+                say("see_films_card")
+                + (say("no_room", unseen=unseen) if unseen else "")
+                + say("one_unlike"),
+                say("keep"),
             ),
-            f"<details><summary>The {plural(len(found), 'time point')}</summary>"
-            f"{table_html(('image', 'channel', 'brightness'), rows)}</details>",
-            ("images",),
+            body=table_html(
+                ("image", "channel", "brightness"),
+                rows,
+                fold=say("time_points_all", n=len(found)),
+            ),
+            sections=("images",),
         )
     ]
 
@@ -220,20 +214,13 @@ def is_projection(inputs: PageInputs) -> bool:
 def _unread_in_stacks(files: Sequence[FileEntry]) -> str:
     """Return what no check looks at in the kept Z-stacks of ``files``."""
     movies = any(f.t_count > 1 for f in files if f.image_kind == VOLUME)
-    return "brightness, saturation, uneven light, dark or empty slices" + (
-        " and time points" if movies else ""
-    )
+    return say("stack_checks") + (say("and_time_points") if movies else "")
 
 
 def _project_first(files: Sequence[FileEntry]) -> str:
     """Return how to have kept Z-stacks checked: a run on their maximum projection."""
     zarr = any(f.relative_path.endswith(".zarr") for f in files if f.image_kind == VOLUME)
-    return (
-        "Make a maximum projection"
-        + (" (OME-Zarr: in another program, such as Fiji)" if zarr else "")
-        + ", run preprocessing on it and read that page first. Then go through the slices of the "
-        "Z-stacks: a projection can hide a lost one."
-    )
+    return say("project") + (say("project_zarr") if zarr else "") + say("project_then")
 
 
 def not_looked_at(inputs: PageInputs) -> str:
@@ -245,29 +232,29 @@ def not_looked_at(inputs: PageInputs) -> str:
     files, intensity = inputs.manifest.files, inputs.findings.intensity
     stacks = [f for f in files if f.image_kind == VOLUME]
     if stacks:
-        within = " in the Z-stacks" if len(stacks) < len(files) else ""
+        within = say("z_stacks") if len(stacks) < len(files) else ""
         found = [_unread_in_stacks(files) + within]
     else:
-        found = ["brightness and saturation"] if intensity is None else []
+        found = [say("brightness_saturation")] if intensity is None else []
     if len(stacks) < len(files):
         if intensity is not None and inputs.manifest.image_type == RGB:
-            found.append("uneven light and signal cut off at 0, in colour images")
+            found.append(say("colour_checks"))
         if intensity is not None and intensity.not_compared()[0]:
-            few = f"fewer than {intensity.settings.min_images} images"
-            found.append(f"differences between images where a repeat has {few}")
+            few = say("few_images", min_images=intensity.settings.min_images)
+            found.append(say("between_images", few=few))
         if any(f.t_count > 1 for f in files):
-            found.append("blurred or shifted time points")
+            found.append(say("blurred_times"))
         if is_projection(inputs):
-            found.append("slices lost in the stacks before they were projected")
+            found.append(say("lost_slices"))
     if inputs.masks.files:
-        found.append("whether the outlines fit the images")
+        found.append(say("outlines_fit"))
     return "; ".join(found)
 
 
 def not_looked_text(inputs: PageInputs) -> str:
     """Return :func:`not_looked_at` as the page's sentence; empty when there is nothing."""
     gap = not_looked_at(inputs)
-    return f"Not looked at: {gap}." if gap else ""
+    return say("not_looked", gap=gap) if gap else ""
 
 
 def not_checked(inputs: PageInputs) -> tuple[str, ...]:
@@ -281,29 +268,25 @@ def quality_gap(inputs: PageInputs) -> str:
     stacks = sum(f.image_kind == VOLUME for f in files)
     movies = any(f.t_count > 1 for f in files)
     if stacks == len(files):
-        why = "these are Z-stacks kept in 3-D" + (" and movies" if movies else "")
-        return (
-            f"Image quality not checked: {why}, so {_unread_in_stacks(files)} were not checked. "
-            f"{_project_first(files)}"
+        why = say("why_stacks") + (say("and_films") if movies else "")
+        return say(
+            "quality_not_checked",
+            why=why,
+            files=_unread_in_stacks(files),
+            project=_project_first(files),
         )
     parts = []
     if inputs.findings.intensity is None or inputs.qc_rows is None:
-        parts.append("the measures of brightness or of image quality are not available")
+        parts.append(say("no_measures"))
     if stacks:
-        parts.append(f"{_unread_in_stacks(files)} were not checked in {plural(stacks, 'Z-stack')}")
+        parts.append(say("stacks_not_checked", files=_unread_in_stacks(files), stacks=stacks))
     if movies:
-        parts.append(
-            "each movie was judged as a whole, and over time only its brightness was checked: a "
-            "blurred or shifted time point is not seen"
-        )
+        parts.append(say("films_as_a_whole"))
     if is_projection(inputs):
-        parts.append(
-            "the images are Z projections: a slice lost in a stack does not show, so go through "
-            "the slices of some stacks"
-        )
+        parts.append(say("projections"))
     if not parts:
         return ""
-    text = f"Image quality not fully checked: {'; '.join(parts)}."
+    text = say("quality_partly_checked", parts="; ".join(parts))
     return f"{text} {_project_first(files)}" if stacks else text
 
 

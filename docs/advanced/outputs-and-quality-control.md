@@ -58,11 +58,12 @@ notebook, Python or the command line. Open it in any web browser; it needs no ne
 other file, so you can send it to a colleague. The mask step writes it again with its results; while it runs, the page is marked as possibly
 outdated.
 
-It starts with **The experiment**: the size of the images, the channels in the order of the file, and
+It starts with **What is in this experiment?**: a short answer (what the number of repeats allows, and how many
+things there are to look at), the size of the images, the channels in the order of the file, and
 for each condition its repeats, images, outlines per image and flagged images, and, with a warning on the outlines of a condition, a column "outlines", which says nothing of other warnings. Then come what to
 look at before you analyse, what was checked, and one card for each finding, with pictures. The
 details follow, folded: the recorded data, whether the stains are in the right order (channel
-identity), the biological repeats, the images to check, the image measures for image analysts, the
+identity), the biological repeats, the images that need a look, the image measures for image analysts, the
 masks, the conditions, what the page cannot tell, and the provenance. Each section carries two kinds of
 label: what was found (no warnings, please check, problem) and how much could be checked
 (partly checked, not checked). A green label means every applicable check was made and found
@@ -70,9 +71,12 @@ nothing; with too few images or repeats, the section says the check was not made
 never green: "Fit not checked" means the files hold the kind of mask you declared, but nobody
 checked that the outlines fit the images.
 
+Every section is a question. A short answer comes first, then the figure or the table, then a fold,
+"How to read this, and what it assumes".
+
 "What was checked" starts with **Can conditions be compared?** The answer says only whether there are
-enough biological repeats, never that the images are comparable: solve the cards listed under it
-first. You can always compare cells or images between conditions, as an
+enough biological repeats, never that the images are comparable: the cards listed
+under it say what can look like a difference between conditions. You can always compare single objects or images between conditions, as an
 exploration. To say that a difference is reproducible, every condition needs at least 3 biological
 repeats. When nobody described the repeats, the page asks whether the images come from separate
 patients, animals or cultures. Notes (for example, how a large file was read) are listed apart from warnings.
@@ -129,7 +133,7 @@ Read it as a description, not a verdict:
   images cannot say whether a dye was still entering, the signal bleached or the biology changed.
 - **Brightness cut off below the highest value of the files**: a 10-, 12- or 14-bit camera writes at most
   1,023, 4,095 or 16,383 into a 16-bit file. An image whose highest value is exactly one of these, with
-  many pixels at it, has a "Please check" card, and the first card says so; "Images to check" lists the
+  many pixels at it, has a "Please check" card, and the first card says so; "Which images need a look?" lists the
   highest value of each channel. Images kept as Z-stacks are not looked at. Provisional.
 - **Weak signal cut off at 0**: a card names images with 1 % or more of their pixels at exactly 0 and many
   just above it, and asks whether a part is empty, or was masked or stitched. Zeros with almost nothing just above
@@ -155,20 +159,20 @@ Read it as a description, not a verdict:
   images with fewer than 10. Check first whether the segmentation missed cells. If there really are
   few, keep the image: it can be an effect of the condition. Where an image has 10 outlines or more
   but the image border cuts them, the card says that the border is the likely cause. Every outline counts, however small,
-  so many specks can hide an image with few real cells.
+  so many specks can hide an image that really has few.
 - When an OME-Zarr mask (a label image) has chunks that are not stored, "Masks" names it and how
   many; the run's summary says the same. Writers usually leave out empty regions, and zarr reads
   them as the fill value, in a mask the background. A bad copy loses objects with them. For images
   the same finding is the warning `missing_zarr_chunks`; with pyramid levels, only for chunks the
-  next level stores data for (they may be lost). The others are listed in "The data".
-- For time-lapse images, "The data" lists the time between frames of each image, where the
+  next level stores data for (they may be lost). The others are listed in "What was read from the files?".
+- For time-lapse images, "What was read from the files?" lists the time between frames of each image, where the
   metadata give it (OME `TimeIncrement`, ImageJ `finterval`, the OME-Zarr scale of t) and, for
   an OME-TIFF with plane times, whether the frames are regular. An image without a recorded
   time is said plainly. Images or conditions whose times differ by more than 1 % are the
   warning `different_frame_intervals`; the run goes on. Some images with a time and some without
   is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
   the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
-- For Z-stacks, "The data" lists the Z step of each image and where it is from, or says that none
+- For Z-stacks, "What was read from the files?" lists the Z step of each image and where it is from, or says that none
   is recorded. Where an OME-TIFF gives the height of each plane (`PositionZ`), it says whether the
   planes are evenly spaced (every distance within 5 % of the mean) and whether the Z step agrees
   with them. Images or conditions whose Z steps differ by more than 1 % are the warning
@@ -199,7 +203,7 @@ Read it as a description, not a verdict:
   computed for them, so the other sections say what they leave out. The two pictures of a Z-stack
   (one plane and the maximum projection) are for orientation only. If you delete `report.html`,
   the mask step cannot make them again: run preprocessing again.
-- The table "Saturated pixels in every image" ("Images to check") lists shares below the limit of
+- The table "Saturated pixels in every image" ("Which images need a look?") lists shares below the limit of
   the warning too. They are shares of all pixels, the empty background included.
 - Channel identity is the consistency of typical brightness patterns, not proof of what was imaged.
 - The QC measures, the repeats' pooled intensities and the condition overview describe; nothing
@@ -208,7 +212,7 @@ Read it as a description, not a verdict:
 - Mask validation checks the representation, not segmentation accuracy.
 - The previews are selected examples, not representative images.
 
-The page is a snapshot of the run whose manifest SHA-256 it names under Provenance and files; it is not part of the
+The page is a snapshot of the run whose manifest SHA-256 it names under "Which files and versions were used?"; it is not part of the
 manifest, and later tools never read it. It shows paths relative to their folders, but file and
 folder names and the previews can still identify an experiment. When the recorded outputs
 cannot be verified, the page says so instead of showing findings.

@@ -64,7 +64,7 @@ from ..masks.read import memory_beside_plane
 from ..open_checks import Checking
 from ..planes import DEFAULT_MEMORY_LIMIT, format_bytes
 from ..required_description import description_required_issue, is_published, undescribed_issue
-from ..validation import ValidationIssue, has_errors, plural, warning
+from ..validation import ValidationIssue, has_errors, plural, told
 from ._damaged_step import damaged_headers
 from .description_run import RunDescription, load_description
 from .image_reads import ImageReads, known_headers
@@ -493,16 +493,10 @@ def _recorded_folder(output: Path, masks: MaskInventory) -> bool:
 
 def _status_kept(output: Path, masks: MaskInventory) -> ValidationIssue:
     """Say that the run's mask statuses were left as they were."""
-    return warning(
+    return told(
         STATUS_KEPT,
-        f"The masks were read from {masks.folder or 'no masks folder'}, not from the masks "
-        "folder the run in this output folder recorded, so their checks are not recorded as "
-        f"the run's: {REPRESENTATION_FILENAME} and any earlier mask_relationships.json are left "
-        "as they were, no mask_relationships.json is written for these masks, and the report "
-        "shows no relationships for them.",
-        (),
-        "To check the run's masks, run the mask step on the masks folder the run recorded; "
-        "to use these masks, run preprocessing with this masks folder, then the mask step.",
+        folder=masks.folder or "no masks folder",
+        status_file=REPRESENTATION_FILENAME,
     )
 
 
@@ -531,14 +525,11 @@ def over_read_limit(masks: MaskInventory, root: Path, limit: int) -> tuple[Valid
         if folder in {mask.source == FOLDER for mask in over}
     ]
     return (
-        warning(
+        told(
             OVER_READ_LIMIT,
-            "Some masks keep all their depth slices or time points together, so opening one of "
-            f"them needs more than {format_bytes(DEFAULT_MEMORY_LIMIT)} of memory. This step "
-            "could read them with the higher memory limit you gave, but the next steps and the "
-            "other bricks will refuse them, whatever the limit.",
             [mask.path for mask in over],
-            f"{'. '.join(fixes)}. Then run preprocessing and this step again.",
+            limit=format_bytes(DEFAULT_MEMORY_LIMIT),
+            fixes=". ".join(fixes),
         ),
     )
 

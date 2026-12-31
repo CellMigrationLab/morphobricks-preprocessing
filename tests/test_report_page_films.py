@@ -89,7 +89,7 @@ def test_the_graph_has_the_numbers_of_the_table_from_the_run_and_from_the_mask_s
         assert summary.median[0] == pytest.approx(
             np.median(tifffile.imread(run.experiment / path)[t]), abs=1
         )
-    card = films_overview(inputs)[-1]
+    card = films_overview(inputs).body
     by_run = (run.output / "report.html").read_text(encoding="utf-8")
     graphs = re.findall(r"<svg.*?</svg>", card, flags=re.S)
     assert graphs and all(graph in by_run for graph in graphs)
@@ -98,11 +98,11 @@ def test_the_graph_has_the_numbers_of_the_table_from_the_run_and_from_the_mask_s
 def test_the_card_judges_nothing_and_says_what_to_look_for(inputs):
     before = [a.title for a in actions(replace(inputs, groups=type(inputs.groups)()), ())]
     assert [a.title for a in actions(inputs, ())] == before
-    key, title, intro, body = films_overview(inputs)
-    assert (key, title) == ("films", "Films: first, middle and last time point")
-    assert "dark, blurred, shifted or empty" in intro
-    assert "only the brightness was checked over time" in intro
-    assert f"time point {TIMES}" in body
+    shown = films_overview(inputs)
+    assert (shown.key, shown.title[-1]) == ("films", "?")
+    assert "dark, blurred, shifted or empty" in shown.how
+    assert "only the brightness was checked over time" in shown.how
+    assert f"time point {TIMES}" in shown.body
     page = render_page(inputs, ())
     assert 'id="films"' in page and 'href="#films"' in page
 
@@ -119,7 +119,7 @@ def test_a_recording_saved_as_one_file_per_time_point_is_a_film_in_order_of_time
         replace(s, source_relative_path=p) for s, p in zip(found.summaries, names, strict=True)
     ]
     page = with_findings(page, replace(found, summaries=tuple(summaries)))
-    body = films_overview(page)[-1]
+    body = films_overview(page).body
     assert body.count("<circle") == 8
     assert "time point 51" in body and "brightest pixels: 600" in body
 
@@ -136,12 +136,12 @@ def test_one_film_of_each_condition_comes_first_and_the_others_are_counted(input
     assert [film.condition for film in shown[:3]] == ["c00", "c01", "c02"]
     assert len(shown) == FILMS
     page = planned(page)
-    assert "6 of 12 films are shown" in films_overview(page)[2]
+    assert "6 of 12 films are shown" in films_overview(page).how
     wide = with_files(inputs, *((f"c{c:02}/rep1/a.tif", 3) for c in range(15)))
     assert len(shown_films(wide.manifest.files)) == CONDITIONS
-    _, _, intro, body = films_overview(planned(wide))
-    assert "12 of 15 films are shown" in intro and "Not shown: 3 films" in body
-    assert all(f"<li>c{c}/rep1/a.tif</li>" in body for c in (12, 13, 14))
+    shown = films_overview(planned(wide))
+    assert "12 of 15 films are shown" in shown.how and "Not shown: 3 films" in shown.body
+    assert all(f"<li>c{c}/rep1/a.tif</li>" in shown.body for c in (12, 13, 14))
 
 
 def test_every_condition_and_technical_repeat_has_a_film_where_there_is_room(inputs):
@@ -166,14 +166,14 @@ def growing(inputs, highs, full=None):
         replace(s, source_relative_path=p) for s, p in zip(found.summaries, names, strict=True)
     )
     page = with_files(inputs, *((p, 1) for p in names))
-    return films_overview(with_findings(page, replace(found, summaries=summaries)))[-1]
+    return films_overview(with_findings(page, replace(found, summaries=summaries))).body
 
 
 def test_a_film_says_how_much_its_brightest_pixels_change_and_calls_nothing_usual(inputs):
     body = growing(inputs, [250, 500, 90, 1000])
     assert "DNA, brightest pixels: 250 at time point 1 and 1,000 at time point 4 (4×)." in body
     assert "Lowest 90 (time point 3), highest 1,000 (time point 4)." in body
-    assert "usual" not in body and "Do not compare brightness between time points" in body
+    assert "usual" not in body
     for highs in ([0, 5, 900], [3, 4, 9], [250, 500, 65535]):  # no ratio that says something
         assert "at time point 3. Lowest" in growing(inputs, highs)
 
@@ -196,9 +196,8 @@ def test_the_recordings_of_the_listed_time_points_are_the_ones_shown(inputs):
     paths = [s.path for s in film_shots(page) if s.key.endswith("-0")]
     assert paths == [f"a/e{n}/E{n}_t1.tif" for n in (7, 8, 0, 1, 2, 3)]
     assert unseen_films(page) == [] and "no room there" not in " ".join(steps(page))
-    assert films_overview(planned(page))[3].index("E7_t1") < films_overview(planned(page))[3].index(
-        "E0_t1"
-    )
+    body = films_overview(planned(page)).body
+    assert body.index("E7_t1") < body.index("E0_t1")
 
 
 def test_a_listed_recording_without_room_is_named(inputs):

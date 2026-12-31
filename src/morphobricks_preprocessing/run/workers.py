@@ -42,7 +42,7 @@ from ..axes import AxisMapping
 from ..manifest import RunSettings
 from ..memory_figures import CGROUP, MEMBERSHIP, MEMINFO, meminfo_bytes, process_memory
 from ..planes import PlaneLayout, PlaneReadError, format_bytes, plane_layout
-from ..validation import ValidationIssue, error, plural, warning
+from ..validation import ValidationIssue, error, plural, told
 from .modes import AUTO, MAX_RAM_ONLY_WITH_AUTO
 
 logger = logging.getLogger(__name__)
@@ -372,17 +372,13 @@ def default_cap_serial_issue(plan: WorkerPlan, max_ram: int) -> ValidationIssue:
     ``default_cap_read_serially``: which images do not fit the default cap and the cap; the
     run completes, with the same outputs as with any number of workers.
     """
-    return warning(
+    return told(
         SERIAL_WARNING,
-        f"{plural(len(plan.over), 'image')} need more working memory to read than the default "
-        f"memory cap allows: up to {format_bytes(plan.largest or 0)}, with "
-        f"{format_bytes(PARENT_RESERVE)} of the {format_bytes(max_ram)} cap (half the memory "
-        "available when the run started) kept for the run itself. The run read one image at a "
-        "time instead of stopping; the outputs are the same with any number of images read at "
-        "once. It is recorded in run_execution.json.",
         list(plan.over),
-        "Nothing to do. To read several at once, give a larger memory cap (max_ram, "
-        "--max-ram) if this computer has the memory; a cap you give stops the run instead.",
+        n=len(plan.over),
+        largest=format_bytes(plan.largest or 0),
+        reserve=format_bytes(PARENT_RESERVE),
+        cap=format_bytes(max_ram),
     )
 
 

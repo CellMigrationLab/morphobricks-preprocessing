@@ -7,6 +7,7 @@ import re
 import numpy as np
 import pytest
 
+from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.cli_run_options import parse_size
 from morphobricks_preprocessing.mask_scan import MaskReport, MaskTypeSummary
 from morphobricks_preprocessing.mask_scan_windows import (
@@ -16,7 +17,6 @@ from morphobricks_preprocessing.mask_scan_windows import (
     refuse,
 )
 from morphobricks_preprocessing.mask_text import (
-    ONLY_IF,
     mask_report_summary,
     mask_type_rows,
     stack_objects,
@@ -24,6 +24,8 @@ from morphobricks_preprocessing.mask_text import (
 from morphobricks_preprocessing.report_page_unread import importance
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects, VolumeLabels
 from test_mask_step_windows_route import _one_image
+
+ONLY_IF = texts("mask_text")("only_if")
 
 
 def test_a_label_counts_once_in_a_stack_and_once_in_each_time_point():
