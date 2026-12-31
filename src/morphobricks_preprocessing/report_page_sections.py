@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 
 from ._report_text import texts
 from .image_checks_model import mark_of
+from .image_groups import UNLIKE
 from .report_page_actions import actions
 from .report_page_alike import alike_part
 from .report_page_causes import causes_first
@@ -164,7 +165,10 @@ SECTIONS = (
             *("mask_in_inspection_folder", "mask_folder_in_experiment"),
             "mask_status_not_recorded",
         ),
-        notes=("mask_of_excluded_image", "mask_over_read_limit", "files_beside_masks"),
+        notes=(
+            *("mask_of_excluded_image", "mask_over_read_limit", "files_beside_masks"),
+            "outlines_cover_image",
+        ),
     ),
     Section(
         "objects",
@@ -235,13 +239,15 @@ def is_note(finding: Action) -> bool:
 def in_order(found: list[Action]) -> list[Action]:
     """Return the findings: warnings before notes, the serious first, then as the page's sections.
 
+    Images unlike the others come last: most often they only hold more or fewer cells.
+
     One that may come from another stands after it (:func:`.report_page_causes.causes_first`).
     """
 
-    def place(finding: Action) -> tuple[bool, bool, int]:
+    def place(finding: Action) -> tuple[bool, bool, bool, int]:
         code, section = finding.about.code, HOME.get(finding.about.code, READ)
         serious = finding.error or code in section.serious
-        return is_note(finding), not serious, SECTIONS.index(section)
+        return is_note(finding), not serious, code == UNLIKE, SECTIONS.index(section)
 
     return causes_first(sorted(found, key=place))
 

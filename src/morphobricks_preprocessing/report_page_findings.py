@@ -294,27 +294,24 @@ def repeats_about(found: Iterable[RepeatComparison]) -> About:
     return About(REPEAT_INTENSITY_SHIFT, channels=channels, conditions=conditions)
 
 
-def explained_by(
-    finding: ChannelFinding, shifts: Sequence[SharedShift], inputs: PageInputs
-) -> bool:
-    """Return True when a channel only looks unlike itself where a shared shift says why.
+def explained_by(finding: ChannelFinding, differences: Iterable[RepeatComparison]) -> bool:
+    """Return True when a channel only looks unlike itself where its whole repeat differs.
 
-    It is of the shift's channel and repeat. A possible swap is never explained by a shift.
+    It is then of the dimmest or the brightest repeat of one of these ``differences``: the page
+    cannot say which of the two is the unusual one. A possible swap is never explained by one.
     """
-    condition, folder = finding.unit[0], finding.unit[1]
+    condition, repeat = finding.unit[0], finding.unit[1]
     return finding.code == UNLIKE_OTHERS and any(
-        finding.channel == s.channel and inputs.repeat(condition, folder) == s.repeat
-        for s in shifts
+        (finding.channel, condition) == (c.channel, c.condition) and repeat in (c.lowest, c.highest)
+        for c in differences
     )
 
 
 def unexplained(inputs: PageInputs) -> list[ChannelFinding]:
     """Return the channels that look unlike themselves for no difference between repeats."""
     intensity, identity = inputs.findings.intensity, inputs.findings.identity
-    shifts = [] if intensity is None else shared_shifts(inputs, intensity)
-    return [
-        f for f in (identity.findings if identity else ()) if not explained_by(f, shifts, inputs)
-    ]
+    named = [c for c in (intensity.comparisons if intensity else ()) if intensity.is_named(c)]
+    return [f for f in (identity.findings if identity else ()) if not explained_by(f, named)]
 
 
 __all__ = [

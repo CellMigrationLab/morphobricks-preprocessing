@@ -60,7 +60,7 @@ no_test = " No statistical test was performed."
 # What else a plot can hold.
 [marks]
 flagged = " Red circles, images flagged in this channel by any check."
-few = " Red circles, images with few or no whole outlines, or unlike the others of their repeat."
+few = " Red circles, images unlike the others of their repeat."
 marked = " ⚠, the dimmest and the brightest repeat where their difference is flagged."
 blocks = " Squares, planes read in parts."
 log = " Log scale."

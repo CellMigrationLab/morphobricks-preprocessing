@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from statistics import median, stdev
 
 import numpy as np
@@ -276,7 +277,7 @@ def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
         reasons = {**dict.fromkeys(lonely, ALONE), **few}
     limit = settings.outlier_limit
     flags.sort(key=lambda f: (-abs(f.distance or 0.0), f.images, f.channel or "", f.measure))
-    much = {item.path: item.change for item in bright}
+    much = {item.path: (item.change, _brightness(item)) for item in bright}
     counted = [f for f in flags if f.measure or f.images[0] not in unsure]
     named = _to_check(counted, much)
     check = [f for f in named if f.images[0] in much or f.images[0] not in lonely]
@@ -305,10 +306,11 @@ def _far_in_brightness(intensity: IntensityReport, settings: IntensityCheckSetti
     return far
 
 
-def _to_check(flags: Iterable[Flag], bright: Mapping[str, float]) -> list[Flag]:
+def _to_check(flags: Iterable[Flag], bright: Mapping[str, tuple[float, Flag]]) -> list[Flag]:
     """Return a flag for each image to check: most questions first, then the largest difference.
 
-    ``bright`` are the images much brighter or dimmer, with how much.
+    ``bright`` are the images much brighter or dimmer, with how much and their flag: the page gives
+    the ratio of such an image, so its channel is that of the ratio.
     """
     by_image: dict[str, list[Flag]] = defaultdict(list)
     for flag in flags:
@@ -317,24 +319,13 @@ def _to_check(flags: Iterable[Flag], bright: Mapping[str, float]) -> list[Flag]:
     for path, own in by_image.items():
         asked = {q for flag in own for q in flag.questions}
         if len(asked) >= MANY_QUESTIONS or path in bright:
-            worst = own[0]
-            found.append(
-                Flag(
-                    (path,),
-                    worst.channel,
-                    worst.score,
-                    worst.typical,
-                    worst.typical_score,
-                    worst.distance,
-                    worst.measure,
-                    questions=tuple(q for q in QUESTIONS if q in asked),
-                )
-            )
+            worst = bright[path][1] if path in bright else own[0]
+            found.append(replace(worst, questions=tuple(q for q in QUESTIONS if q in asked)))
     return sorted(
         found,
         key=lambda f: (
             -len(f.questions),
-            -bright.get(f.images[0], 0.0),
+            -bright[f.images[0]][0] if f.images[0] in bright else 0.0,
             -abs(f.distance or 0.0),
             f.images,
         ),

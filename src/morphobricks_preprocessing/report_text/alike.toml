@@ -18,4 +18,5 @@ plot_flagged = " Red circles: images flagged in this channel, in this or another
 plot_marked = """
  ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged."""
 sharpness_not = "The sharpness of the repeats was not compared for: {why}."
+largest = " The largest difference between the repeats of a condition is {fold}-fold ({channel}, {condition})."
 by_channel = "The largest difference in each condition and channel"

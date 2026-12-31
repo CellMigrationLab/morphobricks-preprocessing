@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from ._report_text import texts
 from .image_checks import questions_text
 from .image_checks_model import Flag
+from .report_kit import note_html
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_model import PageInputs, Shot
 
@@ -85,6 +86,8 @@ def pair_figure(
             typical[name] = Shown(beside, say("typical_of", channel=flag.channel or ""))
     others += typical.values()
     figure = gallery(pair, "two") + gallery(others, "small")
+    if len(found) > MORE + 1:
+        figure += note_html(say("some_shown", shown=MORE + 1, total=len(found)))
     beside = say("beside") if len(pair) > 1 else ""
     title = calm[0] if calm else say("titles")[0 if others else len(pair)]
     legend = pictures_legend(title, [*pair, *others], say("how", beside=beside, how=how).strip())

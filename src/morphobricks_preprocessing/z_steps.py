@@ -53,7 +53,8 @@ EVEN_TOLERANCE = 0.05
 
 def step_text(micrometers: float) -> str:
     """Return a Z step in micrometres, to four significant figures."""
-    return f"{micrometers:.4g} micrometres"
+    size = f"{micrometers:.4g}"
+    return f"{size} micrometre{'s' * (size != '1')}"
 
 
 WORDS = StepWords(CODE, Z_STEP_TOLERANCE, step_text)

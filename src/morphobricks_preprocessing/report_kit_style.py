@@ -134,7 +134,6 @@ details.legend p { margin: 4px 0; }
 figcaption .tools { display: block; }
 .dl { border: 1px solid var(--border); background: var(--surface); color: var(--link);
   border-radius: 6px; padding: 1px 8px; font: inherit; font-size: 12px; cursor: pointer; }
-figcaption button.dl { background: #ffffff; color: #1c5cab; border-color: #dddcd7; }
 a.dl { text-decoration: none; }
 .dl:hover { background: var(--surface-2); }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 14px 0 0; border-bottom: 1px solid
@@ -200,6 +199,12 @@ nav.toc .group { font-weight: 600; color: var(--text-2); margin: 12px 8px 2px; }
 .do h3 { margin: 0 0 4px !important; }
 .do ul { margin: 0; padding-left: 20px; }
 .plot { overflow-x: auto; margin-top: 6px; }
+.plot, .table-wrap { background: linear-gradient(90deg, var(--surface) 30%, transparent) 0 0,
+  linear-gradient(270deg, var(--surface) 30%, transparent) 100% 0,
+  linear-gradient(90deg, var(--text-3), transparent) 0 0,
+  linear-gradient(270deg, var(--text-3), transparent) 100% 0;
+  background-repeat: no-repeat; background-size: 40px 100%, 40px 100%, 8px 100%, 8px 100%;
+  background-attachment: local, local, scroll, scroll; } /* a shaded edge where more is hidden */
 .plot svg { display: block; max-width: none; }
 svg text { fill: var(--text); font-size: 12.5px; }
 .soft { fill: var(--text-3); font-size: 11.5px; }
@@ -229,12 +234,12 @@ rect.named { stroke: var(--text); stroke-width: 2; }
 .pictures.small { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .pictures.two { grid-template-columns: 1fr 1fr; }
 .pictures.large { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
-.pictures.small .more { display: none; }
+.pictures:not(.two, .large) .more { display: none; }
 .view { position: relative; display: block; }
 .view.light { width: 320px; max-width: 100%; }
 .channel { position: absolute; left: 0; top: 0; max-width: 100%; box-sizing: border-box;
   padding: 3px 8px; background: rgba(0, 0, 0, .65); color: #ffffff; font-size: 12.5px;
-  line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  line-height: 1.25; overflow-wrap: anywhere; }
 .number { position: absolute; transform: translate(-50%, -50%); padding: 0 4px; font-size: 13px;
   font-weight: 700; line-height: 1.3; border-radius: 3px; background: rgba(0, 0, 0, .7);
   color: #ffffff; }

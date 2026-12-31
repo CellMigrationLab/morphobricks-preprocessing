@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,15 +12,19 @@ from morphobricks_normalization.histogram import compute_plane_histogram
 from morphobricks_normalization.records import PlaneRecord
 
 from described_tree import run_described
-from morphobricks_preprocessing import prefill_mapping
+from morphobricks_preprocessing import prefill_mapping, report_page_image_checks
+from morphobricks_preprocessing.image_checks_model import Flag
+from morphobricks_preprocessing.image_groups import QUESTIONS, _to_check
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_image_checks import image_cards, zero_card
+from morphobricks_preprocessing.report_page_image_checks import density, image_cards, zero_card
+from morphobricks_preprocessing.report_page_model import About, Action
 from morphobricks_preprocessing.report_page_sections import in_order, is_note
 from morphobricks_preprocessing.report_page_shots import twice_shots
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.zero_cut import ZeroCuts, zeros
 from report_page_fixtures import render_page, row_of, section_of
+from test_image_checks import with_masks
 from tiff_tree import write_data
 
 CYX = prefill_mapping("CYX")
@@ -94,6 +99,46 @@ def test_ordinary_images_stay_silent_and_the_page_says_what_was_looked_at(tmp_pa
     assert copied(inputs) == zero_card(inputs) == []
     assert "Nothing found in 12 of 12 images" in section_of(inputs, "twice")
     assert row_of(inputs, "twice").mark == "ok"
+
+
+def test_the_ratio_of_an_image_is_named_with_its_own_channel():
+    path, other = ("a.tif",), ("b.tif",)
+    texture = Flag(path, "ACTIN", distance=9.0, questions=("texture",))
+    bright = Flag(path, "DNA", distance=4.0, questions=("brightness",))
+    far = [Flag(other, "ER", distance=5.0, questions=(q,)) for q in list(QUESTIONS)[:3]]
+    first, second = _to_check([texture, bright, *far], {"a.tif": (3.0, bright)})
+    assert (first.images, first.channel) == (other, "ER")  # most questions first
+    assert second.channel == "DNA" and set(second.questions) == {"brightness", "texture"}
+
+
+def test_few_or_many_cells_are_named_only_where_every_channel_agrees(monkeypatch):
+    asked = Flag(("a",), "DNA", questions=("brightness", "amount", "texture"))
+    usual = {"b": 0.4, "c": 0.4, "d": 0.4}
+
+    def reason(dna, actin, flag=asked):
+        areas = {("g", "DNA"): {"a": dna, **usual}, ("g", "ACTIN"): {"a": actin, **usual}}
+        monkeypatch.setattr(report_page_image_checks, "measured", lambda *_: areas)
+        return density(None, flag)
+
+    assert reason(0.1, 0.2) == "few" and reason(0.6, 0.8) == "crowded"
+    assert reason(0.1, 0.8) == reason(0.4, 0.1) == "none"  # the channels do not agree
+    assert reason(0.1, 0.1, replace(asked, questions=("brightness", "amount"))) == "none"
+
+
+def test_an_unlike_image_comes_after_the_faults():
+    def one(code):
+        return Action(code, "", (), About(code))
+
+    codes = ["image_unlike_others", "uneven_light", "outline_number_unlike_others"]
+    assert [a.title for a in in_order([one(c) for c in codes])][-1] == codes[0]
+
+
+def test_only_images_that_a_check_names_have_a_red_circle(faulty):
+    paths = sorted(f.relative_path for f in faulty[0].manifest.files)
+    counts = {p: (50 + i, 8 + i % 3) for i, p in enumerate(paths)} | {paths[1]: (12, 2)}
+    part = row_of(with_masks(faulty[0], counts), "objects").part
+    assert f"{Path(paths[1]).name}, cells: 12 outlines" in part.answer
+    assert "Red circles" in part.figure
 
 
 def test_colour_images_are_not_asked_about_zeros(faulty):

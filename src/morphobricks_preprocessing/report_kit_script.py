@@ -293,15 +293,17 @@ PLOTLY_SCRIPT = r"""
     var longest = Math.max.apply(null, names.map(function (n) { return n.length; }));
     var room = (width - 110) /
       (Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1.4);
-    var slant = longest * 7 + 6 > room;
+    var slant = longest * 7 + 6 > room ? (room < 20 ? -90 : -40) : 0, up = slant === -90;
+    var above = up ? 30 + 7 * longest : slant ? 30 + 4.7 * longest : 40;
+    var widest = Math.max.apply(null, spec.conditions.map(function (c) { return c.name.length; }));
+    var tight = widest * 8 > (width - 110) / spec.conditions.length;
     var layout = merge(base(t), {
-      height: 360,
-      margin: { l: 70, r: slant ? Math.max(40, 5 * longest) : 40,
-        t: slant ? 30 + 4.7 * longest : 40, b: 50 },
+      height: 320 + above,
+      margin: { l: 70, r: slant && !up ? Math.max(40, 5 * longest) : 40, t: above, b: 50 },
       hovermode: 'closest', showlegend: false, dragmode: 'zoom',
       xaxis: { tickvals: spec.conditions.map(function (c) { return c.centre; }),
         ticktext: spec.conditions.map(function (c) { return escape(c.name); }),
-        tickangle: spec.conditions.length > 5 ? -30 : 0, showgrid: false, zeroline: false,
+        tickangle: tight ? -30 : 0, showgrid: false, zeroline: false,
         automargin: true,
         range: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7] },
       yaxis: { title: { text: escape(spec.ylabel) }, separatethousands: true,
@@ -309,7 +311,7 @@ PLOTLY_SCRIPT = r"""
         type: spec.log ? 'log' : 'linear', rangemode: spec.zero ? 'tozero' : 'normal' },
       annotations: spec.clusters.map(function (k, i) {
         return { x: k.x, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false,
-          xanchor: slant ? 'left' : 'center', textangle: slant ? -40 : 0, text: escape(names[i]),
+          xanchor: slant && !up ? 'left' : 'center', textangle: slant, text: escape(names[i]),
           font: { size: 12, color: k.marked ? t.caution : t.muted } };
       })
     });

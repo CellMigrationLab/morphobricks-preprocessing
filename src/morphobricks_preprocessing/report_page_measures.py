@@ -33,6 +33,8 @@ def measures_html(inputs: PageInputs, figures: Figures, sharpness: bool) -> str:
     rows = inputs.qc_rows
     if rows is None:
         return note_html(inputs.qc_note) if inputs.qc_note else ""
+    if all(getattr(r.qc, m, None) is None for r in rows for m in METRICS):
+        return note_html(say("no_measure"))
     metrics = list(METRICS) + sorted({m for r in rows for m, _ in r.qc.reasons if m not in METRICS})
     noted = list(zip(rows, _notes(rows), strict=True))
     panels = [

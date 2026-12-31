@@ -13,6 +13,11 @@ around a stitched image, or the background was subtracted before. That is not a 
 zeros_decimal = " Not looked for in {those}."
 decimal = "decimal numbers"
 unlike = "stands out in {questions}"
+most_in = ", most in {channel}"
+likely.none = ""
+likely.few = "; few cells are the likely reason"
+likely.crowded = "; many cells are the likely reason"
+less_than = "a small difference"
 sharp = "{share} of the usual sharpness"
 exchanged = "looks like {other}: {distance:.1f} times the usual spread away from its own look"
 number = "{n:,.0f} {n:outline/outlines}; {typical:,.0f} in a typical image"
@@ -37,7 +42,7 @@ steps = [
 Check whether part of the image is empty, masked, stitched or turned, or a tissue core was cut out.
 Zeros there are normal.""",
     """
-If not, weak signals in this channel are not reliable, and a background cannot be subtracted
+If there is no such reason, weak signals in this channel are not reliable, and a background cannot be subtracted
 correctly. Bright structures can still be measured.""",
     "If you image again: raise the offset of the detector until the empty background is above 0.",
 ]

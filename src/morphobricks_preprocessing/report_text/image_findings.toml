@@ -25,6 +25,9 @@ sharp in one channel are listed in Details."""
 less_sharp_in_one_channel = """
 These images are less sharp than the others in one channel only. Few cells or bright debris often
 give this. Look at the channel named, at full size: is the stain blurred?"""
+image_unlike_others = """
+The most frequent reason is a gap in the cells, or fewer or more cells than in the other images, and
+no fault."""
 
 [reasons]
 z_stacks = "{STACKS_UNCHECKED}"
@@ -100,7 +103,7 @@ Less than {limit:.0%} of the fine detail of the typical image of the same condit
 channel. A blurred image gives this. Few cells or bright debris can give the same."""
 steps = [
     "Look at the image at full size, beside the typical one: is it blurred?",
-    "If it is, decide whether you can use it for what you want to measure. If not, keep it.",
+    "If it is blurred, decide whether you can use it for what you want to measure. If it is sharp, keep it.",
     "{LEAVE_OUT}",
 ]
 
@@ -119,7 +122,7 @@ title = "{n:,} {n:image is/images are} unlike the others of {n:its/their} repeat
 found = """
 Much brighter or dimmer than the other images of the same condition, repeat and channel, or more than
 {limit:g} spreads away from them in three questions or more: brightness, evenness, amount of stain,
-stain against background, texture. Different cells can give this too."""
+stain against background, texture."""
 steps = [
     "Look at the image beside the typical one: debris, a bubble, another focus, or other cells?",
     "If the image is faulty, leave it out and note why. If the cells differ, keep it.",
@@ -143,7 +146,7 @@ More than {limit:g} spreads above or below the other images of the same conditio
 fewer cells give this, and so do outlines that are missing, split or joined."""
 steps = [
     "Look at the image with its outlines: does each cell have one?",
-    "If not, correct the mask, then run preprocessing again. If the cells differ, keep it.",
+    "If outlines are missing or wrong, correct the mask and run preprocessing again. If not, keep it.",
 ]
 
 [findings.cut_outlines_unlike_others]
@@ -154,5 +157,5 @@ that of the other images of the same condition and repeat. Larger outlines, or a
 fit its image, can give this."""
 steps = [
     "Look at the image with its outlines: do they follow the cells up to the border?",
-    "If not, correct the mask, then run preprocessing again.",
+    "If they do not, correct the mask, then run preprocessing again.",
 ]

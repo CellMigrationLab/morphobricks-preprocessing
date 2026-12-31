@@ -7,10 +7,13 @@ does not change the channel a mask is drawn on.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from morphobricks_preprocessing.mask_follow import (
+    CROWDED,
     FOLLOWS,
     LEAST,
     NONE,
@@ -92,6 +95,14 @@ def test_the_limits_of_the_rule():
     assert Follows((image("a.tif", dna=FOLLOWS - 0.01), image("b.tif", dna=0.0))).astray() == []
     dark = image("a.tif", dna=-0.9)  # a mask of dim objects follows its channel too
     assert len(Follows((dark, image("b.tif", dna=0.1))).astray()) == 1
+
+
+def test_outlines_over_almost_the_whole_image_are_noted_apart():
+    good, crowded = image("a.tif", dna=0.9), replace(image("b.tif", dna=0.0), covered=CROWDED)
+    found = Follows((good, crowded))
+    assert found.astray() == [] and found.crowded() == [crowded]
+    less = replace(crowded, covered=CROWDED - 0.01)
+    assert Follows((good, less)).astray() == [less] and Follows((good, less)).crowded() == []
 
 
 def test_another_strong_channel_is_not_called_nothing():

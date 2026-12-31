@@ -8,6 +8,7 @@ settings, so compare images taken alike. A blank value is shown as blank with th
 blocks = "Some planes were read in blocks; their measures are those of the whole plane."
 blank_recorded_reasons = "Blank, with the recorded reasons: "
 read_blocks = "read in blocks"
+no_measure = "No measure of single images was recorded: Z-stacks kept in 3-D have none."
 no_plane_value = "No plane has a value."
 qc_all = "Data of all the measures (CSV)"
 qc_plot = "Each point is one plane, by condition and, where described, biological repeat."

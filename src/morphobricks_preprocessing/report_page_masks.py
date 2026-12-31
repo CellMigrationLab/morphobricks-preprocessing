@@ -181,6 +181,17 @@ def astray_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
+def crowded_card(inputs: PageInputs) -> list[Action]:
+    """Return the note on the images whose outlines leave too little outside to compare with."""
+    found = inputs.follows.crowded()
+    lines = [say("crowded_line", path=i.path, mask=i.mask_id, covered=i.covered) for i in found]
+    images = tuple(dict.fromkeys(i.path for i in found))
+    about = About("outlines_cover_image", images, masks=tuple(i.mask_id for i in found))
+    words = say("crowded", n=len(images))
+    note = Action(**words, body=messages_html(lines, inputs.roots), about=about, compare=False)
+    return [note] if found else []
+
+
 # The main numbers -----------------------------------------------------------------------------
 
 
@@ -311,7 +322,8 @@ def _look_for(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[str]:
 
 def state_cards(inputs: PageInputs) -> list[Action]:
     """Return the findings about the masks: images they do not follow, their states, empty ones."""
-    return astray_card(inputs) + _mask_states(inputs) + _empty_card(inputs)
+    cards = (astray_card, crowded_card, _mask_states, _empty_card)
+    return [card for of in cards for card in of(inputs)]
 
 
 def masks_part(inputs: PageInputs, figures: object = None) -> Part:
@@ -320,7 +332,8 @@ def masks_part(inputs: PageInputs, figures: object = None) -> Part:
     first = {m.condition: m for m in reversed(shots) if m.why not in IN_DOUBT}
     chosen = [m for m in shots if m.why in IN_DOUBT or m is first[m.condition]]
     items = _pictures(inputs, chosen)
-    how = " ".join([*_look_for(inputs, shots), say("look_how")]) if chosen else ""
+    lines = any(not m.region for s in chosen for m in s.shot.masks)
+    how = " ".join([*_look_for(inputs, shots), say("look_how")[lines]])
     legend = pictures_legend(say("masks_drawn"), items, how)
     panels = []
     for mask in dict.fromkeys(m.mask_id for m in shots):

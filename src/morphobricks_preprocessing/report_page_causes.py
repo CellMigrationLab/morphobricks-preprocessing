@@ -23,8 +23,6 @@ CAUSES = (
     ("image_less_sharp", UNLIKE, "images"),
     ("image_channels_exchanged", UNLIKE, "images"),
     (TISSUE_MOSTLY_LOST, UNLIKE, "images"),
-    (UNLIKE, "outlines_may_not_match", "images"),
-    (UNLIKE, "few_whole_outlines", "images"),
     ("outlines_may_not_match", "outlines_without_partner", "pairs"),  # an image and its mask
     ("outlines_missing", "outlines_without_partner", "pairs"),  # a mask and a condition
     ("dark_time_point", "time_points_without_outline", "pairs"),  # an image and a time point

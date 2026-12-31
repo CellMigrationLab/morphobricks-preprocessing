@@ -14,6 +14,7 @@ from .report_page_design import named
 from .report_page_image_checks import noted_table, scores
 from .report_page_imaging import condition_names
 from .report_page_legends import points
+from .report_page_marks import file_name
 from .report_page_mask_files import relationships_html
 from .report_page_masks import mask_facts
 from .report_page_model import PageInputs, Part
@@ -22,24 +23,35 @@ from .report_page_objects import (
     how_counted,
     object_counts,
     objects_lines,
+    percent_text,
     stack_counts,
 )
 from .report_page_outlines import limit_text, never_checked, row_marks, uncovered_line
 from .report_page_pair import pair_figure
 from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
-from .report_page_shots import tissue_flags
+from .report_page_shots import tissue_flags, tissue_shares
 
 say = texts("outlined")
+
+NAMED = 3
+"""Images named beside the figure at most."""
+
+
+def _unusual(inputs: PageInputs) -> list[tuple[str, str, str]]:
+    """Return ``(image, mask, score)`` of what the checks of the outlines name."""
+    checks = image_checks(inputs)
+    return [
+        (flag.images[0], flag.channel or "", score)
+        for result in (checks.outline_number, checks.outlines_cut)
+        for flag, score in zip(result.flags, scores(inputs, result), strict=True)
+    ]
 
 
 def _strip(inputs: PageInputs, figures: Figures, counts: Counts, index: int) -> str:
     """Return the number of outlines of each image, by condition and repeat."""
-    checks, places = image_checks(inputs), {}
-    flagged = dict.fromkeys((*counts.few, *counts.empty), say("few"))
-    for result in (checks.outline_number, checks.outlines_cut):
-        for flag, score in zip(result.flags, scores(inputs, result), strict=True):
-            if flag.channel == counts.name:
-                flagged[flag.images[0]] = score
+    places, told = {}, dict.fromkeys((*counts.few, *counts.empty), say("few"))
+    flagged = {path: score for path, mask, score in _unusual(inputs) if mask == counts.name}
+    told |= flagged
     for f in inputs.manifest.files:
         if f.relative_path in counts.objects:
             places.setdefault(f.labels[:2], []).append(f.relative_path)
@@ -48,7 +60,7 @@ def _strip(inputs: PageInputs, figures: Figures, counts: Counts, index: int) -> 
             inputs.condition(condition),
             inputs.repeat(condition, repeat),
             tuple(
-                Point(float(counts.objects[p]), figures.name(p), flagged.get(p, ""), p in flagged)
+                Point(float(counts.objects[p]), figures.name(p), told.get(p, ""), p in flagged)
                 for p in paths
             ),
         )
@@ -74,6 +86,13 @@ def _spread(values: Sequence[float]) -> str:
     return text if low == high else f"{text} ({count_text(low)} to {count_text(high)})"
 
 
+def _usual(counts: Counts) -> str:
+    """Return the usual number of outlines of an image, and the share the border cuts."""
+    cut = counts.cut_share if counts.whole else None  # a Z-stack's are not counted
+    text = say("usual", name=counts.name, values=_spread([*counts.objects.values()]))
+    return text + (say("cut", share=percent_text(cut)) if cut else ".")
+
+
 def _by_condition(inputs: PageInputs, counts: Sequence[Counts]) -> str:
     """Return the outlines per image of each condition, and what the checks say of them."""
     names, marks, rows = condition_names(inputs), row_marks(inputs, [c.name for c in counts]), []
@@ -95,12 +114,14 @@ def _by_condition(inputs: PageInputs, counts: Sequence[Counts]) -> str:
 def objects_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the number of outlines of each image, then how whole they are and how they relate."""
     whole, deep = object_counts(inputs)[0], stack_counts(inputs)
-    counts = [*whole, *deep]
+    unusual = _unusual(inputs)
+    first = unusual[0][1] if unusual else ""  # its figure is on the page itself
+    counts = sorted([*whole, *deep], key=lambda c: c.name != first)
     if not counts:
         return Part(details=list_html(objects_lines(inputs)) + relationships_html(inputs.masks))
     strips = [_strip(inputs, figures, c, i) for i, c in enumerate(counts)]
     checks, warned = image_checks(inputs), [c.name for c in counts if c.few or c.empty]
-    warned += [f.channel for r in (checks.outline_number, checks.outlines_cut) for f in r.flags]
+    warned += [mask for _, mask, _ in unusual]
     others = [(c.name, strip) for c, strip in zip(counts[1:], strips[1:], strict=True)]
     several = len(others) > 1
     details = tabs_html("outlines", others, "Masks", warned) if several else "".join(strips[1:])
@@ -111,7 +132,11 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
     details += list_html(mask_facts(inputs)) + note_html(say("stacks")) * bool(deep)
     if uncovered := uncovered_line(inputs, [c.name for c in whole]):
         details += note_html(uncovered)
-    return Part("", strips[0], details=details + relationships_html(inputs.masks))
+    said = [say("unusual", image=file_name(path), mask=mask, score=score)
+            for path, mask, score in unusual[:NAMED]]  # fmt: skip
+    said += [say("more_unusual", n=len(unusual) - NAMED)] * (len(unusual) > NAMED)
+    answer = " ".join([_usual(counts[0]), *said])
+    return Part(answer, strips[0], details=details + relationships_html(inputs.masks))
 
 
 def tissue_part(inputs: PageInputs, figures: Figures) -> Part:
@@ -119,7 +144,9 @@ def tissue_part(inputs: PageInputs, figures: Figures) -> Part:
     if inputs.manifest.image_type != RGB or not (flags := tissue_flags(inputs)):
         return Part()
     pair = pair_figure(inputs, "tissue", flags)
-    return Part("", *pair, note_html(say("tissue_share")))
+    share = [value for _, value in tissue_shares(inputs)]
+    answer = say("tissue_range", low=percent_text(min(share)), high=percent_text(max(share)))
+    return Part(answer if share else "", *pair, note_html(say("tissue_share")))
 
 
 __all__ = ["objects_part", "tissue_part"]

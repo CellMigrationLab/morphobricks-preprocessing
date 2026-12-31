@@ -31,6 +31,9 @@ NONE = 0.25
 
 In the public JUMP set, 82 % of the nucleus, nucleolus and mitochondria masks put on another image
 stay below it, and none of the right ones does (design ``html-report.md`` section 7)."""
+CROWDED = 0.85
+"""From this share of the image inside the outlines on, too little is left outside to say that a
+mask follows no channel: between cells that fill the image, the background is as bright as they."""
 LEVELS = 65_536
 """Steps between the lowest and the highest value of an image when its values are ranked."""
 WITHIN = 4096
@@ -173,8 +176,17 @@ class Follows:
         """Return the images in which a mask follows no channel although it follows one elsewhere.
 
         Every channel is below :data:`NONE` here, and the strongest channel of at least half of
-        the mask's other images reaches :data:`FOLLOWS`. By image, then mask.
+        the mask's other images reaches :data:`FOLLOWS`. By image, then mask. Those of
+        :meth:`crowded` are left out.
         """
+        return [i for i in self._without_channel if i.covered < CROWDED]
+
+    def crowded(self) -> list[ImageFollow]:
+        """Return those that would be astray, but have outlines over almost the whole image."""
+        return [i for i in self._without_channel if i.covered >= CROWDED]
+
+    @cached_property
+    def _without_channel(self) -> list[ImageFollow]:
         found = []
         for images in self._by_mask.values():
             strong = {i.path for i in images if abs(i.strongest[1].value) >= FOLLOWS}
@@ -186,6 +198,7 @@ class Follows:
 
 
 __all__ = [
+    "CROWDED",
     "FOLLOWS",
     "LEAST",
     "LEVELS",

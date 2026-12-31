@@ -49,9 +49,10 @@ Look for outlines of {objects} that are merged, split, missing or drawn on the b
 above = "Its pictures are above, at the start of this section."
 look_yourself = "Look at the outlines yourself: no check says that they are right."
 masks_drawn = "The outlines of the masks, on one image of each condition"
-look_how = """
+look_how = ["The tint is what the mask file leaves out.", """
 The lines are the outlines of the mask file, drawn on the channel named above the pictures. An
-outline that follows its object lies on its edge."""
+outline that follows its object lies on its edge."""]
+crowded_line = "{path}: {mask} cover {covered:.0%} of the image"
 look_regions = "Look for tissue that is left out, and for background that is taken in."
 look_cores = """
 In {cores}, look for dirt with a number, two cores with one number, and one core with two
@@ -93,13 +94,20 @@ Open the image with its mask: do the outlines lie on the objects, and do most ha
 without signal, or a copy of another image (see the other findings), comes first: then the mask can be
 right.""",
     """
-If not, find the right mask file or segment the image again, then run preprocessing and the mask
+If the outlines do not fit, find the right mask file or segment the image again, then run preprocessing and the mask
 step again. Measurements made with a wrong mask are wrong.""",
     """
 If they lie on the objects but many objects have none, correct the segmentation before you count or
 measure.""",
     "If the outlines are right, for example where the stain is absent or failed, keep the mask.",
 ]
+
+[crowded]
+title = "Outlines cover almost the whole of {n:,} {n:image/images}"
+found = """
+No channel is clearly brighter or dimmer inside the outlines than outside. With so little of the image
+outside, this says nothing about the mask."""
+steps = ["Look at the image with its outlines: do they follow the cells?"]
 
 [mask_refused]
 title = "{n:,} {n:mask file/mask files} refused"

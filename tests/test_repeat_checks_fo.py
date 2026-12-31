@@ -150,7 +150,7 @@ def test_a_condition_without_a_ratio_is_not_called_compared(inputs, repeats):
     shown = section(inputs, {"A": repeats})
     assert shown.mark == "none", shown.mark  # never green
     assert "Not assessed" in shown.part.details
-    assert "with a value above 0 to compare them" in answer_text(shown)
+    assert "with a signal to compare them" in answer_text(shown)
 
 
 def test_mixed_coverage_is_partial_and_scoped(inputs):

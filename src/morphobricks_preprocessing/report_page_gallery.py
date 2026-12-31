@@ -54,8 +54,7 @@ def _scale(across: float | None) -> tuple[float, str]:
 def _channel_names(channels: Sequence[str]) -> str:
     """Return the channels' names laid over a picture, each colour in words (#718).
 
-    A colour image, whose channels are its red, green and blue, is only called one. The names take
-    one line, cut with "..." when longer than the picture is wide; hovering shows them whole.
+    A colour image, whose channels are its red, green and blue, is only called one.
     """
     if len(channels) != 3:
         text = ", ".join(channels)
@@ -64,7 +63,7 @@ def _channel_names(channels: Sequence[str]) -> str:
     else:
         red, green, blue = channels
         text = say("red_green_blue", red=red, green=green, blue=blue)
-    return f'<span class="channel" title="{esc(text)}">{esc(text)}</span>'
+    return f'<span class="channel">{esc(text)}</span>'
 
 
 def _shown_range(picture: Picture) -> str:
@@ -133,16 +132,28 @@ def _outlines(pictures: Sequence[Picture]) -> str:
     return said
 
 
-def _ranges(pictures: Sequence[Picture]) -> str:
-    """Return the sentence on the display range: one for all, or each its own."""
+def _ranges(pictures: Sequence[Picture]) -> tuple[str, str]:
+    """Return what is said of the display range for a figure legend, and on how to read it.
+
+    One range for all, one for each channel, each picture its own, or colours stretched: always
+    what was drawn. The one place that says it.
+    """
     if any(len(p.shot.channels) == 3 for p in pictures):
-        return say("range_colour")
-    ranges = [(p.low, p.high) for p in pictures if p.low is not None and p.high is not None]
-    texts_of = [say("range", low=number(low), high=number(high)) for low, high in ranges]
-    if len(set(ranges)) == 1:
-        return say("range_same", range=texts_of[0], n=len(pictures))
-    listed = len(ranges) == len(pictures) <= LISTED
-    return say("range_each", ranges=f" ({'; '.join(texts_of)})" if listed else "")
+        return say("range_colour"), say("read_colour")
+    known = [p for p in pictures if p.low is not None and p.high is not None]
+    each = [say("range", low=number(p.low), high=number(p.high)) for p in known]
+    shared: dict[str, set[str]] = {}
+    for p, text in zip(known, each, strict=True):
+        shared.setdefault(p.shot.channels[0], set()).add(text)
+    if len(set(each)) == 1:
+        return say("range_same", range=each[0], n=len(pictures)), (
+            say("read_shared") if len(pictures) > 1 else ""
+        )
+    if len(shared) < len(known) and all(len(texts_of) == 1 for texts_of in shared.values()):
+        ranges = "; ".join(f"{channel}, {text}" for channel, (text,) in shared.items())
+        return say("range_channel", ranges=ranges), say("read_shared")
+    listed = len(known) == len(pictures) <= LISTED
+    return say("range_each", ranges=f" ({'; '.join(each)})" if listed else ""), say("read_own")
 
 
 def pictures_legend(
@@ -169,13 +180,14 @@ def pictures_legend(
     elif len(channels[0]) == 3 and channels[0] != ("R", "G", "B"):
         red, green, blue = channels[0]
         said += say("colours", red=red, green=green, blue=blue)
-    said += _outlines(pictures) + (spans or _ranges(pictures))
+    ranges, read = (spans, "") if spans else _ranges(pictures)
+    said += _outlines(pictures) + ranges
     bars = list(dict.fromkeys(text for p in pictures if (text := _scale(p.across)[1])))
     said += say("bar", n=len(bars), bars=", ".join(bars)) if bars else say("no_bar")
     if bars and not all(_scale(p.across)[1] for p in pictures):
         said = f"{said[:-1]}{say('bar_some')}"
     hot = say("framed") if any(i.hot for i in drawn) else ""
-    return legend_html(f"{how} {hot}".strip(), said, assumes)
+    return legend_html(" ".join(text for text in (how, read, hot) if text), said, assumes)
 
 
 def _names(items: Sequence[Shown]) -> list[str]:

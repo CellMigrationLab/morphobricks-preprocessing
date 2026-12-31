@@ -162,7 +162,7 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         figure = medians(channel, value, _repeats(inputs, held))
         rows = [
             (
-                condition,
+                inputs.condition(condition),
                 asked or len(found),
                 sum(s.xyc_plane_count for s in found),
                 _value(min(s.median for s in found)),

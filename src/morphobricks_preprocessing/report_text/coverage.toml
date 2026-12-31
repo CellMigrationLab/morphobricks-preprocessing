@@ -2,7 +2,7 @@
 
 zarr = " (OME-Zarr: make it in another program, such as Fiji)"
 few_units = "there are too few wells or dishes to compare"
-one_repeat = "a condition needs two biological repeats with a value above 0 to compare them"
+one_repeat = "a condition needs two biological repeats with a signal to compare them"
 light = "this run holds no check of the light"
 no_highest = "a channel has no pixel value, or its values have no highest one"
 decimal = "decimal numbers have no highest value"

@@ -22,6 +22,7 @@ from ._report_text import texts
 from .image_checks import image_checks, set_apart
 from .image_checks_model import CheckResult, Flag
 from .image_focus import least_sharp
+from .image_groups import UNLIKE
 from .image_qc_table import IDENTITY
 from .image_type import RGB
 from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
@@ -118,7 +119,7 @@ def check_flags(inputs: PageInputs, result: CheckResult) -> list[tuple[Flag, str
         if path in known and (flag.typical is None or flag.typical in named):
             typical = typical_of(intensity, known[path], flag.channel, of, named)
             flag = replace(flag, typical=typical)
-        found.append((flag, f"{flag.channel}: {score}"))
+        found.append((flag, score if result.code == UNLIKE else f"{flag.channel}: {score}"))
     return found
 
 
@@ -140,7 +141,10 @@ def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]
     intensity, value = inputs.findings.intensity, None
     if lines := saturated(inputs):
         value = float(np.iinfo(inputs.manifest.dtype).max)
-        found = [(path, channel, share_text(*of)) for _, path, channel, *of in lines]
+        found = [
+            (path, channel, say("saturated", share=share_text(*of)))
+            for _, path, channel, *of in lines
+        ]
     elif limits := inputs.groups.limits:
         value = float(limits[0].limit)
         found = [(f.path, f.channel, say("at_limit", n=f.pixels, limit=f.limit)) for f in limits
@@ -159,14 +163,19 @@ def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]
     ], value  # fmt: skip
 
 
+def tissue_shares(inputs: PageInputs) -> list[tuple[str, float]]:
+    """Return the share of tissue of each colour image, from the run's own report."""
+    tissue = ((inputs.run_report or {}).get(FIELD) or {}).get("tissue") or {"images": ()}
+    return [(i["image"], i["tissue_fraction"]) for i in tissue["images"]]
+
+
 def tissue_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
     """Return the images with least tissue, with a typical one of their repeat and their score.
 
     Those the check names, else the one with least. From the shares of the run's own report.
     """
     intensity = inputs.findings.intensity
-    tissue = ((inputs.run_report or {}).get(FIELD) or {}).get("tissue") or {"images": ()}
-    share = {i["image"]: i["tissue_fraction"] for i in tissue["images"]}
+    share = dict(tissue_shares(inputs))
     warnings = () if intensity is None else intensity.warnings
     lost = [p for i in warnings if i.code == TISSUE_MOSTLY_LOST for p in i.items]
     known = {s.source_relative_path: s for s in (intensity.summaries if intensity else ())}
@@ -361,4 +370,6 @@ __all__ = [
     "second_shots",
     "shift_shots",
     "shown_condition",
+    "tissue_flags",
+    "tissue_shares",
 ]

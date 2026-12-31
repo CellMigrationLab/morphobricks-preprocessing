@@ -17,3 +17,10 @@
 - Images a check names share the grey range of a typical image of their channel, so one very bright image no
   longer makes the others dark; under small pictures only the file and what stands out are written.
 - The average image of the light has the brightness of each corner written on it.
+- An image unlike the others is listed after the findings on light, focus, channels, repeats and masks, and
+  the page says that a gap or few cells is the most frequent reason. The ratio is that of the channel named.
+- Outlines that cover almost the whole image are a note, no longer a warning that the mask may not match.
+- A channel that was not compared is never "as expected", and one that differs in a whole repeat is
+  explained by that repeat also when it is the brightest one.
+- The section on light shows and names the strongest shadow, or else the darkest corner.
+- Red circles mark only the images that a check names. Saved files each have a name of their own.

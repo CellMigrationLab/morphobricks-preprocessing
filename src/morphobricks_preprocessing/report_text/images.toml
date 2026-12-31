@@ -1,6 +1,6 @@
 # What each section on single images shows.
 
-cut_pixels = "Pixels that are cut off are orange."
+cut_pixels = "Pixels that are cut off are red."
 zeros = "Pixels at 0: {said}"
 no_verdict = "Measures that could not be judged"
 map_how = "Conditions are not compared with each other."

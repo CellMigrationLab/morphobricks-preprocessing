@@ -159,7 +159,7 @@ def _count(action: Action) -> str:
     images = {path.rsplit("/", 1)[-1] for path in action.about.images}
     n = len(set(action.about.images))
     told = all(name in action.title for name in images) or re.search(rf"\b{n:,}\b", action.title)
-    return "" if told else say("images", n=n)
+    return "" if told or n < 2 or action.about.code.endswith("_twice") else say("images", n=n)
 
 
 def first_part(rows: Sequence[Row], compares: bool, linked: bool = True) -> tuple[str, str]:
@@ -183,7 +183,8 @@ def first_part(rows: Sequence[Row], compares: bool, linked: bool = True) -> tupl
     if (left := len(warned) - LISTED) > 0:
         body += note_html(say("more_lines", n=left))
     differs = sum(a.compare for _, a in warned)
-    each = say("compare_all") if differs == len(warned) > 1 else say("compare_some", n=differs)
+    every = say("compare_all", n=len(warned))
+    each = every if differs == len(warned) else say("compare_some", n=differs)
     body += f"<p>{esc(say('compare', each=each))}</p>" if compares and differs else ""
     lines = (
         (say("nothing_in"), [r.section for r in rows if r.mark == "ok"]),
@@ -193,7 +194,7 @@ def first_part(rows: Sequence[Row], compares: bool, linked: bool = True) -> tupl
         if sections:
             links = "; ".join(_link(s, linked) for s in sections)
             body += f"<p><strong>{said}</strong> {links}</p>"
-    every = sorted((p for r in rows for p in (*r.warned, *r.noted)), key=lambda pair: pair[0])
+    found = sorted((p for r in rows for p in (*r.warned, *r.noted)), key=lambda pair: pair[0])
     table = [
         (
             i,
@@ -202,11 +203,11 @@ def first_part(rows: Sequence[Row], compares: bool, linked: bool = True) -> tupl
             len(set(a.about.images)) or "-",
             say("yes_no")[a.compare],
         )
-        for i, a in every
+        for i, a in found
     ]
     details = table_html(say("table_columns"), table, numeric=(0, 3)) if table else ""
     return body, details + (
-        note_html(say("notes_too")) if any(is_note(a) for _, a in every) else ""
+        note_html(say("notes_too")) if any(is_note(a) for _, a in found) else ""
     )
 
 

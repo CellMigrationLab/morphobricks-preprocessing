@@ -17,6 +17,7 @@ from morphobricks_preprocessing.report_page_mask_shots import mask_shots
 from morphobricks_preprocessing.report_page_masks import mask_facts
 from morphobricks_preprocessing.report_page_model import CHECKED, MaskFileState, Picture
 from morphobricks_preprocessing.report_page_objects import how_counted, objects_card, objects_lines
+from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_sections import HOME, is_note
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
@@ -346,7 +347,9 @@ def test_few_outlines_are_a_note_of_the_section_on_the_objects(inputs):
     page = replace(page, pictures=shown)
     (noted,) = [a.title for _, a in row_of(page, "objects").noted]
     assert noted == "Few whole outlines: worms in 1 of 3 images"
-    assert "few or no whole outlines, or unlike the others" in section_of(page, "objects")
+    figures = Figures([], 10_000, [])
+    assert "Red circles" not in row_of(page, "objects", figures).part.figure
+    assert "few or no whole outlines" in str(figures.specs)  # said at its point
 
 
 def test_the_mask_step_writes_the_line_on_the_page(run):

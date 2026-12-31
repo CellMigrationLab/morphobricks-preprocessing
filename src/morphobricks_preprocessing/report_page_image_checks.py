@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import replace
+from statistics import median
 
 from ._report_text import texts
 from .image_channels import EXCHANGED
@@ -19,7 +20,7 @@ from .image_check_limits import ZERO_SHARE
 from .image_checks import finding, how_found, image_checks, questions_text, standing
 from .image_checks_model import CheckResult, Flag
 from .image_focus import LESS_SHARP, ONE_CHANNEL, REPEAT
-from .image_groups import UNLIKE
+from .image_groups import BRIGHTNESS, UNLIKE, measured
 from .image_outlines import CUT
 from .image_twice import SAME_FIELD
 from .image_type import RGB
@@ -35,6 +36,10 @@ from .validation import plural
 from .zero_cut import ZeroCut
 
 say = texts("image_checks")
+
+AREA = 1.25
+"""Times the stained area of the typical image from which, in every channel, an image is crowded; as
+many times less, it holds few cells."""
 
 
 # Cut off at 0 -------------------------------------------------------------------------------
@@ -97,14 +102,31 @@ def scores(inputs: PageInputs, result: CheckResult) -> list[str]:
     """Return what was found in each image or pair a check names, in words."""
     if result.code != UNLIKE:
         return [_score(result.code, flag) for flag in result.flags]
-    ratios = {i.path: f"{measure_name(i.statistic)} {ratio_text(i)}" for i in standing(inputs)}
+    ratios = {i.path: f"{i.channel} {measure_name(i.statistic)} {ratio_text(i)}; "
+              for i in standing(inputs)}  # fmt: skip
     found = []
-    for flag in result.flags:
-        ratio = ratios.get(flag.images[0], "")
-        found.append(
-            say("unlike", questions=questions_text(flag)) + (f"; {ratio}" if ratio else "")
-        )
+    for f in result.flags:
+        ratio, asked = ratios.get(f.images[0]), say("unlike", questions=questions_text(f))
+        said = f"{ratio}{asked}" if ratio else asked + say("most_in", channel=f.channel)
+        found.append(said + say("likely")[density(inputs, f)])
     return found
+
+
+def density(inputs: PageInputs, flag: Flag) -> str:
+    """Return ``few`` or ``crowded`` where the number of cells is the likely reason; else ``none``.
+
+    That is where brightness, amount of stain and texture stand out together, and every channel
+    covers less of the image than usual, or every one more (:data:`AREA`): a fault of one channel
+    does not.
+    """
+    if not {BRIGHTNESS, "amount", "texture"} <= set(flag.questions):
+        return "none"
+    areas = measured(inputs, "foreground_fraction", ()).values()
+    ratios = [of[flag.images[0]] / median(of.values()) for of in areas
+              if flag.images[0] in of and median(of.values())]  # fmt: skip
+    if not ratios or (min(ratios) < AREA and max(ratios) > 1 / AREA):
+        return "none"
+    return "crowded" if min(ratios) >= AREA else "few"
 
 
 def _score(code: str, flag: Flag) -> str:
@@ -156,7 +178,7 @@ def _unlike_table(inputs: PageInputs, result: CheckResult) -> str:
     for flag, score in zip(result.flags, scores(inputs, result), strict=True):
         path = flag.images[0]
         outlines = beside(inputs, counts, path, sorted({*others.get(path, ())} - {path}))
-        rows.append((path, f"{flag.channel}: {score}", *([outlines] * bool(counts))))
+        rows.append((path, score, *([outlines] * bool(counts))))
     if not rows:
         return ""
     bound = any(i.bound and i.ratio for i in standing(inputs))
@@ -172,7 +194,7 @@ def stands_out_table(inputs: PageInputs) -> str:
     for flag in checks.stands_out.flags:
         if flag.images[0] not in named:
             where = questions[flag.images[0]]
-            where.setdefault(questions_text(flag), {})[flag.channel or "-"] = None
+            where.setdefault(questions_text(flag), {})[flag.channel or say("less_than")] = None
     rows = [
         (path, "; ".join(f"{q} ({', '.join(channels)})" for q, channels in found.items()))
         for path, found in sorted(questions.items(), key=lambda item: (-len(item[1]), item[0]))

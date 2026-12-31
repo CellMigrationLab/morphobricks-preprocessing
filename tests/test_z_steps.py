@@ -91,7 +91,7 @@ def test_a_condition_whose_steps_differ_names_its_repeats_and_the_run_goes_on(tm
     assert not issue.is_error and issue.paths == ("ctrl/rep3/a.ome.tif",)
     assert (
         "differs between the images of the condition ctrl: 0.5 micrometres (2 images in "
-        "rep1/single, rep2/single); 1 micrometres (1 image in rep3/single) (steps within 1%"
+        "rep1/single, rep2/single); 1 micrometre (1 image in rep3/single) (steps within 1%"
     ) in issue.message
     assert issue.message.isascii() and "calibration.csv" in issue.action
 
@@ -129,8 +129,8 @@ def test_uneven_planes_and_a_step_that_disagrees_are_report_lines(tmp_path):
     write(tmp_path / "exp/ctrl/rep1/b.ome.tif", 0, 1, 2, 3)
     _, report, _ = run(tmp_path)
     uneven, other = z_step_lines(report)[1:]
-    assert "not evenly spaced, 0.5 micrometres to 1 micrometres apart" in uneven
-    assert "the Z step differs from the mean distance, 1 micrometres" in other
+    assert "not evenly spaced, 0.5 micrometres to 1 micrometre apart" in uneven
+    assert "the Z step differs from the mean distance, 1 micrometre" in other
 
 
 def test_single_planes_have_no_step(tmp_path):

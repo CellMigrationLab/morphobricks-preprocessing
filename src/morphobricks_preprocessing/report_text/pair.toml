@@ -11,5 +11,6 @@ typical_of = "A typical one in {channel}"
 other = "Number {i}"
 beside = "On the left the image that differs most, on the right a typical one of the same repeat. "
 how = """
-{beside}Pictures of one channel share the display range of the typical one, so their brightness can be
-compared. A much brighter image has white areas. Enlarge a picture to read more. {how}"""
+{beside}A much brighter image than the typical one can have white areas. Enlarge a picture to read more.
+{how}"""
+some_shown = "{shown} of {total:,} shown; all are in the Details."

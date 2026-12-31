@@ -205,7 +205,10 @@ def _units_table(inputs: PageInputs) -> tuple[str, str]:
     channels = list(dict.fromkeys(c for f in inputs.manifest.files for c in f.channel_ids))
     doubted = {(f.unit, f.channel): f for f in (identity.findings if identity else ())}
     left = {(f.unit, f.channel) for f in unexplained(inputs)}
-    unknown = {(n.unit, n.channel) for n in (identity.not_checked if identity else ())}
+    known = set()
+    if identity is not None and identity.compared:
+        known = {(s.unit, s.channel) for s in identity.signatures}
+        known -= {(n.unit, n.channel) for n in identity.not_checked}
 
     def cell(unit: tuple, channel: str) -> str:
         if channel not in having[unit]:
@@ -214,7 +217,7 @@ def _units_table(inputs: PageInputs) -> tuple[str, str]:
             if (unit, channel) not in left:
                 return say("as_repeat")
             return say("may_be", other=found.nearest) if found.clear else say("unlike")
-        return say("not_compared") if identity is None or (unit, channel) in unknown else say("ok")
+        return say("ok" if (unit, channel) in known else "not_compared")
 
     rows = [(*inputs.place(u), *(cell(u, c) for c in channels)) for u in sorted(having)]
     asked = [r for r in rows if set(r[3:]) - {say("ok"), say("not_compared"), say("as_repeat")}]
@@ -243,8 +246,12 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
         if other := not_compared_text(identity):
             details += note_html(other)
         details += note_html(say("limits_used", limits=identity_limits(identity.settings)))
-    answer = beside_text(checks.channels) if checks.channels.checked else ""
-    return Part(answer, figure + asked, legend, details)
+    answer = [beside_text(checks.channels)] if checks.channels.checked else []
+    asked_of = unexplained(inputs)
+    dim = {(f.channel, inputs.repeat(*f.unit[:2]))
+           for f in (identity.findings if identity else ()) if f not in asked_of}  # fmt: skip
+    answer += [say("see_repeats", channel=c, repeat=r) for c, r in sorted(dim)]
+    return Part(" ".join(answer), figure + asked, legend, details)
 
 
 # Are the Z step and the time step the same? ------------------------------------------------------

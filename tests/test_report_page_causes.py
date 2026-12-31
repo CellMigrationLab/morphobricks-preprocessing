@@ -24,16 +24,16 @@ def _card(title, code, **about):
 
 
 def test_a_cause_comes_first_and_every_other_card_stays_and_names_it():
-    wrong = _card("Wrong <mask>", "outlines_may_not_match", images=("a", "b"))
+    wrong = _card("Wrong <mask>", "outlines_may_not_match", images=("a", "c"))
     copied = _card("Copied", "same_image_twice", images=("a", "c"), pairs=APART)
     odd = _card("Odd", "image_unlike_others", images=A, pairs=APART)
     other = Action("Other", "", (), About("other"))
     found = causes_first([other, wrong, _card("Light", "uneven_light"), copied, odd])
-    assert [a.title for a in found] == ["Other", "Copied", "Odd", "Wrong <mask>", "Light"]
-    assert [a.causes for a in found] == [(), (), ((2, A),), ((2, A), (3, A)), ()]
-    row = Row(HOME["outlines_may_not_match"], warned=((4, found[3]),))
+    assert [a.title for a in found] == ["Other", "Copied", "Wrong <mask>", "Light", "Odd"]
+    assert [a.causes for a in found] == [(), (), ((2, ("a", "c")),), (), ((2, A),)]
+    row = Row(HOME["outlines_may_not_match"], warned=((3, found[2]),))
     html = section_html(row, found)
-    assert '<a href="#finding-2">Copied (a)</a>; <a href="#finding-3">Odd (a)</a>' in html
+    assert '<a href="#finding-2">Copied (a, c)</a>' in html
     assert html.count("This may come from another finding,") == 1
     alone = Row(HOME["same_image_twice"], warned=((2, found[1]),))
     assert "may come from" not in section_html(alone, found)
@@ -69,7 +69,6 @@ def test_the_example_with_problems_puts_the_copied_image_before_its_wrong_outlin
     place = {title: int(number) for number, title in reversed(titles)}
     wrong = "The outlines of Cells, Nuclei may not match the image in 3 images"
     odd = "4 images are unlike the others of their repeat"
-    assert place["1 pair of images is the same file"] < place[odd] < place[wrong]
+    assert place["1 pair of images is the same file"] < place[wrong] < place[odd]
     assert page.count("This may come from another finding,") == 2
-    assert "1 pair of images is the same file (drug/day1/field_7.ome.tif)" in page
-    assert f"{odd} (DMSO/day1/field_2.ome.tif, drug/day1/field_7.ome.tif)" in page
+    assert page.count("1 pair of images is the same file (drug/day1/field_7.ome.tif)") == 2

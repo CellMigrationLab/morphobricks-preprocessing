@@ -291,7 +291,11 @@ def films_graph(
         )
     body.append(text_mark(left, 140, say("time_point", time=first), "start", "soft"))
     body.append(text_mark(left + width, 140, say("time_point", time=last), "end", "soft"))
-    key = key_html(say("films_named"), say("films_others"), say("over_time", channel=esc(channel)))
+    key = say("over_time", channel=esc(channel))
+    if any(named for *_, named in shown):
+        key = key_html(say("films_named"), say("films_others"), key)
+    else:
+        key = f'<p class="plot-key">{key}</p>'
     plot = svg_html(
         left + width + 10, 146, body, say("films_aria", channel=channel), say("films_axis")
     )

@@ -23,7 +23,7 @@ from morphobricks_preprocessing.channel_identity_model import (
     Unit,
 )
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
-from morphobricks_preprocessing.image_checks import image_checks
+from morphobricks_preprocessing.image_checks import beside_text, image_checks
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_findings import (
@@ -74,10 +74,10 @@ def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     assert ": day2 (300) against day1 (900)" in shown.found
     assert "each of the 2 conditions compared" in shown.found
     assert "2.67 to" not in shown.found and "3-fold brighter" in shown.found
-    assert "1 warning of the channel-identity check concerns the same" in shown.found
+    # The dimmest and the brightest: the page cannot say which of the two is the unusual one.
+    assert "2 warnings of the channel-identity check concern the same" in shown.found
     assert HOME[shown.about.code].key == "alike"
-    left = card(found, "A channel does not look like itself: DNA")  # day1's is not explained
-    assert left.found.startswith("In 1 well or dish,")
+    assert not any(t.startswith("A channel does not look like itself") for t in titles(found))
     assert sum(t.startswith("DNA:") for t in titles(found)) == 1
 
 
@@ -85,8 +85,8 @@ def test_no_card_names_a_cause_or_an_unusual_repeat(inputs):
     two = {c: {"day1": [(100, 900)], "day2": [(100, 300)]} for c in "AB"}
     shown = card(with_findings(inputs, intensity(two)), "DNA:")
     assert "Nothing here says which repeat is the unusual one." in shown.found
-    assert shown.steps[1].startswith("If that differed")
-    assert shown.steps[2].startswith("If it did not differ")
+    assert shown.steps[1].startswith("If the staining or the imaging differed")
+    assert shown.steps[2].startswith("If neither differed")
     text = " ".join((shown.title, *shown.steps)).lower()
     assert "unusual" not in text and "because" not in text and "failed" not in text
 
@@ -122,7 +122,8 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
     assert {r.path for r in ranked} == flagged  # the check decides who is named, nothing else
     shown = card(with_findings(inputs, found), "3 images are unlike")
     assert shown.about.images == tuple(r.path for r in ranked)
-    assert shown.found.endswith("Different cells can give this too.")
+    assert "no fault" in beside_text(image_checks(with_findings(inputs, found)).unlike)
+    assert '<td class="long">DNA brightest pixels 18×; stands out in brightness</td>' in shown.body
 
 
 @pytest.mark.parametrize(
@@ -130,7 +131,7 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
     [
         ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31×"),
         ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2×"),
-        ([64000, 64100, 64200, 64300, 65535], 20000, " 0.31×</td>"),
+        ([64000, 64100, 64200, 64300, 65535], 20000, " 0.31×; stands"),
     ],
 )
 def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said):
@@ -159,7 +160,7 @@ def test_a_saturated_value_leaves_open_whether_a_difference_is_twofold(ratio, bo
 def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
     body = card(with_findings(inputs, found), "1 image is unlike").body
-    assert body.count("<tr>") == 2 and " 18×<" in body
+    assert body.count("<tr>") == 2 and " 18×; stands" in body
     assert ">A/day1/10.tif<" in body  # the path --exclude needs
 
 
@@ -276,7 +277,7 @@ def test_only_a_measurement_the_check_named_is_shown(inputs):
     assert (first.path[-6:], first.statistic, round(first.ratio)) == ("10.tif", "p_high", 17)
     assert (second.path[-6:], second.statistic) == ("11.tif", "p_high")
     shown = card(with_findings(inputs, found), "2 images are unlike")
-    assert "no ratio" not in shown.body and " 17×<" in shown.body
+    assert "no ratio" not in shown.body and " 17×; stands" in shown.body
 
 
 def test_the_start_of_the_outlier_warning_says_its_measurement():

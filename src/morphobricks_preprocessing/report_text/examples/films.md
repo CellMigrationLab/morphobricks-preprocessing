@@ -22,7 +22,7 @@ Tubulin film.ome.tif · time point 1 · grey range 184 to 1,861
 
 How to read this
 
-Each picture has its own display range, so a weak stain can look as bright as a strong one. The image was chosen by a rule, not because it is typical.
+The image was chosen by a rule, not because it is typical.
 
 For a figure legend
 
@@ -82,7 +82,7 @@ drug film.ome.tif · Tubulin · time point 1 · grey range 184 to 1,862
 
 How to read this
 
-Each picture has its own display range, so a weak stain can look as bright as a strong one. The image was chosen by a rule, not because it is typical.
+The image was chosen by a rule, not because it is typical. Each picture has its own display range, so a weak stain can look as bright as a strong one.
 
 For a figure legend
 
@@ -268,7 +268,7 @@ Read from the image metadata, never guessed. Times within 1% of each other count
 
 ## Are my repeats and conditions imaged alike? ✅ Nothing to check
 
-Nothing found in 6 of 6 images.
+Nothing found in 6 of 6 images. The largest difference between the repeats of a condition is 1.1-fold (Tubulin, DMSO).
 
 Tubulin
 
@@ -756,13 +756,11 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ✅ Nothing to check
 
-Nothing found in 6 of 6 images.
+Nothing found in 6 of 6 images. No saturated pixels found. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
 
-This assumes: the highest value the files can hold is where the signal is cut off.
+This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
 **Details**
-
-- No saturated pixels found. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
 
 - Pixels at 0: none found.
 
@@ -1038,7 +1036,7 @@ The one after film.ome.tif · time point 8 · grey range 185 to 1,806
 
 How to read this
 
-Orange frame: an image that a check names.
+Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
 
 For a figure legend
 
@@ -1076,6 +1074,10 @@ Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,902
 
 **Legend: Film DMSO/day1/film.ome.tif**
 
+How to read this
+
+Pictures of one channel share one display range, so their brightness can be compared.
+
 For a figure legend
 
 Film DMSO/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,902, the same for all images. Scale bar, 20 µm.
@@ -1111,6 +1113,10 @@ Tubulin20 µm
 Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,901
 
 **Legend: Film drug/day1/film.ome.tif**
+
+How to read this
+
+Pictures of one channel share one display range, so their brightness can be compared.
 
 For a figure legend
 
@@ -1148,6 +1154,10 @@ Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,919
 
 **Legend: Film drug/day2/film.ome.tif**
 
+How to read this
+
+Pictures of one channel share one display range, so their brightness can be compared.
+
 For a figure legend
 
 Film drug/day2/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,919, the same for all images. Scale bar, 20 µm.
@@ -1184,6 +1194,10 @@ Last of 12 time points film.ome.tif · time point 12 · grey range 185 to 2,012
 
 **Legend: Film DMSO/day3/film.ome.tif**
 
+How to read this
+
+Pictures of one channel share one display range, so their brightness can be compared.
+
 For a figure legend
 
 Film DMSO/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 185 to 2,012, the same for all images. Scale bar, 20 µm.
@@ -1219,6 +1233,10 @@ Tubulin20 µm
 Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 2,012
 
 **Legend: Film drug/day3/film.ome.tif**
+
+How to read this
+
+Pictures of one channel share one display range, so their brightness can be compared.
 
 For a figure legend
 

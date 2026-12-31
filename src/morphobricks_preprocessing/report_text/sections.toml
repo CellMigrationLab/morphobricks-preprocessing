@@ -48,7 +48,7 @@ that all images share, is mostly missed."""
 
 [bright]
 title = "Is the signal too bright or cut off?"
-assumes = "the highest value the files can hold is where the signal is cut off."
+assumes = "a signal is cut off only at 0 and at the highest value the files or the camera can hold."
 
 [unlike]
 title = "Which images are unlike the others?"

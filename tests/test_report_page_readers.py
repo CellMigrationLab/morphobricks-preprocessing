@@ -9,14 +9,24 @@ is not listed as if it could.
 from __future__ import annotations
 
 import re
+from base64 import b64encode
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from morphobricks_preprocessing import report_page_svg as svg
+from morphobricks_preprocessing.channel_identity_model import (
+    ChannelIdentityReport,
+    ChannelSignature,
+    NotChecked,
+    Unit,
+)
 from morphobricks_preprocessing.description_rules import SINGLE
+from morphobricks_preprocessing.illumination import GRID, VERSION
 from morphobricks_preprocessing.illumination_text import what_to_do
 from morphobricks_preprocessing.manifest_volume import VOLUME
+from morphobricks_preprocessing.preview_render import png_bytes
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_kit import esc
 from morphobricks_preprocessing.report_page_actions import actions
@@ -25,7 +35,9 @@ from morphobricks_preprocessing.report_page_design import (
     PAIR,
     shown_repeats,
 )
+from morphobricks_preprocessing.report_page_experiment import _units_table
 from morphobricks_preprocessing.report_page_findings import flagged_measures, shared_shifts
+from morphobricks_preprocessing.report_page_illumination import light_part
 from morphobricks_preprocessing.report_page_imaging import in_text, setting_facts, unmeasured
 from morphobricks_preprocessing.report_page_masks import astray_card
 from morphobricks_preprocessing.report_page_outlines import (
@@ -83,6 +95,55 @@ def test_cleaning_is_for_a_shadow_and_the_alignment_for_dark_corners(uneven, sha
         "If it is the light, correct it before you measure" in steps
     )  # never without that condition
     assert "If it is the sample, do not correct it." in steps
+
+
+EVEN = b64encode(png_bytes(np.full((GRID, GRID), 200, np.uint8))).decode()
+
+
+def lit(repeat, channel, corner, **found):
+    return {
+        "repeat_group": repeat, "channel": channel, "darkest_corner": corner,
+        "picture": {"png": EVEN, "low": 0.3, "high": 1.2},
+        "images": 40, "images_used": 40, "size": [64, 64], "shadow_limit": 0.15, "uneven": False,
+        "status": "assessed", **found,
+    }  # fmt: skip
+
+
+def test_the_number_on_uneven_light_is_that_of_the_picture_shown(inputs):
+    dark = lit("r1", "DNA", 0.71, shadow=False)
+    deep = lit("r2", "ACTIN", 0.9, shadow=True, shadow_depth=0.3, shadow_area=0.1)
+    small = lit("r3", "ER", 0.8, shadow=True, shadow_depth=0.2, shadow_area=0.1)
+
+    def shown(*groups):
+        light = {"version": VERSION, "groups": list(groups), "largest_ratio": 4.0}
+        report = {**inputs.run_report, "illumination": light}
+        return light_part(replace(inputs, run_report=report))
+
+    part = shown(dark, small, deep)  # the deepest shadow before the darkest corner
+    assert "30 % darker than its surroundings (ACTIN, repeat r2)" in part.answer
+    assert "r2, ACTIN" in part.figure and "r1" not in part.figure
+    part = shown(dark, lit("r4", "ER", 0.8, shadow=False))
+    assert "71 % of the brightness of the centre (DNA, repeat r1)" in part.answer
+    assert "r1, DNA" in part.figure
+
+
+# Channels -----------------------------------------------------------------------------------
+
+
+def test_a_channel_that_was_not_compared_is_never_as_expected(inputs):
+    unit = Unit(*inputs.manifest.files[0].labels)
+    channels = inputs.manifest.files[0].channel_ids
+    signatures = tuple(ChannelSignature(unit, c, "uint16", 5.0, 6.0, 1.0, 0.0, 5) for c in channels)
+    left = (NotChecked(unit, channels[0], "too few pixels"),)
+
+    def cells(**report):
+        identity = ChannelIdentityReport(signatures=signatures, **report)
+        page = replace(inputs, findings=replace(inputs.findings, identity=identity))
+        return _units_table(page)[1]
+
+    assert "as expected" not in cells(compared=0)
+    one = cells(compared=1, not_checked=left)
+    assert one.count("as expected") == len(channels) - 1 and "there, not compared" in one
 
 
 # Folds --------------------------------------------------------------------------------------

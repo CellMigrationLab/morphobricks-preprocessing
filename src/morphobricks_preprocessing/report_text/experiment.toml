@@ -18,9 +18,7 @@ example_legend = [
     "One image, in its first three channels together and in each channel",
 ]
 stack_legend = "One Z-stack: a slice and its maximum projection"
-example_how = """
-Each picture has its own display range, so a weak stain can look as bright as a strong one. The
-image was chosen by a rule, not because it is typical."""
+example_how = "The image was chosen by a rule, not because it is typical."
 fields = "One image of each condition"
 pixel_sizes = "Pixel sizes"
 dimensions = "Dimensions"
@@ -34,7 +32,8 @@ run_notes = "What the run also noted"
 missing = "missing"
 may_be = "looks like {other}"
 unlike = "unlike itself"
-as_repeat = "differs, as this repeat does in every condition"
+as_repeat = "differs, as its whole repeat does"
+see_repeats = "{channel} differs in the whole repeat {repeat}: see the section on repeats and conditions."
 not_compared = "there, not compared"
 ok = "as expected"
 unit_columns = ["condition", "biological repeat", "well or dish"]

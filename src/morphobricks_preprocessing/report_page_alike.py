@@ -28,6 +28,7 @@ from .report_page_repeats import (
     MEDIAN,
     TISSUE_ONLY,
     comparisons_table,
+    fold_text,
     limit_text,
     measure_name,
     measures_note,
@@ -67,11 +68,16 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     if why := "; ".join(not_checked_texts(image_checks(inputs).repeats_less_sharp)):
         details += note_html(say("sharpness_not", why=why))
     details += not_assessed_table(intensity)
-    details += f"<h3>{say('by_channel')}</h3>{fold_map(inputs, intensity)}"
+    if shown := fold_map(inputs, intensity):
+        details += f"<h3>{say('by_channel')}</h3>{shown}"
     details += comparisons_table(inputs, intensity)
     details += folded(say("every_image"), _repeat_figures(inputs, intensity, figures))
     details += folded(say("by_condition"), conditions_overview(inputs, figures))
-    return Part(facts, repeat_map(inputs), details=details)
+    if ratios := [c for c in intensity.comparisons if c.fold is not None]:
+        most = max(ratios, key=lambda c: c.fold)
+        facts += say("largest", fold=fold_text(most, limit), channel=most.channel,
+                     condition=inputs.condition(most.condition))  # fmt: skip
+    return Part(facts.strip(), repeat_map(inputs), details=details)
 
 
 def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Figures) -> str:

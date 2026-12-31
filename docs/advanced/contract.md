@@ -1257,7 +1257,8 @@ in a single channel it is only listed on the page. An image named by the warning
 The page's other codes: `outlines_missing`, `objects_cut_by_stack`, `dark_time_point`,
 `background_differs`, `uneven_light` (uneven light or a fixed shadow), `steady_brightness_change`,
 `outlines_without_partner`, `time_points_without_outline`, `numbered_cores`, `cut_at_camera_limit`,
-`signal_cut_at_zero`, `same_slice_twice`, `outlines_may_not_match`, `mask_refused`,
+`signal_cut_at_zero`, `same_slice_twice`, `outlines_may_not_match`, `outlines_cover_image`,
+`mask_refused`,
 `mask_to_check_again`, `mask_changed`, `mask_without_outline`, `missing_z_step`,
 `one_file_per_time_point` and `one_file_per_slice`. The page also shows `no_control_marked`,
 `channels_without_name`, `time_point_unlike_others`, `small_size_difference` and

@@ -24,6 +24,20 @@ SAVE_SCRIPT = r"""
     place.append(made, ' ');
   }
   function plain(text) { return text.replace(/[^\w-]+/g, '_').slice(0, 120) || 'figure'; }
+  // Every file of the page has a name of its own.
+  var used = {};
+  function own(name) {
+    used[name] = (used[name] || 0) + 1;
+    return used[name] > 1 ? own(name + '-' + used[name]) : name;
+  }
+  // What a table is about: the heading before it, or the line that opens it.
+  function heading(node) {
+    for (var at = node; at; at = at.previousElementSibling) {
+      if (/^H\d$/.test(at.tagName)) return at.textContent;
+    }
+    var fold = node.closest('details');
+    return fold && fold.closest('.card') ? fold.querySelector('summary').textContent : '';
+  }
   // Run something with the page in its light colours, and put its own back.
   function light(run) {
     var root = document.documentElement, own = root.getAttribute('data-theme');
@@ -159,7 +173,7 @@ SAVE_SCRIPT = r"""
   document.querySelectorAll('.figure-block').forEach(function (block) {
     var place = block.querySelector('.tools'), table = document.getElementById(block.dataset.table);
     var title = block.querySelector('.legend > summary > span');  // names the figure
-    var name = plain(title ? title.textContent.slice(2) : 'plot');
+    var name = own(plain(title ? title.textContent.slice(2) : 'plot'));
     if (block.dataset.spec && !window.Plotly) return;
     both(place, name, function () { return pixels(block); });
     button(place, 'SVG', 'Save as SVG: a drawing to edit', function () {
@@ -175,7 +189,7 @@ SAVE_SCRIPT = r"""
     if (!image || !caption) return;
     var place = document.createElement('span');
     place.className = 'tools'; caption.append(place);
-    both(place, plain(image.alt), function () {
+    both(place, own(plain(image.alt)), function () {
       image.loading = 'eager';
       return image.decode().then(function () {
         return picture(figure.querySelector('.view') || image);
@@ -187,7 +201,8 @@ SAVE_SCRIPT = r"""
     if (next && next.querySelector('a.dl')) return;
     var place = document.createElement('p'), card = wrap.closest('.card');
     place.className = 'tools'; wrap.after(place);
-    var name = plain(table.id || (card && card.id) || 'table') + part(table);
+    var about = table.id || (card ? card.id + '-' + heading(wrap) : 'table');
+    var name = own(plain(about) + part(table));
     csv(place, name, function () { return values(table); });
   });
 })();

@@ -57,10 +57,10 @@ def bright_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the image cut off most, its cut pixels in colour, and every image's share."""
     flags, _ = cut_flags(inputs)
     pair = pair_figure(inputs, "bright", flags, say("cut_pixels"))
-    lines = [saturation_line(inputs), glass_line(inputs), say("zeros", said=zero_text(inputs))]
+    lines = [glass_line(inputs), say("zeros", said=zero_text(inputs))]
     lines += _messages(inputs, SATURATION_NOT_ASSESSABLE)
     details = list_html([line for line in lines if line]) + saturation_html(inputs)
-    return Part("", *pair, details)
+    return Part(saturation_line(inputs), *pair, details)
 
 
 def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
@@ -82,7 +82,8 @@ def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
         details += note_html(smaller)
     details += list_html(_messages(inputs, IMAGE_OUTLIER_NOT_ASSESSABLE), say("no_verdict"))
     details += note_html(say("limits_used", limits=describe_settings(intensity.settings)))
-    return Part("", *pair, details + measures_html(inputs, figures, sharpness=False))
+    answer = beside_text(image_checks(inputs).unlike) if flags else ""
+    return Part(answer, *pair, details + measures_html(inputs, figures, sharpness=False))
 
 
 def twice_part(inputs: PageInputs, figures: Figures) -> Part:

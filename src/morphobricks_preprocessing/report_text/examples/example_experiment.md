@@ -34,7 +34,7 @@ Mito field_01.tif · grey range 677 to 5,876
 
 How to read this
 
-Each picture has its own display range, so a weak stain can look as bright as a strong one. The image was chosen by a rule, not because it is typical.
+The image was chosen by a rule, not because it is typical. Each colour is stretched in each image, so do not compare how strong the colours are.
 
 For a figure legend
 
@@ -94,9 +94,7 @@ Every biological repeat has the number of images the description declares.
 
 ## What should I look at first?
 
-4 things to check, the most serious first.
-
-- A channel does not look like itself: AGP
+3 things to check, the most serious first.
 
 - Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition
 
@@ -108,21 +106,19 @@ Before you compare conditions: each of these can look like a difference between 
 
 Nothing found in: Were all my images read, with the right size?; Is any image there twice?; Do the masks belong to these images?
 
-Not checked, or only in part: Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Are my objects outlined and whole?
+Not checked, or only in part: Are the channels tagged correctly?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Are my objects outlined and whole?
 
 **Details**
 
 what was found | section | images | can look like a difference between conditions
 
-1 | A channel does not look like itself: AGP | Are the channels tagged correctly? | - | yes
+1 | Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition | Are my repeats and conditions imaged alike? | - | yes
 
-2 | Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition | Are my repeats and conditions imaged alike? | - | yes
+2 | Repeats also differ in AGP, DNA | Are my repeats and conditions imaged alike? | - | yes
 
-3 | Repeats also differ in AGP, DNA | Are my repeats and conditions imaged alike? | - | yes
+3 | Saturated signal in 1 image | Is the signal too bright or cut off? | 1 | yes
 
-4 | Saturated signal in 1 image | Is the signal too bright or cut off? | 1 | yes
-
-5 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
+4 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
 
 The findings marked “note” need nothing for most experiments.
 
@@ -166,49 +162,35 @@ stored axes | roles | roles from | planes per image | images
 
 CYX | CYX | header | 1 | 12
 
-## Are the channels tagged correctly? ⚠️ Please check
+## Are the channels tagged correctly? ➖ Partly checked
 
-A channel does not look like itself: AGP. Not every check could be made: too few images of the same condition, repeat and channel to compare with.
+Nothing found, but not every check could be made: too few images of the same condition, repeat and channel to compare with. AGP differs in the whole repeat repeat_03: see the section on repeats and conditions. Mito differs in the whole repeat repeat_01: see the section on repeats and conditions.
+
+DNA50 µm
+
+DNA field_03.tif · grey range 752 to 43,809
 
 AGP50 µm
 
-Look at this one first field_03.tif · AGP of FK-866, repeat_03, H04: 3.6 times the usual spread away from itself · grey range 1,481 to 19,219
+AGP field_03.tif · grey range 1,060 to 38,023
 
-AGP50 µm
+Mito50 µm
 
-A typical one field_01.tif · grey range 1,481 to 19,219
+Mito field_03.tif · grey range 1,371 to 28,802
 
-condition | biological repeat | well or dish | DNA | AGP | Mito
-
-FK-866 | repeat_03 | H04 | as expected | unlike itself | as expected
-
-**Legend: An image a check names, beside a typical one**
+**Legend: Another image, in each of its channels**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Pictures of one channel share the display range of the typical one, so their brightness can be compared. A much brighter image has white areas. Enlarge a picture to read more. Orange frame: an image that a check names.
+The image was chosen by a rule, not because it is typical. Each picture has its own display range, so a weak stain can look as bright as a strong one.
 
 For a figure legend
 
-An image a check names, beside a typical one. In order: Look at this one first, A typical one. Channel: AGP. Display range 1,481 to 19,219, the same for all images. Scale bar, 50 µm.
-
-### What to do
-
-- Open an image of each well or dish listed: does each channel show its stain?
-
-- If two channels are exchanged, correct the channel names in the description and run preprocessing again.
-
-- If they are right, look up whether the stain or the exposure differed there, or whether the condition itself changes the stain.
+Another image, in each of its channels. In order: DNA, AGP, Mito. Each image has its own display range (752 to 43,809; 1,060 to 38,023; 1,371 to 28,802). Scale bar, 50 µm.
 
 This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
 
 **Details**
-
-### A channel does not look like itself: AGP
-
-In 1 well or dish, a channel looks different from the same channel in the others.
-
-- In the well or dish FK-866/repeat_03/H04, channel AGP does not look like AGP in the other wells or dishes of its condition: its brightness and contrast differ (distance 3.6 to AGP, 1.4 to Mito; limit 3.5). Nearest channel: Mito.
 
 condition | biological repeat | well or dish | DNA | AGP | Mito
 
@@ -226,7 +208,7 @@ DMSO | repeat_03 | I15 | as expected | as expected | as expected
 
 FK-866 | repeat_01 | D19 | as expected | as expected | as expected
 
-FK-866 | repeat_01 | H04 | as expected | as expected | differs, as this repeat does in every condition
+FK-866 | repeat_01 | H04 | as expected | as expected | differs, as its whole repeat does
 
 FK-866 | repeat_02 | D19 | as expected | as expected | as expected
 
@@ -234,7 +216,7 @@ FK-866 | repeat_02 | H04 | as expected | as expected | as expected
 
 FK-866 | repeat_03 | D19 | as expected | as expected | as expected
 
-FK-866 | repeat_03 | H04 | as expected | unlike itself | as expected
+FK-866 | repeat_03 | H04 | as expected | differs, as its whole repeat does | as expected
 
 channel ID | declared name | names in the image headers
 
@@ -276,7 +258,7 @@ Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log
 
 ## Are my repeats and conditions imaged alike? ⚠️ Please check
 
-2 things to check.
+2 things to check. The largest difference between the repeats of a condition is 5.38-fold (Mito, FK-866).
 
 DNA ⚠
 
@@ -326,13 +308,13 @@ This assumes: all repeats were imaged with the same settings. Only then does a d
 
 ### Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition
 
-repeat_01 is the dimmest repeat in each of the 2 conditions compared. The brightest repeat is 2.33 to 5.38-fold brighter (brightest pixels). The largest difference is in FK-866: repeat_01 (4618) against repeat_03 (24856). Nothing here says which repeat is the unusual one. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. 1 warning of the channel-identity check concerns the same channel and repeat.
+repeat_01 is the dimmest repeat in each of the 2 conditions compared. The brightest repeat is 2.33 to 5.38-fold brighter (brightest pixels). The largest difference is in FK-866: repeat_01 (4618) against repeat_03 (24856). Nothing here says which repeat is the unusual one. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. 1 warning of the channel-identity check concerns the same channel, in the dimmest or the brightest repeat.
 
 What to do next
 
-- If that differed, compare the conditions within each repeat, then see whether the difference is the same in every repeat.
+- If the staining or the imaging differed, compare the conditions within each repeat, then see whether the difference is the same in every repeat.
 
-- If it did not differ, the samples themselves may differ. Keep the images and note the difference.
+- If neither differed, the samples themselves may differ. Keep the images and note the difference.
 
 repeat_01the other repeats, in their order
 
@@ -364,7 +346,7 @@ repeat_03 field_01.tif · grey range 656 to 13,452
 
 How to read this
 
-For each repeat shown: the image nearest its middle value. All have one grey range, so their brightness can be compared.
+For each repeat shown: the image nearest its middle value. Pictures of one channel share one display range, so their brightness can be compared.
 
 For a figure legend
 
@@ -1604,11 +1586,11 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ⚠️ Please check
 
-Saturated signal in 1 image.
+Saturated signal in 1 image. Saturated pixels: at most 0.021 % of an image (field_07.tif, Mito), 9.3 % of its signal.
 
 Mito50 µm
 
-Look at this one first field_07.tif · 9.3 % of the signal, 0.021 % of the whole image · grey range 1,262 to 8,815
+Look at this one first field_07.tif · saturated, in red: 9.3 % of the signal, 0.021 % of the whole image · grey range 1,262 to 8,815
 
 Mito50 µm
 
@@ -1618,7 +1600,7 @@ A typical one field_05.tif · grey range 1,262 to 8,815
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Pictures of one channel share the display range of the typical one, so their brightness can be compared. A much brighter image has white areas. Enlarge a picture to read more. Pixels that are cut off are orange. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. A much brighter image than the typical one can have white areas. Enlarge a picture to read more. Pixels that are cut off are red. Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
 
 For a figure legend
 
@@ -1630,7 +1612,7 @@ An image a check names, beside a typical one. In order: Look at this one first, 
 
 - If you image again: lower the exposure, the laser power or the detector gain until no pixel is at the highest value.
 
-This assumes: the highest value the files can hold is where the signal is cut off.
+This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
 **Details**
 
@@ -1639,8 +1621,6 @@ This assumes: the highest value the files can hold is where the signal is cut of
 Many of the brightest pixels are at the highest value the files can hold, so their true brightness is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
 
 - FK-866/repeat_02/H04/field_07.tif, Mito: 9.3 % of the signal, 0.021 % of the whole image
-
-- Saturated pixels: at most 0.021 % of an image (field_07.tif, Mito), 9.3 % of its signal.
 
 - Pixels at 0: none found.
 
@@ -2112,7 +2092,7 @@ FK-866 field_04.tif · Cells on AGP · grey range 1,185 to 11,334
 
 How to read this
 
-Look for outlines of Cells, Nuclei that are merged, split, missing or drawn on the background. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge.
+Look for outlines of Cells, Nuclei that are merged, split, missing or drawn on the background. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. Each picture has its own display range, so a weak stain can look as bright as a strong one.
 
 For a figure legend
 
@@ -2236,7 +2216,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ➖ Partly checked
 
-Nothing found, but not every check could be made: missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain; too few images of the same condition, repeat and channel to compare with.
+Nothing found, but not every check could be made: missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain; too few images of the same condition, repeat and channel to compare with. Outlines of Cells in the middle image: 41 (19 to 54); the border cuts 32 % of them.
 
 This figure needs JavaScript; its numbers are in the table below it.
 

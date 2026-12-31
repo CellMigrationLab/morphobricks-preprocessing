@@ -27,6 +27,7 @@ from .illumination_text import (
     weak_limits,
     what_to_do,
 )
+from .image_check_limits import LIGHT_CORNER
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc, legend_html, note_html, table_html
@@ -173,18 +174,33 @@ def is_in(inputs: PageInputs, file: FileEntry, entry: Mapping) -> bool:
 
 
 def light_part(inputs: PageInputs, figures: object = None) -> Part:
-    """Return the pattern of the repeat with the darkest corner, then every value."""
+    """Return the strongest finding, or the darkest corner, with its number; then every value.
+
+    A shadow goes before a dark corner; the number is that of the picture shown.
+    """
     light = _light(inputs)
     if light is None:
         return Part()
     drawn = [e for e in light["groups"] if e.get("picture")]
-    worst = min(drawn, key=lambda e: e["darkest_corner"], default=None)
+    shadows = [e for e in drawn if e.get("shadow")]
+    assessed = [e for e in light["groups"] if e.get("darkest_corner")]
+    worst = min(drawn or assessed, key=lambda e: e["darkest_corner"], default=None)
+    worst = max(shadows, key=lambda e: e["shadow_depth"], default=worst)
+    if worst is None:
+        return Part(details=_body(light, drawn))
+    where, channel = in_repeats([worst["repeat_group"]]), worst["channel"]
+    if shadows:
+        share = percent_text(worst["shadow_depth"])
+        answer = say("deepest", share=share, where=where, channel=channel)
+    else:
+        share = percent_text(worst["darkest_corner"])
+        answer = say("darkest", share=share, where=where, channel=channel)
+    if few_images(light):
+        answer += say("few_images", percent=100 * (1 - LIGHT_CORNER))
     figure = legend = ""
-    if worst is not None:
+    if drawn:
         figure = _picture(worst)
         legend = _legend([worst], say("how"))
-    corners = [e["darkest_corner"] for e in light["groups"] if e.get("darkest_corner")]
-    answer = say("darkest", share=percent_text(min(corners))) if corners else ""
     return Part(answer, figure, legend, _body(light, drawn))
 
 

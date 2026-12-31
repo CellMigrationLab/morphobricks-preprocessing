@@ -3,29 +3,29 @@
 more_cells = """
  The middle brightness is that of whole images, so a repeat with more stained material per image
 is brighter even when all is stained the same."""
+damaged = "{n:,} damaged {n:image/images} left out: {names}"
 one_thin = "1 image with much less tissue than the others"
 shift_found = """
 {repeat} is the dimmest repeat in each of the {count} conditions compared. The brightest repeat
 is {size} brighter ({statistic}). The largest difference is in {condition}: {lowest} against
 {highest}. Nothing here says which repeat is the unusual one.{intensity}"""
 shift_identity = """
- {n:,} {n:warning/warnings} of the channel-identity check {n:concerns/concern} the same channel
-and repeat."""
+ {n:,} {n:warning/warnings} of the channel-identity check {n:concerns/concern} the same channel, in the
+dimmest or the brightest repeat."""
 shift_steps = [
     """
 Look up how {channel} was stained and imaged in each repeat: staining batch, exposure, laser or lamp
 power.""",
     """
-If that differed, compare the conditions within each repeat, then see whether the difference is the
+If the staining or the imaging differed, compare the conditions within each repeat, then see whether the difference is the
 same in every repeat.""",
     """
-If it did not differ, the samples themselves may differ. Keep the images and note the difference.""",
+If neither differed, the samples themselves may differ. Keep the images and note the difference.""",
 ]
 each_repeat = "each repeat"
 some_repeats = "{n} of its {total} repeats"
 shift_pictures = """
-For each repeat shown: the image nearest its middle value. All have one grey range, so their
-brightness can be compared."""
+For each repeat shown: the image nearest its middle value."""
 shift_every_condition = "{channel}: {repeat} is the dimmest{also} repeat in every condition"
 shift_brightest = " and {repeat} the brightest"
 repeats_line = "{channel}, {statistic}: {size}-fold in {where}"

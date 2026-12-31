@@ -20,6 +20,7 @@ from morphobricks_normalization.issues import (
     SATURATED_IMAGE,
 )
 
+from ._damaged_images import DAMAGED_CODE
 from ._report_text import texts
 from .axis_check import AXES_NOT_NAMED
 from .channel_identity_text import finding_issues
@@ -106,7 +107,7 @@ def _shift_action(
         intensity=offset_note(intensity),
     )
     identity = inputs.findings.identity
-    same = [f for f in identity.findings if explained_by(f, [shift], inputs)] if identity else []
+    same = [f for f in identity.findings if explained_by(f, shift.comparisons)] if identity else []
     if same:
         found += say("shift_identity", n=len(same))
     steps = say("shift_steps", channel=shift.channel)
@@ -288,6 +289,9 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
         one, about = len(steps) == 1, issues_about(inputs, code, issues)
         title = title_of(code)
         title = ONE_TITLE.get(code, title) if len(issues) == 1 else title
+        if code == DAMAGED_CODE:
+            files = [path.rsplit("/", 1)[-1] for i in issues for path in i["paths"]]
+            title = say("damaged", n=len(files), names=named(files))
         if code == UNPAIRED:
             about_code, title, advice = _unpaired(inputs)
             steps, one, about = [advice], True, replace(about, code=about_code)
