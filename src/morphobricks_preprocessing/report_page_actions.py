@@ -25,7 +25,7 @@ from .axis_check import AXES_NOT_NAMED
 from .channel_identity_text import finding_issues
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
-from .report_kit import esc, list_html, note_html, table_html
+from .report_kit import esc, list_html, note_html
 from .report_page_cores import core_cards
 from .report_page_depth import ends_card
 from .report_page_design import (
@@ -42,15 +42,11 @@ from .report_page_design import (
 from .report_page_film_checks import dark_points, odd_card, steady_card
 from .report_page_films import unseen_films
 from .report_page_findings import (
-    AT_LEAST,
-    AT_MOST,
     UNLIKE_OTHERS,
     SharedShift,
-    StandOut,
     explained_by,
     other_differences,
     repeats_about,
-    same_repeat,
     shared_shifts,
     standing_out,
     unexplained,
@@ -58,11 +54,11 @@ from .report_page_findings import (
 from .report_page_front import in_named_series, no_interval_card, series_card, split_files
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_illumination import light_card
-from .report_page_image_checks import twice_card, zero_card
+from .report_page_image_checks import image_cards, zero_card
 from .report_page_imaging import background_card
 from .report_page_masks import state_cards
 from .report_page_model import About, Action, PageInputs, scrub
-from .report_page_objects import beside, object_counts, objects_card
+from .report_page_objects import objects_card
 from .report_page_outlines import alone_card, empty_times_card
 from .report_page_repeats import (
     MEDIAN,
@@ -74,7 +70,7 @@ from .report_page_repeats import (
 from .report_page_saturation import camera_card, saturation_card
 from .report_page_shots import SHIFTS, shift_shots, shown_condition
 from .report_page_size import size_card, told_codes
-from .report_page_svg import ratio_text, repeat_strip
+from .report_page_svg import repeat_strip
 from .report_page_unread import LEFT_OUT_FILES, issues_about, title_of, unread_card
 from .report_page_volumes import stacks_cards
 from .validation import plural
@@ -84,15 +80,8 @@ say = texts("actions")
 ONE_TITLE = {TISSUE_MOSTLY_LOST: say("one_thin")}
 """The title of a check's card when it names one image, where it differs."""
 MISSING_CHANNEL = "channel_missing_from_repeats"
-SATURATED = {AT_MOST: say("many_saturated"), AT_LEAST: say("image_saturated")}
-"""Why a ratio is only a limit."""
 NAMED = 20
 """Images or folders named after one message at most."""
-
-
-def _more_cells_brighter(inputs: PageInputs) -> bool:
-    """Return True when more cells make an image brighter: not in colour, where a stain is dark."""
-    return inputs.manifest.image_type != RGB
 
 
 def _shift_action(
@@ -179,66 +168,13 @@ def _other_repeats(
             )
             + (
                 say("more_cells")
-                if _more_cells_brighter(inputs) and any(c.statistic == MEDIAN for c in others)
+                if inputs.manifest.image_type != RGB and any(c.statistic == MEDIAN for c in others)
                 else ""
             ),
             body=list_html(items),
             about=repeats_about(others),
         )
     ]
-
-
-def _images_text(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> str:
-    """Return how many images stand out, and in how many a saturated value hides how much."""
-    unsure = sum(f.large is None for f in found)
-    without = sum(f.ratio is None for f in found)
-    fold, hidden = intensity.limits.image_fold_limit, intensity.limits.saturated_image_fold_limit
-    least = say("limit", fold=fold)
-    if unsure and hidden < fold:
-        least += say("limit_hidden", hidden=hidden)
-    text = say("images_found", n=len(found), summaries=len(intensity.summaries), least=least)
-    if unsure:
-        where = "This" if len(found) == 1 else say("images_unsure", unsure=unsure)
-        text += say("images_unsure_end", where=where)
-    if without:
-        text += say("images_no_ratio", without=without)
-    if _more_cells_brighter(inputs) and any(f.statistic == MEDIAN for f in found):
-        text += say("images_more_cells")
-    return say("images_by_chance", found=text)
-
-
-def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[StandOut]) -> Action:
-    """Return the finding of the images far from the others of their repeat."""
-    counts = object_counts(inputs)[0]
-    rows = [
-        (
-            i,
-            f.path,
-            ", ".join(f.channels),
-            f"{f.channel} {measure_name(f.statistic)}",
-            ratio_text(f) + (f" ({SATURATED[f.bound]})" if f.bound and f.ratio else ""),
-            *([beside(inputs, counts, f.path, _others(intensity, f))] if counts else []),
-        )
-        for i, f in enumerate(found, 1)
-    ]
-    headers = say("images_columns")[: len(rows[0])]
-    paths = tuple(f.path for f in found)
-    return Action(
-        say("images_stand_out", n=len(found)),
-        _images_text(inputs, intensity, found),
-        say("images_steps"),
-        About(
-            IMAGE_INTENSITY_OUTLIER,
-            paths,
-            tuple(c for f in found for c in f.channels),
-            pairs=tuple((path, "repeat") for path in paths),
-        ),
-        table_html(headers, rows, numeric=(0,)),
-    )
-
-
-def _others(intensity: IntensityReport, item: StandOut) -> list[str]:
-    return [s.source_relative_path for s in same_repeat(intensity, item.summary)]
 
 
 def _identity_actions(inputs: PageInputs) -> list[Action]:
@@ -377,8 +313,6 @@ def _of_intensity(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list[Act
     images, moving = standing_out(intensity), in_named_series(inputs)
     unseen = named(unseen_films(inputs, dark_points(inputs)))
     found += series_card([i for i in images if i.path in moving], len(intensity.summaries), unseen)
-    if images := [i for i in images if i.path not in moving]:
-        found.append(_images_action(inputs, intensity, images))
     return found + _other_repeats(inputs, intensity, shifts)
 
 
@@ -403,7 +337,7 @@ def actions(inputs: PageInputs) -> list[Action]:
         *(*unread, *size_card(inputs), *stacks, *no_interval_card(inputs)),
         *(*_identity_actions(inputs), *names_card(inputs), *gaps),
         *(*_of_intensity(inputs, shifts), *background_card(inputs), *light_card(inputs)),
-        *(*saturated, *camera_card(inputs), *zero_card(inputs), *twice_card(inputs)),
+        *(*saturated, *camera_card(inputs), *zero_card(inputs), *image_cards(inputs)),
         *(*odd_card(inputs), *steady_card(inputs)),
         *(*state_cards(inputs), *objects_card(inputs), *ends_card(inputs)),
         *(*alone_card(inputs), *empty_times_card(inputs), *core_cards(inputs)),

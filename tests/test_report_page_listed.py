@@ -90,7 +90,7 @@ def test_the_page_says_how_many_are_not_listed_and_where_they_are(inputs):
     page = render_page(given, ())
     line = "1 image differs less than 2-fold from the others of the same repeat"
     assert line in page and "discovery_report.txt" in page
-    assert "stands out" not in page and not row_of(given, "unlike").warned
+    assert "unlike the others of" not in page and not row_of(given, "unlike").warned
     assert "robust deviations from 1" not in page  # its message is in the text file only
 
 

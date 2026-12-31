@@ -1,17 +1,11 @@
 # Why a question was not looked at in every image, after "Not checked: ".
 
-colour = "colour images have no such check"
-stacks = "Z-stacks kept in 3-D have no such check: run it on their maximum projection"
 zarr = " (OME-Zarr: make it in another program, such as Fiji)"
 few_units = "there are too few wells or dishes to compare"
 one_repeat = "a condition needs two biological repeats with a value above 0 to compare them"
 light = "this run holds no check of the light"
-focus = "this version measures the sharpness of each image and does not judge it"
 no_highest = "a channel has no pixel value, or its values have no highest one"
 decimal = "decimal numbers have no highest value"
-few_images = "with fewer than {least} images in a repeat, an image cannot be compared"
-no_value = "in a channel, the images are too much alike, or have no value, to judge a difference"
-no_content = "the run did not record the content of every file"
 short_films = "a film needs {least_odd} time points or more with a known brightness"
 slices = "this run did not record whether neighbouring slices are the same"
 mask_step = "run the mask step to check the mask files"

@@ -5,3 +5,5 @@
 - An image that a check names is shown beside a typical one of its repeat, the same way in every section.
 - The parts "What was checked?" and "Can conditions be compared?" are gone: each finding is in the section
   of its question. A run in which no control is marked now has a note in the first section.
+- "Are my repeats and conditions imaged alike?" shows a map: each repeat against the others of its condition,
+  in brightness, background, focus, unevenness, amount of stain and texture, for each channel.

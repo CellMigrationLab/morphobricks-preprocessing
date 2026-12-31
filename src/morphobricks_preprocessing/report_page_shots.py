@@ -12,13 +12,16 @@ order, within the page's limits.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from statistics import median
 
 import numpy as np
 from morphobricks_normalization.summaries import ImageSummary
 
 from ._report_text import texts
-from .image_checks_model import Flag
+from .image_checks import image_checks, set_apart
+from .image_checks_model import CheckResult, Flag
+from .image_focus import least_sharp
 from .image_qc_table import IDENTITY
 from .image_type import RGB
 from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
@@ -31,21 +34,18 @@ from .report_page_findings import (
     SharedShift,
     recorded_value,
     same_repeat,
-    set_apart,
     shared_shifts,
-    standing_out,
     unexplained,
 )
-from .report_page_front import in_named_series, listed_time_points
-from .report_page_image_checks import copies, zero_images
+from .report_page_front import listed_time_points
+from .report_page_image_checks import scores, zero_images
 from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Shot
 from .report_page_objects import percent_text
 from .report_page_outlines import alone_shots
 from .report_page_pair import pair_shots
-from .report_page_repeats import HIGH, measure_name
+from .report_page_repeats import HIGH, MEDIAN
 from .report_page_saturation import saturated, share_text
-from .report_page_svg import ratio_text
 from .signal_checks import FIELD
 
 say = texts("shots")
@@ -109,18 +109,27 @@ def typical_of(
     return _middle(others) if others else None
 
 
-def image_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
-    """Return the images unlike the others of their repeat, with their score in words."""
-    intensity, moving = inputs.findings.intensity, in_named_series(inputs)
-    named, found = set_apart(inputs), []
-    for item in () if intensity is None else standing_out(intensity):
-        if item.path not in moving:  # time points: the section on films shows them
-            of = item.channel, item.statistic
-            typical = typical_of(intensity, item.summary, *of, named)
-            flag = Flag((item.path,), of[0], item.ratio, typical, measure=of[1])
-            what = "" if item.ratio is None else say("the_others")
-            found.append((flag, f"{measure_name(of[1])}: {ratio_text(item)}{what}"))
+def check_flags(inputs: PageInputs, result: CheckResult) -> list[tuple[Flag, str]]:
+    """Return what a check of single images names, each with a typical image and its score."""
+    intensity, named, found = inputs.findings.intensity, set_apart(inputs), []
+    known = {s.source_relative_path: s for s in (intensity.summaries if intensity else ())}
+    for flag, score in zip(result.flags, scores(inputs, result), strict=True):
+        path, of = flag.images[0], HIGH if flag.measure == HIGH else MEDIAN
+        if path in known and (flag.typical is None or flag.typical in named):
+            typical = typical_of(intensity, known[path], flag.channel, of, named)
+            flag = replace(flag, typical=typical)
+        found.append((flag, f"{flag.channel}: {score}"))
     return found
+
+
+def sharp_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
+    """Return the images less sharp than the others, each once, else the least sharp of all."""
+    result, once = image_checks(inputs).less_sharp, {}
+    if not result.flags:
+        result = replace(result, flags=tuple(least_sharp(inputs)))
+    for flag, score in check_flags(inputs, result):
+        once.setdefault(flag.images[0], (flag, score))
+    return list(once.values())
 
 
 def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]:
@@ -191,19 +200,30 @@ def doubt_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
 
 
 COPIES = 5
-"""Pairs of one image that is there twice shown at most."""
+"""Pairs of images that are there twice shown at most."""
 
 
-def copy_shots(inputs: PageInputs) -> list[tuple[Shot, Shot]]:
-    """Return the pictures of the first two of each image that is there more than once."""
-    entries, found = {e.relative_path: e for e in inputs.manifest.files}, []
-    for i, paths in enumerate(copies(inputs)[:COPIES]):
-        both = [entries[path] for path in paths[:2]]
-        if all(e.image_kind != VOLUME for e in both):
-            channels = _field_channel(inputs, both[0])
-            found.append(tuple(
-                Shot(f"twice-{i}-{j}", e.relative_path, channels, f"twice-{i}", side=CHANNEL_SIDE)
-                for j, e in enumerate(both)))  # fmt: skip
+def twice_shots(inputs: PageInputs) -> list[tuple[Flag, str, tuple[Shot, Shot]]]:
+    """Return the first pairs of images that are there twice, how they were found, and pictures.
+
+    Those across conditions first, then across repeats; none of Z-stacks.
+    """
+    entries, checks, every = (
+        {e.relative_path: e for e in inputs.manifest.files},
+        image_checks(inputs),
+        [],
+    )
+    for result in (checks.same_file, checks.same_pixels, checks.same_field):
+        every += zip(result.flags, scores(inputs, result), strict=True)
+    every = [(f, s) for f, s in every if all(entries[p].image_kind != VOLUME for p in f.images)]
+    found = []
+    for i, (flag, score) in enumerate(sorted(every, key=lambda item: item[0].pair.rank)[:COPIES]):
+        channels = _field_channel(inputs, entries[flag.images[0]])
+        first, second = (
+            Shot(f"twice-{i}-{j}", path, channels, f"twice-{i}", side=CHANNEL_SIDE)
+            for j, path in enumerate(flag.images)
+        )
+        found.append((flag, score, (first, second)))
     return found
 
 
@@ -294,11 +314,13 @@ def film_shots(inputs: PageInputs) -> list[Shot]:
 
 def flags_of(inputs: PageInputs) -> dict[str, tuple[list[tuple[Flag, str]], float | None]]:
     """Return the images each check names, by the name of its figure (:mod:`.report_page_pair`)."""
+    checks = image_checks(inputs)
     return {
-        "doubt": (doubt_flags(inputs), None),
-        "unlike": (image_flags(inputs), None),
-        "bright": cut_flags(inputs),
         "tissue": (tissue_flags(inputs), None),
+        "doubt": (doubt_flags(inputs) + check_flags(inputs, checks.channels), None),
+        "focus": (sharp_flags(inputs), None),
+        "unlike": (check_flags(inputs, checks.unlike), None),
+        "bright": cut_flags(inputs),
     }
 
 
@@ -308,7 +330,7 @@ def plan(inputs: PageInputs) -> list[Shot]:
     flagged: list[Shot] = []
     for key, (flags, cut) in flags_of(inputs).items():
         flagged += pair_shots(inputs, key, [flag for flag, _ in flags], cut)
-    flagged += [shot for pair in copy_shots(inputs) for shot in pair]
+    flagged += [shot for *_, pair in twice_shots(inputs) for shot in pair]
     shifts: list[Shot] = []
     named = set_apart(inputs)
     if intensity is not None:
@@ -331,7 +353,7 @@ def plan(inputs: PageInputs) -> list[Shot]:
 __all__ = [
     "SHIFTS",
     "channel_shots",
-    "copy_shots",
+    "twice_shots",
     "field_shots",
     "film_shots",
     "flags_of",

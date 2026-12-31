@@ -50,17 +50,21 @@ def pair_shots(
 
 
 def pair_figure(
-    inputs: PageInputs, key: str, found: Sequence[tuple[Flag, str]], how: str = ""
+    inputs: PageInputs,
+    key: str,
+    found: Sequence[tuple[Flag, str]],
+    how: str = "",
+    calm: tuple[str, str] | None = None,
 ) -> tuple[str, str]:
     """Return the figure of :func:`pair_shots` and its legend; both empty without a picture.
 
     ``found`` are the flags, each with its score in words; ``how`` ends the text on how to read
-    the figure.
+    the figure. ``calm`` are the title of the figure and of its first image when no check names it.
     """
     if not found:
         return "", ""
     pictures, (first, score) = inputs.pictures, found[0]
-    pair = [Shown(pictures.get(f"{key}-0"), say("this"), score, True)]
+    pair = [Shown(pictures.get(f"{key}-0"), calm[1] if calm else say("this"), score, not calm)]
     if first.typical is not None:
         pair.append(Shown(pictures.get(f"{key}-typical"), say("typical")))
     others = [
@@ -68,7 +72,9 @@ def pair_figure(
         for i, (_, score) in enumerate(found[1 : MORE + 1], 1)
     ]
     figure = gallery(pair, "two") + gallery(others, "small")
-    legend = pictures_legend(say("title"), [*pair, *others], say("how", how=how).strip())
+    beside = say("beside") if len(pair) > 1 else ""
+    title = calm[0] if calm else say("titles")[0 if others else len(pair)]
+    legend = pictures_legend(title, [*pair, *others], say("how", beside=beside, how=how).strip())
     return figure, legend
 
 

@@ -2,7 +2,10 @@
 
 strip = "Outlines of {name} in each image"
 strip_how = "Each point is one image, by condition and, where described, biological repeat."
-strip_few = " Red circles: images with few or no whole outlines."
+few = "few or no whole outlines"
+strip_few = """
+ Red circles: images with few or no whole outlines, or whose number of outlines or share cut by the
+border is unlike the others. Point at one to see which."""
 per_image = "{name} per image"
 spread = "Per image: the middle image; in brackets, the lowest and the highest."
 outlines_only = """

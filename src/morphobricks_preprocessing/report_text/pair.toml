@@ -1,9 +1,13 @@
 # The figure "typical beside worst" of every check of single images.
 
-title = "Images a check names, the first beside a typical one"
+titles = [
+    "Images a check names, the first beside a typical one",
+    "An image a check names",
+    "An image a check names, beside a typical one",
+]
 this = "Look at this one first"
 typical = "A typical one"
 other = "Number {i}"
+beside = "On the left the image that differs most, on the right a typical one of the same repeat. "
 how = """
-On the left the image that differs most, on the right a typical one of the same repeat. Pictures of
-one channel share one display range, so their brightness can be compared. {how}"""
+{beside}Pictures of one channel share one display range, so their brightness can be compared. {how}"""

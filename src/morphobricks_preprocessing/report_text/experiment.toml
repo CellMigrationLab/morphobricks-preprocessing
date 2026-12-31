@@ -17,6 +17,7 @@ example_legend = [
     "One image, in each of its channels",
     "One image, in its first three channels together and in each channel",
 ]
+stack_legend = "One Z-stack: a slice and its maximum projection"
 example_how = """
 Each picture has its own display range, so a weak stain can look as bright as a strong one. The
 image was chosen by a rule, not because it is typical."""

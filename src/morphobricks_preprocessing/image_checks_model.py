@@ -10,8 +10,22 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-NOTHING, CHECK, PARTLY, NOT_CHECKED = "nothing", "check", "partly", "not_checked"
-"""The marks: nothing to check, please check, partly checked, not checked."""
+NOTHING, CHECK, PARTLY, NOT_CHECKED = "ok", "check", "partial", "none"
+"""The marks, kinds of :data:`.report_kit.CHIPS`: nothing to check, please check, partly checked,
+not checked."""
+
+
+def mark_of(found: int, checked: int, total: int) -> str:
+    """Return the mark of a check or of a section of the page, the one rule for both.
+
+    A finding wins, then what was not looked at: the tick only where every image was, with nothing
+    found.
+    """
+    if found:
+        return CHECK
+    if not checked:
+        return NOT_CHECKED
+    return PARTLY if checked < total else NOTHING
 
 
 @dataclass(frozen=True)
@@ -101,12 +115,8 @@ class CheckResult:
 
     @property
     def mark(self) -> str:
-        """The mark of the check: a finding wins, then what was not looked at."""
-        if self.flags:
-            return CHECK
-        if not self.checked:
-            return NOT_CHECKED
-        return PARTLY if self.checked < self.total else NOTHING
+        """The mark of the check (:func:`mark_of`)."""
+        return mark_of(len(self.flags), self.checked, self.total)
 
 
 def result_of(
@@ -131,5 +141,6 @@ __all__ = [
     "CheckResult",
     "Flag",
     "Pair",
+    "mark_of",
     "result_of",
 ]

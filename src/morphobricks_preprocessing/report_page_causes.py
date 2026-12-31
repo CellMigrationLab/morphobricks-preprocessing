@@ -11,18 +11,20 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
-from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
-
+from .image_groups import UNLIKE
 from .intensity import TISSUE_MOSTLY_LOST
 from .report_page_model import Action
 
 CAUSES = (
     # the cause, what may come from it, and the part of ``About`` in which both must agree
     ("same_image_twice", "outlines_may_not_match", "images"),
-    ("same_image_twice", IMAGE_INTENSITY_OUTLIER, "pairs"),  # an image and its repeat
-    (TISSUE_MOSTLY_LOST, IMAGE_INTENSITY_OUTLIER, "images"),
-    (IMAGE_INTENSITY_OUTLIER, "outlines_may_not_match", "images"),
-    (IMAGE_INTENSITY_OUTLIER, "few_whole_outlines", "images"),
+    ("same_image_twice", UNLIKE, "pairs"),  # an image and its repeat
+    ("same_pixels_twice", UNLIKE, "pairs"),
+    ("image_less_sharp", UNLIKE, "images"),
+    ("image_channels_exchanged", UNLIKE, "images"),
+    (TISSUE_MOSTLY_LOST, UNLIKE, "images"),
+    (UNLIKE, "outlines_may_not_match", "images"),
+    (UNLIKE, "few_whole_outlines", "images"),
     ("outlines_may_not_match", "outlines_without_partner", "pairs"),  # an image and its mask
     ("outlines_missing", "outlines_without_partner", "pairs"),  # a mask and a condition
     ("dark_time_point", "time_points_without_outline", "pairs"),  # an image and a time point

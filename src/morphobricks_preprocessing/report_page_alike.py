@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from morphobricks_normalization.issues import REPEAT_SHIFT_NOT_ASSESSABLE
 
 from ._report_text import texts
+from .image_checks import image_checks, not_checked_texts
 from .intensity import IntensityReport, RepeatBox, repeat_boxes
 from .report_kit import legend_html, list_html, note_html, table_html, tabs_html
 from .report_page_design import left_out_note, undescribed_repeats
@@ -20,6 +21,7 @@ from .report_page_legends import measured, points
 from .report_page_model import PageInputs, Part
 from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
 from .report_page_pooled import conditions_overview, pooled_panel
+from .report_page_repeat_map import repeat_map
 from .report_page_repeats import (
     HIGH,
     MEDIAN,
@@ -62,10 +64,13 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
         details += note_html(say("one_repeat", names=", ".join(few))) if few else ""
         notes = [i for i in intensity.notes if i.code == REPEAT_SHIFT_NOT_ASSESSABLE]
         details += list_html([i.message for i in notes])
+    if why := "; ".join(not_checked_texts(image_checks(inputs).repeats_less_sharp)):
+        details += note_html(say("sharpness_not", why=why))
     details += not_assessed_table(intensity) + list_html(shared_differences(inputs, intensity))
     details += comparisons_table(inputs, intensity) + _repeat_figures(inputs, intensity, figures)
     details += f"<h3>{say('by_condition')}</h3>{conditions_overview(inputs, figures)}"
-    return Part(facts, fold_map(inputs, intensity), details=details)
+    details += f"<h3>{say('by_channel')}</h3>{fold_map(inputs, intensity)}"
+    return Part(facts, repeat_map(inputs), details=details)
 
 
 def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Figures) -> str:

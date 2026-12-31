@@ -15,7 +15,7 @@ from ._report_text import texts
 from .image_channels import exchanged_channels
 from .image_checks_model import CheckResult, Flag, Pair, result_of
 from .image_focus import focus_checks
-from .image_groups import UNAVAILABLE, single_images, unlike_others
+from .image_groups import UNAVAILABLE, UNLIKE, single_images, unlike_others
 from .image_outlines import outline_checks
 from .image_twice import (
     ALIKE,
@@ -26,10 +26,12 @@ from .image_twice import (
     VERSION,
     same_values,
 )
+from .report_page_findings import StandOut, standing_out
 from .report_page_model import About, Action, PageInputs
 
 say = texts("image_findings")
 NO_CONTENT = "no_content"
+KEPT = "image_checks"
 
 
 @dataclass(frozen=True)
@@ -54,7 +56,13 @@ class ImageChecks:
 
 
 def image_checks(inputs: PageInputs) -> ImageChecks:
-    """Return every check of the single images of a run."""
+    """Return every check of the single images of a run, made once for a page."""
+    if KEPT not in inputs.kept:
+        inputs.kept[KEPT] = _checks(inputs)
+    return inputs.kept[KEPT]
+
+
+def _checks(inputs: PageInputs) -> ImageChecks:
     return ImageChecks(
         exchanged_channels(inputs),
         *focus_checks(inputs),
@@ -81,6 +89,8 @@ def twice_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
     recorded = (inputs.run_report or {}).get(FIELD)
     if not isinstance(recorded, Mapping) or recorded.get("version") != VERSION:
         recorded = {"pairs": [], "not_compared": dict.fromkeys(files, UNAVAILABLE)}
+    if len(files) < 2:  # nothing to compare with, whether or not the run looked
+        recorded = {"pairs": [], "not_compared": {}}
     apart = single_images(files.values(), inputs.manifest.image_type)
     found: dict[str, list[Flag]] = {SAME_PIXELS: [], SAME_FIELD: []}
     for p in recorded["pairs"]:
@@ -119,20 +129,17 @@ def finding(result: CheckResult, body: str = "") -> Action | None:
     images = tuple(dict.fromkeys(path for flag in result.flags for path in flag.images))
     channels = tuple(dict.fromkeys(flag.channel for flag in result.flags if flag.channel))
     masks = result.code in say("about_masks")
-    across = tuple(
-        (p, "repeat") for f in result.flags if f.pair and f.pair.rank < 2 for p in f.images
-    )
+    apart = [f for f in result.flags if result.code == UNLIKE or (f.pair and f.pair.rank < 2)]
     about = About(
         result.code,
         images=images,
         channels=() if masks else channels,
         masks=channels if masks else (),
-        pairs=across,
+        pairs=tuple((path, "repeat") for f in apart for path in f.images),
     )
     every = say("findings", n=len(images), pairs=len(result.flags), limit=result.limit or 0)
     words = every[result.code]
-    short = words["title"][0].lower() + words["title"][1:]
-    return Action("check", **words, body=body, sections=("images",), short=short, about=about)
+    return Action(**words, body=body, about=about)
 
 
 def beside_text(result: CheckResult) -> str:
@@ -140,16 +147,40 @@ def beside_text(result: CheckResult) -> str:
     return say("beside").get(result.code, "")
 
 
+def set_apart(inputs: PageInputs) -> set[str]:
+    """Return the images that differ from their repeat, listed or not: no example is one of them.
+
+    The one home of this set: the pictures are planned with it, and the page finds them with it.
+    """
+    checks = image_checks(inputs)
+    named = {
+        path
+        for result in (checks.channels, checks.less_sharp, checks.unlike)
+        for flag in result.flags
+        for path in flag.images
+    }
+    return named | {i.path for i in standing(inputs)} | set(inputs.findings.smaller)
+
+
+def standing(inputs: PageInputs) -> list[StandOut]:
+    """Return the images much brighter or dimmer than the others of their repeat."""
+    intensity = inputs.findings.intensity
+    return [] if intensity is None else standing_out(intensity)
+
+
 def not_looked_for() -> str:
     """Return what no check of single images looks for."""
     return say("not_looked_for")
 
 
-def not_checked_text(result: CheckResult) -> str:
-    """Return why some images were not looked at: ``12 images: films; 3 images: ...``, or ""."""
+def not_checked_texts(result: CheckResult) -> tuple[str, ...]:
+    """Return why images were not looked at, with their number unless it is all of them."""
     why = say("reasons")
-    return "; ".join(
-        say("not_checked_line", n=number, why=why[reason]) for reason, number in result.not_checked
+    return tuple(
+        why[reason]
+        if number == result.total
+        else say("not_checked_line", n=number, why=why[reason])
+        for reason, number in result.not_checked
     )
 
 
@@ -170,8 +201,10 @@ __all__ = [
     "finding",
     "how_found",
     "image_checks",
-    "not_checked_text",
+    "not_checked_texts",
     "not_looked_for",
     "questions_text",
+    "set_apart",
+    "standing",
     "twice_checks",
 ]

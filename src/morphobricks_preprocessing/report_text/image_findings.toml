@@ -8,9 +8,11 @@ which_name = """
 Find out which of the two names is right, and whether another image was lost during copying."""
 extra_copy = """
 Put the missing image back, or leave the extra copy out. Then run preprocessing again."""
-not_checked_line = "{n:,} {n:image/images}: {why}"
-not_looked_for = """
-Blur in only part of an image is not looked for: a gap between the cells gives the same values."""
+not_checked_line = "{why} ({n:,} {n:image/images})"
+not_looked_for = "blur in only part of an image (a gap between the cells gives the same values)"
+leave_out = """
+To leave it out, list it under “Exclude images” in the notebook, or add --exclude IMAGE on the command
+line, then run preprocessing again."""
 
 # Beside the result of a check, also when it named nothing.
 [beside]
@@ -25,9 +27,9 @@ These images are less sharp than the others in one channel only. Few cells or br
 give this. Look at the channel named, at full size: is the stain blurred?"""
 
 [reasons]
-z_stacks = "Z-stacks kept in 3-D"
-films = "films"
-colour_images = "colour images"
+z_stacks = "{STACKS_UNCHECKED}"
+films = "films have no such check"
+colour_images = "{COLOUR_UNCHECKED}"
 few_images = "too few images of the same condition, repeat and channel to compare with"
 few_repeats = "no other repeat of the condition to compare with"
 few_outlines = "too few outlines to give a share"
@@ -60,7 +62,7 @@ mirrored_180 = "the same pixels, mirrored and turned by 180 degrees"
 mirrored_270 = "the same pixels, mirrored and turned by 270 degrees"
 
 [findings.same_image_twice]
-title = "{pairs:,} {pairs:pair/pairs} of images are the same file"
+title = "{pairs:,} {pairs:pair/pairs} of images {pairs:is/are} the same file"
 found = """
 The two files of a pair hold exactly the same data. {COUNTED_TWICE}"""
 steps = [
@@ -69,7 +71,7 @@ steps = [
 ]
 
 [findings.same_pixels_twice]
-title = "{pairs:,} {pairs:pair/pairs} of images hold the same pixels"
+title = "{pairs:,} {pairs:pair/pairs} of images {pairs:holds/hold} the same pixels"
 found = """
 The files differ, but the images are the same: saved again, turned or mirrored. {COUNTED_TWICE}"""
 steps = [
@@ -96,6 +98,7 @@ channel. A blurred image gives this. Few cells or bright debris can give the sam
 steps = [
     "Look at the image at full size, beside the typical one: is it blurred?",
     "If it is, decide whether you can use it for what you want to measure. If not, keep it.",
+    "{LEAVE_OUT}",
 ]
 
 [findings.repeat_less_sharp]
@@ -117,6 +120,7 @@ stain against background, texture. Different cells can give this too."""
 steps = [
     "Look at the image beside the typical one: debris, a bubble, another focus, or other cells?",
     "If the image is faulty, leave it out and note why. If the cells differ, keep it.",
+    "{LEAVE_OUT}",
 ]
 
 [findings.image_channels_exchanged]

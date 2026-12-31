@@ -272,13 +272,13 @@ PLOTLY_SCRIPT = r"""
         symbol.push(p.block[i] ? 'square' : 'circle');
       });
       traces.push({ type: 'scatter', mode: 'markers', x: x, y: y, text: text, name: c.name,
-        marker: { color: c.colour, size: 7, opacity: 0.6, symbol: symbol },
+        cliponaxis: false, marker: { color: c.colour, size: 7, opacity: 0.6, symbol: symbol },
         hovertemplate: '<b>' + escape(c.name) + '</b> · %{text}<br>' + escape(spec.ylabel) +
           ' %{y}<extra></extra>' });
     });
     if (flagged.x.length) {
       traces.push({ type: 'scatter', mode: 'markers', x: flagged.x, y: flagged.y,
-        text: flagged.text, name: 'flagged', marker: { symbol: 'circle-open',
+        text: flagged.text, name: 'flagged', cliponaxis: false, marker: { symbol: 'circle-open',
           color: t.problem, size: 13, line: { width: 2.5, color: t.problem } },
         hovertemplate: '%{text}<extra>flagged</extra>' });
     }

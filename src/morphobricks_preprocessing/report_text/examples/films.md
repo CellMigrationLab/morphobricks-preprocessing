@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the run. Your images were not ch
 
 ## What did I image?
 
-6 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a film: 12 time points.
+6 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a film: 12 time points. The time points of one film belong together: they are neither repeats nor separate images, so count the film once.
 
 condition | day1 | day2 | day3 | all images
 
@@ -92,23 +92,23 @@ One image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image 
 
 3 things to check, the most serious first.
 
-- The time between time points is not recorded in any of the 6 films
+- The time between time points is not recorded in any of the films
 
-- 1 time point darker than the one before and after, in 1 film 1 image
+- 1 time point darker than the one before and after, in 1 film
 
-- 1 of 6 films gets steadily dimmer, 2-fold or more 1 image
+- 1 of 6 films gets steadily dimmer, 2-fold or more
 
 Before you compare conditions: 2 of these can look like a difference between conditions, or hide one.
 
-Nothing found in: Were all my images read, with the right size?; Are the channels tagged correctly?; Are my repeats and conditions imaged alike?; Is the signal too bright or cut off?; Is any image there twice?
+Nothing found in: Were all my images read, with the right size?; Are my repeats and conditions imaged alike?; Is the signal too bright or cut off?
 
-Not checked, or only in part: Is the light even across the image?; Is every image in focus?; Which images are unlike the others?
+Not checked, or only in part: Are the channels tagged correctly?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
 **Details**
 
 what was found | section | images | can look like a difference between conditions
 
-1 | The time between time points is not recorded in any of the 6 films | Are the Z step and time step the same in all imaging units? | - | no
+1 | The time between time points is not recorded in any of the films | Are the Z step and time step the same in all imaging units? | - | no
 
 2 | 1 time point darker than the one before and after, in 1 film | Are my films good from start to end? | 1 | yes
 
@@ -158,9 +158,9 @@ stored axes | roles | roles from | planes per image | images
 
 TYX | TYX | header | 12 | 6
 
-## Are the channels tagged correctly? ✅ Nothing to check
+## Are the channels tagged correctly? ➖ Partly checked
 
-Nothing found in 6 of 6 images.
+Nothing found, but not every check could be made: films have no such check.
 
 This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
 
@@ -204,7 +204,7 @@ Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log
 
 ## Are the Z step and time step the same in all imaging units? ⚠️ Please check
 
-The time between time points is not recorded in any of the 6 films. Time step: not recorded.
+The time between time points is not recorded in any of the films. Time step: not recorded.
 
 condition | biological repeat | well or dish | images | time step
 
@@ -230,7 +230,7 @@ This assumes: the steps written in the files are those of the microscope.
 
 **Details**
 
-### The time between time points is not recorded in any of the 6 films
+### The time between time points is not recorded in any of the films
 
 Without it, no speed or rate can be given in units of time.
 
@@ -270,15 +270,17 @@ Read from the image metadata, never guessed. Times within 1% of each other count
 
 Nothing found in 6 of 6 images.
 
-**Legend: Differences between the biological repeats**
+Tubulin
+
+**Legend: Biological repeats compared with each other, Tubulin**
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The darker the blue, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The darker the blue, the larger the difference, up or down. Bold: named by a check. Only brightness and focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
 
 For a figure legend
 
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; darkest from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+Biological repeats compared with each other, Tubulin. Each square is one biological repeat. Numbers and blue shades, mean of its images divided by the mean of the other repeats of the condition; darkest from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
 
 This assumes: all repeats were imaged with the same settings. Only then does a difference come from the staining or the biology.
 
@@ -294,7 +296,9 @@ drug | 202 | 2,002
 
 Settings that differ between images, and the middle image's brightness. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
-Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5).
+Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
+
+The sharpness of the repeats was not compared for: films have no such check.
 
 ### Every comparison
 
@@ -390,6 +394,18 @@ drug | 3 | 36 | 202 | 202
 
 All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
 
+### The largest difference in each condition and channel
+
+**Legend: Differences between the biological repeats**
+
+How to read this
+
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The darker the blue, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+
+For a figure legend
+
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; darkest from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+
 ## Is the light even across the image? ➖ Not checked
 
 Not checked: fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
@@ -402,9 +418,9 @@ Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images; with so 
 
 ## Is every image in focus? ➖ Not checked
 
-Not checked: this version measures the sharpness of each image and does not judge it.
+Not checked: films have no such check.
 
-This assumes: images you compare have the same pixel size, camera and settings: sharpness depends on them.
+This assumes: most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one that all images share, is mostly missed.
 
 **Details**
 
@@ -758,7 +774,7 @@ Tubulin | 2,120 | DMSO/day1/film.ome.tif | 1
 
 ## Which images are unlike the others? ➖ Not checked
 
-Not checked: with fewer than 5 images in a repeat, an image cannot be compared.
+Not checked: too few images of the same condition, repeat and channel to compare with.
 
 This assumes: most images of a repeat are good. An image is only compared with the others of its condition and repeat.
 
@@ -930,15 +946,11 @@ drug | day3 | 12 | 0 | 2.37788 | 2.13987 | 2.93409
 
 Data of all the measures (CSV)
 
-## Is any image there twice? ✅ Nothing to check
+## Is any image there twice? ➖ Partly checked
 
-Nothing found in 6 of 6 images.
+Nothing found, but not every check could be made: films have no such check.
 
-This assumes: a copy has exactly the same content: a file saved again in another way is not seen.
-
-**Details**
-
-none found, of 6 files. Only exact copies of a file are found, not an image saved again by another program.
+This assumes: two different fields do not look alike in every channel. A field imaged again after a large move, or one with few things in it, is mostly missed.
 
 ## Are my films good from start to end? ⚠️ Please check
 
@@ -1228,15 +1240,17 @@ Not found by this check: two dark time points in a row, a dark first or last tim
 
 ## What was not checked?
 
+- Are the channels tagged correctly? Is any image there twice? Not every check could be made: films have no such check.
+
 - Is the light even across the image? Not checked: fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
 
-- Is every image in focus? Not checked: this version measures the sharpness of each image and does not judge it.
+- Is every image in focus? Not checked: films have no such check.
 
-- Which images are unlike the others? Not checked: with fewer than 5 images in a repeat, an image cannot be compared.
+- Which images are unlike the others? Not checked: too few images of the same condition, repeat and channel to compare with.
 
 Not in this run: Z-stacks: this run keeps none in 3-D. Masks: this run has none. Outlines of objects: this run has no mask of objects. Tissue: this run has no colour images.
 
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, and where on the plate an image was taken; blurred or shifted time points: play the films.
+No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, and where on the plate an image was taken; blur in only part of an image (a gap between the cells gives the same values); blurred or shifted time points: play the films.
 
 **Details**
 

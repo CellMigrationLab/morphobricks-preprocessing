@@ -4,8 +4,6 @@ more_cells = """
  The middle brightness is that of whole images, so a repeat with more stained material per image
 is brighter even when all is stained the same."""
 one_thin = "1 image with much less tissue than the others"
-many_saturated = "many of their brightest pixels are saturated"
-image_saturated = "this image is saturated"
 shift_found = """
 {repeat} is the dimmest repeat in each of the {count} conditions compared. The brightest repeat
 is {size} brighter ({statistic}).{intensity}"""
@@ -33,30 +31,6 @@ repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
 repeats_found = """
 {n:,} {n:difference/differences} of {limit}-fold or more between the repeats of the same
 condition.{intensity}"""
-limit = "{fold:g}-fold or more"
-limit_hidden = ", or {hidden:g}-fold or more where a value is the highest the files can hold"
-images_found = """
-{n} of {summaries:,} {summaries:image/images} {n:is/are} far from the others of the same repeat
-({least}, and outside the usual spread of these)."""
-images_unsure = "In {unsure} of them this"
-images_unsure_end = " {where} is not certain: a value is the highest the files can hold."
-images_no_ratio = " {without} {without:has/have} no ratio: a value is 0 or below."
-images_more_cells = """
- The middle brightness is that of the whole image: an image with more stained material is
-brighter even when all is stained the same."""
-images_by_chance = "{found} Some images can stand out by chance when nothing is wrong."
-images_columns = ["", "image", "channels", "differs most in", "of the others", "outlines"]
-images_stand_out = "{n:,} {n:image/images} {n:stands/stand} out"
-images_steps = [
-    """
-Look at the pictures: out of focus, debris, an empty field, another exposure, or only more or less
-stained material?""",
-    """
-If an image is faulty, you can leave it out and run preprocessing again. In the notebook: list it
-under “Exclude images” on the first page. On the command line: whoever runs the program adds
---exclude IMAGE to the describe, check and run commands.""",
-    "If the difference is real, for example little stained material, keep the image.",
-]
 swapped_title = "Channels may be swapped"
 unlike_title = "A channel does not look like itself"
 missing_channel = "{channels} {n:is/are} not in every repeat"

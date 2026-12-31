@@ -1,0 +1,25 @@
+# The map of the biological repeats against each other.
+
+title = "Each biological repeat against the others of its condition"
+condition = "condition"
+repeat = "biological repeat"
+measure = "measure"
+mean = "mean of its images"
+ratio = "divided by the mean of the other repeats"
+value = "mean of its images {mean}, {ratio:.2f}× the other repeats"
+more = "The first {most} of {total:,} repeats. All are in the data of this figure."
+how = """
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its
+condition. 1× is alike. The darker the blue, the larger the difference, up or down. Bold: named by a
+check. Only brightness and focus have a limit; the other columns are shown to compare. A dash: no value to compare.
+Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of
+stain: the share of the image that is bright. Texture: how alike pixels 4 apart are."""
+
+[columns]
+brightness = "brightness"
+brightest = "bright pixels"
+background = "background"
+focus = "focus"
+evenness = "unevenness"
+amount = "stain amount"
+texture = "texture"

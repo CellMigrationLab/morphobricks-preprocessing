@@ -1,8 +1,8 @@
-"""What the report page asks to check in single images: a cut-off at 0, and copies.
+"""What the report page asks to check in single images: a cut-off at 0, and what each check names.
 
 - :func:`zero_card`: images whose weak signal is cut off at 0 (:mod:`.zero_cut`);
-- :func:`twice_card`: the same file under two names;
-- :func:`image_checks_html`: what each check looked at, also when it found nothing.
+- :func:`image_cards`: the finding of each check of :mod:`.image_checks`, with a table of all it
+  names; :func:`scores` words what was found in each image, also for the pictures.
 
 Only values the run recorded are read. Something to look at, never a verdict: the limits are
 provisional (:mod:`.image_check_limits`), and no image is left out. Pure.
@@ -11,17 +11,25 @@ provisional (:mod:`.image_check_limits`), and no image is left out. Pure.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
 
 from ._report_text import texts
+from .image_channels import EXCHANGED
 from .image_check_limits import ZERO_SHARE
+from .image_checks import finding, how_found, image_checks, questions_text, standing
+from .image_checks_model import CheckResult, Flag
+from .image_focus import LESS_SHARP, ONE_CHANNEL, REPEAT
+from .image_groups import UNLIKE
+from .image_outlines import CUT
+from .image_twice import SAME_FIELD
 from .image_type import RGB
 from .manifest_volume import VOLUME
-from .report_kit import list_html, note_html
-from .report_page_depth import ROWS, first_rows
-from .report_page_design import condition_text, named
+from .report_kit import note_html, table_html
+from .report_page_depth import first_rows
+from .report_page_design import named
 from .report_page_model import About, Action, PageInputs
-from .report_page_objects import percent_text
+from .report_page_objects import beside, object_counts, percent_text
+from .report_page_repeats import measure_name
+from .report_page_svg import ratio_text
 from .validation import plural
 from .zero_cut import ZeroCut
 
@@ -81,96 +89,101 @@ def zero_text(inputs: PageInputs) -> str:
     return text + (say("zeros_decimal", those=" and in ".join(unread)) if unread else "")
 
 
-# The same image twice -----------------------------------------------------------------------
+# The checks of single images ------------------------------------------------------------------
 
 
-def _spread(inputs: PageInputs, paths: Sequence[str]) -> tuple[list[str], list[str]]:
-    """Return the conditions that hold ``paths``, and the repeats when it is one condition."""
-    labels = {f.relative_path: f.labels for f in inputs.manifest.files}
-    places = sorted({labels[path][:2] for path in paths})
-    conditions = sorted({condition for condition, _ in places})
-    repeats = [inputs.repeat(*place) for place in places] if len(conditions) == 1 else []
-    return [condition_text(inputs, condition) for condition in conditions], repeats
-
-
-def _rank(inputs: PageInputs, paths: Sequence[str]) -> int:
-    """Return 0 for copies in several conditions, 1 in several repeats of one, 2 in one repeat."""
-    conditions, repeats = _spread(inputs, paths)
-    return 0 if len(conditions) > 1 else 1 if len(repeats) > 1 else 2
-
-
-def _twice_title(inputs: PageInputs, found: Sequence[Sequence[str]]) -> str:
-    """Return the title of the card: the worst place of the copies, the first in ``found``."""
-    worst = _rank(inputs, found[0])
-    if worst < 2:
-        alike = sum(_rank(inputs, paths) == worst for paths in found)
-        word = ("condition", "repeat")[worst]
-        if alike > 1:
-            return say("copies_across", alike=alike, word=word)
-        count = len(_spread(inputs, found[0])[worst])
-        return say("copies_two", count="two" if count == 2 else count, word=word)
-    if len(found) > 1:
-        return say("copies_many", n=len(found))
-    return say("copies_one", n=len(found[0]))
-
-
-def _twice_item(inputs: PageInputs, paths: Sequence[str]) -> str:
-    """Return one image's copies as a line, with the conditions or repeats they are in."""
-    worst = _rank(inputs, paths)
-    where = f" ({('conditions', 'repeats')[worst]} " if worst < 2 else ""
-    where += f"{named(_spread(inputs, paths)[worst])})" if where else ""
-    return " = ".join(paths) + where
-
-
-def copies(inputs: PageInputs) -> list[list[str]]:
-    """Return the images whose files hold exactly the same bytes, together.
-
-    Copies in several conditions come first, then those in several repeats of one condition.
-    """
-    same: dict[str, list[str]] = defaultdict(list)
-    for f in inputs.manifest.files:
-        if f.content_sha256 is not None:
-            same[f.content_sha256].append(f.relative_path)
-    found = [sorted(paths) for paths in same.values() if len(paths) > 1]
-    return sorted(found, key=lambda paths: (_rank(inputs, paths), paths))
-
-
-def twice_card(inputs: PageInputs) -> list[Action]:
-    """Return the card on files that are copies of each other; none without any."""
-    found = copies(inputs)
-    if not found:
-        return []
-    more = len(found) - ROWS
-    items = [_twice_item(inputs, paths) for paths in found[:ROWS]]
-    items += [say("more", more=more)] if more > 0 else []
-    count = plural(sum(map(len, found)), "file")
-    title = _twice_title(inputs, found)
-    return [
-        Action(
-            **say("copies", count=count),
-            title=title,
-            body=list_html(items),
-            about=About(
-                "same_image_twice",
-                images=tuple(p for paths in found for p in paths),
-                pairs=tuple((p, "repeat") for ps in found if _rank(inputs, ps) < 2 for p in ps),
-            ),
+def scores(inputs: PageInputs, result: CheckResult) -> list[str]:
+    """Return what was found in each image or pair a check names, in words."""
+    if result.code != UNLIKE:
+        return [_score(result.code, flag) for flag in result.flags]
+    ratios = {i.path: f"{measure_name(i.statistic)} {ratio_text(i)}" for i in standing(inputs)}
+    found = []
+    for flag in result.flags:
+        ratio = ratios.get(flag.images[0], "")
+        found.append(
+            say("unlike", questions=questions_text(flag)) + (f"; {ratio}" if ratio else "")
         )
+    return found
+
+
+def _score(code: str, flag: Flag) -> str:
+    """Return the score of one flag in words."""
+    if flag.pair:
+        score = say("alike", score=flag.score) if code == SAME_FIELD else ""
+        return how_found(flag) + score
+    if code in (LESS_SHARP, ONE_CHANNEL, REPEAT):
+        return say("sharp", share=percent_text(flag.score))
+    if code == EXCHANGED:
+        return say("exchanged", other=flag.measure, distance=flag.score)
+    if code == CUT:
+        typical = percent_text(flag.typical_score)
+        return say("cut", share=percent_text(flag.score), typical=typical)
+    return say("number", n=flag.score, typical=flag.typical_score)
+
+
+def _about_text(inputs: PageInputs, code: str, flag: Flag) -> str:
+    """Return the image, the repeat or the pair a flag is about."""
+    if code == REPEAT:
+        labels = next(f.labels for f in inputs.manifest.files if f.relative_path == flag.images[0])
+        return ", ".join(inputs.place(labels)[:2])
+    return " = ".join(flag.images)
+
+
+def flag_table(inputs: PageInputs, result: CheckResult) -> str:
+    """Return everything a check names as a table: where, in which channel, and its score."""
+    rows = [
+        (_about_text(inputs, result.code, flag), flag.channel or "-", score)
+        for flag, score in zip(result.flags, scores(inputs, result), strict=True)
     ]
+    return table_html(say("flag_columns"), rows) if rows else ""
 
 
-def twice_text(inputs: PageInputs) -> str:
-    """Return what the search for copies looked at."""
-    known = sum(f.content_sha256 is not None for f in inputs.manifest.files)
-    if not known:
-        return say("copies_not_known")
-    found = copies(inputs)
-    said = say("copies_look", n=sum(map(len, found))) if found else say("none_found")
-    return say("copies_note", said=said, known=known)
+def _unlike_table(inputs: PageInputs, result: CheckResult) -> str:
+    """Return the images unlike the others, with their number of outlines beside the others'."""
+    counts, repeats = object_counts(inputs)[0], defaultdict(list)
+    for f in inputs.manifest.files:
+        repeats[f.labels[:2]].append(f.relative_path)
+    others = {path: paths for paths in repeats.values() for path in paths}
+    rows = []
+    for flag, score in zip(result.flags, scores(inputs, result), strict=True):
+        path = flag.images[0]
+        outlines = beside(inputs, counts, path, sorted({*others.get(path, ())} - {path}))
+        rows.append((path, f"{flag.channel}: {score}", *([outlines] * bool(counts))))
+    if not rows:
+        return ""
+    bound = any(i.bound and i.ratio for i in standing(inputs))
+    return table_html(say("unlike_columns")[: len(rows[0])], rows) + (
+        note_html(say("bound")) if bound else ""
+    )
 
 
-__all__ = [
-    "copies",
-    "twice_card",
-    "zero_card",
-]
+def stands_out_table(inputs: PageInputs) -> str:
+    """Return the images that stand out in too few questions to be a finding, and in which."""
+    checks, questions = image_checks(inputs), defaultdict(dict)
+    named = {flag.images[0] for flag in checks.unlike.flags}
+    for flag in checks.stands_out.flags:
+        if flag.images[0] not in named:
+            where = questions[flag.images[0]]
+            where.setdefault(questions_text(flag), {})[flag.channel or "-"] = None
+    rows = [
+        (path, "; ".join(f"{q} ({', '.join(channels)})" for q, channels in found.items()))
+        for path, found in sorted(questions.items(), key=lambda item: (-len(item[1]), item[0]))
+    ]
+    return table_html(say("stands_out_columns"), rows) if rows else ""
+
+
+def image_cards(inputs: PageInputs) -> list[Action]:
+    """Return the finding of each check of single images that names something."""
+    checks, found = image_checks(inputs), []
+    for result in (
+        *(checks.channels, checks.less_sharp, checks.repeats_less_sharp, checks.unlike),
+        *(checks.same_file, checks.same_pixels, checks.same_field),
+        *(checks.outline_number, checks.outlines_cut),
+    ):
+        table = _unlike_table if result.code == UNLIKE else flag_table
+        if card := finding(result, table(inputs, result)):
+            found.append(card)
+    return found
+
+
+__all__ = ["flag_table", "image_cards", "scores", "stands_out_table", "zero_card"]

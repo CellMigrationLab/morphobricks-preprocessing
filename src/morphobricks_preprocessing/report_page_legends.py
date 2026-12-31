@@ -128,6 +128,11 @@ def folds(values: str, limit: str, end: float, blank: bool, repeats: Mapping[str
     return said + _repeats(repeats) + NO_TEST
 
 
+def repeat_ratios(channel: str, end: float, repeats: Mapping[str, int]) -> str:
+    """Return the legend of the map of one channel's repeats; ``end`` as for :func:`folds`."""
+    return say("repeat_ratios", channel=channel, end=end) + _repeats(repeats) + NO_TEST
+
+
 def squares(title: str, value: str, end: float, marks: Sequence[str], sizes: Mapping) -> str:
     """Return the legend of the map of images; ``marks`` as for :func:`points`."""
     blocks = say("blocks_repeats") if any(repeat != NO_REPEATS for _, repeat in sizes) else ""
@@ -175,6 +180,7 @@ __all__ = [
     "order_of",
     "planes",
     "points",
+    "repeat_ratios",
     "sample",
     "squares",
     "strip",

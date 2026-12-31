@@ -42,7 +42,9 @@ the sample lies at another place in each image, so that what stays at one place 
 
 [focus]
 title = "Is every image in focus?"
-assumes = "images you compare have the same pixel size, camera and settings: sharpness depends on them."
+assumes = """
+most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one
+that all images share, is mostly missed."""
 
 [bright]
 title = "Is the signal too bright or cut off?"
@@ -56,7 +58,9 @@ repeat."""
 
 [twice]
 title = "Is any image there twice?"
-assumes = "a copy has exactly the same content: a file saved again in another way is not seen."
+assumes = """
+two different fields do not look alike in every channel. A field imaged again after a large move, or
+one with few things in it, is mostly missed."""
 
 [films]
 title = "Are my films good from start to end?"

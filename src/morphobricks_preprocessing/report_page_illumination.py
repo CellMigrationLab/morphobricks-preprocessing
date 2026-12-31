@@ -1,10 +1,8 @@
 """The report page's part on uneven light and fixed shadows (:mod:`.illumination`).
 
-:func:`illumination_overview` is one card with, per biological repeat that has a finding, the
-observation and the picture of the pattern; then what was assessed, in a table.
-:func:`light_card` puts a finding among the first things to look at, :func:`light_text` and
-:func:`light_short` say it in "What was checked" and in the line of the first card. All read the
-run's own report only, so the page the mask step writes again shows the same. Pure.
+:func:`light_card` is the finding, and :func:`light_part` the section: the picture of the pattern of
+each repeat that has a finding, then what was assessed, in a table. Both read the run's own report
+only, so the page the mask step writes again shows the same. Pure.
 """
 
 from __future__ import annotations

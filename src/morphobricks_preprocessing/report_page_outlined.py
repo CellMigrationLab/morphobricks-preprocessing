@@ -6,10 +6,12 @@ from collections.abc import Sequence
 from statistics import median
 
 from ._report_text import texts
+from .image_checks import image_checks
 from .image_type import RGB
 from .outline_checks import Counts
 from .report_kit import legend_html, list_html, note_html, table_html
 from .report_page_design import named
+from .report_page_image_checks import scores
 from .report_page_imaging import condition_names
 from .report_page_legends import points
 from .report_page_mask_files import relationships_html
@@ -32,7 +34,12 @@ say = texts("outlined")
 
 def _strip(inputs: PageInputs, figures: Figures, counts: Counts, index: int) -> str:
     """Return the number of outlines of each image, by condition and repeat."""
-    flagged, places = {*counts.few, *counts.empty}, {}
+    checks, places = image_checks(inputs), {}
+    flagged = dict.fromkeys((*counts.few, *counts.empty), say("few"))
+    for result in (checks.outline_number, checks.outlines_cut):
+        for flag, score in zip(result.flags, scores(inputs, result), strict=True):
+            if flag.channel == counts.name:
+                flagged[flag.images[0]] = score
     for f in inputs.manifest.files:
         if f.relative_path in counts.objects:
             places.setdefault(f.labels[:2], []).append(f.relative_path)
@@ -41,7 +48,8 @@ def _strip(inputs: PageInputs, figures: Figures, counts: Counts, index: int) -> 
             inputs.condition(condition),
             inputs.repeat(condition, repeat),
             tuple(
-                Point(float(counts.objects[p]), figures.name(p), "", p in flagged) for p in paths
+                Point(float(counts.objects[p]), figures.name(p), flagged.get(p, ""), p in flagged)
+                for p in paths
             ),
         )
         for (condition, repeat), paths in sorted(

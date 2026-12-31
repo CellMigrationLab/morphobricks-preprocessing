@@ -51,7 +51,7 @@ steps = [
 ]
 
 [no_interval]
-title = "The time between time points is not recorded in any of the {n:,} {n:film/films}"
+title = "The time between time points is not recorded in {n:the film/any of the films}"
 found = "Without it, no speed or rate can be given in units of time."
 steps = [
     "Find it in the microscope's settings, and check that it was the same in every film.",

@@ -14,6 +14,7 @@ from .channel_identity_text import describe_settings as identity_limits
 from .channel_identity_text import not_compared_text
 from .discovery_report import left_out_lines
 from .frame_intervals import interval_rows
+from .image_checks import beside_text, image_checks, set_apart
 from .image_type import RGB
 from .report_kit import list_html, note_html, table_html
 from .report_page_data import (
@@ -37,14 +38,14 @@ from .report_page_design import (
     technical_repeats,
     undescribed_repeats,
 )
-from .report_page_findings import set_apart, unexplained
+from .report_page_findings import unexplained
 from .report_page_front import series_facts
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_imaging import condition_names
 from .report_page_model import PageInputs, Part, scrub
 from .report_page_pair import pair_figure
 from .report_page_plots import Figures
-from .report_page_shots import channel_shots, doubt_flags, field_shots, second_shots
+from .report_page_shots import channel_shots, check_flags, doubt_flags, field_shots, second_shots
 from .report_page_size import data_facts, settled_codes, size_text
 from .validation import plural
 from .z_steps import z_step_rows
@@ -144,7 +145,11 @@ def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
             for p in inputs.stacks.pictures
             if p.path == first[0].path
         ]
-    together = say("example_legend")[min(len(items), 3) - 1] if items else ""
+        together = say("stack_legend")
+    elif items:
+        together = say("example_legend")[min(len(items), 3) - 1]
+    else:
+        together = ""
     legend = pictures_legend(together, items, say("example_how"))
     fields = [
         Shown(inputs.pictures.get(s.key), condition_text(inputs, c), ", ".join(s.channels))
@@ -219,8 +224,8 @@ def _units_table(inputs: PageInputs) -> tuple[str, str]:
 
 def channels_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return an example of each channel, or the one in doubt beside a typical one."""
-    identity, answer = inputs.findings.identity, ""
-    if flags := doubt_flags(inputs):
+    identity, checks = inputs.findings.identity, image_checks(inputs)
+    if flags := doubt_flags(inputs) + check_flags(inputs, checks.channels):
         figure, legend = pair_figure(inputs, "doubt", flags)
     else:
         shots = second_shots(inputs, set_apart(inputs))
@@ -238,6 +243,7 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
         if other := not_compared_text(identity):
             details += note_html(other)
         details += note_html(say("limits_used", limits=identity_limits(identity.settings)))
+    answer = beside_text(checks.channels) if checks.channels.checked else ""
     return Part(answer, figure + asked, legend, details)
 
 

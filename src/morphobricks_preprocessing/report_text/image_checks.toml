@@ -1,4 +1,4 @@
-# The findings on signal cut off at 0 and on the same image saved twice.
+# The findings on signal cut off at 0, and what the checks of single images found in each image.
 
 z_stacks_in_3d = "Z-stacks kept in 3-D"
 zeros_columns = ["image", "channel", "pixels at 0"]
@@ -12,16 +12,16 @@ zeros_filled = """
 around a stitched image, or the background was subtracted before. That is not a warning."""
 zeros_decimal = " Not looked for in {those}."
 decimal = "decimal numbers"
-copies_across = "{alike:,} images are in more than one {word}"
-copies_two = "The same image is in {count} {word}s"
-copies_many = "{n:,} images are there more than once"
-copies_one = "The same image is there {n} times"
-more = "and {more:,} more"
-copies_not_known = "not looked for: the run did not record the fingerprints of the files."
-copies_look = "{n:,} {n:file/files} to look at"
-copies_note = """
-{said}, of {known:,} {known:file/files}. Only exact copies of a file are found, not an image
-saved again by another program."""
+unlike = "stands out in {questions}"
+sharp = "{share} of the usual sharpness"
+exchanged = "looks like {other}: {distance:.1f} times the usual spread away from its own look"
+number = "{n:,.0f} {n:outline/outlines}; {typical:,.0f} in a typical image"
+cut = "{share} of the outlines cut by the border; {typical} in a typical image"
+alike = ", likeness {score:.2f} of 1"
+flag_columns = ["where", "channel or mask", "what was found"]
+bound = "At least, at most: one of the two values is the highest the files can hold, so the difference can be larger."
+unlike_columns = ["image", "what differs", "outlines"]
+stands_out_columns = ["image", "stands out in (channels)"]
 
 [zeros]
 title = "Weak signal may be cut off at 0 in {images} ({channels})"
@@ -36,14 +36,4 @@ Zeros there are normal.""",
 If not, weak signals in this channel are not reliable, and a background cannot be subtracted
 correctly. Bright structures can still be measured.""",
     "If you image again: raise the offset of the detector until the empty background is above 0.",
-]
-
-[copies]
-found = """
-{count} are exact copies of each other. The same objects are then counted more than once, and
-where the copies lie in different conditions or repeats, one of them is in the wrong place."""
-steps = [
-    """
-Find out which name is right, and whether another image was lost when the files were copied.""",
-    "Put the missing image back or leave the extra copy out, then run preprocessing again.",
 ]

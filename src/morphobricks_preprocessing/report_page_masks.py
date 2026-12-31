@@ -14,11 +14,11 @@ from collections.abc import Sequence
 from statistics import median
 
 from ._report_text import texts
+from .image_checks import set_apart
 from .mask_follow import FOLLOWS, ImageFollow
 from .outline_checks import DEPTH
 from .report_kit import esc, folded, note_html, table_html
 from .report_page_design import condition_text, messages_html, named
-from .report_page_findings import set_apart
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_marks import number
 from .report_page_mask_files import empty_object_lines, files_html

@@ -266,13 +266,15 @@ class Action:
 class Coverage:
     """How much a question was looked at: ``done`` of ``total`` ``unit``s, and ``why`` not all.
 
-    With a ``total`` of 0 the run holds nothing the question is about.
+    With a ``total`` of 0 the run holds nothing the question is about. ``partly``: of several
+    checks, one could look at more than ``done``, which is what all of them looked at.
     """
 
     done: int
     total: int
     why: tuple[str, ...] = ()
     unit: str = "image"
+    partly: bool = False
 
 
 @dataclass(frozen=True)
@@ -382,6 +384,11 @@ class PageInputs:
     stacks: StackPictures = field(default_factory=StackPictures)
     follows: Follows = field(default_factory=Follows)
     limits: ReportLimits = field(default_factory=ReportLimits)
+
+    @cached_property
+    def kept(self) -> dict[str, object]:
+        """What is worked out once for a page and asked for by several sections, by name."""
+        return {}
 
     @cached_property
     def repeat_names(self) -> dict[tuple[str, str], str]:

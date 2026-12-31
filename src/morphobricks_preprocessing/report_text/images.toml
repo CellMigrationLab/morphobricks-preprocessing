@@ -6,5 +6,13 @@ no_verdict = "Measures that could not be judged"
 map_how = "Conditions are not compared with each other."
 map_assumes = "most images of a repeat are good."
 twice = "Images that are there twice, side by side"
-twice_how = "The two pictures of a row are the same image. The line below each names its folder."
+twice_how = """
+The two pictures of a row are a pair. The line below each names its folder; the first also says how
+the two are alike."""
+least_sharp = ["The least sharp image beside a typical one", "The least sharp image"]
+one_channel = "Less sharp in one channel only"
+stands_out = "Images that stand out in one or two questions"
+stands_out_note = """
+These are not counted as unlike the others: with many images, some always lie outside the usual
+spread."""
 top = "main folder"

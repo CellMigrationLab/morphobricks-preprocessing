@@ -14,12 +14,9 @@ from described_tree import run_described
 from morphobricks_preprocessing import prefill_mapping
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_image_checks import (
-    copies,
-    twice_card,
-    zero_card,
-)
+from morphobricks_preprocessing.report_page_image_checks import image_cards, zero_card
 from morphobricks_preprocessing.report_page_sections import in_order, is_note
+from morphobricks_preprocessing.report_page_shots import twice_shots
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.zero_cut import ZeroCuts, zeros
 from report_page_fixtures import render_page, row_of, section_of
@@ -57,28 +54,33 @@ def page_of(tmp_path, images):
     )
 
 
-def group(condition="ctrl", images=6):
+def group(condition="ctrl", images=6, seed=0):
     """One repeat of ordinary images, with a different number of cells in each."""
     return {
-        f"{condition}/r1/{i}.tif": recorded(sample(10 * i, 6 + 3 * i), i) for i in range(images)
+        f"{condition}/r1/{i}.tif": recorded(sample(10 * i + seed, 20 + i), i + seed)
+        for i in range(images)
     }
 
 
 @pytest.fixture(scope="module")
 def faulty(tmp_path_factory):
-    images = {**group("ctrl"), **{p: v + 1 for p, v in group("drug").items()}}
-    images["drug/r1/4.tif"] = recorded(sample(40) - 100, 4)  # no offset: the background is at 0
+    images = {**group("ctrl"), **group("drug", seed=5)}
+    images["drug/r1/4.tif"] = recorded(sample(45, 24) - 100, 9)  # no offset: the background is at 0
     images["drug/r1/copy.tif"] = "ctrl/r1/1.tif"
     return page_of(tmp_path_factory.mktemp("faulty"), images)
 
 
+def copied(inputs):
+    """The findings on images that are there twice."""
+    return [a for a in image_cards(inputs) if a.about.code.endswith("_twice")]
+
+
 def test_the_run_and_the_mask_step_name_each_planted_fault_and_nothing_else(faulty):
     inputs, html = faulty
-    (twice,), (zero,) = twice_card(inputs), zero_card(inputs)
+    (twice,), (zero,) = copied(inputs), zero_card(inputs)
     assert not is_note(twice) and not is_note(zero)
-    assert twice.title == "The same image is in two conditions"
+    assert twice.title == "1 pair of images is the same file"
     assert in_order(actions(inputs))[0] == twice
-    assert copies(inputs) == [["ctrl/r1/1.tif", "drug/r1/copy.tif"]]
     assert "ctrl/r1/1.tif = drug/r1/copy.tif" in twice.body
     assert {(z.path, z.filled) for z in inputs.groups.zeros} == {("drug/r1/4.tif", False)}
     assert "tissue core" in zero.steps[0] and "provisional" in zero.body
@@ -88,11 +90,9 @@ def test_the_run_and_the_mask_step_name_each_planted_fault_and_nothing_else(faul
 
 
 def test_ordinary_images_stay_silent_and_the_page_says_what_was_looked_at(tmp_path):
-    inputs, html = page_of(
-        tmp_path, {**group("ctrl"), **{p: v + 1 for p, v in group("drug").items()}}
-    )
-    assert twice_card(inputs) == zero_card(inputs) == []
-    assert "none found, of 12 files" in html
+    inputs, html = page_of(tmp_path, {**group("ctrl"), **group("drug", seed=5)})
+    assert copied(inputs) == zero_card(inputs) == []
+    assert "Nothing found in 12 of 12 images" in section_of(inputs, "twice")
     assert row_of(inputs, "twice").mark == "ok"
 
 
@@ -113,7 +113,7 @@ def with_copies(inputs, *groups):
     return replace(inputs, manifest=replace(inputs.manifest, files=files))
 
 
-def test_copies_in_several_conditions_then_repeats_come_first_and_name_the_card(faulty):
+def test_copies_in_several_conditions_then_repeats_are_shown_first(faulty):
     base = faulty[0]
     files = tuple(
         replace(f, labels=("drug", "r2", *f.labels[2:])) if f.relative_path[-5] in "45" else f
@@ -125,30 +125,23 @@ def test_copies_in_several_conditions_then_repeats_come_first_and_name_the_card(
     alike = ["ctrl/r1/0.tif", "ctrl/r1/1.tif"]
     repeats = ["drug/r1/0.tif", "drug/r1/5.tif"]
     conditions = ["ctrl/r1/5.tif", "drug/r1/1.tif"]
-    second = ["ctrl/r1/4.tif", "drug/r1/2.tif"]
     page = with_copies(inputs, alike, repeats, conditions)
-    assert copies(page) == [conditions, repeats, alike]
-    for groups, title in (
-        ((alike,), "The same image is there 2 times"),
-        ((alike, ["ctrl/r1/2.tif", "ctrl/r1/3.tif"]), "2 images are there more than once"),
-        ((alike, repeats), "The same image is in two repeats"),
-        ((alike, repeats, conditions), "The same image is in two conditions"),
-        ((alike, second, conditions), "2 images are in more than one condition"),
-    ):
-        (card,) = twice_card(with_copies(inputs, *groups))
-        assert card.title == title
-    (card,) = twice_card(page)
+    assert [list(flag.images) for flag, *_ in twice_shots(page)] == [conditions, repeats, alike]
+    (card,) = [a for a in image_cards(page) if a.about.code == "same_image_twice"]
+    assert card.title == "3 pairs of images are the same file"
     assert {path for path, _ in card.about.pairs} == {*conditions, *repeats}  # not in one repeat
-    assert "(conditions ctrl, drug)" in card.body and "(repeats r1, r2)" in card.body
-    assert twice_card(with_copies(inputs)) == []
+    assert " = ".join(conditions) in card.body and "the same file" in card.body
+    none = image_cards(with_copies(inputs))
+    assert "same_image_twice" not in {a.about.code for a in none}
 
 
 def test_without_fingerprints_the_page_says_copies_were_not_looked_for(faulty):
     inputs = faulty[0]
     files = tuple(replace(f, content_sha256=None) for f in inputs.manifest.files)
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
-    assert twice_card(page) == [] and "did not record the fingerprints" in section_of(page, "twice")
-    assert row_of(page, "twice").mark == "none"
+    assert "same_image_twice" not in {a.about.code for a in image_cards(page)}
+    assert "did not record the fingerprint" in section_of(page, "twice")
+    assert "not every check could be made" in section_of(page, "twice")  # the pixels were
 
 
 def record(pixels, t=0):

@@ -52,8 +52,9 @@ def sharpness(qc: ImageQc) -> float | None:
     return (near - 1 + qc.tenengrad / qc.normalized_variance) / (near - far)
 
 
-def _sharpness(inputs: PageInputs, reasons: dict[str, str]) -> dict[Group, dict[str, float]]:
+def sharpness_by_group(inputs: PageInputs) -> dict[Group, dict[str, float]]:
     """Return the sharpness of each image that can be compared, by group."""
+    reasons = single_images(inputs.manifest.files, inputs.manifest.image_type)
     condition, repeat = IDENTITY.index("condition"), IDENTITY.index("biological_repeat")
     groups: dict[Group, dict[str, float]] = defaultdict(dict)
     for row in inputs.qc_rows or ():
@@ -78,7 +79,7 @@ def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
     settings = inputs.findings.intensity.settings
     images = [f.relative_path for f in inputs.manifest.files]
     reasons = single_images(inputs.manifest.files, inputs.manifest.image_type)
-    groups = _sharpness(inputs, reasons)
+    groups = sharpness_by_group(inputs)
     large = {g: v for g, v in groups.items() if len(v) >= settings.min_images}
     valued = {path for values in groups.values() for path in values}
     judged = compared(groups.values(), settings)
@@ -100,13 +101,24 @@ def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
     return *found, result_of(REPEAT, images, {**left, **reasons}, flags, LESS_SHARP_SHARE)
 
 
-def _less_sharp(groups: dict[Group, dict[str, float]]) -> list[Flag]:
+def least_sharp(inputs: PageInputs) -> list[Flag]:
+    """Return the least sharp of the images compared, with a typical one; none without any."""
+    if unavailable(inputs, LESS_SHARP):
+        return []
+    least = inputs.findings.intensity.settings.min_images
+    groups = sharpness_by_group(inputs)
+    return _less_sharp({g: v for g, v in groups.items() if len(v) >= least}, float("inf"))[:1]
+
+
+def _less_sharp(
+    groups: dict[Group, dict[str, float]], limit: float = LESS_SHARP_SHARE
+) -> list[Flag]:
     """Return a flag for each image and channel under the limit, the least sharp first."""
     flags = []
     for (_, _, channel), values in groups.items():
         middle = median(values.values())
         shares = {p: v / middle for p, v in values.items()} if middle > 0 else {}
-        low = [path for path, share in shares.items() if share < LESS_SHARP_SHARE]
+        low = [path for path, share in shares.items() if share < limit]
         if low:
             typical = typical_of(shares, low)
             flags += [
@@ -145,4 +157,12 @@ def _repeats(groups: dict[Group, dict[str, float]]) -> tuple[list[Flag], set[str
     return sorted(flags, key=lambda f: (f.score, f.images, f.channel)), judged
 
 
-__all__ = ["LESS_SHARP", "ONE_CHANNEL", "REPEAT", "focus_checks", "sharpness"]
+__all__ = [
+    "LESS_SHARP",
+    "ONE_CHANNEL",
+    "REPEAT",
+    "focus_checks",
+    "least_sharp",
+    "sharpness",
+    "sharpness_by_group",
+]

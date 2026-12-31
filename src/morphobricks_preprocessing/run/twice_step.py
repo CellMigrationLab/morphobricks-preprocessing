@@ -7,14 +7,14 @@ Two steps, on single planes only:
 - **the same field in two images**, from the small copies the run already made (:mod:`.light_step`).
 
 The result is a field of the run's report. Images taken over from the earlier run have no small
-copy: they keep the pairs that run found among them, and are not compared with the new images.
+copy: they keep what that run found among them, and are not compared with the new images.
 """
 
 from __future__ import annotations
 
 import hashlib
 import logging
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 
 import numpy as np
 from morphobricks_normalization.records import PlaneRecord
@@ -54,7 +54,14 @@ def twice_step(run: RunState, rows: Rows, settings: RunSettings) -> dict:
     ]
     alike, reasons = same_fields(images)
     pairs += [pair_data(pair, SAME_FIELD) for pair in alike]
-    pairs += _kept(run.earlier.get(FIELD), {p for p, why in reasons.items() if why == NOT_READ})
+    unread, before = {p for p, why in reasons.items() if why == NOT_READ}, run.earlier.get(FIELD)
+    if isinstance(before, Mapping) and before.get("version") == VERSION:
+        pairs += [
+            p for p in before["pairs"]
+            if p["found"] == SAME_FIELD and unread.issuperset(p["images"])
+        ]  # fmt: skip
+        if unread.issuperset(image.path for image in images):  # no new image to compare them with
+            reasons = {p: why for p, why in before["not_compared"].items() if p in unread}
     return {
         FIELD: {"version": VERSION, "pairs": pairs, "not_compared": dict(sorted(reasons.items()))}
     }
@@ -134,14 +141,6 @@ def _channels(run: RunState, path: str, settings: RunSettings) -> list[np.ndarra
                 return None
             found.append(channel.pixels)
     return found
-
-
-def _kept(earlier: Mapping | None, unread: set[str]) -> Sequence[dict]:
-    """Return the pairs of one field that the earlier run found among images not read again."""
-    if not isinstance(earlier, Mapping) or earlier.get("version") != VERSION:
-        return []
-    pairs = earlier.get("pairs", [])
-    return [p for p in pairs if p["found"] == SAME_FIELD and unread.issuperset(p["images"])]
 
 
 __all__ = ["twice_step"]

@@ -23,6 +23,7 @@ from morphobricks_preprocessing.channel_identity_model import (
     Unit,
 )
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
+from morphobricks_preprocessing.image_checks import image_checks
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_findings import (
@@ -39,7 +40,7 @@ from morphobricks_preprocessing.report_page_model import (
 from morphobricks_preprocessing.report_page_pair import pair_shots
 from morphobricks_preprocessing.report_page_repeats import HIGH
 from morphobricks_preprocessing.report_page_sections import HOME, SECTIONS, in_order, is_note
-from morphobricks_preprocessing.report_page_shots import image_flags, shift_shots
+from morphobricks_preprocessing.report_page_shots import check_flags, shift_shots
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import DIM_DAY, ODD, SPREAD, card, intensity, render_page, with_findings
@@ -118,24 +119,27 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
     assert ranked[1].ratio < 1 and ranked[1].statistic == "median"
     flagged = {p for i in found.warnings if i.code == "image_intensity_outlier" for p in i.items}
     assert {r.path for r in ranked} == flagged  # the check decides who is named, nothing else
-    shown = card(with_findings(inputs, found), "3 images stand out")
-    assert "3 of 13 images are far from the others of the same repeat" in shown.found
-    assert "(2-fold or more, and outside the usual spread of these" in shown.found
-    assert shown.found.endswith("Some images can stand out by chance when nothing is wrong.")
+    shown = card(with_findings(inputs, found), "3 images are unlike")
+    assert shown.about.images == tuple(r.path for r in ranked)
+    assert shown.found.endswith("Different cells can give this too.")
 
 
 @pytest.mark.parametrize(
     ("others", "value", "said"),
     [
-        ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31× (many of"),
-        ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2× (this image is"),
-        ([64000, 64100, 64200, 64300, 65535], 20000, ">0.31×</td>"),
+        ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31×"),
+        ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2×"),
+        ([64000, 64100, 64200, 64300, 65535], 20000, " 0.31×</td>"),
     ],
 )
 def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said):
     found = intensity({"A": {"day1": [(100, v) for v in (*others, value)]}})
     (item,) = [i for i in standing_out(found) if i.value == value]
-    assert said in page_actions._images_action(inputs, found, [item]).body
+    n = len(standing_out(found))
+    found_title = f"{n} image{' is' if n == 1 else 's are'} unlike"
+    body = card(with_findings(inputs, found), found_title).body
+    row = next(line for line in body.split("</tr>") if item.path in line)
+    assert said in row and "At least, at most" in body  # in this image or another
 
 
 @pytest.mark.parametrize(
@@ -151,25 +155,18 @@ def test_a_saturated_value_leaves_open_whether_a_difference_is_twofold(ratio, bo
     assert item.large is said
 
 
-def test_the_card_does_not_deny_what_a_saturated_value_hides(inputs):
-    others = [(100, v) for v in (34000, 34100, 34200, 34300, 34400)]
-    found = with_findings(inputs, intensity({"A": {"day1": [*others, (100, 65535)]}}))
-    text = card(found, "1 image stands out").found
-    assert "This is not certain: a value is the highest the files can hold." in text
-    assert "(2-fold or more, or 1.5-fold or more where a value is the highest the files can" in text
-
-
 def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
-    body = card(with_findings(inputs, found), "1 image stands out").body
-    assert body.count("<tr>") == 2 and ">18×<" in body
+    body = card(with_findings(inputs, found), "1 image is unlike").body
+    assert body.count("<tr>") == 2 and " 18×<" in body
     assert ">A/day1/10.tif<" in body  # the path --exclude needs
 
 
 def test_a_typical_image_is_never_one_that_is_named(inputs):
     found = intensity(ODD)
     named = {r.path for r in standing_out(found)}
-    flags = [flag for flag, _ in image_flags(with_findings(inputs, found))]
+    page = with_findings(inputs, found)
+    flags = [flag for flag, _ in check_flags(page, image_checks(page).unlike)]
     assert [flag.images[0] for flag in flags] == [r.path for r in standing_out(found)]
     assert named.isdisjoint(flag.typical for flag in flags)
     this, typical, *others = pair_shots(inputs, "unlike", flags)
@@ -182,7 +179,7 @@ def test_an_image_without_a_positive_value_is_shown_first_without_a_ratio(inputs
     found = intensity({"A": {"day1": [*SPREAD, (0, 0)]}})
     first = standing_out(found)[0]
     assert first.path.endswith("10.tif") and first.ratio is None
-    body = card(with_findings(inputs, found), "1 image stands out").body
+    body = card(with_findings(inputs, found), "1 image is unlike").body
     assert "no ratio" in body and "inf" not in body.lower().replace("information", "")
 
 
@@ -277,8 +274,8 @@ def test_only_a_measurement_the_check_named_is_shown(inputs):
     first, second = standing_out(found)
     assert (first.path[-6:], first.statistic, round(first.ratio)) == ("10.tif", "p_high", 17)
     assert (second.path[-6:], second.statistic) == ("11.tif", "p_high")
-    shown = card(with_findings(inputs, found), "2 images stand out")
-    assert "no ratio" not in shown.body and ">17×<" in shown.body
+    shown = card(with_findings(inputs, found), "2 images are unlike")
+    assert "no ratio" not in shown.body and " 17×<" in shown.body
 
 
 def test_the_start_of_the_outlier_warning_says_its_measurement():

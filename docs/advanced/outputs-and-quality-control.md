@@ -58,28 +58,28 @@ notebook, Python or the command line. Open it in any web browser; it needs no ne
 other file, so you can send it to a colleague. The mask step writes it again with its results; while it runs, the page is marked as possibly
 outdated.
 
-It starts with **What is in this experiment?**: a short answer (what the number of repeats allows, and how many
-things there are to look at), the size of the images, the channels in the order of the file, and
-for each condition its repeats, images, outlines per image and flagged images, and, with a warning on the outlines of a condition, a column "outlines", which says nothing of other warnings. Then come what to
-look at before you analyse, what was checked, and one card for each finding, with pictures. The
-details follow, folded: the recorded data, whether the stains are in the right order (channel
-identity), the biological repeats, the images that need a look, the image measures for image analysts, the
-masks, the conditions, what the page cannot tell, and the provenance. Each section carries two kinds of
-label: what was found (no warnings, please check, problem) and how much could be checked
-(partly checked, not checked). A green label means every applicable check was made and found
-nothing; with too few images or repeats, the section says the check was not made. Masks are
-never green: "Fit not checked" means the files hold the kind of mask you declared, but nobody
-checked that the outlines fit the images.
+The page asks 18 questions, in the order you would check an experiment: what was imaged, what to look at
+first, whether the images were read with the right size, the channels, the Z step and time step, the
+repeats and conditions, the light, then problems with individual images (focus, signal cut off, images
+unlike the others, images that are there twice, films, Z-stacks), the masks and what they outline, what
+was not checked, and the files and settings used. Questions about something your run does not have (films,
+Z-stacks, masks, tissue) are left out, and "What was not checked?" says so.
 
-Every section is a question. A short answer comes first, then the figure or the table, then a fold,
-"How to read this, and what it assumes".
+Every section has the same parts: a short answer, at most one figure with its legend, **What to do** when
+something was found, **This assumes**, and Details with everything else. Its mark says what was found:
 
-"What was checked" starts with **Can conditions be compared?** The answer says only whether there are
-enough biological repeats, never that the images are comparable. The list
-"Before you analyse" says at its end which of the things to look at can look like a difference between conditions. You can always compare single objects or images between conditions, as an
-exploration. To say that a difference is reproducible, every condition needs at least 3 biological
-repeats. When nobody described the repeats, the page asks whether the images come from separate
-patients, animals or cultures. Notes (for example, how a large file was read) are listed apart from warnings.
+| Mark | Meaning |
+|---|---|
+| Nothing to check | The check was made on every image and found nothing. It does not say that the data are good. |
+| Please check | Something to look at. It is not an error, and nothing was left out or corrected. |
+| Partly checked | Nothing found, but some images or some checks could not be made; the section says why. |
+| Not checked | The check could not be made, for example with too few images or repeats. |
+
+"What should I look at first?" lists the warnings, the most serious first, and says how many of them can
+look like a difference between conditions. The page never says whether conditions can be compared: it
+gives the number of biological repeats, and makes no test. When nobody described the repeats, it asks
+whether the images come from separate patients, animals or cultures. Notes need nothing for most experiments,
+such as a condition that may be the control when none is marked.
 
 Two measures of brightness are used. **Middle brightness** is the median of all pixels of an image,
 background included: an image with more cells is brighter even when each cell is stained the same.
@@ -98,19 +98,19 @@ Read it as a description, not a verdict:
   or exclusion depends on it. A mask that covers nearly the whole image cannot be judged this way,
   and outlines of another image that match by chance are not found, so look at the pictures too.
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
-- "Image quality not checked" at the top means that an empty list says nothing about the images:
+- "Not checked" beside a question means that an empty list says nothing about it:
   brightness, saturation, uneven light and dark or empty slices are not checked in Z-stacks kept in 3-D.
   Make a maximum projection, run preprocessing on it and read that page first; then go through the
   slices, as a projection can hide a lost one. Each movie is judged as a whole, and over time only its
-  brightness is checked: a blurred or shifted time point is not seen. "Before you compare" repeats
-  what was not looked at, also that too few images of a repeat could be compared with each other. Focus, debris, bleed-through and stitching (seams, empty tiles) are never checked.
+  brightness is checked: a blurred or shifted time point is not seen. "What was not checked?" repeats
+  what was not looked at. Debris, bleed-through, stitching (seams, empty tiles) and blur in only part of an image are never checked.
 - "Not described" in place of a repeat means that nobody described one; `single` in the tables is the same.
-- For colour images the first card gives the level of the empty glass (255 is the highest value): the
+- For colour images the details of the section on the signal give the level of the empty glass (255 is the highest value): the
   pictures are stretched for display, so glass looks white in them also where it is darker.
-- The first card names the settings (image size, pixel size, Z step, slices, time points) that no
+- The section on repeats and conditions names the settings (image size, pixel size, Z step, slices, time points) that no
   image of one condition shares with any image of another. Such a difference can look like an
   effect of the condition. Image size, slices and time points are named only when all images of a
-  condition (two or more) have the same: slides, cores and crops do not. "Conditions" lists these settings and the brightness of each condition.
+  condition (two or more) have the same: slides, cores and crops do not. Its details list these settings and the brightness of each condition.
   It is a description: no limit is set and no test is made.
 - A card names each channel whose **background** (darkest pixels) is at least 1.5 times brighter in
   one condition than in another, and brighter in every one of its images. Look up the exposure, the
@@ -133,14 +133,20 @@ Read it as a description, not a verdict:
   images cannot say whether a dye was still entering, the signal bleached or the biology changed.
 - **Brightness cut off below the highest value of the files**: a 10-, 12- or 14-bit camera writes at most
   1,023, 4,095 or 16,383 into a 16-bit file. An image whose highest value is exactly one of these, with
-  many pixels at it, has a "Please check" card, and the first card says so; "Which images need a look?" lists the
+  many pixels at it, is a warning of the section on the signal, whose details list the
   highest value of each channel. Images kept as Z-stacks are not looked at. Provisional.
 - **Weak signal cut off at 0**: a card names images with 1 % or more of their pixels at exactly 0 and many
   just above it, and asks whether a part is empty, or was masked or stitched. Zeros with almost nothing just above
-  them look filled in by a program: they are counted under "What was checked" and have no card. Provisional.
-- **The same image twice**: a card names files that hold exactly the same bytes, first those in
-  different conditions or repeats. An image saved again by
-  another program is not found.
+  them look filled in by a program: the details count them, without a warning. Provisional.
+- **An image that is there twice**: the same file, the same pixels in another file (saved again, turned or
+  mirrored), or the same field imaged twice. Those in two conditions or repeats come first. Films, Z-stacks and
+  colour images are only compared as files.
+- **Focus**: an image with less than half of the fine detail of the others of its repeat is named; with several
+  channels, only when two of them or more are less sharp. A blur of about one pixel, or one that all images
+  share, is mostly missed.
+- **Images unlike the others**: at least 2 times brighter or dimmer, or outside the usual spread of their repeat
+  in three questions or more (brightness, evenness, amount of stain, stain against background, texture). Those that
+  stand out in one or two are in the details.
 - The time points of one recording belong together: they are neither repeats nor separate images.
 - Every fold includes the camera's offset and the background, so the true fold above the background
   is usually larger.

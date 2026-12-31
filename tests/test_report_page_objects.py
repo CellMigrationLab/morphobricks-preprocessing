@@ -345,7 +345,7 @@ def test_few_outlines_are_a_note_of_the_section_on_the_objects(inputs):
     page = replace(page, pictures=shown)
     (noted,) = [a.title for _, a in row_of(page, "objects").noted]
     assert noted == "Few whole outlines: worms in 1 of 3 images"
-    assert "Red circles, images with few or no whole outlines." in section_of(page, "objects")
+    assert "few or no whole outlines, or unlike the others" in section_of(page, "objects")
 
 
 def test_the_mask_step_writes_the_line_on_the_page(run):

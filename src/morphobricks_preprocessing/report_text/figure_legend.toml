@@ -25,6 +25,10 @@ folds = """
 **Differences between the biological repeats.** Each square is one condition and one channel. Numbers
 and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its
 images ({values}). Bold, {limit}-fold or more; darkest from {end:.1f}-fold."""
+repeat_ratios = """
+**Biological repeats compared with each other, {channel}.** Each square is one biological repeat.
+Numbers and blue shades, mean of its images divided by the mean of the other repeats of the condition;
+darkest from {end:.1f}-fold up or down. Bold, named by a check."""
 folds_blank = " –, not compared."
 squares = """
 **{title}.** Each square is one image. Rows, conditions{blocks}. Colour, {value}
@@ -56,7 +60,7 @@ no_test = " No statistical test was performed."
 # What else a plot can hold.
 [marks]
 flagged = " Red circles, images flagged in this channel by any check."
-few = " Red circles, images with few or no whole outlines."
+few = " Red circles, images with few or no whole outlines, or unlike the others of their repeat."
 marked = " ⚠, the dimmest and the brightest repeat where their difference is flagged."
 blocks = " Squares, planes read in parts."
 log = " Log scale."

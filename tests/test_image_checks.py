@@ -6,6 +6,7 @@ Every image is made up: cells drawn at random places, with the noise of a camera
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from dataclasses import replace
 
@@ -22,7 +23,7 @@ from morphobricks_preprocessing.image_checks import (
     finding,
     how_found,
     image_checks,
-    not_checked_text,
+    not_checked_texts,
     not_looked_for,
     questions_text,
 )
@@ -39,9 +40,16 @@ from morphobricks_preprocessing.image_groups import far_from_others
 from morphobricks_preprocessing.image_outlines import outline_checks
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.mask_scan import MaskReport
+from morphobricks_preprocessing.report_findings import findings_of
+from morphobricks_preprocessing.report_page import render_report
+from morphobricks_preprocessing.report_page_model import Picture
+from morphobricks_preprocessing.report_page_repeat_map import repeat_map
+from morphobricks_preprocessing.report_page_sections import mark
+from morphobricks_preprocessing.report_page_shots import plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import twice_step
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
+from report_page_fixtures import row_of, section_of
 from test_illumination import reduced
 from tiff_tree import write_data
 
@@ -115,7 +123,7 @@ def test_ordinary_images_are_not_named(tmp_path):
     for name in ("channels", "less_sharp", "repeats_less_sharp", "same_pixels", "same_field"):
         result = getattr(checks, name)
         assert (result.mark, result.checked, result.flags) == (NOTHING, 14, ()), name
-        assert finding(result) is None and not_checked_text(result) == ""
+        assert finding(result) is None and not_checked_texts(result) == ()
     assert checks.outline_number.mark == NOT_CHECKED  # no mask was checked
 
 
@@ -222,7 +230,7 @@ def test_few_images_and_colour_are_not_checked_and_said_so(tmp_path):
     assert checks.less_sharp.not_checked == (("few_images", 3),)
     assert checks.channels.mark == checks.unlike.mark == NOT_CHECKED
     assert checks.repeats_less_sharp.not_checked == (("few_repeats", 3),)
-    assert "3 images: too few images" in not_checked_text(checks.less_sharp)
+    assert "too few images" in " ".join(not_checked_texts(checks.less_sharp))
     colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
     for name in ("less_sharp", "channels", "same_pixels", "same_field"):
         assert getattr(image_checks(colour), name).not_checked == (("colour_images", 3),)
@@ -365,3 +373,71 @@ def test_the_record_is_plain_data(odd):
     assert (
         json.loads(json.dumps(odd.run_report[image_twice.FIELD]))["version"] == image_twice.VERSION
     )
+
+
+# On the page -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("key", "code", "shown"),
+    [
+        ("channels", "image_channels_exchanged", "doubt-0"),
+        ("focus", "image_less_sharp", "focus-0"),
+        ("twice", "same_image_twice", "twice-0-0"),
+        ("twice", "same_pixels_twice", "twice-1-0"),
+        ("twice", "same_field_twice", "twice-2-0"),
+    ],
+)
+def test_what_a_check_names_is_a_warning_of_its_section_with_a_picture(odd, key, code, shown):
+    row = row_of(odd, key)
+    assert row.mark == "check" and code in {a.about.code for _, a in row.warned}
+    assert shown in {shot.key for shot in plan(odd)}
+    page = render_report(odd, ())
+    assert code in {f.code for f in findings_of(odd, [a for _, a in row.warned])}
+    assert f'id="{key}"' in page.page
+
+
+def test_the_least_sharp_image_is_shown_also_when_it_is_sharp_enough(tmp_path):
+    inputs = checked(tmp_path, usual())
+    shots = {shot.key: shot for shot in plan(inputs)}
+    assert row_of(inputs, "focus").mark == "ok"
+    assert shots["focus-0"].path != shots["focus-typical"].path
+    shown = {key: Picture(shot, png=b"x") for key, shot in shots.items()}
+    page = section_of(replace(inputs, pictures=shown), "focus")
+    assert "The least sharp image" in page and "Look at this one first" not in page
+    assert "unlike-0" not in shots or row_of(inputs, "unlike").mark == "check"
+
+
+def test_several_checks_of_one_question_give_one_mark(odd):
+    files = tuple(replace(f, content_sha256=None) for f in odd.manifest.files)
+    page = replace(odd, manifest=replace(odd.manifest, files=files))
+    cover = row_of(page, "twice").coverage
+    assert (cover.done, cover.partly) == (0, True)  # the pixels and the fields were compared
+    assert mark(0, cover) == PARTLY and mark(1, cover) == CHECK
+    assert mark(0, replace(cover, partly=False)) == NOT_CHECKED
+    assert "did not record the fingerprint" in cover.why[0]
+
+
+def test_the_map_of_the_repeats_compares_each_with_the_others(tmp_path):
+    images = {p: v for p, v in usual(("r1", "r2", "r3"), 5).items()}
+    images |= {p: v * 3 for p, v in images.items() if "/r3/" in p}
+    inputs = checked(tmp_path, images)
+    drawn = repeat_map(inputs)
+    saved = re.search(r'data-csv="([^"]*)"', drawn)[1].splitlines()[1:]
+    ratios = {(repeat, what): value for _, repeat, what, _, value in (x.split(",") for x in saved)}
+    assert float(ratios["r3", "brightness"]) == pytest.approx(3, rel=0.05)
+    assert float(ratios["r1", "brightness"]) == pytest.approx(0.5, rel=0.05)
+    assert float(ratios["r3", "focus"]) == pytest.approx(1, rel=0.2)  # brighter is not sharper
+    assert len(ratios) == 3 * 7 and " strong" in drawn
+    alone = replace(inputs, findings=replace(inputs.findings, intensity=None))
+    assert "repeat-map" not in section_of(alone, "alike")
+
+
+def test_a_rerun_without_a_new_image_keeps_what_was_found_and_compared(tmp_path):
+    images = usual(count=5)
+    images["ctrl/r2/d1/again.tif"] = taken(field(3), 999, move=(9, -7), light=0.8)
+    first = image_checks(checked(tmp_path, images)).same_field
+    assert run_described(tmp_path / "exp", CYX, output_folder=tmp_path / "out").written
+    again = recorded_page_inputs(tmp_path / "out", tmp_path / "exp", ((), (None, "")))
+    assert image_checks(again).same_field == first and first.checked == len(images)
+    assert len(first.flags) == 1

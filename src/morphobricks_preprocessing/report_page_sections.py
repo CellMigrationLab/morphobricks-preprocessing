@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
 from ._report_text import texts
+from .image_checks_model import mark_of
 from .report_page_actions import actions
 from .report_page_alike import alike_part
 from .report_page_causes import causes_first
@@ -95,7 +96,7 @@ SECTIONS = (
         "channels",
         EXPERIMENT,
         channels_part,
-        serious=("possible_channel_swap", "ambiguous_channel_swap"),
+        serious=("possible_channel_swap", "ambiguous_channel_swap", "image_channels_exchanged"),
         warns=(
             *("channel_unlike_others", "channel_name_not_in_header", "partial_channel_coverage"),
             *("channel_order_differs_from_header", "channels_without_name", "W_UNUSED_CHANNEL"),
@@ -118,10 +119,10 @@ SECTIONS = (
         "alike",
         EXPERIMENT,
         alike_part,
-        warns=("repeat_intensity_shift", "background_differs"),
+        warns=("repeat_intensity_shift", "background_differs", "repeat_less_sharp"),
     ),
     Section("light", EXPERIMENT, light_part, warns=("uneven_light",)),
-    Section("focus", IMAGES, focus_part),
+    Section("focus", IMAGES, focus_part, warns=("image_less_sharp",)),
     Section(
         "bright",
         IMAGES,
@@ -133,10 +134,16 @@ SECTIONS = (
         "unlike",
         IMAGES,
         unlike_part,
-        warns=("image_intensity_outlier", "no_intensity_spread", "channel_without_finite_pixels"),
+        warns=("image_unlike_others", "no_intensity_spread", "channel_without_finite_pixels"),
         short=True,
     ),
-    Section("twice", IMAGES, twice_part, serious=("same_image_twice",), short=True),
+    Section(
+        "twice",
+        IMAGES,
+        twice_part,
+        serious=("same_image_twice", "same_pixels_twice", "same_field_twice"),
+        short=True,
+    ),
     Section(
         "films",
         IMAGES,
@@ -167,6 +174,7 @@ SECTIONS = (
         warns=(
             *("outlines_without_partner", "objects_cut_by_stack", "time_points_without_outline"),
             *("mask_hierarchy_cycle", "no_objects"),
+            *("outline_number_unlike_others", "cut_outlines_unlike_others"),
         ),
         notes=("few_whole_outlines",),
     ),
@@ -209,16 +217,13 @@ class Row:
 def mark(found: int, coverage: Coverage | None) -> str:
     """Return the mark of a question, a kind of :data:`.report_kit.CHIPS`; "" for none.
 
-    A warning wins; then what was not looked at: a tick only where every image was, with nothing
-    found.
+    By :func:`.image_checks_model.mark_of`; one of two checks made is a check in part.
     """
-    if found:
-        return "check"
-    if coverage is None or not coverage.total:
+    if not found and (coverage is None or not coverage.total):
         return ""
-    if not coverage.done:
-        return "none"
-    return "ok" if coverage.done >= coverage.total else "partial"
+    if coverage is not None and coverage.partly:
+        return mark_of(found, 1, 2)
+    return mark_of(found, *((coverage.done, coverage.total) if coverage else (0, 0)))
 
 
 def is_note(finding: Action) -> bool:

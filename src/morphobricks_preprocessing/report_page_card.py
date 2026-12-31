@@ -8,6 +8,8 @@ same rows, so that nothing is listed twice. Pure.
 
 from __future__ import annotations
 
+import re
+from collections import defaultdict
 from collections.abc import Sequence
 
 from ._report_text import texts
@@ -48,6 +50,8 @@ def _looked_at(row: Row) -> str:
     cover, unit = row.coverage, _unit(row)
     if row.mark == "ok":
         return say("clear", total=cover.total, unit=unit)
+    if cover.partly:
+        return say("nothing_but", why=_why(row))
     if row.mark == "partial":
         return say("partly_done", done=cover.done, total=cover.total, unit=unit, why=_why(row))
     return say("none", why=_why(row))
@@ -56,6 +60,8 @@ def _looked_at(row: Row) -> str:
 def _not_all(row: Row) -> str:
     """Return in how much of the run a question with a warning was looked at, and why not all."""
     cover, unit, why = row.coverage, _unit(row), _why(row)
+    if cover.partly:
+        return say("not_every", why=why)
     if not cover.done:
         return say("no_check_beside", total=cover.total, unit=unit, why=why)
     return say("rest", done=cover.done, total=cover.total, unit=unit, why=why)
@@ -149,8 +155,9 @@ def _link(section: Section, linked: bool) -> str:
 
 
 def _count(action: Action) -> str:
+    """Return the number of images a finding is about, unless its title says it."""
     n = len(set(action.about.images))
-    return say("images", n=n) if n else ""
+    return say("images", n=n) if n and not re.search(rf"\b{n:,}\b", action.title) else ""
 
 
 def first_part(rows: Sequence[Row], compares: bool, linked: bool = True) -> tuple[str, str]:
@@ -207,14 +214,15 @@ def unchecked_part(
 
     ``unseen`` is what no check looks at in the images of this run in particular.
     """
-    items, asked = [], dict(unchecked(list(rows)))
+    asked, same = dict(unchecked(list(rows))), defaultdict(list)
     for r in rows:
         if r.section in asked:
             cover, why = r.coverage, _why(r)
-            said = say("none", why=why)
+            said = say("not_every", why=why) if cover.partly else say("none", why=why)
             if cover.done:
                 said = say("partly", done=cover.done, total=cover.total, unit=_unit(r), why=why)
-            items.append(f"<li>{_link(r.section, linked)} {esc(said)}</li>")
+            same[said].append(_link(r.section, linked))
+    items = [f"<li>{' '.join(links)} {esc(said)}</li>" for said, links in same.items()]
     body = f"<ul>{''.join(items)}</ul>" if items else f"<p>{say('all_done')}</p>"
     absent = [words(r.section)["absent"] for r in rows if not r.shown]
     if absent:

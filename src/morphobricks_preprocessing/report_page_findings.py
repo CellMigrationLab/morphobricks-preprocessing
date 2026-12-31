@@ -282,16 +282,6 @@ def standing_out(intensity: IntensityReport) -> list[StandOut]:
     return sorted(found, key=lambda m: (-m.change, m.path))
 
 
-def set_apart(inputs: PageInputs) -> set[str]:
-    """Return the images that differ from their repeat, listed or not: no example is one of them.
-
-    The one home of this set: the pictures are planned with it, and the cards find them with it.
-    """
-    intensity = inputs.findings.intensity
-    found = set() if intensity is None else {i.path for i in standing_out(intensity)}
-    return found | set(inputs.findings.smaller)
-
-
 def repeats_about(found: Iterable[RepeatComparison]) -> About:
     """Return differences between repeats as data."""
     channels, conditions = zip(*((c.channel, c.condition) for c in found), strict=True)
@@ -334,7 +324,6 @@ __all__ = [
     "recorded_value",
     "repeats_about",
     "same_repeat",
-    "set_apart",
     "shared_shifts",
     "unexplained",
     "standing_out",

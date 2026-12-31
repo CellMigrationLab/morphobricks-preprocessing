@@ -184,7 +184,9 @@ def unavailable(inputs: PageInputs, *codes: str) -> tuple[CheckResult, ...]:
     if inputs.findings.intensity is not None and inputs.qc_rows is not None:
         return ()
     images = [f.relative_path for f in inputs.manifest.files]
-    return tuple(result_of(code, images, dict.fromkeys(images, UNAVAILABLE)) for code in codes)
+    reasons = dict.fromkeys(images, UNAVAILABLE)
+    reasons |= single_images(inputs.manifest.files, inputs.manifest.image_type)
+    return tuple(result_of(code, images, reasons) for code in codes)
 
 
 def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
@@ -195,10 +197,10 @@ def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     result holds the image's largest difference and all its questions; one of the second a single
     measure.
     """
-    if none := unavailable(inputs, UNLIKE, STANDS_OUT):
-        return none
     images = [f.relative_path for f in inputs.manifest.files]
     intensity = inputs.findings.intensity
+    if intensity is None:
+        return unavailable(inputs, UNLIKE, STANDS_OUT)
     settings, moving = intensity.settings, in_named_series(inputs)
     stacks = {f.relative_path: STACK for f in inputs.manifest.files if f.image_kind == VOLUME}
     reasons = {**dict.fromkeys(moving, FILM), **stacks}
@@ -214,18 +216,24 @@ def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     flags += [
         Flag((p,), questions=(BRIGHTNESS,)) for p in inputs.findings.smaller if p not in moving
     ]
-    reasons = few_reasons(images, reasons, judged, valued)
+    if inputs.qc_rows is None:  # only the brightness could be compared
+        reasons = {**dict.fromkeys(images, UNAVAILABLE), **reasons}
+    else:
+        reasons = few_reasons(images, reasons, judged, valued)
     limit = settings.outlier_limit
     flags.sort(key=lambda f: (-abs(f.distance or 0.0), f.images, f.channel or "", f.measure))
-    check = _to_check(flags, {item.path for item in bright})
+    check = _to_check(flags, {item.path: item.change for item in bright})
     return (
         result_of(UNLIKE, images, reasons, check, limit),
         result_of(STANDS_OUT, images, reasons, flags, limit),
     )
 
 
-def _to_check(flags: Iterable[Flag], bright: set[str]) -> list[Flag]:
-    """Return a flag for each image to check: most questions first, then the largest difference."""
+def _to_check(flags: Iterable[Flag], bright: Mapping[str, float]) -> list[Flag]:
+    """Return a flag for each image to check: most questions first, then the largest difference.
+
+    ``bright`` are the images much brighter or dimmer, with how much.
+    """
     by_image: dict[str, list[Flag]] = defaultdict(list)
     for flag in flags:
         by_image[flag.images[0]].append(flag)
@@ -246,7 +254,15 @@ def _to_check(flags: Iterable[Flag], bright: set[str]) -> list[Flag]:
                     questions=tuple(q for q in QUESTIONS if q in asked),
                 )
             )
-    return sorted(found, key=lambda f: (-len(f.questions), -abs(f.distance or 0.0), f.images))
+    return sorted(
+        found,
+        key=lambda f: (
+            -len(f.questions),
+            -bright.get(f.images[0], 0.0),
+            -abs(f.distance or 0.0),
+            f.images,
+        ),
+    )
 
 
 __all__ = [

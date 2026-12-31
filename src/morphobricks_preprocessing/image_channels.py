@@ -64,9 +64,9 @@ def exchanged_channels(inputs: PageInputs) -> CheckResult:
     """
     images = [f.relative_path for f in inputs.manifest.files]
     intensity, identity = inputs.findings.intensity, inputs.findings.identity
-    if intensity is None or identity is None:
-        return result_of(EXCHANGED, images, dict.fromkeys(images, UNAVAILABLE))
     reasons = single_images(inputs.manifest.files, inputs.manifest.image_type)
+    if intensity is None or identity is None:
+        return result_of(EXCHANGED, images, {**dict.fromkeys(images, UNAVAILABLE), **reasons})
     settings = identity.settings
     groups: dict[tuple[str, str], list[ImageSummary]] = {}
     for s in intensity.summaries:

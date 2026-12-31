@@ -16,6 +16,7 @@ from statistics import median
 from morphobricks_normalization.summaries import ImageSummary
 
 from ._report_text import texts
+from .description_rules import SINGLE
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .physical_sizes import pixel_size_groups
@@ -303,13 +304,14 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
 
 
 def condition_names(inputs: PageInputs) -> dict[str, str]:
-    """Return each condition's folder with its described name when that differs."""
+    """Return each condition's folder, with its described name when that differs."""
     if inputs.description is None:
         return {}
     found = {}
     for key, condition in inputs.description.conditions.items():
         name, folder = condition.display_name or key, condition.source_folder
-        found[folder] = folder if name == folder else f"{name} (folder {folder})"
+        if folder != SINGLE:
+            found[folder] = folder if name == folder else f"{name} (folder {folder})"
     return found
 
 
