@@ -198,7 +198,9 @@ def cellpose_settings(settings: Mapping) -> Settings:
 
 
 def live_limits(settings: Mapping) -> LiveQualityLimits | None:
-    """Return the limits of the ``live`` section for a session; None when none is set.
+    """Return the limits of the ``live`` section for a session; None when the section is empty.
+
+    With ``channels`` alone they leave out nothing, and the session says so at its start.
 
     Raises
     ------
@@ -206,7 +208,7 @@ def live_limits(settings: Mapping) -> LiveQualityLimits | None:
         For a value :class:`.live_limits.LiveQualityLimits` refuses.
     """
     found = LiveQualityLimits(**settings.get(LIVE, {}))
-    return found if found.limits else None
+    return found if found or found.channels else None
 
 
 def limit_sections(settings: Mapping, sections: Iterable[str]) -> dict[str, Any]:
