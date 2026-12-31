@@ -1,0 +1,131 @@
+"""What a check of single images gives back: the images it names, and what it could not look at.
+
+Every check of :mod:`.image_groups`, :mod:`.image_focus`, :mod:`.image_twice` and
+:mod:`.image_channels` returns one :class:`CheckResult`; the report page words and draws it. A
+result names images to look at and leaves none out. Pure.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+
+NOTHING, CHECK, PARTLY, NOT_CHECKED = "nothing", "check", "partly", "not_checked"
+"""The marks: nothing to check, please check, partly checked, not checked."""
+
+
+@dataclass(frozen=True)
+class Pair:
+    """Where the two images of a pair are: their conditions, repeats and wells, each in order.
+
+    ``repeats`` and ``wells`` are the folder names; an experiment without wells has "" twice.
+    """
+
+    conditions: tuple[str, str]
+    repeats: tuple[str, str]
+    wells: tuple[str, str]
+
+    @property
+    def rank(self) -> int:
+        """0 across conditions, 1 across repeats of one, 2 across wells of one, 3 in one well."""
+        levels = (self.conditions, self.repeats, self.wells)
+        return next((i for i, (a, b) in enumerate(levels) if a != b), 3)
+
+    @property
+    def same_unit(self) -> bool:
+        """Whether both are of one imaging unit."""
+        return self.rank == 3
+
+
+@dataclass(frozen=True)
+class Flag:
+    """One finding.
+
+    Attributes
+    ----------
+    images
+        The path of the image, the two paths of a pair, or the images of a repeat.
+    channel
+        The channel it is about; None for a finding about the image as a whole.
+    score
+        Its value, on the scale of the check's ``limit``.
+    typical, typical_score
+        The image of the same group with the middle value, and that value; None without one.
+    measure
+        What was measured (a column of ``image_qc.csv``, or how a pair was found).
+    pair
+        For a pair, where its two images are.
+    questions
+        The questions (:data:`.image_groups.QUESTIONS`) the image stands out in.
+    """
+
+    images: tuple[str, ...]
+    channel: str | None = None
+    score: float | None = None
+    typical: str | None = None
+    typical_score: float | None = None
+    measure: str = ""
+    pair: Pair | None = None
+    questions: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    """What one check looked at and what it names.
+
+    Attributes
+    ----------
+    code
+        The stable code of the finding, as in ``report_findings.json``.
+    checked, total
+        The images it looked at, of all the images of the run.
+    not_checked
+        Why the others were not looked at: ``(reason, number of images)``, one reason an image.
+        The words of a reason are ``report_text/image_findings.toml``'s ``reason_<reason>``.
+    limit
+        The limit a score is compared with; None for a check without one.
+    flags
+        What it names, what to look at first in front.
+    """
+
+    code: str
+    checked: int
+    total: int
+    not_checked: tuple[tuple[str, int], ...] = ()
+    limit: float | None = None
+    flags: tuple[Flag, ...] = ()
+
+    @property
+    def mark(self) -> str:
+        """The mark of the check: a finding wins, then what was not looked at."""
+        if self.flags:
+            return CHECK
+        if not self.checked:
+            return NOT_CHECKED
+        return PARTLY if self.checked < self.total else NOTHING
+
+
+def result_of(
+    code: str,
+    images: Iterable[str],
+    reasons: Mapping[str, str],
+    flags: Iterable[Flag] = (),
+    limit: float | None = None,
+) -> CheckResult:
+    """Return the result of a check of ``images``; ``reasons`` says why some were not looked at."""
+    every = set(images)
+    why = [reasons[path] for path in every if path in reasons]
+    counted = tuple((reason, why.count(reason)) for reason in sorted(set(why)))
+    return CheckResult(code, len(every) - len(why), len(every), counted, limit, tuple(flags))
+
+
+__all__ = [
+    "CHECK",
+    "NOTHING",
+    "NOT_CHECKED",
+    "PARTLY",
+    "CheckResult",
+    "Flag",
+    "Pair",
+    "result_of",
+]
