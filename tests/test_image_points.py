@@ -6,7 +6,7 @@ The images are those of :mod:`test_image_checks`: made-up cells, with the noise 
 from __future__ import annotations
 
 import json
-from dataclasses import replace
+from functools import partial
 
 import numpy as np
 import pytest
@@ -17,6 +17,7 @@ from morphobricks_preprocessing.illumination import LightImage
 from morphobricks_preprocessing.image_points import candidates, groups_of, match, spots
 from morphobricks_preprocessing.image_twice import Copies
 from morphobricks_preprocessing.manifest import FileEntry
+from morphobricks_preprocessing.run import resume
 from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run.spot_stain import SAMPLE, SpotStain
 from morphobricks_preprocessing.small_copy import SmallCopy, packed, unpacked
@@ -116,39 +117,70 @@ def test_the_matching_gives_what_nucleisky_gives(seed, turn, shift, matched, tur
     assert found.move == pytest.approx(moved, abs=1)
 
 
-def test_spots_are_looked_for_in_one_channel_after_the_first_images():
-    rows = {f"{i}.tif": ("A", "B") for i in range(9)} | {"7.tif": ("A", "C")}
-    entries = {
-        p: FileEntry(p, 1, 1, ("c", "r", "w"), "CYX", plane_count=1, channel_ids=c)
+def entries_of(rows, planes=1):
+    """Return manifest entries of images ``condition/repeat/name``, from their channels."""
+    return {
+        p: FileEntry(p, 1, 1, (*p.split("/")[:2], ""), "CYX", plane_count=planes, channel_ids=c)
         for p, c in rows.items()
     }
-    entries["film"] = replace(entries["0.tif"], relative_path="film", plane_count=4)
-    stain = SpotStain(entries, ["film", *rows])
+
+
+def test_spots_are_looked_for_in_one_channel_after_a_sample():
+    rows = {f"c/r/{i:02}": ("A", "B") for i in range(SAMPLE + 4)} | {"c/r/98": ("A", "C")}
+    films = entries_of({"c/r/film": ("A", "B")}, planes=4)
+    stain = SpotStain(films | entries_of(rows), [*films, *rows])
     apart, close = np.argwhere(np.ones((5, 5))) * 40.0, np.argwhere(np.ones((5, 5))) * 4.0
     copies = {"A": SmallCopy(None, close), "B": SmallCopy(None, apart)}
-    for i in range(SAMPLE):
-        assert stain.wanted(f"{i}.tif") == ("A", "B")
-        stain.seen(f"{i}.tif", copies if i else {})  # the first could not be read
-    assert stain.wanted("6.tif") == ("B",) and stain.wanted("film") == ()
-    assert stain.wanted("7.tif") == ("A", "C")  # it has no such channel
-    left = stain.only("6.tif", copies)
+    assert sorted(stain.order) == sorted([*films, *rows])
+    for path in stain.order[:SAMPLE]:
+        assert stain.wanted(path) == ("A", "B")
+        stain.seen(path, {} if path == stain.order[0] else copies)  # one could not be read
+    assert stain.wanted("c/r/10") == ("B",) and stain.wanted("c/r/film") == ()
+    assert stain.wanted("c/r/98") == ("A", "C")  # it has no such channel
+    left = stain.only("c/r/10", copies)
     assert (len(left["A"].spots), len(left["B"].spots)) == (0, 25)
 
 
-def test_the_channel_with_the_spots_does_not_depend_on_the_workers(tmp_path):
-    images = usual(count=5)
-    images["ctrl/r2/d1/turn.tif"] = np.stack([np.rot90(p) for p in images["ctrl/r1/d1/2.tif"]])
+@pytest.mark.parametrize("conditions", [1, 3, 20])
+def test_the_sample_is_spread_over_conditions_and_repeats(conditions):
+    rows = {f"{c:02}/{r}/{i}": ("A",) for c in range(conditions) for r in "xyz" for i in range(9)}
+    order = SpotStain(entries_of(rows), list(rows)).order
+    places = [tuple(p.split("/")[:2]) for p in order[:SAMPLE]]
+    assert len({c for c, _ in places}) == min(conditions, SAMPLE)
+    assert {r for _, r in places} == set("xyz")
+    assert len(set(places)) == min(3 * conditions, SAMPLE)
+
+
+def test_the_channel_with_the_spots_depends_on_the_list_of_images_only(tmp_path, monkeypatch):
+    images = usual(count=6)
+    for path in [p for p in images if "/r1/" in p]:
+        images[path][0] = 100  # no stain in the repeat that comes first
+    images["ctrl/r2/d1/turn.tif"] = np.stack([np.rot90(p) for p in images["ctrl/r2/d1/2.tif"]])
     images["ctrl/r2/d1/turn.tif"][:, :9] = 100  # not the same pixels
-    found = []
-    for workers in (1, 4):
-        folder = tmp_path / str(workers)
+    read, found = resume._read_file, []
+
+    def stopped(path, *args):
+        if path.name == "turn.tif":
+            raise MemoryError("simulated")
+        return read(path, *args)
+
+    for name, workers in (("one", 1), ("four", 4), ("resumed", 1)):
+        folder = tmp_path / name
         for path, pixels in images.items():
             write_data(folder / "exp" / path, pixels, "CYX")
-        mode = RunMode("full", workers=workers)
-        run_described(folder / "exp", CYX, output_folder=folder / "out", mode=mode)
+        mode = RunMode("restart", workers=workers)
+        run = partial(run_described, folder / "exp", CYX, output_folder=folder / "out", mode=mode)
+        if name == "resumed":
+            with monkeypatch.context() as patch, pytest.raises(MemoryError):
+                patch.setattr(resume, "_read_file", stopped)
+                run()
+        run()
         report = json.loads((folder / "out" / "discovery_report.json").read_text())
-        found.append(report[image_twice.FIELD])
-    assert found[0] == found[1] and round(found[0]["pairs"][0]["spots"]["turn"]) == 90
+        found.append((report[image_twice.FIELD], (folder / "out/image_qc.csv").read_bytes()))
+    assert len(report["resumed"]) == len(images) - 1
+    assert found[0] == found[1] == found[2]
+    (pair,) = found[0][0]["pairs"]
+    assert round(pair["spots"]["turn"]) == 90
 
 
 def test_the_small_copies_come_back_as_they_were_staged():
