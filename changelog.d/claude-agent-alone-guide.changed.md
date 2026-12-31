@@ -1,0 +1,1 @@
+- The registration guide says which programs come after preprocessing, and that someone who registers a dataset for another person asks them for the facts and the control.
