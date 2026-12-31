@@ -21,7 +21,7 @@ ADRs are cited by number.
                                         |
         orchestration: dataset_scan  dataset_describe  dataset_check  dataset_run
                        description_service  run_request  dataset_masks  dataset_tissue
-                       dataset_field
+                       dataset_field  dataset_open_image  dataset_folder
                                         |
    +------------------------------------+---------------------------------------------+
    | 1 scan/describe   scan_dataset, describe_dataset        nothing written           |
@@ -93,6 +93,7 @@ stages are:
 | Plan | `plan_preprocessing` | `dataset_run`, `run.planned`, `run.recorded`, `run_request` |
 | Preprocess | `preprocess_dataset` | `run.pipeline`, `run.steps`, `run.rows`, `run.resume` |
 | One new image (experimental) | `register_field` | `dataset_field`, composing the stages above, with `field_source`, `field_files`, `field_fit` and `field_masks`; `field_segment` makes its masks; `field_session` for one image after another, with `run.image_reads`; `live_images` reads the images so far, `live_checks` makes the messages about each, `live_limits` holds the limits that leave one out |
+| One call for a form or a viewer | `prepare_open_image`, `prepare_folder` | `dataset_open_image` and `dataset_folder`, both over `dataset_prepare`, composing the stages above; `open_image_files` writes the pixels, `prepare_names` the names |
 | Open | `RunInputs.open` | `run_inputs`, `run_inputs_resolve`, `sources`, `unrecorded` |
 
 `run.preflight` is pass 1 (folders and headers, no pixels) and `run.run_experiment` is pass 2;

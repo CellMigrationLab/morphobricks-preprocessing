@@ -1360,6 +1360,24 @@ whole experiment.
 Enforced by `test_dataset_field.py`, `test_field_masks.py`, `test_field_segment.py`,
 `test_field_session.py` and `test_live_messages.py`.
 
+### 9.8 Images prepared in one call (`prepare_open_image`, `prepare_folder`)
+
+Both are thin routes over the steps of [Preprocessing from Python](python.md): they add no reader,
+check or file format to a run folder, and refuse with `workflow.NotPrepared` (`code`, `message`,
+`action`, `issues`). What a call wrote is removed when it is refused or interrupted.
+
+| Topic | Rule |
+|---|---|
+| `prepare_open_image(planes, masks, pixel_size, name, output)` | Pixels in memory, no file read. `<output>/<name>_open_image/` holds `experiment/<name>.tif` (OME-TIFF with named axes, the channel names as given, and the pixel size), `masks/<ID>/<name>.tif`, `preprocessing/` (an ordinary run without the report page, §9.5) and `open_image.json`, written last. A folder without that file is not complete. The run folder equals the one the same pixels give when they are saved as a file and go through the usual steps. |
+| Nothing stated | The image is in no condition or repeat folder, so its levels are `single` (§1). The description needs a comparability statement and its day: they are true of one image, which is compared with nothing, and are the day of the call. `open_image.json` says so (`stated`, `comparable_because`). A program that compares conditions must not take such a run as evidence for one. |
+| Masks of an open image | A boolean array is declared `binary`, whole numbers `instances`. |
+| `open_image.json` | `record`, `format` (1), `stated`, `comparable_because`, `name_given`, `pixel_size_um` (null when not known), `channels` and `masks` (ID -> `name_given`; for a mask, also `representation`). |
+| `prepare_folder(images, masks, answers, output, check)` | With `check` true, only folder names and image headers are read, nothing is written, and the table and every problem are returned. With `check` false, `<output>/<images>_MorphoBricks_Preprocessing/` is the run folder; it equals the one the usual steps write. It needs `accept_ids=True` (`table_not_confirmed`) and no problem (`not_ready`). |
+| IDs | A folder, channel or mask name that cannot be an ID is given one that can, and a warning says which (`name_changed`). |
+| Never written over | A folder that exists is left as it is; the next free name ending in `_2`, `_3`, ... is used. |
+
+Enforced by `test_prepare_open_image.py` and `test_prepare_folder.py`.
+
 ## 10. Removed features
 
 No current guarantee; the section number is kept because other sections and modules refer to
