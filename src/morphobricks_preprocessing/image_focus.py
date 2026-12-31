@@ -15,7 +15,7 @@ worst tenth, is as low in a sharp image with a gap between its cells. Pure.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from statistics import median
 
 from .image_check_limits import LEAST_STRUCTURE, LESS_SHARP_SHARE
@@ -33,6 +33,7 @@ from .image_qc_table import IDENTITY
 from .report_page_model import PageInputs
 
 LESS_SHARP, REPEAT = "image_less_sharp", "repeat_less_sharp"
+ONE_CHANNEL = "less_sharp_in_one_channel"
 FEWEST_REPEATS = "few_repeats"
 
 
@@ -62,13 +63,17 @@ def _sharpness(inputs: PageInputs, reasons: dict[str, str]) -> dict[Group, dict[
     return groups
 
 
-def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
-    """Return the images less sharp than their group, and the repeats less sharp than the others.
+def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckResult]:
+    """Return the images less sharp than their group, a table, and the repeats less sharp.
+
+    An image with several channels is a finding when two of them or more are less sharp. One that
+    is less sharp in a single channel is in the table, for Details: few cells or debris give this
+    far more often than a blur.
 
     The scores are shares of the usual sharpness: of the middle image
     of the group, and of the middle of the other repeats of the condition.
     """
-    if none := unavailable(inputs, LESS_SHARP, REPEAT):
+    if none := unavailable(inputs, LESS_SHARP, ONE_CHANNEL, REPEAT):
         return none
     settings = inputs.findings.intensity.settings
     images = [f.relative_path for f in inputs.manifest.files]
@@ -78,11 +83,21 @@ def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     valued = {path for values in groups.values() for path in values}
     judged = compared(groups.values(), settings)
     why = few_reasons(images, reasons, judged, valued)
-    whole = result_of(LESS_SHARP, images, why, _less_sharp(large), LESS_SHARP_SHARE)
+    low = _less_sharp(large)
+    channels = Counter(row.relative_path for row in inputs.qc_rows or ())
+    times = Counter(path for flag in low for path in flag.images)
+    single = {path for path, count in times.items() if count == 1 < channels[path]}
+    found = (
+        result_of(code, images, why, flags, LESS_SHARP_SHARE)
+        for code, flags in (
+            (LESS_SHARP, [f for f in low if f.images[0] not in single]),
+            (ONE_CHANNEL, [f for f in low if f.images[0] in single]),
+        )
+    )
 
     flags, judged = _repeats(large)
     left = {p: FEWEST_REPEATS for p in images if p not in judged}
-    return whole, result_of(REPEAT, images, {**left, **reasons}, flags, LESS_SHARP_SHARE)
+    return *found, result_of(REPEAT, images, {**left, **reasons}, flags, LESS_SHARP_SHARE)
 
 
 def _less_sharp(groups: dict[Group, dict[str, float]]) -> list[Flag]:
@@ -130,4 +145,4 @@ def _repeats(groups: dict[Group, dict[str, float]]) -> tuple[list[Flag], set[str
     return sorted(flags, key=lambda f: (f.score, f.images, f.channel)), judged
 
 
-__all__ = ["LESS_SHARP", "REPEAT", "focus_checks", "sharpness"]
+__all__ = ["LESS_SHARP", "ONE_CHANNEL", "REPEAT", "focus_checks", "sharpness"]

@@ -1251,6 +1251,8 @@ of `drug` is one finding with both conditions and both channels, and does not sa
 The codes of the checks of single images (`image_checks`): `same_image_twice` (the same file),
 `same_pixels_twice`, `same_field_twice`, `image_less_sharp`, `repeat_less_sharp`, `image_unlike_others`,
 `image_channels_exchanged`, `outline_number_unlike_others`, `cut_outlines_unlike_others`.
+An image with several channels has the code `image_less_sharp` when two of them or more are less sharp;
+in a single channel it is only listed on the page.
 
 The page's other codes: `outlines_missing`, `objects_cut_by_stack`, `dark_time_point`,
 `background_differs`, `uneven_light` (uneven light or a fixed shadow), `steady_brightness_change`,

@@ -18,10 +18,12 @@ from described_tree import run_described
 from morphobricks_preprocessing import image_twice, prefill_mapping
 from morphobricks_preprocessing.illumination import GRID, LightImage
 from morphobricks_preprocessing.image_checks import (
+    beside_text,
     finding,
     how_found,
     image_checks,
     not_checked_text,
+    not_looked_for,
     questions_text,
 )
 from morphobricks_preprocessing.image_checks_model import (
@@ -100,7 +102,7 @@ def named(result):
 def odd(tmp_path_factory):
     """One run with one of each case among ordinary images."""
     images = usual()
-    images["ctrl/r1/d1/blurred.tif"] = taken(field(50), 50, blur=3.0)
+    images["ctrl/r1/d1/blurred.tif"] = taken(field(50), 50, blur=6.0)
     images["ctrl/r1/d1/exchanged.tif"] = taken(field(51), 51)[::-1]
     images["ctrl/r2/d1/again.tif"] = taken(field(3), 999, move=(9, -7), light=0.8)
     images["ctrl/r2/d1/turned.tif"] = np.rot90(images["ctrl/r1/d1/5.tif"], axes=(1, 2)).copy()
@@ -119,10 +121,31 @@ def test_ordinary_images_are_not_named(tmp_path):
 
 def test_a_blurred_image_is_named_beside_a_typical_one(odd):
     result = image_checks(odd).less_sharp
-    # The exchanged image too: its channel with fine grains is replaced by the smooth one.
-    assert named(result) == ["ctrl/r1/d1/blurred.tif", "ctrl/r1/d1/exchanged.tif"]
-    flag = next(f for f in result.flags if f.images == ("ctrl/r1/d1/blurred.tif",))
+    assert named(result) == ["ctrl/r1/d1/blurred.tif"]
+    assert {f.channel for f in result.flags} == {"ch1", "ch2"}
+    flag = result.flags[0]
     assert flag.score < result.limit < flag.typical_score and flag.typical.startswith("ctrl/r1/")
+
+
+def test_an_image_less_sharp_in_one_channel_is_listed_and_no_finding(odd):
+    # The exchanged image: its channel with fine grains is replaced by the smooth one.
+    result = image_checks(odd).less_sharp_in_one_channel
+    (flag,) = result.flags
+    assert flag.images == ("ctrl/r1/d1/exchanged.tif",) and flag.channel == "ch2"
+    assert "one channel only" in beside_text(result)
+
+
+def test_an_image_of_one_channel_is_named_by_that_channel(odd):
+    rows = [row for row in odd.qc_rows if row.key[1] == "ch1"]
+    checks = image_checks(replace(odd, qc_rows=rows))
+    assert named(checks.less_sharp) == ["ctrl/r1/d1/blurred.tif"]
+    assert not checks.less_sharp_in_one_channel.flags
+
+
+def test_what_a_check_misses_is_said_when_it_names_nothing(tmp_path):
+    checks = image_checks(checked(tmp_path, usual(count=2)))
+    assert "only the brightness" in beside_text(checks.channels)
+    assert beside_text(checks.unlike) == "" and "only part" in not_looked_for()
 
 
 def test_channels_exchanged_in_one_image_are_named(odd):

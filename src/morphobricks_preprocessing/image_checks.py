@@ -34,10 +34,15 @@ NO_CONTENT = "no_content"
 
 @dataclass(frozen=True)
 class ImageChecks:
-    """The results of one run; ``stands_out`` is a table for Details and no finding of its own."""
+    """The results of one run.
+
+    ``less_sharp_in_one_channel`` and ``stands_out`` are tables for Details and no findings: they
+    give no mark, and :func:`finding` has no words for them.
+    """
 
     channels: CheckResult
     less_sharp: CheckResult
+    less_sharp_in_one_channel: CheckResult
     repeats_less_sharp: CheckResult
     unlike: CheckResult
     stands_out: CheckResult
@@ -130,6 +135,16 @@ def finding(result: CheckResult, body: str = "") -> Action | None:
     return Action("check", **words, body=body, sections=("images",), short=short, about=about)
 
 
+def beside_text(result: CheckResult) -> str:
+    """Return what to read beside a result, also when it named nothing; "" for most checks."""
+    return say("beside").get(result.code, "")
+
+
+def not_looked_for() -> str:
+    """Return what no check of single images looks for."""
+    return say("not_looked_for")
+
+
 def not_checked_text(result: CheckResult) -> str:
     """Return why some images were not looked at: ``12 images: films; 3 images: ...``, or ""."""
     why = say("reasons")
@@ -151,10 +166,12 @@ def questions_text(flag: Flag) -> str:
 
 __all__ = [
     "ImageChecks",
+    "beside_text",
     "finding",
     "how_found",
     "image_checks",
     "not_checked_text",
+    "not_looked_for",
     "questions_text",
     "twice_checks",
 ]

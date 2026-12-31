@@ -9,6 +9,20 @@ Find out which of the two names is right, and whether another image was lost dur
 extra_copy = """
 Put the missing image back, or leave the extra copy out. Then run preprocessing again."""
 not_checked_line = "{n:,} {n:image/images}: {why}"
+not_looked_for = """
+Blur in only part of an image is not looked for: a gap between the cells gives the same values."""
+
+# Beside the result of a check, also when it named nothing.
+[beside]
+image_channels_exchanged = """
+This check compares only the brightness of the channels. It misses most exchanges between two stains
+of similar brightness, so look at a few images of each repeat yourself."""
+image_less_sharp = """
+An image with several channels is named only when two of them or more are less sharp. Images less
+sharp in one channel are listed in Details."""
+less_sharp_in_one_channel = """
+These images are less sharp than the others in one channel only. Few cells or bright debris often
+give this. Look at the channel named, at full size: is the stain blurred?"""
 
 [reasons]
 z_stacks = "Z-stacks kept in 3-D"
