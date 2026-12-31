@@ -3,4 +3,7 @@
   several questions, two channels exchanged in one image, and an unusual number or share of cut
   outlines. An image with several channels is named as less sharp when two channels or more are; one
   less sharp in a single channel is listed in Details. Each check says how many images it looked at and
-  why others were left out of it. The run's report has a new field, `images_twice`.
+  why others were left out of it. The run's report has a new field, `images_twice`. Images are
+  compared by a spread that is never smaller than the usual one of the run's groups, as that of a few
+  images is badly known. In the only group of a run, with fewer than 10 images, what stands out is
+  listed and is no finding.

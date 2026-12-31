@@ -98,7 +98,7 @@ Every biological repeat has the number of images the description declares.
 
 - A channel does not look like itself: AGP
 
-- Mito: repeat_01 is the dimmest repeat in every condition
+- Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition
 
 - Repeats also differ in AGP, DNA
 
@@ -116,7 +116,7 @@ what was found | section | images | can look like a difference between condition
 
 1 | A channel does not look like itself: AGP | Are the channels tagged correctly? | - | yes
 
-2 | Mito: repeat_01 is the dimmest repeat in every condition | Are my repeats and conditions imaged alike? | - | yes
+2 | Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition | Are my repeats and conditions imaged alike? | - | yes
 
 3 | Repeats also differ in AGP, DNA | Are my repeats and conditions imaged alike? | - | yes
 
@@ -316,7 +316,7 @@ Biological repeats compared with each other, Mito. Each square is one biological
 
 ### What to do
 
-- Mito: repeat_01 is the dimmest repeat in every condition. Look up how Mito was stained and imaged in each repeat: staining batch, exposure, laser or lamp power.
+- Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition. Look up how Mito was stained and imaged in each repeat: staining batch, exposure, laser or lamp power.
 
 - Repeats also differ in AGP, DNA. See the map of the repeats: which channel, which condition? The dimmest and the brightest repeat of each are named in the Details.
 
@@ -324,9 +324,9 @@ This assumes: all repeats were imaged with the same settings. Only then does a d
 
 **Details**
 
-### Mito: repeat_01 is the dimmest repeat in every condition
+### Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition
 
-repeat_01 is the dimmest repeat in each of the 2 conditions compared. The brightest repeat is 2.33 to 5.38-fold brighter (brightest pixels). The camera's offset and the background are not taken off, so the true fold above the background is usually larger. 1 warning of the channel-identity check concerns the same channel and repeat.
+repeat_01 is the dimmest repeat in each of the 2 conditions compared. The brightest repeat is 2.33 to 5.38-fold brighter (brightest pixels). The largest difference is in FK-866: repeat_01 (4618) against repeat_03 (24856). Nothing here says which repeat is the unusual one. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. 1 warning of the channel-identity check concerns the same channel and repeat.
 
 What to do next
 
@@ -364,7 +364,7 @@ repeat_03 field_01.tif · grey range 656 to 13,452
 
 How to read this
 
-For each repeat shown: the image nearest its middle value. All have one grey range, so their brightness can be compared. Orange frame: an image that a check names.
+For each repeat shown: the image nearest its middle value. All have one grey range, so their brightness can be compared.
 
 For a figure legend
 

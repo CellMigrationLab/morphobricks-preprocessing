@@ -266,7 +266,7 @@ Rules:
   number. When no outline of any image touches the border, the page says that cells at the border
   may have been removed before, not that the border cuts none.
 - **Facts, then steps.** A title says what is measured ("Mito: 2021_04_26 is the dimmest repeat in
-  every condition"). No card names a cause, or says which repeat is the unusual one. Steps are
+  every condition", with the brightest beside it when it is one repeat). No card names a cause, or says which repeat is the unusual one. Steps are
   conditional ("if that differed ..."), and no image is excluded and no setting changed by the
   page.
 - **The ranking orders reading, it judges nothing.** The check's own limit decides what is named.

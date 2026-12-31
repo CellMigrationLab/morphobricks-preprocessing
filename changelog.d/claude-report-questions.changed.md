@@ -9,3 +9,5 @@
   in brightness, background, focus, unevenness, amount of stain and texture, for each channel.
 - With no uneven light found, the page still shows the average image with the darkest corner; the run's report
   (`discovery_report.json`, `illumination`) then holds that one picture.
+- A mask without any outline in some of the images, while others have outlines, is a warning with these images.
+- A brightness difference between repeats names both, the dimmest and the brightest, with their values.

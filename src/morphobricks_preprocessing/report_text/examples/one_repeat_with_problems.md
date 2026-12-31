@@ -1020,13 +1020,13 @@ DNA | 65,535 | DMSO/day1/field_3.ome.tif | 1,386
 
 4 images are unlike the others of their repeat.
 
-Actin20 µm
+DNA20 µm
 
-Look at this one first field_2.ome.tif · Actin: stands out in evenness, amount of stain, stain against background, texture, brightness; brightest pixels 0.06× · grey range 0 to 1,233
+Look at this one first field_2.ome.tif · DNA: stands out in evenness, amount of stain, stain against background, texture, brightness; brightest pixels 0.06× · grey range 184 to 65,535 · dim on the grey range it shares: a weak signal can still look black here
 
-Actin20 µm
+DNA20 µm
 
-A typical one field_0.ome.tif · grey range 0 to 1,233
+A typical one field_0.ome.tif · grey range 184 to 65,535 · dim on the grey range it shares: a weak signal can still look black here
 
 Actin20 µm
 
@@ -1048,7 +1048,7 @@ On the left the image that differs most, on the right a typical one of the same 
 
 For a figure legend
 
-Images a check names, the first beside a typical one. In order: Look at this one first (Actin), A typical one (Actin), Number 2 (Actin), Number 3 (DNA), Number 4 (Actin). Channels: Actin, DNA. Each image has its own display range (0 to 1,233; 0 to 1,233; 0 to 1,233; 184 to 65,535; 0 to 1,233). Scale bar, 20 µm.
+Images a check names, the first beside a typical one. In order: Look at this one first (DNA), A typical one (DNA), Number 2 (Actin), Number 3 (DNA), Number 4 (Actin). Channels: DNA, Actin. Each image has its own display range (184 to 65,535; 184 to 65,535; 0 to 1,233; 184 to 65,535; 0 to 1,233). Scale bar, 20 µm.
 
 ### What to do
 
@@ -1070,7 +1070,7 @@ Much brighter or dimmer than the other images of the same condition, repeat and 
 
 image | what differs | outlines
 
-DMSO/day1/field_2.ome.tif | Actin: stands out in evenness, amount of stain, stain against background, texture, brightness; brightest pixels 0.06× | Outlines in this image: Cells: 9 (the others: 9), Nuclei: 9 (the others: 9)
+DMSO/day1/field_2.ome.tif | DNA: stands out in evenness, amount of stain, stain against background, texture, brightness; brightest pixels 0.06× | Outlines in this image: Cells: 9 (the others: 9), Nuclei: 9 (the others: 9)
 
 drug/day1/field_4.ome.tif | Actin: stands out in evenness, stain against background, texture, brightness; middle brightness no ratio: a value is 0 or below | Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
 
@@ -1112,23 +1112,15 @@ For a figure legend
 
 DNA: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
-### Images that stand out in one or two questions
+### Images that stand out, not counted as unlike the others
 
-These are not counted as unlike the others: with many images, some always lie outside the usual spread.
+Too few questions, or too few images to know the usual spread: with many images, some always lie outside it.
 
 image | stands out in (channels)
 
-DMSO/day1/field_5.ome.tif | stain against background (Actin); texture (Actin)
+DMSO/day1/field_5.ome.tif | stain against background (Actin)
 
-drug/day1/field_2.ome.tif | stain against background (DNA); brightness (-)
-
-drug/day1/field_3.ome.tif | stain against background (DNA); texture (DNA)
-
-DMSO/day1/field_6.ome.tif | stain against background (Actin)
-
-DMSO/day1/field_7.ome.tif | texture (Actin)
-
-drug/day1/field_6.ome.tif | texture (DNA, Actin)
+drug/day1/field_2.ome.tif | brightness (-)
 
 2 images differ less than 2-fold from the others of the same repeat, or only by a few grey levels: not listed, all in discovery_report.txt.
 

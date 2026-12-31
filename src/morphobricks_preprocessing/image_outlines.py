@@ -1,7 +1,8 @@
 """Images with an unusual number of outlines, or an unusual share cut by the border of the image.
 
 The outlines are those the page counts (:func:`.outline_checks.whole_outlines`), compared within
-one condition, biological repeat and mask by the one rule of :mod:`.image_groups`. Pure.
+one condition, biological repeat and mask by the one rule of :mod:`.image_groups`. In a group
+alone with few images what stands out is noted, and is no finding. Pure.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 
 from .image_checks_model import CheckResult, result_of
-from .image_groups import UNAVAILABLE, Group, compared, far_flags, few_reasons
+from .image_groups import ALONE, UNAVAILABLE, Group, alone, compared, far_flags, few_reasons
 from .outline_checks import FEW, whole_outlines
 from .report_page_model import PageInputs
 
@@ -44,11 +45,15 @@ def outline_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
         flags = far_flags(grouped, settings, code)
         flags.sort(key=lambda f: (-abs(f.distance), f.images, f.channel))
         valued = {path for values in grouped.values() for path in values}
-        reasons = few_reasons(labels, {}, compared(grouped.values(), settings), valued)
+        lonely = alone(grouped, settings)
+        reasons = dict.fromkeys(lonely, ALONE)
+        reasons |= few_reasons(labels, {}, compared(grouped.values(), settings), valued)
         if code == CUT:
             counted = {path for values in number.values() for path in values} - valued
             reasons |= dict.fromkeys(counted, FEW_OUTLINES)
-        return result_of(code, labels, reasons, flags, settings.outlier_limit)
+        sure = [f for f in flags if f.images[0] not in lonely]
+        noted = [f for f in flags if f.images[0] in lonely]
+        return result_of(code, labels, reasons, sure, settings.outlier_limit, noted)
 
     return result(NUMBER, number), result(CUT, share)
 

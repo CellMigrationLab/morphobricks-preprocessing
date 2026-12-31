@@ -77,17 +77,23 @@ def _mask_states(inputs: PageInputs) -> list[Action]:
 
 
 def _empty_card(inputs: PageInputs) -> list[Action]:
-    """Return a card for the masks without any outline in any image; none without one."""
-    counted = [*object_counts(inputs)[0]]
-    empty = [c.name for c in counted if c.objects and not any(c.objects.values())]
-    if not empty:
-        return []
-    return [
-        Action(
-            **say("empty", empty=named(empty)),
-            about=About("mask_without_outline", masks=tuple(empty)),
-        )
-    ]
+    """Return a card for the masks without an outline in any image, and one for single images."""
+    counted, found = [c for c in object_counts(inputs)[0] if c.objects], []
+    if empty := [c.name for c in counted if not any(c.objects.values())]:
+        about = About("mask_without_outline", masks=tuple(empty))
+        found.append(Action(**say("empty", empty=named(empty)), about=about))
+    some = {
+        c.name: [path for path, n in sorted(c.objects.items()) if not n]
+        for c in counted
+        if c.name not in empty and not all(c.objects.values())
+    }
+    if some:
+        images = tuple(dict.fromkeys(path for paths in some.values() for path in paths))
+        lines = [f"{mask}: {path}" for mask, paths in some.items() for path in paths]
+        about = About("mask_without_outline", masks=tuple(some), images=images)
+        text = say("empty_images", n=len(images), masks=named(list(some)))
+        found.append(Action(**text, body=messages_html(lines, inputs.roots), about=about))
+    return found
 
 
 # The images a mask does not follow --------------------------------------------------------------

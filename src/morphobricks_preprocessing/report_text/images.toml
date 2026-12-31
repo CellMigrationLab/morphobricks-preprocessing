@@ -11,8 +11,8 @@ The two pictures of a row are a pair. The line below each names its folder; the 
 the two are alike."""
 least_sharp = ["The least sharp image beside a typical one", "The least sharp image"]
 one_channel = "Less sharp in one channel only"
-stands_out = "Images that stand out in one or two questions"
+stands_out = "Images that stand out, not counted as unlike the others"
 stands_out_note = """
-These are not counted as unlike the others: with many images, some always lie outside the usual
-spread."""
+Too few questions, or too few images to know the usual spread: with many images, some always lie
+outside it."""
 top = "main folder"

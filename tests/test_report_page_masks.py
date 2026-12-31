@@ -540,3 +540,18 @@ def test_masks_without_any_outline_are_said(inputs):
     titles = [card.title for card in state_cards(empty)]
     assert "No outline in any image: Nuclei" in titles
     assert not any("No outline" in card.title for card in state_cards(inputs))
+
+
+def test_a_mask_without_outline_in_one_image_is_a_warning_with_the_image(inputs):
+    counts = inputs.masks.relationships
+    first, *others = counts.objects
+    planes = tuple(replace(p, objects=0, cut=0) for p in first.planes[:1]) + first.planes[1:]
+    one = replace(counts, objects=(replace(first, planes=planes), *others))
+    (empty,) = [
+        card
+        for card in state_cards(replace(inputs, masks=replace(inputs.masks, relationships=one)))
+        if card.about.code == "mask_without_outline"
+    ]
+    assert empty.title.startswith("No outline in 1 image (")
+    assert len(empty.about.images) == 1 and len(empty.about.masks) == 1
+    assert empty.about.images[0] in empty.body and "really empty" in empty.steps[0]

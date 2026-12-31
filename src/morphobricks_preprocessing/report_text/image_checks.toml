@@ -21,6 +21,10 @@ alike = ", likeness {score:.2f} of 1"
 flag_columns = ["where", "channel or mask", "what was found"]
 bound = "At least, at most: one of the two values is the highest the files can hold, so the difference can be larger."
 unlike_columns = ["image", "what differs", "outlines"]
+noted = "Images that stand out, without a warning"
+noted_note = """
+With under 10 images in the only group of the run, the usual spread is badly known. Look at these
+images, but they can be as good as the others."""
 stands_out_columns = ["image", "stands out in (channels)"]
 
 [zeros]

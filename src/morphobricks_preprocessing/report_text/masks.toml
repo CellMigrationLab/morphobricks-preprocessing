@@ -70,6 +70,15 @@ If the segmentation or the export failed, make the masks again, then run preproc
 mask step again.""",
 ]
 
+[empty_images]
+title = "No outline in {n:,} {n:image/images} ({masks})"
+found = "Other images have outlines in this mask."
+steps = [
+    "Is the image really empty? Open it with its mask.",
+    "If it holds objects, segment it again, then run preprocessing and the mask step again.",
+    "If it is empty, keep the mask.",
+]
+
 [astray]
 title = "The outlines of {masks} may not match the image in {where}"
 found = """

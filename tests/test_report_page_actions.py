@@ -70,7 +70,8 @@ def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     other = replace(same, unit=Unit("A", "day1", "single"))
     report = ChannelIdentityReport(findings=(same, other))
     found = with_findings(inputs, intensity(DIM_DAY), report)
-    shown = card(found, "DNA: day2 is the dimmest repeat in every condition")
+    shown = card(found, "DNA: day2 is the dimmest and day1 the brightest repeat in every condition")
+    assert ": day2 (300) against day1 (900)" in shown.found
     assert "each of the 2 conditions compared" in shown.found
     assert "2.67 to" not in shown.found and "3-fold brighter" in shown.found
     assert "1 warning of the channel-identity check concerns the same" in shown.found
@@ -83,7 +84,7 @@ def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
 def test_no_card_names_a_cause_or_an_unusual_repeat(inputs):
     two = {c: {"day1": [(100, 900)], "day2": [(100, 300)]} for c in "AB"}
     shown = card(with_findings(inputs, intensity(two)), "DNA:")
-    assert "With two repeats, nothing says which of them is the unusual one." in shown.found
+    assert "Nothing here says which repeat is the unusual one." in shown.found
     assert shown.steps[1].startswith("If that differed")
     assert shown.steps[2].startswith("If it did not differ")
     text = " ".join((shown.title, *shown.steps)).lower()
@@ -262,7 +263,7 @@ def test_repeats_are_counted_and_matched_by_their_declared_name(inputs, monkeypa
     )  # fmt: skip
     report = ChannelIdentityReport(findings=(same,))
     shown = card(with_findings(inputs, intensity(values), report), "DNA: Day2 is the dimmest")
-    assert "With two repeats, nothing says" in shown.found
+    assert "Nothing here says which repeat" in shown.found
     assert "1 warning of the channel-identity check" in shown.found
     marks = re.findall(r'<circle class="(\w+)"[^>]*data-tip="[^"|]*\|\w, (\w+)\|', shown.body)
     assert sorted(set(marks)) == [("calm", "Day1"), ("hot", "Day2")]
@@ -371,7 +372,7 @@ def test_a_page_over_its_size_keeps_the_list_without_dead_links(inputs, monkeypa
     assert 'id="figure-data"' in figures
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1000)
     tiny = render_page(found, ())
-    assert "DNA: day2 is the dimmest repeat in every condition" in tiny
+    assert "DNA: day2 is the dimmest and day1 the brightest repeat in every condition" in tiny
     ids = set(re.findall(r'id="([^"]+)"', tiny))
     assert set(re.findall(r'href="#([^"]+)"', tiny)) <= ids
 

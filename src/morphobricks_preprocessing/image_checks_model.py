@@ -104,6 +104,9 @@ class CheckResult:
         The limit of the distance of a flag, or of its score where it has none.
     flags
         What it names, what to look at first in front.
+    noted
+        What it would name in a group too small to be sure (reason ``few_images_alone``): for
+        Details, and no finding.
     """
 
     code: str
@@ -112,6 +115,7 @@ class CheckResult:
     not_checked: tuple[tuple[str, int], ...] = ()
     limit: float | None = None
     flags: tuple[Flag, ...] = ()
+    noted: tuple[Flag, ...] = ()
 
     @property
     def mark(self) -> str:
@@ -125,12 +129,15 @@ def result_of(
     reasons: Mapping[str, str],
     flags: Iterable[Flag] = (),
     limit: float | None = None,
+    noted: Iterable[Flag] = (),
 ) -> CheckResult:
     """Return the result of a check of ``images``; ``reasons`` says why some were not looked at."""
     every = set(images)
     why = [reasons[path] for path in every if path in reasons]
     counted = tuple((reason, why.count(reason)) for reason in sorted(set(why)))
-    return CheckResult(code, len(every) - len(why), len(every), counted, limit, tuple(flags))
+    return CheckResult(
+        code, len(every) - len(why), len(every), counted, limit, tuple(flags), tuple(noted)
+    )
 
 
 __all__ = [

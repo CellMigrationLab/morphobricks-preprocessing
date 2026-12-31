@@ -66,6 +66,7 @@ from .report_page_repeats import (
     limit_text,
     measure_name,
     offset_note,
+    repeat_value,
 )
 from .report_page_saturation import camera_card, saturation_card
 from .report_page_shots import SHIFTS, shift_shots, shown_condition
@@ -91,6 +92,7 @@ def _shift_action(
     limit = intensity.settings.repeat_fold_limit
     low, high = (fold_text(c, limit) for c in shift.ends())
     size = f"{low}-fold" if low == high else say("fold", low=low, high=high)
+    most = shift.ends()[1]
     count = len(shift.comparisons)
     found = say(
         "shift_found",
@@ -98,20 +100,20 @@ def _shift_action(
         count=count,
         size=size,
         statistic=measure_name(shift.statistic),
+        condition=inputs.condition(most.condition),
+        lowest=repeat_value(inputs, most, most.lowest),
+        highest=repeat_value(inputs, most, most.highest),
         intensity=offset_note(intensity),
     )
     identity = inputs.findings.identity
     same = [f for f in identity.findings if explained_by(f, [shift], inputs)] if identity else []
     if same:
         found += say("shift_identity", n=len(same))
-    repeats = {inputs.repeat(c.condition, r) for c in shift.comparisons for r in c.values}
-    if len(repeats) == 2:
-        found += say("shift_two_repeats")
     steps = say("shift_steps", channel=shift.channel)
     body = repeat_strip(inputs, intensity, shift)
     if index < SHIFTS:
         shots = shift_shots(inputs, intensity, shift, index)
-        items = [Shown(inputs.pictures.get(s.key), r, "", r == shift.repeat) for r, s in shots]
+        items = [Shown(inputs.pictures.get(s.key), r) for r, s in shots]
         if shown := gallery(items):
             condition = shown_condition(shift)
             total = len(next(c.values for c in shift.comparisons if c.condition == condition))
@@ -123,7 +125,9 @@ def _shift_action(
             title = f"{inputs.condition(condition)} in {part}"
             body += f"<h3>{esc(title)}</h3>{shown}"
             body += pictures_legend(title, items, say("shift_pictures"))
-    title = say("shift_every_condition", channel=shift.channel, repeat=shift.repeat)
+    brightest = {inputs.repeat(c.condition, c.highest) for c in shift.comparisons}
+    also = say("shift_brightest", repeat=brightest.pop()) if len(brightest) == 1 else ""
+    title = say("shift_every_condition", channel=shift.channel, repeat=shift.repeat, also=also)
     if count < len({s.condition for s in intensity.summaries}):
         title += " compared"
     return Action(title, found, steps, repeats_about(shift.comparisons), body)

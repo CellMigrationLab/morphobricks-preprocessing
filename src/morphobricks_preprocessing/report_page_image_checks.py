@@ -11,6 +11,7 @@ provisional (:mod:`.image_check_limits`), and no image is left out. Pure.
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import replace
 
 from ._report_text import texts
 from .image_channels import EXCHANGED
@@ -138,6 +139,13 @@ def flag_table(inputs: PageInputs, result: CheckResult) -> str:
     return table_html(say("flag_columns"), rows) if rows else ""
 
 
+def noted_table(inputs: PageInputs, *results: CheckResult) -> str:
+    """Return what stands out in a group too small to be sure, with a note; "" without any."""
+    tables = (flag_table(inputs, replace(r, flags=r.noted)) for r in results if r.noted)
+    shown = "".join(tables)
+    return f"<h3>{say('noted')}</h3>{note_html(say('noted_note'))}{shown}" if shown else ""
+
+
 def _unlike_table(inputs: PageInputs, result: CheckResult) -> str:
     """Return the images unlike the others, with their number of outlines beside the others'."""
     counts, repeats = object_counts(inputs)[0], defaultdict(list)
@@ -186,4 +194,4 @@ def image_cards(inputs: PageInputs) -> list[Action]:
     return found
 
 
-__all__ = ["flag_table", "image_cards", "scores", "stands_out_table", "zero_card"]
+__all__ = ["flag_table", "image_cards", "noted_table", "scores", "stands_out_table", "zero_card"]

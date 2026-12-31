@@ -220,8 +220,8 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
             c.channel,
             measure_name(c.statistic),
             fold_text(c, intensity.settings.repeat_fold_limit),
-            _repeat_value(inputs, c, c.lowest),
-            _repeat_value(inputs, c, c.highest),
+            repeat_value(inputs, c, c.lowest),
+            repeat_value(inputs, c, c.highest),
             "yes" if intensity.is_named(c) else "no",
         )
         for c in found
@@ -234,7 +234,7 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
     )
 
 
-def _repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | None) -> str:
+def repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | None) -> str:
     """Return ``repeat (value)`` with the repeat's declared ID."""
     if repeat is None:
         return ""
@@ -259,5 +259,6 @@ __all__ = [
     "pixels_of",
     "percentile_name",
     "named_repeats",
+    "repeat_value",
     "shared_differences",
 ]

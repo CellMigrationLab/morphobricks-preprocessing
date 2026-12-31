@@ -11,7 +11,7 @@ from .image_type import RGB
 from .outline_checks import Counts
 from .report_kit import legend_html, list_html, note_html, table_html
 from .report_page_design import named
-from .report_page_image_checks import scores
+from .report_page_image_checks import noted_table, scores
 from .report_page_imaging import condition_names
 from .report_page_legends import points
 from .report_page_mask_files import relationships_html
@@ -100,6 +100,8 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
         return Part(details=list_html(objects_lines(inputs)) + relationships_html(inputs.masks))
     strips = [_strip(inputs, figures, c, i) for i, c in enumerate(counts)]
     details = "".join(strips[1:]) + _by_condition(inputs, counts)
+    checks = image_checks(inputs)
+    details += noted_table(inputs, checks.outline_number, checks.outlines_cut)
     details += list_html(objects_lines(inputs), note=how_counted(inputs))
     details += list_html(mask_facts(inputs)) + note_html(say("stacks")) * bool(deep)
     if uncovered := uncovered_line(inputs, [c.name for c in whole]):

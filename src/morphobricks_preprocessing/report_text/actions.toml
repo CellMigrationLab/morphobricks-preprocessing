@@ -6,11 +6,11 @@ is brighter even when all is stained the same."""
 one_thin = "1 image with much less tissue than the others"
 shift_found = """
 {repeat} is the dimmest repeat in each of the {count} conditions compared. The brightest repeat
-is {size} brighter ({statistic}).{intensity}"""
+is {size} brighter ({statistic}). The largest difference is in {condition}: {lowest} against
+{highest}. Nothing here says which repeat is the unusual one.{intensity}"""
 shift_identity = """
  {n:,} {n:warning/warnings} of the channel-identity check {n:concerns/concern} the same channel
 and repeat."""
-shift_two_repeats = " With two repeats, nothing says which of them is the unusual one."
 shift_steps = [
     """
 Look up how {channel} was stained and imaged in each repeat: staining batch, exposure, laser or lamp
@@ -26,7 +26,8 @@ some_repeats = "{n} of its {total} repeats"
 shift_pictures = """
 For each repeat shown: the image nearest its middle value. All have one grey range, so their
 brightness can be compared."""
-shift_every_condition = "{channel}: {repeat} is the dimmest repeat in every condition"
+shift_every_condition = "{channel}: {repeat} is the dimmest{also} repeat in every condition"
+shift_brightest = " and {repeat} the brightest"
 repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
 repeats_found = """
 {n:,} {n:difference/differences} of {limit}-fold or more between the repeats of the same
