@@ -25,7 +25,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
 from morphobricks_normalization.records import PlaneRecord
 
 from ..axes import AxisReview
@@ -35,6 +34,7 @@ from ..manifest import FileEntry, NarrowRange, RunSettings
 from ..manifest_volume import VOLUME
 from ..plane_errors import image_at_fault
 from ..planes import PlaneReadError
+from ..small_copy import SmallCopy
 from ..validation import ValidationIssue
 from ..versions import versions_known
 from .image_reads import ImageReads
@@ -93,7 +93,7 @@ class NewRows:
     volumes
         ``{volume: its staged read check}`` for every volume read or resumed (no rows, Z2).
     light
-        ``{file: its reduced channels}`` for the light check (:mod:`..illumination`).
+        ``{file: the small copies of its channels}`` (:mod:`..small_copy`).
     """
 
     records: list[PlaneRecord] = field(default_factory=list)
@@ -110,7 +110,7 @@ class NewRows:
     refused: ValidationIssue | None = None
     plan: WorkerPlan | None = None
     volumes: dict[str, StagedVolume] = field(default_factory=dict)
-    light: dict[str, Mapping[str, np.ndarray | None]] = field(default_factory=dict)
+    light: dict[str, Mapping[str, SmallCopy]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -407,7 +407,7 @@ class FileRead:
         When failed: each plane and channel that could not be measured, with the cause, or
         the file and the cause when it could not be read plane by plane.
     light
-        Its reduced channels for the light check (:mod:`..illumination`); empty unless read.
+        The small copies of its channels (:mod:`..small_copy`); empty unless read.
     damaged
         When failed: whether the file is the cause, not the computer.
     """
@@ -419,7 +419,7 @@ class FileRead:
     failures: tuple[str, ...] = ()
     qc: tuple[QcRow, ...] = ()
     volume: StagedVolume | None = None
-    light: Mapping[str, np.ndarray | None] = field(default_factory=dict)
+    light: Mapping[str, SmallCopy] = field(default_factory=dict)
     _damaged: bool = False
 
 

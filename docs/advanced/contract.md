@@ -1540,9 +1540,13 @@ with another version, keeps the findings of §14 alone.
 **Images that are there twice.** `discovery_report.json` holds under `images_twice` the pairs of single
 planes that the run found (`run.twice_step`): `version`; `pairs`, each with its two `images`, `found`
 (`same_pixels_twice`, `same_field_twice`, or `same_values` when the pixels could not be compared), `how` (as
-it is, turned or mirrored), `score` (likeness, 0 to 1) and `channel` (the least alike); and
-`not_compared`, the images that could not be searched for the same field, with the reason. Three images
-alike are two pairs. No warning, exit code, table or exclusion depends on it.
+it is, turned or mirrored), `score` (0 to 1), `channel` and `spots`; and `not_compared`, the images
+that could not be searched for the same field, with the reason. All images of one pixel size are
+compared by their bright spots, so a field moved, turned or shared in part is found: `spots` then says
+how many are `matched` of those `shared`, the `share` of the field in common, the `turn` in degrees
+without its direction and the `shift` in pixels, and `score` is the part that meets. Where an image has
+too few spots, `spots` is null and `score` is the likeness of the small copies in the least alike
+`channel`. Three images alike are two pairs. No warning, exit code, table or exclusion depends on it.
 
 | Rule | Detail |
 |---|---|

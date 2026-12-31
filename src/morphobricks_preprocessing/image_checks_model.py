@@ -60,6 +60,10 @@ class Flag:
         For a pair, where its two images are.
     questions
         The questions (:data:`.image_groups.QUESTIONS`) the image stands out in.
+    spots
+        For a pair of one field found by its bright spots: how many are ``matched`` of those
+        ``shared``, the ``share`` of the field in common, the ``turn`` in degrees and the ``shift``
+        in pixels (as in ``discovery_report.json``).
     """
 
     images: tuple[str, ...]
@@ -71,6 +75,7 @@ class Flag:
     measure: str = ""
     pair: Pair | None = None
     questions: tuple[str, ...] = ()
+    spots: Mapping[str, float] | None = None
 
 
 @dataclass(frozen=True)

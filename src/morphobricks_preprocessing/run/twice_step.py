@@ -4,7 +4,8 @@ Two steps, on single planes only:
 
 - **the same pixels in another file**: images with the same histogram in every channel, from the
   table's rows, are read to be sure, and only those. One turned or mirrored has the same histogram;
-- **the same field in two images**, from the small copies the run already made (:mod:`.light_step`).
+- **the same field in two images**, from the small copies and bright spots the run kept of each
+  (:mod:`..small_copy`).
 
 The result is a field of the run's report. Images taken over from the earlier run have no small
 copy: they keep the pairs that run found among them, and are not compared with the new images.
@@ -20,6 +21,7 @@ import numpy as np
 from morphobricks_normalization.records import PlaneRecord
 
 from ..image_groups import single_images
+from ..image_points import reduction
 from ..image_twice import (
     FIELD,
     NOT_READ,
@@ -28,12 +30,14 @@ from ..image_twice import (
     SAME_VALUES,
     VERSION,
     Alike,
+    Copies,
     pair_data,
     same_fields,
     same_pixels,
     same_values,
 )
-from ..manifest import RunSettings
+from ..manifest import FileEntry, RunSettings
+from ..physical_sizes import pixel_size_groups
 from ..planes import PlaneReadError, iter_xyc_planes
 from .light_step import light_image
 from .state import RunState
@@ -47,17 +51,33 @@ def twice_step(run: RunState, rows: Rows, settings: RunSettings) -> dict:
     apart = single_images(rows.entries.values(), run.inputs.image_type)
     entries = {path: entry for path, entry in rows.entries.items() if path not in apart}
     pairs, copies = _pixel_pairs(run, _value_keys(rows.records, entries), settings, rows)
+    sizes = _size_groups(entries.values())
     images = [
-        light_image(entry, "", rows.light.get(path))
+        Copies(
+            light_image(entry, "", rows.light.get(path)),
+            {name: copy.spots for name, copy in rows.light.get(path, {}).items()},
+            sizes.get(path, -1),
+        )
         for path, entry in entries.items()
         if path not in copies  # the image it is a copy of is compared for both
     ]
-    alike, reasons = same_fields(images)
-    pairs += [pair_data(pair, SAME_FIELD) for pair in alike]
+    alike, reasons = same_fields(images, rows.workers)
+    planes = {one.image.path: one.image.size for one in images}
+    pairs += [pair_data(pair, SAME_FIELD, pixels=reduction(planes[pair.first])) for pair in alike]
     pairs += _kept(run.earlier.get(FIELD), {p for p, why in reasons.items() if why == NOT_READ})
     return {
         FIELD: {"version": VERSION, "pairs": pairs, "not_compared": dict(sorted(reasons.items()))}
     }
+
+
+def _size_groups(entries: Iterable[FileEntry]) -> dict[str, int]:
+    """Return a number for the images of one pixel size, where it is known."""
+    known = {}
+    for entry in entries:
+        size = {s.role: s.micrometers() for s in entry.pixel_sizes}
+        known[entry.relative_path] = (size.get("X"), size.get("Y"))
+    groups = enumerate(pixel_size_groups(known))
+    return {path: number for number, group in groups for path in group}
 
 
 def _value_keys(records: Iterable[PlaneRecord], images: Mapping) -> dict[str, tuple | None]:
