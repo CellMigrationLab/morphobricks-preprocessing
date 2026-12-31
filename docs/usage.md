@@ -39,6 +39,9 @@ Have your experiment folder ready and know:
 | Image metadata | Image type, axes and pixel sizes. |
 | Comparability | Whether sample preparation and imaging are sufficiently comparable for your intended analysis. |
 
+If you register a dataset for someone else, as an assistant or an agent, ask that person for this
+information and for the control. File names and the look of the images do not establish it.
+
 If you already have masks, [organise them alongside your images](organise-your-data.md#organise-your-masks).
 
 For missing or incorrect metadata, see [Calibration, axes and conversion](advanced/calibration-and-conversion.md).
@@ -295,6 +298,10 @@ The second folder contains your registered dataset: the experiment description, 
 > Select `my_experiment_MorphoBricks_Preprocessing`, not the original image folder, in your next MorphoBricks tool.
 
 You can reuse this registered dataset for multiple compatible analyses while its recorded inputs remain current.
+
+To compare conditions, first measure your cells with MorphoFeature or another tool of the MorphoBricks
+family, then make the statistics report from its output with
+[MorphoCoverage](https://github.com/CellMigrationLab/MorphoCoverage/blob/main/docs/usage.md).
 
 ## If something does not work
 
