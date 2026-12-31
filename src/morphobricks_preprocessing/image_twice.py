@@ -1,15 +1,19 @@
-"""Is the same field there twice, in two images? Found from the small copies of a run's images.
+"""Is the same field there twice, in two images, or a part of it? Found without reading a pixel.
 
-The small copies are those of the light check (:class:`.illumination.TileMeans`, 64 x 64 tile
-means of each channel): no pixel is read for this. :func:`same_fields` compares every image with
-every other of the same channels:
+A run keeps two things of each channel of an image it read (:mod:`.small_copy`), and
+:func:`same_fields` uses both. All images of one pixel size are compared, whatever their condition:
 
-1. each small copy is divided by the usual one of its channel and image size (from
-   :data:`FEWEST_FLAT` images), so that uneven light and fixed dirt, the same in every image, are
-   not taken for one field; then the logarithm, without its smooth part (:data:`SMOOTH`);
-2. the likeness of two images is their highest correlation over a shift of :data:`SHIFT` small
-   pixels each way, an eighth of the image, and that of the **least alike channel** counts;
-3. from :data:`ALIKE` the two are named.
+1. **bright spots** (:mod:`.image_points`): two images whose spots lie on each other after a turn
+   and a move show one field, or share a part of it. Two images are compared in a channel both have,
+   the one with the most spots in the run;
+2. **small copies**, of 64 x 64 tile means (:class:`.illumination.TileMeans`), only where one of the
+   two images has too few spots. Each is divided by the usual one of its channel and image size
+   (from :data:`FEWEST_FLAT` images), so that uneven light and fixed dirt, the same in every image,
+   are not taken for one field; then the logarithm, without its smooth part (:data:`SMOOTH`). The
+   likeness of two images is their highest correlation over a shift of :data:`SHIFT` small pixels
+   each way, an eighth of the image, and that of the **least alike channel** counts. From
+   :data:`ALIKE` the two are named. Spots that lie at the very same place in both images may be warm
+   pixels of the camera, so the small copies must then agree too.
 
 **Few things in the field.** One cell looks like any other one, so an image with a few things in it
 matches many by chance. :func:`things` says of how many separate things a small copy is made: the
@@ -23,15 +27,28 @@ of images: a first look at a quarter of the size leaves few pairs to measure. Pu
 
 from __future__ import annotations
 
+import cmath
+import math
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 from scipy import ndimage
 
 from .illumination import GRID, LightImage
+from .image_points import (
+    FEWEST_SPOTS,
+    MANY_SPOTS,
+    Groups,
+    Match,
+    candidates,
+    groups_of,
+    match,
+    reduction,
+)
 
-VERSION = "1"
+VERSION = "2"
 FIELD = "images_twice"
 """The key of ``discovery_report.json``."""
 SAME_FILE, SAME_PIXELS = "same_image_twice", "same_pixels_twice"
@@ -55,17 +72,23 @@ _COARSE, _FIRST_LOOK = 2, 0.3
 _BLOCK = 256
 
 NOT_READ, SMALL, EMPTY = "images_not_read", "small_images", "nearly_empty"
+OTHER_SIZE = "other_pixel_size"
 """Why an image is not compared (in words: ``reasons`` of ``image_findings.toml``)."""
 
 
 @dataclass(frozen=True)
 class Alike:
-    """Two images, by path, that show the same: how much, and in which channel the least."""
+    """Two images, by path, that show the same: how much, and in which channel.
+
+    ``score`` is the part of the spots that meet, with the ``spots`` they were found by; else the
+    likeness of the small copies in the least alike channel.
+    """
 
     first: str
     second: str
     score: float
     channel: str | None = None
+    spots: Match | None = None
 
 
 def _spectrum(patterns: np.ndarray) -> np.ndarray:
@@ -137,8 +160,13 @@ def _coarse(found: np.ndarray) -> np.ndarray:
     return small / np.maximum(np.sqrt(np.square(small).sum((1, 2), keepdims=True)), 1e-9)
 
 
-def _candidates(channels: Sequence[_Channel]) -> Iterator[tuple[np.ndarray, np.ndarray]]:
-    """Yield the pairs worth measuring, block by block, from their first common channel."""
+def _candidates(
+    channels: Sequence[_Channel], asked: np.ndarray
+) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    """Yield the pairs worth measuring, block by block, from their first common channel.
+
+    Two images are compared where ``asked``, ``(images, kinds)``, has no kind in common.
+    """
     usable = np.stack([c.usable for c in channels], axis=1).astype(np.float32)
     count, reach = len(usable), SHIFT // _COARSE
     for k, channel in enumerate(channels):
@@ -149,6 +177,7 @@ def _candidates(channels: Sequence[_Channel]) -> Iterator[tuple[np.ndarray, np.n
             wanted = (channel.usable[rows, None] & channel.usable[None, start:]) & (
                 usable[rows, :k] @ usable[start:, :k].T == 0
             )
+            wanted &= asked[rows] @ asked[start:].T == 0
             wanted = np.triu(wanted, 1)
             if not wanted.any():
                 continue
@@ -166,7 +195,7 @@ def _measured(
 ) -> Iterator[tuple[int, int, float, str]]:
     """Yield ``(image, image, likeness, least alike channel)`` of the pairs that are alike.
 
-    That is in every channel in which both can be compared.
+    That is in every channel in which both can be compared, and in one at least.
     """
     near = np.r_[0 : SHIFT + 1, -SHIFT:0]
     for start in range(0, len(first), _BLOCK):
@@ -182,7 +211,7 @@ def _measured(
             alike[at] = score >= np.maximum(channel.limit[a[at]], channel.limit[b[at]])
             lower = score < least[at]
             least[at[lower]], where[at[lower]] = score[lower], k
-        for i in np.flatnonzero(alike):
+        for i in np.flatnonzero(alike & np.isfinite(least)):
             yield int(a[i]), int(b[i]), float(least[i]), channels[where[i]].name
 
 
@@ -204,38 +233,106 @@ def chained(pairs: Iterable[Alike]) -> list[Alike]:
     return kept
 
 
-def same_fields(images: Iterable[LightImage]) -> tuple[list[Alike], dict[str, str]]:
+class Copies(NamedTuple):
+    """An image as :func:`same_fields` compares it.
+
+    ``spots`` are its bright spots by channel; ``size_group`` is one number for all images of one
+    pixel size: only those are compared.
+    """
+
+    image: LightImage
+    spots: Mapping[str, np.ndarray]
+    size_group: int = 0
+
+
+def same_fields(images: Iterable[Copies], workers: int = 1) -> tuple[list[Alike], dict[str, str]]:
     """Return the pairs of ``images`` that show one field, and why the others were not compared.
 
     Give planes only: the time points of a film and the slices of a stack are expected to be alike.
     """
-    groups: dict[tuple[str, ...], list[LightImage]] = {}
-    reasons = {}
-    for image in sorted(images, key=lambda image: image.path):
+    scales: dict[tuple[int, int], list[Copies]] = {}
+    reasons, found = {}, []
+    for copies in sorted(images, key=lambda copies: copies.image.path):
+        image = copies.image
         if image.light is None:
             reasons[image.path] = NOT_READ
         elif min(image.size) < 2 * GRID:
             reasons[image.path] = SMALL
         else:
-            groups.setdefault(tuple(sorted(image.channels)), []).append(image)
-    found = []
-    for names, members in groups.items():
-        channels = [_channel(name, members) for name in names]
-        usable = np.any([c.usable for c in channels], axis=0)
-        reasons |= {i.path: EMPTY for i, able in zip(members, usable, strict=True) if not able}
-        for first, second in _candidates(channels):
-            found += [
-                Alike(members[a].path, members[b].path, round(score, 2), channel)
-                for a, b, score, channel in _measured(channels, first, second)
-            ]
+            scales.setdefault((copies.size_group, reduction(image.size)), []).append(copies)
+    for members in scales.values():
+        if len(members) == 1 < sum(map(len, scales.values())):
+            reasons[members[0].image.path] = OTHER_SIZE
+            continue
+        pairs, unusable = _of_one_size(members, workers)
+        found += pairs
+        reasons |= dict.fromkeys(unusable, EMPTY)
     return chained(found), reasons
 
 
-def pair_data(pair: Alike, found: str, how: str = "") -> dict:
-    """Return a pair as data for the run's report; ``how`` is a key of :data:`TURNS`."""
+def _of_one_size(members: Sequence[Copies], workers: int) -> tuple[list[Alike], list[str]]:
+    """Return the pairs of images of one pixel size, and the images that cannot be compared."""
+    images = [copies.image for copies in members]
+    paths = [image.path for image in images]
+    names = sorted({name for image in images for name in image.channels})
+    channels = [_channel(name, images) for name in names]
+    groups = _spot_groups([copies.spots for copies in members])
+    spotted = np.array([[g is not None for g in of] for of in groups.values()], bool)
+    spotted = spotted.reshape(len(groups), len(members)).T
+
+    found: dict[tuple[int, int], Alike] = {}
+    for name, of in groups.items():
+        for a, b in candidates(of, workers):
+            best = match(of[a], of[b])
+            if (a, b) in found or not best.one_field:
+                continue
+            if best.in_place and not any(_measured(channels, np.array([a]), np.array([b]))):
+                continue
+            score = round(best.matched / best.shared, 2)
+            found[a, b] = Alike(paths[a], paths[b], score, name, best)
+    for first, second in _candidates(channels, spotted.astype(np.float32)):
+        for a, b, score, name in _measured(channels, first, second):
+            found[a, b] = Alike(paths[a], paths[b], round(score, 2), name)
+    usable = np.any([c.usable for c in channels], axis=0) | spotted.any(1)
+    return list(found.values()), [p for p, able in zip(paths, usable, strict=True) if not able]
+
+
+def _spot_groups(spots: Sequence[Mapping[str, np.ndarray]]) -> dict[str, list[Groups | None]]:
+    """Return the groups of four spots of every image, for the channels to compare them in.
+
+    That with the most spots; a second one with :data:`MANY_SPOTS` in the usual image; and one more
+    for images with too few spots in those.
+    """
+    total: dict[str, int] = {}
+    for of in spots:
+        for name, found in of.items():
+            total[name] = total.get(name, 0) + len(found)
+    chosen: dict[str, list[Groups | None]] = {}
+    left = np.ones(len(spots), bool)
+    for name in sorted(total, key=lambda name: (-total[name], name)):
+        many = len(chosen) < 2 and total[name] >= MANY_SPOTS * len(spots)
+        able = np.array([len(of.get(name, ())) >= FEWEST_SPOTS for of in spots])
+        if not chosen or many or (able & left).any():
+            chosen[name] = [groups_of(of[name]) if name in of else None for of in spots]
+            left &= ~able
+    return chosen
+
+
+def pair_data(pair: Alike, found: str, how: str = "", pixels: int = 1) -> dict:
+    """Return a pair as data for the run's report; ``how`` is a key of :data:`TURNS`.
+
+    ``pixels`` is the :func:`.image_points.reduction` of the images, for the shift in pixels.
+    """
     images = [pair.first, pair.second]
     data = {"images": images, "found": found, "score": pair.score, "channel": pair.channel}
-    return {**data, "how": how}
+    by = pair.spots
+    spots = None
+    if by is not None:
+        spots = {"matched": by.matched, "shared": by.shared, "share": round(by.share, 2)}
+        spots |= {"turn": round(by.turn, 1), "shift": round(by.move * pixels)}
+        turn, start = by.onto[0], by.onto[1] * pixels
+        spots["onto"] = [round(math.degrees(cmath.phase(turn)), 2), start.real, start.imag]
+    return {**data, "how": how, "spots": spots}
 
 
 def same_values(keys: Mapping[str, object]) -> list[list[str]]:
@@ -279,6 +376,7 @@ __all__ = [
     "TURNS",
     "VERSION",
     "Alike",
+    "Copies",
     "pair_data",
     "patterns",
     "same_fields",

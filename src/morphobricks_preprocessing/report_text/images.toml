@@ -9,6 +9,8 @@ twice = "Images that are there twice, side by side"
 twice_how = """
 The two pictures of a row are a pair. The line below each names its folder; the first also says how
 the two are alike."""
+twice_edge = """
+ Yellow line: the edge of the other image. What lies inside it is in both."""
 least_sharp = ["The least sharp image beside a typical one", "The least sharp image"]
 one_channel = "Less sharp in one channel only"
 stands_out = "Images that stand out, not counted as unlike the others"

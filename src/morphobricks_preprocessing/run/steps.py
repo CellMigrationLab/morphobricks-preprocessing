@@ -295,7 +295,8 @@ class Rows:
     volumes
         ``{volume: its read check and pictures}`` (:attr:`.resume.NewRows.volumes`, Z2).
     light
-        ``{file: its reduced channels}`` of the files read or resumed (:mod:`..illumination`).
+        ``{file: the small copies of its channels}`` of the files read or resumed
+        (:mod:`..small_copy`).
     older
         The oldest versions that computed the kept rows, when not this one's
         (:func:`..versions.older_rows`), as the manifest records them.

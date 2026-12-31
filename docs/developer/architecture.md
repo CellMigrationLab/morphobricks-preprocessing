@@ -214,7 +214,10 @@ From the same blocks `illumination.TileMeans` reduces each channel to 64 x 64 ti
 `report_page_illumination` is its cards, one among the first and one beside the repeats; its pictures are the last left out).
 Design: [illumination-check.md](design/illumination-check.md).
 
-The same small copies tell images that show one field: `image_twice` compares them, and
+From another reduced image of about 512 pixels, `image_points.spots` takes the bright spots of each
+channel. A run keeps both for each image (`small_copy.SmallCopy`, staged with its rows). They tell
+images that show one field, or a part of it: `image_points` matches the spots, by groups of four after
+NucleiSky, `image_twice` compares the small copies where an image has too few spots, and
 `run/twice_step.py` also reads the few images with equal histograms to find turned or mirrored copies.
 Both go into the run's report. The other checks of single images need no pixel and are made from the
 recorded outputs: `image_focus`, `image_groups` (unlike the others of the repeat, with

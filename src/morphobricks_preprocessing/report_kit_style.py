@@ -236,6 +236,8 @@ rect.named { stroke: var(--text); stroke-width: 2; }
 .pictures.large { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
 .pictures:not(.two, .large) .more { display: none; }
 .view { position: relative; display: block; }
+.view svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.view polygon { fill: none; stroke: #ffd23f; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .view.light { width: 320px; max-width: 100%; }
 .channel { position: absolute; left: 0; top: 0; max-width: 100%; box-sizing: border-box;
   padding: 3px 8px; background: rgba(0, 0, 0, .65); color: #ffffff; font-size: 12.5px;

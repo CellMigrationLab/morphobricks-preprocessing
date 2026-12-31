@@ -102,6 +102,13 @@ SAVE_SCRIPT = r"""
     var pen = made.getContext('2d'), size = view.getBoundingClientRect();
     var k = made.width / size.width;
     pen.drawImage(image, 0, 0, made.width, made.height);
+    view.querySelectorAll('polygon').forEach(function (edge) {
+      pen.strokeStyle = '#ffd23f'; pen.lineWidth = 2 * k; pen.beginPath();
+      Array.from(edge.points).forEach(function (at) {
+        pen.lineTo(at.x / 100 * made.width, at.y / 100 * made.height);
+      });
+      pen.closePath(); pen.stroke();
+    });
     view.querySelectorAll('.channel, .scale, .number').forEach(function (label) {
       var at = label.getBoundingClientRect(), bar = label.className === 'scale';
       var x = (at.left - size.left) * k, y = (at.top - size.top) * k;

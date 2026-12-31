@@ -13,9 +13,15 @@ not_looked_for = "blur in only part of an image (a gap between the cells gives t
 leave_out = """
 To leave it out, list it under “Exclude images” in the notebook, or add --exclude IMAGE on the command
 line, then run preprocessing again."""
+spots_meet = "{matched} of {shared} bright spots meet; about {share:.0%} of the field is in both"
+turned_by = "; turned by {turn:.0f} degrees"
 
 # Beside the result of a check, also when it named nothing.
 [beside]
+same_field_twice = """
+All images of one pixel size are compared by their bright spots, also moved, turned, or with only a
+part of the field in common. Such a pair can be missed when under a third of the field is in common,
+or when the image has few cells or spots."""
 image_channels_exchanged = """
 This check compares only the brightness of the channels. It misses most exchanges between two stains
 of similar brightness, so look at a few images of each repeat yourself."""
@@ -44,6 +50,7 @@ not_available = "the measures were not recorded"
 one_channel = "only one channel"
 no_content = "the run did not record the fingerprint of the file"
 images_not_read = "taken over from the earlier run, so not compared with the new images"
+other_pixel_size = "the only image of its pixel size"
 small_images = "images under 128 pixels wide or high"
 nearly_empty = "too few things in the image to tell one field from another"
 
@@ -88,9 +95,10 @@ steps = [
 [findings.same_field_twice]
 title = "{pairs:,} {pairs:pair/pairs} of images may show the same field"
 found = """
-The two images of a pair look alike in every channel compared, also when one is a little moved or
-dimmer. Two images of one field show the same cells, which are then counted twice."""
+The two images of a pair look alike, also when one is moved, turned or dimmer. Two images of one field,
+or of a part of it, show the same cells, which are then counted twice."""
 steps = [
+    "If you took overlapping images on purpose (a mosaic), there is nothing to do.",
     "Look at the two images side by side: are they the same cells?",
     "If they are in two conditions or repeats, find out which place is right.",
     "If they are in one repeat, keep one of them.",

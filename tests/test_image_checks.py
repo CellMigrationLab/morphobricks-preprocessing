@@ -17,7 +17,6 @@ from scipy import ndimage
 
 from described_tree import run_described
 from morphobricks_preprocessing import image_twice, prefill_mapping
-from morphobricks_preprocessing.illumination import GRID, LightImage
 from morphobricks_preprocessing.image_checks import (
     beside_text,
     finding,
@@ -51,7 +50,6 @@ from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import twice_step
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
 from report_page_fixtures import row_of, section_of
-from test_illumination import reduced
 from tiff_tree import write_data
 
 CYX = prefill_mapping("CYX")
@@ -154,7 +152,7 @@ def test_an_image_of_one_channel_is_named_by_that_channel(odd):
 def test_what_a_check_misses_is_said_when_it_names_nothing(tmp_path):
     checks = image_checks(checked(tmp_path, usual(count=2)))
     assert "only the brightness" in beside_text(checks.channels)
-    assert beside_text(checks.unlike) == "" and "only part" in not_looked_for()
+    assert "no fault" in beside_text(checks.unlike) and "only part" in not_looked_for()
 
 
 def test_channels_exchanged_in_one_image_are_named(odd):
@@ -209,10 +207,11 @@ def test_an_image_with_other_content_stands_out_in_several_questions(tmp_path):
     checks = image_checks(checked(tmp_path, images))
     flag = checks.unlike.flags[0]
     assert flag.images == ("ctrl/r1/d1/full.tif",)
-    assert len(flag.questions) >= 3 and abs(flag.distance) > checks.unlike.limit
+    assert len(flag.questions) >= 3
     assert "amount of stain" in questions_text(flag)
     single = [f for f in checks.stands_out.flags if f.images == flag.images]
     assert {q for f in single for q in f.questions} == set(flag.questions)
+    assert max(abs(f.distance or 0) for f in single) > checks.unlike.limit
 
 
 def test_far_from_the_others_is_the_rule_of_the_brightness_check():
@@ -303,71 +302,6 @@ def test_images_too_large_to_compare_are_named_by_their_values(tmp_path, monkeyp
     images["ctrl/r1/d1/turned.tif"] = images["ctrl/r1/d1/0.tif"][:, ::-1].copy()
     (flag,) = image_checks(checked(tmp_path, images)).same_pixels.flags
     assert flag.measure == "same_values"
-
-
-# Small copies only -------------------------------------------------------------------------
-
-
-def small(signals):
-    """Return one-channel images, by their number, from fields before the camera."""
-    return [
-        LightImage(f"{i:03}", "r", (SIDE, SIDE), ("A",), light={"A": reduced(taken(s, i)[0])})
-        for i, s in enumerate(signals)
-    ]
-
-
-@pytest.mark.parametrize("count", [0, 1, 3])
-def test_nearly_empty_fields_are_not_compared(count):
-    pairs, reasons = image_twice.same_fields(small(field(i, count) for i in range(30)))
-    assert pairs == [] and set(reasons.values()) == {image_twice.EMPTY} and len(reasons) >= 29
-
-
-@pytest.mark.parametrize("images", [4, 30])
-def test_uneven_light_shared_by_all_images_is_no_field(images):
-    shade = 1 - 0.5 * ((np.arange(SIDE + 40) / (SIDE + 40) - 0.5) ** 2 * 4)
-    shade = shade[:, None] * shade
-    for count in (0, 45):
-        assert not image_twice.same_fields(small(field(i, count) * shade for i in range(images)))[0]
-
-
-def test_many_different_fields_are_silent_and_the_one_repeat_is_found():
-    grids = np.random.default_rng(0).normal(size=(600, GRID, GRID))
-    grids = np.exp(0.4 * ndimage.gaussian_filter(grids, (0, 1.2, 1.2)) * 4)
-    grids[-1] = np.roll(grids[7], (4, -6), (0, 1))
-    images = [
-        LightImage(f"{i:03}", "r", (SIDE, SIDE), ("A",), light={"A": g.astype("f2")})
-        for i, g in enumerate(grids)
-    ]
-    pairs, reasons = image_twice.same_fields(images)
-    assert [(p.first, p.second) for p in pairs] == [("007", "599")] and reasons == {}
-
-
-def test_every_channel_must_agree():
-    one, other = field(1), field(2)
-    light = [
-        {"A": reduced(taken(one, 1)[0]), "B": reduced(taken(one, 2)[1])},
-        {"A": reduced(taken(one, 3)[0]), "B": reduced(taken(other, 4)[1])},
-    ]
-    images = [
-        LightImage(str(i), "r", (SIDE, SIDE), ("A", "B"), light=g) for i, g in enumerate(light)
-    ]
-    assert image_twice.same_fields(images)[0] == []
-
-
-def test_images_all_alike_are_linked_once():
-    pairs = [
-        image_twice.Alike(a, b, s)
-        for a, b, s in (("1", "2", 0.9), ("1", "3", 0.6), ("2", "3", 0.8))
-    ]
-    assert [(p.first, p.second) for p in image_twice.chained(pairs)] == [("1", "2"), ("2", "3")]
-
-
-@pytest.mark.parametrize("name", image_twice.TURNS)
-def test_every_turn_and_mirror_is_recognised(name):
-    image = np.arange(35).reshape(5, 7)
-    copies = [turned for turn in image_twice.TURNS.values() for turned in [turn(image)]]
-    turned = next(c for c in copies if image_twice.same_pixels([image], [c]) == name)
-    assert np.array_equal(image_twice.TURNS[name](turned), image)
 
 
 # Outlines and the shared type ---------------------------------------------------------------

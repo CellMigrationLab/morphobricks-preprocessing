@@ -6,6 +6,9 @@ are drawn by :mod:`.report_page_pair`, the same way in every one. Pure.
 
 from __future__ import annotations
 
+import cmath
+import math
+
 from morphobricks_normalization.issues import (
     IMAGE_OUTLIER_NOT_ASSESSABLE,
     SATURATION_NOT_ASSESSABLE,
@@ -13,6 +16,7 @@ from morphobricks_normalization.issues import (
 
 from ._report_text import texts
 from .image_checks import beside_text, image_checks
+from .image_checks_model import Flag
 from .intensity import describe_settings
 from .manifest_volume import VOLUME
 from .report_kit import list_html, note_html
@@ -28,8 +32,12 @@ from .report_page_repeats import measures_note
 from .report_page_saturation import glass_line, saturation_html, saturation_line
 from .report_page_shots import check_flags, cut_flags, sharp_flags, twice_shots
 from .report_page_svg import image_map
+from .size_checks import role_size
 
 say = texts("images")
+
+WHOLE = 0.9
+"""Two images share this part of a field or more: the whole one, so no edge is drawn on them."""
 
 
 def _messages(inputs: PageInputs, code: str) -> list[str]:
@@ -86,15 +94,39 @@ def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
     return Part(answer, *pair, details + measures_html(inputs, figures, sharpness=False))
 
 
+def _edges(inputs: PageInputs, flag: Flag) -> tuple[tuple, tuple]:
+    """Return on each image of a pair the edge of the other, where only a part is in both."""
+    if flag.spots is None or flag.spots["share"] >= WHOLE:
+        return (), ()
+    of = {f.relative_path: role_size(f.shape, f.roles) for f in inputs.manifest.files
+          if f.relative_path in flag.images}  # fmt: skip
+    degrees, x, y = flag.spots["onto"]
+    turn, start = cmath.rect(1, math.radians(degrees)), complex(x, y)
+    (high, wide), (other_high, other_wide) = (of[path] for path in flag.images)
+
+    def corners(high: int, wide: int) -> list[complex]:
+        return [0j, complex(wide, 0), complex(wide, high), complex(0, high)]
+
+    on_first = [(p - start) / turn for p in corners(other_high, other_wide)]
+    on_second = [p * turn + start for p in corners(high, wide)]
+    return (
+        tuple((p.real / wide, p.imag / high) for p in on_first),
+        tuple((p.real / other_wide, p.imag / other_high) for p in on_second),
+    )
+
+
 def twice_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the images that are there twice, side by side."""
     items = [
-        Shown(inputs.pictures.get(shot.key), shot.path.rpartition("/")[0] or say("top"), said)
-        for _, score, pair in twice_shots(inputs)
-        for shot, said in zip(pair, (score, ""), strict=True)
-    ]
-    legend = pictures_legend(say("twice"), items, say("twice_how"))
-    return Part("", gallery(items, "two"), legend)
+        Shown(inputs.pictures.get(shot.key), shot.path.rpartition("/")[0] or say("top"), said,
+              edge=edge)
+        for flag, score, pair in twice_shots(inputs)
+        for shot, said, edge in zip(pair, (score, ""), _edges(inputs, flag), strict=True)
+    ]  # fmt: skip
+    how = say("twice_how") + (say("twice_edge") if any(i.edge for i in items) else "")
+    field = image_checks(inputs).same_field
+    answer = beside_text(field) if field.checked else ""
+    return Part(answer, gallery(items, "two"), pictures_legend(say("twice"), items, how))
 
 
 __all__ = ["bright_part", "focus_part", "twice_part", "unlike_part"]

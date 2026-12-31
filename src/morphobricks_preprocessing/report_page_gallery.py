@@ -28,7 +28,9 @@ LISTED = 8
 class Shown(NamedTuple):
     """One picture of a card; ``hot`` frames it: the one the card is about.
 
-    ``more`` is said after the ``note``; in a small picture, only when it is enlarged.
+    ``more`` is said after the ``note``; in a small picture, only when it is enlarged. ``edge`` are
+    the corners of another image that shows a part of the same field, as shares of the width and
+    height: its edge is drawn.
     """
 
     picture: Picture | None
@@ -36,6 +38,7 @@ class Shown(NamedTuple):
     note: str = ""
     hot: bool = False
     more: str = ""
+    edge: tuple[tuple[float, float], ...] = ()
 
 
 def _scale(across: float | None) -> tuple[float, str]:
@@ -77,7 +80,7 @@ def _shown_range(picture: Picture) -> str:
 
 def picture_html(shown: Shown) -> str:
     """Return one picture with its caption, or why it is not shown; empty without a picture."""
-    picture, title, note, hot, more = shown
+    picture, title, note, hot, more, edge = shown
     if picture is None:
         return ""
     name = picture.shot.path.rsplit("/", 1)[-1]
@@ -101,6 +104,13 @@ def picture_html(shown: Shown) -> str:
         for m in picture.shot.masks
     ]
     label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
+    points = " ".join(f"{100 * x:.1f},{100 * y:.1f}" for x, y in edge)
+    outline = (
+        f'<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
+        f'<polygon points="{points}"/></svg>'
+        if edge
+        else ""
+    )
     numbers = "".join(
         f'<span class="number" style="left:{100 * x:.1f}%;top:{100 * y:.1f}%">{n}</span>'
         for n, x, y in picture.numbers
@@ -108,7 +118,7 @@ def picture_html(shown: Shown) -> str:
     return (
         f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
         f'<img src="data:image/png;base64,{data}" alt="{esc(label)}" loading="lazy">'
-        f"{numbers}{_channel_names(picture.shot.channels)}{scale}</span>"
+        f"{outline}{numbers}{_channel_names(picture.shot.channels)}{scale}</span>"
         f"<figcaption>{caption}</figcaption></figure>"
     )
 

@@ -9,7 +9,7 @@ result for the page and ``report_findings.json`` from ``report_text/image_findin
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ._report_text import texts
 from .image_channels import exchanged_channels
@@ -32,6 +32,10 @@ from .report_page_model import About, Action, PageInputs
 say = texts("image_findings")
 NO_CONTENT = "no_content"
 KEPT = "image_checks"
+
+
+TURNED = 2.0
+"""The turn between the two images of a pair is told from so many degrees on."""
 
 
 @dataclass(frozen=True)
@@ -96,7 +100,8 @@ def twice_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
     for p in recorded["pairs"]:
         code = SAME_FIELD if p["found"] == SAME_FIELD else SAME_PIXELS
         how = p["how"] or p["found"]
-        found[code].append(_pair(files, tuple(p["images"]), how, p["score"], p["channel"]))
+        pair = _pair(files, tuple(p["images"]), how, p["score"], p["channel"])
+        found[code].append(replace(pair, spots=p["spots"]))
     why = recorded["not_compared"]
     pixels = {path: reason for path, reason in why.items() if reason == UNAVAILABLE}
     return (
@@ -186,7 +191,11 @@ def not_checked_texts(result: CheckResult) -> tuple[str, ...]:
 
 def how_found(flag: Flag) -> str:
     """Return in words how the two images of a pair are alike."""
-    return say("how")[flag.measure]
+    if flag.spots is None:
+        return say("how")[flag.measure]
+    by = dict(flag.spots)
+    turned = say("turned_by", turn=by["turn"]) if by["turn"] >= TURNED else ""
+    return say("spots_meet", matched=by["matched"], shared=by["shared"], share=by["share"]) + turned
 
 
 def questions_text(flag: Flag) -> str:
