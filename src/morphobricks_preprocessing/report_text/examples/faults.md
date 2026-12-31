@@ -108,7 +108,7 @@ drug | day1 | 6 | 5
 
 Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-26 of 35 images are named by no check of single images or masks.
+26 of 35 images are named by no check of single images or masks. This count leaves out the findings on whole repeats, conditions or the experiment.
 
 Nothing found in: dark corners and fixed shadows
 

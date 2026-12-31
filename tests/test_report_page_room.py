@@ -7,18 +7,34 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from imagecodecs import webp_decode
 
 from morphobricks_preprocessing import report_page
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
+from morphobricks_preprocessing.preview_render import png_bytes
 from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
-from morphobricks_preprocessing.report_page_model import DrawnMask, MaskPage, Picture, Shot
+from morphobricks_preprocessing.report_page_model import (
+    LEFT_OUT,
+    DrawnMask,
+    MaskPage,
+    Picture,
+    Shot,
+)
+from morphobricks_preprocessing.report_page_room import (
+    STEPS,
+    by_turn,
+    fewer,
+    in_notebook,
+    media_type,
+    smaller,
+)
 from morphobricks_preprocessing.report_page_sections import rows_of
 from morphobricks_preprocessing.report_page_shots import plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import ODD, intensity, render_page, with_findings
+from report_page_fixtures import intensity, render_page, with_findings
 from test_preview_render import decode
 
 
@@ -57,54 +73,90 @@ def figure_data(page):
 
 
 @pytest.mark.parametrize("images", [810, 2997])
-def test_a_large_run_keeps_every_plot_and_leaves_out_pictures_first(inputs, images):
+def test_a_large_run_keeps_every_plot_and_the_first_picture_of_each_figure(
+    inputs, images, monkeypatch
+):
     large = large_run(inputs, images)
     shots, noise = plan(large), np.random.default_rng(1)
-    each = min(pictures.MAX_TOTAL_PNG // len(shots), 110_000)
-    made = {s.key: Picture(s, png=noise.bytes(each)) for s in shots}
+    made = {s.key: Picture(s, png=noise.bytes(60_000)) for s in shots}  # none can be smaller
     plain = render_page(replace(large, pictures={}), ())
+    limit = len(plain.encode()) + 1_500_000
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", limit)
     page = render_page(replace(large, pictures=made), ())
-    assert len(page.encode()) <= report_page.MAX_PAGE_BYTES
-    assert "Figures left out" not in plain + page and "Details left out" not in page
+    assert len(page.encode()) <= limit
     assert figure_data(page) is not None and figure_data(page) == figure_data(plain)
     assert page.count("<svg") == plain.count("<svg")
     kept = page.count('<img src="data:image/png;base64,')
-    assert 0 < kept + page.count(report_page.NO_ROOM) == len(shots)
+    assert 0 < kept < len(shots) and LEFT_OUT not in page
+    assert f"{len(shots) - kept} pictures of {len(shots)} were left out" in page
+    assert "left out to keep the page small" in page
 
 
-def test_pictures_go_from_the_last_planned_and_a_comparison_goes_whole(inputs):
+def test_every_figure_has_its_first_picture_before_any_has_a_second():
+    shots = [Shot(f"unlike-{i}", "a.tif", ("c",), "unlike-c", unit=f"unlike-{i}") for i in range(3)]
+    shots.insert(1, Shot("unlike-typical", "b.tif", ("c",), "unlike-c", unit="unlike-0"))
+    shots += [Shot(f"mask-{i}", "a.tif", ("c",)) for i in range(2)]
+    keys = [s.key for s in by_turn(shots)]
+    assert keys == ["unlike-0", "unlike-typical", "mask-0", "unlike-1", "mask-1", "unlike-2"]
+
+
+def test_pictures_go_from_the_last_and_the_first_of_each_figure_stays():
     shots = [Shot(f"shift-0-{i}", "a.tif", ("c",), "shift-0") for i in range(2)]
-    shots += [Shot(f"field-{i}", "a.tif", ("c",)) for i in range(2)]
-    shots += [Shot(f"image-{i}-{w}", "a.tif", ("c",), f"image-{i}") for i in range(2) for w in "ab"]
-    given = replace(inputs, pictures={s.key: Picture(s, png=b"x" * 300) for s in shots})  # 400 B
+    shots += [Shot("field-0", "a.tif", ("c",)), Shot("field-1", "a.tif", ("c",))]
+    shots += [Shot(f"shift-1-{i}", "a.tif", ("c",), "shift-1") for i in range(2)]
+    given = {s.key: Picture(s, png=b"x" * 300) for s in shots}  # 400 bytes each in the page
 
-    def left(excess):
-        found = report_page._fewer_pictures(given, excess).pictures
-        assert all(p.reason == report_page.NO_ROOM for p in found.values() if p.png is None)
-        assert list(found) == [s.key for s in shots]
+    def left(excess, every=False):
+        found = fewer(given, excess, every=every)
+        assert all(p.reason == LEFT_OUT for p in found.values() if p.png is None)
+        assert list(found) == list(given)
         return [k for k, p in found.items() if p.png is not None]
 
     keys = [s.key for s in shots]
-    assert left(1) == left(700) == keys[:6]  # the last image and its typical one, together
-    assert left(900) == keys[:4]
-    assert left(1700) == keys[:3] and left(2100) == keys[:2]  # then the conditions, one by one
-    assert left(2500) == left(10**9) == []  # last, the repeats, together
+    assert left(1) == left(700) == keys[:4]  # the pictures of one comparison go together
+    assert left(900) == left(10**9) == keys[:3]
+    assert left(1300, every=True) == keys[:2] and left(10**9, every=True) == []
 
 
-def test_the_pictures_of_flagged_images_are_the_last_left_out(inputs):
-    values = {c: {**ODD["A"], "day2": [(40, 200)] * 6} for c in "AB"}
-    found = with_findings(inputs, intensity(values))
-    paths = {s.source_relative_path: s for s in found.findings.intensity.summaries}
-    entry = inputs.manifest.files[0]
-    files = tuple(
-        replace(entry, relative_path=p, labels=(s.condition, p.split("/")[1], "single"),
-                channel_ids=("DNA",))
-        for p, s in paths.items()
-    )  # fmt: skip
-    found = replace(found, manifest=replace(inputs.manifest, files=files), masks=MaskPage())
-    keys = [shot.key.split("-")[0] for shot in plan(found)]
-    assert keys[0] == "unlike" and set(keys) >= {"unlike", "shift", "field"}
-    assert keys[: keys.count("unlike")] == ["unlike"] * keys.count("unlike")  # then the others
+def photo(side=400):
+    """Return a PNG with structures, as an image has."""
+    y, x = np.mgrid[:side, :side]
+    noise = np.random.default_rng(0).normal(0, 6, (side, side))
+    return png_bytes(np.clip(128 + 90 * np.sin(x / 9) * np.cos(y / 7) + noise, 0, 255).astype("u1"))
+
+
+def test_a_picture_is_stored_smaller_and_still_shows_the_same():
+    png, (first, second) = photo(), STEPS
+    one, two = smaller(png, first), smaller(png, second)
+    assert len(two) < len(one) < len(png) / 2 and media_type(one) == "image/webp"
+    shown = webp_decode(one)[..., 0].astype(float)
+    assert shown.shape == (400, 400) and np.abs(shown - decode(png)).mean() < 8
+    assert max(webp_decode(two).shape) == 200  # by a whole reduction
+    assert smaller(b"no picture", first) == b"no picture" and smaller(two, first) == two
+
+
+def test_the_file_keeps_its_pictures_and_only_the_copy_in_the_notebook_is_smaller(inputs):
+    large = large_run(inputs, 270)
+    shots, png = plan(large), photo(200)
+    page = render_page(replace(large, pictures={s.key: Picture(s, png=png) for s in shots}), ())
+    assert page.count('<img src="data:image/png;base64,') == len(shots)
+    size = len(page.encode())
+    assert in_notebook(page, size) == page and in_notebook(page, 1000) is None
+    copy = in_notebook(page, size - 1000)
+    assert copy.count('<img src="data:image/webp;base64,') == len(shots)
+    assert "The file report.html has them at full size" in copy and "smaller-pictures" not in page
+    assert MAX_EMBEDDED == report_page.NOTEBOOK_BYTES < report_page.MAX_PAGE_BYTES
+
+
+def test_pictures_are_stored_smaller_before_one_is_left_out(inputs, monkeypatch):
+    large = large_run(inputs, 270)
+    shots, png = plan(large), photo(200)
+    given = replace(large, pictures={s.key: Picture(s, png=png) for s in shots})
+    size = len(render_page(given, ()).encode())
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", size - len(png) // 2)
+    page = render_page(given, ())
+    assert 0 < page.count("data:image/webp") < len(shots) and "pictures-left-out" not in page
+    assert page.count("<img src=") == len(shots)
 
 
 def test_without_room_for_the_plots_the_pictures_come_back(inputs, monkeypatch):
@@ -114,7 +166,7 @@ def test_without_room_for_the_plots_the_pictures_come_back(inputs, monkeypatch):
     least = len(report_page._page(replace(large, pictures={}), (), "all").page.encode())
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", least - 1)
     page = render_page(given, ())
-    assert "Figures left out" in page and report_page.NO_ROOM not in page
+    assert "Figures left out" in page and "pictures-left-out" not in page
     assert page.count('<img src="data:image/png;base64,') == len(shots)
 
 
@@ -162,28 +214,6 @@ def test_the_text_of_a_picture_names_its_masks_and_what_is_special():
     shown = picture_html(Shown(Picture(shot, png=b"x", note=note), "ctrl"))
     assert 'alt="ctrl: a.tif, DNA, Cells outlined, Tissue tinted outside"' in shown
     assert f'<span class="more"> · no scale bar: pixel size not known · {note}</span>' in shown
-
-
-def test_pictures_are_left_out_until_the_notebook_can_show_the_page(inputs):
-    large = large_run(inputs, 270)
-    shots, noise = plan(large), np.random.default_rng(1)
-    each = 3_700_000 // len(shots)
-    page = render_page(
-        replace(large, pictures={s.key: Picture(s, png=noise.bytes(each)) for s in shots}), ()
-    )
-    assert MAX_EMBEDDED == report_page.NOTEBOOK_BYTES >= len(page.encode())
-    left = page.count(report_page.NO_ROOM)
-    assert 0 < left < len(shots) and figure_data(page) is not None
-    assert f"{left} pictures of {len(shots)} were left out" in page
-    few = render_page(replace(large, pictures={s.key: Picture(s, png=b"x") for s in shots}), ())
-    assert "pictures-left-out" not in few
-
-
-def test_a_page_the_notebook_cannot_show_says_so(inputs, monkeypatch):
-    large = replace(large_run(inputs, 270), pictures={})
-    assert "page-large" not in render_page(large, ())
-    monkeypatch.setattr(report_page, "NOTEBOOK_BYTES", 1_000_000)
-    assert "larger than the notebook can show" in render_page(large, ())
 
 
 def test_a_time_point_unlike_the_others_is_a_note_on_the_films(inputs):

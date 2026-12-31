@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 from ._report_text import texts
@@ -31,17 +32,16 @@ from .report_page_illumination import has_light_pictures, without_light_pictures
 from .report_page_model import LEFT_OUT, PageInputs
 from .report_page_more import files_part
 from .report_page_plots import PAGE_POINTS, Figures
+from .report_page_room import STEPS, fewer, lighter
 from .report_page_sections import Row, drawn, rows_of, unchecked, words
 
 say = texts("page")
 
 ASSET = Path(__file__).with_name("report_assets") / "plotly-cartesian.min.js"
 MAX_PAGE_BYTES = 8 * 1024 * 1024
-"""The page's size at most (design section 7); past it, pictures, then the figures, are left out."""
+"""The page's size at most (design section 7); past it, pictures, then the plots, are left out."""
 NOTEBOOK_BYTES = 5_000_000
-"""The size up to which the notebook shows the page: pictures are left out to stay within it,
-unless the page is larger without any picture."""
-NO_ROOM = say("no_room")
+"""The size up to which the notebook shows the page, or its copy with smaller pictures."""
 TITLE = say("title")
 NO_CHECK = say("no_check")
 NO_SIZE = "missing_pixel_size"
@@ -56,37 +56,14 @@ class Report:
     findings: ReportFindings
 
 
-def _too_large(page: str, limit: int | None = None) -> int:
+def _too_large(page: str) -> int:
     """Return the bytes of ``page`` over its limit (0 or below: it fits)."""
-    return len(page.encode("utf-8")) - (MAX_PAGE_BYTES if limit is None else limit)
-
-
-def _fewer_pictures(inputs: PageInputs, excess: int) -> PageInputs:
-    """Return ``inputs`` without the last pictures planned, at least ``excess`` bytes of them.
-
-    The plan's order is the order of use (:func:`.report_page_shots.plan`), so the examples go
-    first, then the repeats, and the images a card names last. Pictures that are compared go
-    together, and the place of each says why it is empty.
-    """
-    pictures, freed, group = dict(inputs.pictures), 0, None
-    for key, picture in reversed(inputs.pictures.items()):
-        if picture.png is None:
-            continue
-        if freed > excess and not (picture.shot.group and picture.shot.group == group):
-            break
-        freed += 4 * -(-len(picture.png) // 3)
-        pictures[key] = replace(picture, png=None, reason=NO_ROOM)
-        group = picture.shot.group
-    return replace(inputs, pictures=pictures)
-
-
-LARGE = f'<p class="note" id="page-large">{say("too_large_for_notebook")}</p>'
-"""Said on a page over :data:`NOTEBOOK_BYTES`."""
+    return len(page.encode("utf-8")) - MAX_PAGE_BYTES
 
 
 def _left_out(inputs: PageInputs) -> str:
     """Return how many planned pictures the page has no room for; empty without any."""
-    count = sum(p.reason in (NO_ROOM, LEFT_OUT) for p in inputs.pictures.values())
+    count = sum(p.reason == LEFT_OUT for p in inputs.pictures.values())
     if not count:
         return ""
     were = "was" if count == 1 else "were"
@@ -97,17 +74,22 @@ def _left_out(inputs: PageInputs) -> str:
     )
 
 
-def _with_room(
-    inputs: PageInputs, made: Callable[[PageInputs], Report], limit: int | None = None
-) -> Report:
-    """Return the page ``made`` of ``inputs``, with as many of its pictures as fit its limit."""
+def _with_room(inputs: PageInputs, made: Callable[[PageInputs], Report], every: bool) -> Report:
+    """Return the page ``made`` of ``inputs``, its pictures made smaller, then fewer, to fit.
+
+    The first picture of each figure stays, unless ``every`` one may go.
+    """
     report = made(inputs)
-    while (excess := _too_large(report.page, limit)) > 0 and any(
-        p.png for p in inputs.pictures.values()
-    ):
-        inputs = _fewer_pictures(inputs, excess)
-        report = made(inputs)
-    if _too_large(report.page, limit) > 0 and has_light_pictures(inputs):
+    changes = [partial(lighter, step=step) for step in STEPS]
+    changes += [partial(fewer, every=False)] + [partial(fewer, every=True)] * every
+    for change in changes:
+        while (excess := _too_large(report.page)) > 0:
+            pictures = change(inputs.pictures, excess)
+            if pictures == inputs.pictures:
+                break
+            inputs = replace(inputs, pictures=pictures)
+            report = made(inputs)
+    if _too_large(report.page) > 0 and has_light_pictures(inputs):
         report = made(without_light_pictures(inputs))  # the last to go
     return report
 
@@ -115,19 +97,16 @@ def _with_room(
 def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
     """Return the page of ``inputs`` and its findings; ``outputs`` are the output files' names.
 
-    Pictures are left out until the notebook can show the page (:data:`NOTEBOOK_BYTES`). When
-    it is larger without any, :data:`MAX_PAGE_BYTES` holds: over it, pictures are left out first,
-    then the figures, then the sections: a plot is worth more than a picture of one image.
+    :data:`MAX_PAGE_BYTES` holds. Over it, the pictures are made smaller, then left out but for
+    the first of each figure, then the plots are left out, then all pictures, then the sections.
+    The notebook has its own limit (:func:`.report_page_room.in_notebook`).
     """
-    shown_there = min(NOTEBOOK_BYTES, MAX_PAGE_BYTES)
-    report = _with_room(inputs, lambda given: _page(given, outputs, "all"), shown_there)
-    if _too_large(report.page, shown_there) <= 0:
-        return report
     for shown in ("all", "no figures"):
-        report = _with_room(inputs, lambda given, part=shown: _page(given, outputs, part, LARGE))
+        report = _with_room(
+            inputs, lambda given, part=shown: _page(given, outputs, part), shown != "all"
+        )
         if _too_large(report.page) <= 0:
-            fits = _too_large(report.page, shown_there) <= 0
-            return replace(report, page=report.page.replace(LARGE, "")) if fits else report
+            return report
     return _page(inputs, outputs, "summary")
 
 
@@ -146,12 +125,12 @@ def only_findings(inputs: PageInputs, outputs: Sequence[str]) -> Report:
     return Report("", _recorded(inputs, rows_of(inputs)))
 
 
-def _page(inputs: PageInputs, outputs: Sequence[str], shown: str, extra: str = "") -> Report:
+def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> Report:
     """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
     rows = rows_of(inputs)
     names = sorted(f.relative_path for f in inputs.manifest.files)
     figures = Figures(names, PAGE_POINTS, [])
-    page = _html(inputs, (rows, figures, outputs), shown, extra)
+    page = _html(inputs, (rows, figures, outputs), shown)
     return Report(page, _recorded(inputs, rows))
 
 
@@ -184,7 +163,6 @@ def _html(
     inputs: PageInputs,
     made: tuple[list[Row], Figures, Sequence[str]],
     shown: str,
-    extra: str,
 ) -> str:
     """Return the HTML of :func:`_page`; ``made`` are its rows, its figures and the output files."""
     rows, figures, outputs = made
@@ -196,7 +174,7 @@ def _html(
     first, every = first_part(rows, compares, len(names), linked=not summary)
     left = unchecked_part(rows, unseen(inputs), linked=not summary)
     sections = {
-        "first": plain_section("first", first + _left_out(inputs) + extra, every),
+        "first": plain_section("first", first + _left_out(inputs), every),
         "unchecked": plain_section("unchecked", *left),
         "files": files_section(files_part(inputs, outputs)),
     }

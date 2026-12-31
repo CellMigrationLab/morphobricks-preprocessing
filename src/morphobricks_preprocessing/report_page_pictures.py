@@ -78,8 +78,9 @@ CENTRE_LEAST = 320
 """Source pixels on each side of that middle at least, when the plane has them."""
 MAX_PNG = 320_000
 """Bytes of one picture's PNG at most."""
-MAX_TOTAL_PNG = 2_400_000
-"""Bytes of all the pictures' PNGs at most (the notebook embeds pages of at most 5 MB)."""
+MAX_TOTAL_PNG = 8_000_000
+"""Bytes of all the pictures' PNGs at most: over its own limit, the page stores them smaller
+(:mod:`.report_page_room`)."""
 OUTLINES = ((255, 210, 60), (90, 220, 255), (255, 140, 255), (0, 170, 60))
 """The outline colours (:data:`.report_page_mask_shots.COLOURS`): green for a colour image."""
 OUTSIDE = ((10, 60, 110), (0, 95, 20))

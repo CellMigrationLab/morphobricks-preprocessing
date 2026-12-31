@@ -149,7 +149,8 @@ class Shot:
     ``side`` is the picture's long side at most, ``within`` (0: no limit) the source
     pixels read on each side of the middle of the plane at most. ``numbered`` writes the
     numbers of its first mask's objects on it (tissue cores). ``cut`` colours what is at this
-    value or above, or, when it is 0, at 0 or below (pixels cut off).
+    value or above, or, when it is 0, at 0 or below (pixels cut off). The pictures of one ``unit``
+    (its ``group`` when empty) stay on the page or leave it together.
     """
 
     key: str
@@ -164,6 +165,7 @@ class Shot:
     numbered: bool = False
     cut: float | None = None
     lead: bool = False
+    unit: str = ""
 
 
 @dataclass(frozen=True)

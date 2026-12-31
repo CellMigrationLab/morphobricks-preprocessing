@@ -1,13 +1,12 @@
 # The frame of the page: title, the notes on size and the failure page.
 
-no_room = "left out to keep the page within its size limit"
 title = "MorphoBricks preprocessing report"
-too_large_for_notebook = """
-This page is larger than the notebook can show, also without pictures: open report.html in a
-browser."""
+smaller_in_notebook = """
+The pictures are smaller in this copy, to keep the notebook light. The file report.html has them at
+full size."""
 pictures_left_out = """
 {count:,} {count:picture/pictures} of {n} {were} left out to keep this page within its size
-limit. The place of each says so."""
+limit. Each section says which."""
 intro = [
     """
 Experiment folder {folder}: what was read, what was checked, and what to look at before you analyse.""",

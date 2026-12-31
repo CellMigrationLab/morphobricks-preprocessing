@@ -48,6 +48,7 @@ from .report_page_one_image import own_shifts
 from .report_page_outlines import alone_shots
 from .report_page_pair import pair_shots
 from .report_page_repeats import HIGH, MEDIAN
+from .report_page_room import by_turn
 from .report_page_saturation import saturated, share_text
 from .signal_checks import FIELD
 
@@ -341,7 +342,7 @@ def flags_of(inputs: PageInputs) -> dict[str, tuple[list[tuple[Flag, str]], floa
 
 
 def plan(inputs: PageInputs) -> list[Shot]:
-    """Return every picture the page wants, the most useful first."""
+    """Return every picture the page wants, the most useful first, each figure in turn."""
     intensity = inputs.findings.intensity
     flagged: list[Shot] = []
     for key, (flags, cut) in flags_of(inputs).items():
@@ -363,7 +364,7 @@ def plan(inputs: PageInputs) -> list[Shot]:
     if not masks:
         examples = [shot for _, shot in field_shots(inputs, named)]
     others = [*alone_shots(inputs), *shifts, *film_shots(inputs), *second_shots(inputs, named)]
-    return [*flagged, *leading, *core_shots(inputs), *others, *examples]
+    return by_turn([*flagged, *leading, *core_shots(inputs), *others, *examples])
 
 
 __all__ = [

@@ -1,6 +1,5 @@
 # The notes on the pictures of Z-stacks.
 
-over_limits = "not shown: over the page's limits for pictures"
 gone = """
 The pictures of the Z-stacks were made during the run, and the page that held them is not in the
 output folder any more. Run preprocessing again to see them."""

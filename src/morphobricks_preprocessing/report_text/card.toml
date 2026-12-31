@@ -32,6 +32,7 @@ yes_no = ["no", "yes"]
 notes_too = "The findings marked “note” are facts to know, not faults."
 note = "note"
 unnamed = "{n:,} of {images:,} {images:image/images} {n:is/are} named by no check of single images or masks."
+whole_too = "This count leaves out the findings on whole repeats, conditions or the experiment."
 note_first = "First:"
 microscope_title = "At the microscope:"
 in_sections = "Each section marked “Not checked” or “Partly checked” says what could not be checked, and why."

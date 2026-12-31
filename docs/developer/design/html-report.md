@@ -443,16 +443,17 @@ named under the picture.
 - **Fixed limits:** 160 reads (channels, masks, and 2 per image under `verify_content`); at most
   512 px on the long side, by a whole reduction (a 1,080 px image is 360 px whole); 31 grey levels, each value at the nearest (256 for a dim
   picture, whose few greys cost no more); 320 kB of PNG per picture, read again at the
-  next whole reduction that fits when over, and its caption gives its size; 2.4 MB in all, and a
-  picture that cannot fit what is left of it is not read again. Raised
-  with the shared rendering (A4) from 320 px, 120 kB and 1.2 MB: the report audit asked for larger
-  pictures. With 64 levels, two of the ten audit runs would lose pictures or their size.
-- **Page limit:** 8 MiB. Over it, pictures are left out first, from the last one planned (the
-  examples, then the repeats, then the images a card names; those that are compared together),
-  and each place says so; then the plots, then the sections. A plot is worth more than a picture.
-  The notebook embeds a page up to 5 MB: the page of 216 images in 5 channels with four mask types
-  is under it (about 4.2 MB), and that of a larger run is linked by its path instead. A picture over
-  a limit is not shown, and its place says so.
+  next whole reduction that fits when over, and its caption gives its size; 8 MB in all, and a
+  picture that cannot fit what is left of it is not read again.
+- **Page limit** (`report_page_room`): 8 MiB for the file. The pictures are planned in turn: the first
+  picture (or pair) of every figure, then the second of each, so that no section loses all of its own.
+  Over the limit, the last ones are stored smaller first: as WebP of quality 80 at the same pixels, then
+  of quality 60 at 300 pixels at most (about the size a page shows). Only then are pictures left out,
+  the last first, but for the first of each figure; the section says how many, with their names folded,
+  and never shows empty places. Then the plots go, then all pictures, then the sections.
+- **In the notebook:** 5 MB. A larger page is embedded as a copy with all its pictures stored smaller by
+  the same two steps, which says so; the file keeps them. A page that is too large also then is linked by
+  its path.
 - **Captions** say what can mislead: magenta blocks, a smaller size, a picture dim on the range it
   shares (its brightest averages in the darkest tenth), and, with masks and a reduction by 8 or
   more, that small objects can be missing. The text for screen readers says the same and names the
@@ -522,7 +523,7 @@ problem|na`, `help`, `tabs`, `picker`, `sortable`) and behaviour (sorting,
 tabs, searchable picker, theme switch, enlarged figures). The theme key is `mb-theme`.
 Plotly is copied as described in section 2, with MorphoCoverage's figure script conventions (`_html_plotly_script.py`: theme colours from the CSS variables, escaped hover text, the condition palette `_palette.COLOURS`, enlarge button). Not copied: the glossary drawer, the pairwise matrices, the lasso, the overflow-to-folder budget.
 
-- No CDN, external script, font or network request. CSS, the scripts (plotly.js included) and PNG are inline.
+- No CDN, external script, font or network request. CSS, the scripts (plotly.js included) and pictures (PNG, WebP) are inline.
 - Every label, file name and message is escaped; JSON islands use `json_island`'s escaping.
 - No raw manifest or record is embedded.
 - Bounds: plotted points per figure (at most 4,000) and per page (60,000), never exceeded: past the budget the points named by a warning are kept first while they fit, the others share what is left in proportion to each cluster (largest remainders), and the caption says how many points it draws and how many flagged points it had to leave out (they stay in the tables); a curve keeps at least 16 points, and past the budget whole curves are left out, shifted repeats kept first, the plotly.js bundle once (1.5 MB), table rows (long tables show 20 rows and a button, and are capped at
@@ -654,14 +655,14 @@ the typical and large runs needed the half-size encoding.
 | A user's own file in the output folder | The page's file list names only files this package writes; tested. |
 | A relative folder name matched inside ordinary text | The scrubber replaces absolute roots only, on path boundaries; tested. |
 | Mask files of a type no declared mask uses | Listed as "not checked", never dropped from the masks section. |
-| Very large tables | Every table is capped at 2,000 rows with a note naming the file that holds the rest; past 5,000,000 bytes, the most the notebook shows, the last pictures planned are left out, and the page says how many. A page that is larger without any picture keeps them up to 8 MiB; then pictures are dropped, then the figures, then the details. |
+| Very large tables | Every table is capped at 2,000 rows with a note naming the file that holds the rest; past 8 MiB pictures are stored smaller, then left out, then the figures, then the details (section 7, page limit). |
 
 ### Known limits left after the code review
 
 - A mask refusal (`ValidationIssue`) names files, not mask types, so a refusal other than a
   contradiction of the binary representation applies to every declared mask reading that file.
 - The notebook link embeds the page (as a `data:` URL, once, used by both its "Open" and
-  "Download" links) when the page is at most 5 MB, else names its path only; the saved `.ipynb`
+  "Download" links): over 5 MB a copy with smaller pictures, or its path only; the saved `.ipynb`
   shows the output folder's absolute path beside the link. The page itself stays free of
   absolute paths.
 - Untrusted Jupyter notebooks and some hosts strip scripts from saved outputs: the "Open" link is

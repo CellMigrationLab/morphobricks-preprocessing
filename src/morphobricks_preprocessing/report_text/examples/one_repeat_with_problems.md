@@ -94,7 +94,7 @@ First: Only one biological repeat per condition: you can describe the conditions
 
 Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-10 of 16 images are named by no check of single images or masks.
+10 of 16 images are named by no check of single images or masks. This count leaves out the findings on whole repeats, conditions or the experiment.
 
 Nothing found in: dark corners and fixed shadows
 

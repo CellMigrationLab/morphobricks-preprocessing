@@ -14,10 +14,11 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from ._report_text import texts
-from .report_kit import esc, legend_html, note_html
+from .report_kit import esc, folded, legend_html, list_html, note_html
 from .report_page_marks import number
 from .report_page_mask_shots import COLOURS
-from .report_page_model import Picture
+from .report_page_model import LEFT_OUT, Picture
+from .report_page_room import media_type
 
 say = texts("gallery")
 
@@ -122,16 +123,25 @@ def picture_html(shown: Shown) -> str:
     )
     return (
         f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
-        f'<img src="data:image/png;base64,{data}" alt="{esc(label)}" loading="lazy">'
+        f'<img src="data:{media_type(picture.png)};base64,{data}" alt="{esc(label)}" '
+        f'loading="lazy">'
         f"{outline}{numbers}{_channel_names(picture.shot.channels, region)}{scale}</span>"
         f"<figcaption>{caption}</figcaption></figure>"
     )
 
 
 def gallery(items: Sequence[Shown], kind: str = "") -> str:
-    """Return pictures side by side (``kind``: ``two`` or ``large``); empty without one."""
-    shown = "".join(picture_html(item) for item in items)
-    return f'<div class="{f"pictures {kind}".strip()}">{shown}</div>' if shown else ""
+    """Return pictures side by side (``kind``: ``two`` or ``large``); empty without one.
+
+    Those the page had no room for are one line, with their names folded: never empty places.
+    """
+    absent = [i for i in items if i.picture is not None and i.picture.reason == LEFT_OUT]
+    shown = "".join(picture_html(item) for item in items if item not in absent)
+    body = f'<div class="{f"pictures {kind}".strip()}">{shown}</div>' if shown else ""
+    if not absent:
+        return body
+    names = [f"{i.title}: {i.picture.shot.path}" for i in absent if i.picture is not None]
+    return body + folded(say("more_left_out", n=len(absent)), list_html(names))
 
 
 def _outlines(pictures: Sequence[Picture]) -> str:

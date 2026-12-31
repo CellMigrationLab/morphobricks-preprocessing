@@ -47,3 +47,7 @@
   of the steps. When every condition has the same mix, the page no longer says that it can look like a difference
   between conditions.
 - The text on images that are there twice says that a repetitive staining can also hide a real pair.
+- Large experiments keep their pictures: `report.html` may be up to 8 MB, every section shows its first pictures
+  before any shows more, and pictures are stored smaller (WebP) before one is left out. Pictures left out are one
+  line with their names, never empty places. The notebook shows a copy with smaller pictures of a page over
+  5 MB, and says that the file has them at full size.

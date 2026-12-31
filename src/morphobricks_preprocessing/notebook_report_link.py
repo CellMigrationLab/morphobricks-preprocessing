@@ -5,8 +5,9 @@ so the page is embedded once, as a ``data:`` URL: a **Download report.html** lin
 without JavaScript, and, where the notebook runs scripts, an **Open the report in a new tab**
 link made from the same bytes (a ``Blob`` URL). The page is self-contained (design html-report.md
 section 8), so the copy is the page: the snapshot written by the run or the mask step. The path
-of the file on disk is always shown, and a page over :data:`MAX_EMBEDDED` bytes is not embedded
-(the path only), so the saved notebook stays small. Above the link, a short summary of the
+of the file on disk is always shown. Of a page over :data:`MAX_EMBEDDED` bytes, a copy with smaller
+pictures is embedded, or only the path when that is too large too: the saved notebook stays small.
+Above the link, a short summary of the
 run's warnings (no plots) is shown by the caller.
 """
 
@@ -21,6 +22,7 @@ import ipywidgets as widgets
 
 from . import notebook_style as ui
 from .notebook_plots import intensity_findings_html
+from .report_page_room import in_notebook
 from .run import RunResult
 from .run.report_step import NOTEBOOK_BYTES, REPORT_HTML_FILENAME, listed_checks
 
@@ -70,6 +72,8 @@ def report_link_html(page: Path, intro: str) -> str:
     """Return the markup that opens or downloads ``page``, with its path beside it."""
     raw = page.read_bytes()
     if len(raw) > MAX_EMBEDDED:
+        raw = (in_notebook(raw.decode("utf-8"), MAX_EMBEDDED) or "").encode("utf-8")
+    if not raw:
         return _PATH_ONLY.format(intro=html.escape(intro), path=html.escape(str(page)))
     return _LINK.format(
         intro=html.escape(intro),

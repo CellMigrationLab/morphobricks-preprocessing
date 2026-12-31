@@ -90,7 +90,7 @@ Every biological repeat has the number of images the description declares.
 
 Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-11 of 12 images are named by no check of single images or masks.
+11 of 12 images are named by no check of single images or masks. This count leaves out the findings on whole repeats, conditions or the experiment.
 
 Nothing found in: mask files that do not fit their images, and outlines that follow no channel
 

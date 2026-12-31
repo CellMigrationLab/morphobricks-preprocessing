@@ -198,7 +198,10 @@ def _unnamed(rows: Sequence[Row], images: int) -> str:
         if r.section.group in (IMAGES, MASKS) or a.about.code == EXCHANGED
         for path in a.about.images
     }
-    return f"<p>{say('unnamed', n=images - len(named), images=images)}</p>"
+    warned = [a for r in rows for _, a in r.warned]
+    others = any(not named.intersection(a.about.images) for a in warned)
+    more = f" {say('whole_too')}" if others else ""
+    return f"<p>{say('unnamed', n=images - len(named), images=images)}{more}</p>"
 
 
 def _leads(rows: Sequence[Row], linked: bool) -> str:

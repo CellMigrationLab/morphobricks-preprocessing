@@ -100,7 +100,7 @@ One image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image 
 
 Before you compare conditions: 2 of these can look like a difference between conditions, or hide one.
 
-4 of 6 images are named by no check of single images or masks.
+4 of 6 images are named by no check of single images or masks. This count leaves out the findings on whole repeats, conditions or the experiment.
 
 Nothing found in: the size and the pixel size of the files; the brightness, background and focus of the repeats of each condition; pixels at the highest value and at 0
 

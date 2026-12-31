@@ -64,7 +64,7 @@ Every biological repeat has the number of images the description declares.
 
 - Give the pixel size: 12 of 12 images have none
 
-12 of 12 images are named by no check of single images or masks.
+12 of 12 images are named by no check of single images or masks. This count leaves out the findings on whole repeats, conditions or the experiment.
 
 Nothing found in: the brightness, background and focus of the repeats of each condition; pixels at the highest value and at 0; mask files that do not fit their images, and outlines that follow no channel; images with much less tissue than the others, and the numbers of the cores
 

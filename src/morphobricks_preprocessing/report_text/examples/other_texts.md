@@ -51,7 +51,7 @@ Words used in more than one part of the page: chips, tables, and small notes.
 - `mask_validation_started_after`: <strong>Mask validation was started after this page was written.</strong> Its masks section may no longer apply. The page is written again when the mask step finishes; if this notice stays, the step stopped: run it again.
 - `not_yet_checked`: not yet checked
 - `no_longer`: validation no longer applies
-- `left_out`: it is over the page's limits for pictures
+- `left_out`: left out to keep the page within its size limit
 - `no_pooled_values`: No pooled values: the page was built without the histogram rows.
 - `single.1`: condition '[single]', biological repeat '[single]'
 - `points_drawn`: [drawn] of [total] [unit] drawn (the page's point limits)
@@ -222,6 +222,7 @@ Films and Z-stacks, also by the names of the files.
 
 The pictures: the words over and under each, and the text for their figure legend.
 
+- `more_left_out`: 3 more pictures were left out to keep the page small
 - `not_shown`: Not shown: [reason].
 - `tinted_outside`: tinted outside
 - `tints.1`: Blue
@@ -547,9 +548,8 @@ Objects without an outline, outlines without a partner, time points without one.
 
 The frame of the page: title, the notes on size and the failure page.
 
-- `no_room`: left out to keep the page within its size limit
-- `too_large_for_notebook`: This page is larger than the notebook can show, also without pictures: open report.html in a browser.
-- `pictures_left_out`: 3 pictures of 3 [were] left out to keep this page within its size limit. The place of each says so.
+- `smaller_in_notebook`: The pictures are smaller in this copy, to keep the notebook light. The file report.html has them at full size.
+- `pictures_left_out`: 3 pictures of 3 [were] left out to keep this page within its size limit. Each section says which.
 - `figures_left_out`: Figures left out
 - `details_left_out`: Details left out
 - `failure_run`: It belongs to the run whose run manifest SHA-256 is [manifest_sha256].
@@ -761,7 +761,6 @@ The card on files that could not be read.
 
 The notes on the pictures of Z-stacks.
 
-- `over_limits`: not shown: over the page's limits for pictures
 - `gone`: The pictures of the Z-stacks were made during the run, and the page that held them is not in the output folder any more. Run preprocessing again to see them.
 - `mask_changed`: it was drawn with a mask file that was refused, or changed since the run
 - `too_many_masks`: Outlines left out: 3 masks, more than the [colours] outline colours.

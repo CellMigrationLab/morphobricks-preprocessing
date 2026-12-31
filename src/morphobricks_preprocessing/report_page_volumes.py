@@ -27,7 +27,7 @@ from .report_page_data import calibrated, step_in_pixels
 from .report_page_depth import copies_card, copies_text
 from .report_page_design import named
 from .report_page_gallery import Shown, gallery, pictures_legend
-from .report_page_model import About, Action, PageInputs, Part
+from .report_page_model import LEFT_OUT, About, Action, PageInputs, Part
 from .report_page_size import size_cells
 from .report_page_volume_pictures import ISLAND, picture_data
 
@@ -111,6 +111,8 @@ def _pictures(inputs: PageInputs, stacks: Sequence[FileEntry]) -> str:
     """Return one slice and the maximum projection of each Z-stack, with their legend."""
     blocks = {}
     for item in inputs.stacks.pictures:
+        if (made := inputs.pictures.get(item.key)) and made.reason == LEFT_OUT:
+            continue  # counted below
         blocks.setdefault((item.path, item.channel), []).append(item)
     shown: dict[str, str] = {}
     every: list[Shown] = []

@@ -16,7 +16,7 @@ no longer apply. The page is written again when the mask step finishes; if this 
 the step stopped: run it again."""
 not_yet_checked = "not yet checked"
 no_longer = "validation no longer applies"
-left_out = "it is over the page's limits for pictures"
+left_out = "left out to keep the page within its size limit"
 no_pooled_values = "No pooled values: the page was built without the histogram rows."
 all_images = ["all images", "not described"]
 single = ["condition '{single}', biological repeat '{single}'", "this run"]

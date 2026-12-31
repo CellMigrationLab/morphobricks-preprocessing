@@ -54,11 +54,26 @@ def pair_shots(
         channels = flagged_channels(inputs, flag)
         group = f"{key}-{channels[0]}" if len(channels) == 1 else ""
         side = SMALL if i else Shot.side
-        found.append(Shot(f"{key}-{i}", flag.images[0], channels, group, side=side, cut=cut))
+        found.append(
+            Shot(
+                f"{key}-{i}", flag.images[0], channels, group, side=side, cut=cut, unit=f"{key}-{i}"
+            )
+        )
         if flag.typical is not None and channels not in led:
             led.add(channels)
             name = _typical_key(key, flag, first=not i)
-            found.append(Shot(name, flag.typical, channels, group, side=side, cut=cut, lead=True))
+            found.append(
+                Shot(
+                    name,
+                    flag.typical,
+                    channels,
+                    group,
+                    side=side,
+                    cut=cut,
+                    lead=True,
+                    unit=f"{key}-{i}",
+                )
+            )
     return found
 
 
