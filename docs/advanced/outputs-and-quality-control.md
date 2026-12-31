@@ -143,7 +143,7 @@ Read it as a description, not a verdict:
   mirrored), or the same field imaged twice. Those in two conditions or repeats come first. Films, Z-stacks and
   colour images are only compared as files. A repetitive staining or pattern (such as micropatterns) can make
   different fields look alike and trigger this flag, or hide a real pair among the false ones: look at the two pictures.
-- **Focus**: an image with less than half of the fine detail of the others of its repeat is named; with several
+- **Focus**: an image with less than 60 % of the fine detail of the others of its repeat is named; with several
   channels, only when two of them or more are less sharp. A blur of about one pixel, or one that all images
   share, is mostly missed.
 - **Images unlike the others**: at least 2 times brighter or dimmer, or outside the usual spread of their repeat

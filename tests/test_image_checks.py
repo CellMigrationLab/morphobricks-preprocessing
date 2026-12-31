@@ -17,7 +17,7 @@ from scipy import ndimage
 
 from described_tree import run_described
 from morphobricks_preprocessing import image_twice, prefill_mapping
-from morphobricks_preprocessing.image_check_limits import LESS_SHARP_SHARE
+from morphobricks_preprocessing.image_check_limits import LESS_SHARP_SHARE, REPEAT_LESS_SHARP_SHARE
 from morphobricks_preprocessing.image_checks import (
     beside_text,
     finding,
@@ -193,9 +193,10 @@ def test_a_finding_says_what_it_is_about(odd):
     assert "1 pair of images" in card.title and card.steps
 
 
-def test_the_limit_of_the_focus_is_half():
-    """The page, the docs and the check name the same limit."""
-    assert LESS_SHARP_SHARE == 0.5
+def test_the_limits_of_the_focus():
+    """At half, an image blurred by 4 pixels is mostly missed; an ordinary repeat can have 0.6."""
+    assert (LESS_SHARP_SHARE, REPEAT_LESS_SHARP_SHARE) == (0.6, 0.5)
+    assert "below 60 % of the usual sharpness" in beside_text(CheckResult("image_less_sharp", 3, 3))
 
 
 def test_a_repeat_less_sharp_than_the_others_is_named(tmp_path):

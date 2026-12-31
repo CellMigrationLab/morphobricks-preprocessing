@@ -71,7 +71,7 @@
 - Words: "exchanged" for channels, "biological repeat", and the title of a finding instead of its code.
 - What was looked for and not found is said verb first and in plain words ("Looked for and not found: exchanged
   channels, and a channel unlike itself in other wells or dishes"), the same way in every section.
-- An image, or a repeat, is less sharp when it has under half of the usual fine detail (images: 60 % before).
+- An image is less sharp with under 60 % of the usual fine detail, a whole repeat with under half.
 - Colour images that are nearly all tissue, or whose empty glass is not found or not sure, are warnings:
   `nearly_all_tissue`, `no_glass_found`, `glass_not_sure`.
 - Masks that lie inside one another in a circle, and separate outlines that all have one number, are findings of the

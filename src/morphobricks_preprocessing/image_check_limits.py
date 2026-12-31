@@ -19,11 +19,14 @@ share of them: a signal cut off at 0 also has many pixels just above it, a mask 
 LEAST_STRUCTURE = 0.2
 """An image is compared in sharpness when its neighbour correlation falls by at least this from 1 to
 16 pixels. Below, it shows almost nothing but noise or one even slope."""
-LESS_SHARP_SHARE = 0.5
-"""An image, or a repeat, is less sharp under this share of the usual sharpness: half. On made-up
-copies no dimmer, brighter or noisier image is named. A blur must be strong: of 108 real images
-blurred by 4 pixels, 38 % are under half in two channels or more (96 % under 0.6, where no ordinary
-one of 1,240 of the same kind was either). An ordinary JUMP repeat had 0.6."""
+LESS_SHARP_SHARE = 0.6
+"""An image is less sharp under this share of the usual sharpness. On made-up copies no dimmer,
+brighter or noisier image is named, and most of those blurred by 2 pixels or more are. Of 108 real
+images blurred by 4 pixels, 96 % are under it in two channels or more (38 % at 0.5), and no ordinary
+one of 1,240 of the same kind is."""
+
+REPEAT_LESS_SHARP_SHARE = 0.5
+"""A repeat is less sharp under this share of the usual repeat; an ordinary JUMP one had 0.6."""
 
 FEWEST_ALONE = 10
 """Images from which a group is judged by its own spread where no other group of the run can lend

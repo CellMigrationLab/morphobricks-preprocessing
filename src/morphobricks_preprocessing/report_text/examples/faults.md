@@ -974,7 +974,7 @@ day3 | Tubulin | 12 | 1.01 | not judged | -
 
 ## Is every image in focus? ⚠️ Please check
 
-1 image looks less sharp than the others. An image is named below 50 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
+1 image looks less sharp than the others. An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
 
 Actin50 µm
 
@@ -1010,13 +1010,15 @@ This assumes: most images of a repeat are sharp: each is compared with them only
 
 ### 1 image looks less sharp than the others
 
-Less than 50% of the fine detail of the typical image of the same condition, repeat and channel. A blurred image gives this. Few cells or bright debris can give the same.
+Less than 60% of the fine detail of the typical image of the same condition, repeat and channel. A blurred image gives this. Few cells or bright debris can give the same.
 
 where | channel or mask | what was found
 
 DMSO/day2/field_04.ome.tif | Actin | 48 % of the usual sharpness
 
 DMSO/day2/field_04.ome.tif | Tubulin | 48 % of the usual sharpness
+
+DMSO/day2/field_04.ome.tif | DNA | 51 % of the usual sharpness
 
 **Sharpness of each image (for image analysts)**
 

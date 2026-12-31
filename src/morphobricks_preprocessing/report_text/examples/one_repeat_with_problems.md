@@ -506,7 +506,7 @@ day1 | Actin | 15 | 1.00 | not judged | -
 
 ## Is every image in focus? ➖ Partly checked
 
-Looked for and not found: an image less sharp than the others (15 of 16 images). Not checked in the others: no value to compare (1 image). Blur in a part of an image was not looked for. An image is named below 50 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
+Looked for and not found: an image less sharp than the others (15 of 16 images). Not checked in the others: no value to compare (1 image). Blur in a part of an image was not looked for. An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
 
 Actin20 µm
 
