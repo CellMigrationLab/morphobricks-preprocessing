@@ -1248,7 +1248,11 @@ same manifest: the same findings, unless a limit of the report page was changed,
 The lists of one finding are separate, not pairs: saturation in one channel of `ctrl` and in another
 of `drug` is one finding with both conditions and both channels, and does not say which goes with which.
 
-The page's own codes: `same_image_twice`, `outlines_missing`, `objects_cut_by_stack`, `dark_time_point`,
+The codes of the checks of single images (`image_checks`): `same_image_twice` (the same file),
+`same_pixels_twice`, `same_field_twice`, `image_less_sharp`, `repeat_less_sharp`, `image_unlike_others`,
+`image_channels_exchanged`, `outline_number_unlike_others`, `cut_outlines_unlike_others`.
+
+The page's other codes: `outlines_missing`, `objects_cut_by_stack`, `dark_time_point`,
 `background_differs`, `uneven_light` (uneven light or a fixed shadow), `steady_brightness_change`,
 `outlines_without_partner`, `time_points_without_outline`, `numbered_cores`, `cut_at_camera_limit`,
 `signal_cut_at_zero`, `same_slice_twice`, `outlines_may_not_match`, `mask_refused`,
@@ -1530,6 +1534,13 @@ rule are the same. Its values are in `discovery_report.json` under `signal_check
 `saturation`, `tissue`), from which the mask step writes the same findings again. Its warnings are
 prompts to look: no exit code, table column or exclusion depends on them. A run without the field, or
 with another version, keeps the findings of §14 alone.
+
+**Images that are there twice.** `discovery_report.json` holds under `images_twice` the pairs of single
+planes that the run found (`run.twice_step`): `version`; `pairs`, each with its two `images`, `found`
+(`same_pixels_twice`, `same_field_twice`, or `same_values` when the pixels could not be compared), `how` (as
+it is, turned or mirrored), `score` (likeness, 0 to 1) and `channel` (the least alike); and
+`not_compared`, the images that could not be searched for the same field, with the reason. Three images
+alike are two pairs. No warning, exit code, table or exclusion depends on it.
 
 | Rule | Detail |
 |---|---|

@@ -30,13 +30,12 @@ from morphobricks_normalization.issues import (
 )
 from morphobricks_normalization.summaries import ImageSummary
 
-from .channel_identity import check_channel_identity
 from .channel_identity_model import (
-    AMBIGUOUS_CHANNEL_SWAP,
     ChannelFinding,
     ChannelIdentitySettings,
     Unit,
 )
+from .image_channels import exchanged, image_findings
 from .intensity import SATURATED_SIGNAL, IntensityReport, summaries_report
 from .mask_image_sums import ImageSums
 from .mask_scan import DEFAULT_THRESHOLDS, MaskReport, report_of
@@ -142,13 +141,9 @@ class LiveChecks:
         """Return the channels that do not look like themselves, each image being one unit."""
         if group in self._swaps:
             return self._swaps[group]
-        units = [
-            replace(s.summary, technical_repeat=s.summary.source_relative_path)
-            for s in same
-            if s.summary is not None
-        ]
         only = None if self._every else Unit(*group, image)
-        found = check_channel_identity(units, self._limits.identity, only=only).findings
+        planes = [s.summary for s in same if s.summary is not None]
+        found = image_findings(planes, self._limits.identity, only)
         if self._every:
             self._swaps[group] = found
         return found
@@ -242,18 +237,9 @@ def _swapped(
 
     Both ways only: one channel that looks like another may just be dimmer.
     """
-    findings = [
-        f
-        for f in found
-        if f.unit.technical_repeat == image
-        and f.channel not in blank
-        and (f.mutual or f.code == AMBIGUOUS_CHANNEL_SWAP)
-    ]
+    findings, named = exchanged(found, image, blank)
     if not findings:
         return []
-    channels = {f.channel for f in findings} | {f.nearest for f in findings if f.nearest}
-    channels |= {name for f in findings for name, _ in f.alternatives}
-    named = tuple(sorted(channels))
     text = (
         f"{_listed(named)} look swapped, compared with the other images of its condition and "
         "repeat. Check the order of the channels and the filters before you go on."

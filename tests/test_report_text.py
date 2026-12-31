@@ -188,3 +188,9 @@ def test_the_same_words_have_one_home():
             if len(re.findall(r"[a-z]{2,}", re.sub(r"\{.*?\}", "", said))) >= 4:
                 homes.setdefault(said, []).append(part)
     assert {said: parts for said, parts in homes.items() if parts[1:]} == {}
+
+
+def test_a_number_that_is_not_whole_takes_the_plural():
+    # The middle number of images of the groups can be 2.5: the run stopped on it.
+    said = str(told("unbalanced_images", [], median=2.5, described="ctrl has 1"))
+    assert "2.5 images" in said
