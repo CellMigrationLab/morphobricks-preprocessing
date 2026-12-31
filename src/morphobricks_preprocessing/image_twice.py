@@ -1,0 +1,288 @@
+"""Is the same field there twice, in two images? Found from the small copies of a run's images.
+
+The small copies are those of the light check (:class:`.illumination.TileMeans`, 64 x 64 tile
+means of each channel): no pixel is read for this. :func:`same_fields` compares every image with
+every other of the same channels:
+
+1. each small copy is divided by the usual one of its channel and image size (from
+   :data:`FEWEST_FLAT` images), so that uneven light and fixed dirt, the same in every image, are
+   not taken for one field; then the logarithm, without its smooth part (:data:`SMOOTH`);
+2. the likeness of two images is their highest correlation over a shift of :data:`SHIFT` small
+   pixels each way, an eighth of the image, and that of the **least alike channel** counts;
+3. from :data:`ALIKE` the two are named.
+
+**Few things in the field.** One cell looks like any other one, so an image with a few things in it
+matches many by chance. :func:`things` says of how many separate things a small copy is made: the
+fewer, the more alike two images must be (:data:`CHANCE`), and under :data:`FEWEST_THINGS` a channel
+is not compared, nor one that holds only noise (:data:`LEAST_NEIGHBOUR`). An image without a channel
+left is not checked, and said so.
+
+Named are the links of a chain: three images alike give two pairs. It must be fast for thousands
+of images: a first look at a quarter of the size leaves few pairs to measure. Pure.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+
+import numpy as np
+from scipy import ndimage
+
+from .illumination import GRID, LightImage
+
+VERSION = "1"
+FIELD = "images_twice"
+"""The key of ``discovery_report.json``."""
+SAME_FILE, SAME_PIXELS = "same_image_twice", "same_pixels_twice"
+SAME_VALUES, SAME_FIELD = "same_values", "same_field_twice"
+"""How a pair was found. ``same_values``: the histograms are equal, the pixels were not compared."""
+ALIKE = 0.5
+"""Two images are named from this likeness on (0 to 1). Different fields of three real sets reached
+0.26 at most, the same field moved by a tenth of the image 0.67 at least."""
+SHIFT = 8
+FEWEST_FLAT = 10
+SMOOTH = 8.0
+"""The spread, in small pixels, of the smooth part taken away."""
+FEWEST_THINGS = 12.0
+CHANCE = 2.7
+"""Two images are alike by chance up to about this over the square root of their number of things:
+2.3 at most in 80,000 pairs of each of seven kinds of made-up fields."""
+LEAST_NEIGHBOUR = 0.2
+"""The least correlation of a small pixel with the next one: under it a channel holds only noise."""
+_COARSE, _FIRST_LOOK = 2, 0.3
+"""The first look: small pixels taken together along each side, and its limit."""
+_BLOCK = 256
+
+NOT_READ, SMALL, EMPTY = "images_not_read", "small_images", "nearly_empty"
+"""Why an image is not compared (in words: ``reasons`` of ``image_findings.toml``)."""
+
+
+@dataclass(frozen=True)
+class Alike:
+    """Two images, by path, that show the same: how much, and in which channel the least."""
+
+    first: str
+    second: str
+    score: float
+    channel: str | None = None
+
+
+def _spectrum(patterns: np.ndarray) -> np.ndarray:
+    return np.fft.fft2(patterns).astype(np.complex64)
+
+
+def patterns(grids: np.ndarray, usual: np.ndarray | float) -> np.ndarray:
+    """Return small copies ``(images, GRID, GRID)`` as patterns of mean 0 and length 1."""
+    log = np.log(grids.astype(np.float32) / np.maximum(usual, 1e-3) + 0.05)
+    log -= ndimage.gaussian_filter(log, (0, SMOOTH, SMOOTH), mode="nearest")
+    log -= log.mean((1, 2), keepdims=True)
+    length = np.sqrt(np.square(log).sum((1, 2), keepdims=True))
+    return log / np.maximum(length, 1e-9)
+
+
+def things(found: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Return of how many separate things each pattern is made, and how like its neighbours it is.
+
+    The first is the number of small pixels that make the pattern over the size of one thing (the
+    sum of its squared correlations with itself, moved): about 1 for one cell, however large.
+    """
+    itself = np.fft.ifft2(np.abs(np.fft.fft2(found)) ** 2).real
+    pixels = 1 / np.maximum((found**4).sum((1, 2)), 1e-12)
+    size = np.maximum(np.square(itself).sum((1, 2)), 1e-12)
+    return pixels / size, (itself[:, 0, 1] + itself[:, 1, 0]) / 2
+
+
+@dataclass
+class _Channel:
+    """One channel of a group of images: their patterns, and the likeness each must reach.
+
+    ``limit`` is infinite for an image that cannot be compared in this channel.
+    """
+
+    name: str
+    found: np.ndarray
+    limit: np.ndarray
+
+    @property
+    def usable(self) -> np.ndarray:
+        """Which images can be compared."""
+        return np.isfinite(self.limit)
+
+
+def _channel(name: str, images: Sequence[LightImage]) -> _Channel:
+    """Return the patterns of one channel; without a small copy, none."""
+    found = np.zeros((len(images), GRID, GRID), np.float32)
+    limit = np.full(len(images), np.inf)
+    sizes: dict[tuple[int, int], list[int]] = {}
+    for i, image in enumerate(images):
+        if image.light.get(name) is not None:
+            sizes.setdefault(image.size, []).append(i)
+    for members in sizes.values():
+        grids = np.stack([images[i].light[name] for i in members])
+        usual = np.median(grids, axis=0) if len(members) >= FEWEST_FLAT else 1.0
+        for start in range(0, len(members), _BLOCK):
+            part = members[start : start + _BLOCK]
+            found[part] = patterns(grids[start : start + _BLOCK], usual)
+            number, neighbour = things(found[part])
+            able = (number >= FEWEST_THINGS) & (neighbour >= LEAST_NEIGHBOUR)
+            limit[part] = np.where(able, np.maximum(ALIKE, CHANCE / np.sqrt(number)), np.inf)
+    return _Channel(name, found, limit)
+
+
+def _coarse(found: np.ndarray) -> np.ndarray:
+    """Return patterns a quarter of the size, of length 1."""
+    side = GRID // _COARSE
+    small = found.reshape(-1, side, _COARSE, side, _COARSE).mean((2, 4))
+    return small / np.maximum(np.sqrt(np.square(small).sum((1, 2), keepdims=True)), 1e-9)
+
+
+def _candidates(channels: Sequence[_Channel]) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    """Yield the pairs worth measuring, block by block, from their first common channel."""
+    usable = np.stack([c.usable for c in channels], axis=1).astype(np.float32)
+    count, reach = len(usable), SHIFT // _COARSE
+    for k, channel in enumerate(channels):
+        small = _coarse(channel.found)
+        flat = small.reshape(count, -1)
+        for start in range(0, count, _BLOCK):
+            rows = slice(start, start + _BLOCK)
+            wanted = (channel.usable[rows, None] & channel.usable[None, start:]) & (
+                usable[rows, :k] @ usable[start:, :k].T == 0
+            )
+            wanted = np.triu(wanted, 1)
+            if not wanted.any():
+                continue
+            best = np.zeros(wanted.shape, np.float32)
+            for y in range(-reach, reach + 1):
+                for x in range(-reach, reach + 1):
+                    moved = np.roll(small[rows], (y, x), (1, 2)).reshape(best.shape[0], -1)
+                    np.maximum(best, moved @ flat[start:].T, out=best)
+            first, second = np.nonzero(wanted & (best >= _FIRST_LOOK))
+            yield first + start, second + start
+
+
+def _measured(
+    channels: Sequence[_Channel], first: np.ndarray, second: np.ndarray
+) -> Iterator[tuple[int, int, float, str]]:
+    """Yield ``(image, image, likeness, least alike channel)`` of the pairs that are alike.
+
+    That is in every channel in which both can be compared.
+    """
+    near = np.r_[0 : SHIFT + 1, -SHIFT:0]
+    for start in range(0, len(first), _BLOCK):
+        a, b = first[start : start + _BLOCK], second[start : start + _BLOCK]
+        least, where = np.full(len(a), np.inf), np.zeros(len(a), int)
+        alike = np.ones(len(a), bool)
+        for k, channel in enumerate(channels):
+            at = np.flatnonzero(alike & channel.usable[a] & channel.usable[b])
+            if at.size == 0:
+                continue
+            both = _spectrum(channel.found[a[at]]) * np.conj(_spectrum(channel.found[b[at]]))
+            score = np.fft.ifft2(both).real[:, near[:, None], near].max((1, 2))
+            alike[at] = score >= np.maximum(channel.limit[a[at]], channel.limit[b[at]])
+            lower = score < least[at]
+            least[at[lower]], where[at[lower]] = score[lower], k
+        for i in np.flatnonzero(alike):
+            yield int(a[i]), int(b[i]), float(least[i]), channels[where[i]].name
+
+
+def chained(pairs: Iterable[Alike]) -> list[Alike]:
+    """Return the strongest pairs that link all images alike: one fewer than the images linked."""
+    group: dict[str, str] = {}
+
+    def top(path: str) -> str:
+        while group.get(path, path) != path:
+            path = group[path]
+        return path
+
+    kept = []
+    for pair in sorted(pairs, key=lambda p: (-p.score, p.first, p.second)):
+        a, b = top(pair.first), top(pair.second)
+        if a != b:
+            group[b] = a
+            kept.append(pair)
+    return kept
+
+
+def same_fields(images: Iterable[LightImage]) -> tuple[list[Alike], dict[str, str]]:
+    """Return the pairs of ``images`` that show one field, and why the others were not compared.
+
+    Give planes only: the time points of a film and the slices of a stack are expected to be alike.
+    """
+    groups: dict[tuple[str, ...], list[LightImage]] = {}
+    reasons = {}
+    for image in sorted(images, key=lambda image: image.path):
+        if image.light is None:
+            reasons[image.path] = NOT_READ
+        elif min(image.size) < 2 * GRID:
+            reasons[image.path] = SMALL
+        else:
+            groups.setdefault(tuple(sorted(image.channels)), []).append(image)
+    found = []
+    for names, members in groups.items():
+        channels = [_channel(name, members) for name in names]
+        usable = np.any([c.usable for c in channels], axis=0)
+        reasons |= {i.path: EMPTY for i, able in zip(members, usable, strict=True) if not able}
+        for first, second in _candidates(channels):
+            found += [
+                Alike(members[a].path, members[b].path, round(score, 2), channel)
+                for a, b, score, channel in _measured(channels, first, second)
+            ]
+    return chained(found), reasons
+
+
+def pair_data(pair: Alike, found: str, how: str = "") -> dict:
+    """Return a pair as data for the run's report; ``how`` is a key of :data:`TURNS`."""
+    images = [pair.first, pair.second]
+    data = {"images": images, "found": found, "score": pair.score, "channel": pair.channel}
+    return {**data, "how": how}
+
+
+def same_values(keys: Mapping[str, object]) -> list[list[str]]:
+    """Return the images, by path, whose ``keys`` are equal, together and in order."""
+    same: dict[object, list[str]] = {}
+    for path, key in sorted(keys.items()):
+        if key is not None:
+            same.setdefault(key, []).append(path)
+    return [paths for paths in same.values() if len(paths) > 1]
+
+
+TURNS = {
+    "same": lambda a: a,
+    "turned_180": lambda a: a[::-1, ::-1],
+    "mirrored": lambda a: a[:, ::-1],
+    "mirrored_180": lambda a: a[::-1],
+    "turned_90": lambda a: np.rot90(a),
+    "turned_270": lambda a: np.rot90(a, 3),
+    "mirrored_90": lambda a: a.T,
+    "mirrored_270": lambda a: np.rot90(a, 2).T,
+}
+"""How an image can be a copy of another one, each with what turns the copy back."""
+
+
+def same_pixels(first: Sequence[np.ndarray], second: Sequence[np.ndarray]) -> str | None:
+    """Return the :data:`TURNS` that makes all channels of two images equal; None without one."""
+    for name, turn in TURNS.items():
+        if all(np.array_equal(a, turn(b)) for a, b in zip(first, second, strict=True)):
+            return name
+    return None
+
+
+__all__ = [
+    "ALIKE",
+    "FIELD",
+    "NOT_READ",
+    "SAME_FIELD",
+    "SAME_FILE",
+    "SAME_PIXELS",
+    "SAME_VALUES",
+    "TURNS",
+    "VERSION",
+    "Alike",
+    "pair_data",
+    "patterns",
+    "same_fields",
+    "same_pixels",
+    "same_values",
+    "things",
+]

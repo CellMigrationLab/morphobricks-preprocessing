@@ -48,9 +48,12 @@ class Flag:
     channel
         The channel it is about; None for a finding about the image as a whole.
     score
-        Its value, on the scale of the check's ``limit``.
+        Its value: what was measured, or the likeness of a pair.
     typical, typical_score
         The image of the same group with the middle value, and that value; None without one.
+    distance
+        For a check against the spread of the group: how many spreads the score is from the
+        other images, below 0 when it is lower. None for a check of the score itself.
     measure
         What was measured (a column of ``image_qc.csv``, or how a pair was found).
     pair
@@ -64,6 +67,7 @@ class Flag:
     score: float | None = None
     typical: str | None = None
     typical_score: float | None = None
+    distance: float | None = None
     measure: str = ""
     pair: Pair | None = None
     questions: tuple[str, ...] = ()
@@ -81,9 +85,9 @@ class CheckResult:
         The images it looked at, of all the images of the run.
     not_checked
         Why the others were not looked at: ``(reason, number of images)``, one reason an image.
-        The words of a reason are ``report_text/image_findings.toml``'s ``reason_<reason>``.
+        The words of a reason are in the table ``reasons`` of ``report_text/image_findings.toml``.
     limit
-        The limit a score is compared with; None for a check without one.
+        The limit of the distance of a flag, or of its score where it has none.
     flags
         What it names, what to look at first in front.
     """

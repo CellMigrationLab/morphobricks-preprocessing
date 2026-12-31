@@ -17,7 +17,7 @@ import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from importlib.resources import files
-from numbers import Integral
+from numbers import Real
 from string import Formatter
 
 Words = str | tuple | dict
@@ -58,7 +58,7 @@ class _Text(Formatter):
         if "/" not in format_spec:
             return str(super().format_field(value, format_spec))
         one, several = format_spec.split("/")
-        return one if (value if isinstance(value, Integral) else len(value)) == 1 else several
+        return one if (value if isinstance(value, Real) else len(value)) == 1 else several
 
 
 @cache

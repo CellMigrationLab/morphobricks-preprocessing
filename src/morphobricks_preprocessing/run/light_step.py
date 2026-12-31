@@ -25,7 +25,7 @@ def light_step(run: RunState, rows: Rows) -> dict:
         return {}
     groups = {(row.condition, row.biological_repeat): row.repeat_group for row in design.rows}
     images = [
-        _image(entry, groups[entry.labels[:2]], rows.light.get(path))
+        light_image(entry, groups[entry.labels[:2]], rows.light.get(path))
         for path, entry in rows.entries.items()
     ]
     colour = run.inputs.image_type == RGB
@@ -33,7 +33,7 @@ def light_step(run: RunState, rows: Rows) -> dict:
     return {FIELD: light}
 
 
-def _image(entry: FileEntry, group: str, light: Mapping | None) -> LightImage:
+def light_image(entry: FileEntry, group: str, light: Mapping | None) -> LightImage:
     """Return one analysed image as the check groups it."""
     sizes = dict(zip(entry.roles, entry.shape, strict=True))
     return LightImage(
@@ -46,4 +46,4 @@ def _image(entry: FileEntry, group: str, light: Mapping | None) -> LightImage:
     )
 
 
-__all__ = ["light_step"]
+__all__ = ["light_image", "light_step"]
