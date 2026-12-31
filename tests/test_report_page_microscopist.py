@@ -1,0 +1,158 @@
+"""What a microscopist found misleading on the report page (31 December 2026)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from morphobricks_preprocessing import report_page_illumination
+from morphobricks_preprocessing.channel_identity_model import (
+    ChannelFinding,
+    ChannelIdentityReport,
+    Unit,
+)
+from morphobricks_preprocessing.illumination import CORNER_LIMIT
+from morphobricks_preprocessing.image_check_limits import LIGHT_CORNER
+from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_card import answer_text, first_part, section_html
+from morphobricks_preprocessing.report_page_coverage import COVERED
+from morphobricks_preprocessing.report_page_design import named_projections
+from morphobricks_preprocessing.report_page_experiment import _units_table, steps_part
+from morphobricks_preprocessing.report_page_illumination import _picture
+from morphobricks_preprocessing.report_page_imaging import counts_title, differs_within_only
+from morphobricks_preprocessing.report_page_model import About, Action, Coverage, Part
+from morphobricks_preprocessing.report_page_one_image import (
+    ONE_IMAGE,
+    of_named_images,
+    own_differences,
+    own_shifts,
+)
+from morphobricks_preprocessing.report_page_sections import SECTIONS, Row, rows_of, words
+from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.testing import make_clean_run
+from report_page_fixtures import row_of, with_findings
+from test_report_page_biologist import of_images
+
+
+@pytest.fixture(scope="module")
+def inputs(tmp_path_factory):
+    run = make_clean_run(tmp_path_factory.mktemp("microscopist"), axes="CYX", shape=(2, 32, 32))
+    return recorded_page_inputs(run.output, run.experiment, ((), (None, "")))
+
+
+@pytest.mark.parametrize("key", COVERED)
+def test_a_mark_without_a_finding_names_what_was_checked(key):
+    section = next(s for s in SECTIONS if s.key == key)
+    told = words(section)
+    said = answer_text(Row(section, coverage=Coverage(4, 4), part=Part()))
+    assert said.startswith(f"Nothing found in: {told['checked']} (4 of 4 images).")
+    assert said.endswith(told.get("gap", "images)."))
+    none = answer_text(Row(section, coverage=Coverage(0, 4, ("why",)), part=Part()))
+    assert none == "Not checked: why."
+
+
+def test_the_first_list_names_what_was_checked_and_not_the_question(inputs):
+    films = next(s for s in SECTIONS if s.key == "films")
+    body, _ = first_part([Row(films, coverage=Coverage(2, 2))], False, 2)
+    assert "brightness over time" in body and "good from start to end" not in body
+
+
+def test_a_repeat_that_one_named_image_lifts_is_no_finding_of_its_own(inputs):
+    plain = [(100 + i, 500 + i) for i in range(10)]
+    lifted = [*plain[:9], (100, 9000)]
+    page = of_images(inputs, {"A": {"r1": lifted, "r2": plain}})
+    (known,) = of_named_images(page).values()
+    assert known == ("A/r1/09.tif",)
+    assert own_differences(page) == [] and own_shifts(page) == []
+    (note,) = [a for a in actions(page) if a.about.code == ONE_IMAGE]
+    assert note.about.images == known and not note.compare
+    row = row_of(page, "alike")
+    assert not row.warned and "Without 09.tif, which is named by another check" in row.part.answer
+
+
+def test_a_repeat_that_differs_in_all_its_images_stays_a_finding(inputs):
+    plain = [(100 + i, 500 + i) for i in range(10)]
+    page = of_images(inputs, {"A": {"r1": [*[(300, 1500 + i) for i in range(9)], (300, 9000)],
+                                    "r2": plain}})  # fmt: skip
+    assert of_named_images(page) == {} and own_differences(page)
+
+
+def test_the_other_wells_of_an_exchanged_repeat_are_not_as_expected(inputs):
+    values = {c: {"d1": [(1, 2)], "d2": [(1, 2)]} for c in "AB"}
+    page = of_images(inputs, values)
+    files = tuple(replace(f, channel_ids=("DNA", "AGP")) for f in page.manifest.files)
+    page = replace(page, manifest=replace(page.manifest, files=files))
+    swap = ChannelFinding(
+        code="possible_channel_swap", unit=Unit("A", "d1", "single"), channel="DNA",
+        distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0), nearest="AGP",
+        nearest_distance=0.5, clear=True,
+    )  # fmt: skip
+    page = with_findings(page, page.findings.intensity, ChannelIdentityReport(findings=(swap,)))
+    asked, _ = _units_table(page)
+    assert asked.count("same repeat as the exchanged ones") == 2 and "<td>B</td>" in asked
+    (card,) = [a for a in actions(page) if a.about.code == "possible_channel_swap"]
+    assert "look at them before you correct anything" in " ".join(card.steps[:3])
+    assert "B / d1" in card.steps[1] and "d2" not in card.steps[1]
+
+
+def test_a_missing_channel_leads_the_list_and_is_said_in_two_sections(inputs):
+    first = inputs.manifest.files[0]
+    files = tuple(
+        replace(f, channel_ids=f.channel_ids[:1]) if f.labels == first.labels else f
+        for f in inputs.manifest.files
+    )
+    page = replace(inputs, manifest=replace(inputs.manifest, files=files))
+    lost = first.channel_ids[1]
+    body, _ = first_part(rows_of(page), True, len(files))
+    assert f"{lost} is not in every repeat" in body.split('<p class="answer">')[0]
+    for key in ("imaged", "channels"):
+        assert f"{lost} is missing in some repeats." in row_of(page, key).part.answer
+
+
+@pytest.mark.parametrize(("shadow", "limit"), [(None, LIGHT_CORNER), (False, CORNER_LIMIT)])
+def test_the_colour_of_a_corner_follows_the_limit_of_the_check(monkeypatch, shadow, limit):
+    def low(value):
+        monkeypatch.setattr(
+            report_page_illumination, "corner_values", lambda _: {"top left": value}
+        )
+        entry = {"repeat_group": "r1", "channel": "DNA", "shadow": shadow}
+        return " low" in _picture({**entry, "picture": {"png": "", "low": 0.3, "high": 1.2}})
+
+    assert low(limit - 0.01) and not low(limit + 0.01)
+
+
+@pytest.mark.parametrize(
+    ("name", "said"),
+    [("a-zProject.tif", True), ("MAX_a.tif", True), ("max_projection.tif", True),
+     ("a.tif", False), ("maximus.tif", False), ("climax.tif", False)],
+)  # fmt: skip
+def test_a_projection_is_known_by_its_file_name(inputs, name, said):
+    files = tuple(replace(f, relative_path=f"A/{name}") for f in inputs.manifest.files[:1])
+    page = replace(inputs, manifest=replace(inputs.manifest, files=files))
+    assert bool(named_projections(page)) is said
+
+
+def test_the_same_split_in_every_condition_is_no_difference_between_them(inputs):
+    def page(times):
+        first, places = inputs.manifest.files[0], ("A/r1", "A/r2", "B/r1", "B/r2")
+        files = [
+            replace(first, labels=(*p.split("/"), "single"), relative_path=f"{p}.tif", t_count=t)
+            for p, t in zip(places, times, strict=True)
+        ]
+        return replace(inputs, manifest=replace(inputs.manifest, files=tuple(files)))
+
+    split = page((3, 5, 3, 5))
+    assert differs_within_only(split, "different_plane_counts")
+    assert counts_title(split) == "Films of different length: 3 or 5 time points"
+    assert "<th>time points</th>" in steps_part(split, None).figure.replace(' class="num"', "")
+    assert not differs_within_only(page((3, 3, 5, 5)), "different_plane_counts")
+    assert not differs_within_only(page((3, 3, 3, 3)), "different_plane_counts")
+    assert not differs_within_only(split, "missing_channel")
+
+
+def test_what_can_be_done_at_the_microscope_is_one_line(inputs):
+    light = next(s for s in SECTIONS if s.key == "light")
+    found = Action("Uneven light", "", ("Look.",), About("uneven_light"))
+    drawn = section_html(Row(light, warned=((1, found),), coverage=Coverage(4, 4)), [found])
+    assert drawn.count("At the microscope:") == 1

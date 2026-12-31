@@ -100,8 +100,9 @@ Read it as a description, not a verdict:
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
 - "Not checked" beside a question means that an empty list says nothing about it:
   brightness, saturation, uneven light and dark or empty slices are not checked in Z-stacks kept in 3-D.
-  Make a maximum projection, run preprocessing on it and read that page first; then go through the
-  slices, as a projection can hide a lost one. Each movie is judged as a whole, and over time only its
+  For a fluorescent stain, make a maximum projection, run preprocessing on it and read that page first; then go
+  through the slices, as a projection can hide a lost one. For transmitted light, uneven light and the focus of
+  a slice, a projection says nothing. Each movie is judged as a whole, and over time only its
   brightness is checked: a blurred or shifted time point is not seen. "What was not checked?" repeats
   what was not looked at. Debris, bleed-through, stitching (seams, empty tiles) and blur in only part of an image are never checked.
 - "Not described" in place of a repeat means that nobody described one; `single` in the tables is the same.
@@ -141,13 +142,21 @@ Read it as a description, not a verdict:
 - **An image that is there twice**: the same file, the same pixels in another file (saved again, turned or
   mirrored), or the same field imaged twice. Those in two conditions or repeats come first. Films, Z-stacks and
   colour images are only compared as files. A repetitive staining or pattern (such as micropatterns) can make
-  different fields look alike and trigger this flag: look at the two pictures.
+  different fields look alike and trigger this flag, or hide a real pair among the false ones: look at the two pictures.
 - **Focus**: an image with less than half of the fine detail of the others of its repeat is named; with several
   channels, only when two of them or more are less sharp. A blur of about one pixel, or one that all images
   share, is mostly missed.
 - **Images unlike the others**: at least 2 times brighter or dimmer, or outside the usual spread of their repeat
   in three questions or more (brightness, evenness, amount of stain, stain against background, texture). Those that
-  stand out in one or two are in the details.
+  stand out in one or two are in the details. Where more than half of the images of a repeat would be named, none
+  is: what is usual there is not known, and the details say so.
+- A tick names what was checked ("Nothing found in: brightness over time") and what was not. It never says that
+  the images are right.
+- **One image that changes its repeat**: when repeats differ less than the limit without an image that another
+  check names, the difference is a note with a link to that image, and no warning about the repeat. The run
+  still records it.
+- **Channels that may be exchanged** in some wells of a repeat: the other wells of that repeat were probably imaged
+  the same way, so they are listed too. Look at them before you correct anything.
 - The time points of one recording belong together: they are neither repeats nor separate images.
 - Every fold includes the camera's offset and the background, so the true fold above the background
   is usually larger.

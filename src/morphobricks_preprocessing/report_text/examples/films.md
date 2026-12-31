@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the run. Your images were not ch
 
 ## What did I image?
 
-6 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a film: 12 time points. The time points of one film belong together: they are neither repeats nor separate images, so count the film once.
+6 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a film: 12 time points. The time points of one film belong together: they are neither repeats nor separate images, so count the film once. No control is marked. Is DMSO the control?
 
 condition | day1 | day2 | day3 | all images
 
@@ -18,7 +18,7 @@ Tubulin20 µm
 
 Tubulin film.ome.tif · time point 1 · grey range 184 to 1,861
 
-**Legend: One image**
+**Legend: One image of DMSO, day1**
 
 How to read this
 
@@ -26,13 +26,13 @@ The image was chosen by a rule, not because it is typical.
 
 For a figure legend
 
-One image. Display range 184 to 1,861. Scale bar, 20 µm.
+One image of DMSO, day1. Display range 184 to 1,861. Scale bar, 20 µm. n = 1 image.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
 **Details**
 
-### Also noted (nothing to do for most experiments)
+### Also noted
 
 ### No control is marked. Is DMSO the control?
 
@@ -86,7 +86,7 @@ The image was chosen by a rule, not because it is typical. Each picture has its 
 
 For a figure legend
 
-One image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image has its own display range (184 to 1,861; 184 to 1,862). Scale bar, 20 µm.
+One image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image has its own display range (184 to 1,861; 184 to 1,862). Scale bar, 20 µm. n = 2 images.
 
 ## What should I look at first?
 
@@ -100,9 +100,11 @@ One image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image 
 
 Before you compare conditions: 2 of these can look like a difference between conditions, or hide one.
 
-Nothing found in: Were all my images read, with the right size?; Are my repeats and conditions imaged alike?; Is the signal too bright or cut off?
+4 of 6 images are named by no check of single images or masks.
 
-Not checked, or only in part: Are the channels tagged correctly?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
+Nothing found in: the size and the pixel size of the files; the brightness, background and focus of the repeats of each condition; pixels at the highest value and at 0
+
+Not checked, or only in part: Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
 **Details**
 
@@ -116,11 +118,11 @@ what was found | section | images | can look like a difference between condition
 
 4 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
 
-The findings marked “note” need nothing for most experiments.
+The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ✅ Nothing to check
 
-Nothing found in 6 of 6 images. Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
+Nothing found in: the size and the pixel size of the files (6 of 6 images). Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
 
 This assumes: the pixel size in the files, or the one you gave, is that of the microscope.
 
@@ -158,28 +160,6 @@ stored axes | roles | roles from | planes per image | images
 
 TYX | TYX | header | 12 | 6
 
-## Are the channels tagged correctly? ➖ Partly checked
-
-Nothing found, but not every check could be made: films have no such check.
-
-This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
-
-**Details**
-
-condition | biological repeat | well or dish | Tubulin
-
-DMSO | day1 | not described | as expected
-
-DMSO | day2 | not described | as expected
-
-DMSO | day3 | not described | as expected
-
-drug | day1 | not described | as expected
-
-drug | day2 | not described | as expected
-
-drug | day3 | not described | as expected
-
 channel ID | declared name | names in the image headers
 
 Tubulin | none | none in the headers
@@ -199,8 +179,6 @@ drug | day1 | not described | Tubulin | none | 1
 drug | day2 | not described | Tubulin | none | 1
 
 drug | day3 | not described | Tubulin | none | 1
-
-Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; a swap when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 ## Are the Z step and time step the same in all imaging units? ⚠️ Please check
 
@@ -268,7 +246,7 @@ Read from the image metadata, never guessed. Times within 1% of each other count
 
 ## Are my repeats and conditions imaged alike? ✅ Nothing to check
 
-Nothing found in 6 of 6 images. The largest difference between the repeats of a condition is 1.1-fold (Tubulin, DMSO).
+Nothing found in: the brightness, background and focus of the repeats of each condition (6 of 6 images). The settings of the microscope were not read, and the conditions were not compared with each other. The largest difference between the repeats of a condition is 1.1-fold (Tubulin, DMSO).
 
 Tubulin
 
@@ -276,13 +254,13 @@ Tubulin
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The darker the blue, the larger the difference, up or down. Bold: named by a check. Only brightness and focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The stronger the colour, the larger the difference, up or down. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
 
 For a figure legend
 
-Biological repeats compared with each other, Tubulin. Each square is one biological repeat. Numbers and blue shades, mean of its images divided by the mean of the other repeats of the condition; darkest from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Biological repeats compared with each other, Tubulin. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
 
-This assumes: all repeats were imaged with the same settings. Only then does a difference come from the staining or the biology.
+This assumes: all repeats were imaged with the same settings, which this page cannot see: equal brightness does not prove it. Only then does a difference come from the staining or the biology.
 
 **Details**
 
@@ -298,7 +276,9 @@ Settings that differ between images, and the middle image's brightness. A differ
 
 Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
-The sharpness of the repeats was not compared for: films have no such check.
+The focus of the repeats was not judged everywhere: films have no such check.
+
+**Every value of the repeats (for image analysts)**
 
 ### The largest difference in each condition and channel
 
@@ -306,11 +286,11 @@ The sharpness of the repeats was not compared for: films have no such check.
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The darker the blue, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 For a figure legend
 
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; darkest from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
 
 **Every comparison**
 
@@ -410,19 +390,15 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Not checked
 
-Not checked: fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
-
-This assumes: the sample lies at another place in each image, so that what stays at one place is the light.
+Not checked: fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
 **Details**
 
-Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
 ## Is every image in focus? ➖ Not checked
 
 Not checked: films have no such check.
-
-This assumes: most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one that all images share, is mostly missed.
 
 **Details**
 
@@ -756,7 +732,7 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ✅ Nothing to check
 
-Nothing found in 6 of 6 images. No saturated pixels found. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
+Nothing found in: pixels at the highest value and at 0 (6 of 6 images). Whether the signal is too weak was not checked. No saturated pixels found. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
@@ -774,9 +750,7 @@ Tubulin | 2,120 | DMSO/day1/film.ome.tif | 1
 
 ## Which images are unlike the others? ➖ Not checked
 
-Not checked: too few images of the same condition, repeat and channel to compare with.
-
-This assumes: most images of a repeat are good. An image is only compared with the others of its condition and repeat.
+Not checked: too few images in each biological repeat to compare one with the others.
 
 **Details**
 
@@ -794,7 +768,7 @@ This assumes: most images of a repeat are good.
 
 For a figure legend
 
-Tubulin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 1 image in each. No statistical test was performed.
+Tubulin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. n = 3 biological repeats per condition, with 1 image in each. No statistical test was performed.
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
@@ -948,7 +922,7 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ➖ Partly checked
 
-Nothing found, but not every check could be made: films have no such check.
+Nothing found, but not every check could be made: only copies of the same file were looked for, not the same field imaged twice: films have no such check.
 
 This assumes: the bright spots of two different fields never lie in the same pattern.
 
@@ -973,6 +947,8 @@ Tubulin: brightness of each film over time. 6 of 6 films; one line per film.
 - 1 time point darker than the one before and after, in 1 film. Open the film at this time point and at the ones before and after it: is it empty, dark in some slices only, or shifted?
 
 - 1 of 6 films gets steadily dimmer, 2-fold or more. Look up when the dye was added, and whether the light or the exposure was changed during the film.
+
+At the microscope: check the shutter, the lamp or laser, and the focus.
 
 This assumes: the light and the exposure stayed the same through each film.
 
@@ -1040,7 +1016,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film DMSO/day2/film.ome.tif. In order: The one before, Dark in Tubulin, The one after. Channel: Tubulin. Display range 185 to 1,806, the same for all images. Scale bar, 20 µm.
+Film DMSO/day2/film.ome.tif. In order: The one before, Dark in Tubulin, The one after. Channel: Tubulin. Display range 185 to 1,806, the same for all images. Scale bar, 20 µm. n = 1 image.
 
 Tubulin, brightest pixels: 1,874 at time point 1 and 1,920 at time point 12 (1.02×). Lowest 276 (time point 7), highest 1,920 (time point 12).
 
@@ -1080,7 +1056,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film DMSO/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,902, the same for all images. Scale bar, 20 µm.
+Film DMSO/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,902, the same for all images. Scale bar, 20 µm. n = 1 image.
 
 Tubulin, brightest pixels: 1,864 at time point 1 and 1,871 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,107 (time point 4).
 
@@ -1120,7 +1096,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film drug/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,901, the same for all images. Scale bar, 20 µm.
+Film drug/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,901, the same for all images. Scale bar, 20 µm. n = 1 image.
 
 Tubulin, brightest pixels: 1,865 at time point 1 and 1,872 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,106 (time point 4).
 
@@ -1160,7 +1136,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film drug/day2/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,919, the same for all images. Scale bar, 20 µm.
+Film drug/day2/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,919, the same for all images. Scale bar, 20 µm. n = 1 image.
 
 Tubulin, brightest pixels: 1,874 at time point 1 and 1,922 at time point 12 (1.03×). Lowest 1,720 (time point 8), highest 1,922 (time point 12).
 
@@ -1200,7 +1176,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film DMSO/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 185 to 2,012, the same for all images. Scale bar, 20 µm.
+Film DMSO/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 185 to 2,012, the same for all images. Scale bar, 20 µm. n = 1 image.
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 1,795 at time point 12 (0.89×). Lowest 1,761 (time point 6), highest 2,015 (time point 1).
 
@@ -1240,7 +1216,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film drug/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 2,012, the same for all images. Scale bar, 20 µm.
+Film drug/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 2,012, the same for all images. Scale bar, 20 µm. n = 1 image.
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 685 at time point 12 (0.34×). Lowest 685 (time point 12), highest 2,015 (time point 1).
 
@@ -1260,17 +1236,11 @@ Not found by this check: two dark time points in a row, a dark first or last tim
 
 ## What was not checked?
 
-- Are the channels tagged correctly? Is any image there twice? Not every check could be made: films have no such check.
+Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
 
-- Is the light even across the image? Not checked: fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Z-stacks: this run keeps none in 3-D. Masks: this run has none. Outlines of objects: this run has no mask of objects. Tissue: this run has no colour images.
 
-- Is every image in focus? Not checked: films have no such check.
-
-- Which images are unlike the others? Not checked: too few images of the same condition, repeat and channel to compare with.
-
-Not in this run: Z-stacks: this run keeps none in 3-D. Masks: this run has none. Outlines of objects: this run has no mask of objects. Tissue: this run has no colour images.
-
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, and where on the plate an image was taken; blur in only part of an image (a gap between the cells gives the same values); blurred or shifted time points: play the films.
+No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate and in which order the images were taken, a stage that drifts, how much of the range of the detector the signal uses, and signal lost with depth; blur in only part of an image (a gap between the cells gives the same values); blurred or shifted time points: play the films.
 
 **Details**
 

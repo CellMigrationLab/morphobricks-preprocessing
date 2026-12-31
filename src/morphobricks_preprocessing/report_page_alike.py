@@ -20,6 +20,7 @@ from .report_page_findings import warned_channels
 from .report_page_imaging import condition_names, imaging_table, setting_facts
 from .report_page_legends import measured, points
 from .report_page_model import PageInputs, Part
+from .report_page_one_image import one_image_text
 from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
 from .report_page_pooled import conditions_overview, pooled_panel
 from .report_page_repeat_map import repeat_map
@@ -39,6 +40,9 @@ from .report_page_repeats import (
 from .report_page_svg import fold_map, image_table
 
 say = texts("alike")
+
+ABOUT_ALIKE = 1.05
+"""Largest fold between repeats up to which they are called equally bright."""
 
 
 def alike_part(inputs: PageInputs, figures: Figures) -> Part:
@@ -79,8 +83,11 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     details += folded(say("for_analysts"), more)
     if ratios := [c for c in intensity.comparisons if c.fold is not None]:
         most = max(ratios, key=lambda c: c.fold)
-        facts += say("largest", fold=fold_text(most, limit), channel=most.channel,
-                     condition=inputs.condition(most.condition))  # fmt: skip
+        condition = inputs.condition(most.condition)
+        fold = fold_text(most, limit)
+        far = say("largest", fold=fold, channel=most.channel, condition=condition)
+        facts += f" {say('about_alike')}" if most.fold < ABOUT_ALIKE else far
+    facts += f" {one_image_text(inputs)}"
     return Part(facts.strip(), repeat_map(inputs), details=details)
 
 

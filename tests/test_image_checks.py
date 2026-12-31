@@ -243,7 +243,10 @@ def test_in_one_small_group_what_stands_out_is_listed_and_no_finding(tmp_path):
     result = image_checks(replace(inputs, findings=_no_brightness(inputs))).unlike
     assert result.flags == () and result.not_checked == ((ALONE, 8),)
     assert result.noted[0].images == ("ctrl/r1/d1/full.tif",)
-    assert "no other repeat to learn" in " ".join(not_checked_texts(result)) and finding(result) is None
+    assert (
+        "no other repeat to learn" in " ".join(not_checked_texts(result))
+        and finding(result) is None
+    )
     shown = noted_table(inputs, result)
     assert "without a warning" in shown and "ctrl/r1/d1/full.tif" in shown
     assert noted_table(inputs, replace(result, noted=())) == ""

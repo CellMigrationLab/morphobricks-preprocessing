@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from ._report_text import texts
 from .image_channels import EXCHANGED
 from .report_kit import CHIPS, chip, esc, folded, list_html, note_html, table_html
+from .report_page_actions import MISSING_CHANNEL
 from .report_page_design import ONE_REPEAT
 from .report_page_model import Action, Part
 from .report_page_more import LIMITS
@@ -25,6 +26,8 @@ say = texts("card")
 
 LINES = 3
 """Lines of "What to do" at most."""
+LEADS = (ONE_REPEAT, MISSING_CHANNEL)
+"""Notes that stand before the first list, in this order."""
 LISTED = 8
 """Findings in the first list at most."""
 
@@ -49,14 +52,18 @@ def _unit(row: Row) -> str:
 
 def _looked_at(row: Row) -> str:
     """Return in how much of the run a question without a warning was looked at, and why not all."""
-    cover, unit = row.coverage, _unit(row)
+    cover, unit, told = row.coverage, _unit(row), words(row.section)
+    if row.mark == "none":
+        return say("none", why=_why(row))
+    checked, gap = told["checked"], told.get("gap", "")
     if row.mark in ("ok", "look"):
-        return say("clear", total=cover.total, unit=unit)
-    if cover.partly:
-        return say("nothing_but", why=_why(row))
-    if row.mark == "partial":
-        return say("partly_done", done=cover.done, total=cover.total, unit=unit, why=_why(row))
-    return say("none", why=_why(row))
+        said = say("clear", checked=checked, total=cover.total, unit=unit)
+    elif cover.partly:
+        said = say("nothing_but", why=_why(row))
+    else:
+        done, total = cover.done, cover.total
+        said = say("partly_done", checked=checked, done=done, total=total, unit=unit, why=_why(row))
+    return f"{said} {gap}".rstrip()
 
 
 def _not_all(row: Row) -> str:
@@ -110,8 +117,18 @@ def _to_do(row: Row, found: Sequence[Action]) -> str:
         body = f"<ul>{''.join(items)}</ul>"
         if (left := len(row.warned) - LINES) > 0:
             body += note_html(say("more_findings", n=left))
-    causes = "".join(_causes_html(a, found) for _, a in row.warned)
+    causes = "".join(dict.fromkeys(_causes_html(a, found) for _, a in row.warned))
+    told = say("microscope")
+    if lines := dict.fromkeys(told[a.about.code] for _, a in row.warned if a.about.code in told):
+        first, *rest = lines
+        joined = " ".join([first, *(line[0].upper() + line[1:] for line in rest)])
+        body += f"<p><strong>{say('microscope_title')}</strong> {esc(joined)}</p>"
     return f'<div class="do"><h3>{say("what_to_do")}</h3>{body}{causes}</div>'
+
+
+def _note_html(number: int, action: Action, found: Sequence[Action]) -> str:
+    """Return a note in the details, with links to the findings it belongs to."""
+    return _finding_html(number, action, False, False) + _causes_html(action, found)
 
 
 def _finding_html(number: int, action: Action, told: bool, only: bool) -> str:
@@ -138,7 +155,7 @@ def section_html(row: Row, found: Sequence[Action]) -> str:
     details += "".join(drawn[1:]) + aside
     if row.noted:
         details += f"<h3>{say('notes')}</h3>"
-        details += "".join(_finding_html(i, a, False, False) for i, a in row.noted)
+        details += "".join(_note_html(i, a, found) for i, a in row.noted)
     details += part.details
     body = f'<p class="answer">{esc(said)}</p>' if (said := answer_text(row)) else ""
     body += figure + _to_do(row, found)
@@ -151,9 +168,12 @@ def section_html(row: Row, found: Sequence[Action]) -> str:
     return f'<section class="card" id="{row.section.key}">{head}{body}</section>'
 
 
-def _link(row: Row, linked: bool) -> str:
-    """Return the question of a section, a link to it, or to the list of what has no section."""
-    title = esc(words(row.section)["title"])
+def _link(row: Row, linked: bool, key: str = "title") -> str:
+    """Return a section's question, or what it ``checked``, with a link to it.
+
+    One that is not on the page links to the list of what was not checked.
+    """
+    title = esc(words(row.section)[key])
     return (
         f'<a href="#{row.section.key if row.shown else "unchecked"}">{title}</a>'
         if linked
@@ -182,12 +202,13 @@ def _unnamed(rows: Sequence[Row], images: int) -> str:
 
 
 def _leads(rows: Sequence[Row], linked: bool) -> str:
-    """Return the note on conditions with one repeat, before all that can be repaired."""
-    found = [a.title for r in rows for _, a in r.noted if a.about.code == ONE_REPEAT]
+    """Return the notes to know before all that can be repaired: one repeat, a missing channel."""
+    found = [(r.section.key, a.title) for code in LEADS for r in rows for _, a in r.noted
+             if a.about.code == code]  # fmt: skip
     if not found:
         return ""
-    text = f'<a href="#imaged">{esc(found[0])}</a>' if linked else esc(found[0])
-    return f"<p><strong>{say('note_first')}</strong> {text}.</p>"
+    titles = [f'<a href="#{key}">{esc(t)}</a>' if linked else esc(t) for key, t in found]
+    return f"<p><strong>{say('note_first')}</strong> {'. '.join(titles)}.</p>"
 
 
 def first_part(
@@ -218,12 +239,12 @@ def first_part(
     body += f"<p>{esc(say('compare', each=each))}</p>" if compares and differs else ""
     body += _unnamed(rows, images)
     lines = (
-        (say("nothing_in"), [r for r in rows if r.mark in ("ok", "look")]),
-        (say("not_in"), [r for r in rows if r.mark in ("partial", "none")]),
+        (say("nothing_in"), "checked", [r for r in rows if r.mark in ("ok", "look")]),
+        (say("not_in"), "title", [r for r in rows if r.mark in ("partial", "none")]),
     )
-    for said, those in lines:
+    for said, key, those in lines:
         if those:
-            links = "; ".join(_link(r, linked) for r in those)
+            links = "; ".join(_link(r, linked, key) for r in those)
             body += f"<p><strong>{said}</strong> {links}</p>"
     found = sorted((p for r in rows for p in (*r.warned, *r.noted)), key=lambda pair: pair[0])
     table = [

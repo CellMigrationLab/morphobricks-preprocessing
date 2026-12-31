@@ -9,14 +9,17 @@ comes from the microscope or from the condition is not said. Pure: everything co
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from statistics import median
 
 from morphobricks_normalization.summaries import ImageSummary
 
 from ._report_text import texts
 from .description_rules import SINGLE
+from .frame_intervals import interval_rows
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .physical_sizes import pixel_size_groups
@@ -87,6 +90,50 @@ def _few(values: set[str]) -> str:
 def in_text(setting: str) -> str:
     """Return the name of a setting as it stands inside a sentence: ``image size``, ``Z step``."""
     return setting if setting.startswith("Z ") else setting.lower()
+
+
+def _steps_of(inputs: PageInputs, code: str) -> dict[str, object] | None:
+    """Return what a warning on steps or counts compares, by image; None for other codes."""
+    files = inputs.manifest.files
+    if code == "different_plane_counts":
+        return {f.relative_path: (f.z_count, f.t_count) for f in files}
+    if code == "different_z_steps":
+        return dict(_sizes(files, "Z"))
+    if code == "different_frame_intervals":
+        return {path: step for path, _, step, _ in interval_rows(inputs.run_report or {})}
+    return None
+
+
+def differs_within_only(inputs: PageInputs, code: str) -> bool:
+    """Return whether every condition has the same steps or counts, in the same shares.
+
+    Such a warning is about the repeats: it cannot look like a difference between conditions.
+    """
+    values = _steps_of(inputs, code)
+    if values is None or len(set(values.values())) < 2:
+        return False
+    shares = []
+    for files in _by_condition(inputs).values():
+        count = Counter(values.get(f.relative_path) for f in files)
+        shares.append({value: Fraction(n, len(files)) for value, n in count.items()})
+    return all(share == shares[0] for share in shares)
+
+
+def counts_title(inputs: PageInputs) -> str:
+    """Return which numbers of slices and time points the images have; empty when all alike."""
+    files, said = inputs.manifest.files, []
+    if len(times := sorted({f.t_count for f in files})) > 1:
+        said.append(say("lengths_differ", numbers=_numbers(times)))
+    if len(slices := sorted({f.z_count for f in files})) > 1:
+        said.append(say("slices_differ", numbers=_numbers(slices)))
+    return "; ".join(said)
+
+
+def _numbers(values: Sequence[int]) -> str:
+    """Return a few numbers by name, or the lowest and the highest of many."""
+    if len(values) > 3:
+        return say("from_to", low=values[0], high=values[-1])
+    return say("or").join(f"{v:,}" for v in values)
 
 
 def settings_apart(inputs: PageInputs) -> dict[str, str]:

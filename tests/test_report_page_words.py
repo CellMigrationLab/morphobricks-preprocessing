@@ -75,14 +75,15 @@ def test_a_page_of_kept_stacks_never_says_that_nothing_is_wrong(inputs):
     assert said["channels"][0] == "check"  # they have no name
     for key in ("alike", "light", "bright", "unlike"):
         assert said[key][0] == "none"
-        assert "run it on their maximum projection" in said[key][1]
+        advised = "run preprocessing on their maximum projection" in said[key][1]
+        assert advised is (key in ("alike", "bright"))  # a projection says nothing of the light
     page = render_page(kept, ())
     assert "Not checked, or only in part:" in page
 
 
 def test_a_zarr_stack_is_projected_in_another_program(inputs):
     kept = with_files(inputs, image_kind=VOLUME, relative_path="a/x.ome.zarr")
-    assert "(OME-Zarr: make it in another program, such as Fiji)" in why(kept)["light"][1]
+    assert "(OME-Zarr: make it in another program, such as Fiji)" in why(kept)["bright"][1]
     assert "another program" not in why(with_files(inputs, image_kind=VOLUME))["light"][1]
 
 

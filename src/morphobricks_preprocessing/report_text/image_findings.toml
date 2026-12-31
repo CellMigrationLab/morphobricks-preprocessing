@@ -25,7 +25,7 @@ Not found: a field imaged again mirrored or at another magnification, with its c
 order, or with the channel that was compared exchanged for another; and most fields with less than about
 a third in common. A pair can also be missed when the image has few cells or spots. Images that were not
 compared with all the others are counted, with the reason. A repetitive staining or pattern (such as
-micropatterns) can make different fields look alike and trigger this flag: look at the two pictures."""
+micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures."""
 image_channels_exchanged = """
 This check compares only the brightness of the channels. It misses most exchanges between two stains
 of similar brightness, so look at a few images of each repeat yourself."""
@@ -53,7 +53,7 @@ no_standard = """
 more than half of the images of their condition and repeat differ from the rest, so it is not known which
 are the usual ones"""
 few_outlines = "too few outlines to give a share"
-no_value = "no value to compare, for example an image with almost nothing in it"
+no_value = "no value to compare"
 not_available = "the measures were not recorded"
 one_channel = "only one channel"
 no_content = "the run did not record the fingerprint of the file"
@@ -151,7 +151,7 @@ Much brighter or dimmer than the other images of the same condition, repeat and 
 {limit:g} spreads away from them in three questions or more: brightness, evenness, amount of stain,
 stain against background, texture."""
 steps = [
-    "Look at the image beside the typical one: debris, a bubble, another focus, or other cells?",
+    "Look at the image beside the typical one: debris, a bubble, a hole, another focus, or another part of the sample?",
     "If the image is faulty, leave it out and note why. If the cells differ, keep it.",
     "{LEAVE_OUT}",
 ]

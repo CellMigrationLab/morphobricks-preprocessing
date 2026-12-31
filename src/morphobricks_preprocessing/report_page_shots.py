@@ -34,9 +34,9 @@ from .report_page_film_checks import dark_points
 from .report_page_films import SIDE, film_key, shown_films
 from .report_page_findings import (
     SharedShift,
+    beside_swaps,
     recorded_value,
     same_repeat,
-    shared_shifts,
     unexplained,
 )
 from .report_page_front import listed_time_points
@@ -44,6 +44,7 @@ from .report_page_image_checks import scores, zero_images
 from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Shot
 from .report_page_objects import percent_text
+from .report_page_one_image import own_shifts
 from .report_page_outlines import alone_shots
 from .report_page_pair import pair_shots
 from .report_page_repeats import HIGH, MEDIAN
@@ -201,9 +202,10 @@ def doubt_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
     for f in sorted(inputs.manifest.files, key=lambda f: f.relative_path in named):
         if f.image_kind != VOLUME:
             images.setdefault(f.labels, f)
-    doubted, found = {f.unit for f in findings}, []
+    doubted, found = {f.unit for f in findings} | beside_swaps(inputs), []
     for f in sorted(findings, key=lambda f: -f.distance):
-        others = [e.relative_path for unit, e in sorted(images.items())
+        near = sorted(images.items(), key=lambda item: (item[0][0] != f.unit[0], item[0]))
+        others = [e.relative_path for unit, e in near  # one of the same condition first
                   if unit not in doubted and f.channel in e.channel_ids]  # fmt: skip
         flag = Flag(
             (images[f.unit].relative_path,), f.channel, f.distance, next(iter(others), None)
@@ -348,7 +350,7 @@ def plan(inputs: PageInputs) -> list[Shot]:
     shifts: list[Shot] = []
     named = set_apart(inputs)
     if intensity is not None:
-        for index, shift in enumerate(shared_shifts(inputs, intensity)[:SHIFTS]):
+        for index, shift in enumerate(own_shifts(inputs)[:SHIFTS]):
             shifts += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
     masks = mask_shots(inputs, named)
     flagged += [m.shot for m in masks if m.why in IN_DOUBT]

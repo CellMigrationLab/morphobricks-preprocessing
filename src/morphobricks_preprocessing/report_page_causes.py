@@ -11,9 +11,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
+from morphobricks_normalization.issues import REPEAT_INTENSITY_SHIFT
+
 from .image_groups import UNLIKE
-from .intensity import TISSUE_MOSTLY_LOST
+from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST
 from .report_page_model import Action
+from .report_page_one_image import ONE_IMAGE
 
 CAUSES = (
     # the cause, what may come from it, and the part of ``About`` in which both must agree
@@ -23,6 +26,10 @@ CAUSES = (
     ("image_less_sharp", UNLIKE, "images"),
     ("image_channels_exchanged", UNLIKE, "images"),
     (TISSUE_MOSTLY_LOST, UNLIKE, "images"),
+    (SATURATED_SIGNAL, UNLIKE, "images"),
+    *((code, ONE_IMAGE, "images") for code in (SATURATED_SIGNAL, UNLIKE, "image_less_sharp")),
+    ("possible_channel_swap", REPEAT_INTENSITY_SHIFT, "pairs"),  # a repeat and a channel
+    ("ambiguous_channel_swap", REPEAT_INTENSITY_SHIFT, "pairs"),
     ("outlines_may_not_match", "outlines_without_partner", "pairs"),  # an image and its mask
     ("outlines_missing", "outlines_without_partner", "pairs"),  # a mask and a condition
     ("dark_time_point", "time_points_without_outline", "pairs"),  # an image and a time point

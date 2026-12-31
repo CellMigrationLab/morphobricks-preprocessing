@@ -258,9 +258,9 @@ def _picture(entry: Mapping) -> str:
         low=picture["low"],
         high=picture["high"],
     )
+    limit = LIGHT_CORNER if entry["shadow"] is None else CORNER_LIMIT  # that of the check
     corners = "".join(
-        f'<span class="number corner {name}{" low" * (value < CORNER_LIMIT)}">'
-        f"{100 * value:.0f} %</span>"
+        f'<span class="number corner {name}{" low" * (value < limit)}">{100 * value:.0f} %</span>'
         for name, value in corner_values(entry).items()
     )
     return (

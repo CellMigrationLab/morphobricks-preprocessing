@@ -22,17 +22,17 @@ from .intensity import describe_settings
 from .manifest_volume import VOLUME
 from .report_kit import list_html, note_html
 from .report_page_design import named as listed
-from .report_page_design import sample_text
+from .report_page_design import named_projections, planes_projected, sample_text
 from .report_page_findings import flagged_measures, shared_shifts
 from .report_page_gallery import Shown, gallery, pictures_legend
-from .report_page_image_checks import flag_table, stands_out_table, zero_text
+from .report_page_image_checks import flag_table, stands_out_table, zero_images, zero_text
 from .report_page_listed import smaller_text
 from .report_page_measures import measures_html
 from .report_page_model import PageInputs, Part
 from .report_page_pair import pair_figure
 from .report_page_plots import Figures
 from .report_page_repeats import measures_note
-from .report_page_saturation import glass_line, saturation_html, saturation_line
+from .report_page_saturation import glass_line, saturated, saturation_html, saturation_line
 from .report_page_shots import check_flags, cut_flags, sharp_flags, twice_shots
 from .report_page_svg import image_map
 from .size_checks import role_size
@@ -71,7 +71,12 @@ def bright_part(inputs: PageInputs, figures: Figures) -> Part:
     lines = [glass_line(inputs), say("zeros", said=zero_text(inputs))]
     lines += _messages(inputs, SATURATION_NOT_ASSESSABLE)
     details = list_html([line for line in lines if line]) + saturation_html(inputs)
-    return Part(saturation_line(inputs), *pair, details)
+    answer = saturation_line(inputs)
+    if named_projections(inputs) or any(n > 1 for n in planes_projected(inputs)):
+        answer += f" {say('of_projection')}"
+    if len(saturated(inputs)) and zero_images(inputs):
+        answer += f" {say('both_ends')}"
+    return Part(answer.strip(), *pair, details)
 
 
 def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
@@ -131,10 +136,15 @@ def twice_part(inputs: PageInputs, figures: Figures) -> Part:
         for flag, score, pair in twice_shots(inputs)
         for shot, said, edge in zip(pair, (score, ""), _edges(inputs, flag), strict=True)
     ]  # fmt: skip
+    checks = image_checks(inputs)
+    every = sum(len(r.flags) for r in (checks.same_file, checks.same_pixels, checks.same_field))
     how = say("twice_how") + (say("twice_edge") if any(i.edge for i in items) else "")
-    field = image_checks(inputs).same_field
+    field = checks.same_field
     details = note_html(beside_text(field)) if field.checked else ""
-    return Part("", gallery(items, "two"), pictures_legend(say("twice"), items, how), details)
+    figure = gallery(items, "two")
+    if 0 < len(items) < 2 * every:
+        figure += note_html(say("twice_some", shown=len(items) // 2, total=every))
+    return Part("", figure, pictures_legend(say("twice"), items, how), details)
 
 
 __all__ = ["bright_part", "focus_part", "twice_part", "unlike_part"]

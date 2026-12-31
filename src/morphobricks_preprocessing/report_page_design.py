@@ -105,6 +105,8 @@ def undescribed_repeats(inputs: PageInputs) -> bool:
     return bool(files) and all(f.labels[1] == SINGLE for f in files)
 
 
+_PROJECTED = re.compile(r"(?i)z[-_ ]?proj|projection|(?<![a-z])max(?![a-z])")
+"""Said in the name of a projection, as Fiji (``MAX_``) and others write it."""
 NO_CONDITION = say("no_condition")
 MIN_REPRODUCIBLE = 3
 """Biological repeats per condition from which a difference can be said to be reproducible, or
@@ -306,6 +308,12 @@ def projection_headline(inputs: PageInputs) -> str:
     projected = sum(n > 1 for n in counts)
     some = say("some_projections", projected=projected, n=len(counts))
     return _part_of(projected, len(counts), some, say("are_projections"))
+
+
+def named_projections(inputs: PageInputs) -> list[str]:
+    """Return the images whose file name says that they are projections along Z."""
+    paths = [f.relative_path for f in inputs.manifest.files]
+    return [path for path in paths if _PROJECTED.search(path.rsplit("/", 1)[-1])]
 
 
 def planes_projected(inputs: PageInputs) -> list[int]:

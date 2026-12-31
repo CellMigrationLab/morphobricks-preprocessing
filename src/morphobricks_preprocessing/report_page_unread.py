@@ -57,6 +57,7 @@ def unread_card(inputs: PageInputs) -> list[Action]:
 _TITLES = {
     "axes_not_named": say("files_do_not_name"),
     "different_sizes": say("images_different_sizes"),
+    "different_frame_intervals": say("time_step_differs"),
     "different_z_steps": say("distance_between_slices_z"),
     "mask_outside_type_folder": say("extra_files_masks_folder"),
     "empty_folder": say("folders_without_images_left"),

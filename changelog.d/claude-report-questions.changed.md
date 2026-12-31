@@ -25,3 +25,25 @@
 - The section on light shows and names the strongest shadow, or else the darkest corner.
 - Two images that share only a part of a field have the edge of the other drawn on them.
 - Red circles mark only the images that a check names. Saved files each have a name of their own.
+- Every tick says what was checked, and what was not: "Nothing found in: brightness over time. Drift and focus
+  were not checked."
+- "What should I look at first?" starts with what no repair changes: one image or one repeat per condition, and a
+  channel that some repeats lack. It says how many images no check names.
+- Images saved as one file per time point are called time points of a film in the first section, also when the
+  name has `frame`.
+- When more than half of the images of a repeat would be named, none is, and a note says so. A typical image is
+  never one that a check names.
+- When wells of one repeat may have exchanged channels, the other wells of that repeat are listed to look at.
+- A repeat that differs only by one image that is named already is a note with a link to that image.
+- A line "At the microscope" says what to change where the cause can be there.
+- The number of repeated slices is in the title of the finding, which is one of the serious ones.
+- Questions that cannot be asked of the images (channels of one-channel images, light and focus of colour
+  images) have one line in the last list instead of a section.
+- Legends say which sample is shown and how many images; the map of the repeats says why a strong colour is not
+  named. Values for image analysts are at the end of the details.
+- File names that say "projection", "zProject" or "MAX" are read as such: "no saturated pixels" is then said to
+  hold for the projection only.
+- Films and Z-stacks of different length are named with their numbers ("3 or 5 time points"), also in the table
+  of the steps. When every condition has the same mix, the page no longer says that it can look like a difference
+  between conditions.
+- The text on images that are there twice says that a repetitive staining can also hide a real pair.

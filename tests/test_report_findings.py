@@ -215,7 +215,7 @@ def test_kept_stacks_without_a_finding_are_recorded_as_not_checked(tmp_path):
     asked = ("Is the light even", "Is the signal too bright", "Which images are unlike the others?")
     for question in asked:
         (said,) = [text for text in found.not_checked if text.startswith(question)]
-        assert "Z-stacks kept in 3-D have no such check: run it on their maximum projection" in said
+        assert "Z-stacks kept in 3-D have no such check" in said
     page = unescape((out / "report.html").read_text(encoding="utf-8"))
     assert "Not checked, or only in part:" in page
     for key in ("light", "bright", "unlike"):

@@ -33,7 +33,7 @@ from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .physical_sizes import same_pixel_size
 from .report_kit import note_html, table_html
 from .report_page_data import calibrated, stated_in_pixels, step_in_pixels, unsized
-from .report_page_design import channel_orders, named, projection_text
+from .report_page_design import channel_orders, named, named_projections, projection_text
 from .report_page_model import About, Action, PageInputs
 from .size_checks import role_size
 
@@ -479,13 +479,15 @@ def _image_type(inputs: PageInputs) -> str:
 def data_facts(inputs: PageInputs) -> list[tuple[str, str]]:
     """Return the rows of what the run recorded about its images as a whole."""
     m = inputs.manifest
-    files = m.files
+    files, by_name = m.files, named_projections(inputs)
     return [
         (say("pixel_type"), m.dtype or "mixed"),
         (say("image_type"), _image_type(inputs)),
         (
             say("z_projection"),
-            projection_text(inputs) or say("projection_not_known"),
+            projection_text(inputs)
+            or (say("projection_named", n=len(by_name), total=len(files)) if by_name else "")
+            or say("projection_not_known"),
         ),
         (say("stored_axes"), ", ".join(sorted({f.axes for f in files}))),
         (

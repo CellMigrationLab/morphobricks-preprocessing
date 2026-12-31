@@ -15,7 +15,7 @@ from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mas
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects, VolumeLabels
 from test_report_page_volumes import A, B, page_of, section, stack, text
 
-COPIED = "Neighbouring slices are the same image in 1 Z-stack"
+COPIED = "1 of 4 slices repeat the one before (1 Z-stack)"
 
 
 def test_copied_slices_are_named_and_kept_by_the_mask_step(tmp_path):

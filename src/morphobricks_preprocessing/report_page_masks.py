@@ -31,6 +31,7 @@ from .report_page_mask_shots import (
     IN_DOUBT,
     LEAST,
     NONE_FOLLOWED,
+    UNKNOWN,
     MaskShot,
     drawn_masks,
     in_doubt,
@@ -326,6 +327,18 @@ def state_cards(inputs: PageInputs) -> list[Action]:
     return [card for of in cards for card in of(inputs)]
 
 
+def _guessed(inputs: PageInputs, items: Sequence[Shown]) -> str:
+    """Return on which channel each mask is drawn, where the description does not say its own."""
+    drawn = {}
+    for shot in (i.picture.shot for i in items if i.picture is not None):
+        entry = next(f for f in inputs.manifest.files if f.relative_path == shot.path)
+        for m in shot.masks:
+            channel, why = mask_channel(inputs, m.mask_id, entry)
+            if why in (CONTRAST, UNKNOWN) and len(entry.channel_ids) > 1:
+                drawn[m.mask_id] = say("drawn_on_one", mask=m.mask_id, channel=channel[0])
+    return say("drawn_on", each=named(list(drawn.values())), n=len(drawn)) if drawn else ""
+
+
 def masks_part(inputs: PageInputs, figures: object = None) -> Part:
     """Return the outlines on one image of each condition, those in doubt first; then all."""
     shots, follows = mask_shots(inputs, set_apart(inputs)), inputs.follows
@@ -354,7 +367,7 @@ def masks_part(inputs: PageInputs, figures: object = None) -> Part:
     if shots:
         details += note_html(say("picture_range", legend=said + _not_shown(inputs, shots)))
     details += _compared(inputs) + files_html(inputs)
-    return Part(say("look_yourself"), gallery(items, "large"), legend, details)
+    return Part(_guessed(inputs, items), gallery(items, "large"), legend, details)
 
 
 __all__ = ["astray_card", "mask_facts", "masks_part", "state_cards"]

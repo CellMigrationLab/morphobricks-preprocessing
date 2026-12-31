@@ -130,8 +130,8 @@ The time between frames differs {between}: {parts} (times within {tolerance:.0%}
 count as the same). Anything measured per frame, such as a speed or a rate, then means something \
 different in these images."""
 action = """
-No action needed if the images were acquired at different rates on purpose: speeds and other \
-rates in time units can still be compared. Otherwise check the acquisition settings or the \
+No action needed if the images were acquired at different rates on purpose. With a longer interval \
+fast events are missed and speeds look lower, so compare films of the same interval. Otherwise check the acquisition settings or the \
 metadata of these images."""
 
 [different_z_steps]

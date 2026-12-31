@@ -40,9 +40,9 @@ the background may not be measurable."""
 steps = [
     """
 Zeros are normal when the detector counts single photons, and where a part of the image is empty, masked,
-stitched or turned, or a tissue core was cut out. Is one of these the case?""",
+stitched or turned, or a tissue core was cut out. Is one of these the case? Zeros inside the sample are weak
+signal that is lost.""",
     """
 If there is no such reason, weak signals in this channel are not reliable, and a background cannot be subtracted
 correctly. Bright structures can still be measured.""",
-    "If you image again: raise the offset of the detector until the empty background is above 0.",
 ]

@@ -24,7 +24,7 @@ Shown from {percent:g} % of the objects of a condition; this limit is provisiona
 point is counted."""
 
 [copies]
-title = "Neighbouring slices are the same image in {stacks}"
+title = "{same:,} of {pairs:,} slices repeat the one before ({stacks})"
 found = """
 In {stacks}, {same:,} of {pairs:,} slices have exactly the pixels of the slice before, all channels
 counted. Two slices differ at least by the noise of the camera, so one slice is a copy of the other:

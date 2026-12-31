@@ -41,7 +41,7 @@ SQUARE = {**CALIBRATED, "PhysicalSizeY": CALIBRATED["PhysicalSizeX"]}
 NO_Z = {k: v for k, v in SQUARE.items() if "Z" not in k}
 PER_PLANE = texts("mask_text")("per_plane")
 IMAGE = "data:image/png;base64,"
-NO_CHECK = "Z-stacks kept in 3-D have no such check: run it on their maximum projection"
+NO_CHECK = "Z-stacks kept in 3-D have no such check"
 
 
 def stack(shape, seed=0):
@@ -133,7 +133,7 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
     assert re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", after) == images
     ranges = re.findall(r"grey range [^·]+", text(page))
     assert len(ranges) == 6 and re.findall(r"grey range [^·]+", text(after)) == ranges
-    assert "Nothing found in 2 of 2 mask files" in text(after)
+    assert "(2 of 2 mask files)" in text(after)
     (out / "report.html").unlink()
     check_masks(out)
     after = (out / "report.html").read_text(encoding="utf-8")
@@ -168,9 +168,7 @@ def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
         images[f"ctrl/rep{repeat}/p.ome.tif"] = repeat * 10 + stack((1, 64, 64), repeat)
     _, page = page_of(tmp_path, images)
     assert "1 Z-stack not included" in section(page, "alike")
-    assert "Nothing found in 2 of 3 images" in section(page, "light") or NO_CHECK in section(
-        page, "alike"
-    )
+    assert "(2 of 3 images)" in section(page, "light") or NO_CHECK in section(page, "alike")
 
 
 def test_every_channel_of_a_stack_is_counted(tmp_path):
@@ -187,7 +185,7 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
     assert "This run holds both Z-stacks and plane images" in told
     for key in ("alike", "light", "bright", "unlike"):
         assert NO_CHECK in section(page, key) and "Nothing to check" not in section(page, key)
-    assert "Nothing found in 1 of 2 images" in section(page, "bright")
+    assert "for 1 of 2 images" in section(page, "bright")
     assert "1 Z-stack not included" in section(page, "alike")
     top = page[page.index('id="imaged"') : page.index('id="first"')]
     assert top.count(IMAGE) == 1 and "c.ome.tif" in top  # the stack has its own pictures

@@ -25,7 +25,7 @@ from ._report_text import texts
 from .channel_identity_model import ChannelFinding
 from .intensity import IntensityReport
 from .report_limits import ReportLimits
-from .report_page_model import About, PageInputs
+from .report_page_model import NO_REPEATS, About, PageInputs
 from .report_page_repeats import HIGH, MEDIAN, by_measurement, dimmest_repeat, percentile_name
 
 say = texts("common")
@@ -307,6 +307,20 @@ def explained_by(finding: ChannelFinding, differences: Iterable[RepeatComparison
     )
 
 
+def beside_swaps(inputs: PageInputs) -> set[tuple]:
+    """Return the wells or dishes of a repeat in which two channels may be exchanged elsewhere.
+
+    They were probably imaged the same way, in every condition: not named, and not as expected.
+    """
+    identity = inputs.findings.identity
+    if identity is None:
+        return set()
+    swapped = {f.unit for f in identity.findings if f.code != UNLIKE_OTHERS}
+    repeats = {inputs.place(unit)[1] for unit in swapped} - {NO_REPEATS}
+    units = {f.labels for f in inputs.manifest.files}
+    return {u for u in units if inputs.place(u)[1] in repeats} - swapped
+
+
 def unexplained(inputs: PageInputs) -> list[ChannelFinding]:
     """Return the channels that look unlike themselves for no difference between repeats."""
     intensity, identity = inputs.findings.intensity, inputs.findings.identity
@@ -320,6 +334,7 @@ __all__ = [
     "SharedShift",
     "StandOut",
     "UNLIKE_OTHERS",
+    "beside_swaps",
     "explained_by",
     "flagged_measures",
     "near_zero",

@@ -1,0 +1,10 @@
+# Repeats that differ only because of an image that is named already.
+
+without = """
+Without {names}, which {n:is/are} named by another check, the repeats differ less than {limit}-fold in
+{channels}."""
+
+[card]
+title = "{channels}: a repeat differs from the others only by {names}"
+found = "{without} The value of a repeat is the mean of its images, so one image can change it."
+steps = ["Decide about this image. The other images of its repeat are not in question."]

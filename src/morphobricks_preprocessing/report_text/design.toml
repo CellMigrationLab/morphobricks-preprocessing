@@ -81,7 +81,7 @@ found = """
 With names, you and your colleagues can judge each stain on this page and in every later
 analysis."""
 steps = [
-    "Look up the stain of each channel, in the order of the file.",
+    "Look up the stain of each channel, or whether it is transmitted light, in the order of the file.",
     """
 In the notebook, open this experiment again. On Channels (step 3) click Change the labels, type each
 stain in its “shown as” box and confirm the list. Then use Check and save (step 6).""",

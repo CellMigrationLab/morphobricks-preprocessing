@@ -260,6 +260,12 @@ PLOTLY_SCRIPT = r"""
     });
     return { data: traces, layout: layout, config: config };
   }
+  // How wide a plot must be for its names: under this it is scrolled sideways.
+  function least(spec) {
+    if (spec.kind === 'curves') return 0;
+    var xs = spec.clusters.map(function (k) { return k.x; });
+    return 110 + 18 * (Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1.4);
+  }
   function figure(block, width) {
     var spec = byId[block.dataset.spec];
     if (spec.kind === 'curves') return curves(spec);
@@ -288,30 +294,38 @@ PLOTLY_SCRIPT = r"""
     // A log axis: 1, 2 and 5 of each power, written in full (Plotly alone writes 9 8 7 ...).
     var ticks = [];
     if (spec.log && p.y.length) {
-      var last = Math.log10(Math.max.apply(null, p.y));
-      for (var e = Math.floor(Math.log10(Math.min.apply(null, p.y))); e <= last; e++) {
-        [1, 2, 5].forEach(function (d) { ticks.push(Number(d + 'e' + e)); });
-      }
+      var low = Math.min.apply(null, p.y), high = Math.max.apply(null, p.y);
+      [[1, 2, 5], [1, 2, 3, 4, 5, 6, 7, 8, 9]].forEach(function (digits) {
+        if (ticks.length > 2) return;  // every digit only where 1, 2 and 5 are too few
+        ticks = [];
+        for (var e = Math.floor(Math.log10(low)); e <= Math.log10(high); e++) {
+          digits.forEach(function (d) { ticks.push(Number(d + 'e' + e)); });
+        }
+        ticks = ticks.filter(function (v) { return v >= low / 1.1 && v <= high * 1.1; });
+      });
+      if (ticks.length < 2) ticks = [];
     }
     // The names of the repeats: slanted where they do not fit side by side, and long ones cut.
     var names = spec.clusters.map(function (k) {
       var name = k.repeat.length > 28 ? k.repeat.slice(0, 27) + '…' : k.repeat;
       return name + (k.marked ? ' ⚠' : '');
     });
-    var longest = Math.max.apply(null, names.map(function (n) { return n.length; }));
+    var longest = Math.max.apply(null, names.map(function (n) { return n.length; })) +
+      (spec.clusters.some(function (k) { return k.marked; }) ? 1 : 0);
     var room = (width - 110) /
       (Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1.4);
-    var slant = longest * 7 + 6 > room ? (room < 20 ? -90 : -40) : 0, up = slant === -90;
+    var slant = longest * 7 + 6 > room ? (room < 30 ? -90 : -40) : 0, up = slant === -90;
     var above = up ? 30 + 7 * longest : slant ? 30 + 4.7 * longest : 40;
     var widest = Math.max.apply(null, spec.conditions.map(function (c) { return c.name.length; }));
-    var tight = widest * 8 > (width - 110) / spec.conditions.length;
+    var each = (width - 110) / spec.conditions.length;
+    var tilt = widest * 8 > each ? (each < 44 ? -90 : -30) : 0;
     var layout = merge(base(t), {
       height: 320 + above,
       margin: { l: 70, r: slant && !up ? Math.max(40, 5 * longest) : 40, t: above, b: 50 },
       hovermode: 'closest', showlegend: false, dragmode: 'zoom',
       xaxis: { tickvals: spec.conditions.map(function (c) { return c.centre; }),
         ticktext: spec.conditions.map(function (c) { return escape(c.name); }),
-        tickangle: tight ? -30 : 0, showgrid: false, zeroline: false,
+        tickangle: tilt, showgrid: false, zeroline: false,
         automargin: true,
         range: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7] },
       yaxis: { title: { text: escape(spec.ylabel) }, separatethousands: true,
@@ -330,17 +344,20 @@ PLOTLY_SCRIPT = r"""
   function draw(block) {
     var plot = block.querySelector('.pl-plot');
     if (!plot || !byId[block.dataset.spec]) return;
+    plot.style.minWidth = least(byId[block.dataset.spec]) + 'px';
     Plotly.react(plot, figure(block, plot.clientWidth));
     drawn[block.dataset.spec] = block;
   }
   window.mbDraw = function (block, place) {
+    place.style.minWidth = least(byId[block.dataset.spec]) + 'px';
     var made = figure(block, place.clientWidth);
     made.layout.height = Math.round(innerHeight * 0.8);
     Plotly.newPlot(place, made);
   };
   // The plot as a file (SVG text, or a PNG's address), on white.
   window.mbPlot = function (block, format) {
-    var made = figure(block, 900), size = { width: 900, height: made.layout.height };
+    var wide = Math.max(900, Math.ceil(least(byId[block.dataset.spec])));
+    var made = figure(block, wide), size = { width: wide, height: made.layout.height };
     made.layout.paper_bgcolor = '#ffffff';
     return Plotly.toImage(made, merge({ format: format, scale: 3 }, size)).then(function (url) {
       return format === 'svg' ? decodeURIComponent(url.split(',').slice(1).join(',')) : url;

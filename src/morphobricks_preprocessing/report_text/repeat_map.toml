@@ -23,6 +23,8 @@ focus = "Not named: the middle image of the repeat is not under half of the usua
 focus_few = """
 Not judged: the focus of a repeat is judged from {least} images in each repeat on. Look at its images: are
 they blurred?"""
+brightness = "Not named: only the dimmest and the brightest repeat of a condition are."
+brightest = "Not named: only the dimmest and the brightest repeat of a condition are."
 other = "Not judged: this column has no limit and is shown to compare."
 
 [columns]

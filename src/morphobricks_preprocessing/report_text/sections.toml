@@ -1,5 +1,6 @@
 # The questions of the report page, by the key of report_page_sections.SECTIONS: the title, what the
-# answer assumes, and what section 17 says when the run holds nothing the question is about.
+# answer assumes, what a mark without a finding stands for (what was checked, and what the question asks
+# beyond that), and what section 17 says when the run holds nothing the question is about.
 
 [groups]
 top = ""
@@ -17,63 +18,87 @@ title = "What should I look at first?"
 
 [read]
 title = "Were all my images read, with the right size?"
+checked = "the size and the pixel size of the files"
 assumes = "the pixel size in the files, or the one you gave, is that of the microscope."
 
 [channels]
 title = "Are the channels tagged correctly?"
+checked = "the brightness of each channel, against the same channel in the other wells or dishes"
+gap = "One stain leaking into another channel was not looked for."
 assumes = """
 most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen."""
 absent = "Channels: the images have only one, or are colour images, so none can be exchanged."
 
 [steps]
 title = "Are the Z step and time step the same in all imaging units?"
+checked = "the Z step, the time step, and the numbers of slices and time points"
 assumes = "the steps written in the files are those of the microscope."
 absent = "Z step and time step: no file of this run holds several slices or time points."
 
 [alike]
 title = "Are my repeats and conditions imaged alike?"
+checked = "the brightness, background and focus of the repeats of each condition"
+gap = """
+The settings of the microscope were not read, and the conditions were not compared with each
+other."""
 assumes = """
-all repeats were imaged with the same settings. Only then does a difference come from the staining
-or the biology."""
+all repeats were imaged with the same settings, which this page cannot see: equal brightness does not
+prove it. Only then does a difference come from the staining or the biology."""
 
 [light]
 title = "Is the light even across the image?"
+checked = "dark corners and fixed shadows"
+gap = "A tilted sample can look the same as uneven light."
 assumes = """
 the sample lies at another place in each image, so that what stays at one place is the light."""
 
 [focus]
 title = "Is every image in focus?"
+checked = "images with less than half of the fine detail of the others"
+gap = "Blur in a part of an image was not looked for."
 assumes = """
 most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one
 that all images share, is mostly missed."""
 
 [bright]
 title = "Is the signal too bright or cut off?"
+checked = "pixels at the highest value and at 0"
+gap = "Whether the signal is too weak was not checked."
 assumes = "a signal is cut off only at 0 and at the highest value the files or the camera can hold."
 
 [unlike]
 title = "Which images are unlike the others?"
+checked = "brightness, evenness, amount of stain, contrast and texture of each image"
 assumes = """
 most images of a repeat are good. An image is only compared with the others of its condition and
 repeat."""
 
 [twice]
 title = "Is any image there twice?"
+checked = "the same file, the same pixels and the same field"
 assumes = """
 the bright spots of two different fields never lie in the same pattern."""
 
 [films]
 title = "Are my films good from start to end?"
+checked = "brightness over time"
+gap = "Drift and focus were not checked."
 assumes = "the light and the exposure stayed the same through each film."
 absent = "Films: this run has none."
 
 [stacks]
 title = "Are my Z-stacks complete?"
+checked = "slices copied from the one before"
+gap = """
+Whether the top and the bottom of the sample are inside, and signal lost with depth, was not
+checked."""
 assumes = "the number of slices in the files is that of the microscope."
 absent = "Z-stacks: this run keeps none in 3-D."
 
 [masks]
 title = "Do the masks belong to these images?"
+checked = "mask files that do not fit their images, and outlines that follow no channel"
+gap = "Look at the outlines yourself: no check says that they are right."
 assumes = """
 each mask has the name of its own image, and most masks of a type are right: only then can the page
 point out a wrong one."""
@@ -81,11 +106,15 @@ absent = "Masks: this run has none."
 
 [objects]
 title = "Are my objects outlined and whole?"
+checked = "images without outlines, objects without a partner, and unusual numbers of outlines"
+gap = "Merged, split and missing objects were not looked for."
 assumes = "each outline is one object, and every object has one."
 absent = "Outlines of objects: this run has no mask of objects."
 
 [tissue]
 title = "Was the tissue found well?"
+checked = "images with much less tissue than the others, and the numbers of the cores"
+gap = "Whether the edge of the tissue is right was not checked."
 assumes = "the glass is almost white, and the images of a repeat hold about as much tissue."
 absent = "Tissue: this run has no colour images."
 

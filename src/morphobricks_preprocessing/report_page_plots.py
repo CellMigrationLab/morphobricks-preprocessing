@@ -309,8 +309,8 @@ def figure_block(figure_id: str, legend: str) -> str:
     """Return the markup a figure is drawn into; ``legend`` is :func:`.legend_html`'s."""
     return (
         f'<div class="feature figure-block" data-spec="{esc(figure_id)}">'
-        f'<div class="pl-plot"><p class="needs-js">{say("needs_javascript")}'
-        f'</p></div>{legend}<p class="tools"></p></div>'
+        f'<div class="pl-room"><div class="pl-plot"><p class="needs-js">{say("needs_javascript")}'
+        f'</p></div></div>{legend}<p class="tools"></p></div>'
     )
 
 

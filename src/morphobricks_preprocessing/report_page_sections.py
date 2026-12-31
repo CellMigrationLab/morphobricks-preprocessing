@@ -26,6 +26,7 @@ from .report_page_illumination import light_part
 from .report_page_images import bright_part, focus_part, twice_part, unlike_part
 from .report_page_masks import masks_part
 from .report_page_model import Action, Coverage, PageInputs, Part
+from .report_page_one_image import ONE_IMAGE
 from .report_page_outlined import objects_part, tissue_part
 from .report_page_plots import Figures
 from .report_page_volumes import stacks_part
@@ -124,7 +125,7 @@ SECTIONS = (
         EXPERIMENT,
         alike_part,
         warns=("repeat_intensity_shift", "background_differs", "repeat_less_sharp"),
-        notes=(ONLY_CHANNEL_UNLIKE,),
+        notes=(ONLY_CHANNEL_UNLIKE, ONE_IMAGE),
     ),
     Section("light", EXPERIMENT, light_part, warns=("uneven_light",)),
     Section("focus", IMAGES, focus_part, warns=("image_less_sharp",)),
@@ -157,7 +158,7 @@ SECTIONS = (
         notes=("time_point_unlike_others",),
         short=True,
     ),
-    Section("stacks", IMAGES, stacks_part, warns=("same_slice_twice",), short=True),
+    Section("stacks", IMAGES, stacks_part, serious=("same_slice_twice",), short=True),
     Section(
         "masks",
         MASKS,

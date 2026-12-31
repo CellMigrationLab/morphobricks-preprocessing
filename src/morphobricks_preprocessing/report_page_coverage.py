@@ -58,11 +58,16 @@ def _paths(inputs: PageInputs, stacks: bool = False) -> set[str]:
 
 
 def _planes(
-    inputs: PageInputs, done: Collection[str], why: Iterable[str] = (), colour: bool = True
+    inputs: PageInputs,
+    done: Collection[str],
+    why: Iterable[str] = (),
+    colour: bool = True,
+    projected: bool = True,
 ) -> Coverage:
     """Return how many images were looked at, of all; ``why`` where plane images were not.
 
-    Z-stacks kept in 3-D never are, nor colour images without ``colour``.
+    Z-stacks kept in 3-D never are, nor colour images without ``colour``;
+    ``projected``: the check holds for a maximum projection of them.
     """
     planes, total = _paths(inputs), len(inputs.manifest.files)
     reasons = []
@@ -72,7 +77,8 @@ def _planes(
         reasons = list(why)
     if len(planes) < total:
         zarr = any(p.endswith(".zarr") for p in _paths(inputs, stacks=True))
-        reasons.append(say("stacks_unchecked") + (say("zarr") if zarr else ""))
+        advice = say("on_projection", zarr=say("zarr") if zarr else "") if projected else ""
+        reasons.append(say("stacks_unchecked") + advice)
     return Coverage(len(planes & set(done)), total, tuple(reasons))
 
 
@@ -124,13 +130,13 @@ def light(inputs: PageInputs) -> Coverage:
     """Count the light, measured over the images of a repeat, in every channel."""
     found = (inputs.run_report or {}).get(LIGHT)
     if found is None:
-        return _planes(inputs, (), [say("light")], colour=False)
+        return _planes(inputs, (), [say("light")], colour=False, projected=False)
     left = [e for e in found["groups"] if e["status"] != ASSESSED]
     done = [
         f.relative_path for f in inputs.manifest.files if not any(is_in(inputs, f, e) for e in left)
     ]
     why = [text for reason, text in WHY.items() if any(e.get("reason") == reason for e in left)]
-    return _planes(inputs, done, why, colour=False)
+    return _planes(inputs, done, why, colour=False, projected=False)
 
 
 def focus(inputs: PageInputs) -> Coverage:

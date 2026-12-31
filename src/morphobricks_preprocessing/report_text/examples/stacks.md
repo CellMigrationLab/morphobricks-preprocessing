@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-12 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a Z-stack: 9 slices.
+12 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a Z-stack: 9 slices. No control is marked. Is DMSO the control?
 
 condition | day1 | day2 | day3 | all images
 
@@ -22,7 +22,7 @@ Tubulin
 
 Maximum projection stack_0.ome.tif · Tubulin · grey range 192 to 1,585 · no scale bar: pixel size not known · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
-**Legend: One Z-stack: a slice and its maximum projection**
+**Legend: One Z-stack of DMSO, day1: a slice and its maximum projection**
 
 How to read this
 
@@ -30,13 +30,13 @@ The image was chosen by a rule, not because it is typical. Each picture has its 
 
 For a figure legend
 
-One Z-stack: a slice and its maximum projection. In order: One slice, Maximum projection. Channel: Tubulin. Each image has its own display range (184 to 757; 192 to 1,585). No scale bar: there is no size in micrometres.
+One Z-stack of DMSO, day1: a slice and its maximum projection. In order: One slice, Maximum projection. Channel: Tubulin. Each image has its own display range (184 to 757; 192 to 1,585). No scale bar: there is no size in micrometres. n = 1 image.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
 **Details**
 
-### Also noted (nothing to do for most experiments)
+### Also noted
 
 ### No control is marked. Is DMSO the control?
 
@@ -76,6 +76,8 @@ Every biological repeat has the number of images the description declares.
 
 6 things to check, the most serious first.
 
+- 1 of 8 slices repeat the one before (1 Z-stack)
+
 - Give the pixel size: 1 of 12 images has none
 
 - Missing pixel size
@@ -84,35 +86,35 @@ Every biological repeat has the number of images the description declares.
 
 - The distance between slices (Z step) differs 4 images
 
-- Neighbouring slices are the same image in 1 Z-stack
-
 - Objects cut by the first or last slice: Cells, 9 of 99
 
 Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-Nothing found in: Do the masks belong to these images?
+11 of 12 images are named by no check of single images or masks.
 
-Not checked, or only in part: Are the channels tagged correctly?; Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Is the signal too bright or cut off?; Which images are unlike the others?; Is any image there twice?
+Nothing found in: mask files that do not fit their images, and outlines that follow no channel
+
+Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Is the signal too bright or cut off?; Which images are unlike the others?; Is any image there twice?
 
 **Details**
 
 what was found | section | images | can look like a difference between conditions
 
-1 | Give the pixel size: 1 of 12 images has none | Were all my images read, with the right size? | - | yes
+1 | 1 of 8 slices repeat the one before (1 Z-stack) | Are my Z-stacks complete? | 1 | yes
 
-2 | Missing pixel size | Were all my images read, with the right size? | 1 | yes
+2 | Give the pixel size: 1 of 12 images has none | Were all my images read, with the right size? | - | yes
 
-3 | Give the Z step: 1 of 12 Z-stacks has none | Are the Z step and time step the same in all imaging units? | 1 | yes
+3 | Missing pixel size | Were all my images read, with the right size? | 1 | yes
 
-4 | The distance between slices (Z step) differs | Are the Z step and time step the same in all imaging units? | 4 | yes
+4 | Give the Z step: 1 of 12 Z-stacks has none | Are the Z step and time step the same in all imaging units? | 1 | yes
 
-5 | Neighbouring slices are the same image in 1 Z-stack | Are my Z-stacks complete? | 1 | yes
+5 | The distance between slices (Z step) differs | Are the Z step and time step the same in all imaging units? | 4 | yes
 
 6 | Objects cut by the first or last slice: Cells, 9 of 99 | Are my objects outlined and whole? | - | yes
 
 7 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
 
-The findings marked “note” need nothing for most experiments.
+The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
@@ -134,7 +136,7 @@ Without it, nothing in these images can be measured in micrometres. The magnific
 
 What to do next
 
-- State it on the notebook's pixel size card, or type: morphobricks-preprocessing calibrate FOLDER --size . XY 0.5 um (with your folder and number).
+- State it on the notebook's pixel size card. On the command line: morphobricks-preprocessing calibrate FOLDER --size . XY NUMBER um (your folder and your number).
 
 - Run preprocessing again. No pixel value changes.
 
@@ -178,28 +180,6 @@ stored axes | roles | roles from | planes per image | images
 
 ZYX | ZYX | header | 9 | 12
 
-## Are the channels tagged correctly? ➖ Not checked
-
-Not checked: Z-stacks kept in 3-D have no such check: run it on their maximum projection.
-
-This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
-
-**Details**
-
-condition | biological repeat | well or dish | Tubulin
-
-DMSO | day1 | not described | there, not compared
-
-DMSO | day2 | not described | there, not compared
-
-DMSO | day3 | not described | there, not compared
-
-drug | day1 | not described | there, not compared
-
-drug | day2 | not described | there, not compared
-
-drug | day3 | not described | there, not compared
-
 channel ID | declared name | names in the image headers
 
 Tubulin | none | none in the headers
@@ -219,8 +199,6 @@ drug | day1 | not described | Tubulin | none | 2
 drug | day2 | not described | Tubulin | none | 2
 
 drug | day3 | not described | Tubulin | none | 2
-
-Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; a swap when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 ## Are the Z step and time step the same in all imaging units? ⚠️ Please check
 
@@ -308,9 +286,7 @@ The Z step is read from the image metadata or stated by you, never guessed. Step
 
 ## Are my repeats and conditions imaged alike? ➖ Not checked
 
-Not checked: Z-stacks kept in 3-D have no such check: run it on their maximum projection. Brightness and background were not compared between the conditions: the images are Z-stacks.
-
-This assumes: all repeats were imaged with the same settings. Only then does a difference come from the staining or the biology.
+Not checked: Z-stacks kept in 3-D have no such check. For a fluorescent stain, run preprocessing on their maximum projection; not for transmitted light. Brightness and background were not compared between the conditions: the images are Z-stacks.
 
 **Details**
 
@@ -326,9 +302,7 @@ Settings that differ between images, and the middle image's brightness. A differ
 
 ## Is the light even across the image? ➖ Not checked
 
-Not checked: Z-stacks kept in 3-D have no such check: run it on their maximum projection.
-
-This assumes: the sample lies at another place in each image, so that what stays at one place is the light.
+Not checked: Z-stacks kept in 3-D have no such check.
 
 **Details**
 
@@ -336,9 +310,7 @@ Not assessed (repeats day1, day2, day3; Tubulin): images kept as Z-stacks are no
 
 ## Is every image in focus? ➖ Not checked
 
-Not checked: Z-stacks kept in 3-D have no such check: run it on their maximum projection.
-
-This assumes: most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one that all images share, is mostly missed.
+Not checked: Z-stacks kept in 3-D have no such check.
 
 **Details**
 
@@ -346,9 +318,7 @@ No measure of single images was recorded: Z-stacks kept in 3-D have none.
 
 ## Is the signal too bright or cut off? ➖ Not checked
 
-Not checked: Z-stacks kept in 3-D have no such check: run it on their maximum projection.
-
-This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
+Not checked: Z-stacks kept in 3-D have no such check. For a fluorescent stain, run preprocessing on their maximum projection; not for transmitted light.
 
 **Details**
 
@@ -356,9 +326,7 @@ This assumes: a signal is cut off only at 0 and at the highest value the files o
 
 ## Which images are unlike the others? ➖ Not checked
 
-Not checked: Z-stacks kept in 3-D have no such check: run it on their maximum projection.
-
-This assumes: most images of a repeat are good. An image is only compared with the others of its condition and repeat.
+Not checked: Z-stacks kept in 3-D have no such check.
 
 **Details**
 
@@ -366,13 +334,13 @@ No measure of single images was recorded: Z-stacks kept in 3-D have none.
 
 ## Is any image there twice? ➖ Partly checked
 
-Nothing found, but not every check could be made: Z-stacks kept in 3-D have no such check: run it on their maximum projection.
+Nothing found, but not every check could be made: only copies of the same file were looked for, not the same field imaged twice: Z-stacks kept in 3-D have no such check.
 
 This assumes: the bright spots of two different fields never lie in the same pattern.
 
 ## Are my Z-stacks complete? ⚠️ Please check
 
-Neighbouring slices are the same image in 1 Z-stack. 12 Z-stacks, every slice read.
+1 of 8 slices repeat the one before (1 Z-stack). 12 Z-stacks, every slice read.
 
 ### What to do
 
@@ -380,11 +348,13 @@ Neighbouring slices are the same image in 1 Z-stack. 12 Z-stacks, every slice re
 
 - If the slices are copies, depth and volume there are not reliable. Export the images again from the original files, if you have them.
 
+At the microscope: check that the focus drive moves between the slices.
+
 This assumes: the number of slices in the files is that of the microscope.
 
 **Details**
 
-### Neighbouring slices are the same image in 1 Z-stack
+### 1 of 8 slices repeat the one before (1 Z-stack)
 
 In 1 Z-stack, 1 of 8 slices have exactly the pixels of the slice before, all channels counted. Two slices differ at least by the noise of the camera, so one slice is a copy of the other: the focus may not have moved, a program wrote or filled in the slice twice, slices and time points were mixed up when the file was saved, or the file is one of a set and the others were not found. Images without noise, such as simulated or strongly processed ones, can also be alike.
 
@@ -554,11 +524,11 @@ To recognise each Z-stack. The maximum projection is the brightest value through
 
 For a figure legend
 
-Z-stacks, each by one slice and its maximum projection along Z. 24 images. Channel: Tubulin. Each image has its own display range. Scale bar, 20 µm; none where the pixel size is not known.
+Z-stacks, each by one slice and its maximum projection along Z. 24 images. Channel: Tubulin. Each image has its own display range. Scale bar, 20 µm; none where the pixel size is not known. n = 12 images.
 
-## Do the masks belong to these images? ✅ Nothing to check
+## Do the masks belong to these images? Nothing found
 
-Nothing found in 12 of 12 mask files. Look at the outlines yourself: no check says that they are right.
+Nothing found in: mask files that do not fit their images, and outlines that follow no channel (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -598,7 +568,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ⚠️ Please check
 
-Objects cut by the first or last slice: Cells, 9 of 99. The main check of this question could not be made: missing outlines were not looked for in Cells in DMSO (0 of 6 images), drug (0 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain. Outlines of Cells in the middle image: 9 (0 to 9).
+Objects cut by the first or last slice: Cells, 9 of 99. The main check of this question could not be made: missing outlines were not looked for everywhere: too few images can be used, see Details. Outlines of Cells in an image, usually (and lowest to highest): 9 (0 to 9).
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -652,6 +622,8 @@ Per image: the middle image; in brackets, the lowest and the highest.
 
 For Z-stacks, the number of different labels in the whole stack. This is the number of objects only if a label keeps its number from slice to slice.
 
+Missing outlines were not looked for in Cells in DMSO (0 of 6 images), drug (0 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain..
+
 **Suggested relationships**
 
 Computed by the mask step from the mask files the run recorded: the same paths, types, images and axes, with the fingerprints bound when their headers were read. Written to mask_relationships.json, SHA-256 CHECKSUM.
@@ -676,15 +648,11 @@ Suggestions from overlap evidence, not established biological relationships.
 
 ## What was not checked?
 
-- Are the channels tagged correctly? Are my repeats and conditions imaged alike? Is the light even across the image? Is every image in focus? Is the signal too bright or cut off? Which images are unlike the others? Not checked: Z-stacks kept in 3-D have no such check: run it on their maximum projection.
+Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
 
-- Is any image there twice? Not every check could be made: Z-stacks kept in 3-D have no such check: run it on their maximum projection.
+Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Films: this run has none. Tissue: this run has no colour images.
 
-- Are my objects outlined and whole? Not checked: missing outlines were not looked for in Cells in DMSO (0 of 6 images), drug (0 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain.
-
-Not in this run: Films: this run has none. Tissue: this run has no colour images.
-
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, and where on the plate an image was taken; blur in only part of an image (a gap between the cells gives the same values).
+No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate and in which order the images were taken, a stage that drifts, how much of the range of the detector the signal uses, and signal lost with depth; blur in only part of an image (a gap between the cells gives the same values).
 
 **Details**
 

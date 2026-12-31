@@ -31,8 +31,11 @@ from .report_page_design import (
     condition_text,
     control_card,
     design_text,
+    gaps_by_channel,
     messages_html,
+    named,
     projection_headline,
+    repeats_by_condition,
     repeats_question,
     sample_text,
     several_channels,
@@ -41,7 +44,7 @@ from .report_page_design import (
     technical_repeats,
     undescribed_repeats,
 )
-from .report_page_findings import unexplained
+from .report_page_findings import beside_swaps, unexplained
 from .report_page_front import series_facts
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_imaging import condition_names
@@ -134,6 +137,13 @@ def _sample(inputs: PageInputs, path: str) -> str:
     return sample_text(inputs, path) or say("no_sample")
 
 
+def _missing_channels(inputs: PageInputs) -> str:
+    """Return that some repeats lack a channel, with a leading space; or ""."""
+    gaps = gaps_by_channel(inputs, repeats_by_condition(inputs))
+    channels = list(dict.fromkeys(channel for channel, *_ in gaps))
+    return f" {say('lacking', names=named(channels), n=len(channels))}" if channels else ""
+
+
 def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the experiment: an example image, and the images of each condition and repeat."""
     files, named = inputs.manifest.files, set_apart(inputs)
@@ -142,6 +152,7 @@ def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
     if question := repeats_question(inputs):
         answer += f" {question}"
     answer += "".join(f" {card.title}" for card in control_card(inputs))
+    answer += _missing_channels(inputs)
     shots = channel_shots(inputs, named)
     items = [
         Shown(inputs.pictures.get(s.key), s.channels[0] if len(s.channels) == 1 else say("whole"))
@@ -217,7 +228,7 @@ def _units_table(inputs: PageInputs) -> tuple[str, str]:
         having[f.labels] |= set(f.channel_ids)
     channels = list(dict.fromkeys(c for f in inputs.manifest.files for c in f.channel_ids))
     doubted = {(f.unit, f.channel): f for f in (identity.findings if identity else ())}
-    left = {(f.unit, f.channel) for f in unexplained(inputs)}
+    left, beside = {(f.unit, f.channel) for f in unexplained(inputs)}, beside_swaps(inputs)
     known = set()
     if identity is not None and identity.compared:
         known = {(s.unit, s.channel) for s in identity.signatures}
@@ -230,6 +241,8 @@ def _units_table(inputs: PageInputs) -> tuple[str, str]:
             if (unit, channel) not in left:
                 return say("as_repeat")
             return say("may_be", other=found.nearest) if found.clear else say("unlike")
+        if unit in beside:
+            return say("beside_swap")
         return say("ok" if (unit, channel) in known else "not_compared")
 
     rows = [(*inputs.place(u), *(cell(u, c) for c in channels)) for u in sorted(having)]
@@ -261,6 +274,7 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
             details += note_html(other)
         details += note_html(say("limits_used", limits=identity_limits(identity.settings)))
     answer = [beside_text(checks.channels)] if checks.channels.checked else []
+    answer += [missing.strip()] if (missing := _missing_channels(inputs)) else []
     asked_of = unexplained(inputs)
     dim = {(f.channel, ", ".join(inputs.place(f.unit)[:2]))
            for f in (identity.findings if identity else ()) if f not in asked_of}  # fmt: skip
@@ -273,25 +287,29 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
 
 def steps_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the Z step and the time step of each well or dish, and of every image."""
-    report, units = inputs.run_report or {}, defaultdict(lambda: ([], set(), set()))
+    report, units = inputs.run_report or {}, defaultdict(lambda: ([], set(), set(), set(), set()))
     z = {path: step for path, _, step, *_ in z_step_rows(report)}
     t = {path: step for path, _, step, _ in interval_rows(report)}
     for f in inputs.manifest.files:
-        images, slices, times = units[f.labels]
+        images, deep, long, slices, times = units[f.labels]
         images.append(f)
+        deep.add(f.z_count)
+        long.add(f.t_count)
         slices.add(z.get(f.relative_path, "-"))
         times.add(t.get(f.relative_path, "-"))
     rows = [
-        (*inputs.place(u), len(images), ", ".join(sorted(s)), ", ".join(sorted(times)))
-        for u, (images, s, times) in sorted(units.items())
+        (*inputs.place(u), len(images), *(", ".join(map(str, sorted(v))) for v in values))
+        for u, (images, *values) in sorted(units.items())
     ]
-    columns = [i for i in (4, 5) if any(row[i] != "-" for row in rows)]
+    counts = [i for i in (4, 5) if len({row[i] for row in rows} | {rows[0][i]}) > 1]
+    steps = [i for i in (6, 7) if any(row[i] != "-" for row in rows)]
+    columns = [*counts, *steps]
     keep = [0, 1, 2, 3, *columns]
     head = (*say("unit_columns"), *say("step_columns"))
     shown = [[row[i] for i in keep] for row in rows]
     table = table_html([head[i] for i in keep], shown, numeric=(3,))
     said = [say("step", what=head[i].capitalize(), values=", ".join(sorted({r[i] for r in rows})))
-            for i in columns if len({r[i] for r in rows}) <= 3]  # fmt: skip
+            for i in steps if len({r[i] for r in rows}) <= 3]  # fmt: skip
     return Part(" ".join(said), table if columns else "", details=step_tables_html(report))
 
 

@@ -1,0 +1,122 @@
+"""Differences between repeats that one image makes, which a check of single images names already.
+
+The value of a repeat is the mean of its images, so one overexposed image can lift a whole repeat.
+:func:`of_named_images` finds the comparisons that reach no limit without the images named: they
+are told as a note beside the finding on the image (:func:`one_image_card`), and are no finding on
+the repeat. Every recorded value stays. Pure.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from morphobricks_normalization.repeat_comparison import RepeatComparison, compare_repeats
+
+from ._report_text import texts
+from .image_checks import image_checks
+from .report_page_design import named
+from .report_page_findings import SharedShift, other_differences, shared_shifts
+from .report_page_model import About, Action, PageInputs
+from .report_page_repeats import limit_text
+from .report_page_saturation import saturated
+
+say = texts("one_image")
+
+ONE_IMAGE = "repeat_shift_of_named_images"
+Key = tuple[str, str, str]
+"""The condition, the channel and the measure of a comparison."""
+
+
+def _key(c: RepeatComparison) -> Key:
+    return c.condition, c.channel, c.statistic
+
+
+def of_named_images(inputs: PageInputs) -> dict[Key, tuple[str, ...]]:
+    """Return the differences between repeats that are gone without the images named, with these.
+
+    An image a check of single images names, or a saturated one. A repeat that would then hold no
+    image is compared as it is.
+    """
+    intensity = inputs.findings.intensity
+    if intensity is None or not any(map(intensity.is_named, intensity.comparisons)):
+        return {}
+    checks = image_checks(inputs)
+    apart = {path for _, path, *_ in saturated(inputs)}
+    for result in (checks.channels, checks.less_sharp, checks.unlike):
+        apart |= {path for flag in result.flags for path in flag.images}
+    kept = [s for s in intensity.summaries if s.source_relative_path not in apart]
+    without = {_key(c): c for c in compare_repeats(kept)} if kept else {}
+    found = {}
+    for c in filter(intensity.is_named, intensity.comparisons):
+        other = without.get(_key(c))
+        if other is None or other.values.keys() != c.values.keys() or intensity.is_named(other):
+            continue
+        found[_key(c)] = tuple(
+            s.source_relative_path
+            for s in intensity.summaries
+            if s.source_relative_path in apart
+            and s.condition == c.condition
+            and s.biological_repeat in (c.lowest, c.highest)
+        )
+    return found
+
+
+def own_shifts(inputs: PageInputs) -> list[SharedShift]:
+    """Return the differences alike in every condition that no single image makes."""
+    intensity = inputs.findings.intensity
+    if intensity is None:
+        return []
+    known = of_named_images(inputs)
+    return [
+        s
+        for s in shared_shifts(inputs, intensity)
+        if not any(_key(c) in known for c in s.comparisons)
+    ]
+
+
+def own_differences(inputs: PageInputs) -> list[RepeatComparison]:
+    """Return the other differences between repeats that no single image makes."""
+    intensity = inputs.findings.intensity
+    if intensity is None:
+        return []
+    known = of_named_images(inputs)
+    return [c for c in other_differences(intensity, own_shifts(inputs)) if _key(c) not in known]
+
+
+def one_image_text(inputs: PageInputs, known: Mapping[Key, tuple[str, ...]] | None = None) -> str:
+    """Return the sentence on the images that make a difference between repeats; or ""."""
+    known = of_named_images(inputs) if known is None else known
+    if not known:
+        return ""
+    paths = sorted({path for paths in known.values() for path in paths})
+    names = named([path.rsplit("/", 1)[-1] for path in paths])
+    limit = limit_text(inputs.findings.intensity.settings.repeat_fold_limit)
+    channels = named(sorted({channel for _, channel, _ in known}))
+    return say("without", n=len(paths), names=names, channels=channels, limit=limit)
+
+
+def one_image_card(inputs: PageInputs) -> list[Action]:
+    """Return the note on repeats that differ by an image named already; none without any."""
+    if not (known := of_named_images(inputs)):
+        return []
+    paths = sorted({path for paths in known.values() for path in paths})
+    names = named([path.rsplit("/", 1)[-1] for path in paths])
+    channels = sorted({channel for _, channel, _ in known})
+    about = About(
+        ONE_IMAGE,
+        images=tuple(paths),
+        channels=tuple(channels),
+        conditions=tuple(sorted({condition for condition, *_ in known})),
+    )
+    told = say("card", names=names, channels=named(channels), without=one_image_text(inputs, known))
+    return [Action(**told, about=about, compare=False)]
+
+
+__all__ = [
+    "ONE_IMAGE",
+    "of_named_images",
+    "one_image_card",
+    "one_image_text",
+    "own_differences",
+    "own_shifts",
+]

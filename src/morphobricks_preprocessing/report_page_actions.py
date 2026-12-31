@@ -20,6 +20,7 @@ from morphobricks_normalization.issues import (
     REPEAT_INTENSITY_SHIFT,
     SATURATED_IMAGE,
 )
+from morphobricks_normalization.repeat_comparison import RepeatComparison
 
 from ._damaged_images import DAMAGED_CODE
 from ._report_text import texts
@@ -48,10 +49,9 @@ from .report_page_films import unseen_films
 from .report_page_findings import (
     UNLIKE_OTHERS,
     SharedShift,
+    beside_swaps,
     explained_by,
-    other_differences,
     repeats_about,
-    shared_shifts,
     standing_out,
     unexplained,
 )
@@ -59,10 +59,11 @@ from .report_page_front import in_named_series, no_interval_card, series_card, s
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_illumination import light_card
 from .report_page_image_checks import image_cards, zero_card
-from .report_page_imaging import background_card
+from .report_page_imaging import background_card, counts_title, differs_within_only
 from .report_page_masks import state_cards
 from .report_page_model import About, Action, PageInputs, scrub
 from .report_page_objects import objects_card
+from .report_page_one_image import one_image_card, own_differences, own_shifts
 from .report_page_outlines import alone_card, empty_times_card
 from .report_page_repeats import (
     MEDIAN,
@@ -88,6 +89,14 @@ ONLY_CHANNEL_UNLIKE, UNBALANCED = "only_channel_unlike_others", "unbalanced_imag
 MISSING_CHANNEL = "channel_missing_from_repeats"
 NAMED = 20
 """Images or folders named after one message at most."""
+
+
+def _about(inputs: PageInputs, found: Sequence[RepeatComparison]) -> About:
+    """Return differences between repeats as data, with the dimmest and the brightest of each."""
+    pairs = {
+        (inputs.repeat(c.condition, r), c.channel) for c in found for r in (c.lowest, c.highest)
+    }
+    return replace(repeats_about(found), pairs=tuple(sorted(pairs)))
 
 
 def _shift_action(
@@ -140,14 +149,14 @@ def _shift_action(
         measures=" and ".join(map(measure_name, shift.statistics)),
         n=1 + (count < len({s.condition for s in intensity.summaries})),
     )
-    return Action(title, found, steps, repeats_about(shift.comparisons), body)
+    return Action(title, found, steps, _about(inputs, shift.comparisons), body)
 
 
 def _other_repeats(
     inputs: PageInputs, intensity: IntensityReport, shifts: Sequence[SharedShift]
 ) -> list[Action]:
     """Return the card of the named differences that no shared shift covers."""
-    others = other_differences(intensity, shifts)
+    others = own_differences(inputs)
     if not others:
         return []
     limit = intensity.settings.repeat_fold_limit
@@ -192,7 +201,7 @@ def _other_repeats(
                 else ""
             ),
             body=list_html(items),
-            about=repeats_about(others),
+            about=_about(inputs, others),
         )
     ]
 
@@ -211,6 +220,10 @@ def _identity_actions(inputs: PageInputs) -> list[Action]:
     told, title = say("identity", n=n), say("swapped_title") if swaps else say("unlike_title")
     if one:
         told, title = say("only_channel", n=n), say("only_channel_title", n=n)
+    if swaps and (beside := beside_swaps(inputs)):
+        places = [" / ".join(inputs.place(unit)) for unit in sorted(beside)]
+        first, *rest = told["steps"]
+        told["steps"] = (first, say("beside_swap", n=len(places), places=named(places)), *rest)
     return [
         Action(
             **told,
@@ -224,6 +237,7 @@ def _identity_actions(inputs: PageInputs) -> list[Action]:
                 else next((f.code for f in left if f.code != UNLIKE_OTHERS), UNLIKE_OTHERS),
                 channels=tuple(channels),
                 conditions=tuple(f.unit[0] for f in left),
+                pairs=tuple((inputs.place(f.unit)[1], f.channel) for f in left),
             ),
         )
     ]
@@ -246,6 +260,7 @@ def _channels(inputs: PageInputs) -> list[Action]:
     ]
 
 
+PLANE_COUNTS = "different_plane_counts"
 ALIKE = (AXES_NOT_NAMED, "mask_outside_type_folder")
 """Warnings that cannot look like a difference between conditions: what was read is right."""
 
@@ -328,6 +343,8 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
         if code == UNPAIRED:
             about_code, title, advice = _unpaired(inputs)
             steps, one, about = [advice], True, replace(about, code=about_code)
+        if code == PLANE_COUNTS:
+            title = counts_title(inputs) or title
         counts = [(errors, "error"), (len(issues) - errors, "warning")]
         said = " and ".join(plural(n, word) for n, word in counts if n)
         cards.append(
@@ -338,7 +355,7 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
                 about,
                 messages_html([_said(i, with_action=not one) for i in issues], inputs.roots)
                 + note_html(say("in_tables", code=code)),
-                compare=code not in ALIKE,
+                compare=code not in ALIKE and not differs_within_only(inputs, code),
                 error=errors > 0,
             )
         )
@@ -354,13 +371,13 @@ def _of_intensity(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list[Act
     images, moving = standing_out(intensity), in_named_series(inputs)
     unseen = named(unseen_films(inputs, dark_points(inputs)))
     found += series_card([i for i in images if i.path in moving], len(intensity.summaries), unseen)
-    return found + _other_repeats(inputs, intensity, shifts)
+    return found + _other_repeats(inputs, intensity, shifts) + one_image_card(inputs)
 
 
 def actions(inputs: PageInputs) -> list[Action]:
     """Return every finding of the page, warnings and notes, in no particular order."""
     intensity, identity = inputs.findings.intensity, inputs.findings.identity
-    shifts = [] if intensity is None else shared_shifts(inputs, intensity)
+    shifts = own_shifts(inputs)
     stacks, handled = stacks_cards(inputs)
     handled |= told_codes(inputs)
     if intensity is not None:
@@ -386,4 +403,4 @@ def actions(inputs: PageInputs) -> list[Action]:
     ]
 
 
-__all__ = ["ONLY_CHANNEL_UNLIKE", "UNBALANCED", "actions"]
+__all__ = ["MISSING_CHANNEL", "ONLY_CHANNEL_UNLIKE", "UNBALANCED", "actions"]

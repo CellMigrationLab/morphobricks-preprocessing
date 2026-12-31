@@ -23,6 +23,7 @@ from .report_page_findings import recorded_value, warned_channels
 from .report_page_legends import repeat_ratios
 from .report_page_marks import csv_text, figure_html, number, svg_html, text_mark, tip_attribute
 from .report_page_model import PageInputs
+from .report_page_one_image import of_named_images, own_differences, own_shifts
 from .report_page_repeats import HIGH, LOW, MEDIAN, named_repeats
 
 say = texts("repeat_map")
@@ -192,6 +193,9 @@ def repeat_map(inputs: PageInputs) -> str:
     ]
     warned = warned_channels(inputs, inputs.findings.intensity)
     warned += sorted({place[2] for _, place in flagged})
+    single = of_named_images(inputs)  # a difference that one image makes warns of that image
+    own = {c.channel for c in own_differences(inputs)} | {s.channel for s in own_shifts(inputs)}
+    warned = [c for c in warned if c in own or c not in {channel for _, channel, _ in single}]
     return tabs_html("repeat-map", panels, "Channels", warned) if panels else ""
 
 

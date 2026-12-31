@@ -124,6 +124,7 @@ figure img { cursor: zoom-in; }
   padding: 12px 16px; min-width: 0; }
 .feature.figure-block { max-width: 900px; }
 .pl-plot { width: 100%; min-height: 360px; }
+.pl-room { overflow-x: auto; }
 details.legend { border: 0; border-left: 3px solid var(--link); background: var(--surface-2);
   padding: 6px 14px; margin: 8px 0; max-width: 130ch; font-size: 13.5px; }
 details.legend > summary { font-size: 13.5px; }

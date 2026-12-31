@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-12 images: 2 conditions, 3 biological repeats in each. 3 channels: DNA, AGP, Mito.
+12 images: 2 conditions, 3 biological repeats in each. 3 channels: DNA, AGP, Mito. No control is marked. Is DMSO the control?
 
 condition | repeat_01 | repeat_02 | repeat_03 | all images
 
@@ -30,7 +30,7 @@ Mito50 µm
 
 Mito field_01.tif · grey range 677 to 5,876
 
-**Legend: One image, in its first three channels together and in each channel**
+**Legend: One image of DMSO, repeat_01, in its first three channels together and in each channel**
 
 How to read this
 
@@ -38,13 +38,13 @@ The image was chosen by a rule, not because it is typical. Each colour is stretc
 
 For a figure legend
 
-One image, in its first three channels together and in each channel. In order: Whole image, DNA, AGP, Mito. Red, DNA; green, AGP; blue, Mito. The display range of each colour was stretched in each image. Scale bar, 50 µm.
+One image of DMSO, repeat_01, in its first three channels together and in each channel. In order: Whole image, DNA, AGP, Mito. Red, DNA; green, AGP; blue, Mito. The display range of each colour was stretched in each image. Scale bar, 50 µm. n = 1 image.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
 **Details**
 
-### Also noted (nothing to do for most experiments)
+### Also noted
 
 ### No control is marked. Is DMSO the control?
 
@@ -96,15 +96,17 @@ Every biological repeat has the number of images the description declares.
 
 3 things to check, the most serious first.
 
-- Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition
+- Mito: repeat_01 is the dimmest repeat in every condition (middle brightness and brightest pixels)
 
-- Repeats also differ in AGP, DNA
+- Repeats also differ in AGP, up to 1.81-fold (FK-866)
 
-- Saturated signal in 1 image
+- Saturated signal in 1 image (32 pixels)
 
 Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-Nothing found in: Were all my images read, with the right size?; Is any image there twice?; Do the masks belong to these images?
+11 of 12 images are named by no check of single images or masks.
+
+Nothing found in: the size and the pixel size of the files; the same file, the same pixels and the same field; mask files that do not fit their images, and outlines that follow no channel
 
 Not checked, or only in part: Are the channels tagged correctly?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Are my objects outlined and whole?
 
@@ -112,19 +114,21 @@ Not checked, or only in part: Are the channels tagged correctly?; Is the light e
 
 what was found | section | images | can look like a difference between conditions
 
-1 | Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition | Are my repeats and conditions imaged alike? | - | yes
+1 | Mito: repeat_01 is the dimmest repeat in every condition (middle brightness and brightest pixels) | Are my repeats and conditions imaged alike? | - | yes
 
-2 | Repeats also differ in AGP, DNA | Are my repeats and conditions imaged alike? | - | yes
+2 | Repeats also differ in AGP, up to 1.81-fold (FK-866) | Are my repeats and conditions imaged alike? | - | yes
 
-3 | Saturated signal in 1 image | Is the signal too bright or cut off? | 1 | yes
+3 | Saturated signal in 1 image (32 pixels) | Is the signal too bright or cut off? | 1 | yes
 
 4 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
 
-The findings marked “note” need nothing for most experiments.
+5 | DNA: a repeat differs from the others only by field_07.tif (note) | Are my repeats and conditions imaged alike? | 1 | no
+
+The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ✅ Nothing to check
 
-Nothing found in 12 of 12 images. Every image has 392 × 392 pixels (height × width). One pixel is 0.598 µm, so each shows 234 × 234 µm.
+Nothing found in: the size and the pixel size of the files (12 of 12 images). Every image has 392 × 392 pixels (height × width). One pixel is 0.598 µm, so each shows 234 × 234 µm.
 
 This assumes: the pixel size in the files, or the one you gave, is that of the microscope.
 
@@ -164,7 +168,7 @@ CYX | CYX | header | 1 | 12
 
 ## Are the channels tagged correctly? ➖ Partly checked
 
-Nothing found, but not every check could be made: too few images of the same condition, repeat and channel to compare with. AGP differs in the whole repeat repeat_03: see the section on repeats and conditions. Mito differs in the whole repeat repeat_01: see the section on repeats and conditions.
+Nothing found, but not every check could be made: too few images in each biological repeat to compare one with the others. One stain leaking into another channel was not looked for. AGP differs in a whole repeat (FK-866, repeat_03): see the section on repeats and conditions. Mito differs in a whole repeat (FK-866, repeat_01): see the section on repeats and conditions.
 
 DNA50 µm
 
@@ -178,7 +182,7 @@ Mito50 µm
 
 Mito field_03.tif · grey range 1,371 to 28,802
 
-**Legend: Another image, in each of its channels**
+**Legend: One image of FK-866, repeat_03, in each of its channels**
 
 How to read this
 
@@ -186,7 +190,7 @@ The image was chosen by a rule, not because it is typical. Each picture has its 
 
 For a figure legend
 
-Another image, in each of its channels. In order: DNA, AGP, Mito. Each image has its own display range (752 to 43,809; 1,060 to 38,023; 1,371 to 28,802). Scale bar, 50 µm.
+One image of FK-866, repeat_03, in each of its channels. In order: DNA, AGP, Mito. Each image has its own display range (752 to 43,809; 1,060 to 38,023; 1,371 to 28,802). Scale bar, 50 µm. n = 1 image.
 
 This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
 
@@ -258,61 +262,67 @@ Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log
 
 ## Are my repeats and conditions imaged alike? ⚠️ Please check
 
-2 things to check. The largest difference between the repeats of a condition is 5.38-fold (Mito, FK-866).
+2 things to check. The largest difference between the repeats of a condition is 5.38-fold (Mito, FK-866). Without field_07.tif, which is named by another check, the repeats differ less than 1.5-fold in DNA.
 
-DNA ⚠
+DNA
 
 **Legend: Biological repeats compared with each other, DNA**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The darker the blue, the larger the difference, up or down. Bold: named by a check. Only brightness and focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The stronger the colour, the larger the difference, up or down. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
 
 For a figure legend
 
-Biological repeats compared with each other, DNA. Each square is one biological repeat. Numbers and blue shades, mean of its images divided by the mean of the other repeats of the condition; darkest from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Biological repeats compared with each other, DNA. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
 
 AGP ⚠
+
+Amount of stain: FK-866, repeat_03 (0.34×). Not judged: this column has no limit and is shown to compare.
 
 **Legend: Biological repeats compared with each other, AGP**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The darker the blue, the larger the difference, up or down. Bold: named by a check. Only brightness and focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The stronger the colour, the larger the difference, up or down. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
 
 For a figure legend
 
-Biological repeats compared with each other, AGP. Each square is one biological repeat. Numbers and blue shades, mean of its images divided by the mean of the other repeats of the condition; darkest from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Biological repeats compared with each other, AGP. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
 
 Mito ⚠
+
+Focus: FK-866, repeat_03 (0.33×). Not judged: the focus of a repeat is judged from 5 images in each repeat on. Look at its images: are they blurred?
 
 **Legend: Biological repeats compared with each other, Mito**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The darker the blue, the larger the difference, up or down. Bold: named by a check. Only brightness and focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The stronger the colour, the larger the difference, up or down. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
 
 For a figure legend
 
-Biological repeats compared with each other, Mito. Each square is one biological repeat. Numbers and blue shades, mean of its images divided by the mean of the other repeats of the condition; darkest from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Biological repeats compared with each other, Mito. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
 
 ### What to do
 
-- Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition. Look up how Mito was stained and imaged in each repeat: staining batch, exposure, laser or lamp power.
+- Mito: repeat_01 is the dimmest repeat in every condition (middle brightness and brightest pixels). Compare the conditions within each repeat, so that this difference is not taken for one between conditions. Then look up how Mito was stained and imaged in each repeat: staining batch, exposure, laser or lamp power.
 
-- Repeats also differ in AGP, DNA. See the map of the repeats: which channel, which condition? The dimmest and the brightest repeat of each are named in the Details.
+- Repeats also differ in AGP, up to 1.81-fold (FK-866). See the map of the repeats: which channel, which condition? The dimmest and the brightest repeat of each are named in the Details.
 
-This assumes: all repeats were imaged with the same settings. Only then does a difference come from the staining or the biology.
+At the microscope: use the same exposure, light and gain for all repeats, and stain them alike.
+
+This assumes: all repeats were imaged with the same settings, which this page cannot see: equal brightness does not prove it. Only then does a difference come from the staining or the biology.
 
 **Details**
 
-### Mito: repeat_01 is the dimmest and repeat_03 the brightest repeat in every condition
+### Mito: repeat_01 is the dimmest repeat in every condition (middle brightness and brightest pixels)
 
-repeat_01 is the dimmest repeat in each of the 2 conditions compared. The brightest repeat is 2.33 to 5.38-fold brighter (brightest pixels). The largest difference is in FK-866: repeat_01 (4618) against repeat_03 (24856). Nothing here says which repeat is the unusual one. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. 1 warning of the channel-identity check concerns the same channel, in the dimmest or the brightest repeat.
+repeat_01 is the dimmest repeat in each of the 2 conditions compared. The brightest repeat is 2.33 to 5.38-fold brighter (brightest pixels). By this measure, repeat_03 is the brightest in each. The largest difference is in FK-866: repeat_01 (4618) against repeat_03 (24856). Nothing here says which repeat is the unusual one. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. 1 warning of the channel-identity check concerns the same channel, in the dimmest or the brightest repeat.
 
 What to do next
 
-- If the staining or the imaging differed, compare the conditions within each repeat, then see whether the difference is the same in every repeat.
+- If the staining or the imaging differed, see whether the difference between the conditions is the same in every repeat.
 
 - If neither differed, the samples themselves may differ. Keep the images and note the difference.
 
@@ -350,23 +360,31 @@ For each repeat shown: the image nearest its middle value. Pictures of one chann
 
 For a figure legend
 
-FK-866 in each repeat. In order: repeat_01, repeat_02, repeat_03. Channel: Mito. Display range 656 to 13,452, the same for all images. Scale bar, 50 µm.
+FK-866 in each repeat. In order: repeat_01, repeat_02, repeat_03. Channel: Mito. Display range 656 to 13,452, the same for all images. Scale bar, 50 µm. n = 3 images.
 
-### Repeats also differ in AGP, DNA
+### Repeats also differ in AGP, up to 1.81-fold (FK-866)
 
-3 differences of 1.5-fold or more between the repeats of the same condition. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. The middle brightness is that of whole images, so a repeat with more stained material per image is brighter even when all is stained the same.
+2 differences of 1.5-fold or more between the repeats of the same condition. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. The middle brightness is that of whole images, so a repeat with more stained material per image is brighter even when all is stained the same.
 
 What to do next
 
 - Look at the images of those repeats: less in the image, a different focus or a different staining?
 
-- If a repeat is faulty, you can leave it out. Repeats also differ when nothing is wrong.
+- If all images of a repeat are faulty, you can leave the repeat out. Repeats also differ when nothing is wrong.
 
 - AGP, middle brightness: 1.75-fold in FK-866
 
 - AGP, brightest pixels: 1.81-fold in FK-866
 
-- DNA, brightest pixels: 1.54-fold in FK-866
+### Also noted
+
+### DNA: a repeat differs from the others only by field_07.tif
+
+Without field_07.tif, which is named by another check, the repeats differ less than 1.5-fold in DNA. The value of a repeat is the mean of its images, so one image can change it.
+
+- Decide about this image. The other images of its repeat are not in question.
+
+This may come from another finding. Look there first: Saturated signal in 1 image (32 pixels) (FK-866/repeat_02/H04/field_07.tif)
 
 ### How bright the images of each condition are
 
@@ -380,7 +398,9 @@ Settings that differ between images, and the middle image's brightness. A differ
 
 Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
-The sharpness of the repeats was not compared for: no other repeat of the condition to compare with.
+The focus of the repeats was not judged everywhere: too few images in each repeat to judge the focus of a whole repeat.
+
+**Every value of the repeats (for image analysts)**
 
 ### The largest difference in each condition and channel
 
@@ -388,11 +408,11 @@ The sharpness of the repeats was not compared for: no other repeat of the condit
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The darker the blue, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 For a figure legend
 
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; darkest from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
 
 **Every comparison**
 
@@ -736,19 +756,15 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Not checked
 
-Not checked: fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
-
-This assumes: the sample lies at another place in each image, so that what stays at one place is the light.
+Not checked: fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
 **Details**
 
-Not assessed (repeats repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+Not assessed (repeats repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
 ## Is every image in focus? ➖ Not checked
 
-Not checked: too few images of the same condition, repeat and channel to compare with.
-
-This assumes: most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one that all images share, is mostly missed.
+Not checked: too few images in each biological repeat to compare one with the others.
 
 **Details**
 
@@ -1586,17 +1602,17 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ⚠️ Please check
 
-Saturated signal in 1 image. Saturated pixels: at most 0.021 % of an image (field_07.tif, Mito), 9.3 % of its signal.
+Saturated signal in 1 image (32 pixels). Saturated pixels: at most 9.3 % of the signal of an image (field_07.tif, Mito: 32 pixels).
 
 Mito50 µm
 
-Look at this one first field_07.tif · saturated, in red: 9.3 % of the signal, 0.021 % of the whole image · grey range 1,262 to 8,815
+Look at this one first field_07.tif · saturated, in red: 9.3 % of the signal · grey range 1,262 to 8,815
 
 Mito50 µm
 
 A typical one field_05.tif · grey range 1,262 to 8,815
 
-**Legend: An image a check names, beside a typical one**
+**Legend: Mito in 2 images**
 
 How to read this
 
@@ -1604,21 +1620,21 @@ On the left the image that differs most, on the right a typical one of the same 
 
 For a figure legend
 
-An image a check names, beside a typical one. In order: Look at this one first, A typical one. Channel: Mito. Display range 1,262 to 8,815, the same for all images. Scale bar, 50 µm.
+Mito in 2 images. In order: FK-866, repeat_02, saturated, in red: 9.3 % of the signal; FK-866, repeat_02, for comparison. Channel: Mito. Display range 1,262 to 8,815, the same for all images. Scale bar, 50 µm. n = 2 images.
 
 ### What to do
 
 - In these images the true brightness of this channel is higher than measured, so comparisons of brightness are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
 
-- If you image again: lower the exposure, the laser power or the detector gain until no pixel is at the highest value.
+At the microscope: lower the exposure, the laser power or the detector gain until no pixel is at the highest value.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
 **Details**
 
-### Saturated signal in 1 image
+### Saturated signal in 1 image (32 pixels)
 
-Many of the brightest pixels are at the highest value the files can hold, so their true brightness is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
+Many of the brightest pixels are at the highest value the files can hold, so their true brightness is lost. The signal is what is brighter than the image's own threshold; the empty background is left out. The number of the structures does not change by it.
 
 - FK-866/repeat_02/H04/field_07.tif, Mito: 9.3 % of the signal, 0.021 % of the whole image
 
@@ -1642,9 +1658,7 @@ Mito | 65,535 | FK-866/repeat_02/H04/field_07.tif | 32
 
 ## Which images are unlike the others? ➖ Not checked
 
-Not checked: too few images of the same condition, repeat and channel to compare with.
-
-This assumes: most images of a repeat are good. An image is only compared with the others of its condition and repeat.
+Not checked: too few images in each biological repeat to compare one with the others.
 
 **Details**
 
@@ -1662,7 +1676,7 @@ This assumes: most images of a repeat are good.
 
 For a figure legend
 
-AGP: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+AGP: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 DNA
 
@@ -1678,7 +1692,7 @@ This assumes: most images of a repeat are good.
 
 For a figure legend
 
-DNA: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+DNA: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 Mito ⚠
 
@@ -1694,7 +1708,7 @@ This assumes: most images of a repeat are good.
 
 For a figure legend
 
-Mito: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+Mito: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
@@ -2072,13 +2086,17 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ✅ Nothing to check
 
-Nothing found in 12 of 12 images. Images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share told is that of the larger image. Not found: a field imaged again mirrored or at another magnification, and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason.
+Nothing found in: the same file, the same pixels and the same field (12 of 12 images).
 
 This assumes: the bright spots of two different fields never lie in the same pattern.
 
-## Do the masks belong to these images? ✅ Nothing to check
+**Details**
 
-Nothing found in 24 of 24 mask files. Look at the outlines yourself: no check says that they are right.
+How the same field is looked for: images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share given for a pair is that of the larger image. Not found: a field imaged again mirrored or at another magnification, with its channels saved in another order, or with the channel that was compared exchanged for another; and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason. A repetitive staining or pattern (such as micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures.
+
+## Do the masks belong to these images? Nothing found
+
+Nothing found in: mask files that do not fit their images, and outlines that follow no channel (24 of 24 mask files). Look at the outlines yourself: no check says that they are right. Drawn here: Cells on AGP. The description does not say from which channel this mask was made, so the channel in which they stand out most is shown.
 
 AGP20 µm
 
@@ -2096,7 +2114,7 @@ Look for outlines of Cells, Nuclei that are merged, split, missing or drawn on t
 
 For a figure legend
 
-The outlines of the masks, on one image of each condition. In order: DMSO, FK-866. Channel: AGP. Yellow lines, outlines of Cells. Each image has its own display range (1,676 to 20,497; 1,185 to 11,334). Scale bar, 20 µm.
+The outlines of the masks, on one image of each condition. In order: DMSO, FK-866. Channel: AGP. Yellow lines, outlines of Cells. Each image has its own display range (1,676 to 20,497; 1,185 to 11,334). Scale bar, 20 µm. n = 2 images.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -2216,7 +2234,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ➖ Partly checked
 
-Nothing found, but not every check could be made: missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain; too few images of the same condition, repeat and channel to compare with. Outlines of Cells in the middle image: 41 (19 to 54); the border cuts 32 % of them.
+Nothing found, but not every check could be made: missing outlines were not looked for everywhere: too few images can be used, see Details; too few images in each biological repeat to compare one with the others. Merged, split and missing objects were not looked for. Outlines of Cells in an image, usually (and lowest to highest): 41 (19 to 54); the border cuts 32 % of them.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -2268,6 +2286,8 @@ How outlines are counted: one per label of the mask file. An outline that touche
 
 - Cells with no Nuclei inside: 58 of 451 (13 %).
 
+Missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain..
+
 **Suggested relationships**
 
 Computed by the mask step from the mask files the run recorded: the same paths, types, images and axes, with the fingerprints bound when their headers were read. Written to mask_relationships.json, SHA-256 CHECKSUM.
@@ -2300,17 +2320,11 @@ Suggestions from overlap evidence, not established biological relationships.
 
 ## What was not checked?
 
-- Are the channels tagged correctly? Not every check could be made: too few images of the same condition, repeat and channel to compare with.
+Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
 
-- Is the light even across the image? Not checked: fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
+Not in this run: Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
 
-- Is every image in focus? Which images are unlike the others? Not checked: too few images of the same condition, repeat and channel to compare with.
-
-- Are my objects outlined and whole? Not every check could be made: missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain; too few images of the same condition, repeat and channel to compare with.
-
-Not in this run: Z step and time step: this run has no Z-stacks and no films. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
-
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, and where on the plate an image was taken; blur in only part of an image (a gap between the cells gives the same values).
+No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate and in which order the images were taken, a stage that drifts, how much of the range of the detector the signal uses, and signal lost with depth; blur in only part of an image (a gap between the cells gives the same values).
 
 **Details**
 

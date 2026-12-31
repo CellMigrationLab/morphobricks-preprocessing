@@ -6,7 +6,7 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-16 images: 2 conditions, 1 biological repeat in each. 2 channels: DNA, Actin.
+16 images: 2 conditions, 1 biological repeat in each. 2 channels: DNA, Actin. No control is marked. Is DMSO the control?
 
 condition | day1 | all images
 
@@ -22,7 +22,7 @@ Actin20 µm
 
 Actin field_0.ome.tif · grey range 185 to 1,225
 
-**Legend: One image, in each of its channels**
+**Legend: One image of DMSO, day1, in each of its channels**
 
 How to read this
 
@@ -30,13 +30,21 @@ The image was chosen by a rule, not because it is typical. Each picture has its 
 
 For a figure legend
 
-One image, in each of its channels. In order: DNA, Actin. Each image has its own display range (184 to 3,509; 185 to 1,225). Scale bar, 20 µm.
+One image of DMSO, day1, in each of its channels. In order: DNA, Actin. Each image has its own display range (184 to 3,509; 185 to 1,225). Scale bar, 20 µm. n = 1 image.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
 **Details**
 
-### Also noted (nothing to do for most experiments)
+### Also noted
+
+### Only one biological repeat per condition: you can describe the conditions, not compare them
+
+Images of one repeat are alike because they come from one culture, animal or patient. So one repeat cannot show that a difference would come back.
+
+- If you have more repeats, put the images of each in a folder of its own, or describe them, then run preprocessing again.
+
+- If not, image more of them before you compare: three or more per condition.
 
 ### No control is marked. Is DMSO the control?
 
@@ -66,6 +74,8 @@ Every biological repeat has the number of images the description declares.
 
 ## What should I look at first?
 
+First: Only one biological repeat per condition: you can describe the conditions, not compare them.
+
 7 things to check, the most serious first.
 
 - 1 pair of images is the same file
@@ -78,13 +88,15 @@ Every biological repeat has the number of images the description declares.
 
 - Give the pixel size: 2 of 16 images have none
 
-- Saturated signal in 1 image
+- Saturated signal in 1 image (1,386 pixels)
 
 - 4 images are unlike the others of their repeat
 
 Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-Nothing found in: Is the light even across the image?
+10 of 16 images are named by no check of single images or masks.
+
+Nothing found in: dark corners and fixed shadows
 
 Not checked, or only in part: Are the channels tagged correctly?; Are my repeats and conditions imaged alike?; Is every image in focus?
 
@@ -102,13 +114,15 @@ what was found | section | images | can look like a difference between condition
 
 5 | Give the pixel size: 2 of 16 images have none | Were all my images read, with the right size? | 2 | yes
 
-6 | Saturated signal in 1 image | Is the signal too bright or cut off? | 1 | yes
+6 | Saturated signal in 1 image (1,386 pixels) | Is the signal too bright or cut off? | 1 | yes
 
 7 | 4 images are unlike the others of their repeat | Which images are unlike the others? | 4 | yes
 
-8 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
+8 | Only one biological repeat per condition: you can describe the conditions, not compare them (note) | What did I image? | - | no
 
-The findings marked “note” need nothing for most experiments.
+9 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
+
+The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
@@ -140,7 +154,7 @@ Without it, nothing in these images can be measured in micrometres. Whether all 
 
 What to do next
 
-- State it on the notebook's pixel size card, or type: morphobricks-preprocessing calibrate FOLDER --size . XY 0.5 um (with your folder and number).
+- State it on the notebook's pixel size card. On the command line: morphobricks-preprocessing calibrate FOLDER --size . XY NUMBER um (your folder and your number).
 
 - Run preprocessing again. No pixel value changes.
 
@@ -188,7 +202,7 @@ CYX | CYX | header | 1 | 16
 
 ## Are the channels tagged correctly? ➖ Partly checked
 
-Nothing found, but not every check could be made: fewer than 3 other wells or dishes of its pixel type have this channel. This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
+Nothing found, but not every check could be made: fewer than 3 other wells or dishes of its pixel type have this channel. One stain leaking into another channel was not looked for. This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
 
 DNA20 µm
 
@@ -198,7 +212,7 @@ Actin20 µm
 
 Actin field_6.ome.tif · grey range 445 to 1,483
 
-**Legend: Another image, in each of its channels**
+**Legend: One image of drug, day1, in each of its channels**
 
 How to read this
 
@@ -206,7 +220,7 @@ The image was chosen by a rule, not because it is typical. Each picture has its 
 
 For a figure legend
 
-Another image, in each of its channels. In order: DNA, Actin. Each image has its own display range (184 to 3,464; 445 to 1,483). Scale bar, 20 µm.
+One image of drug, day1, in each of its channels. In order: DNA, Actin. Each image has its own display range (184 to 3,464; 445 to 1,483). Scale bar, 20 µm. n = 1 image.
 
 This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
 
@@ -250,8 +264,6 @@ Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log
 
 Not checked: a condition needs two biological repeats with a signal to compare them.
 
-This assumes: all repeats were imaged with the same settings. Only then does a difference come from the staining or the biology.
-
 **Details**
 
 ### How bright the images of each condition are
@@ -268,15 +280,9 @@ Each repeat's value is the mean of its images' values, for the middle brightness
 
 Not compared, with one biological repeat: DMSO, drug.
 
-- Condition 'DMSO', channel Actin: biological repeats cannot be compared (fewer than 2 biological repeats): only 'day1' has values in this channel. The images of one repeat do not count as repeats.
+The focus of the repeats was not judged everywhere: no other repeat of the condition to compare with.
 
-- Condition 'DMSO', channel DNA: biological repeats cannot be compared (fewer than 2 biological repeats): only 'day1' has values in this channel. The images of one repeat do not count as repeats.
-
-- Condition 'drug', channel Actin: biological repeats cannot be compared (fewer than 2 biological repeats): only 'day1' has values in this channel. The images of one repeat do not count as repeats.
-
-- Condition 'drug', channel DNA: biological repeats cannot be compared (fewer than 2 biological repeats): only 'day1' has values in this channel. The images of one repeat do not count as repeats.
-
-The sharpness of the repeats was not compared for: no other repeat of the condition to compare with.
+**Every value of the repeats (for image analysts)**
 
 **Brightness of each image, by repeat**
 
@@ -466,7 +472,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ✅ Nothing to check
 
-Nothing found in 16 of 16 images. The darkest corner has more than 99 % of the brightness of the centre (Actin, repeat day1). With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named, and no shadow is looked for.
+Nothing found in: dark corners and fixed shadows (16 of 16 images). A tilted sample can look the same as uneven light. The darkest corner has more than 99 % of the brightness of the centre (Actin, repeat day1). With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named, and no shadow is looked for.
 
 100 %100 %100 %100 %
 
@@ -476,7 +482,7 @@ Repeat day1, Actin: usual brightness at each place. Black is 0.3 and white 1.2 t
 
 How to read this
 
-The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. The number in each corner is its brightness as a share of the centre; orange: under 80 %. No image is corrected or left out.
+The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the sample: look at the corners and at large areas. The number in each corner is its brightness as a share of the centre; orange: darker than the limit of the check. No image is corrected or left out.
 
 For a figure legend
 
@@ -502,7 +508,7 @@ day1 | Actin | 15 | 1.00 | not judged | -
 
 ## Is every image in focus? ➖ Partly checked
 
-Nothing found in 15 of 16 images. Not checked in the others: no value to compare, for example an image with almost nothing in it (1 image). An image with several channels is named only when two of them or more are less sharp. Images less sharp in one channel are listed in Details.
+Nothing found in: images with less than half of the fine detail of the others, for 15 of 16 images. Not checked in the others: no value to compare (1 image). Blur in a part of an image was not looked for. An image with several channels is named only when two of them or more are less sharp. Images less sharp in one channel are listed in Details.
 
 Actin20 µm
 
@@ -512,7 +518,7 @@ Actin20 µm
 
 A typical one field_0.ome.tif · grey range 445 to 1,481
 
-**Legend: The least sharp image beside a typical one**
+**Legend: Actin in 2 images**
 
 How to read this
 
@@ -520,7 +526,7 @@ On the left the image that differs most, on the right a typical one of the same 
 
 For a figure legend
 
-The least sharp image beside a typical one. In order: The least sharp image, A typical one. Channel: Actin. Display range 445 to 1,481, the same for all images. Scale bar, 20 µm.
+Actin in 2 images. In order: drug, day1, Actin: 94 % of the usual sharpness; drug, day1, for comparison. Channel: Actin. Display range 445 to 1,481, the same for all images. Scale bar, 20 µm. n = 2 images.
 
 This assumes: most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one that all images share, is mostly missed.
 
@@ -964,17 +970,17 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ⚠️ Please check
 
-Saturated signal in 1 image. Saturated pixels: at most 5.4 % of an image (field_3.ome.tif, DNA), 100 % of its signal.
+Saturated signal in 1 image (1,386 pixels). Saturated pixels: at most 100 % of the signal of an image (field_3.ome.tif, DNA: 1,386 pixels).
 
 DNA20 µm
 
-Look at this one first field_3.ome.tif · saturated, in red: 100 % of the signal, 5.4 % of the whole image · grey range 184 to 3,282
+Look at this one first field_3.ome.tif · saturated, in red: 100 % of the signal · grey range 184 to 3,585
 
-DNA20 µm
+DNA
 
-A typical one field_7.ome.tif · grey range 184 to 3,282
+A typical one field_5.ome.tif · grey range 184 to 3,585 · no scale bar: pixel size not known
 
-**Legend: An image a check names, beside a typical one**
+**Legend: DNA in 2 images**
 
 How to read this
 
@@ -982,21 +988,21 @@ On the left the image that differs most, on the right a typical one of the same 
 
 For a figure legend
 
-An image a check names, beside a typical one. In order: Look at this one first, A typical one. Channel: DNA. Display range 184 to 3,282, the same for all images. Scale bar, 20 µm.
+DNA in 2 images. In order: DMSO, day1, saturated, in red: 100 % of the signal; DMSO, day1, for comparison. Channel: DNA. Display range 184 to 3,585, the same for all images. Scale bar, 20 µm; none where the pixel size is not known. n = 2 images.
 
 ### What to do
 
 - In these images the true brightness of this channel is higher than measured, so comparisons of brightness are not reliable. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge.
 
-- If you image again: lower the exposure, the laser power or the detector gain until no pixel is at the highest value.
+At the microscope: lower the exposure, the laser power or the detector gain until no pixel is at the highest value.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
 **Details**
 
-### Saturated signal in 1 image
+### Saturated signal in 1 image (1,386 pixels)
 
-Many of the brightest pixels are at the highest value the files can hold, so their true brightness is lost. The signal is what is brighter than the image's own threshold; the empty background is left out.
+Many of the brightest pixels are at the highest value the files can hold, so their true brightness is lost. The signal is what is brighter than the image's own threshold; the empty background is left out. The number of the structures does not change by it.
 
 - DMSO/day1/field_3.ome.tif, DNA: 100 % of the signal, 5.4 % of the whole image
 
@@ -1018,7 +1024,7 @@ DNA | 65,535 | DMSO/day1/field_3.ome.tif | 1,386
 
 ## Which images are unlike the others? ⚠️ Please check
 
-4 images are unlike the others of their repeat. The most frequent reason is a gap in the cells, or fewer or more cells than in the other images, and no fault.
+4 images are unlike the others of their repeat. The most frequent reason is that the image holds fewer or more cells or structures than the others, and no fault.
 
 DNA20 µm
 
@@ -1044,7 +1050,7 @@ Actin20 µm
 
 A typical one in Actin field_0.ome.tif · grey range 445 to 1,481
 
-**Legend: Images a check names, the first beside a typical one**
+**Legend: DNA, Actin in 6 images**
 
 How to read this
 
@@ -1052,17 +1058,17 @@ On the left the image that differs most, on the right a typical one of the same 
 
 For a figure legend
 
-Images a check names, the first beside a typical one. In order: Look at this one first (DNA), A typical one (DNA), Number 2 (Actin), Number 3 (DNA), Number 4 (Actin), A typical one in Actin. Channels: DNA, Actin. One display range for each channel (DNA, 184 to 3,585; Actin, 445 to 1,481). Scale bar, 20 µm; none where the pixel size is not known.
+DNA, Actin in 6 images. In order: DMSO, day1 (DNA); DMSO, day1, for comparison (DNA); drug, day1 (Actin); DMSO, day1 (DNA); drug, day1 (Actin); drug, day1, for comparison (Actin). Channels: DNA, Actin. One display range for each channel (DNA, 184 to 3,585; Actin, 445 to 1,481). Scale bar, 20 µm; none where the pixel size is not known. n = 6 images.
 
 ### What to do
 
-- Look at the image beside the typical one: debris, a bubble, another focus, or other cells?
+- Look at the image beside the typical one: debris, a bubble, a hole, another focus, or another part of the sample?
 
 - If the image is faulty, leave it out and note why. If the cells differ, keep it.
 
 - To leave it out, list it under “Exclude images” in the notebook, or add --exclude IMAGE on the command line, then run preprocessing again.
 
-This may come from another finding, at least for what is in brackets. Look there first: 1 pair of images is the same file (drug/day1/field_7.ome.tif)
+This may come from another finding. Look there first: 1 pair of images is the same file (drug/day1/field_7.ome.tif); Saturated signal in 1 image (1,386 pixels) (DMSO/day1/field_3.ome.tif)
 
 This assumes: most images of a repeat are good. An image is only compared with the others of its condition and repeat.
 
@@ -1098,7 +1104,7 @@ This assumes: most images of a repeat are good.
 
 For a figure legend
 
-Actin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. Empty squares, no ratio: no value, a value of 0 or below, or too few grey levels. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+Actin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. Empty squares, no ratio: no value, a value of 0 or below, or too few grey levels. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 DNA ⚠
 
@@ -1114,7 +1120,7 @@ This assumes: most images of a repeat are good.
 
 For a figure legend
 
-DNA: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+DNA: brightest pixels of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, 99.8th percentile of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 ### Images that stand out, not counted as unlike the others
 
@@ -1336,7 +1342,7 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ⚠️ Please check
 
-1 pair of images is the same file. Only 14 of 16 images were checked: another pixel size than the rest, or none known, so not compared with the rest (2 images). Images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share told is that of the larger image. Not found: a field imaged again mirrored or at another magnification, and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason.
+1 pair of images is the same file. Only 13 of 16 images were checked: almost no signal, or too few things in the image to tell one field from another (1 image); another pixel size than the rest, or none known, so not compared with the rest (2 images).
 
 Actin20 µm
 
@@ -1354,7 +1360,7 @@ The two pictures of a row are a pair. The line below each names its folder; the 
 
 For a figure legend
 
-Images that are there twice, side by side. In order: DMSO/day1, drug/day1. Channel: Actin. Display range 185 to 1,233, the same for all images. Scale bar, 20 µm.
+Images that are there twice, side by side. In order: DMSO/day1, drug/day1. Channel: Actin. Display range 185 to 1,233, the same for all images. Scale bar, 20 µm. n = 2 images.
 
 ### What to do
 
@@ -1374,9 +1380,11 @@ where | channel or mask | what was found
 
 DMSO/day1/field_1.ome.tif = drug/day1/field_7.ome.tif | - | the same file
 
+How the same field is looked for: images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share given for a pair is that of the larger image. Not found: a field imaged again mirrored or at another magnification, with its channels saved in another order, or with the channel that was compared exchanged for another; and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason. A repetitive staining or pattern (such as micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures.
+
 ## Do the masks belong to these images? ⚠️ Please check
 
-The outlines of Cells, Nuclei may not match the image in 3 images. Look at the outlines yourself: no check says that they are right.
+The outlines of Cells, Nuclei may not match the image in 3 images. Drawn here: Cells on Actin, Nuclei on DNA. The description does not say from which channel these masks were made, so the channel in which they stand out most is shown.
 
 Actin20 µm
 
@@ -1410,7 +1418,7 @@ Look for outlines of Cells, Nuclei that are merged, split, missing or drawn on t
 
 For a figure legend
 
-The outlines of the masks, on one image of each condition. In order: DMSO (Actin, Cells), DMSO (DNA, Nuclei), DMSO (DNA, Nuclei), drug (Actin, Cells), DMSO (Actin, Cells), drug (Actin, Cells). Channels: Actin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (184 to 215; 184 to 215; 184 to 3,620; 185 to 1,233; 185 to 1,225; 445 to 1,481). Scale bar, 20 µm.
+The outlines of the masks, on one image of each condition. In order: DMSO (Actin, Cells), DMSO (DNA, Nuclei), DMSO (DNA, Nuclei), drug (Actin, Cells), DMSO (Actin, Cells), drug (Actin, Cells). Channels: Actin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (184 to 215; 184 to 215; 184 to 3,620; 185 to 1,233; 185 to 1,225; 445 to 1,481). Scale bar, 20 µm. n = 5 images.
 
 ### What to do
 
@@ -1420,7 +1428,7 @@ The outlines of the masks, on one image of each condition. In order: DMSO (Actin
 
 - If they lie on the objects but many objects have none, correct the segmentation before you count or measure.
 
-This may come from another finding, at least for what is in brackets. Look there first: 1 pair of images is the same file (drug/day1/field_7.ome.tif)
+This may come from another finding. Look there first: 1 pair of images is the same file (drug/day1/field_7.ome.tif)
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -1556,7 +1564,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ⚠️ Please check
 
-Many Cells may have no outline in drug. Outlines of Cells in the middle image: 6 (3 to 9); the border cuts 33 % of them.
+Many Cells may have no outline in drug. Outlines of Cells in an image, usually (and lowest to highest): 6 (3 to 9); the border cuts 33 % of them.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -1662,17 +1670,11 @@ Suggestions from overlap evidence, not established biological relationships.
 
 ## What was not checked?
 
-- Are the channels tagged correctly? Not every check could be made: fewer than 3 other wells or dishes of its pixel type have this channel.
+Each section marked “Not checked” or “Partly checked” says what could not be checked, and why.
 
-- Are my repeats and conditions imaged alike? Not checked: a condition needs two biological repeats with a signal to compare them.
+Not in this run: Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
 
-- Is every image in focus? 15 of 16 images checked: no value to compare, for example an image with almost nothing in it (1 image).
-
-- Is any image there twice? 14 of 16 images checked: another pixel size than the rest, or none known, so not compared with the rest (2 images).
-
-Not in this run: Z step and time step: this run has no Z-stacks and no films. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
-
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, and where on the plate an image was taken; blur in only part of an image (a gap between the cells gives the same values).
+No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate and in which order the images were taken, a stage that drifts, how much of the range of the detector the signal uses, and signal lost with depth; blur in only part of an image (a gap between the cells gives the same values).
 
 **Details**
 

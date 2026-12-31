@@ -97,7 +97,7 @@ def test_the_run_and_the_mask_step_name_each_planted_fault_and_nothing_else(faul
 def test_ordinary_images_stay_silent_and_the_page_says_what_was_looked_at(tmp_path):
     inputs, html = page_of(tmp_path, {**group("ctrl"), **group("drug", seed=5)})
     assert copied(inputs) == zero_card(inputs) == []
-    assert "Nothing found in 12 of 12 images" in section_of(inputs, "twice")
+    assert "(12 of 12 images)" in section_of(inputs, "twice")
     assert row_of(inputs, "twice").mark == "ok"
 
 

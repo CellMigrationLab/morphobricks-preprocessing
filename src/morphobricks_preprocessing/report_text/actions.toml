@@ -52,6 +52,10 @@ of_this_kind = "{said} of this kind."
 read_messages = "Read the messages in the Details, and what each asks for."
 in_tables = "Recorded by the run as {code}."
 
+beside_swap = """
+The other {n:well/wells} of this repeat {n:was/were} probably imaged the same way: look at them before you
+correct anything ({places})."""
+
 [repeats]
 title = "Repeats {shifts}differ in {more}, up to {most}-fold ({where})"
 steps = [
@@ -60,7 +64,9 @@ See the map of the repeats: which channel, which condition? The dimmest and the 
 each are named in the Details.""",
     """
 Look at the images of those repeats: less in the image, a different focus or a different staining?""",
-    "If a repeat is faulty, you can leave it out. Repeats also differ when nothing is wrong.",
+    """
+If all images of a repeat are faulty, you can leave the repeat out. Repeats also differ when nothing is
+wrong.""",
 ]
 
 [only_channel]
