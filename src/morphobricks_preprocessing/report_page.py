@@ -13,7 +13,6 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from functools import cache
 from pathlib import Path
 
 from ._report_text import texts
@@ -83,7 +82,6 @@ NO_ROOM = say("no_room")
 TITLE = say("title")
 
 
-@cache
 @dataclass(frozen=True)
 class Report:
     """The page, and what is recorded beside it: the findings its list was drawn from."""

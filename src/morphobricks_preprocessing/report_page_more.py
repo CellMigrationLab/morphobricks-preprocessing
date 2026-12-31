@@ -83,7 +83,8 @@ def qc_section(inputs: PageInputs, figures: Figures) -> Section:
     )
     if blocks:
         body += note_html(say("qc_blocks"))
-    panels = [(metric_info(m).name, _metric_panel(m, rows, figures, inputs)) for m in metrics]
+    noted = list(zip(rows, _notes(rows), strict=True))
+    panels = [(metric_info(m).name, _metric_panel(m, noted, figures, inputs)) for m in metrics]
     body += tabs_html("qc", panels, "Metrics")
     blank = sum(1 for r in rows if r.qc.reasons)
     headline = say("qc_answer", metrics=len(metrics), planes=len(rows))
@@ -91,15 +92,31 @@ def qc_section(inputs: PageInputs, figures: Figures) -> Section:
     return Section("qc", say("qc_title"), (), headline, *reading, body)
 
 
-def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: PageInputs) -> str:
-    """Return one metric's panel: what it is, its blanks, one figure per channel."""
+def _notes(rows: Sequence[QcRow]) -> list[str]:
+    """Return what the point of each row says of its plane, made once for all metrics."""
+    deep = any((r.identity[_Z], r.identity[_T]) != ("0", "0") for r in rows)  # films or Z-stacks
+    in_blocks, notes = say("read_blocks"), []
+    for row in rows:
+        z, t = int(row.identity[_Z]) + 1, int(row.identity[_T]) + 1
+        note = [say("plane_place", z=z, t=t)] if deep else []
+        notes.append(", ".join(note + [in_blocks] * row.read_in_blocks))
+    return notes
+
+
+def _metric_panel(
+    metric: str, noted: Sequence[tuple[QcRow, str]], figures: Figures, inputs: PageInputs
+) -> str:
+    """Return one metric's panel: what it is, its blanks, one figure per channel.
+
+    ``noted`` are the rows, each with what its point says of the plane (:func:`_notes`).
+    """
     info = metric_info(metric)
     head = (
         f"<p><strong>{esc(info.name)}</strong> (<code>{esc(metric)}</code>, "
         f"{esc(info.value_range)}): {esc(info.definition)}</p>"
         f'<p class="note">{esc(info.limits)}</p>'
     )
-    reasons = Counter(why for r in rows for m, why in r.qc.reasons if m == metric)
+    reasons = Counter(why for r, _ in noted for m, why in r.qc.reasons if m == metric)
     if reasons:
         head += note_html(
             say("blank_recorded_reasons")
@@ -107,19 +124,13 @@ def _metric_panel(metric: str, rows: Sequence[QcRow], figures: Figures, inputs: 
             + "."
         )
     by_channel: dict[str, dict[tuple[str, str], list[Point]]] = defaultdict(dict)
-    deep = any((r.identity[_Z], r.identity[_T]) != ("0", "0") for r in rows)  # films or Z-stacks
-    for row in rows:
+    for row, note in noted:
         value = getattr(row.qc, metric, None)
         if value is None:
             continue
         key = (row.identity[_CONDITION], row.identity[_REPEAT])
-        z, t = int(row.identity[_Z]) + 1, int(row.identity[_T]) + 1
-        note = [say("plane_place", z=z, t=t)] * deep + [say("read_blocks")] * row.read_in_blocks
         point = Point(
-            float(value),
-            figures.name(row.relative_path),
-            ", ".join(note),
-            in_blocks=row.read_in_blocks,
+            float(value), figures.name(row.relative_path), note, in_blocks=row.read_in_blocks
         )
         by_channel[row.key[1]].setdefault(key, []).append(point)
     if not by_channel:

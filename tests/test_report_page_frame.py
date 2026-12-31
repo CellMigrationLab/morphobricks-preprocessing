@@ -1,11 +1,13 @@
 """Every section of the report page: a question, a short answer, what shows it, how to read it."""
 
+import gc
+import weakref
 from dataclasses import replace
 
 import pytest
 
 from morphobricks_preprocessing.report_kit import reading_html, table_html
-from morphobricks_preprocessing.report_page import _overviews, _sections
+from morphobricks_preprocessing.report_page import _overviews, _sections, render_report
 from morphobricks_preprocessing.report_page_data import csv_link
 from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_pooled import conditions_overview
@@ -83,3 +85,12 @@ def test_no_repeat_is_named_where_nobody_described_them(inputs):
 
 def test_nothing_to_look_at_is_no_all_clear_where_checks_were_not_made(inputs):
     assert "but some checks were not made" in experiment_card(inputs, ())
+
+
+def test_a_page_is_not_kept_once_it_is_written(inputs):
+    made = [render_report(replace(inputs, written_by=f"version {i}"), ()) for i in range(2)]
+    kept = [weakref.ref(report) for report in made]
+    assert made[0].page != made[1].page
+    del made
+    gc.collect()
+    assert [ref() for ref in kept] == [None, None]
