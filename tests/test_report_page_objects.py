@@ -115,7 +115,7 @@ def test_the_card_names_the_images_with_few_whole_objects(inputs):
     assert "001.tif" in rows[1] and '<td class="num">9</td><td class="num">14</td>' in rows[1]
     assert "An outline that touches the image border is cut, not whole" in how_counted(page)
     assert "One in several pieces is one outline." in how_counted(page)
-    assert SPECKS in card.body
+    assert SPECKS in how_counted(page)
     assert "time" not in text(card)
     for word in ("object", "quality", "statistic"):
         assert word not in text(card).lower()

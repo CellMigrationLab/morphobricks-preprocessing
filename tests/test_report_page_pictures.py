@@ -20,7 +20,6 @@ from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.content_memo import REUSE, ContentMemo
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
-from morphobricks_preprocessing.image_checks_model import Flag
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.planes import PlaneMemoryError
 from morphobricks_preprocessing.preview_render import outline
@@ -36,13 +35,9 @@ from morphobricks_preprocessing.report_page_model import (
     Picture,
     Shot,
 )
-from morphobricks_preprocessing.report_page_pair import MORE, pair_figure, pair_shots
+from morphobricks_preprocessing.report_page_pair import MORE
 from morphobricks_preprocessing.report_page_sections import HOME
-from morphobricks_preprocessing.report_page_shots import (
-    FIELDS,
-    field_shots,
-    plan,
-)
+from morphobricks_preprocessing.report_page_shots import FIELDS, field_shots, plan
 from morphobricks_preprocessing.report_page_source import mask_page, recorded_page_inputs
 from morphobricks_preprocessing.run import mask_step
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
@@ -322,20 +317,6 @@ def test_the_pictures_of_a_group_share_their_grey_range(run, inputs):
         inputs, [both[0], replace(both[1], lead=True)], run.experiment, None
     )
     assert {(p.low, p.high) for p in led.values()} == {(one["a1"].low, one["a1"].high)}
-
-
-def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_channel(inputs):
-    one, two = "DNA", "ACTIN"
-    flags = [Flag((f"{i}.tif",), c, typical="a.tif") for i, c in enumerate((one, two, one, two))]
-    planned = pair_shots(inputs, "k", flags)
-    assert [s.key for s in planned] == ["k-0", "k-typical", "k-1", "k-typical-ACTIN", "k-2", "k-3"]
-    assert [s.key for s in planned if s.lead] == ["k-typical", "k-typical-ACTIN"]
-    assert {(s.group, s.channels) for s in planned} == {("k-DNA", (one,)), ("k-ACTIN", (two,))}
-    made = {s.key: Picture(s, png=b"x", low=1.0, high=9.0) for s in planned}
-    said = [(flag, f"{flag.channel}: score") for flag in flags]
-    figure, legend = pair_figure(replace(inputs, pictures=made), "k", said)
-    assert figure.count("<strong>A typical one") == 2 and "A typical one in ACTIN" in figure
-    assert "share the display range of the typical one" in legend
 
 
 def test_a_picture_over_its_size_takes_the_next_whole_reduction(run, inputs, monkeypatch):

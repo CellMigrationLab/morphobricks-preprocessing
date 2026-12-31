@@ -2,10 +2,12 @@
 
 import re
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from morphobricks_preprocessing import report_page_legends as legends
+from morphobricks_preprocessing.image_checks_model import Flag
 from morphobricks_preprocessing.report_kit_style import CSS
 from morphobricks_preprocessing.report_page_gallery import (
     Shown,
@@ -15,6 +17,7 @@ from morphobricks_preprocessing.report_page_gallery import (
 )
 from morphobricks_preprocessing.report_page_marks import csv_text
 from morphobricks_preprocessing.report_page_model import NO_REPEATS, DrawnMask, Picture, Shot
+from morphobricks_preprocessing.report_page_pair import pair_figure, pair_shots
 
 
 @pytest.mark.parametrize(
@@ -146,3 +149,17 @@ def test_every_legend_of_a_plot_says_that_no_test_was_made():
     assert "Red circles" in drawn[0] and "Red circles" not in legends.points("T", {("A", "r"): 1})
     assert "three images or more" in drawn[1] and "n = 2 to 3 biological repeats" in drawn[3]
     assert "biological repeats were not described" in drawn[6]
+
+
+def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_channel():
+    one, two = "DNA", "ACTIN"
+    flags = [Flag((f"{i}.tif",), c, typical="a.tif") for i, c in enumerate((one, two, one, two))]
+    planned = pair_shots(None, "k", flags)
+    assert [s.key for s in planned] == ["k-0", "k-typical", "k-1", "k-typical-ACTIN", "k-2", "k-3"]
+    assert [s.key for s in planned if s.lead] == ["k-typical", "k-typical-ACTIN"]
+    assert {(s.group, s.channels) for s in planned} == {("k-DNA", (one,)), ("k-ACTIN", (two,))}
+    made = {s.key: Picture(s, png=b"x", low=1.0, high=9.0) for s in planned}
+    said = [(flag, f"{flag.channel}: score") for flag in flags]
+    figure, legend = pair_figure(SimpleNamespace(pictures=made), "k", said)
+    assert figure.count("<strong>A typical one") == 2 and "A typical one in ACTIN" in figure
+    assert "share the display range of the typical one" in legend

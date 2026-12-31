@@ -72,11 +72,11 @@ Every biological repeat has the number of images the description declares.
 
 Tubulin20 µm
 
-DMSO film.ome.tif · time point 1 · Tubulin · grey range 184 to 1,861
+DMSO film.ome.tif · Tubulin · time point 1 · grey range 184 to 1,861
 
 Tubulin20 µm
 
-drug film.ome.tif · time point 1 · Tubulin · grey range 184 to 1,862
+drug film.ome.tif · Tubulin · time point 1 · grey range 184 to 1,862
 
 **Legend: One image of each condition**
 
@@ -300,7 +300,19 @@ Each repeat's value is the mean of its images' values, for the middle brightness
 
 The sharpness of the repeats was not compared for: films have no such check.
 
-### Every comparison
+### The largest difference in each condition and channel
+
+**Legend: Differences between the biological repeats**
+
+How to read this
+
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The darker the blue, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+
+For a figure legend
+
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; darkest from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+
+**Every comparison**
 
 condition | channel | measurement | fold | dimmest | brightest | flagged
 
@@ -311,6 +323,8 @@ drug | Tubulin | brightest pixels | 1.09 | day2 (1907) | day1 (2083) | no
 DMSO | Tubulin | middle brightness | 1 | day1 (202) | day1 (202) | no
 
 drug | Tubulin | middle brightness | 1 | day1 (202) | day1 (202) | no
+
+**Brightness of each image, by repeat**
 
 Tubulin
 
@@ -370,7 +384,7 @@ For a figure legend
 
 Tubulin: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. n = 3 biological repeats per condition. No statistical test was performed.
 
-### Brightness of each repeat, by condition
+**Brightness of each repeat, by condition**
 
 Tubulin
 
@@ -394,18 +408,6 @@ drug | 3 | 36 | 202 | 202
 
 All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
 
-### The largest difference in each condition and channel
-
-**Legend: Differences between the biological repeats**
-
-How to read this
-
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The darker the blue, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
-
-For a figure legend
-
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; darkest from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
-
 ## Is the light even across the image? ➖ Not checked
 
 Not checked: fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
@@ -424,7 +426,7 @@ This assumes: most images of a repeat are sharp: each is compared with them only
 
 **Details**
 
-### Sharpness of each image (for image analysts)
+**Sharpness of each image (for image analysts)**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -798,7 +800,7 @@ Tubulin: middle brightness of each image, compared within each condition. Each s
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
-### Other measures of each image (for image analysts)
+**Other measures of each image (for image analysts)**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 

@@ -82,7 +82,7 @@ Every biological repeat has the number of images the description declares.
 
 - Saturated signal in 1 image
 
-Before you compare conditions: 7 of these can look like a difference between conditions, or hide one.
+Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
 Nothing found in: Is the light even across the image?
 
@@ -278,6 +278,10 @@ Not compared, with one biological repeat: DMSO, drug.
 
 The sharpness of the repeats was not compared for: no other repeat of the condition to compare with.
 
+### The largest difference in each condition and channel
+
+**Brightness of each image, by repeat**
+
 Actin
 
 This figure needs JavaScript; its numbers are in the table below it.
@@ -418,7 +422,7 @@ For a figure legend
 
 DNA: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. n = 1 biological repeat per condition. No statistical test was performed.
 
-### Brightness of each repeat, by condition
+**Brightness of each repeat, by condition**
 
 Actin
 
@@ -462,11 +466,11 @@ drug | 1 | 8 | 200 | 200
 
 All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more.
 
-### The largest difference in each condition and channel
-
 ## Is the light even across the image? ✅ Nothing to check
 
 Nothing found in 16 of 16 images. The darkest corner has more than 99 % of the brightness of the centre.
+
+100 %100 %100 %100 %
 
 Repeat day1, Actin: usual brightness at each place. Black is 0.3 and white 1.2 times the centre.
 
@@ -474,7 +478,7 @@ Repeat day1, Actin: usual brightness at each place. Black is 0.3 and white 1.2 t
 
 How to read this
 
-The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. No image is corrected or left out.
+The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. The number in each corner is its brightness as a share of the centre; orange: under 80 %. No image is corrected or left out.
 
 For a figure legend
 
@@ -504,27 +508,27 @@ Nothing found in 15 of 16 images. Not checked in the others: no value to compare
 
 Actin20 µm
 
-The least sharp image field_6.ome.tif · Actin: 94 % of the usual sharpness · grey range 445 to 1,483
+The least sharp image field_6.ome.tif · Actin: 94 % of the usual sharpness · grey range 445 to 1,481
 
 Actin20 µm
 
-A typical one field_0.ome.tif · grey range 445 to 1,483
+A typical one field_0.ome.tif · grey range 445 to 1,481
 
 **Legend: The least sharp image beside a typical one**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Pictures of one channel share one display range, so their brightness can be compared.
+On the left the image that differs most, on the right a typical one of the same repeat. Pictures of one channel share the display range of the typical one, so their brightness can be compared. A much brighter image has white areas. Enlarge a picture to read more.
 
 For a figure legend
 
-The least sharp image beside a typical one. In order: The least sharp image, A typical one. Channel: Actin. Display range 445 to 1,483, the same for all images. Scale bar, 20 µm.
+The least sharp image beside a typical one. In order: The least sharp image, A typical one. Channel: Actin. Display range 445 to 1,481, the same for all images. Scale bar, 20 µm.
 
 This assumes: most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one that all images share, is mostly missed.
 
 **Details**
 
-### Sharpness of each image (for image analysts)
+**Sharpness of each image (for image analysts)**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -966,21 +970,21 @@ Saturated signal in 1 image.
 
 DNA20 µm
 
-Look at this one first field_3.ome.tif · 100 % of the signal, 5.4 % of the whole image · grey range 184 to 65,535
+Look at this one first field_3.ome.tif · 100 % of the signal, 5.4 % of the whole image · grey range 184 to 3,282
 
 DNA20 µm
 
-A typical one field_7.ome.tif · grey range 184 to 65,535 · dim on the grey range it shares: a weak signal can still look black here
+A typical one field_7.ome.tif · grey range 184 to 3,282
 
 **Legend: An image a check names, beside a typical one**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Pictures of one channel share one display range, so their brightness can be compared. Pixels that are cut off are orange. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Pictures of one channel share the display range of the typical one, so their brightness can be compared. A much brighter image has white areas. Enlarge a picture to read more. Pixels that are cut off are orange. Orange frame: an image that a check names.
 
 For a figure legend
 
-An image a check names, beside a typical one. In order: Look at this one first, A typical one. Channel: DNA. Display range 184 to 65,535, the same for all images. Scale bar, 20 µm.
+An image a check names, beside a typical one. In order: Look at this one first, A typical one. Channel: DNA. Display range 184 to 3,282, the same for all images. Scale bar, 20 µm.
 
 ### What to do
 
@@ -1022,33 +1026,37 @@ DNA | 65,535 | DMSO/day1/field_3.ome.tif | 1,386
 
 DNA20 µm
 
-Look at this one first field_2.ome.tif · DNA: stands out in evenness, amount of stain, stain against background, texture, brightness; brightest pixels 0.06× · grey range 184 to 65,535 · dim on the grey range it shares: a weak signal can still look black here
+Look at this one first field_2.ome.tif · DNA: stands out in evenness, amount of stain, stain against background, texture, brightness; brightest pixels 0.06× · grey range 184 to 3,509 · dim on the grey range it shares: a weak signal can still look black here
 
 DNA20 µm
 
-A typical one field_0.ome.tif · grey range 184 to 65,535 · dim on the grey range it shares: a weak signal can still look black here
+A typical one field_0.ome.tif · grey range 184 to 3,509
 
 Actin20 µm
 
-Number 2 field_4.ome.tif · Actin: stands out in evenness, stain against background, texture, brightness; middle brightness no ratio: a value is 0 or below · grey range 0 to 1,233
+Number 2 field_4.ome.tif · evenness, stain against background, texture, brightness · Actin: stands out in evenness, stain against background, texture, brightness; middle brightness no ratio: a value is 0 or below · grey range 445 to 1,457
 
 DNA20 µm
 
-Number 3 field_3.ome.tif · DNA: stands out in evenness, stain against background, texture, brightness; brightest pixels at least 19× · grey range 184 to 65,535
+Number 3 field_3.ome.tif · evenness, stain against background, texture, brightness · DNA: stands out in evenness, stain against background, texture, brightness; brightest pixels at least 19× · grey range 184 to 3,509
 
 Actin20 µm
 
-Number 4 field_7.ome.tif · Actin: stands out in evenness, stain against background, brightness · grey range 0 to 1,233
+Number 4 field_7.ome.tif · evenness, stain against background, brightness · Actin: stands out in evenness, stain against background, brightness · grey range 445 to 1,457
+
+Actin20 µm
+
+A typical one in Actin field_1.ome.tif · grey range 445 to 1,457
 
 **Legend: Images a check names, the first beside a typical one**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Pictures of one channel share one display range, so their brightness can be compared. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Pictures of one channel share the display range of the typical one, so their brightness can be compared. A much brighter image has white areas. Enlarge a picture to read more. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Orange frame: an image that a check names.
 
 For a figure legend
 
-Images a check names, the first beside a typical one. In order: Look at this one first (DNA), A typical one (DNA), Number 2 (Actin), Number 3 (DNA), Number 4 (Actin). Channels: DNA, Actin. Each image has its own display range (184 to 65,535; 184 to 65,535; 0 to 1,233; 184 to 65,535; 0 to 1,233). Scale bar, 20 µm.
+Images a check names, the first beside a typical one. In order: Look at this one first (DNA), A typical one (DNA), Number 2 (Actin), Number 3 (DNA), Number 4 (Actin), A typical one in Actin. Channels: DNA, Actin. Each image has its own display range (184 to 3,509; 184 to 3,509; 445 to 1,457; 184 to 3,509; 445 to 1,457; 445 to 1,457). Scale bar, 20 µm.
 
 ### What to do
 
@@ -1080,7 +1088,7 @@ drug/day1/field_7.ome.tif | Actin: stands out in evenness, stain against backgro
 
 At least, at most: one of the two values is the highest the files can hold, so the difference can be larger.
 
-Actin
+Actin ⚠
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Actin: 2 images, and 1 image as a whole of the 4 flagged
 
@@ -1096,7 +1104,7 @@ For a figure legend
 
 Actin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; darkest from 2.4-fold. Black frame, image flagged by any check of this channel or of the whole image. Empty squares, no ratio: no value, a value of 0 or below, or too few grey levels. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
-DNA
+DNA ⚠
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 3 images, and 1 image as a whole
 
@@ -1134,7 +1142,7 @@ drug/day1/field_2.ome.tif | brightness (-)
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
-### Other measures of each image (for image analysts)
+**Other measures of each image (for image analysts)**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -1442,7 +1450,7 @@ What to do next
 
 Seen by comparing the pixels inside and outside the outlines in every channel. It is not a warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were wrong, this page could not see it.
 
-### Cells
+Cells ⚠
 
 Shown on Actin, where inside and outside the outlines differ most; yellow lines.
 
@@ -1450,7 +1458,7 @@ Actin20 µm
 
 drug field_6.ome.tif · Cells on Actin · the image these outlines follow least · grey range 445 to 1,483
 
-### Nuclei
+Nuclei ⚠
 
 Shown on DNA, where inside and outside the outlines differ most; light blue lines.
 
@@ -1622,6 +1630,8 @@ Per image: the middle image; in brackets, the lowest and the highest.
 
 Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. “No warning” in the table is about the outlines only: a condition can have another finding, such as its background.
 
+**How the outlines are counted**
+
 - Cells: whole outlines in the middle image: DMSO 5, drug 2 (single images: 1 to 8); in the middle image the border cuts 33 % of them
 
 - Nuclei: whole outlines in the middle image: DMSO 9, drug about 8 (single images: 7 to 9); the image border cuts some outlines, but usually none in an image
@@ -1632,7 +1642,7 @@ How outlines are counted: one per label of the mask file. An outline that touche
 
 - Nuclei: the image border cuts 8 of 144 outlines (6 %).
 
-### Suggested relationships
+**Suggested relationships**
 
 Computed by the mask step from the mask files the run recorded: the same paths, types, images and axes, with the fingerprints bound when their headers were read. Written to mask_relationships.json, SHA-256 CHECKSUM.
 
