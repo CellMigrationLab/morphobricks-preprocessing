@@ -166,7 +166,7 @@ def test_channels_exchanged_in_one_image_are_named(odd):
 def test_the_same_field_is_named_when_moved_and_dimmer(odd):
     (flag,) = image_checks(odd).same_field.flags
     assert flag.images == ("ctrl/r1/d1/3.tif", "ctrl/r2/d1/again.tif")
-    assert flag.score >= image_twice.ALIKE and flag.pair.rank == 1 and not flag.pair.same_unit
+    assert flag.score >= image_twice.ALIKE and flag.pair.rank == 1
 
 
 def test_a_turned_copy_is_named_by_its_pixels_and_only_there(odd):
@@ -185,7 +185,7 @@ def test_a_copied_file_is_named_once(odd):
         (flag,) = checks.same_file.flags
     else:
         flag = next(f for f in checks.same_pixels.flags if f.images == both)
-    assert flag.images == both and flag.pair.same_unit
+    assert flag.images == both and flag.pair.rank == 3
 
 
 def test_a_finding_says_what_it_is_about(odd):

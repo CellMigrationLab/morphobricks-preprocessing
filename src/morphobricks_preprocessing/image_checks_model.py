@@ -45,11 +45,6 @@ class Pair:
         levels = (self.conditions, self.repeats, self.wells)
         return next((i for i, (a, b) in enumerate(levels) if a != b), 3)
 
-    @property
-    def same_unit(self) -> bool:
-        """Whether both are of one imaging unit."""
-        return self.rank == 3
-
 
 @dataclass(frozen=True)
 class Flag:

@@ -63,7 +63,7 @@ def _not_all(row: Row) -> str:
     if cover.partly:
         return say("not_every", why=why)
     if not cover.done:
-        return say("no_check_beside", total=cover.total, unit=unit, why=why)
+        return say("no_check_beside", why=why)
     return say("rest", done=cover.done, total=cover.total, unit=unit, why=why)
 
 
