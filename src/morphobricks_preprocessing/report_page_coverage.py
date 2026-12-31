@@ -23,6 +23,7 @@ from .image_checks import image_checks, not_checked_texts
 from .image_checks_model import CheckResult
 from .image_type import RGB
 from .manifest_volume import VOLUME
+from .report_page_design import several_channels
 from .report_page_film_checks import LEAST_ODD, judged_films
 from .report_page_films import films
 from .report_page_illumination import is_in
@@ -66,8 +67,8 @@ def _planes(
     planes, total = _paths(inputs), len(inputs.manifest.files)
     reasons = []
     if not colour and inputs.manifest.image_type == RGB:
-        done, reasons = (), [say("colour_unchecked")]
-    elif planes - set(done):
+        return Coverage(0, total, (say("colour_unchecked"),), off=True)
+    if planes - set(done):
         reasons = list(why)
     if len(planes) < total:
         zarr = any(p.endswith(".zarr") for p in _paths(inputs, stacks=True))
@@ -84,15 +85,20 @@ def read(inputs: PageInputs) -> Coverage:
 
 
 def channels(inputs: PageInputs) -> Coverage:
-    """Count the channels of each well or dish, compared with the same channel in the others."""
+    """Count the channels of each well or dish, compared with the same channel in the others.
+
+    One channel, or a colour image, has none that could be exchanged.
+    """
+    if not several_channels(inputs):
+        return Coverage(0, 0)
     identity = inputs.findings.identity
     if identity is None:
-        return _planes(inputs, (), [inputs.findings.reason], colour=False)
+        return _planes(inputs, (), [inputs.findings.reason])
     left = {n.unit for n in identity.not_checked}
     seen = {s.unit for s in identity.signatures} - left if identity.compared else set()
     done = [f.relative_path for f in inputs.manifest.files if f.labels in seen]
     why = list(dict.fromkeys(n.reason for n in identity.not_checked)) or [say("few_units")]
-    units = _planes(inputs, done, why, colour=False)
+    units = _planes(inputs, done, why)
     return _all_of(units, coverage_of(image_checks(inputs).channels))
 
 
@@ -129,7 +135,8 @@ def light(inputs: PageInputs) -> Coverage:
 
 def focus(inputs: PageInputs) -> Coverage:
     """Count the sharpness of each image, compared with the others of its repeat."""
-    return coverage_of(image_checks(inputs).less_sharp)
+    found = coverage_of(image_checks(inputs).less_sharp)
+    return replace(found, off=inputs.manifest.image_type == RGB)
 
 
 def bright(inputs: PageInputs) -> Coverage:
@@ -151,7 +158,10 @@ def unlike(inputs: PageInputs) -> Coverage:
 def twice(inputs: PageInputs) -> Coverage:
     """Count each image, compared with every other: as a file, by its pixels and by its field."""
     checks = image_checks(inputs)
-    return _all_of(*map(coverage_of, (checks.same_file, checks.same_pixels, checks.same_field)))
+    found = _all_of(*map(coverage_of, (checks.same_file, checks.same_pixels, checks.same_field)))
+    if not found.partly:
+        return found
+    return replace(found, why=(say("only_copies", why="; ".join(found.why)),))
 
 
 def of_films(inputs: PageInputs) -> Coverage:
@@ -192,8 +202,8 @@ def objects(inputs: PageInputs) -> Coverage:
         return Coverage(0, len(masked), (OTHER_MASKS if ran else NOT_YET,))
     done, names = masked.intersection(*(c.objects for c in counts)), [c.name for c in counts]
     why = [say("no_count")] if done < masked else []
-    if missing := not_compared(inputs, names):  # missing outlines, not looked for everywhere
-        why.append(missing)
+    if not_compared(inputs, names):  # missing outlines, not looked for everywhere
+        why.append(say("missing_outlines"))
         left = {c for m in outlined(inputs, names) for c in m.left_out}
         done -= {f.relative_path for f in inputs.manifest.files if f.labels[0] in left}
     number = image_checks(inputs).outline_number

@@ -11,6 +11,7 @@ no setting is changed here.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
@@ -37,7 +38,9 @@ from .report_page_design import (
     messages_html,
     named,
     names_card,
+    one_repeat_card,
     repeats_by_condition,
+    several_channels,
     sort_issues,
 )
 from .report_page_film_checks import dark_points, odd_card, steady_card
@@ -81,6 +84,7 @@ say = texts("actions")
 
 ONE_TITLE = {TISSUE_MOSTLY_LOST: say("one_thin")}
 """The title of a check's card when it names one image, where it differs."""
+ONLY_CHANNEL_UNLIKE, UNBALANCED = "only_channel_unlike_others", "unbalanced_images"
 MISSING_CHANNEL = "channel_missing_from_repeats"
 NAMED = 20
 """Images or folders named after one message at most."""
@@ -95,12 +99,15 @@ def _shift_action(
     size = f"{low}-fold" if low == high else say("fold", low=low, high=high)
     most = shift.ends()[1]
     count = len(shift.comparisons)
+    brightest = {inputs.repeat(c.condition, c.highest) for c in shift.comparisons}
+    also = say("shift_brightest", repeat=brightest.pop()) if len(brightest) == 1 else ""
     found = say(
         "shift_found",
         repeat=shift.repeat,
         count=count,
         size=size,
         statistic=measure_name(shift.statistic),
+        also=also,
         condition=inputs.condition(most.condition),
         lowest=repeat_value(inputs, most, most.lowest),
         highest=repeat_value(inputs, most, most.highest),
@@ -126,11 +133,13 @@ def _shift_action(
             title = f"{inputs.condition(condition)} in {part}"
             body += f"<h3>{esc(title)}</h3>{shown}"
             body += pictures_legend(title, items, say("shift_pictures"))
-    brightest = {inputs.repeat(c.condition, c.highest) for c in shift.comparisons}
-    also = say("shift_brightest", repeat=brightest.pop()) if len(brightest) == 1 else ""
-    title = say("shift_every_condition", channel=shift.channel, repeat=shift.repeat, also=also)
-    if count < len({s.condition for s in intensity.summaries}):
-        title += " compared"
+    title = say(
+        "shift_every_condition",
+        channel=shift.channel,
+        repeat=shift.repeat,
+        measures=" and ".join(map(measure_name, shift.statistics)),
+        n=1 + (count < len({s.condition for s in intensity.summaries})),
+    )
     return Action(title, found, steps, repeats_about(shift.comparisons), body)
 
 
@@ -164,7 +173,13 @@ def _other_repeats(
     more = named(channels)
     return [
         Action(
-            **say("repeats", shifts="also " if shifts else "", more=more),
+            **say(
+                "repeats",
+                shifts="also " if shifts else "",
+                more=more,
+                most=fold_text(max(others, key=lambda c: c.fold or 0.0), limit),
+                where=named(sorted({inputs.condition(c.condition) for c in others})),
+            ),
             found=say(
                 "repeats_found",
                 n=len(others),
@@ -192,16 +207,21 @@ def _identity_actions(inputs: PageInputs) -> list[Action]:
         return []
     swaps = any(f.code != UNLIKE_OTHERS for f in left)
     channels = sorted({f.channel for f in left})
-    title = say("swapped_title") if swaps else say("unlike_title")
+    n, one = len({f.unit for f in left}), not several_channels(inputs)
+    told, title = say("identity", n=n), say("swapped_title") if swaps else say("unlike_title")
+    if one:
+        told, title = say("only_channel", n=n), say("only_channel_title", n=n)
     return [
         Action(
-            **say("identity", n=len({f.unit for f in left})),
+            **told,
             title=f"{title}: {named(channels)}",
             body=messages_html(
                 [i.message for i in finding_issues(left, identity.settings)], inputs.roots
             ),
             about=About(
-                next((f.code for f in left if f.code != UNLIKE_OTHERS), UNLIKE_OTHERS),
+                ONLY_CHANNEL_UNLIKE
+                if one
+                else next((f.code for f in left if f.code != UNLIKE_OTHERS), UNLIKE_OTHERS),
                 channels=tuple(channels),
                 conditions=tuple(f.unit[0] for f in left),
             ),
@@ -276,6 +296,17 @@ def _unpaired(inputs: PageInputs) -> tuple[str, str, str]:
     return UNPAIRED, say("not_in_every_condition"), said + PAIR
 
 
+def _unbalanced(inputs: PageInputs, issues: Sequence[Mapping]) -> str:
+    """Return the title that says which repeats have fewer or more images, and how many."""
+    count = Counter("/".join(f.labels[:2]) for f in inputs.manifest.files)
+    place = {"/".join(f.labels[:2]): inputs.place(f.labels)[:2] for f in inputs.manifest.files}
+    alone = len(set(place.values())) == len({condition for condition, _ in place.values()})
+    named_here = [p for p in dict.fromkeys(p for i in issues for p in i["paths"]) if p in place]
+    names = {p: place[p][0] if alone else ", ".join(place[p]) for p in named_here}
+    each = [f"{count[p]:,} in {name}" for p, name in names.items()]
+    return say("unbalanced", each=named(each)) if each else ""
+
+
 def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
     """Return a card per code for every recorded warning or error without one of its own."""
     found: dict[str, list[dict]] = {}
@@ -292,6 +323,8 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
         if code == DAMAGED_CODE:
             files = [path.rsplit("/", 1)[-1] for i in issues for path in i["paths"]]
             title = say("damaged", n=len(files), names=named(files))
+        if code == UNBALANCED:
+            title = _unbalanced(inputs, issues) or title
         if code == UNPAIRED:
             about_code, title, advice = _unpaired(inputs)
             steps, one, about = [advice], True, replace(about, code=about_code)
@@ -341,7 +374,7 @@ def actions(inputs: PageInputs) -> list[Action]:
     if gaps := _channels(inputs):
         handled.add(MISSING_CHANNEL)
     return [
-        *(*split_files(inputs), *control_card(inputs)),
+        *(*split_files(inputs), *one_repeat_card(inputs), *control_card(inputs)),
         *(*unread, *size_card(inputs), *stacks, *no_interval_card(inputs)),
         *(*_identity_actions(inputs), *names_card(inputs), *gaps),
         *(*_of_intensity(inputs, shifts), *background_card(inputs), *light_card(inputs)),
@@ -353,4 +386,4 @@ def actions(inputs: PageInputs) -> list[Action]:
     ]
 
 
-__all__ = ["actions"]
+__all__ = ["ONLY_CHANNEL_UNLIKE", "UNBALANCED", "actions"]

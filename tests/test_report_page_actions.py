@@ -70,7 +70,8 @@ def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     other = replace(same, unit=Unit("A", "day1", "single"))
     report = ChannelIdentityReport(findings=(same, other))
     found = with_findings(inputs, intensity(DIM_DAY), report)
-    shown = card(found, "DNA: day2 is the dimmest and day1 the brightest repeat in every condition")
+    shown = card(found, "DNA: day2 is the dimmest repeat in every condition (brightest pixels)")
+    assert "By this measure, day1 is the brightest in each." in shown.found
     assert ": day2 (300) against day1 (900)" in shown.found
     assert "each of the 2 conditions compared" in shown.found
     assert "2.67 to" not in shown.found and "3-fold brighter" in shown.found
@@ -94,14 +95,14 @@ def test_no_card_names_a_cause_or_an_unusual_repeat(inputs):
 def test_a_condition_that_was_not_compared_is_not_claimed(inputs):
     values = {**DIM_DAY, "C": {"day1": [(100, 900)]}}
     found = with_findings(inputs, intensity(values))
-    assert card(found, "DNA:").title.endswith("in every condition compared")
+    assert card(found, "DNA:").title.endswith("in every condition compared (brightest pixels)")
     (shift,) = shared_shifts(found, found.findings.intensity)
     shots = shift_shots(found, found.findings.intensity, shift, 0)
     shown = replace(found, pictures={s.key: Picture(s, png=b"x") for _, s in shots})
-    assert card(shown, "DNA:").title.endswith("in every condition compared")
+    assert card(shown, "DNA:").title.endswith("in every condition compared (brightest pixels)")
     two = {c: {r: DIM_DAY["A"][r] for r in ("day1", "day2")} for c in "ABCD"}
     shown = replace(with_findings(inputs, intensity(two)), pictures=shown.pictures)
-    assert card(shown, "DNA:").title.endswith("in every condition")
+    assert card(shown, "DNA:").title.endswith("in every condition (brightest pixels)")
 
 
 def test_a_difference_not_found_everywhere_is_its_own_card(inputs):
@@ -237,7 +238,8 @@ def test_a_missing_pixel_size_and_a_saturated_image_have_their_cards(inputs):
     report = summaries_report(full, IntensityCheckSettings())
     shown = " ".join(a.found for a in actions(with_findings(inputs, report)))
     assert "true brightness is lost" in shown
-    assert "Saturated signal in 2 images" in titles(with_findings(inputs, report))
+    (named,) = [t for t in titles(with_findings(inputs, report)) if t.startswith("Saturated")]
+    assert named.startswith("Saturated signal in 2 images (") and "pixels)" in named
     assert "no_intensity_spread" not in shown  # a code is no word of a card
 
 
@@ -373,7 +375,7 @@ def test_a_page_over_its_size_keeps_the_list_without_dead_links(inputs, monkeypa
     assert 'id="figure-data"' in figures
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1000)
     tiny = render_page(found, ())
-    assert "DNA: day2 is the dimmest and day1 the brightest repeat in every condition" in tiny
+    assert "DNA: day2 is the dimmest repeat in every condition (brightest pixels)" in tiny
     ids = set(re.findall(r'id="([^"]+)"', tiny))
     assert set(re.findall(r'href="#([^"]+)"', tiny)) <= ids
 

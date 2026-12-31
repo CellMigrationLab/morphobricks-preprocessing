@@ -8,7 +8,8 @@ named, and no shadow is looked for."""
 uneven_light_fixed_shadows = "Uneven light and fixed shadows"
 how = """
 The usual brightness at each place of the image, over all the images of one biological repeat
-and channel. The sample differs from image to image; dirt and uneven light stay. The
+and channel. The sample differs from image to image; dirt and uneven light stay. Small spots are most often
+the sample: look at the corners and at large areas. The
 number in each corner is its brightness as a share of the centre; orange: under 80 %. No image is
 corrected or left out."""
 no_room = "The picture was left out to keep the page within its size limit."

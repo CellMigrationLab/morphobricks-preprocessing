@@ -102,7 +102,7 @@ def test_the_page_says_the_planes_the_z_step_and_what_was_not_computed(two_stack
 
 def test_a_check_that_no_stack_had_is_never_said_to_be_fine(two_stacks):
     _, page = two_stacks
-    for key in ("channels", "alike", "light", "bright", "unlike"):
+    for key in ("alike", "light", "bright", "unlike"):
         assert NO_CHECK in section(page, key)
         assert "Nothing to check" not in section(page, key)
     assert "has no rows" not in text(page)
@@ -185,7 +185,7 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
     _, page = page_of(tmp_path, images)
     told = text(page)
     assert "This run holds both Z-stacks and plane images" in told
-    for key in ("channels", "alike", "light", "bright", "unlike"):
+    for key in ("alike", "light", "bright", "unlike"):
         assert NO_CHECK in section(page, key) and "Nothing to check" not in section(page, key)
     assert "Nothing found in 1 of 2 images" in section(page, "bright")
     assert "1 Z-stack not included" in section(page, "alike")

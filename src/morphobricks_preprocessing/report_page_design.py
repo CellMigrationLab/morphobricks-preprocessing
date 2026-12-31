@@ -15,10 +15,11 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from ._report_text import texts
 from .description_rules import SINGLE
+from .image_type import RGB
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc, folded, note_html
-from .report_page_model import About, Action, PageInputs, scrub
+from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs, scrub
 from .validation import plural
 
 say = texts("design")
@@ -115,6 +116,14 @@ def condition_text(inputs: PageInputs, condition: str) -> str:
     return NO_CONDITION if condition == SINGLE else inputs.condition(condition)
 
 
+def sample_text(inputs: PageInputs, path: str) -> str:
+    """Return the condition and the biological repeat of an image, as far as they are described."""
+    labels = next((f.labels for f in inputs.manifest.files if f.relative_path == path), None)
+    if labels is None:
+        return ""
+    return ", ".join(p for p in inputs.place(labels)[:2] if p not in (ALL_IMAGES, NO_REPEATS))
+
+
 def repeats_question(inputs: PageInputs) -> str:
     """Return the question to ask when the repeats were not described; empty otherwise."""
     most = Counter(f.labels[0] for f in inputs.manifest.files).most_common(1)
@@ -126,6 +135,11 @@ def repeats_question(inputs: PageInputs) -> str:
 def channel_orders(inputs: PageInputs) -> list[tuple[str, ...]]:
     """Return the distinct lists of channels, each in the order of the file."""
     return sorted({tuple(f.channel_ids) for f in inputs.manifest.files})
+
+
+def several_channels(inputs: PageInputs) -> bool:
+    """Return whether two channels could be mistaken for each other; never in a colour image."""
+    return inputs.manifest.image_type != RGB and any(len(c) > 1 for c in channel_orders(inputs))
 
 
 def left_out_note(inputs: PageInputs) -> str:
@@ -179,7 +193,7 @@ def _fewer_repeats(channel: str, fewer: Mapping[str, tuple[int, int]], condition
     least = min(n for n, _ in fewer.values())
     if least < MIN_REPRODUCIBLE:
         few = (
-            say("one_repeat")
+            say("a_repeat")
             if least == 1
             else say("fewer_biological_repeats", min_reproducible=MIN_REPRODUCIBLE)
         )
@@ -222,6 +236,27 @@ def control_card(inputs: PageInputs) -> list[Action]:
         return []
     which = " or ".join(names) if len(names) < 3 else say("one_of", names=named(names))
     return [Action(**say("control", which=which), about=About("no_control_marked"), compare=False)]
+
+
+ONE_REPEAT = "one_repeat_per_condition"
+
+
+def one_repeat_card(inputs: PageInputs) -> list[Action]:
+    """Return the note that conditions have one biological repeat or one image; none without any."""
+    images = Counter(f.labels[0] for f in inputs.manifest.files)
+    repeats = {c: len({f.labels[1] for f in inputs.manifest.files if f.labels[0] == c})
+               for c in images}  # fmt: skip
+    few = sorted(c for c, n in repeats.items() if n < 2)
+    if not few:
+        return []
+    title = say("no_repeats") if undescribed_repeats(inputs) else say("one_repeat")
+    if sum(images.values()) == len(images):
+        title = say("one_image")
+    title = title[len(images) > 1]
+    if len(few) < len(images):
+        title = say("some_repeats", names=named([condition_text(inputs, c) for c in few]))
+    about = About(ONE_REPEAT, conditions=tuple(few))
+    return [Action(**say("few_repeats", title=title), about=about, compare=False)]
 
 
 def names_card(inputs: PageInputs) -> list[Action]:
@@ -312,6 +347,8 @@ __all__ = [
     "NOTE_CODES",
     "NAMED_AT_MOST",
     "channel_orders",
+    "ONE_REPEAT",
+    "ONE_REPEAT",
     "control_card",
     "design_text",
     "messages_html",
@@ -324,6 +361,8 @@ __all__ = [
     "undescribed_repeats",
     "shown_repeats",
     "repeats_by_condition",
+    "sample_text",
+    "several_channels",
     "sort_issues",
     "technical_repeats",
 ]

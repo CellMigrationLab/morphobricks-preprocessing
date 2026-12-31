@@ -20,16 +20,6 @@ from .validation import plural
 
 say = texts("depth")
 
-ROWS = 20
-"""Rows of a table at most; the card says how many are left out."""
-
-
-def first_rows(headers: tuple[str, ...], rows: list[tuple], numeric: range) -> str:
-    """Return a table of the first :data:`ROWS` rows, and how many are left out."""
-    left = len(rows) - ROWS
-    note = note_html(say("more_not_listed", left=left)) if left > 0 else ""
-    return table_html(headers, rows[:ROWS], numeric=numeric) + note
-
 
 def copies_text(inputs: PageInputs) -> str:
     """Return whether neighbouring slices are alike, in one sentence for the section."""
@@ -58,10 +48,10 @@ def copies_card(inputs: PageInputs) -> list[Action]:
     return [
         Action(
             **say("copies", stacks=stacks, same=same, pairs=pairs),
-            body=first_rows(
+            body=table_html(
                 say("copies_columns"),
                 rows,
-                range(2, 4),
+                numeric=range(2, 4),
             ),
             about=About(
                 "same_slice_twice",
@@ -94,10 +84,10 @@ def ends_card(inputs: PageInputs) -> list[Action]:
     return [
         Action(
             **say("cut", every="; ".join(every)),
-            body=first_rows(
+            body=table_html(
                 say("cut_columns"),
                 rows,
-                range(2, 7),
+                numeric=range(2, 7),
             )  # fmt: skip
             + note_html(say("cut_note", percent=100 * limit)),
             about=About("objects_cut_by_stack", masks=tuple(names), conditions=tuple(cut)),

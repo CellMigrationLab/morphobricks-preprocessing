@@ -17,9 +17,12 @@ from morphobricks_normalization.issues import (
 from ._report_text import texts
 from .image_checks import beside_text, image_checks
 from .image_checks_model import Flag
+from .image_type import RGB
 from .intensity import describe_settings
 from .manifest_volume import VOLUME
 from .report_kit import list_html, note_html
+from .report_page_design import named as listed
+from .report_page_design import sample_text
 from .report_page_findings import flagged_measures, shared_shifts
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_image_checks import flag_table, stands_out_table, zero_text
@@ -49,7 +52,7 @@ def _messages(inputs: PageInputs, code: str) -> list[str]:
 def focus_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the least sharp image beside a typical one, also when it is sharp enough."""
     checks = image_checks(inputs)
-    calm = None if checks.less_sharp.flags else say("least_sharp")
+    calm = "" if checks.less_sharp.flags else say("least_sharp")
     pair = pair_figure(inputs, "focus", sharp_flags(inputs), calm=calm)
     details = ""
     if table := flag_table(inputs, checks.less_sharp_in_one_channel):
@@ -88,10 +91,15 @@ def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
         details += f"<h3>{say('stands_out')}</h3>{note_html(say('stands_out_note'))}{table}"
     if smaller := smaller_text(inputs.findings.smaller, inputs.limits):
         details += note_html(smaller)
+    if loose := {sample_text(inputs, path) for path in image_checks(inputs).unlike.loose}:
+        details += note_html(say("no_standard", where=listed(sorted(loose))))
     details += list_html(_messages(inputs, IMAGE_OUTLIER_NOT_ASSESSABLE), say("no_verdict"))
     details += note_html(say("limits_used", limits=describe_settings(intensity.settings)))
     answer = beside_text(image_checks(inputs).unlike) if flags else ""
-    return Part(answer, *pair, details + measures_html(inputs, figures, sharpness=False))
+    details += measures_html(inputs, figures, sharpness=False)
+    if inputs.manifest.image_type == RGB:  # the page has no section on the focus
+        details += measures_html(inputs, figures, sharpness=True)
+    return Part(answer, *pair, details)
 
 
 def _edges(inputs: PageInputs, flag: Flag) -> tuple[tuple, tuple]:
@@ -125,8 +133,8 @@ def twice_part(inputs: PageInputs, figures: Figures) -> Part:
     ]  # fmt: skip
     how = say("twice_how") + (say("twice_edge") if any(i.edge for i in items) else "")
     field = image_checks(inputs).same_field
-    answer = beside_text(field) if field.checked else ""
-    return Part(answer, gallery(items, "two"), pictures_legend(say("twice"), items, how))
+    details = note_html(beside_text(field)) if field.checked else ""
+    return Part("", gallery(items, "two"), pictures_legend(say("twice"), items, how), details)
 
 
 __all__ = ["bright_part", "focus_part", "twice_part", "unlike_part"]

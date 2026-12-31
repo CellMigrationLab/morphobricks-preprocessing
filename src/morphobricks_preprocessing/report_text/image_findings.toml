@@ -19,8 +19,9 @@ channels_differ = "; alike in {alike}, not in {differ} (another stain, or an emp
 # Beside the result of a check, also when it named nothing.
 [beside]
 same_field_twice = """
-Images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of
-the field in common. The share told is that of the larger image. Not found: a field imaged again
+How the same field is looked for: images of one pixel size are compared by their bright spots, also moved,
+turned, or with only a part of the field in common. The share given for a pair is that of the larger image.
+Not found: a field imaged again
 mirrored or at another magnification, and most fields with less than about a third in common. A pair
 can also be missed when the image has few cells or spots. Images that were not compared with all the
 others are counted, with the reason."""
@@ -34,18 +35,22 @@ less_sharp_in_one_channel = """
 These images are less sharp than the others in one channel only. Few cells or bright debris often
 give this. Look at the channel named, at full size: is the stain blurred?"""
 image_unlike_others = """
-The most frequent reason is a gap in the cells, or fewer or more cells than in the other images, and
+The most frequent reason is that the image holds fewer or more cells or structures than the others, and
 no fault."""
 
 [reasons]
 z_stacks = "{STACKS_UNCHECKED}"
 films = "films have no such check"
 colour_images = "{COLOUR_UNCHECKED}"
-few_images = "too few images of the same condition, repeat and channel to compare with"
+few_images = "too few images in each biological repeat to compare one with the others"
 few_images_alone = """
-under 10 images in the only group of the run, so their usual spread is badly known; what stands out
+under 10 images of one repeat and channel, and no other repeat to learn the usual spread from; what stands out
 is listed in Details"""
 few_repeats = "no other repeat of the condition to compare with"
+small_repeats = "too few images in each repeat to judge the focus of a whole repeat"
+no_standard = """
+more than half of the images of their condition and repeat differ from the rest, so it is not known which
+are the usual ones"""
 few_outlines = "too few outlines to give a share"
 no_value = "no value to compare, for example an image with almost nothing in it"
 not_available = "the measures were not recorded"

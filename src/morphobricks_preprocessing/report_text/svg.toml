@@ -21,7 +21,7 @@ brightness_time_point = "{channel}: brightness at each time point"
 or_brightest = " or the brightest pixels, whichever differs more"
 folds = """
 Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle
-brightness{measured}. The darker the blue, the larger the difference. Bold: flagged, from
+brightness{measured}. The stronger the colour, the larger the difference. Bold: flagged, from
 {limit}-fold.{blank}{intensity}"""
 folds_blank = " –: not compared; point at the square to see why."
 whichever = "{median} or {high}, whichever differs more"

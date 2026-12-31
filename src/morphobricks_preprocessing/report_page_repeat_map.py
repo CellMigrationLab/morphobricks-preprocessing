@@ -18,7 +18,7 @@ from .image_checks import image_checks
 from .image_focus import sharpness_by_group
 from .image_groups import Values, measured
 from .report_kit import legend_html, note_html, tabs_html
-from .report_page_design import channel_orders
+from .report_page_design import channel_orders, named
 from .report_page_findings import recorded_value, warned_channels
 from .report_page_legends import repeat_ratios
 from .report_page_marks import csv_text, figure_html, number, svg_html, text_mark, tip_attribute
@@ -30,7 +30,8 @@ say = texts("repeat_map")
 MOST = 40
 """Repeats of one map at most."""
 _RAMP, _FULL = 6, math.log2(3.2)  # the shades of blue, and the doublings the darkest starts near
-_LETTER, _CELL, _ROW = 7.2, 88, 30
+_LETTER, _CELL, _ROW, _HEAD = 7.2, 84, 30, 36
+_STRONG = _FULL * (_RAMP - 1) / _RAMP  # the doublings from which a square has the strongest blue
 _BRIGHT = {"brightness": MEDIAN, "brightest": HIGH, "background": LOW}
 _RECORDED = {
     "evenness": "tile_mean_cv",
@@ -97,10 +98,45 @@ def _square(
     ]
 
 
-def _one_channel(
-    inputs: PageInputs, channel: str, ratios: Mapping[str, Mapping], flagged: set
+def _comment(
+    inputs: PageInputs, channel: str, ratios: Mapping[str, Mapping], flagged: set, few: set[str]
 ) -> str:
-    """Return the map of one channel; empty without a repeat to compare."""
+    """Return why the strongest squares no check names are not named; empty without any.
+
+    ``few`` are the channels whose repeats have too few images to judge their focus.
+    """
+    found: dict[str, list[str]] = defaultdict(list)
+    for measure, of in ratios.items():
+        for (condition, repeat, name), (_, ratio) in sorted(of.items()):
+            key = condition, repeat, name
+            if name != channel or abs(math.log2(ratio)) < _STRONG or (measure, key) in flagged:
+                continue
+            place = ", ".join((inputs.condition(condition), inputs.repeat(condition, repeat)))
+            found[measure].append(say("square", place=place, ratio=ratio))
+    columns, lines = say("columns"), []
+    reasons = say("unnamed", least=inputs.findings.intensity.settings.min_images)
+    for measure, places in found.items():
+        kind = "focus_few" if measure == "focus" and channel in few else measure
+        why = reasons.get(kind, reasons["other"])
+        lines.append(f"{columns[measure].capitalize()}: {named(places)}. {why}")
+    return "".join(map(note_html, lines))
+
+
+def _heads(ratios: Mapping[str, Mapping], left: float) -> list[str]:
+    """Return the names of the columns, one word on a line."""
+    columns, body = say("columns"), []
+    for i, measure in enumerate(ratios):
+        words = columns[measure].split(" ", 1)
+        for line, word in enumerate(words):
+            y = _HEAD - 8 - 14 * (len(words) - 1 - line)
+            body.append(text_mark(left + (i + 0.5) * _CELL, y, word))
+    return body
+
+
+def _one_channel(
+    inputs: PageInputs, channel: str, ratios: Mapping[str, Mapping], flagged: set, comment: str
+) -> str:
+    """Return the map of one channel with a ``comment`` below; empty without two repeats."""
     places = sorted(
         {key[:2] for of in ratios.values() for key in of if key[2] == channel},
         key=lambda place: inputs.repeat_order(*place),
@@ -113,10 +149,10 @@ def _one_channel(
         for p in places
     }
     left, columns = 12 + _LETTER * max(map(len, names.values())), say("columns")
-    body = [text_mark(left + (i + 0.5) * _CELL, 14, columns[m]) for i, m in enumerate(ratios)]
+    body = _heads(ratios, left)
     saved = [(say("condition"), say("repeat"), say("measure"), say("mean"), say("ratio"))]
     for row, place in enumerate(places):
-        y = 22 + _ROW * row
+        y = _HEAD + _ROW * row
         if row < MOST:
             body.append(text_mark(left - 8, y + 19, names[place], "end"))
         for i, (measure, of) in enumerate(ratios.items()):
@@ -128,25 +164,31 @@ def _one_channel(
             shown = inputs.condition(place[0]), inputs.repeat(*place), columns[measure]
             saved.append((*shown, *(value or (None, None))))
     rows = min(MOST, len(places))
-    plot = svg_html(left + _CELL * len(ratios) + 4, 26 + _ROW * rows, body, say("title"))
+    plot = svg_html(left + _CELL * len(ratios) + 4, _HEAD + 4 + _ROW * rows, body, say("title"))
     if len(places) > MOST:
         plot += note_html(say("more", most=MOST, total=len(places)))
     counted = defaultdict(set)
     for condition, repeat in places:
         counted[condition].add(repeat)
-    end = 2 ** (_FULL * (_RAMP - 1) / _RAMP)
-    legend = repeat_ratios(channel, end, {c: len(r) for c, r in counted.items()})
+    plot += comment
+    legend = repeat_ratios(channel, 2**_STRONG, {c: len(r) for c, r in counted.items()})
     return figure_html(plot, legend_html(say("how"), legend), data=csv_text(saved))
 
 
 def repeat_map(inputs: PageInputs) -> str:
     """Return the map of every channel, one tab each; empty without two repeats to compare."""
-    ratios = {name: _ratios(values) for name, values in _values(inputs).items()}
+    values, least = _values(inputs), inputs.findings.intensity.settings.min_images
+    ratios = {name: _ratios(of) for name, of in values.items()}
+    few = {channel for (_, _, channel), of in values["focus"].items() if len(of) < least}
     flagged = _flagged(inputs)
     panels = [
         (channel, drawn)
-        for channel in channel_orders(inputs)[0]
-        if (drawn := _one_channel(inputs, channel, ratios, flagged))
+        for channel in dict.fromkeys(c for order in channel_orders(inputs) for c in order)
+        if (
+            drawn := _one_channel(
+                inputs, channel, ratios, flagged, _comment(inputs, channel, ratios, flagged, few)
+            )
+        )
     ]
     warned = warned_channels(inputs, inputs.findings.intensity)
     warned += sorted({place[2] for _, place in flagged})

@@ -10,16 +10,26 @@ value = "mean of its images {mean}, {ratio:.2f}× the other repeats"
 more = "The first {most} of {total:,} repeats. All are in the data of this figure."
 how = """
 Each square is one repeat: the mean of its images divided by the mean of the other repeats of its
-condition. 1× is alike. The darker the blue, the larger the difference, up or down. Bold: named by a
-check. Only brightness and focus have a limit; the other columns are shown to compare. A dash: no value to compare.
+condition. 1× is alike. The stronger the colour, the larger the difference, up or down. Bold: named by a
+check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare.
 Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of
 stain: the share of the image that is bright. Texture: how alike pixels 4 apart are."""
 
+square = "{place} ({ratio:.2g}×)"
+
+# Why a large difference in a column is not named by a check.
+[unnamed]
+focus = "Not named: the middle image of the repeat is not under half of the usual sharpness."
+focus_few = """
+Not judged: the focus of a repeat is judged from {least} images in each repeat on. Look at its images: are
+they blurred?"""
+other = "Not judged: this column has no limit and is shown to compare."
+
 [columns]
-brightness = "brightness"
-brightest = "bright pixels"
+brightness = "middle brightness"
+brightest = "brightest pixels"
 background = "background"
 focus = "focus"
 evenness = "unevenness"
-amount = "stain amount"
+amount = "amount of stain"
 texture = "texture"

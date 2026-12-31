@@ -162,14 +162,20 @@ def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_ch
     assert {(s.group, s.channels) for s in planned} == {("k-DNA", (one,)), ("k-ACTIN", (two,))}
     made = {s.key: Picture(s, png=b"x", low=1.0, high=9.0) for s in planned}
     said = [(flag, f"{flag.channel}: score") for flag in flags]
-    figure, legend = pair_figure(SimpleNamespace(pictures=made), "k", said)
+    figure, legend = pair_figure(
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "k", said
+    )
     assert figure.count("<strong>A typical one") == 2 and "A typical one in ACTIN" in figure
     assert "Pictures of one channel share one display range" in legend and "1 to 9," in legend
     made["k-1"] = replace(made["k-1"], low=2.0)  # a page of an earlier run: not one range
-    _, other = pair_figure(SimpleNamespace(pictures=made), "k", said)
+    _, other = pair_figure(
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "k", said
+    )
     assert "share one display range" not in other and "has its own display range" in other
     for key in ("k-1", "k-typical-ACTIN", "k-3"):  # one range for each channel
         made[key] = replace(made[key], low=5.0)
-    _, both = pair_figure(SimpleNamespace(pictures=made), "k", said)
+    _, both = pair_figure(
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "k", said
+    )
     assert "One display range for each channel (DNA, 1 to 9; ACTIN, 5 to 9)." in both
     assert "Pictures of one channel share one display range" in both

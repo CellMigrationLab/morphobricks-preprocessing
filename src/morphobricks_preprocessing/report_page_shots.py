@@ -29,6 +29,7 @@ from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_page_cores import core_shots
+from .report_page_design import several_channels
 from .report_page_film_checks import dark_points
 from .report_page_films import SIDE, film_key, shown_films
 from .report_page_findings import (
@@ -100,13 +101,13 @@ def shift_shots(
 def typical_of(
     intensity: IntensityReport, summary: ImageSummary, channel: str, statistic: str, named: set[str]
 ) -> str | None:
-    """Return the image of the same repeat with the middle value, none of ``named`` if possible."""
+    """Return the image of the same repeat with the middle value; never one of ``named``."""
     others = [
         (s.source_relative_path, value)
         for s in same_repeat(intensity, summary)
         if (value := recorded_value(s, channel, statistic)) is not None
     ]
-    others = [o for o in others if o[0] not in named] or others
+    others = [o for o in others if o[0] not in named]
     return _middle(others) if others else None
 
 
@@ -142,7 +143,7 @@ def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]
     if lines := saturated(inputs):
         value = float(np.iinfo(inputs.manifest.dtype).max)
         found = [
-            (path, channel, say("saturated", share=share_text(*of)))
+            (path, channel, say("saturated", share=share_text(*of, short=True)))
             for _, path, channel, *of in lines
         ]
     elif limits := inputs.groups.limits:
@@ -155,7 +156,9 @@ def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]
     else:
         return [], None
     known = {s.source_relative_path: s for s in (intensity.summaries if intensity else ())}
-    named = {path for path, *_ in found}
+    named = {path for path, *_ in found} | set_apart(inputs)
+    if len({path for path, *_ in found}) == len(inputs.manifest.files):  # one shows them all
+        found = found[:1]
     return [
         (Flag((path,), channel, typical=typical_of(intensity, known[path], channel, HIGH, named)
               if path in known else None), said)
@@ -192,8 +195,10 @@ def tissue_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
 
 def doubt_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
     """Return an image of each well or dish whose channel is in doubt, beside one of another."""
-    findings, images = unexplained(inputs), {}
-    for f in inputs.manifest.files:
+    if not several_channels(inputs):
+        return []
+    findings, images, named = unexplained(inputs), {}, set_apart(inputs)
+    for f in sorted(inputs.manifest.files, key=lambda f: f.relative_path in named):
         if f.image_kind != VOLUME:
             images.setdefault(f.labels, f)
     doubted, found = {f.unit for f in findings}, []

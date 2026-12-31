@@ -29,10 +29,13 @@ from .report_page_data import (
 from .report_page_design import (
     channel_orders,
     condition_text,
+    control_card,
     design_text,
     messages_html,
     projection_headline,
     repeats_question,
+    sample_text,
+    several_channels,
     shown_repeats,
     sort_issues,
     technical_repeats,
@@ -126,6 +129,11 @@ def _declared_counts(inputs: PageInputs) -> str:
     return title + table_html(say("count_columns"), sorted(rows), numeric=(2, 3))
 
 
+def _sample(inputs: PageInputs, path: str) -> str:
+    """Return whose image a picture shows, also when nothing is described."""
+    return sample_text(inputs, path) or say("no_sample")
+
+
 def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the experiment: an example image, and the images of each condition and repeat."""
     files, named = inputs.manifest.files, set_apart(inputs)
@@ -133,21 +141,23 @@ def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
     answer = " ".join([answer, *series_facts(inputs)]) + projection_headline(inputs)
     if question := repeats_question(inputs):
         answer += f" {question}"
+    answer += "".join(f" {card.title}" for card in control_card(inputs))
     shots = channel_shots(inputs, named)
     items = [
         Shown(inputs.pictures.get(s.key), s.channels[0] if len(s.channels) == 1 else say("whole"))
         for s in shots
     ]
-    if not shots:  # Z-stacks only: the pictures the run made of the first
-        first = inputs.stacks.pictures[:1]
+    first = inputs.stacks.pictures[:1]
+    if not shots and first:  # Z-stacks only: the pictures the run made of the first
         items = [
             Shown(inputs.pictures.get(p.key), p.title, p.channel)
             for p in inputs.stacks.pictures
             if p.path == first[0].path
         ]
-        together = say("stack_legend")
+        together = say("stack_legend", sample=_sample(inputs, first[0].path))
     elif items:
-        together = say("example_legend")[min(len(items), 3) - 1]
+        together = say("example_legend", sample=_sample(inputs, shots[0].path))
+        together = together[min(len(items), 3) - 1]
     else:
         together = ""
     legend = pictures_legend(together, items, say("example_how"))
@@ -173,6 +183,9 @@ def read_part(inputs: PageInputs, figures: Figures) -> Part:
     details = table_html(("", "recorded"), data_facts(inputs))
     details += f"<h3>{say('pixel_sizes')}</h3>{calibration_table(files)}"
     details += f"<h3>{say('dimensions')}</h3>{dimensions_table(files)}"
+    if not several_channels(inputs):  # the page has no section on the channels
+        details += declared_channels_html(inputs)
+        details += f"<h3>{say('by_acquisition')}</h3>{channels_table(inputs)}"
     left = [(scrub(str(e), inputs.roots), say("by_you")) for e in report.get("excluded", ())]
     left += [
         (scrub(str(e["relative_path"]), inputs.roots), scrub(str(e["reason"]), inputs.roots))
@@ -234,7 +247,8 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
         shots = second_shots(inputs, set_apart(inputs))
         items = [Shown(inputs.pictures.get(s.key), s.channels[0]) for s in shots]
         figure = gallery(items)
-        legend = pictures_legend(say("second_legend"), items, say("example_how"))
+        title = say("second_legend", sample=_sample(inputs, shots[0].path)) if shots else ""
+        legend = pictures_legend(title, items, say("example_how"))
     asked, every = _units_table(inputs)
     details = every + declared_channels_html(inputs)
     details += f"<h3>{say('by_acquisition')}</h3>{channels_table(inputs)}"
@@ -248,7 +262,7 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
         details += note_html(say("limits_used", limits=identity_limits(identity.settings)))
     answer = [beside_text(checks.channels)] if checks.channels.checked else []
     asked_of = unexplained(inputs)
-    dim = {(f.channel, inputs.repeat(*f.unit[:2]))
+    dim = {(f.channel, ", ".join(inputs.place(f.unit)[:2]))
            for f in (identity.findings if identity else ()) if f not in asked_of}  # fmt: skip
     answer += [say("see_repeats", channel=c, repeat=r) for c, r in sorted(dim)]
     return Part(" ".join(answer), figure + asked, legend, details)

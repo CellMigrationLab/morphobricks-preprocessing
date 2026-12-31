@@ -32,6 +32,7 @@ say = texts("common")
 # markers (``_style.Status``).
 CHIPS = {
     "ok": ("ok", "✅", say("no_warnings")),
+    "look": ("na", "", say("nothing_found")),
     "check": ("caution", "⚠️", say("please_check")),
     "problem": ("problem", "❌", "Problem"),
     "partial": ("na", "➖", say("partly_checked")),

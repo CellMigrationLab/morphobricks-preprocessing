@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import replace
 from statistics import median, stdev
 
@@ -57,7 +57,7 @@ MANY_QUESTIONS = 3
 
 STACK, FILM, COLOUR = "z_stacks", "films", "colour_images"
 FEW, NO_VALUE, UNAVAILABLE = "few_images", "no_value", "not_available"
-ALONE = "few_images_alone"
+ALONE, NO_STANDARD = "few_images_alone", "no_standard"
 """Why an image is not checked (in words: ``reasons`` of ``image_findings.toml``)."""
 
 Group = tuple[str, str, str]
@@ -151,6 +151,14 @@ def alone(grouped: Values, settings: IntensityCheckSettings) -> set[str]:
         if len(groups) == 1 and len(groups[0]) < FEWEST_ALONE
         for path in groups[0]
     }
+
+
+def no_standard(groups: Iterable[Collection[str]], named: Collection[str]) -> set[str]:
+    """Return the images of the groups of which more than half are ``named``.
+
+    What is usual in such a group is not known: none of its images is named.
+    """
+    return {p for group in groups if 2 * sum(p in named for p in group) > len(group) for p in group}
 
 
 def typical_of(values: Mapping[str, float], without: Iterable[str] = ()) -> str:
@@ -247,6 +255,7 @@ def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     brighter or dimmer (the page's list of today, :mod:`.report_page_listed`). A flag of the first
     result holds the image's largest difference and all its questions; one of the second a single
     measure. In a group :func:`alone` only the brightness makes a finding: the others are noted.
+    Where more than half of a repeat would be to check, none is (:func:`no_standard`).
     """
     images = [f.relative_path for f in inputs.manifest.files]
     intensity = inputs.findings.intensity
@@ -280,10 +289,16 @@ def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     much = {item.path: (item.change, _brightness(item)) for item in bright}
     counted = [f for f in flags if f.measure or f.images[0] not in unsure]
     named = _to_check(counted, much)
+    repeats: dict[tuple[str, ...], set[str]] = defaultdict(set)
+    for s in intensity.summaries:
+        repeats[s.condition, s.biological_repeat].add(s.source_relative_path)
+    unknown = no_standard(repeats.values(), {f.images[0] for f in named})
+    reasons |= dict.fromkeys(unknown, NO_STANDARD)
+    named, flags = ([f for f in of if f.images[0] not in unknown] for of in (named, flags))
     check = [f for f in named if f.images[0] in much or f.images[0] not in lonely]
     noted = [f for f in named if f not in check]
     return (
-        result_of(UNLIKE, images, reasons, check, limit, noted),
+        replace(result_of(UNLIKE, images, reasons, check, limit, noted), loose=tuple(unknown)),
         result_of(STANDS_OUT, images, reasons, flags, limit),
     )
 
@@ -337,6 +352,7 @@ __all__ = [
     "BRIGHTNESS",
     "LOGGED",
     "MANY_QUESTIONS",
+    "NO_STANDARD",
     "QUESTIONS",
     "STANDS_OUT",
     "UNLIKE",
@@ -346,6 +362,7 @@ __all__ = [
     "far_from_others",
     "few_reasons",
     "measured",
+    "no_standard",
     "single_images",
     "typical_of",
     "unavailable",

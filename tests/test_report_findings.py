@@ -240,10 +240,7 @@ def test_few_images_without_a_pixel_size_are_recorded_as_not_checked(tmp_path, s
     found = mp.RunInputs.open(out, root).report_findings()
     assert found.findings == ()
     said = {text.split("?")[0]: text for text in found.not_checked}
-    assert (
-        "too few images of the same condition, repeat and channel"
-        in said["Which images are unlike the others"]
-    )
+    assert "too few images in each biological repeat" in said["Which images are unlike the others"]
     light = said["Is the light even across the image"]
     (size,) = [text for text in found.not_checked if text.startswith("Give the pixel size")]
     title, *_, magnification = size.split(". ")

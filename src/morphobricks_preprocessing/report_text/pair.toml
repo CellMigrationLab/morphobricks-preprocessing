@@ -1,10 +1,8 @@
 # The figure "typical beside worst" of every check of single images.
 
-titles = [
-    "Images a check names, the first beside a typical one",
-    "An image a check names",
-    "An image a check names, beside a typical one",
-]
+title = "{channels} in {n} {n:image/images}"
+title_colour = "{n} {n:image/images} in colour"
+compare = "for comparison"
 this = "Look at this one first"
 typical = "A typical one"
 typical_of = "A typical one in {channel}"

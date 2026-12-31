@@ -11,7 +11,17 @@ from collections import defaultdict
 from collections.abc import Mapping
 
 from .image_checks_model import CheckResult, result_of
-from .image_groups import ALONE, UNAVAILABLE, Group, alone, compared, far_flags, few_reasons
+from .image_groups import (
+    ALONE,
+    NO_STANDARD,
+    UNAVAILABLE,
+    Group,
+    alone,
+    compared,
+    far_flags,
+    few_reasons,
+    no_standard,
+)
 from .outline_checks import FEW, whole_outlines
 from .report_page_model import PageInputs
 
@@ -51,6 +61,9 @@ def outline_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
         if code == CUT:
             counted = {path for values in number.values() for path in values} - valued
             reasons |= dict.fromkeys(counted, FEW_OUTLINES)
+        unknown = no_standard(grouped.values(), {f.images[0] for f in flags})
+        reasons |= dict.fromkeys(unknown, NO_STANDARD)
+        flags = [f for f in flags if f.images[0] not in unknown]
         sure = [f for f in flags if f.images[0] not in lonely]
         noted = [f for f in flags if f.images[0] in lonely]
         return result_of(code, labels, reasons, sure, settings.outlier_limit, noted)

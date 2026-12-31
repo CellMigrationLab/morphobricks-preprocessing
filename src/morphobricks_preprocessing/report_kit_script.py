@@ -285,6 +285,14 @@ PLOTLY_SCRIPT = r"""
         hovertemplate: '%{text}<extra>flagged</extra>' });
     }
     var xs = spec.clusters.map(function (k) { return k.x; });
+    // A log axis: 1, 2 and 5 of each power, written in full (Plotly alone writes 9 8 7 ...).
+    var ticks = [];
+    if (spec.log && p.y.length) {
+      var last = Math.log10(Math.max.apply(null, p.y));
+      for (var e = Math.floor(Math.log10(Math.min.apply(null, p.y))); e <= last; e++) {
+        [1, 2, 5].forEach(function (d) { ticks.push(Number(d + 'e' + e)); });
+      }
+    }
     // The names of the repeats: slanted where they do not fit side by side, and long ones cut.
     var names = spec.clusters.map(function (k) {
       var name = k.repeat.length > 28 ? k.repeat.slice(0, 27) + '…' : k.repeat;
@@ -307,7 +315,9 @@ PLOTLY_SCRIPT = r"""
         automargin: true,
         range: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7] },
       yaxis: { title: { text: escape(spec.ylabel) }, separatethousands: true,
-        exponentformat: spec.log ? 'power' : 'none', gridcolor: t.grid, zeroline: false,
+        tickvals: ticks.length ? ticks : undefined,
+        ticktext: ticks.length ? ticks.map(String) : undefined,
+        exponentformat: 'none', gridcolor: t.grid, zeroline: false,
         type: spec.log ? 'log' : 'linear', rangemode: spec.zero ? 'tozero' : 'normal' },
       annotations: spec.clusters.map(function (k, i) {
         return { x: k.x, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false,

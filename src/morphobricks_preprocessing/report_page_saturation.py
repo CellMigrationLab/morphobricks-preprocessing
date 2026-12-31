@@ -16,10 +16,12 @@ from ._report_text import texts
 from .camera_limit import BELOW, LEAST_PIXELS, PILE
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL
+from .manifest_files import FileEntry
 from .report_kit import list_html, note_html, table_html
 from .report_page_design import named
 from .report_page_model import About, Action, PageInputs
 from .signal_checks import FIELD, recorded_tissue
+from .size_checks import role_size
 from .validation import plural
 
 say = texts("saturation")
@@ -121,32 +123,33 @@ def saturation_line(inputs: PageInputs) -> str:
     found, unknown = _shares(inputs)
     if not found or inputs.manifest.image_type == RGB:  # the glass: nothing about the stain
         return ""
-    share, path, channel = found[0]
-    if share == 0:
+    if found[0][0] == 0:
         if piled := _piled(inputs):
             return piled
         text = say("none")
         if unknown:
             text += say("none_where", n=len(found), total=len(found) + unknown)
         return f"{text}. {highest_line(inputs)}".rstrip()
-    most = percent(share) if share < 1e-5 else say("most", share=percent(share))
-    times = next((f.t_count for f in inputs.manifest.files if f.relative_path == path), 1)
+    signal = [(s, *key) for key, (_, s) in _of_signal(inputs).items() if s]
+    share, path, channel = max(signal) if signal else found[0]
+    whole = next(s for s, *key in found if key == [path, channel])
+    entry = next(f for f in inputs.manifest.files if f.relative_path == path)
     text = say(
         "most_saturated",
-        most=most,
-        rsplit=path.rsplit("/", 1)[-1],
+        most=percent(share) if share < 1e-5 else say("most", share=percent(share)),
+        of=say("of_what")[bool(signal)],
+        image=path.rsplit("/", 1)[-1],
         channel=channel,
-        all_times=say("times_together", times=times) if times > 1 else "",
+        n=_pixels(entry, whole),
+        all_times=say("times_together", times=entry.t_count) if entry.t_count > 1 else "",
     )
-    signal = [(s, key) for key, (_, s) in _of_signal(inputs).items() if s is not None]
-    piled = f" {_piled(inputs)}".rstrip()
-    if not signal:
-        return f"{text}.{piled}"
-    most, (image, name) = max(signal, key=lambda found: (found[0], found[1]))
-    if (image, name) == (path, channel):
-        return say("of_its_signal", text=text, most=percent(most), piled=piled)
-    where = f"{image.rsplit('/', 1)[-1]}, {name}"
-    return say("of_signal_elsewhere", text=text, most=percent(most), where=where, piled=piled)
+    return f"{text} {_piled(inputs)}".rstrip()
+
+
+def _pixels(entry: FileEntry, share: float) -> int:
+    """Return how many pixels of one channel ``share`` is, over all slices and time points."""
+    height, width = role_size(entry.shape, entry.roles)
+    return round(share * height * width * entry.z_count * entry.t_count)
 
 
 def saturation_html(inputs: PageInputs) -> str:
@@ -219,10 +222,12 @@ def saturated(inputs: PageInputs) -> list[tuple[float, str, str, float, float | 
     return sorted(lines, key=lambda line: (-line[0], line[1], line[2]))
 
 
-def share_text(share: float, of_signal: float | None) -> str:
-    """Return how much of an image is saturated, in words."""
-    signal = "" if of_signal is None else say("of_signal", of_signal=percent(of_signal))
-    return signal + say("whole_image", share=percent(share))
+def share_text(share: float, of_signal: float | None, short: bool = False) -> str:
+    """Return how much of an image is saturated, in words; ``short``: of its signal only."""
+    if of_signal is None:
+        return say("whole_image", share=percent(share))
+    signal = say("of_signal", of_signal=percent(of_signal))
+    return signal if short else f"{signal}, {say('whole_image', share=percent(share))}"
 
 
 def saturation_card(inputs: PageInputs) -> list[Action]:
@@ -233,10 +238,15 @@ def saturation_card(inputs: PageInputs) -> list[Action]:
     items = [f"{path}, {channel}: {share_text(*of)}" for _, path, channel, *of in lines[:LISTED]]
     more = len(lines) - LISTED
     items += [say("more_in_table", more=more)] if more > 0 else []
-    images = plural(len({path for _, path, *_ in lines}), "image")
+    paths, entries = (
+        {line[1] for line in lines},
+        {f.relative_path: f for f in inputs.manifest.files},
+    )
+    images = plural(len(paths), "image")
+    pixels = sum(_pixels(entries[path], share) for _, path, _, share, _ in lines if path in entries)
     return [
         Action(
-            **say("card", images=images),
+            **say("card", images=images, n=pixels),
             body=list_html(items),
             about=About(
                 SATURATED_SIGNAL,

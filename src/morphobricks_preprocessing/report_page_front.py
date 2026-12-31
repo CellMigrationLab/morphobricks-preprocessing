@@ -26,8 +26,8 @@ from .report_page_model import About, Action, PageInputs
 
 say = texts("front")
 
-_TIME = re.compile(r"(?<=[_\-. ])t(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
-"""A time point in an image's name, such as ``embryo1_t051``."""
+_TIME = re.compile(r"(?<![^\W_])(?:frame|time|t)[_\-. ]?(\d+)(?![^\W_])", re.IGNORECASE)
+"""A time point in an image's name, such as ``embryo1_t051``, ``frame07`` or ``time 3``."""
 _SLICE = re.compile(r"(?<=[_\-. ])z(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
 """A slice in an image's name, such as ``embryo1_z07``."""
 SERIES = 3
@@ -107,7 +107,8 @@ def named_series(inputs: PageInputs) -> list[list[str]]:
     """Return the images of each recording saved as one file per time point, by their names.
 
     At least :data:`SERIES` images of one folder whose names differ only in the number after
-    ``t``. Nothing else about them is known: the run treats each as an image of its own.
+    ``t``, ``time`` or ``frame``. Nothing else about them is known: the run treats each as an image
+    of its own.
     """
     return series_of([f.relative_path for f in inputs.manifest.files])
 

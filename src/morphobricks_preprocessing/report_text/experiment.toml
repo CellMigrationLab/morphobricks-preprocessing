@@ -13,12 +13,13 @@ not_as_declared = "Not the declared number of images"
 count_columns = ["condition", "biological repeat", "declared", "found"]
 whole = "Whole image"
 example_legend = [
-    "One image",
-    "One image, in each of its channels",
-    "One image, in its first three channels together and in each channel",
+    "One image of {sample}",
+    "One image of {sample}, in each of its channels",
+    "One image of {sample}, in its first three channels together and in each channel",
 ]
-stack_legend = "One Z-stack: a slice and its maximum projection"
+stack_legend = "One Z-stack of {sample}: a slice and its maximum projection"
 example_how = "The image was chosen by a rule, not because it is typical."
+no_sample = "the experiment"
 fields = "One image of each condition"
 pixel_sizes = "Pixel sizes"
 dimensions = "Dimensions"
@@ -33,11 +34,11 @@ missing = "missing"
 may_be = "looks like {other}"
 unlike = "unlike itself"
 as_repeat = "differs, as its whole repeat does"
-see_repeats = "{channel} differs in the whole repeat {repeat}: see the section on repeats and conditions."
+see_repeats = "{channel} differs in a whole repeat ({repeat}): see the section on repeats and conditions."
 not_compared = "there, not compared"
 ok = "as expected"
 unit_columns = ["condition", "biological repeat", "well or dish"]
-second_legend = "Another image, in each of its channels"
+second_legend = "One image of {sample}, in each of its channels"
 by_acquisition = "Channels of the files, in stored order"
 not_compared_title = "Not compared ({n})"
 step_columns = ["images", "Z step", "time step"]

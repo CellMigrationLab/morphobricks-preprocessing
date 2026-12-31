@@ -1,6 +1,5 @@
 # Z-stacks: copied slices, and objects cut by the first or last slice.
 
-more_not_listed = "{left:,} more not listed."
 copies_not_known = """
 Whether neighbouring slices hold exactly the same pixels is not known: run preprocessing again
 to see it."""

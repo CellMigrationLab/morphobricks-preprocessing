@@ -1,6 +1,7 @@
 # Words used in more than one part of the page: chips, tables, and small notes.
 
 no_warnings = "Nothing to check"
+nothing_found = "Nothing found"
 please_check = "Please check"
 partly_checked = "Partly checked"
 not_checked = "Not checked"
@@ -45,8 +46,8 @@ correct_missed = "If {names} were missed, correct the segmentation before you co
 run_again = "Run preprocessing again. No pixel value changes."
 find_size = "Find it in the microscope's settings or in the original files."
 state_size = """
-State it on the notebook's pixel size card, or type: morphobricks-preprocessing calibrate FOLDER
---size . XY 0.5 um (with your folder and number)."""
+State it on the notebook's pixel size card. On the command line: morphobricks-preprocessing calibrate
+FOLDER --size . XY NUMBER um (your folder and your number)."""
 chunks_title = "OME-Zarr chunks not stored"
 chunks_note = """
 Writers usually leave out empty regions: zarr reads a chunk that is not stored as one fixed value

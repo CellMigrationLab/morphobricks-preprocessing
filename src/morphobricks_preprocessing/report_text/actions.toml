@@ -7,17 +7,18 @@ damaged = "{n:,} damaged {n:image/images} left out: {names}"
 one_thin = "1 image with much less tissue than the others"
 shift_found = """
 {repeat} is the dimmest repeat in each of the {count} conditions compared. The brightest repeat
-is {size} brighter ({statistic}). The largest difference is in {condition}: {lowest} against
+is {size} brighter ({statistic}).{also} The largest difference is in {condition}: {lowest} against
 {highest}. Nothing here says which repeat is the unusual one.{intensity}"""
 shift_identity = """
  {n:,} {n:warning/warnings} of the channel-identity check {n:concerns/concern} the same channel, in the
 dimmest or the brightest repeat."""
 shift_steps = [
     """
-Look up how {channel} was stained and imaged in each repeat: staining batch, exposure, laser or lamp
-power.""",
+Compare the conditions within each repeat, so that this difference is not taken for one between
+conditions. Then look up how {channel} was stained and imaged in each repeat: staining batch,
+exposure, laser or lamp power.""",
     """
-If the staining or the imaging differed, compare the conditions within each repeat, then see whether the difference is the
+If the staining or the imaging differed, see whether the difference between the conditions is the
 same in every repeat.""",
     """
 If neither differed, the samples themselves may differ. Keep the images and note the difference.""",
@@ -26,8 +27,11 @@ each_repeat = "each repeat"
 some_repeats = "{n} of its {total} repeats"
 shift_pictures = """
 For each repeat shown: the image nearest its middle value."""
-shift_every_condition = "{channel}: {repeat} is the dimmest{also} repeat in every condition"
-shift_brightest = " and {repeat} the brightest"
+shift_every_condition = """
+{channel}: {repeat} is the dimmest repeat in every condition{n:/ compared} ({measures})"""
+shift_brightest = " By this measure, {repeat} is the brightest in each."
+unbalanced = "Unequal numbers of images: {each}"
+only_channel_title = "{n:One group/{n:,} groups} of images {n:looks/look} different from the others"
 repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
 repeats_found = """
 {n:,} {n:difference/differences} of {limit}-fold or more between the repeats of the same
@@ -49,7 +53,7 @@ read_messages = "Read the messages in the Details, and what each asks for."
 in_tables = "Recorded by the run as {code}."
 
 [repeats]
-title = "Repeats {shifts}differ in {more}"
+title = "Repeats {shifts}differ in {more}, up to {most}-fold ({where})"
 steps = [
     """
 See the map of the repeats: which channel, which condition? The dimmest and the brightest repeat of
@@ -58,6 +62,12 @@ each are named in the Details.""",
 Look at the images of those repeats: less in the image, a different focus or a different staining?""",
     "If a repeat is faulty, you can leave it out. Repeats also differ when nothing is wrong.",
 ]
+
+[only_channel]
+found = """
+In {n:,} {n:well or dish/wells or dishes}, the brightness and contrast differ from those of the others. The
+experiment is compared as a whole, so the condition itself can give this."""
+steps = ["See how bright the images of each condition are, in the Details of this section."]
 
 [identity]
 found = """

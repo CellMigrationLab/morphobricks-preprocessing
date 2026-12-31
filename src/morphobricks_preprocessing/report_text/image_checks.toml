@@ -28,7 +28,7 @@ bound = "At least, at most: one of the two values is the highest the files can h
 unlike_columns = ["image", "what differs", "outlines"]
 noted = "Images that stand out, without a warning"
 noted_note = """
-With under 10 images in the only group of the run, the usual spread is badly known. Look at these
+With under 10 images of one repeat, and no other repeat, the usual spread is badly known. Look at these
 images, but they can be as good as the others."""
 stands_out_columns = ["image", "stands out in (channels)"]
 
@@ -36,11 +36,11 @@ stands_out_columns = ["image", "stands out in (channels)"]
 title = "Weak signal may be cut off at 0 in {images} ({channels})"
 found = """
 Many pixels are exactly 0, and many just above it. What was weaker than that may be lost, and
-the background may not be measurable. Some detectors count single photons and give true zeros."""
+the background may not be measurable."""
 steps = [
     """
-Check whether part of the image is empty, masked, stitched or turned, or a tissue core was cut out.
-Zeros there are normal.""",
+Zeros are normal when the detector counts single photons, and where a part of the image is empty, masked,
+stitched or turned, or a tissue core was cut out. Is one of these the case?""",
     """
 If there is no such reason, weak signals in this channel are not reliable, and a background cannot be subtracted
 correctly. Bright structures can still be measured.""",

@@ -269,7 +269,8 @@ class Coverage:
     """How much a question was looked at: ``done`` of ``total`` ``unit``s, and ``why`` not all.
 
     With a ``total`` of 0 the run holds nothing the question is about. ``partly``: of several
-    checks, one could look at more than ``done``, which is what all of them looked at.
+    checks, one could look at more than ``done``, which is what all of them looked at. ``off``: no
+    image of this kind is ever checked for it, so the page has one line on it and no section.
     """
 
     done: int
@@ -277,6 +278,7 @@ class Coverage:
     why: tuple[str, ...] = ()
     unit: str = "image"
     partly: bool = False
+    off: bool = False
 
 
 @dataclass(frozen=True)

@@ -10,6 +10,7 @@ Each repeat's value is the mean of its images' values, for the middle brightness
 brightest pixels (for a stain that covers less than half of an image). {intensity} Named from
 {limit}-fold (the limit set; default {default:g}). This does not say which repeat is unusual, nor why."""
 one_repeat = "Not compared, with one biological repeat: {names}."
+for_analysts = "Every value of the repeats (for image analysts)"
 every_image = "Brightness of each image, by repeat"
 by_condition = "Brightness of each repeat, by condition"
 image_plot_title = "{channel}: {name} of each image"
@@ -17,6 +18,6 @@ image_plot = "Each point is one image, over all its planes, by condition and, wh
 plot_flagged = " Red circles: images flagged in this channel, in this or another measure."
 plot_marked = """
  ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged."""
-sharpness_not = "The sharpness of the repeats was not compared for: {why}."
+sharpness_not = "The focus of the repeats was not judged everywhere: {why}."
 largest = " The largest difference between the repeats of a condition is {fold}-fold ({channel}, {condition})."
 by_channel = "The largest difference in each condition and channel"

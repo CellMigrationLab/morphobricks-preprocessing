@@ -191,8 +191,9 @@ def _html(
     found = [a for _, a in sorted((p for r in rows for p in (*r.warned, *r.noted)),
                                   key=lambda pair: pair[0])]  # fmt: skip
     summary, seen = shown == "summary", [r for r in rows if r.shown]
-    compares = len({f.labels[0] for f in inputs.manifest.files}) > 1
-    first, every = first_part(rows, compares, linked=not summary)
+    names = inputs.manifest.files
+    compares = len({f.labels[0] for f in names}) > 1
+    first, every = first_part(rows, compares, len(names), linked=not summary)
     left = unchecked_part(rows, unseen(inputs), linked=not summary)
     sections = {
         "first": plain_section("first", first + _left_out(inputs) + extra, every),

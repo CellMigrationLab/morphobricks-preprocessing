@@ -15,10 +15,11 @@ from dataclasses import dataclass, field, replace
 from ._report_text import texts
 from .image_checks_model import mark_of
 from .image_groups import UNLIKE
-from .report_page_actions import actions
+from .report_page_actions import ONLY_CHANNEL_UNLIKE, UNBALANCED, actions
 from .report_page_alike import alike_part
 from .report_page_causes import causes_first
 from .report_page_coverage import COVERED
+from .report_page_design import ONE_REPEAT
 from .report_page_experiment import channels_part, imaged_part, read_part, steps_part
 from .report_page_film_checks import films_part
 from .report_page_illumination import light_part
@@ -39,7 +40,8 @@ TOP, EXPERIMENT, IMAGES, MASKS, END = "top", "experiment", "images", "masks", "e
 class Section:
     """One question.
 
-    ``build`` draws it. ``short``: with nothing found, its figure is in the details. Without an
+    ``build`` draws it. ``short``: with nothing found, its figure is in the details. ``by_eye``: the
+    checks cannot say that all is right, so that finding nothing gives no tick. Without an
     entry in :data:`.report_page_coverage.COVERED` it has a mark only with a warning.
     """
 
@@ -50,6 +52,7 @@ class Section:
     warns: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
     short: bool = False
+    by_eye: bool = False
 
     @property
     def codes(self) -> tuple[str, ...]:
@@ -64,12 +67,12 @@ SECTIONS = (
         imaged_part,
         warns=(
             *("repeat_missing_conditions", "W_REPEAT_MISSING_CONDITIONS", "W_REFERENCE_UNPAIRED"),
-            *("unbalanced_images", "one_file_per_time_point", "one_file_per_slice"),
+            *(UNBALANCED, "one_file_per_time_point", "one_file_per_slice"),
             "excluded_path_not_found",
         ),
         notes=(
             *("no_control_marked", "repeats_in_one_condition"),
-            *("excluded_images", "excluded_folder"),
+            *("excluded_images", "excluded_folder", ONE_REPEAT),
         ),
     ),
     Section("first", TOP),
@@ -121,6 +124,7 @@ SECTIONS = (
         EXPERIMENT,
         alike_part,
         warns=("repeat_intensity_shift", "background_differs", "repeat_less_sharp"),
+        notes=(ONLY_CHANNEL_UNLIKE,),
     ),
     Section("light", EXPERIMENT, light_part, warns=("uneven_light",)),
     Section("focus", IMAGES, focus_part, warns=("image_less_sharp",)),
@@ -158,6 +162,7 @@ SECTIONS = (
         "masks",
         MASKS,
         masks_part,
+        by_eye=True,
         serious=("mask_refused", "outlines_may_not_match"),
         warns=(
             *("mask_to_check_again", "mask_changed", "mask_without_outline", "mask_missing"),
@@ -210,12 +215,14 @@ class Row:
     @property
     def mark(self) -> str:
         """The mark of the section."""
-        return mark(len(self.warned), self.coverage)
+        found = mark(len(self.warned), self.coverage)
+        return "look" if found == "ok" and self.section.by_eye else found
 
     @property
     def shown(self) -> bool:
-        """Whether the page has the section: the run holds something it is about."""
-        return self.coverage is None or self.coverage.total > 0 or bool(self.warned or self.noted)
+        """Whether the page has the section: the run holds something it can be asked of."""
+        cover = self.coverage
+        return cover is None or cover.total > 0 and not cover.off or bool(self.warned or self.noted)
 
 
 def mark(found: int, coverage: Coverage | None) -> str:
@@ -239,15 +246,16 @@ def is_note(finding: Action) -> bool:
 def in_order(found: list[Action]) -> list[Action]:
     """Return the findings: warnings before notes, the serious first, then as the page's sections.
 
-    Images unlike the others come last: most often they only hold more or fewer cells.
+    Unequal numbers of images, then images unlike the others come last: most often nothing is wrong.
 
     One that may come from another stands after it (:func:`.report_page_causes.causes_first`).
     """
 
-    def place(finding: Action) -> tuple[bool, bool, bool, int]:
+    def place(finding: Action) -> tuple[bool, bool, bool, bool, int]:
         code, section = finding.about.code, HOME.get(finding.about.code, READ)
         serious = finding.error or code in section.serious
-        return is_note(finding), not serious, code == UNLIKE, SECTIONS.index(section)
+        late = code == UNLIKE, code == UNBALANCED
+        return is_note(finding), not serious, *late, SECTIONS.index(section)
 
     return causes_first(sorted(found, key=place))
 
@@ -288,7 +296,7 @@ def unchecked(rows: list[Row]) -> list[tuple[Section, str]]:
     return [
         (r.section, "; ".join(r.coverage.why))
         for r in rows
-        if r.shown and r.coverage is not None and r.coverage.done < r.coverage.total
+        if r.coverage is not None and r.coverage.done < r.coverage.total
     ]
 
 

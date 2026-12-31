@@ -46,7 +46,8 @@ def test_the_page_has_its_questions_in_the_order_of_the_table_and_each_assumptio
         assert f'href="#{row.section.key}"' in page  # the side menu
         assumes = words(row.section).get("assumes")
         assert (assumes is None) is (row.section.key in ("first", "unchecked", "files"))
-        assert assumes is None or page.count(esc(assumes)) == 1
+        made = row.coverage is None or row.coverage.done or row.coverage.partly or row.warned
+        assert assumes is None or page.count(esc(assumes)) == bool(made)  # not of a check not made
     for row in rows_of(inputs):
         assert row.shown or words(row.section)["absent"] in page
 
@@ -130,7 +131,7 @@ def test_no_repeat_is_named_where_nobody_described_them(inputs):
 
 
 def test_nothing_to_look_at_is_no_all_clear_where_checks_were_not_made(inputs):
-    (body, _) = first_part([replace(r, warned=()) for r in rows_of(inputs)], compares=True)
+    (body, _) = first_part([replace(r, warned=()) for r in rows_of(inputs)], True, 4)
     assert "This says nothing about what was not checked." in body
     assert "Not checked, or only in part:" in body
 
@@ -142,7 +143,7 @@ def test_the_first_list_counts_what_is_not_named_and_says_when_all_can_mislead(i
 
     def told(*found):
         warned = tuple(enumerate(found, 1))
-        return first_part([replace(rows[0], warned=warned)], compares=True)[0]
+        return first_part([replace(rows[0], warned=warned)], True, 4)[0]
 
     assert "each of these can look like" in told(named, counted)
     assert "1 of these can look like" in told(named, replace(counted, compare=False))

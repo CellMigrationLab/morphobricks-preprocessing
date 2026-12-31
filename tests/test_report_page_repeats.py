@@ -111,7 +111,7 @@ def test_every_comparison_is_listed_with_its_values(inputs):
 def test_the_section_draws_the_measurement_in_which_a_difference_is_named(inputs):
     shown, figures = section(inputs, SAME_DAY)
     assert shown.mark == "check"
-    assert answer_text(shown).startswith("DNA: day2 is the dimmest and day1 the brightest")
+    assert answer_text(shown).startswith("DNA: day2 is the dimmest repeat in every")
     assert [s["id"] for s in figures.specs][:2] == ["repeats-0", "repeats-0-high"]
     quiet, figures = section(inputs, SAME_DAY, limit=3)
     assert quiet.mark == "ok" and answer_text(quiet).startswith("Nothing found in 9 of 9 images")

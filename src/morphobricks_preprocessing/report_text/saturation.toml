@@ -25,9 +25,9 @@ darker."""
 none = "No saturated pixels found"
 none_where = ", in the {n} of {total} image channels where this can be told"
 most = "at most {share}"
-most_saturated = "Saturated pixels: {most} of an image ({rsplit}, {channel}{all_times})"
-of_its_signal = "{text}, {most} of its signal.{piled}"
-of_signal_elsewhere = "{text}, and {most} of the signal ({where}).{piled}"
+of_what = ["an image", "the signal of an image"]
+most_saturated = """
+Saturated pixels: {most} of {of} ({image}, {channel}: {n:,} {n:pixel/pixels}{all_times})."""
 times_together = "; its {times} time points together, one alone can have more"
 share_image = """
 The share of all pixels of the image that are at the highest value the files can hold, the empty
@@ -49,7 +49,7 @@ columns = [
     "signal, of the image",
 ]
 highest_columns = ["channel", "highest value", "image", "pixels at it"]
-of_signal = "{of_signal} of the signal, "
+of_signal = "{of_signal} of the signal"
 whole_image = "{share} of the whole image"
 more_in_table = "and {more} more, in the table under “Which images are unlike the others?”"
 more = "and {more} more"
@@ -59,11 +59,11 @@ it and more than {pile} times the mean number at each of the {below} values belo
 are provisional. Images kept as Z-stacks are not looked at."""
 
 [card]
-title = "Saturated signal in {images}"
+title = "Saturated signal in {images} ({n:,} {n:pixel/pixels})"
 found = """
 Many of the brightest pixels are at the highest value the files can hold, so their true
 brightness is lost. The signal is what is brighter than the image's own threshold; the empty
-background is left out."""
+background is left out. The number of the structures does not change by it."""
 steps = [
     """
 In these images the true brightness of this channel is higher than measured, so comparisons of

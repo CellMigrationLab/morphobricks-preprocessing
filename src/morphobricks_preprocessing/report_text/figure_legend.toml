@@ -23,16 +23,16 @@ bars_bound = """
 bars_others = "; grey, the others"
 folds = """
 **Differences between the biological repeats.** Each square is one condition and one channel. Numbers
-and blue shades, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its
-images ({values}). Bold, {limit}-fold or more; darkest from {end:.1f}-fold."""
+and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its
+images ({values}). Bold, {limit}-fold or more; strongest colour from {end:.1f}-fold."""
 repeat_ratios = """
 **Biological repeats compared with each other, {channel}.** Each square is one biological repeat.
-Numbers and blue shades, mean of its images divided by the mean of the other repeats of the condition;
-darkest from {end:.1f}-fold up or down. Bold, named by a check."""
+Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition;
+strongest colour from {end:.1f}-fold up or down. Bold, named by a check."""
 folds_blank = " –, not compared."
 squares = """
 **{title}.** Each square is one image. Rows, conditions{blocks}. Colour, {value}
-relative to the median of the images of the condition: blue, lower; red, higher; darkest from
+relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from
 {end:.1f}-fold."""
 curves = """
 **{channel}: distribution of the pixel intensities.** Each line is {one}: share of all its pixels at

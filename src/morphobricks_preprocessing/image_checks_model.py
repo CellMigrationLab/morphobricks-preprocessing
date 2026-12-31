@@ -108,6 +108,8 @@ class CheckResult:
     noted
         What it would name in a group too small to be sure (reason ``few_images_alone``): for
         Details, and no finding.
+    loose
+        The images of groups of which it would name more than half (reason ``no_standard``).
     """
 
     code: str
@@ -117,6 +119,7 @@ class CheckResult:
     limit: float | None = None
     flags: tuple[Flag, ...] = ()
     noted: tuple[Flag, ...] = ()
+    loose: tuple[str, ...] = ()
 
     @property
     def mark(self) -> str:

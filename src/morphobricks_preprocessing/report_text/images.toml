@@ -2,6 +2,9 @@
 
 cut_pixels = "Pixels that are cut off are red."
 zeros = "Pixels at 0: {said}"
+no_standard = """
+{where}: more than half of these images would be named, so what is usual there is not known and none is. The
+images of this condition and repeat differ much from each other: is that expected?"""
 no_verdict = "Measures that could not be judged"
 map_how = "Conditions are not compared with each other."
 map_assumes = "most images of a repeat are good."
@@ -11,7 +14,7 @@ The two pictures of a row are a pair. The line below each names its folder; the 
 the two are alike."""
 twice_edge = """
  Yellow line: the edge of the other image. What lies inside it is in both."""
-least_sharp = ["The least sharp image beside a typical one", "The least sharp image"]
+least_sharp = "The least sharp image"
 one_channel = "Less sharp in one channel only"
 stands_out = "Images that stand out, not counted as unlike the others"
 stands_out_note = """

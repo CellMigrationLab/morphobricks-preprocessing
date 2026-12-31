@@ -78,7 +78,7 @@ repeat_images = "the images of repeat {group}"
 # Why a group is not assessed, by the reason of illumination.py.
 [why]
 few_images = """
-fewer than {light_fewest} images; with so few, a sample that happens to lie in one place looks
+fewer than {light_fewest} images in a biological repeat; with so few, a sample that happens to lie in one place looks
 like uneven light"""
 colour_images = "colour (RGB) images are not checked"
 z_stacks = "images kept as Z-stacks are not checked"

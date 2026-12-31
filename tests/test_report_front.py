@@ -126,7 +126,9 @@ def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():
     inputs = _inputs([_file(p) for p in names + others])
     assert named_series(inputs) == [names[:3]]
     assert in_named_series(inputs) == set(names[:3])
-    assert [a.title for a in split_files(inputs)] == ["3 images look like time points of 1 film"]
+    assert [a.title for a in split_files(inputs)] == [
+        "3 images look like time points of 1 film, not like separate images"
+    ]
     assert series_facts(inputs) == [TOGETHER]
 
 

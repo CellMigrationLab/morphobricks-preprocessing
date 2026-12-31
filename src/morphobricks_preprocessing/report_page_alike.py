@@ -64,15 +64,19 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
         few = sorted(c for c, _ in intensity.conditions_with_few_repeats())
         details += note_html(say("one_repeat", names=", ".join(few))) if few else ""
         notes = [i for i in intensity.notes if i.code == REPEAT_SHIFT_NOT_ASSESSABLE]
-        details += list_html([i.message for i in notes])
+        if len(few) < len(
+            {s.condition for s in intensity.summaries}
+        ):  # else the line above says it
+            details += list_html([i.message for i in notes])
     if why := "; ".join(not_checked_texts(image_checks(inputs).repeats_less_sharp)):
         details += note_html(say("sharpness_not", why=why))
     details += not_assessed_table(intensity)
+    more = comparisons_table(inputs, intensity)
     if shown := fold_map(inputs, intensity):
-        details += f"<h3>{say('by_channel')}</h3>{shown}"
-    details += comparisons_table(inputs, intensity)
-    details += folded(say("every_image"), _repeat_figures(inputs, intensity, figures))
-    details += folded(say("by_condition"), conditions_overview(inputs, figures))
+        more = f"<h3>{say('by_channel')}</h3>{shown}{more}"
+    more += folded(say("every_image"), _repeat_figures(inputs, intensity, figures))
+    more += folded(say("by_condition"), conditions_overview(inputs, figures))
+    details += folded(say("for_analysts"), more)
     if ratios := [c for c in intensity.comparisons if c.fold is not None]:
         most = max(ratios, key=lambda c: c.fold)
         facts += say("largest", fold=fold_text(most, limit), channel=most.channel,

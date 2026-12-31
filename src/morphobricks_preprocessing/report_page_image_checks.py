@@ -26,7 +26,6 @@ from .image_twice import SAME_FIELD
 from .image_type import RGB
 from .manifest_volume import VOLUME
 from .report_kit import note_html, table_html
-from .report_page_depth import first_rows
 from .report_page_design import named
 from .report_page_model import About, Action, PageInputs
 from .report_page_objects import beside, object_counts, percent_text
@@ -63,10 +62,10 @@ def zero_card(inputs: PageInputs) -> list[Action]:
     return [
         Action(
             **say("zeros", images=images, channels=channels),
-            body=first_rows(
+            body=table_html(
                 say("zeros_columns"),
                 [(z.path, z.channel, percent_text(z.share)) for z in found],
-                range(2, 3),
+                numeric=range(2, 3),
             )
             + note_html(say("zeros_note", zero_share=percent_text(ZERO_SHARE))),
             about=About(

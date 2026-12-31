@@ -30,7 +30,8 @@ class Shown(NamedTuple):
 
     ``more`` is said after the ``note``; in a small picture, only when it is enlarged. ``edge`` are
     the corners of another image that shows a part of the same field, as shares of the width and
-    height: its edge is drawn.
+    height: its edge is drawn. ``said`` names it in the text for a figure legend: which sample
+    it is, where the ``title`` speaks of the page.
     """
 
     picture: Picture | None
@@ -39,6 +40,7 @@ class Shown(NamedTuple):
     hot: bool = False
     more: str = ""
     edge: tuple[tuple[float, float], ...] = ()
+    said: str = ""
 
 
 def _scale(across: float | None) -> tuple[float, str]:
@@ -54,10 +56,11 @@ def _scale(across: float | None) -> tuple[float, str]:
     return length, f"{length / 1000:g} mm" if length >= 1000 else f"{length:g} µm"
 
 
-def _channel_names(channels: Sequence[str]) -> str:
+def _channel_names(channels: Sequence[str], region: bool = False) -> str:
     """Return the channels' names laid over a picture, each colour in words (#718).
 
-    A colour image, whose channels are its red, green and blue, is only called one.
+    With ``region``, also the colour of what a mask leaves out. A colour image, whose channels are
+    its red, green and blue, is only called one.
     """
     if len(channels) != 3:
         text = ", ".join(channels)
@@ -66,6 +69,7 @@ def _channel_names(channels: Sequence[str]) -> str:
     else:
         red, green, blue = channels
         text = say("red_green_blue", red=red, green=green, blue=blue)
+    text += say("masked_out", colour=say("tints")[len(channels) == 3].lower()) if region else ""
     return f'<span class="channel">{esc(text)}</span>'
 
 
@@ -80,7 +84,7 @@ def _shown_range(picture: Picture) -> str:
 
 def picture_html(shown: Shown) -> str:
     """Return one picture with its caption, or why it is not shown; empty without a picture."""
-    picture, title, note, hot, more, edge = shown
+    picture, title, note, hot, more, edge, _ = shown
     if picture is None:
         return ""
     name = picture.shot.path.rsplit("/", 1)[-1]
@@ -103,6 +107,7 @@ def picture_html(shown: Shown) -> str:
         f"{m.mask_id} {say('tinted_outside') if m.region else 'outlined'}"
         for m in picture.shot.masks
     ]
+    region = any(m.region for m in picture.shot.masks)
     label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
     points = " ".join(f"{100 * x:.1f},{100 * y:.1f}" for x, y in edge)
     outline = (
@@ -118,7 +123,7 @@ def picture_html(shown: Shown) -> str:
     return (
         f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
         f'<img src="data:image/png;base64,{data}" alt="{esc(label)}" loading="lazy">'
-        f"{outline}{numbers}{_channel_names(picture.shot.channels)}{scale}</span>"
+        f"{outline}{numbers}{_channel_names(picture.shot.channels, region)}{scale}</span>"
         f"<figcaption>{caption}</figcaption></figure>"
     )
 
@@ -181,7 +186,7 @@ def pictures_legend(
     names = _names(drawn)
     said = f"**{title}.**"
     if len(set(names)) > 1 and len(names) <= LISTED and not spans:
-        said += say("in_order", names=", ".join(names))
+        said += say("in_order", names=("; " if any(i.said for i in drawn) else ", ").join(names))
     elif len(names) > 1 and not spans:
         said += say("count", n=len(names))
     channels = list(dict.fromkeys(p.shot.channels for p in pictures))
@@ -196,6 +201,7 @@ def pictures_legend(
     said += say("bar", n=len(bars), bars=", ".join(bars)) if bars else say("no_bar")
     if bars and not all(_scale(p.across)[1] for p in pictures):
         said = f"{said[:-1]}{say('bar_some')}"
+    said += say("n_images", n=len({p.shot.path for p in pictures}))
     hot = say("framed") if any(i.hot for i in drawn) else ""
     return legend_html(" ".join(text for text in (how, read, hot) if text), said, assumes)
 
@@ -208,8 +214,9 @@ def _names(items: Sequence[Shown]) -> list[str]:
     kinds = [kind for kind in (channels, masks) if len(set(kind)) > 1]
     found = []
     for i, item in enumerate(items):
-        told = [kind[i] for kind in kinds if kind[i] and kind[i] not in item.title]
-        found.append(f"{item.title} ({', '.join(told)})" if told else item.title)
+        title = item.said or item.title
+        told = [kind[i] for kind in kinds if kind[i] and kind[i] not in title]
+        found.append(f"{title} ({', '.join(told)})" if told else title)
     return found
 
 

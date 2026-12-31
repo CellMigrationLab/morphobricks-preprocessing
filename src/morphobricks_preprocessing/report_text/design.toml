@@ -23,7 +23,7 @@ channel_some_repeats = """
 Channel {channel} was imaged in only {n} of the {total:,}
 {total:biological repeat/biological repeats} of each condition."""
 channel_not_every_repeat = "Channel {channel} was not imaged in every biological repeat of {where}."
-one_repeat = "one repeat"
+a_repeat = "one repeat"
 channel_exploration = """
  Comparing this channel is then an exploration: with {few}, it cannot show that a difference is
 reproducible."""
@@ -41,6 +41,26 @@ If the same animal, culture or day has another folder name in another condition 
 do not show that), pair the folders on the notebook's Replicates page and save the description
 again."""
 first_listed = "The first {max_listed:,} of {n:,} are listed."
+
+one_image = ["Only one image: you can describe it, not compare it", """
+Only one image per condition: you can describe the conditions, not compare them"""]
+one_repeat = ["Only one biological repeat: you can describe it, not compare it", """
+Only one biological repeat per condition: you can describe the conditions, not compare them"""]
+no_repeats = ["The biological repeats are not described: all images count as one", """
+The biological repeats are not described: all images of a condition count as one"""]
+some_repeats = "Only one biological repeat in {names}: you can describe it, not compare it"
+
+[few_repeats]
+title = "{title}"
+found = """
+Images of one repeat are alike because they come from one culture, animal or patient. So one repeat cannot
+show that a difference would come back."""
+steps = [
+    """
+If you have more repeats, put the images of each in a folder of its own, or describe them, then run
+preprocessing again.""",
+    "If not, image more of them before you compare: three or more per condition.",
+]
 
 [control]
 title = "No control is marked. Is {which} the control?"

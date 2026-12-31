@@ -96,7 +96,7 @@ def test_some_stacks_among_planes_are_said_to_be_unchecked(inputs):
 
 def test_films_projections_and_colour_images_say_what_they_leave_out(inputs):
     assert "only part of an image" in unseen(inputs)[0]
-    assert "too few images of the same condition, repeat and channel" in why(inputs)["unlike"][1]
+    assert "too few images in each biological repeat" in why(inputs)["unlike"][1]
     assert unseen(inputs)[1:] == ["blurred or shifted time points: play the films"]
     assert "slices lost in the stacks" in unseen(projected(inputs))[2]
     colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))

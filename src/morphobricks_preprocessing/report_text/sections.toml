@@ -23,11 +23,12 @@ assumes = "the pixel size in the files, or the one you gave, is that of the micr
 title = "Are the channels tagged correctly?"
 assumes = """
 most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen."""
+absent = "Channels: the images have only one, or are colour images, so none can be exchanged."
 
 [steps]
 title = "Are the Z step and time step the same in all imaging units?"
 assumes = "the steps written in the files are those of the microscope."
-absent = "Z step and time step: this run has no Z-stacks and no films."
+absent = "Z step and time step: no file of this run holds several slices or time points."
 
 [alike]
 title = "Are my repeats and conditions imaged alike?"

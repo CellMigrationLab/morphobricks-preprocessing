@@ -32,9 +32,9 @@ sample changes with time (cells divide, tissue grows), so they are not listed as
 faulty."""
 
 [one_file_per_time_point]
-title = "{n:,} images look like time points of {apart:,} {apart:film/films}"
+title = "{n:,} images look like time points of {apart:,} {apart:film/films}, not like separate images"
 found = """
-Their names differ only in the time point. Each counts as an image of its own, so the numbers of images
+Their names differ only in a running number after t, time or frame. Each counts as an image of its own, so the numbers of images
 on this page are higher than the number of films or fields."""
 steps = [
     "To keep a film together, save it as one file with a time axis, then run preprocessing again.",

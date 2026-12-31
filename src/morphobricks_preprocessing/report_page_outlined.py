@@ -26,7 +26,7 @@ from .report_page_objects import (
     percent_text,
     stack_counts,
 )
-from .report_page_outlines import limit_text, never_checked, row_marks, uncovered_line
+from .report_page_outlines import limit_text, never_checked, not_compared, row_marks, uncovered_line
 from .report_page_pair import pair_figure
 from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
 from .report_page_shots import tissue_flags, tissue_shares
@@ -130,6 +130,8 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
     lines = list_html(objects_lines(inputs), note=how_counted(inputs))
     details += folded(say("how_counted"), lines)
     details += list_html(mask_facts(inputs)) + note_html(say("stacks")) * bool(deep)
+    if missing := not_compared(inputs, [c.name for c in counts]):
+        details += note_html(f"{missing[0].upper()}{missing[1:]}.")
     if uncovered := uncovered_line(inputs, [c.name for c in whole]):
         details += note_html(uncovered)
     said = [say("unusual", image=file_name(path), mask=mask, score=score)

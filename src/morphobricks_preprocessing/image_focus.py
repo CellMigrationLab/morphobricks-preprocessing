@@ -34,7 +34,7 @@ from .report_page_model import PageInputs
 
 LESS_SHARP, REPEAT = "image_less_sharp", "repeat_less_sharp"
 ONE_CHANNEL = "less_sharp_in_one_channel"
-FEWEST_REPEATS = "few_repeats"
+FEWEST_REPEATS, SMALL_REPEATS = "few_repeats", "small_repeats"
 
 
 def sharpness(qc: ImageQc) -> float | None:
@@ -97,7 +97,14 @@ def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
     )
 
     flags, judged = _repeats(large)
-    left = {p: FEWEST_REPEATS for p in images if p not in judged}
+    repeats: dict[str, set[str]] = defaultdict(set)
+    for condition, repeat, _ in groups:
+        repeats[condition].add(repeat)
+    left = {
+        f.relative_path: SMALL_REPEATS if len(repeats[f.labels[0]]) > 1 else FEWEST_REPEATS
+        for f in inputs.manifest.files
+        if f.relative_path not in judged
+    }
     return *found, result_of(REPEAT, images, {**left, **reasons}, flags, REPEAT_LESS_SHARP_SHARE)
 
 

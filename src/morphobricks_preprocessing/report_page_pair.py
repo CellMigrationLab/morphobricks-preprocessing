@@ -13,6 +13,7 @@ from ._report_text import texts
 from .image_checks import questions_text
 from .image_checks_model import Flag
 from .report_kit import note_html
+from .report_page_design import named, sample_text
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_model import PageInputs, Shot
 
@@ -20,6 +21,8 @@ say = texts("pair")
 
 MORE = 10
 """Images shown after the first at most."""
+SCORED = ("bright", "focus", "tissue")
+"""Figures whose score is also for a figure legend: a value, not what the page thinks of it."""
 SMALL = 220
 """Pixels on the long side of these."""
 
@@ -64,33 +67,47 @@ def pair_figure(
     key: str,
     found: Sequence[tuple[Flag, str]],
     how: str = "",
-    calm: tuple[str, str] | None = None,
+    calm: str = "",
 ) -> tuple[str, str]:
     """Return the figure of :func:`pair_shots` and its legend; both empty without a picture.
 
     ``found`` are the flags, each with its score in words; ``how`` ends the text on how to read
-    the figure. ``calm`` are the title of the figure and of its first image when no check names it.
+    the figure. ``calm`` is the title of its first image when no check names it.
     """
     if not found:
         return "", ""
     pictures, (first, score) = inputs.pictures, found[0]
-    pair = [Shown(pictures.get(f"{key}-0"), calm[1] if calm else say("this"), score, not calm)]
+
+    def shown(key_: str, title: str, path: str, said: str, **more: object) -> Shown:
+        """Return one picture; ``said`` in the figure legend, after the sample."""
+        parts = [part for part in (sample_text(inputs, path), said) if part]
+        return Shown(pictures.get(key_), title, said=", ".join(parts), **more)
+
+    told = key in SCORED
+    pair = [shown(f"{key}-0", calm or say("this"), first.images[0], score * told,
+                  note=score, hot=not calm)]  # fmt: skip
     if first.typical is not None:
-        pair.append(Shown(pictures.get(f"{key}-typical"), say("typical")))
+        pair.append(shown(f"{key}-typical", say("typical"), first.typical, say("compare")))
     others, typical = [], {}
     for i, (flag, score) in enumerate(found[1 : MORE + 1], 1):
-        picture, asked = pictures.get(f"{key}-{i}"), questions_text(flag)
-        more = score if asked else ""
-        others.append(Shown(picture, say("other", i=i + 1), asked or score, more=more))
-        if beside := pictures.get(name := _typical_key(key, flag, first=False)):
-            typical[name] = Shown(beside, say("typical_of", channel=flag.channel or ""))
+        asked = questions_text(flag)
+        others.append(shown(f"{key}-{i}", say("other", i=i + 1), flag.images[0], score * told,
+                            note=asked or score, more=score if asked else ""))  # fmt: skip
+        if flag.typical and (name := _typical_key(key, flag, first=False)) in pictures:
+            title = say("typical_of", channel=flag.channel or "")
+            typical[name] = shown(name, title, flag.typical, say("compare"))
     others += typical.values()
     figure = gallery(pair, "two") + gallery(others, "small")
     if len(found) > MORE + 1:
         figure += note_html(say("some_shown", shown=MORE + 1, total=len(found)))
     beside = say("beside") if len(pair) > 1 else ""
-    title = calm[0] if calm else say("titles")[0 if others else len(pair)]
-    legend = pictures_legend(title, [*pair, *others], say("how", beside=beside, how=how).strip())
+    every = [*pair, *others]
+    channels = dict.fromkeys(c for flag, _ in found[: MORE + 1] for c in [flag.channel] if c)
+    images = len({i.picture.shot.path for i in every if i.picture is not None})
+    title = say("title_colour", n=images)
+    if channels:
+        title = say("title", channels=named(list(channels)), n=images)
+    legend = pictures_legend(title, every, say("how", beside=beside, how=how).strip())
     return figure, legend
 
 
