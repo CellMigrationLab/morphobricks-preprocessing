@@ -263,6 +263,8 @@ from .workflow import (
     FastStatements,
     describe_dataset,
     plan_preprocessing,
+    prepare_folder,
+    prepare_open_image,
     preprocess_dataset,
     register_dataset,
     scan_dataset,
@@ -288,7 +290,8 @@ from .cross_brick_names import (
     entry_setting_missing, identity_warning, output_files, publish, recorded_settings,
     resolver_part, reuse_or_refuse, run_folder_part, source_part, staging_folder,
     write_entry_record, EntryRecordError, MASK_DAMAGED, image_at_fault, refusal_text,
-    definition_sha256, workers_within_memory, parse_findings, defaults_text, settings_used_text,
+    definition_sha256, workers_within_memory, parse_findings, pass_findings_on, defaults_text,
+    settings_used_text,
 )  # fmt: skip
 from .segmentation_names import (
     SegmentationBatch, SegmentationError, SegmentationPlan, SegmentationRecord, SegmentedImage,
@@ -448,6 +451,7 @@ __all__ = [
     "fit_scaling",
     "missing_pixel_size_message",
     "parse_findings",
+    "pass_findings_on",
     "publish",
     "read_declaration",
     "resolve_settings",
@@ -580,8 +584,6 @@ __all__ = [
     "zarr_available",
     "FastStatements",
     "describe_dataset",
-    "plan_preprocessing",
-    "preprocess_dataset",
     "register_dataset",
     "scan_dataset",
     "settings",
@@ -593,5 +595,6 @@ __all__ += [  # the entry kit (.cross_brick_names), two namespaces, and what bri
     "image_at_fault", "entry_identity", "fov_calibration", "project_stack", "MEMORY_FIGURES",
     "process_memory", "path_lengths", "edge_distances", "pixel_shapes", "MASK_DAMAGED",
     "validate_dataset", "definition_sha256", "workers_within_memory", "defaults_text",
-    "settings_used_text", "workflow",
+    "settings_used_text", "workflow", "prepare_folder", "prepare_open_image",
+    "plan_preprocessing", "preprocess_dataset",
 ]  # fmt: skip

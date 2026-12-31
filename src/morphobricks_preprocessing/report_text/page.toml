@@ -1,0 +1,65 @@
+# The frame of the page: title, "What was checked", the overviews, the notes on size and the
+# failure page.
+
+no_room = "left out to keep the page within its size limit"
+title = "MorphoBricks preprocessing report"
+cannot_say_nothing = """
+This page cannot say that nothing is wrong: see “Before you analyse” for what was not checked."""
+compare_nothing_to_solve = """
+<strong>Before you compare:</strong> the checks that were made found nothing that can look like a
+difference between conditions.{unread}"""
+compare_solve_first = """
+<strong>Before you compare:</strong> {n:,} of the things to look at can look like a difference between
+conditions, or hide one. They are named at the end of the list
+<a href="#todo">{BEFORE_YOU_ANALYSE}</a>."""
+small_between_images = "<strong>Small differences between images:</strong> {smaller}"
+light = "<strong>Uneven light and fixed shadows:</strong> {light_text}"
+never_judged = """
+<strong>Not judged in any image:</strong> focus, debris, bleed-through of one stain into another
+channel, and stitching (seams, empty tiles)."""
+no_outline = "<strong>Objects without an outline:</strong> {skipped}"
+nothing_found = "Checked, and nothing found"
+not_checked_title = "Not checked, or only in part"
+checked = "What was checked?"
+repeats_title = "How far do the repeats differ?"
+map_title = "Which {left_out} are unlike the others?"
+map_how = "Conditions are not compared with each other."
+map_assumes = """
+most images of a condition are good, and all of them were taken with the same settings."""
+examples_title = "What does each condition look like?"
+examples_answer = "One example image of each condition"
+examples_legend = "One image of each condition"
+examples_how = """
+Each picture has its own display range, so brightness cannot be compared between them. The images
+were chosen by a rule, not because they are typical."""
+examples_left_out = ": the first {n} of {count} conditions"
+too_large_for_notebook = """
+This page is larger than the notebook can show, also without pictures: open report.html in a
+browser."""
+pictures_left_out = """
+{count:,} {count:picture/pictures} of {n} {were} left out to keep this page within its size
+limit. The place of each says so."""
+all_details = "All the details"
+intro = [
+    """
+Experiment folder {folder}: what was read, what was checked, and what to look at before you analyse.""",
+    """
+This page describes the run of {written_at}, written by {written_by}. Your images were not changed.
+The page works without internet.""",
+]
+figures_left_out = "Figures left out"
+size_limit = "The page would pass its size limit."
+figures_left_out_why = """
+The figures were left out: with them the page would pass {max_page_bytes} MB. Their values are
+in the output files."""
+details_left_out = "Details left out"
+details_left_out_why = """
+Only the summary is shown: the sections would pass {max_page_bytes} MB. Every value is in the
+output files."""
+failure_run = "It belongs to the run whose run manifest SHA-256 is {manifest_sha256}."
+failure_no_run = "No completed run could be verified."
+failure_what_holds = """
+{reference} The scientific outputs are the manifest and the files it names; this page is only a
+reading aid. Run preprocessing or the mask step again to write the full page."""
+failure_title = "The report could not be written"
+failure_chip = ["The full report is not available.", ""]

@@ -90,7 +90,7 @@ def test_consistent_units_give_no_finding():
     assert report.findings == () and report.not_checked == ()
     assert report.validation_issues() == []
     assert len(report.units) == 8 and len(report.signatures) == 24 and report.compared == 24
-    assert "24 channels of single technical repeats compared: each looks like the same channel" in (
+    assert "24 channels of single wells or dishes compared: each looks like the same channel" in (
         channel_identity_text(report)
     )
 
@@ -172,7 +172,7 @@ def test_a_channel_like_one_the_unit_does_not_have_is_no_swap():
     assert (found.code, found.unit, found.channel) == (CHANNEL_UNLIKE_OTHERS, UNITS[0], "Actin")
     assert found.nearest == "Cy5" and found.nearest_absent and found.clear
     (issue,) = report.validation_issues()
-    assert "It looks like Cy5, a channel this unit does not have." in issue.message
+    assert "It looks like Cy5, a channel this well or dish does not have." in issue.message
     assert "swap" not in issue.message
 
 
@@ -243,7 +243,10 @@ def test_units_of_different_pixel_types_are_not_compared():
     assert {n.unit for n in report.not_checked} == eight_bit
     assert all("of its pixel type" in n.reason for n in report.not_checked)
     text = channel_identity_text(report)
-    assert "not compared with each other: uint16 (6 units), uint8 (2 units)" in text
+    assert (
+        "not compared with each other: uint16 (6 wells or dishes), uint8 (2 wells or dishes)"
+        in text
+    )
 
 
 def test_a_unit_with_images_of_two_pixel_types_is_not_checked():
@@ -258,7 +261,7 @@ def test_too_few_units_are_not_checked():
     report = check_channel_identity(experiment(UNITS[:3], edit=swap_dapi_gfp))
     assert report.findings == ()
     assert len(report.not_checked) == 9  # 3 units x 3 channels
-    assert all("fewer than 3 other units" in n.reason for n in report.not_checked)
+    assert all("fewer than 3 other wells or dishes" in n.reason for n in report.not_checked)
     text = channel_identity_text(report)
     assert "Not checked (9):" in text and report.compared == 0
     assert "Channel identity: no channel could be checked" in text
@@ -279,7 +282,7 @@ def test_negative_intensities_and_blank_channels_are_not_checked():
     report = check_channel_identity(found)
     reasons = {(n.unit, n.channel): n.reason for n in report.not_checked}
     assert found[0].channels[0] == "Actin"
-    assert reasons[(UNITS[0], "Actin")].startswith("no image of the unit has finite pixels")
+    assert reasons[(UNITS[0], "Actin")].startswith("no image of the well or dish has finite pixels")
     assert reasons[(UNITS[1], "Actin")] == "it has negative intensities"
     assert len(reasons) == 2
 
@@ -520,7 +523,7 @@ def test_a_channel_some_images_of_a_unit_lack_is_not_checked():
     report = check_channel_identity(summaries)
     assert not any(s.channel == "Zeta" for s in report.signatures)
     reasons = [n.reason for n in report.not_checked if n.channel == "Zeta"]
-    assert reasons == ["not every image of the unit has this channel"]
+    assert reasons == ["not every image of the well or dish has this channel"]
 
 
 def test_a_unit_with_two_pixel_types_does_not_change_the_offsets():

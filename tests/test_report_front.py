@@ -106,9 +106,9 @@ def test_a_background_the_existing_limit_names_has_a_card_with_advice():
     assert found.kind == "check"
     assert found.title == "The background of DNA differs between conditions"
     assert "DNA: 102 in a, 302 in b." in found.found
-    assert "exposure" in found.steps[0] and "do not compare the brightness" in found.steps[1]
+    assert "exposure" in found.steps[0] and "is not comparable" in found.steps[1]
     assert "are taken as its background" in found.found and "outlines fit" in found.steps[1]
-    assert "only where you can see a part of the image without sample" in found.steps[2]
+    assert "only where a part of the image has no sample" in found.steps[2]
     assert "at least 1.5 times brighter" in found.body and "fewer than 5 images" in found.body
     assert card((100, 140)) == []  # the same limit as the line on the first card
     assert card((300, 420)) == []
@@ -123,7 +123,7 @@ def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():
     inputs = _inputs([_file(p) for p in names + others])
     assert named_series(inputs) == [names[:3]]
     assert in_named_series(inputs) == set(names[:3])
-    assert series_facts(inputs) == ["By their names, 3 images are time points of 1 recording."]
+    assert series_facts(inputs) == ["By their names, 3 images are time points of 1 film."]
 
 
 def test_slices_saved_one_per_file_are_said_to_be_counted_as_images():
@@ -138,7 +138,7 @@ def test_slices_saved_one_per_file_are_said_to_be_counted_as_images():
 
 def test_movies_and_stacks_are_said_and_are_never_an_all_clear():
     movie = _inputs([_file("a/m.tif", z=5, t=7)])
-    assert series_facts(movie)[0] == "The image is a movie: 7 time points."
+    assert series_facts(movie)[0] == "The image is a film: 7 time points."
     assert "The image is a Z-stack: 5 slices." in series_facts(movie)
     assert "judged as a whole" in quality_gap(movie)
     stacks = _inputs([_file("a/s.tif", z=5, kind="volume")])

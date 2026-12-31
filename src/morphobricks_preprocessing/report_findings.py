@@ -1,8 +1,8 @@
 """The findings to solve first, as data: ``report_findings.json`` beside ``report.html``.
 
-The report page lists what to solve before conditions are compared ("Before you compare, solve
-these first"). That list is one :class:`ReportFinding` per entry, made here from the page's own
-cards; the page draws its list from it (:mod:`.report_page`) and the same findings are written
+The report page says which of its cards to solve before conditions are compared (the end of the
+list "Before you analyse"). Each of them is one :class:`ReportFinding`, made here from the page's
+own cards (:func:`is_to_solve`, which the page asks too), and the findings are written
 beside the page (:mod:`.run.report_step`), with the page's own texts on what was not checked, so
 that an empty list is not read as "nothing is wrong". There is no second list of rules: no check,
 limit or sentence is here. A later brick reads the file through ``RunInputs.report_findings``

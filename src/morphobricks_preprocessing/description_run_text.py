@@ -36,7 +36,7 @@ from .physical_check import (
 )
 from .shell_words import by_hand_text, option_text, quote_word
 from .type_names import type_name
-from .validation import ValidationIssue, error, warning
+from .validation import ValidationIssue, error, told, warning
 
 FIX = (
     "Open the experiment description in the notebook, correct it, publish it again, and run again."
@@ -286,12 +286,11 @@ def reader_issue(issue: DescriptionIssue) -> ValidationIssue:
 
 
 _WARNINGS = {
-    Code.W_UNUSED_CHANNEL: "The label {key} is declared, but no folder's channels use it.",
-    Code.W_REPEAT_MISSING_CONDITIONS: "Replicate {key} has no folder of {value}.",
-    Code.W_REFERENCE_UNPAIRED: (
-        "{key} and {value}, the condition it is compared against, share no replicate."
-    ),
+    Code.W_UNUSED_CHANNEL,
+    Code.W_REPEAT_MISSING_CONDITIONS,
+    Code.W_REFERENCE_UNPAIRED,
 }
+"""The reader's warnings with words of their own."""
 
 
 def reader_warning(issue: DescriptionIssue) -> ValidationIssue:
@@ -300,8 +299,9 @@ def reader_warning(issue: DescriptionIssue) -> ValidationIssue:
     key = issue.path.partition(".")[2].strip('"')
     value = issue.value
     shown = ", ".join(map(str, value)) if isinstance(value, list | tuple) else str(value)
-    text = _WARNINGS.get(issue.code, "{code} at {path}.")
-    return warning(code, text.format(key=key, value=shown, code=code, path=issue.path))
+    if issue.code not in _WARNINGS:
+        return warning(code, f"{code} at {issue.path}.")
+    return told(code, key=key, value=shown)
 
 
 def heterogeneous_issue(layouts: tuple[DeclaredLayout, ...]) -> ValidationIssue:
@@ -334,28 +334,8 @@ def coverage_issues(description: Description) -> list[ValidationIssue]:
     images (issue #321).
     """
     coverage = channel_coverage(description)
-    found = []
-    if partial := partial_repeats(coverage):
-        text = (
-            "Some biological repeats have a channel in only some of their imaging units (partial "
-            "presence). Their images are measured as acquired: the missing channel is blank in "
-            "the histogram table, never zero."
-        )
-        action = (
-            "No action needed for this run. Later analyses that pool such a channel over a "
-            "whole repeat refuse it (A_SCOPE_INCOMPLETE) unless you choose to use only the "
-            "imaging units that have it; that choice is recorded."
-        )
-        found.append(warning(PARTIAL_COVERAGE, text, partial, action))
-    if missing := missing_from_repeats(coverage):
-        text = (
-            "Some channels were not imaged in every biological repeat. The images are measured "
-            "as acquired: the missing channel is blank in the histogram table, never zero."
-        )
-        action = (
-            "Check that the channels of each folder are declared correctly. If they are, no "
-            "action is needed for this run: a result about such a channel rests only on the "
-            "biological repeats that have it."
-        )
-        found.append(warning(MISSING_FROM_REPEATS, text, missing, action))
-    return found
+    found = {
+        PARTIAL_COVERAGE: partial_repeats(coverage),
+        MISSING_FROM_REPEATS: missing_from_repeats(coverage),
+    }
+    return [told(code, listed) for code, listed in found.items() if listed]

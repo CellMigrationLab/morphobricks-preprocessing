@@ -8,27 +8,24 @@ from __future__ import annotations
 
 import shutil
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
 from .conversion_record import ConversionRecordError, read_record, write_record
-from .validation import ValidationIssue
+from .validation import StepRefused
 
 
-class FieldRefused(ValueError):
+class FieldRefused(StepRefused):
     """The image was not registered, and nothing of it was kept.
 
     ``code`` is stable, ``message`` says why and ``action`` what to do; ``issues`` are the
     refusals of the description or of the run, when one of them refused.
     """
 
-    def __init__(
-        self, code: str, message: str, action: str, issues: Iterable[ValidationIssue] = ()
-    ) -> None:
-        self.code, self.message, self.action = code, message, action
-        self.issues = tuple(issues)
-        super().__init__(f"{code}: {message} {action}")
+    def __str__(self) -> str:
+        """Return the code, then the sentence."""
+        return f"{self.code}: {super().__str__()}"
 
 
 def look(image: Path) -> tuple[int, int]:

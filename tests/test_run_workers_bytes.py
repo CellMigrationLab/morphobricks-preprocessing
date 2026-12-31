@@ -168,6 +168,8 @@ def test_written_at_is_the_only_field_outside_byte_identity(tmp_path, fixed_cloc
     shown = b"2027-01-02T03:04:05+00:00"
     assert [name for name, content in later.items() if shown in content] == ["report.html"]
     later["report.html"] = later["report.html"].replace(shown, WRITTEN_AT.encode())
+    header = f"{WRITTEN_AT[:10]} {WRITTEN_AT[11:16]} UTC".encode()  # its first lines, in words
+    later["report.html"] = later["report.html"].replace(b"2027-01-02 03:04 UTC", header)
     assert {name: content.replace(new, old) for name, content in later.items()} == first
 
 

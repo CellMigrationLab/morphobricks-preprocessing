@@ -11,7 +11,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from .image_names import position_id
-from .validation import ValidationIssue, agree, error, plural, warning
+from .validation import ValidationIssue, agree, error, plural, told
 
 if TYPE_CHECKING:
     from .discovery import LeafFolder
@@ -132,16 +132,11 @@ def mask_name_issues(
     if by_folder:
         found = [pair for pairs in by_folder.values() for pair in pairs]
         issues.append(
-            warning(
+            told(
                 "mask_folder_in_experiment",
-                f"{plural(len(by_folder), 'folder')} inside the experiment "
-                f"{'is' if len(by_folder) == 1 else 'are'} named like a masks folder and "
-                f"{'holds' if len(by_folder) == 1 else 'hold'} files named as masks of the "
-                f"images ({_few([f'{file} (of {owner})' for file, owner in found])}). They are "
-                "analysed as images, with the folder as a condition or repeat.",
                 sorted(by_folder),
-                "If they are masks, move the folder out of the experiment folder and give it as "
-                "the masks folder. If they are images, rename the folder.",
+                n=len(by_folder),
+                listed=_few([f"{file} (of {owner})" for file, owner in found]),
             )
         )
     return issues

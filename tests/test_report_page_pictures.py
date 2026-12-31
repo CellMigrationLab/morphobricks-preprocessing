@@ -23,7 +23,7 @@ from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.planes import PlaneMemoryError
 from morphobricks_preprocessing.preview_render import outline
-from morphobricks_preprocessing.report_page_actions import picture_html
+from morphobricks_preprocessing.report_page_gallery import picture_html
 from morphobricks_preprocessing.report_page_mask_shots import mask_shots
 from morphobricks_preprocessing.report_page_model import (
     CHECKED,
@@ -81,7 +81,7 @@ def test_each_condition_is_shown_with_its_mask_outlines(run, inputs):
         ]
         assert found.png != plain.png
     page = render_page(replace(inputs, pictures=shown), ())
-    assert "See whether the masks follow the image" in page and "; yellow lines." in page
+    assert "Do the masks follow the image?" in page and "; yellow lines." in page
 
 
 def test_the_run_writes_the_pictures_into_its_page(run):
@@ -170,13 +170,13 @@ def test_a_mask_keeps_its_colour_in_every_condition(inputs):
         ("Nuclei", second, 1),
     }
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
-    body = card(replace(found, pictures=shown), "See whether the masks").body
+    body = card(replace(found, pictures=shown), "Do the masks follow").body
     assert "yellow lines" in body.split("<h3>Nuclei</h3>")[0]
     assert "light blue lines" in body.split("<h3>Nuclei</h3>")[1]
     only = replace(page, files=page.files[:1])
     found = replace(inputs, masks=only, pictures=shown)
     assert shown_masks(found) == [("Cells", first, 0)]
-    assert f"No picture of {second}: none of the masks" in card(found, "See whether the masks").body
+    assert f"No picture of {second}: none of the masks" in card(found, "Do the masks follow").body
 
 
 def test_the_example_avoids_named_images_and_images_without_a_mask(inputs):
@@ -210,7 +210,7 @@ def test_a_replaced_mask_is_named_and_never_drawn(tmp_path, monkeypatch):
     assert "run preprocessing again, then the mask step" in page
     name = masks[0].relative_to(clean.masks).as_posix()
     assert f"<li>{name}: the file changed, or is missing, since the run" in page
-    body = page.split("See whether the masks follow the image</h2>")[1].split("</section>")[0]
+    body = page.split("Do the masks follow the image?</h2>")[1].split("</section>")[0]
     assert masks[0].name not in body and "data:image/png" in body  # another field is shown
 
 
@@ -277,7 +277,7 @@ def test_a_deleted_mask_is_named_after_the_mask_step_too(tmp_path, monkeypatch):
     describe_masks(prepare_mask_step(clean.experiment, clean.output))
     page = (clean.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
     assert "1 mask file no longer as recorded" in page and "or is missing, since" in page
-    body = page.split("See whether the masks follow the image</h2>")[1].split("</section>")[0]
+    body = page.split("Do the masks follow the image?</h2>")[1].split("</section>")[0]
     assert "Not shown" not in body and "No picture of" not in body  # the other image is drawn
 
 
@@ -293,7 +293,7 @@ def test_a_condition_with_only_the_third_mask_is_shown_with_it(inputs):
     )
     found = replace(inputs, masks=page)
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
-    body = card(replace(found, pictures=shown), "See whether the masks").body
+    body = card(replace(found, pictures=shown), "Do the masks follow").body
     assert "<h3>Vesicles</h3>" in body and "No picture of" not in body
 
 

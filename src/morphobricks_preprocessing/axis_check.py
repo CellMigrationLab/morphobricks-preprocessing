@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from .axis_names import OPEN_AXIS, POSITION_AXES
 from .metadata import TiffMetadata, named_axes
-from .validation import ValidationIssue, error, plural, warning
+from .validation import ValidationIssue, error, plural, told
 
 if TYPE_CHECKING:  # the mapping class lives in .axes, which imports this module
     from .axes import AxisMapping
@@ -200,16 +200,7 @@ def axis_check_issues(
         n = plural(len(files), "image")
         paths = sorted(meta.relative_path for meta, _ in files)
         if code == AXES_NOT_NAMED:
-            issues.append(
-                warning(
-                    code,
-                    f"{n} do not name their axes in their metadata ({details}). {_CONFIRMED}",
-                    paths,
-                    "Check the roles with the preview. Before segmenting these images in "
-                    "other tools, consider saving named-axis copies (OME-TIFF) with the convert "
-                    "command, so every tool reads the same axes.",
-                )
-            )
+            issues.append(told(code, paths, n=len(files), details=details, confirmed=_CONFIRMED))
             continue
         if code == AXES_X_BEFORE_Y:
             issues.append(error(code, _x_before_y_text(n, details), paths, _SAVE_Y_FIRST))

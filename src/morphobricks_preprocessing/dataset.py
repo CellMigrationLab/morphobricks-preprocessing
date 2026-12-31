@@ -20,7 +20,7 @@ from types import MappingProxyType
 from morphobricks_normalization.records import SINGLE
 
 from .discovery import ROOT, DiscoveryResult
-from .validation import ValidationIssue, plural, warning
+from .validation import ValidationIssue, plural, told
 
 CONSISTENCY_CODES = (
     "mixed_dtypes",
@@ -349,15 +349,11 @@ def _unbalanced_issues(balance: BalanceTable) -> list[ValidationIssue]:
         for (group, condition), cell in flagged
     )
     return [
-        warning(
+        told(
             "unbalanced_images",
-            "The number of images differs strongly between conditions and biological "
-            f"repeats: the median is {plural(_whole(balance.median), 'image')}, but "
-            f"{described}. Groups with more images weigh more when their pixels are "
-            "pooled.",
             [folder for _, cell in flagged for folder in cell.folders],
-            "No action needed if this is expected. Otherwise check whether images are "
-            "missing, misplaced or duplicated in these folders.",
+            median=_whole(balance.median),
+            described=described,
         )
     ]
 
@@ -376,23 +372,16 @@ def _missing_issues(balance: BalanceTable) -> list[ValidationIssue]:
         f"{group} (not in {', '.join(conditions)})" for group, conditions in missing.items()
     )
     return [
-        warning(
+        told(
             "repeat_missing_conditions",
-            f"{plural(len(missing), 'biological repeat')} "
-            f"{'is' if len(missing) == 1 else 'are'} not found in every condition: "
-            f"{described}. "
-            f"{'It is' if len(missing) == 1 else 'They are'} still used, with the "
-            "conditions that have them.",
             [
                 folder
                 for (group, _), cell in balance.cells.items()
                 if group in missing
                 for folder in cell.folders
             ],
-            "No action needed if a repeat was not acquired for every condition. If the "
-            "same repeat has a different folder name in another condition, pair the "
-            "folders on the notebook's Replicates page and save the experiment description "
-            "again (Check and save).",
+            n=len(missing),
+            described=described,
         )
     ]
 

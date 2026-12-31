@@ -1,0 +1,11 @@
+# The notes on a picture that is missing or was reduced.
+
+changed = "changed since the run read it"
+changed_while_read = "changed while it was read"
+middle = "the middle"
+at_an_edge = "at an edge of the mask"
+dim = "dim on the grey range it shares: a weak signal can still look black here"
+small_objects = "small objects can be missing in this reduced picture"
+over_size = "its picture is over the size limit"
+not_readable = "not readable"
+not_drawn = "not drawn"

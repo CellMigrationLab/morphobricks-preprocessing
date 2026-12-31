@@ -88,6 +88,7 @@ def test_the_card_names_the_film_the_channel_and_the_time_point(inputs):
     assert "film1.tif" in found.body and "film0.tif" not in found.body
     assert ">5</td>" in found.body and ">50 %</td>" in found.body  # counted from 1
     assert NOT_SEEN in found.body and "provisional" in found.body
+    assert found.about.pairs == ((found.about.images[0], 4),)  # from 0, as the outlines' card
     assert found.title in [a.title for a in actions(page, ())]
     assert found.short in experiment_card(page, [found])
     assert not odd_card(movies(inputs, EVEN))
@@ -137,7 +138,7 @@ def test_the_card_names_the_films_that_change_and_not_the_cause(inputs):
     page = movies(inputs, power(1.2), power(1 / 1.2), EVEN)
     (found,) = steady_card(page)
     assert found.kind == "check"
-    assert found.title.startswith("2 of 3 films grow steadily brighter or dimmer, 2-fold or more")
+    assert found.title.startswith("2 of 3 films get steadily brighter or dimmer, 2-fold or more")
     assert "film0.tif" in found.body and "film1.tif" in found.body and "film2" not in found.body
     assert ">3.6×</td>" in found.body and "provisional" in found.body
     for cause in ("dye still entering", "bleaching", "biology", "cannot say which"):

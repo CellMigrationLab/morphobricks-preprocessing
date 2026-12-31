@@ -47,6 +47,7 @@ DOCUMENTED = {
     PYTHON: {
         "quick-start", "changing-description", "reusing",
         "one-field", "one-field-cellpose", "field-session", "field-messages",
+        "open-image", "prepare-folder",
     },
     DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
     SETTINGS: {"settings-workflow", "settings-workflow-cli"},
@@ -120,6 +121,31 @@ def test_one_new_image_is_segmented_as_the_others_were(tmp_path, monkeypatch, ex
     _ome(tmp_path / "my_experiment" / image, seed=3)
     run_python(PYTHON, example)
     assert (tmp_path / "my_masks" / "Cells" / image).is_file()
+
+
+def test_the_open_image_becomes_a_run_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    found = run_python(PYTHON, "open-image")
+    assert found["prepared"].warnings == ()
+    folder = tmp_path / "results" / "field 01_open_image"
+    assert {path.name for path in folder.iterdir()} == {
+        "experiment",
+        "masks",
+        "open_image.json",
+        "preprocessing",
+    }
+    assert set(found["inputs"].mask_semantics()) == {"Cells", "Region"}
+
+
+def test_a_folder_is_checked_then_prepared(tmp_path, monkeypatch, capsys):
+    experiment(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    found = run_python(PYTHON, "prepare-folder")
+    assert [(row.condition, row.images) for row in found["found"].table] == [
+        ("ctrl", 2),
+        ("treated", 2),
+    ]
+    assert len(mp.RunInputs.open(tmp_path / "results" / OUT).fovs()) == 4
 
 
 def test_reusing_a_registered_dataset_reads_nothing_again(tmp_path, monkeypatch):

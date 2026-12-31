@@ -1,0 +1,98 @@
+# Objects without an outline, outlines without a partner, time points without one.
+
+limit = """
+Please check: the bright area is at least {limit} times the outlined area, and this ratio is at
+least {limit} times that of the lowest condition. No warning: under this limit, so a smaller part of
+the objects can still be without an outline."""
+not_used = """
+Not used: films, Z-stacks, very large images, images in which the stain does not stand out clearly
+(otsu_separation of {clear_stain_limit:g} or less in image_qc.csv), and outlines that do not follow
+it."""
+every_condition = "every condition"
+this_run = "this run"
+could_checked = " that could be checked"
+everywhere = """
+In {where}, the bright area is much larger (at least {outlined_area_fold_limit:g} times) than the
+outlines of {mask}. This can be normal (a stain larger than the outline), or objects are missed
+everywhere: a few images show which."""
+not_checked_why = """
+not checked for {where}: fewer than {least} images can be used there. An image can be used when it
+has one slice and one time point, a clear stain, and outlines that follow the stain."""
+missed_title = "Many {masks} may have no outline in {where}"
+missed_title_more = ", and many {masks} in {where}"
+missed_found = """
+In {where}, the bright stain covers much more of the image than the outlines do; in another
+condition it does not. The number of outlines per image can then be too low in {where}, and a
+difference between conditions can come from the segmentation. Objects without an outline are not
+measured either, and they can be the unusual ones. The table lists every condition, also those
+without a warning or not checked."""
+not_in_table = " Not in the table, as their outlines cover the stain in no condition: "
+not_compared = "not compared ({c})"
+check_this = "please check"
+table_title = "Bright area divided by outlined area, in the middle image"
+table_note = """
+About 1: the outlines cover the stain. {limits} In brackets: how many images could be used. The
+bright area is the part of the image above its own threshold (foreground_fraction in
+image_qc.csv). {unused}"""
+no_warning_not_checked = "no warning; {unknown} not checked"
+missed_steps = [
+    """
+Open a few images of {named_conditions} with their masks, and a few of the other conditions: are
+there objects without an outline?""",
+    """
+Look too at the conditions without a warning whose value is higher than the others': fewer
+missed objects stay under the limit.""",
+    "If objects were missed, correct the segmentation before you count or measure.",
+    """
+If only objects at the image border have none, they may have been left out on purpose: keep the
+masks, and remember that the number per image is without them.""",
+    """
+If the objects without an outline are round and very bright, they can be dividing or dying cells. A
+treatment can make more of them: decide before you count whether they should have an outline.""",
+    """
+If every object has its outline, something else is bright (debris, haze, another structure): keep
+the masks.""",
+]
+alone_first = "The first image of the table"
+alone_images = "The images with the largest share"
+alone_note = "Shown from {percent:g} % of the outlines of a condition."
+empty_times = "{name} in {none:,} of {every:,} {every:time point/time points}"
+empty_times_listed = "{name}, {path}: time points {t}"
+all_films = "All {n} films"
+short_missed = "many {mine} may have no outline"
+short_astray = "the outlines of {names} may be wrong in {count:,} {count:image/images}"
+can_used = "{mask} ({condition} can be used)"
+judged = "{mask} judged in {condition}"
+no_warning_but = "no warning, but {on}"
+short_not_checked = "missing outlines not checked: {named}"
+
+[alone]
+title = "{outer} with no {inner} inside: {alone:,} of {every:,} outlines ({share})"
+found = """
+By condition: {each}. Such outlines can be small pieces left by the segmentation, or objects
+whose {inner} outline was missed or crosses their border. They are counted in the {outer} per
+image at the top, and measured like the others."""
+steps = [
+    "Open the first images of the table with both masks: small pieces, or real objects?",
+    """
+If they are small pieces, remove them or segment again, then run preprocessing and the mask step
+again.""",
+    """
+If they are real, correct the {inner} masks, or keep them if nothing is wrong (for example when the
+other outline lies outside the slice or outside the image).""",
+]
+short = "{share} of the {outer} outlines have no {inner} inside"
+
+[empty]
+title = "No outline at some time points: {titles}"
+found = """
+Nothing can be counted or measured at these time points. The number of outlines per image at the
+top is the middle value over all time points, so it does not show them."""
+steps = [
+    "Open the film with its mask at these time points: are there objects?",
+    """
+If there are, segment again, then run preprocessing and the mask step again. Look at the outlines of
+the other time points too.""",
+    "If there are none, keep the masks.",
+]
+short = "no outline at some time points"

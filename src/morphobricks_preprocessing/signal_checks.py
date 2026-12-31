@@ -35,11 +35,15 @@ from morphobricks_normalization.issues import (
 )
 from morphobricks_normalization.summaries import ImageSummary
 
+from ._report_text import texts
 from .he_tissue_share import GLASS_FROM, RULE, TissueShare
 from .image_qc_table import QcRow
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
 from .report_limits import ReportLimits
+from .validation import told
+
+say = texts("warnings")
 
 FIELD = "signal_checks"
 """The key of the values in ``discovery_report.json``."""
@@ -56,25 +60,6 @@ _COMPARED = (
     REPEAT_INTENSITY_SHIFT,
     IMAGE_OUTLIER_NOT_ASSESSABLE,
     REPEAT_SHIFT_NOT_ASSESSABLE,
-)
-CHECK_OUTLINES = (
-    "Look at the outlines before you measure shape or position there: where the brightest parts "
-    "are cut off, edges can shift and neighbouring objects can merge."
-)
-"""What saturation can do to a shape, said with every finding of it."""
-SATURATED_ACTION = (
-    "Saturated pixels have lost their true intensity: do not compare how bright this stain is in "
-    f"this image. {CHECK_OUTLINES} Next time, lower the exposure or the laser power."
-)
-LOST_ACTION = (
-    "Open the image: was the tissue torn off, folded or out of the field? If so, leave the image "
-    "out, or say that only what is left was measured. If the sample is small, or this field has "
-    "little tissue, keep it."
-)
-
-UNSURE_GLASS = (
-    " Its bare glass is not clear, so pale tissue may have been counted as glass: look at the "
-    "image before you believe this."
 )
 
 
@@ -213,7 +198,7 @@ def with_signal(report: IntensityReport, data: Mapping | None) -> IntensityRepor
     summaries = tuple(_stained(s, images[s.source_relative_path]) for s in report.summaries)
     kept = [i for i in report.issues if i.code not in _COMPARED]
     compared = [
-        replace(i, message=f"{i.message} Measured on the stained pixels, without the bare glass.")
+        replace(i, message=f"{i.message} {say('stained_pixels')}")
         for i in intensity_checks(summaries, report.settings)
         if i.code in _COMPARED
     ]
@@ -231,21 +216,24 @@ def _stained(summary: ImageSummary, found: Mapping) -> ImageSummary:
 def _saturation_issues(found: Mapping) -> list[Issue]:
     """Return a ``saturated_signal`` warning per image channel above the limit."""
     return [
-        Issue(
-            WARNING,
+        _issue(
             SATURATED_SIGNAL,
-            f"Image {i['image']}, channel {i['channel']}: "
-            f"{100 * i['saturated_signal_fraction']:.3g} % of its signal is at the highest value "
-            f"the files can hold, above the limit of {100 * found['limit']:g} %. The signal is "
-            f"the pixels above the image's own threshold, {100 * i['signal_fraction']:.3g} % of "
-            f"the image; of all its pixels, {100 * i['saturated_fraction']:.3g} % are saturated.",
-            items=(i["image"],),
-            action=SATURATED_ACTION,
+            i["image"],
             channel=i["channel"],
+            share=100 * i["saturated_signal_fraction"],
+            limit=100 * found["limit"],
+            signal=100 * i["signal_fraction"],
+            all=100 * i["saturated_fraction"],
         )
         for i in found["images"]
         if (i["saturated_signal_fraction"] or 0.0) > found["limit"] + ROUNDING
     ]
+
+
+def _issue(code: str, image: str, channel: str | None = None, **values: object) -> Issue:
+    """Return the warning ``code`` about one image, with its words of the text bank."""
+    said = told(code, (image,), image=image, channel=channel, **values)
+    return Issue(WARNING, code, said.message, items=said.paths, action=said.action, channel=channel)
 
 
 def _lost(
@@ -268,21 +256,20 @@ def _lost(
             own = images[path]["tissue_fraction"]
             others = median(images[p]["tissue_fraction"] for p in paths if p != path)
             if own < limit * others:
-                message = (
-                    f"Image {path}: tissue covers {100 * own:.3g} % of it, less than {part} the "
-                    f"{100 * others:.3g} % in the middle one of the other {len(paths) - 1} images "
-                    f"of condition '{condition}', biological repeat '{repeat}'."
-                )
-                if images[path]["glass_found"] is not True:
-                    message += UNSURE_GLASS
-                issues.append(
-                    Issue(WARNING, TISSUE_MOSTLY_LOST, message, items=(path,), action=LOST_ACTION)
-                )
+                values = {
+                    "own": 100 * own,
+                    "part": part,
+                    "others": 100 * others,
+                    "n": len(paths) - 1,
+                    "condition": condition,
+                    "repeat": repeat,
+                    "unsure": "" if images[path]["glass_found"] is True else say("unsure_glass"),
+                }
+                issues.append(_issue(TISSUE_MOSTLY_LOST, path, **values))
     return issues
 
 
 __all__ = [
-    "CHECK_OUTLINES",
     "FIELD",
     "LEAST_SIGNAL",
     "SIGNAL_CHECKS_VERSION",

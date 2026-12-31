@@ -1,0 +1,101 @@
+# Repeats and conditions, "Can conditions be compared?", the control, projections and the lines
+# under the pictures.
+
+not_computed = "Histograms, normalization and image quality measures are not computed for Z-stacks."
+not_described = "not described"
+repeats_not_described = "{conditions:,} {conditions:condition/conditions}, biological repeats not described"
+found_not_described = "{n:,} {n:condition/conditions}, biological repeats not described"
+in_each = " in each"
+repeats_range = """
+{n:,} {n:condition/conditions}, between {fewest} and {most} biological repeats per condition"""
+no_condition = "no condition described"
+objects = "single objects"
+enough = "Enough biological repeats:"
+explore_only = "You can compare {objects} or images between conditions, as an exploration."
+unknown = "{ENOUGH} not known. {EXPLORE_ONLY}"
+one = """
+This run has one condition, so there are no conditions to compare. You can still compare its
+{objects} or images with each other, as an exploration."""
+short = "comparing conditions is an exploration"
+needed = """
+To say that a difference is reproducible, at least {min_reproducible} biological repeats per
+condition are needed."""
+nobody_described = """
+Nobody described the biological repeats, so all images of a condition count as one. Are they
+from separate patients, animals or cultures? Then put the images of each in a folder of its own,
+or describe them as repeats, and run preprocessing again."""
+biological_repeats_not_known = "the biological repeats are not known"
+one_condition_no_conditions = "one condition, so no conditions to compare"
+short_not_described = "{SHORT}, the biological repeats are not described"
+enough_to_check = "enough biological repeats to check a difference between conditions"
+one_biological_repeat = "one biological repeat"
+fewer_biological_repeats = "fewer than {min_reproducible} biological repeats"
+condition = "each condition has"
+some_conditions = "some conditions have"
+only_stacks = "{NOT_COMPUTED} Every image of this run is a Z-stack, so nothing is shown here."
+planes_only = "Plane images only; {stacks:,} {stacks:Z-stack/Z-stacks} not included. {NOT_COMPUTED}"
+time_points = """
+The time points of one film belong together: they are neither repeats nor separate images, so count
+the film once."""
+unknown_recorded = """
+{UNKNOWN} The run records no declared biological repeats, so this cannot show that a difference
+is reproducible. {together}"""
+see_question_top = " (see the question at the top)"
+unknown_not_described = """
+{UNKNOWN} Nobody described the biological repeats{see}, so this cannot show that a difference is
+reproducible."""
+one_repeat_each = """
+{EXPLORE} Each condition has one biological repeat, so this cannot show that a difference is
+reproducible."""
+explore = "{ENOUGH} no. {EXPLORE_ONLY}"
+one_repeat_some = """
+{EXPLORE} {single} {n:has/have} one biological repeat, so this cannot show that a difference
+from the other conditions is reproducible. {NEEDED}"""
+design = "{EXPLORE} The design has {design_text}. {NEEDED}"
+enough_yes = """
+{ENOUGH} yes. The design has {design_text}, so whether a difference is reproducible can be
+checked across repeats. You can also compare {objects} or images. Only the number of repeats is
+looked at here; this page does not compare the conditions."""
+channel_missing = """
+Channel {channel} was not imaged in {absent}, so it cannot be compared between {those} and the
+other conditions."""
+channel_some_repeats = """
+Channel {channel} was imaged in only {n} of the {total:,}
+{total:biological repeat/biological repeats} of each condition."""
+channel_not_every_repeat = "Channel {channel} was not imaged in every biological repeat of {where}."
+one_repeat = "one repeat"
+channel_exploration = """
+ Comparing this channel is then an exploration: with {few}, it cannot show that a difference is
+reproducible."""
+more = "{shown} and {left} more"
+one_of = "one of {names}"
+pixel_size_missing = """
+The pixel size is missing for {missing} of {n:,} {n:image/images}: without it, nothing can be
+measured in micrometres. {STATE_SIZE} Then run preprocessing again."""
+projection_one_plane = "every image had one slice, so none was projected"
+projection = """
+{method} projections along Z, each made from {used} slices before this run; the stacks themselves
+were not analysed"""
+projection_some_one_plane = ". {single:,} {single:image/images} had one slice"
+are_projections = " The images are Z projections."
+some_projections = " {projected} of {n:,} {n:image/images} are Z projections."
+pair = """
+If the same animal, culture or day has another folder name in another condition (similar names
+do not show that), pair the folders on the notebook's Replicates page and save the description
+again."""
+no_action = "No action is needed if a repeat was not made for a condition. {PAIR}"
+first_listed = "The first {max_listed:,} of {n:,} are listed."
+
+[control]
+title = "No control is marked. Is {which} the control?"
+found = """
+The description does not say what each condition is compared with, so later steps cannot know
+which one is the control. Nothing on this page depends on it."""
+steps = [
+    """
+If one is the control: in the notebook, open this experiment again and choose it under “What is
+each condition compared against?” (step 1), then run preprocessing again. The command line has
+no option for this.""",
+    "If there is no control, nothing needs to be done.",
+]
+short = "no control is marked"

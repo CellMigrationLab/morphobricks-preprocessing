@@ -23,9 +23,10 @@ from collections import Counter
 from collections.abc import Sequence
 from statistics import median
 
+from ._report_text import texts
 from .manifest_files import FileEntry
 from .outline_checks import DEPTH, FEW, Counts, whole_outlines
-from .report_kit import esc, table_html
+from .report_kit import esc, note_html, table_html
 from .report_page_design import MIN_REPRODUCIBLE, named
 from .report_page_mask_shots import CONDITIONS
 from .report_page_model import About, Action, PageInputs
@@ -38,17 +39,15 @@ from .report_page_outlines import (
     outlined,
 )
 from .size_checks import role_size
-from .validation import plural
+
+say = texts("objects")
 
 OPEN_ROWS = 10
 """Images shown in an open table; more are folded."""
 BESIDE = 2
 """Masks whose outlines are counted beside a flagged image at most."""
-NOT_YET = "Not counted yet: run the mask step."
-OTHER_MASKS = (
-    "Not counted yet: the mask step read masks that are not the ones the run recorded. Run "
-    "preprocessing again, then the mask step."
-)
+NOT_YET = say("not_yet")
+OTHER_MASKS = say("other_masks")
 
 
 def object_counts(inputs: PageInputs) -> tuple[list[Counts], list[tuple[str, str]]]:
@@ -109,7 +108,7 @@ def _by_condition(inputs: PageInputs, counts: Counts) -> str:
         return count_text(next(iter(middles.values())))
     shown = [f"{inputs.condition(condition)} {count_text(n)}" for condition, n in middles.items()]
     left = len(shown) - CONDITIONS
-    more = f" and {left} more conditions" if left > 0 else ""
+    more = say("more_conditions", left=left) if left > 0 else ""
     return ", ".join(shown[:CONDITIONS]) + more
 
 
@@ -120,34 +119,38 @@ def objects_lines(inputs: PageInputs) -> list[str]:
     lines = []
     for c in counted:
         low, high = min(c.whole.values()), max(c.whole.values())
-        text = f"{c.name}: whole outlines in the middle image: {_by_condition(inputs, c)}"
+        text = say("whole", name=c.name, by_condition=_by_condition(inputs, c))
         if low < high:
-            text += f" (single images: {count_text(low)} to {count_text(high)})"
+            text += say("range", low=count_text(low), high=count_text(high))
         if median(c.objects.values()) == 1:  # perhaps a binary mask saved as one label
-            text += " (if you expected more, check that each object has its own label)"
+            text += say("expected_more")
         if c.cut_share:
-            text += f"; in the middle image the border cuts {percent_text(c.cut_share)} of them"
+            text += say("border_share", cut_share=percent_text(c.cut_share))
         elif c.cut:
-            text += "; the image border cuts some outlines, but usually none in an image"
+            text += say("border_some")
         if left := total - len(c.whole):
-            text += f". {plural(left, 'image')} without a checked mask not counted"
+            text += say("without_checked_mask", left=left)
         lines.append(text)
     ends = stack_ends(inputs)
     for c in stack_counts(inputs):
         total = sum(ends[c.name].values(), Counter())
         low, high = min(c.objects.values()), max(c.objects.values())
-        text = f"{c.name}: objects in the middle Z-stack: {count_text(median(c.objects.values()))}"
-        text += f" (single images: {count_text(low)} to {count_text(high)})" if low < high else ""
+        text = say("stack_objects", name=c.name, values=count_text(median(c.objects.values())))
+        text += say("range", low=count_text(low), high=count_text(high)) if low < high else ""
         text += (
-            f"; the first or last slice cuts {total['cut']:,} of {total['objects']:,} "
-            f"({percent_text(total['cut'] / total['objects'])})"
+            say(
+                "stack_cut",
+                cut=total["cut"],
+                objects=total["objects"],
+                share=percent_text(total["cut"] / total["objects"]),
+            )
             if total["objects"]
             else ""
         )
-        lines.append(text + "; how many the image border cuts is not counted")
+        lines.append(text + say("stack_border"))
     done = {c.name for c in stack_counts(inputs)}
     return lines + [
-        f"{name}: outlines not counted, {why}" for name, why in not_counted if name not in done
+        say("not_counted", name=name, why=why) for name, why in not_counted if name not in done
     ]
 
 
@@ -158,9 +161,9 @@ def beside(inputs: PageInputs, counts: Sequence[Counts], path: str, others: Sequ
         if path in c.objects:
             text = f"{c.name}: {count_text(c.objects[path])}"
             if values := [c.objects[o] for o in others if o in c.objects]:
-                text += f" (the others: {count_text(median(values))})"
+                text += say("the_others", values=count_text(median(values)))
             found.append(text)
-    return "Outlines in this image: " + ", ".join(found) if found else ""
+    return say("in_this_image") + ", ".join(found) if found else ""
 
 
 def objects_card(inputs: PageInputs) -> list[Action]:
@@ -180,9 +183,11 @@ def objects_card(inputs: PageInputs) -> list[Action]:
             "outlines_missing",
             masks=tuple(m.mask for m in missing),
             conditions=tuple(c for m in missing for c in m.conditions),
+            pairs=tuple((m.mask, c) for m in missing for c in m.conditions),
         )
         return [Action("check", title, text, steps, body, ("masks",), about=about)]
-    return [Action("know", few[0], few[1], few_steps, few[2], ("masks",))] if found else []
+    about = About("few_whole_outlines", tuple({path for c in found for path in c.few}))
+    return [Action("know", *few[:2], few_steps, few[2], ("masks",), about=about)] if found else []
 
 
 def _where(inputs: PageInputs, found: list[Counts]) -> str:
@@ -199,8 +204,8 @@ def _where(inputs: PageInputs, found: list[Counts]) -> str:
     if 2 * len(those) > len(every) or len(those) == len(few):
         return ""
     if len(those) == 1:
-        return f" All of them are in {those[0]}."
-    return f" All of them are in {len(those)} of the {len(every)} conditions: {named(those)}."
+        return say("all_in_one", those=those[0])
+    return say("all_in_some", n=len(those), every=len(every), those=named(those))
 
 
 def _pixels(entry: FileEntry) -> tuple[int, int] | None:
@@ -212,59 +217,37 @@ def _pixels(entry: FileEntry) -> tuple[int, int] | None:
 
 
 def _title(found: list[Counts]) -> str:
-    each = ", ".join(f"{c.name} in {len(c.few)} of {plural(len(c.whole), 'image')}" for c in found)
-    return f"Few whole outlines: {each}"
+    each = ", ".join(say("few_in", name=c.name, n=len(c.few), whole=len(c.whole)) for c in found)
+    return say("few_title", each=each)
 
 
 def _found(inputs: PageInputs, found: list[Counts]) -> str:
     """Say what is usual, what few means, and what follows for an image's value."""
     usual = "; ".join(f"{c.name}: {_by_condition(inputs, c)}" for c in found)
-    text = (
-        f"Whole outlines in the middle image: {usual}. The images in the table have fewer than "
-        f"{FEW}. With so few, one unusual cell can change an image's value, so that value is "
-        "uncertain. These are outlines in the mask files, not cells in the image: the "
-        "segmentation may have missed some."
-    )
+    text = say("few_found", usual=usual, few=FEW, names=_names(found))
     for c in found:
         if cut := c.cut_few:
             also = "" if c.cut_share is None else (
-                f" (in the middle image it cuts {percent_text(c.cut_share)} of them)"
+                say("few_border_share", cut_share=percent_text(c.cut_share))
             )  # fmt: skip
-            text += (
-                f" {c.name}: {len(cut)} of these {plural(len(c.few), 'image')} "
-                f"{'has' if len(cut) == 1 else 'have'} {FEW} outlines or more, but fewer than "
-                f"{FEW} that the image border does not cut{also}. There the border is the likely "
-                "cause, not missed cells."
-            )
+            text += say("few_cut", name=c.name, n=len(cut), limit=FEW, also=also)
     if any(path in c.empty for c in found for path in c.few):
-        text += " An image without any whole outline has no such value at all."
+        text += say("few_none")
     text += _where(inputs, found)
     if len({_pixels(f) for f in inputs.manifest.files} - {None}) > 1:
-        text += " The images differ in size, and a smaller image can hold fewer cells."
+        text += say("few_sizes", names=_names(found))
     return text
 
 
-_STEPS = (
-    "Open some of these images with their mask, in each condition: are there cells without an "
-    "outline?",
-    "If cells were missed, correct the segmentation before you count or measure.",
-    "If there really are few cells, keep the image: it can be an effect of the condition.",
-    "You can compare the cells themselves (exploratory). An image with few cells then adds "
-    "little to the result. To say that a difference is reproducible, compare at least "
-    f"{MIN_REPRODUCIBLE} biological repeats.",
-)
-
-
-_BORDER = (
-    "Where the image border cuts most outlines, take larger or stitched images if you image "
-    "again. Until then, measure what a cut cell still gives, such as its brightness, and leave "
-    "cut cells out of sizes and shapes."
-)
+def _names(found: list[Counts]) -> str:
+    """Return the names of the masks with few outlines in some images."""
+    return ", ".join(c.name for c in found)
 
 
 def _steps(found: list[Counts]) -> tuple[str, ...]:
     """Return what to do about images with few whole outlines, the border first where it cuts."""
-    return (_BORDER, *_STEPS) if any(c.cut_few for c in found) else _STEPS
+    steps = say("few_steps", names=_names(found), min_reproducible=MIN_REPRODUCIBLE)
+    return (say("few_border"), *steps) if any(c.cut_few for c in found) else steps
 
 
 def _table(inputs: PageInputs, found: list[Counts]) -> str:
@@ -274,17 +257,16 @@ def _table(inputs: PageInputs, found: list[Counts]) -> str:
     files.sort(
         key=lambda f: (min(c.whole.get(f.relative_path, FEW) for c in found), f.relative_path)
     )
-    headers = ["image", "condition", "biological repeat"]
+    headers = list(say("few_columns"))
     for c in found:
         headers += [f"{c.name}: whole", f"{c.name}: all"]
     table = table_html(
         headers,
         [_row(inputs, f, found) for f in files],
         numeric=range(3, len(headers)),
+        fold=say("all_n_images", n=len(files)) if len(files) > OPEN_ROWS else "",
     )
-    if len(files) > OPEN_ROWS:
-        table = f"<details><summary>{esc(f'All {len(files)} images')}</summary>{table}</details>"
-    return table + f'<p class="note">{esc(_how_counted(found))}</p>'
+    return table + note_html(_how_counted(found))
 
 
 def _row(inputs: PageInputs, entry: FileEntry, found: list[Counts]) -> list[str]:
@@ -293,7 +275,7 @@ def _row(inputs: PageInputs, entry: FileEntry, found: list[Counts]) -> list[str]
     for c in found:
         for counts in (c.whole, c.objects):
             n = counts.get(entry.relative_path)
-            row.append("no mask" if n is None else count_text(n))
+            row.append(say("no_mask") if n is None else count_text(n))
     return row
 
 
@@ -305,14 +287,9 @@ def how_counted(inputs: PageInputs) -> str:
 
 def _how_counted(counted: list[Counts]) -> str:
     """Say what counts: the border, the pieces, the very small ones, the time points."""
-    text = (
-        "How outlines are counted: one per label of the mask file. An outline that touches the "
-        "image border is cut, not whole. One in several pieces is one outline. Every one counts, "
-        "however small: specks left by the segmentation count too, so an image with few real "
-        "cells can be missed."
-    )
+    text = say("how_counted")
     if any(c.in_time for c in counted):
-        text += " In a time-lapse, each time point is counted; the middle value is used."
+        text += say("how_counted_times")
     return text
 
 
@@ -323,10 +300,10 @@ def count_text(value: float) -> str:
 
 def percent_text(share: float) -> str:
     """Return a share as a whole percentage, 0 and 100 % only when exact."""
-    rounded = round(100 * share)
-    if rounded == 0 and share > 0:
-        return "less than 1 %"
-    return "more than 99 %" if rounded == 100 and share < 1 else f"{rounded} %"
+    percent = 100 * share
+    if 0 < percent < 1:
+        return say("less_1")
+    return say("more_99") if 99 < percent < 100 else f"{percent:.0f} %"
 
 
 __all__ = [

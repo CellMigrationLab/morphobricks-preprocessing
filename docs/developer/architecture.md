@@ -21,7 +21,7 @@ ADRs are cited by number.
                                         |
         orchestration: dataset_scan  dataset_describe  dataset_check  dataset_run
                        description_service  run_request  dataset_masks  dataset_tissue
-                       dataset_field
+                       dataset_field  dataset_open_image  dataset_folder
                                         |
    +------------------------------------+---------------------------------------------+
    | 1 scan/describe   scan_dataset, describe_dataset        nothing written           |
@@ -93,6 +93,7 @@ stages are:
 | Plan | `plan_preprocessing` | `dataset_run`, `run.planned`, `run.recorded`, `run_request` |
 | Preprocess | `preprocess_dataset` | `run.pipeline`, `run.steps`, `run.rows`, `run.resume` |
 | One new image (experimental) | `register_field` | `dataset_field`, composing the stages above, with `field_source`, `field_files`, `field_fit` and `field_masks`; `field_segment` makes its masks; `field_session` for one image after another, with `run.image_reads`; `live_images` reads the images so far, `live_checks` makes the messages about each, `live_limits` holds the limits that leave one out |
+| One call for a form or a viewer | `prepare_open_image`, `prepare_folder` | `dataset_open_image` and `dataset_folder`, both over `dataset_prepare`, composing the stages above; `open_image_files` writes the pixels, `prepare_names` the names |
 | Open | `RunInputs.open` | `run_inputs`, `run_inputs_resolve`, `sources`, `unrecorded` |
 
 `run.preflight` is pass 1 (folders and headers, no pixels) and `run.run_experiment` is pass 2;
@@ -378,16 +379,18 @@ what to look at before the analysis, then the sections in the design's reading o
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
   `report_page.render_report` renders it: the first card (`report_page_summary`,
   `report_page_front`, `report_page_imaging`, `report_page_listed`), the action cards
-  (`report_page_actions`; the one on the size of the images is `report_page_size`, the one on few
+  (`report_page_actions`, in the order of `report_page_causes`; the one on the size of the images is `report_page_size`, the one on few
   whole outlines `report_page_objects`, those on outlines that may be missing or wrong
   `report_page_outlines`, those on the masks `report_page_masks`), the plots
-  (`report_page_svg`), the pictures (chosen by `report_page_shots` and `report_page_mask_shots`, read
+  (`report_page_svg`, from the marks of `report_page_marks`), the texts of their figure legends (`report_page_legends`), the pictures (laid
+  out with their legend by `report_page_gallery`; chosen by `report_page_shots` and `report_page_mask_shots`, read
   by `report_page_pictures`, which also compares each mask with each channel, `mask_follow`), the Z-stacks (`report_page_volumes`; their pictures, made by the run,
   `report_page_volume_pictures`) and the sections in `report_page_*.py` and the shared
-  kit in `report_kit*.py`. The vendored plotly bundle is in `report_assets/`.
+  kit in `report_kit*.py` (`report_kit_save` holds the links that save a figure or a table). Their words are in `report_text/*.toml`, read by `_report_text.texts`
+  (AGENTS.md, section 7). The vendored plotly bundle is in `report_assets/`.
 - `report_findings` turns the cards to solve first into data, with the page's texts on what was not checked. The page draws its list "solve these
   first" from it, `run/report_step.py` writes it beside the page (`report_findings.json`), and
-  `RunInputs.report_findings` (`run_inputs_findings`) reads it.
+  `RunInputs.report_findings` (`run_inputs_findings`) reads it; `pass_findings_on` there writes it into a brick's output.
 - The page holds no clock, worker count, duration or absolute path, so it is deterministic.
 
 `report` is the plain-language summary the CLI and the notebook show; it reads no image and

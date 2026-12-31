@@ -2,11 +2,12 @@
 
 ``SCRIPT`` is copied from MorphoCoverage ``8019a9ca3560b205012bf63bd69a80ba2e32f32d``,
 ``src/morphocoverage/workflows/_html_script.py`` (MIT, CellMigrationLab): sortable tables, tabs
-with the arrow keys, the searchable picker, long tables with a show-all button, the light and
+with the arrow keys, the searchable picker, the light and
 dark switch and figures enlarged on a click. Changed: the page marks itself ``js`` so its
 fallbacks without JavaScript are hidden, tabs and pickers hide their other panels here rather
 than in the markup (every panel is readable without JavaScript), the theme is kept under
-``mb-theme``, and the downloads and glossary drawer, which this report has not, are left out.
+``mb-theme``, plots are enlarged too, the glossary drawer, which this report has not, is left out,
+and the downloads are made by :mod:`.report_kit_save`.
 
 ``PLOTLY_SCRIPT`` follows MorphoCoverage's ``_html_plotly_script.py`` (theme colours from the
 page's CSS variables, escaped hover text, the condition colours, the enlarge button): it draws
@@ -30,11 +31,15 @@ SCRIPT = r"""
         th.setAttribute('aria-sort', down ? 'descending' : 'ascending');
         function key(row) {
           var text = row.cells[column].textContent.trim();
-          var number = parseFloat(text.replace(/[<>≤≥%+]/g, '').replace('−', '-'));
-          return isNaN(number) ? text.toLowerCase() : number;
+          // A number, with or without a sign, a unit or words after it; a date or a name is text.
+          var found = /^[<>≤≥+]?\s*([-−]?[\d,]*\.?\d+(?:e[-+]?\d+)?)(?![\w.-])/i.exec(text);
+          if (/^less than /.test(text)) return 0;
+          return found ? parseFloat(found[1].replace(/,/g, '').replace('−', '-')) :
+            text.toLowerCase();
         }
         rows.sort(function (a, b) {
           var x = key(a), y = key(b);
+          if (typeof x !== typeof y) return typeof x === 'number' ? -1 : 1;
           if (x < y) return down ? 1 : -1;
           if (x > y) return down ? -1 : 1;
           return 0;
@@ -88,15 +93,6 @@ SCRIPT = r"""
       }
     });
     show();
-  });
-  // Long tables: the first rows, and a button to show them all (sorting sorts them all).
-  document.querySelectorAll('.long-table > button.show-all').forEach(function (button) {
-    var shut = button.textContent;
-    button.addEventListener('click', function () {
-      var open = button.parentNode.classList.toggle('open');
-      button.textContent = open ? 'Show the first ' + button.dataset.rows : shut;
-      button.setAttribute('aria-expanded', String(open));
-    });
   });
   // Folded sections: their figures are drawn when opened; a link to one opens it.
   document.querySelectorAll('details').forEach(function (fold) {
@@ -156,7 +152,7 @@ SCRIPT = r"""
     var frame = lightbox.querySelector('.frame');
     var copy = node.cloneNode(true);
     ['width', 'loading', 'tabindex'].forEach(function (name) { copy.removeAttribute(name); });
-    frame.className = 'frame';
+    frame.className = node.tagName === 'IMG' ? 'frame' : 'frame wide';
     frame.innerHTML = '';
     frame.appendChild(copy);
     var text = node.getAttribute('alt') || '';
@@ -169,12 +165,23 @@ SCRIPT = r"""
     lightbox.classList.add('open');
     lightbox.querySelector('.close').focus();
   }
+  // A plot: its drawing larger, or drawn again at the size of the window.
+  window.mbEnlarge = function (block) {
+    var svg = block.querySelector('.plot svg');
+    enlarge(svg || document.createElement('div'));
+    var copy = lightbox.querySelector('.frame').firstChild;
+    if (svg) copy.style.maxWidth = 2.5 * svg.viewBox.baseVal.width + 'px';
+    else window.mbDraw(block, copy);
+    opener = block.querySelector('.tools button:last-child');
+  };
   function shut() {
     if (!lightbox.classList.contains('open')) return;
     lightbox.classList.remove('open');
     if (opener) opener.focus();
   }
-  lightbox.addEventListener('click', shut);
+  lightbox.addEventListener('click', function (event) {
+    if (!event.target.closest('.wide')) shut();
+  });
   var zoomable = 'figure img';
   document.querySelectorAll(zoomable).forEach(function (node) {
     node.setAttribute('tabindex', '0');
@@ -205,11 +212,11 @@ PLOTLY_SCRIPT = r"""
   }
   function base(t) {
     return { font: { family: FONT, size: 14, color: t.text }, paper_bgcolor: 'rgba(0,0,0,0)',
+      modebar: { orientation: 'v', bgcolor: 'rgba(0,0,0,0)' },
       plot_bgcolor: 'rgba(0,0,0,0)', hoverlabel: { font: { family: FONT, size: 13 } } };
   }
   var config = { responsive: true, displaylogo: false,
-    modeBarButtonsToRemove: ['autoScale2d', 'select2d', 'lasso2d'],
-    toImageButtonOptions: { format: 'png', scale: 2 } };
+    modeBarButtonsToRemove: ['toImage', 'autoScale2d', 'select2d', 'lasso2d'] };
   // Plotly reads its strings as HTML, so & < > are escaped (as MorphoCoverage does).
   function escape(text) {
     return String(text).replace(/[&<>]/g, function (c) {
@@ -220,31 +227,40 @@ PLOTLY_SCRIPT = r"""
   var store = document.getElementById('figure-data');
   var data = store ? JSON.parse(store.textContent) : { names: [], figures: [] };
   var byId = {}, drawn = {};
-  data.figures.forEach(function (spec) { byId[spec.id] = spec; });
-  function drawCurves(spec, plot, block) {
+  data.figures.forEach(function (spec) {
+    byId[spec.id] = spec;
+    if (spec.points) spec.points = merge({ note: [], flag: [], block: [] }, spec.points);
+  });
+  // Each returns what plotly draws, for a plot this many pixels wide.
+  function curves(spec) {
     var t = theme();
     var traces = spec.curves.map(function (c) {
       var k = spec.conditions[c.condition];
-      return { type: 'scatter', mode: 'lines', x: c.x, y: c.y, name: escape(c.name),
+      return { type: 'scatter', mode: 'lines', x: c.x, y: c.y, showlegend: false,
+        legendgroup: String(Math.min(c.condition, 12)),
         line: { color: k.colour, width: 1.6, dash: c.dash ? 'dash' : 'solid', shape: 'hv' },
         hovertemplate: '<b>' + escape(k.name) + '</b> · ' + escape(c.name) +
           (c.dash ? ' (the dimmest or the brightest repeat)' : '') +
           '<br>%{x}: %{y:.3f}<extra></extra>' };
     });
+    // One solid line for each colour in the key, whatever is dashed.
+    spec.conditions.slice(0, 13).forEach(function (k, i) {
+      traces.push({ type: 'scatter', mode: 'lines', x: [null], y: [null], legendgroup: String(i),
+        name: i > 11 ? 'other conditions' : escape(k.name), line: { color: k.colour, width: 2 } });
+    });
     var layout = merge(base(t), {
-      height: 400, margin: { l: 70, r: 16, t: 20, b: 60 }, hovermode: 'closest',
-      showlegend: false,
-      xaxis: { title: { text: escape(spec.xlabel) }, gridcolor: t.grid, zeroline: false },
+      height: 360, margin: { l: 70, r: 40, t: 20, b: 50 }, hovermode: 'closest',
+      showlegend: true, legend: { orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom' },
+      xaxis: { title: { text: escape(spec.xlabel) }, separatethousands: true,
+        exponentformat: 'none', gridcolor: t.grid, zeroline: false },
       yaxis: { title: { text: 'share of pixels at or below' }, range: [0, 1],
         gridcolor: t.grid, zeroline: false }
     });
-    Plotly.react(plot, traces, layout, config);
-    drawn[block.dataset.spec] = block;
+    return { data: traces, layout: layout, config: config };
   }
-  function draw(block) {
-    var spec = byId[block.dataset.spec], plot = block.querySelector('.pl-plot');
-    if (!spec || !plot) return;
-    if (spec.kind === 'curves') return drawCurves(spec, plot, block);
+  function figure(block, width) {
+    var spec = byId[block.dataset.spec];
+    if (spec.kind === 'curves') return curves(spec);
     var t = theme(), traces = [], p = spec.points, flagged = { x: [], y: [], text: [] };
     spec.conditions.forEach(function (c, ci) {
       var x = [], y = [], text = [], symbol = [];
@@ -253,7 +269,7 @@ PLOTLY_SCRIPT = r"""
         if (p.flag[i]) { flagged.x.push(p.x[i]); flagged.y.push(p.y[i]); flagged.text.push(label); }
         if (spec.clusters[k].condition !== ci) return;
         x.push(p.x[i]); y.push(p.y[i]); text.push(label);
-        symbol.push(p.block && p.block[i] ? 'square' : 'circle');
+        symbol.push(p.block[i] ? 'square' : 'circle');
       });
       traces.push({ type: 'scatter', mode: 'markers', x: x, y: y, text: text, name: c.name,
         marker: { color: c.colour, size: 7, opacity: 0.6, symbol: symbol },
@@ -262,9 +278,9 @@ PLOTLY_SCRIPT = r"""
     });
     if (flagged.x.length) {
       traces.push({ type: 'scatter', mode: 'markers', x: flagged.x, y: flagged.y,
-        text: flagged.text, name: 'named by a warning', marker: { symbol: 'circle-open',
-          size: 13, line: { width: 2.5, color: t.problem } },
-        hovertemplate: '%{text}<extra>named by a warning</extra>' });
+        text: flagged.text, name: 'flagged', marker: { symbol: 'circle-open',
+          color: t.problem, size: 13, line: { width: 2.5, color: t.problem } },
+        hovertemplate: '%{text}<extra>flagged</extra>' });
     }
     var xs = spec.clusters.map(function (k) { return k.x; });
     // The names of the repeats: slanted where they do not fit side by side, and long ones cut.
@@ -273,29 +289,76 @@ PLOTLY_SCRIPT = r"""
       return name + (k.marked ? ' ⚠' : '');
     });
     var longest = Math.max.apply(null, names.map(function (n) { return n.length; }));
-    var room = (plot.clientWidth - 86) /
+    var room = (width - 110) /
       (Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1.4);
     var slant = longest * 7 + 6 > room;
     var layout = merge(base(t), {
-      height: 420,
-      margin: { l: 70, r: slant ? 5 * longest : 16, t: slant ? 30 + 4.7 * longest : 40, b: 80 },
+      height: 360,
+      margin: { l: 70, r: slant ? Math.max(40, 5 * longest) : 40,
+        t: slant ? 30 + 4.7 * longest : 40, b: 50 },
       hovermode: 'closest', showlegend: false, dragmode: 'zoom',
       xaxis: { tickvals: spec.conditions.map(function (c) { return c.centre; }),
         ticktext: spec.conditions.map(function (c) { return escape(c.name); }),
         tickangle: spec.conditions.length > 5 ? -30 : 0, showgrid: false, zeroline: false,
         automargin: true,
         range: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7] },
-      yaxis: { title: { text: escape(spec.ylabel) }, gridcolor: t.grid, zeroline: false,
-        type: spec.log ? 'log' : 'linear' },
+      yaxis: { title: { text: escape(spec.ylabel) }, separatethousands: true,
+        exponentformat: spec.log ? 'power' : 'none', gridcolor: t.grid, zeroline: false,
+        type: spec.log ? 'log' : 'linear', rangemode: spec.zero ? 'tozero' : 'normal' },
       annotations: spec.clusters.map(function (k, i) {
         return { x: k.x, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false,
           xanchor: slant ? 'left' : 'center', textangle: slant ? -40 : 0, text: escape(names[i]),
           font: { size: 12, color: k.marked ? t.caution : t.muted } };
       })
     });
-    Plotly.react(plot, traces, layout, config);
+    return { data: traces, layout: layout, config: config };
+  }
+  function draw(block) {
+    var plot = block.querySelector('.pl-plot');
+    if (!plot || !byId[block.dataset.spec]) return;
+    Plotly.react(plot, figure(block, plot.clientWidth));
     drawn[block.dataset.spec] = block;
   }
+  window.mbDraw = function (block, place) {
+    var made = figure(block, place.clientWidth);
+    made.layout.height = Math.round(innerHeight * 0.8);
+    Plotly.newPlot(place, made);
+  };
+  // The plot as a file (SVG text, or a PNG's address), on white.
+  window.mbPlot = function (block, format) {
+    var made = figure(block, 900), size = { width: 900, height: made.layout.height };
+    made.layout.paper_bgcolor = '#ffffff';
+    return Plotly.toImage(made, merge({ format: format, scale: 3 }, size)).then(function (url) {
+      return format === 'svg' ? decodeURIComponent(url.split(',').slice(1).join(',')) : url;
+    });
+  };
+  // The values a plot draws, as rows of text.
+  window.mbData = function (block) {
+    var spec = byId[block.dataset.spec], p = spec.points;
+    if (spec.kind === 'curves') {
+      return spec.curves.reduce(function (rows, c) {
+        return rows.concat(c.x.map(function (x, i) {
+          return [spec.conditions[c.condition].name, c.name, String(x), String(c.y[i])];
+        }));
+      }, [['condition', 'biological repeat', spec.xlabel, 'share of pixels at or below']]);
+    }
+    // Only the columns that say something of this plot.
+    var marked = spec.clusters.some(function (k) { return k.marked; });
+    function row(repeat, name, place, value, flag, mark) {
+      return [repeat, name].concat(p.note.length ? [place] : [], [value],
+        p.flag.length ? [flag] : [], marked ? [mark] : []);
+    }
+    return [['condition'].concat(row('biological repeat', 'name',
+      p.flag.length ? 'warnings' : 'plane', spec.ylabel,
+      'image flagged', 'dimmest or brightest repeat of a flagged difference'))].concat(
+      p.cluster.map(function (k, i) {
+        var at = spec.clusters[k], name = data.names[p.name[i]];
+        return [spec.conditions[at.condition].name].concat(row(
+          name.indexOf(' · ') < 0 ? at.repeat : name.split(' · ').pop(), name, p.note[i],
+          String(p.y[i]),
+          p.flag[i] ? 'yes' : 'no', at.marked ? 'yes' : 'no'));
+      }));
+  };
   function visible(node) { return node && node.offsetParent !== null; }
   window.mbShown = function (panel) {
     if (!panel) return;

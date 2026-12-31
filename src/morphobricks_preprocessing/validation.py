@@ -11,6 +11,8 @@ from collections.abc import Iterable, Sized
 from dataclasses import dataclass
 from enum import StrEnum
 
+from ._report_text import texts
+
 
 class Severity(StrEnum):
     """How serious an issue is."""
@@ -72,6 +74,17 @@ def warning(
     return ValidationIssue(Severity.WARNING, code, message, tuple(sorted(paths)), action)
 
 
+def told(
+    code: str, paths: Iterable[str] = (), /, *, text: str = "", **values: object
+) -> ValidationIssue:
+    """Build the warning ``code`` with its words of ``report_text/warnings.toml``.
+
+    ``values`` fill the places of the words; ``text`` names other words than the code's.
+    """
+    said = texts("warnings")(text or code, **values)
+    return warning(code, said["message"], paths, said["action"])
+
+
 def has_errors(issues: Iterable[ValidationIssue]) -> bool:
     """Return True if any issue blocks processing."""
     return any(issue.is_error for issue in issues)
@@ -101,6 +114,21 @@ def agree(items: Sized, one: str, several: str) -> str:
         ``one`` for exactly one item, ``several`` otherwise.
     """
     return one if len(items) == 1 else several
+
+
+class StepRefused(ValueError):
+    """What a function that does several steps in one call raises when one of them refuses.
+
+    ``code`` is stable, ``message`` says why and ``action`` what to do (``str()`` is both);
+    ``issues`` are what the checks found, when they refused.
+    """
+
+    def __init__(
+        self, code: str, message: str, action: str, issues: Iterable[ValidationIssue] = ()
+    ) -> None:
+        self.code, self.message, self.action = code, message, action
+        self.issues = tuple(issues)
+        super().__init__(f"{message} {action}")
 
 
 class OutputFolderNeeded(ValueError):

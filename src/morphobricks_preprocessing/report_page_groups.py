@@ -21,11 +21,14 @@ from morphobricks_normalization.fitting import ChannelScopeIncompleteError
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.summaries import ImageSummary, image_summaries
 
+from ._report_text import texts
 from .camera_limit import CameraLimits
 from .intensity import cumulative_share, repeat_distributions
 from .report import group_summaries, pooled_summary
 from .report_page_model import Curve, RepeatGroups
 from .zero_cut import ZeroCuts
+
+say = texts("common")
 
 if TYPE_CHECKING:
     from .histogram_pools import RepeatPools
@@ -34,19 +37,14 @@ CURVE_POINTS = 128
 """Points kept of one repeat's curve at most."""
 PERCENTILES = (1.0, 99.8)
 """The percentiles shown beside each repeat's median (the intensity checks' own)."""
-NO_ROWS = "No pooled values: the histogram table has no rows."
-PARTIAL = (
-    "No pooled values per repeat: in some repeat a channel is in only some planes, and it is "
-    "never pooled over the planes that have it without your choice (A_SCOPE_INCOMPLETE). The "
-    "curves leave out such repeats too."
-)
+PARTIAL = say("partial")
 
 
 def repeat_groups(records: Sequence[object]) -> RepeatGroups:
     """Return each biological repeat's pooled summaries and curves, per channel."""
     records = list(records)
     if not records:
-        return RepeatGroups(note=NO_ROWS)
+        return RepeatGroups(note=say("no_rows"))
     note = ""
     try:
         summaries = tuple(group_summaries(records, "biological_repeat", PERCENTILES))
@@ -73,7 +71,7 @@ def pooled_groups(pools: RepeatPools) -> RepeatGroups:
     """
     groups = pools.groups()
     if not groups:
-        return RepeatGroups(note=NO_ROWS)
+        return RepeatGroups(note=say("no_rows"))
     summaries, note = (), PARTIAL
     if not pools.partial():
         note = ""

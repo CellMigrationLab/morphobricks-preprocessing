@@ -145,6 +145,78 @@ def test_an_image_saved_again_while_cellpose_works_is_refused(tmp_path, stub):
     assert NEW.split("/")[-1] in str(refused)
 
 
+def _taken_again(root, masks, session, tmp_path):
+    """Check that the old mask is refused and kept, and that the advice gives the new one."""
+    mask, before = masks / "Cells" / NEW, _files(masks)
+    call = partial(session.register, NEW, tmp_path / "again", settle_seconds=0)
+    refused = _refused(call, "mask_already_there")
+    assert "the image changed since the mask was made" in refused.message
+    assert str(mask) in refused.message and "Move this mask file away" in refused.action
+    assert _files(masks) == before and not (tmp_path / "again").exists()
+    mask.rename(tmp_path / "old_mask.tif")
+    assert call().segmented > 0
+    labels = (tifffile.imread(root / NEW)[1] > 100).astype(np.int32)
+    assert np.array_equal(tifffile.imread(mask), labels)
+    assert not np.array_equal(tifffile.imread(tmp_path / "old_mask.tif"), labels)
+    shutil.rmtree(tmp_path / "again")
+    assert call().segmented is None  # its new mask is used
+
+
+def _session(tmp_path):
+    root, out, masks = _segmented(tmp_path, CELLS)
+    folder = tmp_path / "segmented"
+    return root, masks, FieldSession(out, {"Cells": "cellpose"}, segmented_folder=folder)
+
+
+def test_a_field_taken_again_never_gets_the_mask_of_the_old_image(tmp_path, stub):
+    root, masks, session = _session(tmp_path)
+    _image(root / NEW, 1)
+    session.register(NEW, tmp_path / "a", settle_seconds=0)
+    _image(root / NEW, 2)
+    _taken_again(root, masks, session, tmp_path)
+
+
+def test_a_field_saved_again_while_cellpose_works_never_gets_that_mask(tmp_path, stub):
+    root, masks, session = _session(tmp_path)
+    _image(root / NEW, 1)
+    normal = stub.labels
+
+    def labels(stack):
+        found = normal(stack)
+        _image(root / NEW, 2)
+        return found
+
+    stub.labels = labels
+    call = partial(session.register, NEW, tmp_path / "a", settle_seconds=0)
+    _refused(call, "field_still_written")
+    stub.labels = normal
+    _taken_again(root, masks, session, tmp_path)
+
+
+def test_a_first_image_that_changed_never_gets_its_old_mask(tmp_path, stub):
+    """Its mask names the experiment's own run, which has no record of one field beside it."""
+    root, _, session = _session(tmp_path)
+    first = "ctrl/repeat_1/image_01.tif"
+    _image(root / first, 50)
+    call = partial(session.register, first, tmp_path / "a", settle_seconds=0)
+    assert "changed since" in _refused(call, "mask_already_there").message
+
+
+@pytest.mark.parametrize("damage", ["removed", "damaged", "of another image"])
+def test_a_mask_whose_run_says_nothing_of_the_image_is_refused(tmp_path, stub, damage):
+    root, _, session = _session(tmp_path)
+    _image(root / NEW, 1)
+    session.register(NEW, tmp_path / "a", settle_seconds=0)
+    small = tmp_path / "segmented" / "000001"
+    if damage == "removed":
+        shutil.rmtree(small)
+    else:
+        text = "{" if damage == "damaged" else '{"image": "other.tif", "size": 1, "mtime_ns": 1}'
+        (small / field_session.FIELD_FILENAME).write_text(text, "utf-8")
+    call = partial(session.register, NEW, tmp_path / "b", settle_seconds=0)
+    assert "no longer says which image" in _refused(call, "mask_already_there").message
+
+
 def test_the_description_is_read_again_when_it_changed(tmp_path, monkeypatch):
     """Read once for many images; a statement made during the session counts for the next one."""
     root, out = _experiment(tmp_path)

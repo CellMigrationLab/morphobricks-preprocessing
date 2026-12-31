@@ -19,9 +19,12 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
+from ._report_text import texts
 from .manifest_volume import AXIS_UNCALIBRATED, size_reason
 from .recorded_sizes import RecordedSize
-from .validation import agree, plural
+from .validation import ValidationIssue, plural, told
+
+say = texts("warnings")
 
 MIXED = "W_MIXED_PLANES_AND_VOLUMES"
 CODES = (AXIS_UNCALIBRATED, MIXED)
@@ -100,8 +103,8 @@ def _mixed_places(images: Sequence[CheckedImage]) -> list[dict]:
     return [*places, {"level": "run", "key": []}]
 
 
-def uncalibrated_text(check: dict) -> tuple[str, str]:
-    """Return the message and the fix of a ``W_AXIS_UNCALIBRATED`` object, for the run report.
+def uncalibrated_issue(check: dict) -> ValidationIssue:
+    """Return a ``W_AXIS_UNCALIBRATED`` object as a warning, for the run report.
 
     It says nothing of how the run ended: a run stopped by a later check reports it too.
     """
@@ -110,33 +113,18 @@ def uncalibrated_text(check: dict) -> tuple[str, str]:
     if set(counts.values()) != {len(images)}:  # some images lack one axis only
         axes = f"at least one of {axes}"
     each = ", ".join(f"{axis}: {plural(n, 'image')}" for axis, n in counts.items())
-    return (
-        f"{plural(len(images), 'image')} {agree(images, 'has', 'have')} no pixel size in a length "
-        f"unit such as micrometres along {axes} ({each}). Intensities are not affected, but "
-        "lengths and areas in these images can only be given in pixels.",
-        "If you know the size, state it on the notebook's pixel size card, with the calibrate "
-        "command or in calibration.csv, then run preprocessing again. If pixels are enough, "
-        "there is nothing to do.",
-    )
+    return told(check["code"], [i["path"] for i in images], n=len(images), axes=axes, each=each)
 
 
-def mixed_text(check: dict) -> tuple[str, str]:
-    """Return the message and the fix of a ``W_MIXED_PLANES_AND_VOLUMES`` object (VZ31)."""
-    counts = check["counts"]
-    places = [
+def mixed_issue(check: dict) -> ValidationIssue:
+    """Return a ``W_MIXED_PLANES_AND_VOLUMES`` object as a warning (VZ31)."""
+    places = "; ".join(
         f"{place['level'].replace('_', ' ')} {' / '.join(place['key'])}"
         for place in check["places"]
         if place["key"]
-    ]
-    where = f" Both kinds are in the same {'; '.join(places)}." if places else ""
-    return (
-        f"The run holds both {plural(counts['volumes'], 'volume')} (Z-stacks) and "
-        f"{plural(counts['planes'], 'plane image')}.{where} Volumes have no histograms or QC "
-        "metrics. Tools that need one kind per run, such as MorphoFeature, refuse this run as "
-        "it stands.",
-        "Split it into two experiments, or project the stacks (convert --project). If your next "
-        "tool takes both kinds, there is nothing to do.",
     )
+    where = say("both_kinds_in", places=places) if places else ""
+    return told(check["code"], [i["path"] for i in check["images"]], **check["counts"], where=where)
 
 
 def recorded_checks(value: object) -> tuple[dict, ...]:

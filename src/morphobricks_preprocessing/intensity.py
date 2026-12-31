@@ -53,8 +53,11 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison, compa
 from morphobricks_normalization.settings import DEFAULT_PERCENTILE
 from morphobricks_normalization.summaries import ImageSummary, image_summaries
 
+from ._report_text import texts
 from .report_limits import ReportLimits
 from .validation import ValidationIssue, plural, warning
+
+say = texts("intensity")
 
 SATURATED_SIGNAL, TISSUE_MOSTLY_LOST = "saturated_signal", "tissue_mostly_lost"
 """The codes of this brick's own checks on the part that holds signal (:mod:`.signal_checks`)."""
@@ -424,11 +427,12 @@ CHECK_TITLES = {
 
 def describe_settings(settings: IntensityCheckSettings) -> str:
     """Describe the limits in plain words, for the command line and the notebook."""
-    return (
-        f"more than {settings.outlier_limit:g} robust deviations from the others, more than "
-        f"{100 * settings.saturation_limit:g} % saturated pixels, comparisons with at least "
-        f"{settings.min_images} images, biological repeats "
-        f"{settings.repeat_fold_limit:g}-fold apart or more"
+    return say(
+        "limits",
+        outlier=settings.outlier_limit,
+        saturation=100 * settings.saturation_limit,
+        images=settings.min_images,
+        fold=settings.repeat_fold_limit,
     )
 
 
@@ -454,7 +458,7 @@ def intensity_text(report: IntensityReport) -> str:
     lines = [
         f"Intensity checks: {intensity_summary(report)}",
         *(f"  {line}" for line in report.not_compared_lines()),
-        f"  Limits: {describe_settings(report.settings)}.",
+        f"  {say('limits_used', limits=describe_settings(report.settings))}",
     ]
     lines += _kinds_text(report.warnings, INTENSITY_CODES, "")
     if report.notes:

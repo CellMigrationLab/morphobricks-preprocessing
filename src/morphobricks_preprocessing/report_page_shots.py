@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from statistics import median
 
+from ._report_text import texts
 from .image_qc_table import IDENTITY
 from .image_type import RGB
 from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
@@ -27,6 +28,7 @@ from .report_page_findings import (
     StandOut,
     recorded_value,
     same_repeat,
+    set_apart,
     shared_shifts,
     standing_out,
 )
@@ -35,6 +37,8 @@ from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import PageInputs, Shot
 from .report_page_outlines import alone_shots
 from .signal_checks import FIELD
+
+say = texts("common")
 
 SHIFTS = 3
 """Shared differences shown with pictures at most."""
@@ -116,10 +120,10 @@ def tissue_shots(inputs: PageInputs, intensity: IntensityReport) -> list[tuple[s
                          for c in f.channel_ids)  # fmt: skip
         others = [s.source_relative_path for s in same_repeat(intensity, summaries[path])]
         others = [(p, share[p]) for p in others if p in share and p not in lost]
-        found.append(("this image", Shot(f"tissue-{index}-this", path, channels)))
+        found.append((say("this_image"), Shot(f"tissue-{index}-this", path, channels)))
         if others:
             shot = Shot(f"tissue-{index}-typical", _middle(others), channels)
-            found.append(("a typical one", shot))
+            found.append((say("typical_one"), shot))
     return found
 
 
@@ -195,12 +199,11 @@ def plan(inputs: PageInputs) -> list[Shot]:
     intensity = inputs.findings.intensity
     flagged: list[Shot] = []
     shifts: list[Shot] = []
-    named: set[str] = set()
+    named = set_apart(inputs)
     if intensity is not None:
         for index, shift in enumerate(shared_shifts(inputs, intensity)[:SHIFTS]):
             shifts += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
         found = standing_out(intensity)
-        named = {f.path for f in found} | set(inputs.findings.smaller)
         moving = in_named_series(inputs)  # time points: no pair of pictures is shown for them
         for index, item in enumerate([f for f in found if f.path not in moving][:PAIRS]):
             flagged += [s for s in pair_shots(intensity, item, named, index) if s is not None]

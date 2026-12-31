@@ -1,0 +1,18 @@
+# Why something the page would show is missing.
+
+run_note = """
+The run's own report is no longer in the output folder (a later folder check or a stopped run
+replaced it), so its warnings cannot be shown here; run preprocessing again to see them."""
+relationships_at_run = """
+A page written by a run cannot tell which masks mask_relationships.json was computed from, so no
+relationship is shown as this dataset's: run the mask step to see them."""
+this_runs_own = "this run's own, written with this page"
+no_such_mask = "no mask of the published description has this source type"
+file_changed = "the file changed, or is missing, since the run recorded it"
+check_of_earlier = "the check on record is of an earlier file or declaration"
+mask_step = "the mask step"
+no_pooled_because = "No pooled values: {reason}"
+limits_not_recorded = "Not shown: the run manifest does not record the limits of the checks."
+other_versions = """
+Not shown: the run was made with {versions}, so findings computed now would not be the run's. Run
+preprocessing again to see them."""

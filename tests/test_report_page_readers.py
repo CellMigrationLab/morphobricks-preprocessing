@@ -9,6 +9,7 @@ could.
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 import pytest
@@ -19,13 +20,14 @@ from morphobricks_preprocessing.illumination_text import what_to_do
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_kit import esc
-from morphobricks_preprocessing.report_page import _checked_card, _overviews
+from morphobricks_preprocessing.report_page import _overviews, _sections
 from morphobricks_preprocessing.report_page_actions import actions, todo_card
 from morphobricks_preprocessing.report_page_design import (
     NOT_DESCRIBED,
     PAIR,
     TIME_POINTS,
     comparison_text,
+    short_comparison,
     shown_repeats,
 )
 from morphobricks_preprocessing.report_page_findings import flagged_measures, shared_shifts
@@ -40,9 +42,10 @@ from morphobricks_preprocessing.report_page_outlines import (
     outlined,
     row_marks,
 )
+from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_pooled import conditions_overview
 from morphobricks_preprocessing.report_page_repeats import OFFSET, measures_note
-from morphobricks_preprocessing.report_page_sections import Figures, data_section
+from morphobricks_preprocessing.report_page_sections import data_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_summary import experiment_card
 from morphobricks_preprocessing.report_page_volume_pictures import timeless
@@ -68,10 +71,10 @@ def with_files(inputs, **change):
     return replace(inputs, manifest=replace(inputs.manifest, files=files))
 
 
-def one_line(page, cards=None):
-    """The line of the first card that says the experiment in one."""
+def found_line(page, cards=None):
+    """The line of the first card that says what was found."""
     markup = experiment_card(page, actions(page, ()) if cards is None else cards)
-    return markup.split("In one line:</strong>")[1].split("</p>")[0]
+    return markup.split("What was found:</strong>")[1].split("</p>")[0]
 
 
 # Uneven light -------------------------------------------------------------------------------
@@ -85,8 +88,10 @@ def test_cleaning_is_for_a_shadow_and_the_alignment_for_dark_corners(uneven, sha
     steps = " ".join(what_to_do("", data))
     assert ("clean the light path" in steps) is shadow
     assert ("field stop" in steps) is uneven
-    assert "flat-field (shading) correction" in steps and "positions" not in steps
-    assert "If it is the light: before you measure" in steps  # never without that condition
+    assert "flat-field correction" in steps and "positions" not in steps
+    assert (
+        "If it is the light, correct it before you measure" in steps
+    )  # never without that condition
     assert "If it is the sample, do not correct it." in steps
 
 
@@ -105,6 +110,19 @@ def test_a_fold_says_that_the_offset_makes_it_smaller_where_it_stands(inputs):
     assert esc(OFFSET) not in svg.fold_map(inputs, tissue)
 
 
+def test_the_legend_names_the_line_of_the_mean_only_where_one_is_drawn(inputs):
+    def strip(images):
+        days = {"day1": images, "day2": [(3 * a, 3 * b) for a, b in images]}
+        found = intensity({"A": days, "B": days})
+        page = with_findings(inputs, found)
+        (shift, *_) = shared_shifts(page, found)
+        return svg.repeat_strip(page, found, shift)
+
+    two, three = strip([(100, 900)] * 2), strip([(100, 900)] * 3)
+    assert 'class="mean"' not in two and "Lines: the mean" not in two
+    assert 'class="mean"' in three and "Lines: the mean" in three
+
+
 # Kept Z-stacks ------------------------------------------------------------------------------
 
 
@@ -114,7 +132,7 @@ def test_kept_stacks_say_that_their_brightness_was_not_compared(inputs):
     said = " ".join(setting_facts(kept))
     assert "Brightness and background were not compared" in said
     assert "Make a maximum projection" in quality_gap(kept)
-    assert "brightness not compared between the conditions" in one_line(kept)
+    assert "brightness not compared between the conditions" in found_line(kept)
     issue = {"code": "x", "severity": "warning", "message": "M.", "paths": [], "action": "A."}
     kept = replace(kept, run_report={"issues": [issue]})
     assert "nothing else was found" not in data_section(kept).headline
@@ -139,7 +157,7 @@ def test_stacks_beside_plane_images_are_said_to_be_left_out(inputs, stacks, said
     )
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
     assert unmeasured(page).startswith(said) and "not compared between" not in unmeasured(page)
-    line = one_line(page, [])
+    line = found_line(page, [])
     assert "brightness of the Z-stacks not compared" in line
     assert "brightness not compared between" not in line
 
@@ -221,20 +239,28 @@ def test_the_table_of_warnings_gives_the_same_advice_on_pairing_as_the_card(inpu
     assert PAIR.replace("'", "&#x27;") in body and "M. Pair the folders." not in body
 
 
-# In one line ----------------------------------------------------------------------------------
+# In short ----------------------------------------------------------------------------------
 
 
-def test_the_one_line_holds_what_the_cards_say_and_points_to_them(inputs):
+def test_the_first_card_holds_what_the_cards_say_and_points_to_them(inputs):
     page = with_findings(inputs, intensity(DIM_DAY))
-    line = one_line(page)
+    line = found_line(page)
     assert "day2 is the dimmest repeat in DNA" in line
-    assert f"; {len(actions(page, ()))} things to look at in all, listed below." in line
+    top = experiment_card(page, actions(page, ()))
+    answer = (
+        f"In short: {short_comparison(page)}; {len(actions(page, ()))} things to look at before"
+    )
+    assert answer in top and top.index("In short:") < top.index("<ul>") < top.index(
+        "What was found"
+    )
     said = Action("check", "Long title", "", (), short="30 % of the Cells have no Nuclei inside")
-    line = one_line(inputs, [said])
-    assert "30 % of the Cells have no Nuclei inside" in line and "1 thing to look at" in line
+    line = found_line(inputs, [said])
+    assert "30 % of the Cells have no Nuclei inside" in line
+    assert "1 thing to look at before" in experiment_card(inputs, [said])
+    assert "no check flagged anything" in experiment_card(inputs, [])
 
 
-def test_the_one_line_names_a_size_only_when_it_is_a_setting(inputs):
+def test_the_first_card_names_a_size_only_when_it_is_a_setting(inputs):
     first = inputs.manifest.files[0]
 
     def line(**sides):
@@ -244,11 +270,11 @@ def test_the_one_line_names_a_size_only_when_it_is_a_setting(inputs):
             for i, n in enumerate(sizes)
         )
         page = replace(inputs, manifest=replace(inputs.manifest, files=files))
-        line = one_line(page, [])  # and the list of facts above it names the same settings
+        line = found_line(page, [])  # and the list of facts above it names the same settings
         assert ("Image size: " in " ".join(setting_facts(page))) is ("image size" in line)
         return line
 
-    assert "; image size differs between the conditions" in line(a=(64, 64), b=(32, 32))
+    assert "image size differs between the conditions" in line(a=(64, 64), b=(32, 32))
     assert "image size" not in line(a=(64, 60), b=(32, 30))  # cores or crops, each its own
     assert "image size" not in line(a=(64,), b=(32,))  # one slide each
     assert in_text("Z step") == "Z step" and in_text("Image size") == "image size"
@@ -262,9 +288,7 @@ def test_what_was_not_checked_is_not_counted_among_the_things_to_look_at():
 
 def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
     def listed(page):
-        cards = actions(page, ())
-        card = _checked_card(page, [], cards, findings_of(page, cards))
-        return card.split("Before you compare")[1]
+        return " ".join(f.title for f in findings_of(page, actions(page, ())))
 
     page = with_files(inputs, pixel_sizes=())
     assert any(a.title.startswith("Give the pixel size") for a in actions(page, ()))
@@ -276,7 +300,7 @@ def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
     issue = {"code": "axes_not_named", "severity": "warning", "message": "M.", "paths": []}
     page = replace(inputs, run_report={"issues": [{**issue, "action": "A."}]})
     assert "The files do not name their axes" in [a.title for a in actions(page, ())]
-    assert "Axes not named" not in listed(page)
+    assert "do not name their axes" not in listed(page)
 
 
 # The map and the medians ------------------------------------------------------------------------
@@ -285,8 +309,13 @@ def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
 def test_the_map_shows_the_measure_that_raised_the_flag(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
     assert flagged_measures(found, shared_shifts(inputs, found)) == {"DNA": "p_high"}
-    maps = {key: markup for key, _, markup in _overviews(with_findings(inputs, found), True)}
+    page = with_findings(inputs, found)
+    maps = {o.key: o.card for o in _overviews(page, _sections(page, (), Figures([], 0, [])), ())}
     assert "DNA: brightest pixels of each image" in maps["image-map"]
+    saved = re.search(r'data-csv="([^"]*)"', maps["image-map"])[1].splitlines()
+    assert saved[0].endswith("DNA brightest pixels,divided by the middle of its condition,framed")
+    assert len(saved) == 1 + len(SPREAD) + 1 and saved[-1].endswith(",yes")
+    assert saved[-1].split(",")[3] == "9000" and float(saved[-1].split(",")[4]) > 1
     calm = intensity({"A": {"day1": SPREAD}})
     assert flagged_measures(calm, []) == {}
 
@@ -296,5 +325,5 @@ def test_the_median_with_the_glass_and_the_one_without_are_named(inputs):
     found = replace(inputs.findings.intensity, tissue=True)
     page = replace(inputs, findings=replace(inputs.findings, intensity=found))
     markup = conditions_overview(page, Figures([], 1000, []))
-    assert "lowest repeat median, with the glass" in markup
+    assert "lowest median, with the glass" in markup
     assert "The bare glass is included here" in markup

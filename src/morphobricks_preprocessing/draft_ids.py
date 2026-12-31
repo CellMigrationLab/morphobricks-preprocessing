@@ -14,6 +14,7 @@ the label would be a repair, so here such a folder has no proposal either.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -79,6 +80,22 @@ def propose_id(
     if kind == "channels":
         raise ValueError("a channel ID is proposed from a header name: use propose_channel_ids")
     return None if id_problems(kind, label, used, listed) else label
+
+
+def free_id(kind: Literal["channels", "masks"], name: str, used: Collection[str] = ()) -> str:
+    """Return a valid ID made from a channel's or a mask's own ``name`` that ``used`` lacks.
+
+    An example to show or to have confirmed, never a proposal adopted in silence
+    (:func:`propose_id` gives none for such a name).
+    """
+    word = {"channels": "Channel", "masks": "Mask"}[kind]
+    base = re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_")[:30].strip("_")
+    folded = {nfc(other).casefold() for other in used}
+    stems = [f"{base}_{word.lower()}", f"{word}_{base}", word]  # Mask_2, Mask_3, ... are valid
+    names = [base, *stems[:2], *(f"{s}_{n}" for n in range(2, len(folded) + 3) for s in stems)]
+    if kind == "channels":
+        folded |= {token.casefold() for token in RGB_TOKENS}
+    return next(n for n in names if nfc(n).casefold() not in folded and not id_problems(kind, n))
 
 
 @dataclass(frozen=True)

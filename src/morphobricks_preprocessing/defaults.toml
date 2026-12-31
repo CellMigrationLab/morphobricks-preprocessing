@@ -190,7 +190,7 @@ help = "Images one by one during an acquisition: an image with a larger share of
 
 [live.min_otsu_separation]
 unit = "1"
-help = "Images one by one during an acquisition: an image whose bright part stands out less from the rest is left out (otsu_separation in image_qc.csv; noise alone gives 0.64); 0 to 1. Unset: off."
+help = "Images one by one during an acquisition: an image whose bright part stands out less from the rest is left out (otsu_separation in image_qc.csv; noise alone gives 0.64); 0 to 1. A weak stain or few cells can also cross this limit, and that may be your result. Unset: off."
 
 [live.min_correlation_1]
 unit = "1"
@@ -198,4 +198,4 @@ help = "Images one by one during an acquisition: an image whose neighbouring pix
 
 [live.min_laplacian_variance]
 unit = "1"
-help = "Images one by one during an acquisition: a less sharp image is left out (laplacian_variance in image_qc.csv; it falls out of focus). Look at the values of good images first; at least 0. Unset: off."
+help = "Images one by one during an acquisition: a less sharp image is left out (laplacian_variance in image_qc.csv; it falls out of focus). Look at the values of good images first; at least 0. A weak stain or few cells can also cross this limit, and that may be your result. Unset: off."

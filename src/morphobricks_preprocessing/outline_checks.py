@@ -18,18 +18,21 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from statistics import median
 
+from ._report_text import texts
 from .mask_scan import MaskReport
 from .mask_text import counted_per_plane
 from .whole_objects import ImagePartners
+
+say = texts("outline_checks")
 
 Declared = Sequence[tuple[str, str, str]]
 """Each declared mask: its ID, its mask type (as the mask step names it) and its representation."""
 FEW = 10
 """Fewer whole objects than this in an image are few, where the typical image has this many."""
-DEPTH = "the masks have depth slices"
+DEPTH = say("depth")
 _NOT_COUNTED = {
-    "binary": "a binary mask has no separate objects",
-    "parent_labels": "its labels say which object each part belongs to",
+    "binary": say("binary"),
+    "parent_labels": say("grouped"),
 }
 """Why the objects of a mask are not counted, by its declared representation."""
 _SEVERAL = ("2_children", "3_or_more_children")
@@ -94,7 +97,7 @@ def whole_outlines(
         mine = [o for o in report.objects if o.mask_type == source and o.image in images]
         why = _NOT_COUNTED.get(representation, "")
         if not why and not mine:
-            why = "no mask of it was read"
+            why = say("no_mask_read")
         if not why and any(o.planes is None for o in mine):
             why = DEPTH
         if why:

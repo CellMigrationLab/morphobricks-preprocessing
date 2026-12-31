@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from ._report_text import texts
 from .description import Description
 from .mask_answers import mask_ids, mask_kinds
 from .mask_scan import (
@@ -21,17 +22,7 @@ from .mask_scan import (
 from .masks import MaskInventory
 from .validation import plural
 
-_MASK_KINDS = {
-    "instances": "one object per label",
-    "grouped": "each label in several pieces (for example organelles grouped by cell)",
-    "one_value": "one value per image (a binary mask or a single object)",
-    "empty": "no objects",
-}
-_RELATIONS = {
-    "inside": "inside",
-    "grouped_by": "grouped by the labels of",
-    "same_objects": "the same objects as",
-}
+say = texts("mask_text")
 
 
 def mask_summary(masks: MaskInventory) -> str:
@@ -48,14 +39,6 @@ def mask_summary(masks: MaskInventory) -> str:
     return "\n".join(lines)
 
 
-PER_PLANE = "objects counted in each plane, then summed; one nucleus spans several planes"
-"""Said beside every number of objects of a mask with depth slices (a Z-stack)."""
-
-
-PER_SLICE = "Counted once per slice"
-"""The heading of the per-plane numbers in the table of the mask types."""
-
-
 def counted_per_plane(report: MaskReport) -> list[str]:
     """Return the mask types with depth slices: their objects are summed over the planes."""
     return sorted({o.mask_type for o in report.objects if o.planes is None})
@@ -67,19 +50,10 @@ def stack_objects(report: MaskReport, mask_type: str) -> int | None:
     return sum(map(sum, found)) if found else None
 
 
-ONLY_IF = "It is the number of objects only if a label keeps its number from slice to slice."
-
-
 def per_plane_note(report: MaskReport, ids: Mapping[str, str] | None = None) -> str:
     """Return which masks' numbers count an object once per plane; empty without Z-stacks."""
     names = [(ids or {}).get(name, name) for name in counted_per_plane(report)]
-    if not names:
-        return ""
-    return (
-        f"Z-stacks ({', '.join(names)}): Objects is the number of different labels in the whole "
-        f"stack. {ONLY_IF} "
-        f"“{PER_SLICE}” and the relationships below: {PER_PLANE}."
-    )
+    return say("per_plane_note", names=", ".join(names)) if names else ""
 
 
 def mask_report_summary(report: MaskReport) -> str:
@@ -92,19 +66,21 @@ def mask_report_summary(report: MaskReport) -> str:
         f"Mask properties measured from the pixel values ({plural(report.images, 'image')} "
         "scanned). These properties do not replace the declared mask representation.",
     ]
-    deep = counted_per_plane(report)
+    deep, per_plane = counted_per_plane(report), f" ({say('per_plane')})"
     for name, summary in sorted(report.types.items()):
         whole = (
             f"{plural(stack_objects(report, name) or 0, 'different label')} in the whole Z-stacks; "
         )
         lines.append(
-            f"  {name}: {_MASK_KINDS[summary.kind]}; {whole if name in deep else ''}"
+            f"  {name}: {say('kinds')[summary.kind]}; {whole if name in deep else ''}"
             f"{plural(summary.objects, 'positive label')}; "
             f"median {summary.median_pieces_per_label:g} connected piece(s) per label"
-            f"{f' ({PER_PLANE})' if name in deep else ''}"
+            f"{per_plane if name in deep else ''}"
         )
     if deep:
-        lines.append(f"  Z-stacks: the different labels of each whole stack are counted. {ONLY_IF}")
+        lines.append(
+            f"  Z-stacks: the different labels of each whole stack are counted. {say('only_if')}"
+        )
     relationships = [pair for pair in report.relationships if pair.relation != "same_objects"]
     if relationships:
         lines += ["", "Relationships found:"]
@@ -119,7 +95,7 @@ def mask_report_summary(report: MaskReport) -> str:
         lines += [f"  {line}" for line in ambiguous]
     lines += ["", "Hierarchy (direct parents only):"]
     lines += _hierarchy_lines(report.hierarchy)
-    lines += ["", f"Thresholds: {mask_thresholds_used(report)}"]
+    lines += ["", mask_thresholds_used(report)]
     lines += [
         "",
         "The relationships above are inferred from spatial overlap. Review them before using "
@@ -130,16 +106,13 @@ def mask_report_summary(report: MaskReport) -> str:
 
 def mask_thresholds_used(report: MaskReport) -> str:
     """Name the thresholds the report was made with: "the defaults", or those changed."""
-    changed = [
+    changed = ", ".join(
         f"{name} {value:g}"
         for name, value in report.thresholds.items()
         if value != DEFAULT_THRESHOLDS[name]
-    ]
-    return ", ".join(changed) + "; the others the defaults" if changed else "the defaults"
-
-
-NOT_DESCRIBED = "not described yet"
-"""What the declared-kind column says for a mask type the description does not declare."""
+    )
+    used = say("others_default", changed=changed) if changed else say("defaults")
+    return say("thresholds", thresholds=used)
 
 
 def published_columns(
@@ -173,20 +146,20 @@ def mask_type_rows(
     brackets only when the two differ; it is one column, not a type and an ID that repeat
     each other. With ``declared`` (mask type -> ``objects``, ``regions`` or ``grouped labels``,
     what the user answered) a *Declared kind* column states that answer beside the suggested
-    kind, which stays a suggestion; a type the user has not answered says :data:`NOT_DESCRIBED`.
+    kind, which stays a suggestion; a type the user has not answered says "not described yet".
     """
-    shown = declared is not None
-    header = ["Mask", *(["Declared kind"] if shown else []), "Kind (suggested)"]
+    mask, kind, *others = say("type_columns")
     deep = counted_per_plane(report)
-    slices = [PER_SLICE] if deep else []
-    rows = [[*header, "Images", "Objects", *slices, "Median pieces per label"]]
+    slices = [say("per_slice")] if deep else []
+    header = [mask, *([kind] if declared is not None else []), *others, *slices, say("pieces")]
+    rows = [header]
     for name, summary in sorted(report.types.items()):
-        answer = [declared.get(name, NOT_DESCRIBED)] if declared is not None else []
+        answer = [declared.get(name, say("not_described"))] if declared is not None else []
         whole = stack_objects(report, name)
         objects = f"{summary.objects:,}" if whole is None else f"{whole:,}"
         in_slices = [] if not deep else ["-" if whole is None else f"{summary.objects:,}"]
         rows.append(
-            [_mask_cell(name, ids), *answer, _MASK_KINDS[summary.kind]]
+            [_mask_cell(name, ids), *answer, say("kinds")[summary.kind]]
             + [f"{summary.images:,}", objects, *in_slices]
             + [f"{summary.median_pieces_per_label:g}"]
         )
@@ -199,23 +172,12 @@ def mask_relationship_rows(report: MaskReport) -> list[list[str]]:
     Two masks of the same objects are left out, as in :func:`mask_report_summary`: they are
     :attr:`.mask_scan.MaskReport.same_objects`.
     """
-    rows = [
-        [
-            "Mask",
-            "Relationship (suggested)",
-            "Other mask",
-            "Objects inside",
-            "Other mask's objects with 0/1/2/3+",
-            "Outside the other mask",
-            "Split between two of its objects",
-            "Equally in two or more of its objects (no parent)",
-        ]
-    ]
+    rows = [list(say("relationship_columns"))]
     for pair in report.relationships:
         if pair.relation == "same_objects":
             continue
         e = pair.evidence
-        relation = _RELATIONS[pair.relation] + ("" if pair.direct else " (through another mask)")
+        relation = say("relations")[pair.relation] + ("" if pair.direct else say("through"))
         counts = (
             e["parents_with_0_children"],
             e["parents_with_1_child"],
@@ -245,9 +207,13 @@ def mask_ambiguous_lines(report: MaskReport) -> list[str]:
     the relation of the pair, so every pair is listed, ``none`` included.
     """
     return [
-        f"{pair.child} in {pair.parent}: {pair.evidence['ambiguous_parent']:,} of "
-        f"{plural(pair.evidence['children'], pair.child + ' label')} overlap two or more "
-        f"{pair.parent} labels equally; no parent was assigned"
+        say(
+            "no_parent",
+            child=pair.child,
+            parent=pair.parent,
+            n=pair.evidence["ambiguous_parent"],
+            of=pair.evidence["children"],
+        )
         for pair in report.pairs
         if pair.evidence.get("ambiguous_parent")
     ]
@@ -262,8 +228,8 @@ def _relationship_line(pair: PairRelation) -> str:
     """One relationship with its evidence, e.g. how many parents have 0, 1, 2, 3+ children."""
     e = pair.evidence
     text = (
-        f"  {pair.child} {_RELATIONS[pair.relation]} {pair.parent}"
-        f"{'' if pair.direct else ' (through another mask)'}: "
+        f"  {pair.child} {say('relations')[pair.relation]} {pair.parent}"
+        f"{'' if pair.direct else say('through')}: "
         f"{e['inside']} of {plural(e['children'], 'object')} inside; "
         f"{pair.parent} containing {pair.child}: none = {e['parents_with_0_children']}, "
         f"one = {e['parents_with_1_child']}, two = {e['parents_with_2_children']}, three or "
@@ -321,8 +287,4 @@ def _cycle_warning(cycle: tuple[str, ...], hierarchy: Mapping[str, Sequence[str]
         for parent in hierarchy.get(name, ())
         if parent in cycle
     ]
-    return (
-        f"  Warning (mask_hierarchy_cycle): the direct parents of {', '.join(cycle)} form a "
-        f"cycle ({'; '.join(links)}), so no parent-child hierarchy can be inferred for "
-        "them; they are shown together below. Check these masks."
-    )
+    return "  " + say("cycle", names=", ".join(cycle), links="; ".join(links))

@@ -27,9 +27,16 @@ from pathlib import Path
 from typing import Any
 
 from .axes import AxisMapping
-from .dataset_field import IMAGES, SETTLE_SECONDS, Asked, experiment_masks, register_from
+from .dataset_field import (
+    IMAGES,
+    SETTLE_SECONDS,
+    Asked,
+    experiment_masks,
+    image_seen,
+    register_from,
+)
 from .dataset_segment import SegmentationChoice, segment_dataset
-from .field_files import FieldRefused
+from .field_files import FieldRefused, look
 from .field_masks import masks_of
 from .field_source import FieldSource, read_source
 from .run.image_reads import ImageReads
@@ -77,15 +84,39 @@ def _as_recorded(folder: Path, mask_type: str, record: SegmentationRecord, image
     )
 
 
-def _made_so(folder: Path, mask_type: str, image: str, way: RecordedWay) -> bool:
-    """Return whether the mask there is the one recorded for the image, made in this way."""
+def _made_so(
+    folder: Path, mask_type: str, image: str, way: RecordedWay
+) -> SegmentationBatch | None:
+    """Return the batch that made the mask there, None unless it is recorded and of this way."""
     try:
         record = read_record(folder, mask_type)
     except SegmentationError:  # removed or damaged: nothing says who made the mask
-        return False
+        return None
     if not _as_recorded(folder, mask_type, record, image):
-        return False
-    return _way(record.latest(image)[0]) == _way(way.batch)
+        return None
+    batch = record.latest(image)[0]
+    return batch if _way(batch) == _way(way.batch) else None
+
+
+def _check_image(source: FieldSource, image: str, batch: SegmentationBatch, mask: Path) -> None:
+    """Refuse a mask unless the image is still the file that its recorded run read."""
+    seen = image_seen(Path(batch.run_folder), image, source)
+    if seen == look(source.root / image):
+        return
+    why = (
+        f"the run it was made from ({batch.run_folder}) no longer says which image it read, so the "
+        "image may have changed since"
+        if seen is None
+        else "the image changed since the mask was made (its size or modification time differs), "
+        "for example because it was taken again under the same name"
+    )
+    raise FieldRefused(
+        "mask_already_there",
+        f"{image} already has a mask that Cellpose made ({mask}), but {why}. "
+        "The mask is neither used nor replaced.",
+        "Move this mask file away, then register the image again: Cellpose makes a new mask from "
+        "the image as it is now.",
+    )
 
 
 def recorded_way(folder: Path, mask_type: str) -> RecordedWay:
@@ -273,8 +304,8 @@ class FieldSegmenter:
         Raises
         ------
         FieldRefused
-            ``mask_already_there`` for a mask that is not the one recorded, or was made in
-            another way.
+            ``mask_already_there`` for a mask that is not the one recorded, was made in another
+            way, or was made before the image changed.
         """
         masks, missing = source.masks(self.ways), False
         for name, files in masks.files(image).items():
@@ -282,7 +313,8 @@ class FieldSegmenter:
                 missing = True
                 continue
             kind = masks.types[name]
-            if _made_so(masks.folder, kind, image, self.ways[name]):
+            if (batch := _made_so(masks.folder, kind, image, self.ways[name])) is not None:
+                _check_image(source, image, batch, masks.folder / files[0])
                 continue
             raise FieldRefused(
                 "mask_already_there",

@@ -1,0 +1,74 @@
+# The cards on films: dark time points, and signal that changes slowly.
+
+every_film = "every film"
+in_repeats = ", in {part} of {word} repeat {shown}"
+count_of = "{count} of the {n}"
+together = """
+{of} are time point {label}{where}. The same time point in several films points to something
+done to all of them (the microscope, or adding a drug), not to one sample. """
+not_seen = """
+Not found by this check: two dark time points in a row, a dark first or last time point, a
+blurred one, and any in a film of fewer than {least_odd} time points. Play each film."""
+films_clear = """
+No dark time point and no steady change of brightness found. {n} of {every:,} {every:film/films}
+{n:is/are} long enough to tell"""
+films_not_judged = """
+Not checked for dark time points: no film has {least_odd} time points or more with a known
+brightness"""
+dark_title = """
+{points:,} {points:time point/time points} darker than the one before and after, in {where}"""
+look_at_others = "Look at the other time points too: this check sees only the brightest pixels of each."
+projections = """
+The images are Z projections, which hide slices lost at other time points: go through the slices
+of the original stacks before you use the rest of these films."""
+dark_columns = [
+    "film",
+    "channel",
+    "time point",
+    "brightest pixels",
+    "before",
+    "after",
+    "of its darker neighbour",
+]
+dark_open = """
+Open the film at this time point and at the ones before and after it: is it empty, dark in some
+slices only, or shifted?"""
+dark_faulty = "If it is faulty, you can leave this time point out of what you measure over time."
+dark_keep = "If the image is good, keep it."
+dark_link = "Go to the pictures of these films"
+dark_note = """
+Named when the brightest pixels are below {percent:g} % of both neighbours and the drop is at
+least {dark_time_point_steps:g} times the usual step of the film. These limits are provisional.
+{not_seen}"""
+at_least = "at least "
+growing = """
+{n} of {every:,} {every:film/films} get{n:s/} steadily {way}, {film_change_fold_limit:g}-fold or
+more"""
+change_columns = ["film", "channel", "first time points", "last time points", "change", "how much"]
+change_note = """
+The middle value of the brightest pixels in the first {ends} and the last {ends} time points,
+the camera's offset and the background included. Named from {film_change_fold_limit:g}-fold,
+when the brightness goes the same way through the film (rank correlation with time of
+{film_trend_limit:g} or more). These limits are provisional."""
+
+[dark]
+found = """
+{together}The light, the shutter or the focus may have failed there, or the sample was moved. It
+can also be real: look before you decide."""
+short = "{points:,} {points:time point/time points} darker than the ones before and after"
+
+[change_card]
+found = "{slow_change} The images cannot say which it is."
+steps = [
+    """
+Look up when the dye was added, and whether the light or the exposure was changed during the
+film.""",
+    """
+Compare shapes and positions rather than brightness, also at one time point: a dye can enter
+faster in one film or condition than in another.""",
+    """
+If a film gets dimmer, think of bleaching first: do the films of the other conditions, taken with the
+same light, fade too? Next time use less light, a shorter exposure or fewer time points.""",
+    "If a dye was still entering, let it settle before the first image next time.",
+]
+short = "{n} of {every:,} {every:film/films} steadily {way} over time"

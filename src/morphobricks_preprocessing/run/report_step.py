@@ -54,6 +54,7 @@ from ..report_page_films import film_paths
 from ..report_page_groups import repeat_groups, with_times
 from ..report_page_listed import listed, smaller_text
 from ..report_page_model import RUN, Findings, PageInputs, scrub
+from ..report_page_objects import OTHER_MASKS
 from ..report_page_pictures import (
     FOLLOW_IMAGES,
     MAX_PNG,
@@ -79,12 +80,6 @@ from .state import RunState
 from .volume_staging import StagedVolume
 
 logger = logging.getLogger(__name__)
-
-OTHER_MASKS = (
-    "The mask step read masks that are not the ones the run recorded (another folder, or files "
-    "added, removed or changed since), so its relationships are not shown as this dataset's."
-)
-
 
 KEPT = (
     DESCRIPTION_FILENAME,

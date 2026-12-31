@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING
 
 from .physical_sizes import UnsupportedUnitError, same_pixel_size, space_unit, to_micrometers
 from .recorded_sizes import PIXELS, SIZE_ROLES, STATED, RecordedSize, header_sizes
-from .validation import ValidationIssue, error, plural, warning
+from .validation import ValidationIssue, error, plural, told
 
 if TYPE_CHECKING:
     from .metadata import TiffMetadata
@@ -409,17 +409,12 @@ def _absent_axis_issues(absent: Mapping[str, list[str]]) -> tuple[ValidationIssu
     more = len(paths) - len(shown)
     axes = " and ".join(sorted({axis for found in absent.values() for axis in found}))
     return (
-        warning(
+        told(
             "calibration_axis_absent",
-            f"calibration.csv states a {axes} size for {plural(len(paths), 'image')} that "
-            "have no such axis: "
-            + "; ".join(shown)
-            + (f"; and {more} more" if more else "")
-            + ". No size is recorded for an axis an image does not have.",
             paths,
-            "No action needed if the statement is meant for other images (for example a "
-            "statement for the whole experiment). Otherwise give it a narrower target, or "
-            "remove it.",
+            axes=axes,
+            n=len(paths),
+            listed="; ".join(shown) + (f"; and {more} more" if more else ""),
         ),
     )
 
@@ -468,16 +463,11 @@ def _header_conflicts(
     shown = [f"{path} ({'; '.join(found)})" for path, found in list(details.items())[:_SHOWN]]
     more = len(details) - len(shown)
     return [
-        warning(
+        told(
             "calibration_differs_from_header",
-            f"calibration.csv states pixel sizes that differ from the image metadata of "
-            f"{plural(len(details), 'image')}: "
-            + "; ".join(shown)
-            + (f"; and {more} more" if more else "")
-            + ". The stated sizes are used.",
             list(details),
-            "No action needed if the image metadata are wrong. Otherwise correct or remove "
-            "the statements in calibration.csv.",
+            n=len(details),
+            listed="; ".join(shown) + (f"; and {more} more" if more else ""),
         )
     ]
 

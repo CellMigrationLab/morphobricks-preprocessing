@@ -3,10 +3,8 @@
 Every step of preparing an experiment can be run from a Python script, a notebook cell or
 another package. The commands `describe`, `check`, `run`, `declare-masks`, `masks` and
 `tissue-mask` call these functions and print their results. The notebook shares the description
-service, the folder check and the run with them, but not everything: the paragraph *Where the
-routes still differ* below lists what is not shared, and the
-[user guide](user_guide.md#1-three-ways-to-run-it-and-where-they-differ) says what the tests
-compare.
+service, the folder check and the run with them. What is not shared, and what the tests compare, is in
+[Three ways to run it](user_guide.md#1-three-ways-to-run-it-and-where-they-differ).
 
 Your scientific decisions stay yours. Nothing below confirms a channel, a repeat's
 comparability, an ID, an axis role, an image type or a mask representation for you: each is
@@ -22,6 +20,8 @@ type) are returned for you to review, never applied by themselves.
 | 4. Validate | `validate_dataset` | `check` | image headers | `discovery_report.json` (optional) |
 | 5. Preprocess | `plan_preprocessing`, `preprocess_dataset` | `run` | source files as required for verification and histogram computation | the run's outputs |
 | One new image (experimental) | `workflow.register_field` | none | one image; the experiment's description and run manifest | a small run of its own |
+| From a form or a viewer | `prepare_folder` | none | folder names and image headers; then as steps 3 to 5 | nothing (check); then a new run folder |
+| | `prepare_open_image` | none | pixels in memory, no file | a run folder of one image |
 | Masks | `workflow.register_masks` | `declare-masks` | the description | `morphobricks.toml`, `ignored_masks.toml` |
 | | `workflow.validate_masks` | `masks` | mask pixels | `mask_relationships.json` |
 | | `workflow.convert_masks` | `convert-mask` | mask pixels | masks, `mask_lineage.jsonl` |
@@ -30,15 +30,6 @@ type) are returned for you to review, never applied by themselves.
 
 The step functions are importable from `morphobricks_preprocessing`; every name of the
 workflow (results, answer types, refusals) is in `morphobricks_preprocessing.workflow`.
-
-Where the routes still differ:
-
-- The notebook's *Check and save* publishes through the same description service as
-  `register_dataset`, but from its saved draft.
-- The command line publishes fast-mode descriptions only; strict answers need Python or the
-  notebook.
-- The Cellpose notebooks' segmentation and the combined notebook's mask registration do not yet
-  call `segment_dataset` and `register_masks`.
 
 The run's settings are resolved by one function on every route
 (`run_request.resolve_run_request`), and `workers` defaults to `"auto"` everywhere.
@@ -419,6 +410,8 @@ field = session.register("treated/repeat_01/field_03.tif", "live/field_03")
 If you describe or preprocess the experiment again, the next image follows the new description. With
 `"cellpose"`, an image that has a mask Cellpose did not make, or that you corrected, is refused
 (`mask_already_there`), and the mask is not changed. To use your own masks, choose `"folder"`.
+A field taken again under the same name is refused in the same way when it has a mask of the earlier
+image: move that mask away and register the image again, and Cellpose makes a new one.
 
 **Messages while you acquire.** Name a `fields_folder` for the small runs, and the session tells you
 at once what is wrong with an image, so that you can correct the microscope. The checks and limits
@@ -476,6 +469,104 @@ for reason in field.left_out:
   message at all; a sharpness limit of your own, `min_laplacian_variance` in that section, finds it.
 - Differences between repeats and conditions, uneven light and the final outliers need every image:
   read them in the report of the whole run.
+
+## Preparing images from a viewer or a short form
+
+Two functions do all the steps above in one call. They are for programs with a small window, such as
+a plug-in of an image viewer. Each result is an ordinary run folder, which every later tool opens
+with `RunInputs.open`, inside a **new** folder: nothing is ever written over.
+
+### The image that is open
+
+`prepare_open_image` takes pixels, not a file: one 2-D array per channel, and the masks if there are
+any. It asks nothing about conditions or repeats, and the folder says that none was stated.
+
+<details>
+<summary><strong>Python — Save the open image as a run folder</strong></summary>
+
+<!-- example: open-image -->
+```python
+import numpy as np
+import morphobricks_preprocessing as mp
+
+rng = np.random.default_rng(1)
+dna, actin = rng.integers(0, 4000, (2, 128, 128), dtype=np.uint16)
+cells = np.zeros((128, 128), dtype=np.int32)  # 0 is background, one number per object
+cells[10:40, 10:40], cells[60:90, 50:80] = 1, 2
+region = np.zeros((128, 128), dtype=bool)  # true and false: an area in which to measure
+region[:, :64] = True
+
+prepared = mp.prepare_open_image(
+    {"DNA": dna, "Actin": actin},
+    {"Cells": cells, "Region": region},
+    0.325,  # the side of a pixel, in micrometres; None if it is not known
+    "field 01",
+    "results",
+)
+for issue in prepared.warnings:
+    print(issue.message)
+inputs = mp.RunInputs.open(prepared.output_folder)
+print(prepared.output_folder, inputs.fovs()[0].channel_ids)
+```
+
+</details>
+
+| Topic | What happens |
+|---|---|
+| Masks | Whole numbers are objects (`instances`); true and false is an area (`binary`). |
+| Names | A name that files or tables cannot hold is changed, with a warning; `channels` and `masks` of the result give the names used. |
+| Result | `results/field 01_open_image/` holds `experiment/` and `masks/` (the files written from the pixels), `preprocessing/` (the run folder) and `open_image.json` (what was stated, and the names as given). A second call makes `field 01_open_image_2`. There is no report page. |
+| Condition and repeat | `single`, as for any image that is in no condition folder. |
+| Refused | Colour images, films and Z-stacks; channels of different sizes or pixel types; a mask of another size, or one that is not whole numbers or true and false; a pixel size that is not a length. |
+
+One image shows no difference between conditions: that needs a folder of images with biological
+repeats.
+
+### A folder of images
+
+`prepare_folder` takes the conditions and repeats from the folder names, as the other routes do. Call
+it first with `check=True`: it returns the table to show and writes nothing. When the person says
+that the table is right, call it again with `accept_ids=True` and `check=False`.
+
+<details>
+<summary><strong>Python — Check a folder, then prepare it</strong></summary>
+
+<!-- example: prepare-folder -->
+```python
+import dataclasses
+
+import morphobricks_preprocessing as mp
+from morphobricks_preprocessing import workflow as wf
+
+answers = wf.FolderAnswers(
+    channels=["DAPI", "Actin"],  # in the order they are stored
+    image_type="channels",  # or "rgb" for colour images
+    comparable=True,  # in each repeat, all was prepared and imaged the same way
+    confirmed_on="2026-07-01",  # the day this was answered
+)
+found = mp.prepare_folder("my_experiment", None, answers, "results", True)
+for row in found.table:
+    print(row.condition, row.repeat, row.images, row.pixel_size)
+for issue in (*found.problems, *found.warnings):
+    print(issue.message, issue.action)
+
+if found.ready:  # and the person has read the table and says that it is right
+    answers = dataclasses.replace(answers, accept_ids=True)
+    made = mp.prepare_folder("my_experiment", None, answers, "results", False)
+    print(made.output_folder)
+```
+
+</details>
+
+The second argument is the masks folder, or None. `masks={"Regions": "binary"}` in the answers says
+that a mask type is an area; a type that is not named is taken as objects, with a warning. A folder
+whose name cannot be an ID is given one, which the table shows (`condition_id`): `control` becomes
+`ctrl`. Other names are given with `ids=`, as in the [quick start](#quick-start). A question the
+answers have no place for, such as Z-stacks or different channel layouts, stops the
+preparation: use the notebook or the steps above.
+
+Both functions raise `workflow.NotPrepared` when nothing can be prepared, and then keep nothing.
+`str(error)` is a sentence to show; `error.code` and `error.issues` are for programs.
 
 ## Running again and excluding images
 
@@ -607,6 +698,8 @@ in the API. Each one's docstring gives its full signature.
 | `check_table(path, limits)`, `repeat_boxes(report, channel=)` | The intensity checks of any written histogram table, with `IntensityCheckSettings` limits. |
 | `review_axes`, `review_image_type` | The suggested image type and whether RGB is possible. The suggestion is never applied for you. |
 | `scan_masks(masks, folder, thresholds=)`, `write_mask_report` | Read the masks' pixels and suggest their relationships (`hierarchy`, `hierarchy_cycles`); `DEFAULT_THRESHOLDS` holds the thresholds. |
+| `biological_repeats(...)` | The biological-repeat folders as `BiologicalRepeat` objects, technical repeats merged. |
+| `open_ngff(path)` | Opens the first image of an OME-Zarr store as an `NgffImage`, without reading its pixels. |
 | `read_mask`, `check_labels`, `pair_counts`, `piece_counts` | One mask's pixels and the counts behind the relationship report. A negative label or one above 2,147,483,647 (the int32 limit of every MorphoBricks brick) is refused. |
 
 The details that matter when you use them:

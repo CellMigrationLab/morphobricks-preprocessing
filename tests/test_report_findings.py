@@ -11,6 +11,7 @@ import ast
 import json
 import re
 import shutil
+import warnings
 from html import unescape
 from pathlib import Path
 from types import SimpleNamespace
@@ -65,11 +66,11 @@ def run(made, tmp_path):
 
 
 def _listed(output):
-    """The titles of the page's list "solve these first"."""
+    """The titles of the cards that the page says to look at before conditions are compared."""
     page = (output / "report.html").read_text(encoding="utf-8")
-    first = page[page.index("Before you compare, solve these first") :]
-    first = first[: first.index("</ul>")]
-    return [unescape(title) for title in re.findall(r'<a href="#action-\d+">(.*?)</a>', first)]
+    rows = re.findall(r'class="todo-row".*?<strong>\d+\. (.*?)</strong>', page)
+    first, last = re.search(r"conditions, look at (\d+)(?: to (\d+))?:", page).groups()
+    return [unescape(title) for title in rows[int(first) - 1 : int(last or first)]]
 
 
 def _change(run, change):
@@ -153,6 +154,41 @@ def test_a_record_of_another_shape_is_refused(run, change, why):
     _change(run, change)
     with pytest.raises(RunInputsError, match=why):
         mp.RunInputs.open(run.output).report_findings()
+
+
+def test_the_findings_are_passed_on_with_the_same_bytes(run, tmp_path):
+    inputs, target = mp.RunInputs.open(run.output, run.experiment), tmp_path / "staging"
+    target.mkdir()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert mp.pass_findings_on(inputs, target, "a brick") is True
+        assert mp.pass_findings_on(inputs, str(target), "a brick") is True  # replaced
+    written = (target / FINDINGS_FILENAME).read_bytes()
+    assert written == (run.output / FINDINGS_FILENAME).read_bytes()
+    assert [path.name for path in target.iterdir()] == [FINDINGS_FILENAME]
+    assert record.parse_findings(written) == (inputs.manifest_sha256, inputs.report_findings())
+
+
+@pytest.mark.parametrize("damage", ["missing", "unreadable", "of another run"])
+def test_a_run_without_readable_findings_is_no_reason_to_stop(run, tmp_path, damage):
+    inputs, path = mp.RunInputs.open(run.output, run.experiment), run.output / FINDINGS_FILENAME
+    if damage == "missing":
+        path.unlink()
+    elif damage == "unreadable":
+        path.write_text("{", encoding="utf-8")
+    else:
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace(inputs.manifest_sha256, "0" * 64), encoding="utf-8")
+    with pytest.raises(RunInputsError) as why:
+        inputs.report_findings()
+    target = tmp_path / "staging"
+    target.mkdir()
+    for _ in range(2):  # said every time, once
+        with pytest.warns(UserWarning) as said:
+            assert mp.pass_findings_on(inputs, target, "a brick") is False
+        assert [str(w.message) for w in said] == [str(why.value)]
+        assert said[0].filename == "a brick"
+    assert list(target.iterdir()) == []
 
 
 def test_an_empty_record_is_read_as_empty():

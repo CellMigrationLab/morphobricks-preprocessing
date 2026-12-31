@@ -4,16 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..validation import ValidationIssue, error, plural, warning
+from ..validation import ValidationIssue, error, told
 
 if TYPE_CHECKING:
     from ..discovery import DiscoveryResult
-
-CHECK_SPELLING = "Check the spelling of the paths; they are relative to the experiment folder."
-FOLDER_EXCLUDED = (
-    "Give the path of each image to leave out, relative to the experiment folder: only single "
-    "images can be excluded, and a folder excludes nothing."
-)
 
 
 def exclusion_issues(
@@ -24,26 +18,16 @@ def exclusion_issues(
     found = [path for path in excluded if path in discovery.images]
     unknown = [path for path in excluded if path not in discovery.images]
     if found:
-        issues.append(
-            warning(
-                "excluded_images",
-                f"{plural(len(found), 'image')} {'is' if len(found) == 1 else 'are'} excluded "
-                "as requested and will not be analysed. Their rows from earlier runs are "
-                "removed.",
-                found,
-                "Remove them from the exclusion list to analyse them again.",
-            )
-        )
+        issues.append(told("excluded_images", found, n=len(found)))
     if unknown:
         folders = tuple(f"{path}/" for path in unknown)
         folder = "." in unknown or any(i.startswith(folders) for i in discovery.images)
         issues.append(
-            warning(
+            told(
                 "excluded_path_not_found",
-                f"{plural(len(unknown), 'excluded path')} {'does' if len(unknown) == 1 else 'do'} "
-                "not match any analysed image of the experiment.",
                 unknown,
-                FOLDER_EXCLUDED if folder else CHECK_SPELLING,
+                text="excluded_folder" if folder else "",
+                n=len(unknown),
             )
         )
     return [*issues, *nothing_left(discovery, excluded)]

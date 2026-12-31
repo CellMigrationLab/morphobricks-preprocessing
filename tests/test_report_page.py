@@ -192,7 +192,7 @@ def test_the_mask_step_writes_the_page_again(tmp_path):
     describe_masks(step)
     page = _page(clean.output)
     assert "written by the mask step" in page
-    assert "4 of 4 files can be opened and hold what was declared" in page
+    assert "4 of 4 mask files can be opened and match their declared type" in page
     relationships = clean.output / "mask_relationships.json"
     digest = hashlib.sha256(relationships.read_bytes()).hexdigest()
     assert f"Written to mask_relationships.json, SHA-256 {digest}" in page
@@ -312,8 +312,7 @@ def test_an_ome_zarr_label_changed_inside_its_image_is_no_longer_checked(tmp_pat
 
 def test_the_point_budgets_are_never_exceeded():
     # Review B4: neither the figure's nor the page's budget is exceeded, flagged points first.
-    from morphobricks_preprocessing.report_page_plots import MAX_POINTS, Cluster, Point
-    from morphobricks_preprocessing.report_page_sections import Figures
+    from morphobricks_preprocessing.report_page_plots import MAX_POINTS, Cluster, Figures, Point
 
     def clusters(n, flagged_every=0):
         return [
@@ -344,8 +343,7 @@ def test_the_point_budgets_are_never_exceeded():
 
 
 def test_flagged_points_past_the_budget_are_counted_as_left_out():
-    from morphobricks_preprocessing.report_page_plots import Cluster, Point
-    from morphobricks_preprocessing.report_page_sections import Figures, drawn_note
+    from morphobricks_preprocessing.report_page_plots import Cluster, Figures, Point, drawn_note
 
     many = [Cluster("c", "r", tuple(Point(float(i), i, flagged=True) for i in range(50)))]
     figures = Figures([], 20, [])

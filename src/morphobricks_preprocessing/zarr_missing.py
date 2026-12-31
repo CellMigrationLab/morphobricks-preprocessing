@@ -39,8 +39,8 @@ from pathlib import Path
 import numpy as np
 
 from .axes import AxisMapping, AxisReview
-from .chunk_counts import MissingChunks, are, read_as
-from .validation import ValidationIssue, plural, warning
+from .chunk_counts import MissingChunks, read_as
+from .validation import ValidationIssue, told
 from .zarr_damage import array_folder, chunk_key
 from .zarr_input import (
     NgffError,
@@ -53,15 +53,6 @@ from .zarr_input import (
 logger = logging.getLogger(__name__)
 
 CODE = "missing_zarr_chunks"
-ACTION_LOST = (
-    "If the image was copied or downloaded, compare its number of files and bytes with the "
-    "original's, and copy it again if they differ."
-)
-ACTION = (
-    "Nothing to do if its writer left out empty regions (most writers do). If the image was "
-    "copied or downloaded, compare its number of files and bytes with the original's, and copy "
-    "it again if they differ."
-)
 
 
 @dataclass(frozen=True)
@@ -177,25 +168,15 @@ def _image_warning(image: ImageChunks) -> ValidationIssue:
     """Return the warning of one image with missing chunks."""
     count, n = image.count, image.warned
     share = f"{100 * n / count.total:.3g}%"
-    said = f"{n:,} of {plural(count.total, 'chunk')} {are(n)} not stored ({share})"
-    if image.lost is None:
-        why = (
-            "Writers usually leave out empty regions; an interrupted copy or download also loses "
-            "chunks, and the files do not tell which."
-        )
-    else:
-        said += " where the next pyramid level stores data"
-        why = (
-            "Writers usually leave out empty regions, also next to data, but these may be lost: "
-            "an interrupted copy or download loses chunks."
-        )
-    return warning(
+    return told(
         CODE,
-        f"The OME-Zarr image {image.path}: {said}; zarr reads them as "
-        f"{read_as(count.fill_value)}, and the run counts those pixels so in the histograms and "
-        f"the image QC. {why}",
         [image.path],
-        ACTION if image.lost is None else ACTION_LOST,
+        text=CODE + ("" if image.lost is None else "_with_data"),
+        path=image.path,
+        n=n,
+        total=count.total,
+        share=share,
+        value=read_as(count.fill_value),
     )
 
 

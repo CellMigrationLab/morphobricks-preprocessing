@@ -198,8 +198,8 @@ def test_without_any_pixel_size_the_one_card_speaks_of_pixels(inputs):
     assert "Whether all the images show the same area is not known." in found.found
     assert "µm" not in text(found)
     assert found.steps[-1] == (
-        "Until then, do not compare numbers or totals per image: some images may show a larger "
-        "area than others."
+        "Until then, numbers and totals per image may not be comparable: some images may show a "
+        "larger area than others."
     )
 
 

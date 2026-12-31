@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING
 import tifffile
 
 from .tiff_size_values import _header_size
-from .validation import ValidationIssue, error, plural, warning
+from .validation import ValidationIssue, error, plural, told
 
 if TYPE_CHECKING:
     from .metadata import TiffMetadata
@@ -133,13 +133,11 @@ def series_issues(files: Iterable[TiffMetadata]) -> list[ValidationIssue]:
     if slides:
         names = sorted({n for f in slides for n in f.ignored_series}, key=ASSOCIATED_IMAGES.index)
         issues.append(
-            warning(
+            told(
                 "svs_baseline_only",
-                "Only the full-resolution baseline image of "
-                f"{plural(len(slides), 'Aperio SVS slide')} is analysed: the reduced resolution "
-                f"levels and the associated images ({', '.join(names).lower()}) are not read.",
                 [f.relative_path for f in slides],
-                "No action needed if the baseline is the image to analyse.",
+                n=len(slides),
+                names=", ".join(names).lower(),
             )
         )
     return issues

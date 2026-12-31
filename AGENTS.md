@@ -32,10 +32,11 @@ Spatial corrections (flat-field, BaSiC, CLAHE) are out of scope.
 | Current architecture and module responsibilities | [`docs/developer/architecture.md`](docs/developer/architecture.md) |
 | Conventions, tests, gates, notebook UI rules, tifffile notes | [`docs/developer/development.md`](docs/developer/development.md) |
 | Releasing | [`docs/developer/release-checklist.md`](docs/developer/release-checklist.md) |
+| Owner's decisions, by number | [`docs/developer/plan.md`](docs/developer/plan.md) |
 | Unfinished work | [`docs/developer/roadmap.md`](docs/developer/roadmap.md) and GitHub issues |
 | Active designs | [`docs/developer/design/`](docs/developer/README.md#active-designs) |
 | Validation evidence | [`conformance.md`](docs/developer/conformance.md), [`benchmarks.md`](docs/developer/benchmarks.md) |
-| History (plan, old designs, decisions) | [`docs/developer/README.md`](docs/developer/README.md#history), the changelog and Git |
+| History | [`docs/developer/README.md`](docs/developer/README.md#history), the changelog and Git |
 
 A historical page is evidence of why something was decided, not a statement of current
 behaviour. When a historical page and the contract or the code disagree, the contract and the
@@ -95,6 +96,7 @@ code describe the present; report the discrepancy instead of choosing silently.
 
 ```bash
 python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[dev,notebook,zarr]"
 python tools/check.py              # Ruff, formatting, tests and code rules (the pull-request gate)
 python tools/check.py --rules      # the code rules and gates only
@@ -128,6 +130,36 @@ python -I tools/gates/documentation.py --audit
   listed in `tests/test_doc_links.py` and must keep resolving.
 - User-facing text is plain British English, with a suggested action and the affected paths;
   text the command line prints is ASCII-safe.
+
+### The words of the report page: the text bank
+
+- Every sentence of `report.html` is in `src/morphobricks_preprocessing/report_text/*.toml`, one
+  file per part of the page; the first line of a file says which part. To change a sentence, change
+  it there. Python only chooses the text and gives its values: `say = texts("masks")`, then
+  `say("missing_title", n=3)`; `_report_text.py` says how places are written (`{n:image/images}`,
+  `{OTHER_TEXT}`).
+- A text that two parts need, and every section title that another text names, is in
+  `common.toml`; every part finds it there. A test refuses the same words in two files.
+- To find a sentence, search the TOML files for a few of its words, then `src/` for its key.
+- Read the words in context in `report_text/examples/*.md`, three whole pages as text. Never edit
+  them: `python tools/report_examples.py` writes them again after a change (`--html DIR` writes the
+  pages, to look at).
+- `python tools/text_outside_bank.py report_` lists sentences still in Python; a test lets none be
+  added. The tool is shared, vendored from the Spec: its table in `pyproject.toml` says what it reads.
+- Style: say what is shown, how to read it and what it assumes; do not interpret one experiment,
+  and warn instead of deciding for the user. Every section is a question, a short answer, the
+  figure or table, then the fold "How to read this, and what it assumes" (`Section`, `Overview`).
+  Under each figure one panel "Legend" (`legend_html`): how to read it, what it assumes, and the text
+  for a figure legend, which starts with its title between `**`, says what one point is, n, and what
+  is drawn, no more (`report_page_legends` for the plots, `report_page_gallery` for the pictures).
+  Write the names of the masks, or "object", not "cell".
+  The titles of the action cards are also in `report_findings.json`, which other bricks read.
+- What the page shares with the command line, the notebook and the run's report has one source, the
+  bank: `warnings.toml` (each warning by its code, `told(code, paths, n=3)` in `validation.py`),
+  `identity.toml` and `intensity.toml` (the channel and intensity checks), `mask_text.toml`. A
+  warning says what was found and what the user can do; it never decides for the user.
+- Not in the bank: errors, the warnings that the normalization brick words, and what only the
+  command line and the notebook print.
 
 ## 8. When an owner decision is needed
 

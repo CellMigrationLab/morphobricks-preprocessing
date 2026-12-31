@@ -12,14 +12,16 @@ import pytest
 
 from consumer_tree import manifest_text, write_bundle
 from described_tree import check_masks, run_described
-from morphobricks_preprocessing import AxisMapping, RunInputs, report_page, report_page_volumes
+from morphobricks_preprocessing import AxisMapping, RunInputs, report_page_volumes
 from morphobricks_preprocessing import report_page_volume_pictures as pictures
+from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.consumer_request import ConsumerRequest
 from morphobricks_preprocessing.manifest import read_manifest
-from morphobricks_preprocessing.mask_text import PER_PLANE, mask_report_summary, mask_type_rows
+from morphobricks_preprocessing.mask_text import mask_report_summary, mask_type_rows
 from morphobricks_preprocessing.preview_render import png_bytes, png_pixels
 from morphobricks_preprocessing.recorded_sizes import STATED, RecordedSize
+from morphobricks_preprocessing.report_page_gallery import picture_html
 from morphobricks_preprocessing.report_page_model import (
     RUN,
     Findings,
@@ -38,6 +40,7 @@ from volume_tree import CALIBRATED, write_ome
 A, B = "ctrl/rep1/a.ome.tif", "drug/rep1/b.ome.tif"
 SQUARE = {**CALIBRATED, "PhysicalSizeY": CALIBRATED["PhysicalSizeX"]}
 NO_Z = {k: v for k, v in SQUARE.items() if "Z" not in k}
+PER_PLANE = texts("mask_text")("per_plane")
 IMAGE = "data:image/png;base64,"
 
 
@@ -94,7 +97,7 @@ def test_the_page_says_the_planes_the_z_step_and_what_was_not_computed(two_stack
     assert report_page_volumes.NOT_COMPUTED in told
     assert "Every image has 32 × 32 pixels (height × width). One pixel is 0.1 µm" in text(page)
     assert "The slices are 0.7 µm apart." in text(page)
-    assert "planes read: 12" in told and "all of them could be read" in told
+    assert "slices read, all channels: 12" in told and "all of them could be read" in told
     assert "No next tool was named" in told
 
 
@@ -116,9 +119,9 @@ def test_both_pictures_are_shown_with_their_labels_and_nearest_masked_plane(two_
     assert page.count(IMAGE) == 4 and shown.count("grey range ") == 4
     assert "Slice 4 of 5, channel ch1: the slice nearest the middle (slice 3)" in shown
     assert shown.count("not a result, not used by any step") == 2
-    assert "Masks are drawn in colour on the plane, not on the maximum projection" in shown
-    assert "See whether the masks follow the Z-stacks" in text(page)
-    assert "One image per condition" not in text(page)
+    assert "Masks are drawn in colour on the slice, not on the maximum projection" in shown
+    assert "Do the masks follow the Z-stacks?" in text(page)
+    assert "What does each condition look like?" not in text(page)
 
 
 def test_the_page_holds_no_folder_and_no_internal_code(two_stacks):
@@ -136,7 +139,7 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
     assert re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", after) == images
     ranges = re.findall(r"grey range [^·]+", text(page))
     assert len(ranges) == 4 and re.findall(r"grey range [^·]+", text(after)) == ranges
-    assert "2 of 2 files can be opened" in text(after)
+    assert "2 of 2 mask files can be opened" in text(after)
     (out / "report.html").unlink()
     check_masks(out)
     after = (out / "report.html").read_text(encoding="utf-8")
@@ -177,7 +180,7 @@ def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
 
 def test_every_channel_of_a_stack_is_counted(tmp_path):
     _, page = page_of(tmp_path, {A: stack((2, 3, 16, 16))}, "CZYX")
-    assert "planes read: 6" in section(page, "stacks")
+    assert "slices read, all channels: 6" in section(page, "stacks")
     assert f"{A} 16 × 16 0.1 µm 3 0.7 micrometer image file 1 2 6 4 shown" in section(
         page, "stacks"
     )
@@ -194,7 +197,7 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
         assert "No warnings" not in section(page, key)
     left_out = "1 Z-stack not included"
     assert left_out in section(page, "conditions")
-    assert "Every plane image on one map" in told and "Every image on one map" not in told
+    assert "Which plane images are unlike the others?" in told
     start = page.index('id="image-map"')
     assert left_out in text(page[start : page.index("</section>", start)])
     fields = page[page.index('id="fields"') : page.index('id="details"')]
@@ -341,7 +344,7 @@ def test_a_picture_with_a_refused_mask_is_not_kept_and_a_foreign_page_is_not_use
     data = report_page_volumes.json_island(pictures.picture_data(made.stacks, made.pictures))
     page = f'<meta name="{pictures.MANIFEST_META}" content="{"a" * 64}">'
     page += f'<script type="application/json" id="{pictures.ISLAND}">{data}</script>'
-    page += "".join(report_page.picture_html(p, "x") for p in made.pictures.values())
+    page += "".join(picture_html(p, "x") for p in made.pictures.values())
     kept = pictures.kept_pictures(asked, page)
     assert kept.stacks == made.stacks
     assert page.count("grey range 3 to 50,730") == 2
@@ -366,7 +369,7 @@ def test_a_picture_with_a_refused_mask_is_not_kept_and_a_foreign_page_is_not_use
 def test_a_section_without_a_warning_is_not_green_when_stacks_are_left_out():
     plane = entry("p.tif")
     plane.image_kind = "plane"
-    green = Section("qc", "Image QC", ("ok",), "No warnings", "", "")
+    green = Section("qc", "Image QC", ("ok",), "No warnings", "", "", "")
     (told,) = report_page_volumes.without_statistics(inputs_of([entry("a.tif"), plane]), [green])
     assert told.chips == ("partial",)
 
@@ -432,7 +435,7 @@ def test_every_number_of_objects_in_a_z_stack_says_it_is_counted_by_plane(tmp_pa
     assert "Z-stacks (Nuclei, Regions): Objects is the number of different labels" in shown
     assert PER_PLANE in shown and "Nuclei: 1 objects" not in shown
     top = text(page[page.index('id="experiment"') : page.index('id="todo"')])
-    assert "Nuclei per image" in top and "the different labels in the whole Z-stack" in top
+    assert "Nuclei per image" in top and "number of different labels in the whole Z-stack" in top
 
 
 def test_masks_of_planes_do_not_mention_z_stacks(tmp_path):

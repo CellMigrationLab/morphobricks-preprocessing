@@ -21,7 +21,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from .projection import METHODS, projection_dtype
-from .validation import ValidationIssue, plural, warning
+from .validation import ValidationIssue, plural, told
 
 if TYPE_CHECKING:  # the record module imports this one
     from .conversion_record import ConversionRecord, CopyEntry
@@ -346,20 +346,8 @@ def masks_issue(projection: RunProjection) -> list[ValidationIssue]:
     """Return the ``masks_on_projected_images`` warning, or nothing when no mask is paired."""
     if not projection.masks_paired:
         return []
-    method, count = projection.method, len(projection.masks_paired)
-    return [
-        warning(
-            MASKS_WARNING,
-            f"{plural(count, 'mask')} {'is' if count == 1 else 'are'} paired with images that "
-            f"are {method} projections of Z-stacks. Masks are never projected: they are used "
-            f"as they are, and nothing says they were drawn on the {method} projection. "
-            "A label image has no meaningful maximum, mean or sum, so a mask "
-            "made on the stack would not describe these images.",
-            projection.masks_paired,
-            f"Check that the masks were made on, or for, the {method} projections. The "
-            "run records this warning and the method in the manifest.",
-        )
-    ]
+    paired = projection.masks_paired
+    return [told(MASKS_WARNING, paired, n=len(paired), method=projection.method)]
 
 
 def _image(entry: CopyEntry) -> ProjectedImage:

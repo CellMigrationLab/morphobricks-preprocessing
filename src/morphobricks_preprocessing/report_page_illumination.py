@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
+from ._report_text import texts
 from .description_rules import SINGLE
 from .illumination import ASSESSED, COLOUR, FIELD, flagged
 from .illumination import VOLUME as Z_STACKS
@@ -31,21 +32,18 @@ from .illumination_text import (
 )
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
-from .report_kit import esc, table_html
+from .report_kit import esc, legend_html, note_html, table_html
 from .report_page_design import named
-from .report_page_model import About, Action, PageInputs
+from .report_page_model import About, Action, Overview, PageInputs
 from .size_checks import role_size
 from .validation import plural
 
-KEY, TITLE = "light", "Uneven light and fixed shadows"
-INTRO = (
-    "The usual brightness at each place of the image, over all the images of one biological repeat "
-    "and channel. The sample differs from image to image; dirt and uneven light stay. An "
-    "observation: no image is corrected or left out."
-)
+say = texts("illumination")
+
+KEY, TITLE = "light", say("uneven_light_fixed_shadows")
 
 
-NO_ROOM = "The picture was left out to keep the page within its size limit."
+NO_ROOM = say("no_room")
 
 
 def _light(inputs: PageInputs) -> Mapping | None:
@@ -79,7 +77,7 @@ def _what(light: Mapping, counted: bool = False) -> str:
 
     ``counted`` adds in how many repeats, for each: they need not be the same repeats.
     """
-    names = zip(("uneven light", "a fixed shadow"), _found(light), strict=True)
+    names = zip(say("uneven_light"), _found(light), strict=True)
     return " and ".join(
         f"{name} {_counted(_repeats(entries))}" if counted else name
         for name, entries in names
@@ -99,7 +97,7 @@ def _repeats(entries: Sequence[Mapping]) -> list[str]:
 def _where(entries: Sequence[Mapping]) -> str:
     """Return the repeats of ``entries``, a few by name, or that nobody described them."""
     groups = _repeats(entries)
-    return f"over {EVERY}" if groups == [SINGLE] else f"in repeat {named(groups)}"
+    return f"over {EVERY}" if groups == [SINGLE] else say("in_repeats", groups=named(groups))
 
 
 def _place(uneven: Sequence[Mapping], worst: Mapping) -> str:
@@ -124,16 +122,20 @@ def light_card(inputs: PageInputs) -> list[Action]:
     text = ""
     if uneven:
         worst = min(uneven, key=lambda entry: entry["darkest_corner"])
-        text += (
-            f"{_place(uneven, worst)} darker than the centre {_where(uneven)}: down to "
-            f"{worst['darkest_corner']:.2f} times the centre ({worst['channel']}). "
+        text += say(
+            "uneven",
+            uneven=_place(uneven, worst),
+            repeats=_where(uneven),
+            corner=worst["darkest_corner"],
+            channel=worst["channel"],
         )
     if shadows:
         worst = max(shadows, key=lambda entry: entry["shadow_depth"])
-        text += (
-            f"One or more areas are always darker {_where(shadows)}: up to "
-            f"{100 * worst['shadow_depth']:.0f} % darker than their surroundings "
-            f"({worst['channel']}). "
+        text += say(
+            "shadow",
+            repeats=_where(shadows),
+            percent=100 * worst["shadow_depth"],
+            channel=worst["channel"],
         )
     text += MEANING[0]
     if any(entry["shadow"] is None for entry in uneven):
@@ -141,10 +143,10 @@ def light_card(inputs: PageInputs) -> list[Action]:
     return [
         Action(
             "check",
-            f"{what.capitalize()}: the sample looks dimmer at some places of the image",
+            say("title", capitalize=what.capitalize()),
             text,
-            what_to_do(" of the pattern (link below)", light),
-            f'<p><a href="#{KEY}">Go to the pictures and the values</a></p>',
+            what_to_do(say("of_the_pattern"), light),
+            (f'<p><a href="#{KEY}">{say("link")}</a></p>'),
             about=_about(inputs, [*uneven, *shadows]),
         )
     ]
@@ -178,7 +180,7 @@ def light_short(inputs: PageInputs) -> str:
     """Return the finding in a few words, for one line; empty without one."""
     light = _light(inputs)
     what = "" if light is None else _what(light, counted=True)
-    return f"{what}, which can change the intensities you measure" if what else ""
+    return say("short", what=what) if what else ""
 
 
 def light_text(inputs: PageInputs) -> str:
@@ -191,11 +193,11 @@ def light_text(inputs: PageInputs) -> str:
     if not done:
         return " ".join(not_assessed(light)) or NOT_IN_RUN
     part = "" if done == len(entries) else (
-        f"Assessed in {done} of {len(entries)} channels only, counted per repeat. "
+        say("partly_assessed", done=done, n=len(entries))
     )  # fmt: skip
     if not (short := light_short(inputs)):
         return " ".join([part + nothing(light), *few_images(light)])
-    return f"{part}{short[0].upper()}{short[1:]}: see the card on it."
+    return say("see_card", part=part, upper=short[0].upper(), short=short[1:])
 
 
 def light_gap(inputs: PageInputs) -> str:
@@ -211,63 +213,76 @@ def light_gap(inputs: PageInputs) -> str:
     return f"{TITLE}: {' '.join(lines)}" if lines else ""
 
 
-def illumination_overview(inputs: PageInputs) -> tuple[str, str, str]:
-    """Return ``(key, title, markup)`` of the card, as the page's other overview cards."""
+def illumination_overview(inputs: PageInputs) -> Overview:
+    """Return the card on the light: what was found, its pictures, and how to read them."""
     light = _light(inputs)
-    body = _note(NOT_IN_RUN) if light is None else _body(light)
-    shown = light is not None and any("shadow" in entry for entry in light["groups"])
-    intro = _note(INTRO) if shown else ""  # nothing assessed: nothing to explain
-    markup = f'<section class="card overview" id="{KEY}"><h2>{esc(TITLE)}</h2>{intro}{body}'
-    return KEY, TITLE, markup + "</section>"
+    answer, title = light_text(inputs), say("question")
+    if light is None or not any("shadow" in entry for entry in light["groups"]):
+        body = "" if light is None else _body(light)
+        return Overview(KEY, title, answer, body)  # nothing assessed: nothing to explain
+    how = " ".join(
+        [say("intro"), *(MEANING if any(map(flagged, light["groups"])) else ()), *LIMITS]
+    )
+    if has_light_pictures(inputs):
+        return Overview(KEY, title, answer, _body(light, _legend(light, how)))
+    return Overview(KEY, title, answer, _body(light), how, say("assumes"))
 
 
-def _note(text: str) -> str:
-    return f'<p class="note">{esc(text)}</p>'
+def _legend(light: Mapping, how: str) -> str:
+    """Return the legend of the pictures of the light: how to read them, and what each shows."""
+    drawn = [entry for entry in light["groups"] if entry.get("picture")]
+    each = [
+        f"{in_repeats([e['repeat_group']])}, {e['channel']} ({plural(e['images_used'], 'image')})"
+        for e in drawn
+    ]
+    picture = drawn[0]["picture"]
+    figure = say("figure_legend", each="; ".join(each), low=picture["low"], high=picture["high"])
+    return legend_html(how, figure, say("assumes"))
 
 
-def _body(light: Mapping) -> str:
-    """Return the observations with their pictures, what to do, and the table of values."""
+def _body(light: Mapping, legend: str = "") -> str:
+    """Return the observations with their pictures, what was not assessed, and the values."""
     found = observations(light)
     body = ""
     for told in found:
-        body += f"<h3>{esc(told.title)}</h3>"
+        body += f"<div><h3>{esc(told.title)}</h3>"
         if told.picture is not None:
             body += _picture(told.picture, told.group, told.picture_channel)
         elif told.picture_channel:
-            body += _note(NO_ROOM)
-        body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences)
-    if found:
-        body += "".join(f"<p>{esc(sentence)}</p>" for sentence in MEANING)
-        body += _note("What to do is in the card on it, among the first of this page.")
-    elif any("shadow" in entry for entry in light["groups"]):
-        body += _note(nothing(light))
-    notes = (*few_images(light), *weak_limits(light), *not_assessed(light))
-    body += "".join(_note(line) for line in notes)
+            body += note_html(NO_ROOM)
+        body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences) + "</div>"
+    body = (f'<div class="pairs">{body}</div>' if found else "") + legend
+    body += note_html(say("what_to_do")) if found else ""
     rows = [_row(entry) for entry in light["groups"] if "shadow" in entry]
-    if rows:
-        body += "".join(_note(sentence) for sentence in LIMITS)
-        heads = ("repeat", "channel", "images", "darkest corner / centre", "shadow: darker by",
-                 "shadow: share of the image")  # fmt: skip
+    if rows:  # else the answer says why nothing was assessed
+        few = few_images(light) if found else ()  # without a finding, the answer says it
+        notes = (*few, *weak_limits(light), *not_assessed(light))
+        body += "".join(note_html(line) for line in notes)
+        heads = say("columns")  # fmt: skip
         body += table_html(heads, rows, numeric=(2, 3, 4, 5), where="discovery_report.json")
     return body
 
 
 def _row(entry: Mapping) -> tuple[object, ...]:
     """Return one assessed repeat and channel as a row of the table."""
-    shadow = ("not judged" if entry["shadow"] is None else "none", "-")
+    shadow = (say("not_judged") if entry["shadow"] is None else "none", "-")
     if entry["shadow"]:
         shadow = (f"{100 * entry['shadow_depth']:.0f} %", f"{100 * entry['shadow_area']:.1f} %")
     corner = f"{entry['darkest_corner']:.2f}"
-    group = "all images" if entry["repeat_group"] == SINGLE else entry["repeat_group"]
+    group = say("of_all_images") if entry["repeat_group"] == SINGLE else entry["repeat_group"]
     return (group, entry["channel"], entry["images_used"], corner, *shadow)
 
 
 def _picture(picture: Mapping, group: str, channel: str) -> str:
     """Return the pattern's picture with what black and white stand for."""
     where = in_repeats([group])
-    caption = (
-        f"{where[0].upper()}{where[1:]}, {channel}: usual brightness at each place. Black is "
-        f"{picture['low']:g} and white {picture['high']:g} times the centre."
+    caption = say(
+        "picture",
+        upper=where[0].upper(),
+        where=where[1:],
+        channel=channel,
+        low=picture["low"],
+        high=picture["high"],
     )
     return (
         f'<figure class="shown"><img src="data:image/png;base64,{esc(picture["png"])}" '
