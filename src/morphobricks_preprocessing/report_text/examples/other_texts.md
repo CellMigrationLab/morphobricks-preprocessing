@@ -28,9 +28,9 @@ The findings: what was found, and what to do.
 
 How a section says its answer, the first list, and what was not checked.
 
-- `rest`: Only 3 of 3 [unit] were checked: [why].
 - `nothing_first`: No check found anything to look at.
 - `only_checked`: This says nothing about what was not checked.
+- `all_done`: Every check could be made on every image.
 
 ## common.toml
 
@@ -285,14 +285,17 @@ The checks of single images (image_checks.py): what each finding says, and why a
 - `about_masks.1`: outline_number_unlike_others
 - `about_masks.2`: cut_outlines_unlike_others
 - `turned_by`: ; turned by 3 degrees
+- `channels_differ`: ; alike in [alike], not in [differ] (another stain, or an empty channel?)
 - `beside.less_sharp_in_one_channel`: These images are less sharp than the others in one channel only. Few cells or bright debris often give this. Look at the channel named, at full size: is the stain blurred?
 - `reasons.few_images_alone`: under 10 images in the only group of the run, so their usual spread is badly known; what stands out is listed in Details
 - `reasons.few_outlines`: too few outlines to give a share
 - `reasons.not_available`: the measures were not recorded
 - `reasons.one_channel`: only one channel
 - `reasons.no_content`: the run did not record the fingerprint of the file
-- `reasons.images_not_read`: taken over from the earlier run, so not compared with the new images
-- `reasons.other_pixel_size`: the only image of its pixel size
+- `reasons.images_not_read`: taken over from an earlier run without enough bright spots to compare, so not compared with the new images
+- `reasons.other_image_size`: too small, too large or too few bright spots to compare with the images of another size
+- `reasons.regular_pattern`: a regular pattern: this check cannot tell fields apart here
+- `reasons.spots_in_place`: bright spots at the very same place as in another image, and too little else to tell one field from bright pixels of the camera
 - `reasons.small_images`: images under 128 pixels wide or high
 - `reasons.nearly_empty`: too few things in the image to tell one field from another
 - `how.same_values`: the same number of pixels of each brightness; the pixels were not compared

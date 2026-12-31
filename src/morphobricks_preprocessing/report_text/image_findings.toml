@@ -14,13 +14,16 @@ To leave it out, list it under “Exclude images” in the notebook, or add --ex
 line, then run preprocessing again."""
 spots_meet = "{matched} of {shared} bright spots meet; about {share:.0%} of the field is in both"
 turned_by = "; turned by {turn:.0f} degrees"
+channels_differ = "; alike in {alike}, not in {differ} (another stain, or an empty channel?)"
 
 # Beside the result of a check, also when it named nothing.
 [beside]
 same_field_twice = """
-All images of one pixel size are compared by their bright spots, also moved, turned, or with only a
-part of the field in common. Such a pair can be missed when under a third of the field is in common,
-or when the image has few cells or spots."""
+Images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of
+the field in common. The share told is that of the larger image. Not found: a field imaged again
+mirrored or at another magnification, and most fields with less than about a third in common. A pair
+can also be missed when the image has few cells or spots. Images that were not compared with all the
+others are counted, with the reason."""
 image_channels_exchanged = """
 This check compares only the brightness of the channels. It misses most exchanges between two stains
 of similar brightness, so look at a few images of each repeat yourself."""
@@ -48,8 +51,16 @@ no_value = "no value to compare, for example an image with almost nothing in it"
 not_available = "the measures were not recorded"
 one_channel = "only one channel"
 no_content = "the run did not record the fingerprint of the file"
-images_not_read = "taken over from the earlier run, so not compared with the new images"
-other_pixel_size = "the only image of its pixel size"
+images_not_read = """
+taken over from an earlier run without enough bright spots to compare, so not compared with the new
+images"""
+other_pixel_size = "another pixel size than the rest, or none known, so not compared with the rest"
+other_image_size = """
+too small, too large or too few bright spots to compare with the images of another size"""
+regular_pattern = "a regular pattern: this check cannot tell fields apart here"
+spots_in_place = """
+bright spots at the very same place as in another image, and too little else to tell one field from
+bright pixels of the camera"""
 small_images = "images under 128 pixels wide or high"
 nearly_empty = "too few things in the image to tell one field from another"
 

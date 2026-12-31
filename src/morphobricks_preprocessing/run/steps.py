@@ -236,6 +236,8 @@ class Reporting:
     _already_read
         The images this very run read and staged before it started again without a damaged one
         (:mod:`._damaged_step`): their rows are taken from there, in a ``full`` run too.
+    earlier_stain
+        The channel in which the earlier run looked for bright spots (:mod:`.spot_stain`).
     """
 
     reading: Callable[[int, int, str], None] | None = None
@@ -243,11 +245,12 @@ class Reporting:
     memo: ContentMemo | None = None
     _already_read: frozenset[str] = frozenset()
     reads: ImageReads | None = None
+    earlier_stain: str | None = None
 
     @property
-    def known(self) -> tuple[frozenset[str], ImageReads | None]:
-        """The images already read, as :class:`.resume.FileJob` takes them."""
-        return self._already_read, self.reads
+    def known(self) -> tuple[frozenset[str], ImageReads | None, str | None]:
+        """What is known of the images already, as :class:`.resume.FileJob` takes it."""
+        return self._already_read, self.reads, self.earlier_stain
 
     def contents(self, done: int, total: int, path: str) -> None:
         """Report the content SHA-256 of image ``done`` of ``total`` (phase ``contents``)."""

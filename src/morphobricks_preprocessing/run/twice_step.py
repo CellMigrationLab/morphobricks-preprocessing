@@ -7,24 +7,28 @@ Two steps, on single planes only:
 - **the same field in two images**, from the small copies and bright spots the run kept of each
   (:mod:`..small_copy`).
 
-The result is a field of the run's report. Images taken over from the earlier run have no small
-copy: they keep what that run found among them, and are not compared with the new images.
+The result is a field of the run's report, with the bright spots: a later run that takes images over
+compares the new ones with them and reads none again. The pairs found among them are kept.
 """
 
 from __future__ import annotations
 
 import hashlib
 import logging
-from collections.abc import Iterable, Mapping
+from collections import Counter
+from collections.abc import Iterable, Mapping, Set
+from dataclasses import replace
 
 import numpy as np
 from morphobricks_normalization.records import PlaneRecord
 
 from ..image_groups import single_images
-from ..image_points import reduction
 from ..image_twice import (
+    EMPTY,
     FIELD,
+    IN_PLACE,
     NOT_READ,
+    PATTERN,
     SAME_FIELD,
     SAME_PIXELS,
     SAME_VALUES,
@@ -36,10 +40,11 @@ from ..image_twice import (
     same_pixels,
     same_values,
 )
-from ..manifest import FileEntry, RunSettings
-from ..physical_sizes import pixel_size_groups
+from ..manifest import RunSettings
 from ..planes import PlaneReadError, iter_xyc_planes
+from ..small_copy import SmallCopy, packed, unpacked
 from .light_step import light_image
+from .spot_stain import size_groups
 from .state import RunState
 from .steps import Rows
 
@@ -51,40 +56,65 @@ def twice_step(run: RunState, rows: Rows, settings: RunSettings) -> dict:
     apart = single_images(rows.entries.values(), run.inputs.image_type)
     entries = {path: entry for path, entry in rows.entries.items() if path not in apart}
     pairs, copies = _pixel_pairs(run, _value_keys(rows.records, entries), settings, rows)
-    sizes = _size_groups(entries.values())
+    sizes = size_groups(entries.values())
+    earlier = _Earlier(run.earlier, entries.keys() - rows.light.keys())
+    kept = {path: rows.light.get(path) or earlier.spots.get(path, {}) for path in entries}
     images = [
         Copies(
             light_image(entry, "", rows.light.get(path)),
-            {name: copy.spots for name, copy in rows.light.get(path, {}).items()},
-            sizes.get(path, -1),
+            {name: copy.spots for name, copy in kept[path].items()},
+            sizes[path],
+            max((copy.by for copy in kept[path].values()), default=1),
         )
         for path, entry in entries.items()
         if path not in copies  # the image it is a copy of is compared for both
     ]
-    alike, reasons = same_fields(images, rows.workers)
-    planes = {one.image.path: one.image.size for one in images}
-    pairs += [pair_data(pair, SAME_FIELD, pixels=reduction(planes[pair.first])) for pair in alike]
-    unread, before = {p for p, why in reasons.items() if why == NOT_READ}, run.earlier.get(FIELD)
-    if isinstance(before, Mapping) and before.get("version") == VERSION:
-        pairs += [
-            p for p in before["pairs"]
-            if p["found"] == SAME_FIELD and unread.issuperset(p["images"])
-        ]  # fmt: skip
-        if unread.issuperset(planes):  # no new image to compare them with
-            reasons = {p: why for p, why in before["not_compared"].items() if p in unread}
-    return {
-        FIELD: {"version": VERSION, "pairs": pairs, "not_compared": dict(sorted(reasons.items()))}
-    }
+    alike, reasons = same_fields(images, rows.workers, [p["images"] for p in earlier.pairs])
+    pairs += [*earlier.pairs, *(pair_data(pair, SAME_FIELD) for pair in alike)]
+    if earlier.known and not entries.keys() & rows.light.keys():  # no new image to compare with
+        reasons = {path: why for path, why in reasons.items() if why != NOT_READ}
+    named = {path for pair in pairs if pair["found"] == SAME_FIELD for path in pair["images"]}
+    reasons |= {path: why for path, why in earlier.reasons.items() if path not in named}
+    spots = {path: packed(found) for path, copy in kept.items() if (found := _spots_only(copy))}
+    found = {"version": VERSION, "pairs": pairs, "not_compared": dict(sorted(reasons.items()))}
+    return {FIELD: {**found, "spots": dict(sorted(spots.items()))}}
 
 
-def _size_groups(entries: Iterable[FileEntry]) -> dict[str, int]:
-    """Return a number for the images of one pixel size, where it is known."""
-    known = {}
-    for entry in entries:
-        size = {s.role: s.micrometers() for s in entry.pixel_sizes}
-        known[entry.relative_path] = (size.get("X"), size.get("Y"))
-    groups = enumerate(pixel_size_groups(known))
-    return {path: number for number, group in groups for path in group}
+def _spots_only(copies: Mapping[str, SmallCopy]) -> dict[str, SmallCopy]:
+    """Return the channels with spots of an image, without their tile means."""
+    return {name: replace(copy, tiles=None) for name, copy in copies.items() if len(copy.spots)}
+
+
+class _Earlier:
+    """What the earlier run found of the images ``over``, which are taken over from it.
+
+    Nothing where its report is not there, or is one of another version of the search.
+    """
+
+    def __init__(self, report: Mapping, over: Set[str]) -> None:
+        found = _recorded(report)
+        self.known = bool(found)
+        self.spots = {p: unpacked(c) for p, c in found.get("spots", {}).items() if p in over}
+        pairs = [pair for pair in found.get("pairs", []) if pair["found"] == SAME_FIELD]
+        self.pairs = [pair for pair in pairs if over.issuperset(pair["images"])]
+        why = found.get("not_compared", {})
+        self.reasons = {p: w for p, w in why.items() if p in over and w in _OF_THE_IMAGE}
+
+
+_OF_THE_IMAGE = frozenset({EMPTY, IN_PLACE, PATTERN})
+"""The reasons that stay true of an image when others join it."""
+
+
+def _recorded(report: Mapping) -> Mapping:
+    """Return what the report of an earlier run says of this search, when it is the same one."""
+    found = report.get(FIELD)
+    return found if isinstance(found, Mapping) and found.get("version") == VERSION else {}
+
+
+def earlier_stain(report: Mapping) -> str | None:
+    """Return the channel in which the run of a report looked for bright spots; None without one."""
+    number = Counter(name for of in _recorded(report).get("spots", {}).values() for name in of)
+    return max(sorted(number), key=number.__getitem__, default=None)
 
 
 def _value_keys(records: Iterable[PlaneRecord], images: Mapping) -> dict[str, tuple | None]:
@@ -163,4 +193,4 @@ def _channels(run: RunState, path: str, settings: RunSettings) -> list[np.ndarra
     return found
 
 
-__all__ = ["twice_step"]
+__all__ = ["earlier_stain", "twice_step"]

@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from statistics import median
 
-from .image_check_limits import LEAST_STRUCTURE, LESS_SHARP_SHARE
+from .image_check_limits import LEAST_STRUCTURE, LESS_SHARP_SHARE, REPEAT_LESS_SHARP_SHARE
 from .image_checks_model import CheckResult, Flag, result_of
 from .image_groups import (
     Group,
@@ -98,7 +98,7 @@ def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
 
     flags, judged = _repeats(large)
     left = {p: FEWEST_REPEATS for p in images if p not in judged}
-    return *found, result_of(REPEAT, images, {**left, **reasons}, flags, LESS_SHARP_SHARE)
+    return *found, result_of(REPEAT, images, {**left, **reasons}, flags, REPEAT_LESS_SHARP_SHARE)
 
 
 def least_sharp(inputs: PageInputs) -> list[Flag]:
@@ -142,7 +142,7 @@ def _repeats(groups: dict[Group, dict[str, float]]) -> tuple[list[Flag], set[str
             continue
         judged |= set(values)
         usual = median(median(v.values()) for v in others)
-        if usual > 0 and (share := median(values.values()) / usual) < LESS_SHARP_SHARE:
+        if usual > 0 and (share := median(values.values()) / usual) < REPEAT_LESS_SHARP_SHARE:
             every = {path: value for v in others for path, value in v.items()}
             flags.append(
                 Flag(

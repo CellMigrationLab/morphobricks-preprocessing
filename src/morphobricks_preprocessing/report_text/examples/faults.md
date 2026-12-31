@@ -958,13 +958,15 @@ This assumes: most images of a repeat are sharp: each is compared with them only
 
 ### 1 image looks less sharp than the others
 
-Less than 50% of the fine detail of the typical image of the same condition, repeat and channel. A blurred image gives this. Few cells or bright debris can give the same.
+Less than 60% of the fine detail of the typical image of the same condition, repeat and channel. A blurred image gives this. Few cells or bright debris can give the same.
 
 where | channel or mask | what was found
 
 DMSO/day2/field_04.ome.tif | Actin | 48 % of the usual sharpness
 
 DMSO/day2/field_04.ome.tif | Tubulin | 48 % of the usual sharpness
+
+DMSO/day2/field_04.ome.tif | DNA | 51 % of the usual sharpness
 
 **Sharpness of each image (for image analysts)**
 
@@ -2374,7 +2376,7 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ⚠️ Please check
 
-2 things to check. All images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. Such a pair can be missed when under a third of the field is in common, or when the image has few cells or spots.
+2 things to check. Only 23 of 35 images were checked: another pixel size than the rest, or none known, so not compared with the rest (12 images). Images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share told is that of the larger image. Not found: a field imaged again mirrored or at another magnification, and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason.
 
 Actin50 µm
 
@@ -2386,7 +2388,7 @@ DMSO/day1 field_09.ome.tif · grey range 200 to 1,258
 
 Actin50 µm
 
-DMSO/day1 field_00.ome.tif · 53 of 81 bright spots meet; about 81% of the field is in both · grey range 193 to 1,302
+DMSO/day1 field_00.ome.tif · 60 of 84 bright spots meet; about 84% of the field is in both · grey range 193 to 1,302
 
 Actin50 µm
 
@@ -2438,7 +2440,7 @@ What to do next
 
 where | channel or mask | what was found
 
-DMSO/day1/field_00.ome.tif = DMSO/day1/field_03.ome.tif | DNA | 53 of 81 bright spots meet; about 81% of the field is in both
+DMSO/day1/field_00.ome.tif = DMSO/day1/field_03.ome.tif | DNA | 60 of 84 bright spots meet; about 84% of the field is in both
 
 ## Do the masks belong to these images? ⚠️ Please check
 
@@ -2842,7 +2844,7 @@ Suggestions from overlap evidence, not established biological relationships.
 
 ## What was not checked?
 
-Every check could be made on every image.
+- Is any image there twice? 23 of 35 images checked: another pixel size than the rest, or none known, so not compared with the rest (12 images).
 
 Not in this run: Z step and time step: this run has no Z-stacks and no films. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
 

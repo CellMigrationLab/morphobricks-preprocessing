@@ -275,16 +275,46 @@ def test_a_run_of_an_earlier_version_is_not_said_to_be_checked(odd):
     )
 
 
-def test_images_not_read_again_keep_their_pairs_and_are_not_compared_with_new_ones(tmp_path):
+def test_images_not_read_again_keep_their_pairs_and_are_compared_with_new_ones(tmp_path):
     images = usual(repeats=("r1",), count=4)
     images["ctrl/r2/d1/again.tif"] = taken(field(3), 999, move=(9, -7))
     checked(tmp_path, images)
     root, out = tmp_path / "exp", tmp_path / "out"
     write_data(root / "ctrl/r2/d1/new.tif", taken(field(70), 70), "CYX")
     assert run_described(root, CYX, output_folder=out).written
+    first = ("ctrl/r1/d1/3.tif", "ctrl/r2/d1/again.tif")
     result = image_checks(recorded_page_inputs(out, root, ((), (None, "")))).same_field
-    assert [f.images for f in result.flags] == [("ctrl/r1/d1/3.tif", "ctrl/r2/d1/again.tif")]
-    assert result.not_checked == (("images_not_read", 5),) and result.checked == 1
+    assert [f.images for f in result.flags] == [first] and result.not_checked == ()
+    write_data(root / "ctrl/r3/d1/later.tif", taken(field(2), 998, move=(12, 5)), "CYX")
+    assert run_described(root, CYX, output_folder=out).written
+    result = image_checks(recorded_page_inputs(out, root, ((), (None, "")))).same_field
+    assert {f.images for f in result.flags} == {first, ("ctrl/r1/d1/2.tif", "ctrl/r3/d1/later.tif")}
+
+
+def test_a_run_again_without_new_images_says_the_same(tmp_path):
+    images = usual(repeats=("r1",), count=4)
+    images["ctrl/r2/d1/again.tif"] = taken(field(3), 999, move=(9, -7))
+    images["ctrl/r2/d1/few.tif"] = taken(field(8, count=2), 8)
+    checked(tmp_path, images)
+    report, found = tmp_path / "out" / "discovery_report.json", []
+    for _ in range(2):
+        found.append(json.loads(report.read_text())[image_twice.FIELD])
+        assert run_described(tmp_path / "exp", CYX, output_folder=tmp_path / "out").written
+    assert found[0] == found[1] and found[0]["not_compared"] == {
+        "ctrl/r2/d1/few.tif": image_twice.EMPTY
+    }
+
+
+def test_an_earlier_run_without_spots_is_said(tmp_path):
+    checked(tmp_path, usual(repeats=("r1",), count=4))
+    root, out = tmp_path / "exp", tmp_path / "out"
+    report = json.loads((out / "discovery_report.json").read_text())
+    report[image_twice.FIELD]["spots"] = {}
+    (out / "discovery_report.json").write_text(json.dumps(report))
+    write_data(root / "ctrl/r2/d1/new.tif", taken(field(2), 70, move=(12, 5)), "CYX")
+    assert run_described(root, CYX, output_folder=out).written
+    result = image_checks(recorded_page_inputs(out, root, ((), (None, "")))).same_field
+    assert result.flags == () and result.not_checked == (("images_not_read", 4),)
 
 
 def test_equal_histograms_of_other_pixels_are_no_copy(tmp_path):

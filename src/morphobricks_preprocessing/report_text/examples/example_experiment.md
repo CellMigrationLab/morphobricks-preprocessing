@@ -2072,7 +2072,7 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ✅ Nothing to check
 
-Nothing found in 12 of 12 images. All images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. Such a pair can be missed when under a third of the field is in common, or when the image has few cells or spots.
+Nothing found in 12 of 12 images. Images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share told is that of the larger image. Not found: a field imaged again mirrored or at another magnification, and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason.
 
 This assumes: the bright spots of two different fields never lie in the same pattern.
 

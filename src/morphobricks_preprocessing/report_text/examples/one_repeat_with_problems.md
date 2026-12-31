@@ -1336,7 +1336,7 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ⚠️ Please check
 
-1 pair of images is the same file. All images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. Such a pair can be missed when under a third of the field is in common, or when the image has few cells or spots.
+1 pair of images is the same file. Only 14 of 16 images were checked: another pixel size than the rest, or none known, so not compared with the rest (2 images). Images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share told is that of the larger image. Not found: a field imaged again mirrored or at another magnification, and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason.
 
 Actin20 µm
 
@@ -1667,6 +1667,8 @@ Suggestions from overlap evidence, not established biological relationships.
 - Are my repeats and conditions imaged alike? Not checked: a condition needs two biological repeats with a signal to compare them.
 
 - Is every image in focus? 15 of 16 images checked: no value to compare, for example an image with almost nothing in it (1 image).
+
+- Is any image there twice? 14 of 16 images checked: another pixel size than the rest, or none known, so not compared with the rest (2 images).
 
 Not in this run: Z step and time step: this run has no Z-stacks and no films. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
 

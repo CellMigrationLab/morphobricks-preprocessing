@@ -6,7 +6,7 @@ make a **group of four**, whose shape stays the same when the image is moved or 
 image up once: images in which several groups ask for the same turn and move may show one field.
 :func:`match` then lays the spots of one image on those of the other and counts those that meet.
 
-Images must have one pixel size, and be reduced by the same :func:`reduction`. Pure.
+Images must have one pixel size, and be reduced by one number (:func:`reductions`). Pure.
 
 The groups of four points are after NucleiSky (CellMigrationLab, MIT licence;
 ``nucleisky2d/matching/quad.py``), rewritten: real distances, as the pixel size is known, and votes
@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from itertools import combinations
+from statistics import median_high
 
 import numpy as np
 from scipy import ndimage
@@ -39,16 +40,34 @@ LEAST_PART, FEWEST_MEET, FEWEST_SPOTS, MANY_SPOTS = 0.4, 12, 8, 50
 """One field: this part of the spots in the shared area meet, and 12 spots or more (different fields
 of JUMP had 8 at most), or 8 where one image has under 50 spots (none of 373,248 pairs of quarters
 of JUMP images, of 25 spots, had 6). So 8 is also the fewest an image is compared with."""
+REGULAR = 0.5
+"""A regular pattern: laid in a clearly other way, this part of the most spots meets too. In 865
+pairs of one field of JUMP it was 0.48 at most."""
+_AROUND = 11
 _IN_PLACE = 0.5
 _ALIKE, _AGREE, _VOTES, _TRIED = 12, 4, 6, 8
 """The most alike groups looked at for each one, and how many must agree to make a candidate; how
 many votes a turn and move needs to be tried, and how many of them are."""
+_OTHER_WAY = 6 * RADIUS
+"""From so far apart on, at the edge of the spots, two ways to lay them are not the same one."""
 _BLOCK = 200_000
 
 
-def reduction(shape: tuple[int, int]) -> int:
+def reduction(shape: Sequence[int]) -> int:
     """Return how many pixels of a plane, along each side, make one of its reduced image."""
     return max(1, round(max(shape) / SIDE))
+
+
+def reductions(sizes: Sequence[tuple[int, int]]) -> list[int]:
+    """Return the :func:`reduction` of each image of one pixel size: that of the usual image.
+
+    A spot of one size is then looked for in all, so a crop can be compared with a whole image.
+    One so much larger or smaller that too few spots of the smaller one would be left has its own.
+    """
+    if not sizes:
+        return []
+    usual, most = median_high(map(max, sizes)), (MOST_SPOTS / FEWEST_SPOTS) ** 0.5
+    return [reduction((usual,) if usual / most <= max(s) <= usual * most else s) for s in sizes]
 
 
 def spots(small: np.ndarray | None) -> np.ndarray:
@@ -56,13 +75,42 @@ def spots(small: np.ndarray | None) -> np.ndarray:
     if small is None:
         return np.zeros((0, 2), np.float32)
     near = ndimage.gaussian_filter(small.astype(np.float32), SPOT)
-    # A blur of a blur: together twice the size of a spot.
-    contrast = near - ndimage.gaussian_filter(near, SPOT * 3**0.5)
-    some = contrast[::2, ::2]
-    top = contrast == ndimage.maximum_filter(contrast, int(3 * SPOT))
-    y, x = np.nonzero(top & (contrast > np.median(some) + NOISE * usual_spread(some)))
+    # The mean of 11 x 11 of these: with the first blur, about twice the size of a spot.
+    contrast = near - ndimage.uniform_filter(near, _AROUND)
+    some = contrast[::4, ::4]
+    least = max(NOISE * usual_spread(some), 1e-5 * float(near.max()))  # not a rounding error
+    y, x = _tops(contrast, float(np.median(some)) + least)
     order = np.argsort(-contrast[y, x], kind="stable")[:MOST_SPOTS]
     return np.stack([y, x], axis=1)[order].astype(np.float32)
+
+
+def _tops(values: np.ndarray, limit: float) -> tuple[np.ndarray, np.ndarray]:
+    """Return the pixels over ``limit`` that are the highest within the size of a spot.
+
+    The nearest pixels are asked first and few pixels are left after them, which is five times as
+    fast as a maximum filter.
+    """
+    reach = int(1.5 * SPOT)
+    padded = np.pad(values, reach, constant_values=-np.inf)
+    row = padded.shape[1]
+    flat = padded.ravel()
+    at = np.flatnonzero(flat > limit)
+    steps = [(y, x) for y in range(-reach, reach + 1) for x in range(-reach, reach + 1) if y or x]
+    for y, x in sorted(steps, key=lambda step: step[0] ** 2 + step[1] ** 2):
+        other = flat[at + y * row + x]
+        at = at[(flat[at] > other) | ((flat[at] == other) & ((y, x) > (0, 0)))]
+    y, x = np.divmod(at, row)
+    return y - reach, x - reach
+
+
+def worth(found: np.ndarray) -> float:
+    """Return how good the spots of an image are to match: their number, times how far apart.
+
+    Spots crowded in a few places, as in nuclei, say less of a part of the field.
+    """
+    if len(found) < 2:
+        return 0.0
+    return len(found) * float(cKDTree(found).query(found, k=2)[0][:, 1].mean())
 
 
 @dataclass(frozen=True)
@@ -145,8 +193,9 @@ class Match:
     """How the spots of an image lie on another's: how many meet, of how many in the shared area.
 
     ``share`` is the part of the image's spots in that area, ``turn`` in degrees, without its
-    direction, ``move`` how far the middle of the spots goes, in reduced pixels, and ``needed`` how
-    many must meet. A point of the image is at ``onto[0]`` times it plus ``onto[1]`` in the other.
+    direction, ``move`` how far the middle of the spots goes, in reduced pixels, ``needed`` how
+    many must meet, and ``other`` how many meet at most when they are laid in a clearly other way.
+    A point of the image is at ``onto[0]`` times it plus ``onto[1]`` in the other.
     """
 
     matched: int = 0
@@ -156,11 +205,17 @@ class Match:
     move: float = 0.0
     needed: int = FEWEST_MEET
     onto: tuple[complex, complex] = (1, 0)
+    other: int = 0
 
     @property
     def one_field(self) -> bool:
         """Whether the two images show one field, or a part of it."""
         return self.matched >= max(self.needed, LEAST_PART * self.shared)
+
+    @property
+    def regular(self) -> bool:
+        """Whether the spots meet in several ways, as in a regular pattern: any field may do so."""
+        return self.other > _AGREE and self.other >= REGULAR * self.matched
 
     @property
     def in_place(self) -> bool:
@@ -175,13 +230,13 @@ def match(first: Groups, second: Groups) -> Match:
     to, middle = alike[1][i, n], first.points.mean()
     turn = second.turns[to] / first.turns[i]
     move = second.centres[to] - (first.centres[i] - middle) * turn
-    best = Match()
     if len(i) < _VOTES:
-        return best
+        return Match()
     size = np.abs(first.points - middle).max()
     votes = np.concatenate([_plane(move), _plane(turn * size)], axis=1)
     tree, goal = cKDTree(votes), cKDTree(_plane(second.points))
     left = tree.query_ball_point(votes, 3 * RADIUS, return_length=True)
+    laid = [(Match(), 1 + 0j, 0j)]
     for _ in range(_TRIED):
         most = int(left.argmax())
         if left[most] < _VOTES:
@@ -189,10 +244,14 @@ def match(first: Groups, second: Groups) -> Match:
         same = tree.query_ball_point(votes[most], 3 * RADIUS)
         left[same] = 0
         start = turn[same].mean(), complex(*np.median(votes[same, :2], axis=0))
-        found = _laid(first.points - middle, second.points, goal, start, middle)
-        best = max(best, found, key=lambda m: m.matched)
+        laid.append(_laid(first.points - middle, second.points, goal, start, middle))
+    best, turned, moved = max(laid, key=lambda way: way[0].matched)
+    other = max(
+        (m.matched for m, t, to in laid if abs(t - turned) * size + abs(to - moved) > _OTHER_WAY),
+        default=0,
+    )
     few = min(len(first.points), len(second.points)) < MANY_SPOTS
-    return replace(best, needed=FEWEST_SPOTS if few else FEWEST_MEET)
+    return replace(best, needed=FEWEST_SPOTS if few else FEWEST_MEET, other=other)
 
 
 def _plane(points: np.ndarray) -> np.ndarray:
@@ -205,8 +264,8 @@ def _laid(
     goal: cKDTree,
     start: tuple[complex, complex],
     middle: complex,
-) -> Match:
-    """Return how many of ``points`` meet ``others``, from a turn and move made better twice."""
+) -> tuple[Match, complex, complex]:
+    """Return how many of ``points`` meet ``others``, and the turn and move made better twice."""
     (turn, move), low, high = start, goal.mins - RADIUS, goal.maxes + RADIUS
     best = Match()
     for _ in range(3):
@@ -224,17 +283,19 @@ def _laid(
         a, b = points[on], others[to[on]]
         turn = np.sum(np.conj(a - a.mean()) * (b - b.mean()))
         move = b.mean() - a.mean() * turn / abs(turn)
-    return best
+    return best, turn / abs(turn), move
 
 
 __all__ = [
     "FEWEST_SPOTS",
-    "MANY_SPOTS",
+    "MOST_SPOTS",
     "Groups",
     "Match",
     "candidates",
     "groups_of",
     "match",
     "reduction",
+    "reductions",
     "spots",
+    "worth",
 ]

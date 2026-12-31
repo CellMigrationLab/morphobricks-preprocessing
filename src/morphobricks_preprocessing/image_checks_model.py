@@ -72,7 +72,8 @@ class Flag:
     spots
         For a pair of one field found by its bright spots: how many are ``matched`` of those
         ``shared``, the ``share`` of the field in common, the ``turn`` in degrees and the ``shift``
-        in pixels (as in ``discovery_report.json``).
+        in pixels, and the channels that are ``alike`` and ``differ`` (as in
+        ``discovery_report.json``).
     """
 
     images: tuple[str, ...]
@@ -84,7 +85,7 @@ class Flag:
     measure: str = ""
     pair: Pair | None = None
     questions: tuple[str, ...] = ()
-    spots: Mapping[str, float] | None = None
+    spots: Mapping[str, object] | None = None
 
 
 @dataclass(frozen=True)

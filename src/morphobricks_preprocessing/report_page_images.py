@@ -96,10 +96,10 @@ def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
 
 def _edges(inputs: PageInputs, flag: Flag) -> tuple[tuple, tuple]:
     """Return on each image of a pair the edge of the other, where only a part is in both."""
-    if flag.spots is None or flag.spots["share"] >= WHOLE:
-        return (), ()
     of = {f.relative_path: role_size(f.shape, f.roles) for f in inputs.manifest.files
           if f.relative_path in flag.images}  # fmt: skip
+    if flag.spots is None or flag.spots["share"] >= WHOLE and len({*of.values()}) == 1:
+        return (), ()
     degrees, x, y = flag.spots["onto"]
     turn, start = cmath.rect(1, math.radians(degrees)), complex(x, y)
     (high, wide), (other_high, other_wide) = (of[path] for path in flag.images)

@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from morphobricks_normalization.records import PlaneRecord
@@ -40,6 +40,7 @@ from ..versions import versions_known
 from .image_reads import ImageReads
 from .preflight import Preflight
 from .rows import ChannelReadError, _read_file
+from .spot_stain import SpotStain
 from .staging import StagedFile, discard_staged, load_staged, stage_file, staging_key
 from .volume_read import mask_identity, read_volume
 from .volume_staging import (
@@ -134,6 +135,10 @@ class FileJob:
         one (:mod:`._damaged_step`): they count as read, not as resumed.
     reads
         What the registration of one image already read of it (:mod:`.image_reads`), or None.
+    earlier_stain
+        The channel in which the earlier run looked for bright spots, or None.
+    stain
+        The channel to look for bright spots in; :func:`new_rows` makes it.
     """
 
     pre: Preflight
@@ -144,6 +149,8 @@ class FileJob:
     full: bool
     _already_read: frozenset[str] = frozenset()
     reads: ImageReads | None = None
+    earlier_stain: str | None = None
+    stain: SpotStain = field(default_factory=lambda: SpotStain({}, ()))
 
 
 def changed_during_check(job: FileJob) -> list[str]:
@@ -177,12 +184,13 @@ def new_rows(
 ) -> NewRows:
     """Resume or read every file of ``to_read``, staging the rows of each file read.
 
-    With one worker (the default) each file is resumed or read in turn in the calling
-    thread. With more (issue #107), the staged rows are resumed first, then each file left
-    is read in a worker thread (:func:`_read_checked`: its read and its post-read checks
-    only), at most :func:`.workers.plan_workers` at once; this thread alone stages each
-    file's rows as soon as its worker returns, aggregates them in the order of ``to_read``
-    and calls ``progress``. A worker's exception stops the run: the files not yet read are
+    A sample of the files comes first (:class:`.spot_stain.SpotStain`). With one worker (the
+    default) each file is resumed or read in turn in the calling thread. With more (issue
+    #107), the staged rows are resumed first, then each file left is read in a worker thread
+    (:func:`_read_checked`: its read and its post-read checks only), at most
+    :func:`.workers.plan_workers` at once; this thread alone stages each file's rows as soon as
+    its worker returns, and calls ``progress``. Either way the files read are aggregated in the
+    order of ``to_read``. A worker's exception stops the run: the files not yet read are
     cancelled, and the rows already staged are resumed by the next run.
 
     Parameters
@@ -202,6 +210,7 @@ def new_rows(
     -------
     NewRows
     """
+    job = replace(job, stain=SpotStain(job.entries, to_read, job.earlier_stain if keep else None))
     found = NewRows()
     staged, found.discarded = load_staged(job.output)
     volumes, volumes_discarded = load_staged_volumes(job.output)
@@ -221,15 +230,21 @@ def new_rows(
     keys = {rel: _staging_key(job, rel, dtype) for rel in to_read}
     if workers.count == 1:
         found.plan = serial_plan(workers)
-        for done, rel in enumerate(to_read):
+        results = {}
+        for done, rel in enumerate(job.stain.order):
             if progress is not None:
                 progress(done, len(to_read), rel)
-            if not _resumed(job, rel, keys[rel], staged.get(rel), found):
-                _take(job, keys[rel], _read_checked(job, rel), found)
+            if _resumed(job, rel, keys[rel], staged.get(rel), found):
+                job.stain.seen(rel, found.light.get(rel, {}))
+            else:
+                results[rel] = _taken(job, keys[rel], _read_checked(job, rel))
+        _add_all(results, found)
     else:
-        _read_in_workers(job, to_read, keys, staged, found, (workers, progress))
+        _read_in_workers(job, keys, staged, found, (workers, progress))
     if progress is not None:
         progress(len(to_read), len(to_read), "")
+    found.resumed.sort()  # the sample was resumed first
+    found.light = {rel: job.stain.only(rel, copies) for rel, copies in found.light.items()}
     return found
 
 
@@ -336,7 +351,6 @@ def _why_any_discarded(staged: dict, now: dict, full: bool, unchanged: bool) -> 
 
 def _read_in_workers(
     job: FileJob,
-    to_read: list[str],
     keys: Mapping[str, dict],
     staged: Mapping[str, StagedFile],
     found: NewRows,
@@ -348,10 +362,11 @@ def _read_in_workers(
     read, with the number of files done before it. Nothing is read when the plan refuses.
     """
     workers, progress = how
-    total, done = len(to_read), 0
+    total, done = len(keys), 0
     pending = []
-    for rel in to_read:
+    for rel in job.stain.order:
         if _resumed(job, rel, keys[rel], staged.get(rel), found):
+            job.stain.seen(rel, found.light.get(rel, {}))
             if progress is not None:
                 progress(done, total, rel)
             done += 1
@@ -372,17 +387,14 @@ def _read_in_workers(
         futures = {pool.submit(_read_checked, job, rel): rel for rel in pending}
         for future in as_completed(futures):
             result = future.result()  # a worker's exception is raised here, in this thread
-            if result.status == READ:
-                _stage(job, keys[result.relative_path], result)
-            results[result.relative_path] = result
+            results[result.relative_path] = _taken(job, keys[result.relative_path], result)
             if progress is not None:
                 progress(done, total, result.relative_path)
             done += 1
     finally:
         # Files not yet started are cancelled; the ones being read are waited for.
         pool.shutdown(wait=True, cancel_futures=True)
-    for rel in pending:  # the order of to_read, whatever order the workers finished in
-        _add(results[rel], found)
+    _add_all(results, found)
 
 
 READ, FAILED, CHANGED = "read", "failed", "changed"
@@ -456,6 +468,7 @@ def _read_between_fingerprints(job: FileJob, rel: str) -> FileRead:
             job.settings,
             job.entries[rel].position_id,
             job.entries[rel].channel_ids,
+            job.stain.wanted(rel),
         )
     except ChannelReadError as exc:
         logger.warning("Cannot read the planes of %s", rel, exc_info=True)
@@ -510,11 +523,18 @@ def _stage(job: FileJob, key: dict, result: FileRead) -> None:
         stage_file(job.output, key, result.rows, result.ranges, result.qc, result.light)
 
 
-def _take(job: FileJob, key: dict, result: FileRead, found: NewRows) -> None:
-    """Stage a file's rows when it was read, and add what happened to ``found``."""
+def _taken(job: FileJob, key: dict, result: FileRead) -> FileRead:
+    """Stage a file's rows when it was read, and return what happened."""
     if result.status == READ:
         _stage(job, key, result)
-    _add(result, found)
+    job.stain.seen(result.relative_path, result.light)
+    return result
+
+
+def _add_all(results: Mapping[str, FileRead], found: NewRows) -> None:
+    """Add the files read to ``found``, sorted, whatever order they were read in."""
+    for rel in sorted(results):
+        _add(results[rel], found)
 
 
 def _add(result: FileRead, found: NewRows) -> None:
