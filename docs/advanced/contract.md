@@ -1225,10 +1225,9 @@ and the fix. It blocks nothing.
 | Byte identity | It repeats the manifest's `written_at` and SHA-256, the only values that differ between two runs of the same inputs (§9); every other byte is the same for any number of workers and on every route. |
 | Content | Paths relative to their folders only; no network request; plotly.js 4.1.1 embedded once; at most 4,000 points per figure and 60,000 per page, never exceeded, with what is left out stated; each repeat's pooled percentiles and cumulative distribution from `report.group_summaries` and `intensity.repeat_distributions` (no repeat pooled over only the planes that have a channel); pictures, some with mask outlines, within fixed limits (160 reads, 512 pixels per side, 31 grey levels, 320 kB each, 2.4 MB in all; drawn by §23.1's rules, pictures that are compared with one range; one over 320 kB is reduced further and gives its size, while the 2.4 MB have room for it), read with the recorded memory limit and only from images and masks whose fingerprint (and, with `verify_content`, the image's content) is the recorded one before and after the read, a mask outline only from the mask the manifest records (its image, type, path, source and roles) and, for a masks-folder mask, from the masks folder the manifest records: a mask with the same path and fingerprint in another masks folder (the mask step given another folder) is not drawn, and the page says why (no content digest is recorded for masks: the outline is checked by fingerprint, size and modification time); any absolute path other than the recorded folders written `<path>`; the page at most 8 MiB (8 × 1024² bytes): beyond it pictures are left out first (examples, then repeats, then the images a card names; each place says so), then the figures, then the sections. |
 
-**The findings to solve first, as data (`report_findings.json`).** What the page lists under "Before
-you compare, look at these" (with one condition the page has no such list; the record holds the
-same findings). The page draws its list from these findings (`report_findings.findings_of`), so the
-two cannot differ. It is staged with the page and moved just before it; the mask step removes it
+**The findings to solve first, as data (`report_findings.json`).** The warnings of the page (its list
+"What should I look at first?") that can look like a difference between conditions, or hide one; the page's
+notes are not in it. Both come from one table of the page's questions (`report_page_sections`). It is staged with the page and moved just before it; the mask step removes it
 where it marks the page as possibly outdated, and writes it again with the page. A page that cannot be
 built is published without a record; an earlier one then stays only when the rerun is identical (the
 same manifest: the same findings, unless a limit of the report page was changed, §14.1a), and otherwise names another manifest and is refused. It is not in the manifest, nor in the page's list of output files.
@@ -1252,7 +1251,8 @@ The codes of the checks of single images (`image_checks`): `same_image_twice` (t
 `same_pixels_twice`, `same_field_twice`, `image_less_sharp`, `repeat_less_sharp`, `image_unlike_others`,
 `image_channels_exchanged`, `outline_number_unlike_others`, `cut_outlines_unlike_others`.
 An image with several channels has the code `image_less_sharp` when two of them or more are less sharp;
-in a single channel it is only listed on the page.
+in a single channel it is only listed on the page. An image named by the warning
+`image_intensity_outlier` (§14) is in `image_unlike_others`: the record does not use the warning's code.
 
 The page's other codes: `outlines_missing`, `objects_cut_by_stack`, `dark_time_point`,
 `background_differs`, `uneven_light` (uneven light or a fixed shadow), `steady_brightness_change`,

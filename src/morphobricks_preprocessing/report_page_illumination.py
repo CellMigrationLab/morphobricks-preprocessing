@@ -31,6 +31,7 @@ from .manifest_volume import VOLUME
 from .report_kit import esc, legend_html, note_html, table_html
 from .report_page_design import named
 from .report_page_model import About, Action, PageInputs, Part
+from .report_page_objects import percent_text
 from .size_checks import role_size
 from .validation import plural
 
@@ -181,7 +182,9 @@ def light_part(inputs: PageInputs, figures: object = None) -> Part:
     if worst is not None:
         figure = _picture(worst["picture"], worst["repeat_group"], worst["channel"])
         legend = _legend([worst], say("how"))
-    return Part("", figure, legend, _body(light, drawn))
+    corners = [e["darkest_corner"] for e in light["groups"] if e.get("darkest_corner")]
+    answer = say("darkest", share=percent_text(min(corners))) if corners else ""
+    return Part(answer, figure, legend, _body(light, drawn))
 
 
 def _legend(drawn: Sequence[Mapping], how: str) -> str:

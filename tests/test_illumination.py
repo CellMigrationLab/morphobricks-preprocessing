@@ -118,12 +118,20 @@ def test_the_known_light_is_found_and_nothing_else(pattern, uneven, shadow, coun
         return
     assert found["status"] == light.ASSESSED and found["images_used"] == 40
     assert (found["uneven"], found["shadow"]) == (uneven, shadow)
-    assert ("picture" in found) == (uneven or shadow)
+    assert "picture" in found  # shown also when nothing is found
     if uneven:  # the corner tiles hold 0.53 to 0.6 of the light; the camera offset hides a little
         assert 0.5 < found["darkest_corner"] < 0.7
     if shadow:
         assert 0.25 < found["shadow_depth"] < 0.47  # the darkest place, noise included
         assert 0.012 < found["shadow_area"] < 0.035
+
+
+def test_only_the_darkest_corner_is_shown_when_nothing_is_found():
+    slight = 1 - 0.05 * (X**2 + Y**2)
+    images = [*group(FLAT, repeat="r1"), *group(slight, repeat="r2")]
+    even, darker = illumination_data(images)["groups"]
+    assert not (light.flagged(even) or light.flagged(darker))
+    assert "picture" not in even and "picture" in darker
 
 
 def test_the_picture_shows_the_shadow_where_it_is():
@@ -147,7 +155,7 @@ def test_with_ten_to_29_images_only_uneven_light_is_judged(images):
         found = only(group(pattern, images=images))
         assert (found["status"], found["uneven"]) == (light.ASSESSED, uneven)
         assert found["shadow"] is found["shadow_area"] is found["shadow_depth"] is None
-        assert ("picture" in found) == uneven
+        assert "picture" in found
 
 
 def test_corners_between_the_two_limits_are_named_only_from_30_images():

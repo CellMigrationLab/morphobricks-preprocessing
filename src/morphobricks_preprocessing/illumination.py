@@ -33,6 +33,7 @@ import hashlib
 import zlib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from operator import itemgetter
 
 import numpy as np
 from scipy import ndimage
@@ -330,7 +331,7 @@ def illumination_data(
             key = (image.group, image.size, channel, image.volume)
             groups.setdefault(key, []).append(image)
     kept = _entries(earlier)
-    entries, patterns = [], {}
+    entries, patterns, calm = [], {}, []
     for (group, size, channel, volume), members in groups.items():
         entry = {
             "repeat_group": group,
@@ -359,6 +360,11 @@ def illumination_data(
         entries.append({**entry, **values})
         if flagged(values):
             patterns[_key(entry)] = pattern
+        elif values["status"] == ASSESSED:
+            calm.append((values["darkest_corner"], _key(entry), pattern))
+    if not patterns and not any("picture" in entry for entry in entries):
+        # Nothing found: the darkest corner is shown all the same.
+        patterns = {key: pattern for _, key, pattern in sorted(calm, key=itemgetter(0))[:1]}
     return {
         "version": VERSION,
         "settings": settings(),

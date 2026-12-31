@@ -1,5 +1,6 @@
 # The section on uneven light and fixed shadows.
 
+darkest = "The darkest corner has {share} of the brightness of the centre."
 uneven_light_fixed_shadows = "Uneven light and fixed shadows"
 how = """
 The usual brightness at each place of the image, over all the images of one biological repeat

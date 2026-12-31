@@ -37,7 +37,7 @@ def _sentence(text: str) -> str:
 
 def _why(row: Row) -> str:
     """Return why not every image was looked at, to end a sentence with."""
-    return "; ".join(row.coverage.why).rstrip(".")
+    return "; ".join(why.rstrip(".") for why in row.coverage.why)
 
 
 def _unit(row: Row) -> str:

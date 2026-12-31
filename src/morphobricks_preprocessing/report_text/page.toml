@@ -1,5 +1,4 @@
-# The frame of the page: title, "What was checked", the overviews, the notes on size and the
-# failure page.
+# The frame of the page: title, the notes on size and the failure page.
 
 no_room = "left out to keep the page within its size limit"
 title = "MorphoBricks preprocessing report"

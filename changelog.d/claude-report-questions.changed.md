@@ -7,3 +7,5 @@
   of its question. A run in which no control is marked now has a note in the first section.
 - "Are my repeats and conditions imaged alike?" shows a map: each repeat against the others of its condition,
   in brightness, background, focus, unevenness, amount of stain and texture, for each channel.
+- With no uneven light found, the page still shows the average image with the darkest corner; the run's report
+  (`discovery_report.json`, `illumination`) then holds that one picture.

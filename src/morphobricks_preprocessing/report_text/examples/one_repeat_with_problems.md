@@ -466,7 +466,19 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ✅ Nothing to check
 
-Nothing found in 16 of 16 images.
+Nothing found in 16 of 16 images. The darkest corner has more than 99 % of the brightness of the centre.
+
+Repeat day1, Actin: usual brightness at each place. Black is 0.3 and white 1.2 times the centre.
+
+**Legend: Usual brightness at each place of the image**
+
+How to read this
+
+The usual brightness at each place of the image, over all the images of one biological repeat and channel. The sample differs from image to image; dirt and uneven light stay. No image is corrected or left out.
+
+For a figure legend
+
+Usual brightness at each place of the image. In order: repeat day1, Actin (15 images). Median over the images, each divided by its own median; black, 0.3 and white, 1.2 times the centre.
 
 This assumes: the sample lies at another place in each image, so that what stays at one place is the light.
 

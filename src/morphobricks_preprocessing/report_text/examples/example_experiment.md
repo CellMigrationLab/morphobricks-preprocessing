@@ -2244,7 +2244,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ➖ Partly checked
 
-Nothing found, but not every check could be made: missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain.; too few images of the same condition, repeat and channel to compare with.
+Nothing found, but not every check could be made: missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain; too few images of the same condition, repeat and channel to compare with.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -2332,7 +2332,7 @@ Suggestions from overlap evidence, not established biological relationships.
 
 - Is every image in focus? Which images are unlike the others? Not checked: too few images of the same condition, repeat and channel to compare with.
 
-- Are my objects outlined and whole? Not every check could be made: missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain.; too few images of the same condition, repeat and channel to compare with.
+- Are my objects outlined and whole? Not every check could be made: missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain; too few images of the same condition, repeat and channel to compare with.
 
 Not in this run: Z step and time step: this run has no Z-stacks and no films. Films: this run has none. Z-stacks: this run keeps none in 3-D. Tissue: this run has no colour images.
 

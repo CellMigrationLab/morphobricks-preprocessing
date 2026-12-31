@@ -177,7 +177,7 @@ def test_the_side_that_is_darker_is_named(light, said):
 
 
 def test_without_a_picture_no_side_is_named():
-    assert picture_corners(only(group(FLAT))) == {}
+    assert picture_corners({**only(group(FLAT)), "picture": None}) == {}
     assert dark_corners({"darkest_corner": CORNER_LIMIT / 2}) == "At least one corner is"
 
 

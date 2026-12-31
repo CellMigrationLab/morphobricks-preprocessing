@@ -36,7 +36,7 @@ included."""
 more_z_stacks = "{n} more Z-stacks"
 without_pictures = """
 {without:,} {without:Z-stack/Z-stacks} of {n} without pictures here; the reason is in the table
-“{STACKS_TITLE}”, in All the details."""
+“{STACKS_TITLE}”, in the Details."""
 first_time_point = ", at its first time point"
 pictures_how = """
 To recognise each Z-stack{first}. The maximum projection is the brightest value through all slices.

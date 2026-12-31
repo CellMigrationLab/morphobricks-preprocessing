@@ -421,7 +421,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
-# The table of the first card ------------------------------------------------------------------
+# What each condition's outlines need -----------------------------------------------------------
 
 
 def row_marks(inputs: PageInputs, masks: Iterable[str]) -> dict[str, str]:
