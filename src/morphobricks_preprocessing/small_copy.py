@@ -1,8 +1,9 @@
 """What a run keeps of each channel of an image it read: its tile means and its bright spots.
 
 For the light check (:mod:`.illumination`) and the search for images there twice
-(:mod:`.image_twice`), so that neither reads an image again. Kept for the run only: in no output but
-the staged record of a file, from which an interrupted run goes on (:func:`packed`). Pure.
+(:mod:`.image_twice`), so that neither reads an image again. The staged record of a
+file holds them for an interrupted run (:func:`packed`); of a finished run, its one report keeps the
+spots. Pure.
 """
 
 from __future__ import annotations
@@ -39,7 +40,8 @@ def packed(copies: Mapping[str, SmallCopy]) -> dict[str, list[str | int | None]]
 
 
 def _parts(copy: SmallCopy) -> tuple[tuple[np.ndarray | None, str], ...]:
-    return (copy.tiles, "<f2"), (copy.spots, "<f4")
+    """Return the arrays of a copy, each with its type; the spots are whole numbers of pixels."""
+    return (copy.tiles, "<f2"), (copy.spots, "<u2")
 
 
 def _text(values: np.ndarray, kind: str) -> str:
@@ -55,7 +57,7 @@ def unpacked(data: Mapping[str, list[str | int | None]]) -> dict[str, SmallCopy]
             raw = base64.b64decode(tiles, validate=True)
             grid = np.frombuffer(raw, "<f2").reshape(GRID, GRID).astype("f2")
         raw = base64.b64decode(spots, validate=True)
-        places = np.frombuffer(raw, "<f4").reshape(-1, 2).astype("f4")
+        places = np.frombuffer(raw, "<u2").reshape(-1, 2).astype("f4")
         found[channel] = SmallCopy(grid, places, int(by))
     return found
 

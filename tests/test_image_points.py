@@ -150,19 +150,50 @@ def test_few_cells_at_the_same_place_are_said_and_not_named():
     assert pairs == [] and reasons == dict.fromkeys(["010", "011"], image_twice.IN_PLACE)
 
 
-@pytest.mark.parametrize("filled", [1.0, 0.7])
-def test_a_regular_pattern_is_one_reason_and_no_pair(filled):
-    rng = np.random.default_rng(4)
-    images = []
-    for i in range(8):
-        sites = np.stack(np.meshgrid(*[np.arange(-1, 9) * 32] * 2), -1).reshape(-1, 2) * 1.0
-        sites = sites[rng.random(len(sites)) < filled] + rng.uniform(0, 32, 2)
-        images.append(drawn(sites, SIDE, i))
-    pairs, reasons = image_twice.same_fields(kept_whole(images))
-    assert pairs == [] and reasons == {f"{i:03}": image_twice.PATTERN for i in range(8)}
+def test_images_without_signal_among_ordinary_ones_are_not_named(others):
+    empty = np.random.default_rng(0).poisson(200, (4, SIDE, SIDE)).astype("u2")
+    pairs, reasons = image_twice.same_fields(kept([*others, *empty]))
+    assert pairs == [] and reasons == {f"{12 + i:03}": image_twice.EMPTY for i in range(4)}
 
 
-def test_a_field_taken_four_times_and_a_mosaic_are_no_pattern(others):
+def test_an_image_with_too_few_spots_in_the_channel_compared_is_said(others):
+    images = [{"A": plane, "B": plane // 2} for plane in others[:6]]
+    images[5]["A"] = np.random.default_rng(0).poisson(200, (SIDE, SIDE)).astype("u2")
+    whole = [i._replace(spots={"A": i.spots["A"]}) for i in kept_whole(images)]
+    assert image_twice.same_fields(whole) == ([], {"005": image_twice.FEW_SPOTS})
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_the_spots_add_no_file_to_a_finished_run(tmp_path, monkeypatch, stopped):
+    names = []
+    for with_spots in (True, False):
+        root, out = tmp_path / str(with_spots) / "exp", tmp_path / str(with_spots) / "out"
+        for path, pixels in usual(count=3).items():
+            write_data(root / path, pixels, "CYX")
+        read, left = resume._read_file, [2]
+
+        def reading(*args, read=read, left=left):
+            left[0] -= 1
+            if stopped and left[0] == 0:
+                raise MemoryError("simulated")
+            return read(*args)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(resume, "_read_file", reading)
+            if not with_spots:
+                patch.setattr(resume.SpotStain, "wanted", lambda self, path: {})
+            if stopped:
+                with pytest.raises(MemoryError):
+                    run_described(root, CYX, output_folder=out)
+            assert run_described(root, CYX, output_folder=out).written
+        report = json.loads((out / "discovery_report.json").read_text())
+        assert len(report[image_twice.FIELD]["spots"]) == (6 if with_spots else 0)
+        assert len(report["resumed"]) == (1 if stopped else 0)
+        names.append(sorted(str(p.relative_to(out)) for p in out.rglob("*")))
+    assert names[0] == names[1] and not any(".staging" in name for name in names[0])
+
+
+def test_a_field_taken_four_times_and_a_mosaic_are_all_linked(others):
     cells = places(1, 300, 700)
     moves = [
         (0, 0),

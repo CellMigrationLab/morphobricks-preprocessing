@@ -243,7 +243,7 @@ def test_in_one_small_group_what_stands_out_is_listed_and_no_finding(tmp_path):
     result = image_checks(replace(inputs, findings=_no_brightness(inputs))).unlike
     assert result.flags == () and result.not_checked == ((ALONE, 8),)
     assert result.noted[0].images == ("ctrl/r1/d1/full.tif",)
-    assert "badly known" in " ".join(not_checked_texts(result)) and finding(result) is None
+    assert "no other repeat to learn" in " ".join(not_checked_texts(result)) and finding(result) is None
     shown = noted_table(inputs, result)
     assert "without a warning" in shown and "ctrl/r1/d1/full.tif" in shown
     assert noted_table(inputs, replace(result, noted=())) == ""
@@ -435,8 +435,8 @@ def test_the_map_of_the_repeats_compares_each_with_the_others(tmp_path):
     drawn = repeat_map(inputs)
     saved = re.search(r'data-csv="([^"]*)"', drawn)[1].splitlines()[1:]
     ratios = {(repeat, what): value for _, repeat, what, _, value in (x.split(",") for x in saved)}
-    assert float(ratios["r3", "brightness"]) == pytest.approx(3, rel=0.05)
-    assert float(ratios["r1", "brightness"]) == pytest.approx(0.5, rel=0.05)
+    assert float(ratios["r3", "middle brightness"]) == pytest.approx(3, rel=0.05)
+    assert float(ratios["r1", "middle brightness"]) == pytest.approx(0.5, rel=0.05)
     assert float(ratios["r3", "focus"]) == pytest.approx(1, rel=0.2)  # brighter is not sharper
     assert len(ratios) == 3 * 7 and " strong" in drawn
     alone = replace(inputs, findings=replace(inputs.findings, intensity=None))

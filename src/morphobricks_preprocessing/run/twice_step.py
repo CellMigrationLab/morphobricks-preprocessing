@@ -25,10 +25,10 @@ from morphobricks_normalization.records import PlaneRecord
 from ..image_groups import single_images
 from ..image_twice import (
     EMPTY,
+    FEW_SPOTS,
     FIELD,
     IN_PLACE,
     NOT_READ,
-    PATTERN,
     SAME_FIELD,
     SAME_PIXELS,
     SAME_VALUES,
@@ -101,7 +101,7 @@ class _Earlier:
         self.reasons = {p: w for p, w in why.items() if p in over and w in _OF_THE_IMAGE}
 
 
-_OF_THE_IMAGE = frozenset({EMPTY, IN_PLACE, PATTERN})
+_OF_THE_IMAGE = frozenset({EMPTY, FEW_SPOTS, IN_PLACE})
 """The reasons that stay true of an image when others join it."""
 
 

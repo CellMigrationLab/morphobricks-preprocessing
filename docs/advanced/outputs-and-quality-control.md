@@ -140,7 +140,8 @@ Read it as a description, not a verdict:
   them look filled in by a program: the details count them, without a warning. Provisional.
 - **An image that is there twice**: the same file, the same pixels in another file (saved again, turned or
   mirrored), or the same field imaged twice. Those in two conditions or repeats come first. Films, Z-stacks and
-  colour images are only compared as files.
+  colour images are only compared as files. A repetitive staining or pattern (such as micropatterns) can make
+  different fields look alike and trigger this flag: look at the two pictures.
 - **Focus**: an image with less than half of the fine detail of the others of its repeat is named; with several
   channels, only when two of them or more are less sharp. A blur of about one pixel, or one that all images
   share, is mostly missed.
