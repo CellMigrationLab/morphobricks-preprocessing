@@ -7,7 +7,7 @@ also fall with a weak stain or few cells. In a difference between two correlatio
 camera, the gain and the offset cancel.
 
 A blur of about 1 pixel is mostly missed, and one that a whole group shares is not found. Few cells
-can lower the value too. Films, stacks and colour images are not compared.
+or bright debris can lower the value too. Films, stacks and colour images are not compared.
 
 A blur in one part of the image is not looked for: ``local_focus_p10``, the recorded focus of the
 worst tenth, is as low in a sharp image with a gap between its cells. Pure.
@@ -21,12 +21,12 @@ from statistics import median
 from .image_check_limits import LEAST_STRUCTURE, LESS_SHARP_SHARE
 from .image_checks_model import CheckResult, Flag, result_of
 from .image_groups import (
-    UNAVAILABLE,
     Group,
     compared,
     few_reasons,
     single_images,
     typical_of,
+    unavailable,
 )
 from .image_qc import ImageQc
 from .image_qc_table import IDENTITY
@@ -68,12 +68,10 @@ def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     The scores are shares of the usual sharpness: of the middle image
     of the group, and of the middle of the other repeats of the condition.
     """
+    if none := unavailable(inputs, LESS_SHARP, REPEAT):
+        return none
+    settings = inputs.findings.intensity.settings
     images = [f.relative_path for f in inputs.manifest.files]
-    intensity = inputs.findings.intensity
-    if intensity is None or inputs.qc_rows is None:
-        none = dict.fromkeys(images, UNAVAILABLE)
-        return tuple(result_of(code, images, none) for code in (LESS_SHARP, REPEAT))
-    settings = intensity.settings
     reasons = single_images(inputs.manifest.files, inputs.manifest.image_type)
     groups = _sharpness(inputs, reasons)
     large = {g: v for g, v in groups.items() if len(v) >= settings.min_images}

@@ -15,10 +15,13 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from statistics import median
+from statistics import median, stdev
 
-from morphobricks_normalization.checks import _leave_one_out
-from morphobricks_normalization.intensity_settings import IntensityCheckSettings
+import numpy as np
+from morphobricks_normalization.checks import IntensityCheckSettings, intensity_checks
+from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
+from morphobricks_normalization.normalization import NORMAL_CONSISTENCY
+from morphobricks_normalization.summaries import ImageSummary
 
 from .image_checks_model import CheckResult, Flag, result_of
 from .image_qc_table import IDENTITY
@@ -79,15 +82,32 @@ def far_from_others(
 
     Empty for a group under ``min_images``, or one whose other images all have the same value.
     """
-    if len(values) < settings.min_images:
-        return {}
     used = {p: math.log(v) for p, v in values.items() if v > 0} if logged else dict(values)
-    compared_with_others = _leave_one_out(list(used.values()), settings.outlier_limit)
-    return {
-        path: math.copysign(far.distance, value - far.reference)
-        for (path, value), far in zip(used.items(), compared_with_others, strict=True)
-        if far is not None and not isinstance(far, str)
+    # Normalization's check, given this measure in place of the median brightness.
+    named = {
+        path
+        for issue in intensity_checks([_as_summary(p, v) for p, v in used.items()], settings)
+        if issue.code == IMAGE_INTENSITY_OUTLIER
+        for path in issue.items
     }
+    return {path: _spreads(used, path) for path in used if path in named}
+
+
+def _as_summary(path: str, value: float) -> ImageSummary:
+    """Return a measure of an image as the brightness check reads it."""
+    one, none = (float(value),), (None,)
+    dtype = np.dtype(np.float64)
+    return ImageSummary(
+        path, "", "", "", dtype, (1.0, 99.8), ("value",), one, none, none, none, none
+    )
+
+
+def _spreads(values: Mapping[str, float], path: str) -> float:
+    """Return how many robust spreads of the others an image named is from their middle."""
+    others = [value for other, value in values.items() if other != path]
+    middle = median(others)
+    spread = NORMAL_CONSISTENCY * median(abs(value - middle) for value in others)
+    return (values[path] - middle) / (spread or stdev(others))
 
 
 def typical_of(values: Mapping[str, float], without: Iterable[str] = ()) -> str:
@@ -159,6 +179,14 @@ def _brightness(item: StandOut) -> Flag:
     )
 
 
+def unavailable(inputs: PageInputs, *codes: str) -> tuple[CheckResult, ...]:
+    """Return the results of checks that cannot run without the recorded measures; () with them."""
+    if inputs.findings.intensity is not None and inputs.qc_rows is not None:
+        return ()
+    images = [f.relative_path for f in inputs.manifest.files]
+    return tuple(result_of(code, images, dict.fromkeys(images, UNAVAILABLE)) for code in codes)
+
+
 def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     """Return the images to check, and everything in which an image stands out.
 
@@ -167,11 +195,10 @@ def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     result holds the image's largest difference and all its questions; one of the second a single
     measure.
     """
+    if none := unavailable(inputs, UNLIKE, STANDS_OUT):
+        return none
     images = [f.relative_path for f in inputs.manifest.files]
     intensity = inputs.findings.intensity
-    if intensity is None or inputs.qc_rows is None:
-        none = dict.fromkeys(images, UNAVAILABLE)
-        return result_of(UNLIKE, images, none), result_of(STANDS_OUT, images, none)
     settings, moving = intensity.settings, in_named_series(inputs)
     stacks = {f.relative_path: STACK for f in inputs.manifest.files if f.image_kind == VOLUME}
     reasons = {**dict.fromkeys(moving, FILM), **stacks}
@@ -236,5 +263,6 @@ __all__ = [
     "measured",
     "single_images",
     "typical_of",
+    "unavailable",
     "unlike_others",
 ]

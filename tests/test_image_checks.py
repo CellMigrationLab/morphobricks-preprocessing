@@ -16,7 +16,7 @@ from scipy import ndimage
 
 from described_tree import run_described
 from morphobricks_preprocessing import image_twice, prefill_mapping
-from morphobricks_preprocessing.illumination import GRID, LightImage, TileMeans
+from morphobricks_preprocessing.illumination import GRID, LightImage
 from morphobricks_preprocessing.image_checks import (
     finding,
     how_found,
@@ -40,6 +40,7 @@ from morphobricks_preprocessing.mask_scan import MaskReport
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import twice_step
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
+from test_illumination import reduced
 from tiff_tree import write_data
 
 CYX = prefill_mapping("CYX")
@@ -243,16 +244,10 @@ def test_images_too_large_to_compare_are_named_by_their_values(tmp_path, monkeyp
 # Small copies only -------------------------------------------------------------------------
 
 
-def copy_of(pixels):
-    tiles = TileMeans(pixels.shape, pixels.dtype)
-    tiles.add(0, 0, pixels)
-    return tiles.finish()
-
-
 def small(signals):
     """Return one-channel images, by their number, from fields before the camera."""
     return [
-        LightImage(f"{i:03}", "r", (SIDE, SIDE), ("A",), light={"A": copy_of(taken(s, i)[0])})
+        LightImage(f"{i:03}", "r", (SIDE, SIDE), ("A",), light={"A": reduced(taken(s, i)[0])})
         for i, s in enumerate(signals)
     ]
 
@@ -286,8 +281,8 @@ def test_many_different_fields_are_silent_and_the_one_repeat_is_found():
 def test_every_channel_must_agree():
     one, other = field(1), field(2)
     light = [
-        {"A": copy_of(taken(one, 1)[0]), "B": copy_of(taken(one, 2)[1])},
-        {"A": copy_of(taken(one, 3)[0]), "B": copy_of(taken(other, 4)[1])},
+        {"A": reduced(taken(one, 1)[0]), "B": reduced(taken(one, 2)[1])},
+        {"A": reduced(taken(one, 3)[0]), "B": reduced(taken(other, 4)[1])},
     ]
     images = [
         LightImage(str(i), "r", (SIDE, SIDE), ("A", "B"), light=g) for i, g in enumerate(light)

@@ -78,7 +78,7 @@ steps = [
 title = "{n:,} {n:image looks/images look} less sharp than the others"
 found = """
 Less than {limit:.0%} of the fine detail of the typical image of the same condition, repeat and
-channel. A blurred image gives this. Few cells can give the same."""
+channel. A blurred image gives this. Few cells or bright debris can give the same."""
 steps = [
     "Look at the image at full size, beside the typical one: is it blurred?",
     "If it is, decide whether you can use it for what you want to measure. If not, keep it.",
