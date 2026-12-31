@@ -336,9 +336,9 @@ def assumed(row: Row) -> str:
 
 
 def unchecked(rows: list[Row]) -> list[tuple[Section, str]]:
-    """Return each question not looked at in every image, and why."""
+    """Return each question not looked at in every image, and why (without a last full stop)."""
     return [
-        (r.section, "; ".join((*r.coverage.why, *r.coverage.unmade)))
+        (r.section, "; ".join(w.rstrip(".") for w in (*r.coverage.why, *r.coverage.unmade)))
         for r in rows
         if r.coverage is not None and (r.coverage.done < r.coverage.total or r.coverage.unmade)
     ]

@@ -77,7 +77,7 @@ def test_a_run_flags_a_deliberate_tag_swap_and_never_blocks(swapped_run):
     assert report is not None and len(report.units) == 5
     (issue,) = report.validation_issues()
     assert issue.code == POSSIBLE_CHANNEL_SWAP and issue.paths == ("ctrl/rep1/t3",)
-    assert "channels ch1 and ch2 look swapped" in issue.message
+    assert "channels ch1 and ch2 look exchanged" in issue.message
     # A warning beside the intensity checks, never one of the run's issues.
     assert POSSIBLE_CHANNEL_SWAP not in {i.code for i in result.issues}
     # The same from the written table: no image is needed.
@@ -98,7 +98,7 @@ def test_the_command_line_prints_the_channel_warnings(swapped_run, capsys):
         in out
     )
     assert "(possible_channel_swap, 1):" in out
-    assert "In the well or dish ctrl/rep1/t3, channels ch1 and ch2 look swapped" in out
+    assert "In the well or dish ctrl/rep1/t3, channels ch1 and ch2 look exchanged" in out
     out.encode("ascii")  # Windows consoles
 
 

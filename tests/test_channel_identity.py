@@ -153,7 +153,7 @@ def test_a_unit_between_two_channels_is_unlike_the_others_with_its_nearest_chann
     assert (found.code, found.channel, found.nearest) == (CHANNEL_UNLIKE_OTHERS, "DAPI", "Actin")
     assert not found.clear and found.nearest_distance < found.distance
     (issue,) = report.validation_issues()
-    assert issue.message.endswith("Nearest channel: Actin.") and "swapped" not in issue.message
+    assert issue.message.endswith("Nearest channel: Actin.") and "exchanged" not in issue.message
 
 
 def test_a_channel_like_one_the_unit_does_not_have_is_no_swap():

@@ -16,3 +16,4 @@
   explain it is made by one named image.
 - Colour images: a signal cut off at 0 is no longer given as looked for.
 - Pictures of the page are loaded at once, so none is blank while scrolling.
+- `report_findings.json`: the sentences on what was not checked end with one full stop and name no part of the page.

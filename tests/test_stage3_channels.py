@@ -416,7 +416,7 @@ def test_the_coverage_warning_counts_imaging_units_and_the_scope_refusal_images(
     (warned,) = [i for i in result.issues if i.code == "partial_channel_coverage"]
     assert warned.paths == ("rep1: PHASE in 1 of 2 wells or dishes",)
     assert "only some of their wells or dishes" in warned.message
-    assert "wells or dishes that have it" in warned.action
+    assert "only the wells or dishes that have the channel" in warned.action
     (refusal,) = RunInputs.open(out).resolve_request(Request(("PHASE",))).refusals
     assert refusal.code == "A_SCOPE_INCOMPLETE"
     assert "The channel 'PHASE' is present in 2 of 4 images; the images without it:" in (

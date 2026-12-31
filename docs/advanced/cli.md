@@ -562,8 +562,8 @@ the condition has at least 3 others). It gives these warnings, and lists the cha
 not check:
 
 - `channel_unlike_others`: a channel does not look like the same channel elsewhere.
-- `possible_channel_swap`: for example "channels DAPI and GFP look swapped".
-- `ambiguous_channel_swap`: channels that look swapped in more than one way the check cannot tell
+- `possible_channel_swap`: for example "channels DAPI and GFP look exchanged".
+- `ambiguous_channel_swap`: channels that look exchanged in more than one way the check cannot tell
   apart (the pairs within `pair_tolerance`, 0.5 by default, of each other); it names them all and
   no pair.
 

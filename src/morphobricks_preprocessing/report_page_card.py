@@ -322,11 +322,10 @@ def unchecked_part(
     that every question not looked at in every image is listed. ``unseen`` is what no
     check looks at in the images of this run in particular.
     """
-    asked, same = {section for section, _ in unchecked(list(rows))}, defaultdict(list)
+    asked, same = dict(unchecked(list(rows))), defaultdict(list)
     for r in rows:
         if r.section in asked and not (linked and r.shown):
-            cover, why = r.coverage, _why(r)
-            why = " ".join((why, *cover.unmade)).strip()
+            cover, why = r.coverage, asked[r.section]
             said = say("not_every", why=why) if cover.partly else say("none", why=why)
             if cover.done:
                 said = say("partly", done=cover.done, total=cover.total, unit=_unit(r), why=why)

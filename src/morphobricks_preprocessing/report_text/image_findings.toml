@@ -44,8 +44,8 @@ films = "films have no such check"
 colour_images = "{COLOUR_UNCHECKED}"
 few_images = "too few images in each biological repeat to compare one with the others"
 few_images_alone = """
-under 10 images of one repeat and channel, and no other repeat to learn the usual spread from; what stands out
-is listed in Details"""
+under 10 images of one repeat and channel, and no other repeat to learn the usual spread from, so what
+stands out there is no finding"""
 few_repeats = "no other repeat of the condition to compare with"
 small_repeats = "too few images in each repeat to judge the focus of a whole repeat"
 no_standard = """

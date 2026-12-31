@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tomllib
 from collections import Counter
 from pathlib import Path
 
 import pytest
 
 from morphobricks_preprocessing import report_page
+from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.report_findings import FINDINGS_FILENAME
 from morphobricks_preprocessing.report_page_card import answer_text
 from morphobricks_preprocessing.report_page_plots import Figures
@@ -19,6 +21,8 @@ from morphobricks_preprocessing.report_page_sections import drawn, words
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from report_examples import EXAMPLES, FOLDER, other_texts, page, text  # noqa: E402
 from text_outside_bank import sentences  # noqa: E402
+
+COVERAGE = FOLDER.parent / "coverage.toml"
 
 
 def _words(said: str) -> list[str]:
@@ -90,6 +94,20 @@ def _lists_every_finding(shown: str, rows, recorded) -> None:
     assert sorted(titles) == sorted(" ".join(title.split()) for _, title in listed)
 
 
+def _can_be_read_without_the_page(recorded) -> None:
+    """Other programs show these sentences: each ends once, and none names a part of the page."""
+    told = [f["title"] for part in ("findings", "others") for f in recorded[part]]
+    for said in (*told, *recorded["not_checked"]):
+        assert not re.search(r"\.\.|\.[;:]", said), said
+        assert not re.search(r"\b(Details|this page|the page|sections?|figure)\b", said), said
+
+
+def test_no_reason_for_a_check_not_made_names_a_part_of_the_page():
+    """They are exported too, also those that no example has (``not_checked``)."""
+    reasons = str([texts("image_findings")("reasons"), tomllib.loads(COVERAGE.read_text("utf-8"))])
+    assert not re.search(r"\b(Details|this page|the page|sections?|figure)\b", reasons)
+
+
 @pytest.mark.parametrize("name", EXAMPLES)
 def test_the_example_is_the_text_of_the_page(name, tmp_path, monkeypatch):
     seen = []
@@ -107,8 +125,9 @@ def test_the_example_is_the_text_of_the_page(name, tmp_path, monkeypatch):
     _claims_what_ran(drawn(rows, inputs, Figures([], 0, [])))
     _counts_the_repeats(shown, files)
     _captions_agree(shown, files)
-    recorded = (tmp_path / "output" / FINDINGS_FILENAME).read_text(encoding="utf-8")
-    _lists_every_finding(shown, rows, json.loads(recorded))
+    recorded = json.loads((tmp_path / "output" / FINDINGS_FILENAME).read_text(encoding="utf-8"))
+    _lists_every_finding(shown, rows, recorded)
+    _can_be_read_without_the_page(recorded)
     assert _written_in_python(shown) == [], "write these words in report_text/"
     assert _words(shown) == _words(written), "run: python tools/report_examples.py"
 

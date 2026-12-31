@@ -331,7 +331,7 @@ The checks of single images (image_checks.py): what each finding says, and why a
 - `turned_by`: ; turned by 3 degrees
 - `channels_differ`: ; alike in [alike], not in [differ] (another stain, or an empty channel?)
 - `beside.less_sharp_in_one_channel`: These images are less sharp than the others in one channel only. Few cells or bright debris often give this. Look at the channel named, at full size: is the stain blurred?
-- `reasons.few_images_alone`: under 10 images of one repeat and channel, and no other repeat to learn the usual spread from; what stands out is listed in Details
+- `reasons.few_images_alone`: under 10 images of one repeat and channel, and no other repeat to learn the usual spread from, so what stands out there is no finding
 - `reasons.no_standard`: more than half of the images of their condition and repeat differ from the rest, so it is not known which are the usual ones
 - `reasons.few_outlines`: too few outlines to give a share
 - `reasons.not_available`: the measures were not recorded
