@@ -84,25 +84,7 @@ def relationships_html(masks: MaskPage) -> str:
     return folded(title, body + note_html(say("suggestions_overlap_evidence_not")))
 
 
-def mask_content_lines(masks: MaskPage) -> list[str]:
-    """Return, in words, how many objects of a mask hold none of another, largest share first.
-
-    From the suggested relationships' own counts; no share is judged. A child outside every
-    parent is said too, after the parents.
-    """
-    return [line for lines in _content_lines(masks) for line in lines]
-
-
-def empty_object_lines(masks: MaskPage) -> list[str]:
-    """Return the lines of :func:`mask_content_lines` on objects that hold none of another.
-
-    With the children that lie across the parents' borders: they are in no parent's count, so a
-    parent without a child is not always an empty one.
-    """
-    return _content_lines(masks)[0]
-
-
-def _content_lines(masks: MaskPage) -> tuple[list[str], list[str]]:
+def content_lines(masks: MaskPage) -> tuple[list[str], list[str]]:
     """Return the lines on parents without a child, and on children outside every parent."""
     if masks.relationships is None:
         return [], []
@@ -150,7 +132,7 @@ def _relationship_tables(masks: MaskPage) -> str:
     ids = {source: mask_id for mask_id, source, _ in masks.declared}
     declared = {source: representation for _, source, representation in masks.declared}
     types = mask_type_rows(report, ids, declared)
-    partners = mask_content_lines(masks)
+    partners = sum(content_lines(masks), [])
     body = list_html(partners, say("partner_title"), say("partner_note"), level=4)
     body += f"<h4>{say('mask_types_suggested_kinds')}</h4>" + table_html(types[0], types[1:])
     body += note_html(note) if (note := per_plane_note(report, ids)) else ""
@@ -166,4 +148,4 @@ def _relationship_tables(masks: MaskPage) -> str:
     return body + note_html(mask_thresholds_used(report))
 
 
-__all__ = ["empty_object_lines", "files_html", "mask_content_lines", "relationships_html"]
+__all__ = ["content_lines", "files_html", "relationships_html"]

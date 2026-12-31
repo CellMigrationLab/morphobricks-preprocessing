@@ -23,7 +23,6 @@ from morphobricks_preprocessing.image_checks import (
     how_found,
     image_checks,
     not_checked_texts,
-    not_looked_for,
     questions_text,
 )
 from morphobricks_preprocessing.image_checks_model import (
@@ -152,7 +151,7 @@ def test_an_image_of_one_channel_is_named_by_that_channel(odd):
 def test_what_a_check_misses_is_said_when_it_names_nothing(tmp_path):
     checks = image_checks(checked(tmp_path, usual(count=2)))
     assert "only the brightness" in beside_text(checks.channels)
-    assert "no fault" in beside_text(checks.unlike) and "only part" in not_looked_for()
+    assert "no fault" in beside_text(checks.unlike)
 
 
 def test_channels_exchanged_in_one_image_are_named(odd):

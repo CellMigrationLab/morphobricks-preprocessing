@@ -15,7 +15,7 @@ import pytest
 import test_window_decodes
 import test_windows
 from described_tree import run_described
-from morphobricks_preprocessing import prefill_mapping, run_inputs_window, tiff_pieces
+from morphobricks_preprocessing import prefill_mapping, tiff_pieces
 from morphobricks_preprocessing.block_cache import BlockCache
 from morphobricks_preprocessing.run_inputs import RunInputs, RunInputsError
 from morphobricks_preprocessing.testing import make_clean_run
@@ -361,7 +361,7 @@ def test_a_run_window_reader_plans_closes_and_refuses_after(clean):
         plan = reader.window_plan(t=0, z=0, bounds=(3, 11, 0, 17), channels=ids[::-1])
         alone = window_plan(
             clean.experiment / fov.relative_path,
-            run_inputs_window._mapping(inputs.manifest.file(fov.relative_path)),
+            inputs.manifest.file(fov.relative_path).mapping,
             bounds=(3, 11, 0, 17),
             channels=[inputs.channel_index(fov, c) for c in ids[::-1]],
         )
@@ -547,7 +547,7 @@ def test_a_run_gives_the_cache_plan_of_its_image(tmp_path, kind):
     ids = fov.channel_ids
     plan = inputs.window_cache_plan(fov, window=(16, 16), margin=(3, 3), channels=[ids[2], ids[0]])
     path = inputs.experiment_root / fov.relative_path
-    mapping = run_inputs_window._mapping(inputs.manifest.file(fov.relative_path))
+    mapping = inputs.manifest.file(fov.relative_path).mapping
     alone = cache_plan(path, mapping, window=(16, 16), margin=(3, 3), channels=[2, 0])
     assert plan == alone and plan.piece_rows == 3 and plan.cache_bytes > 0
     with pytest.raises(RunInputsError):

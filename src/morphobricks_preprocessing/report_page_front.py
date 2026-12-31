@@ -19,6 +19,7 @@ from .frame_intervals import MISSING_CODE, interval_rows
 from .image_type import RGB
 from .manifest_files import FileEntry
 from .report_kit import table_html
+from .report_page_design import planes_projected
 from .report_page_findings import StandOut, standing_out
 from .report_page_legends import span
 from .report_page_model import About, Action, PageInputs
@@ -144,8 +145,8 @@ def in_named_series(inputs: PageInputs) -> set[str]:
 
 
 def unseen(inputs: PageInputs) -> list[str]:
-    """Return what no check looks at in the films, projections or colour images of this run."""
-    found = []
+    """Return what no check looks at in the images of this run."""
+    found = [say("blur_in_part")]
     if any(f.t_count > 1 for f in inputs.manifest.files):
         found.append(say("blurred_times"))
     if is_projection(inputs):
@@ -202,8 +203,7 @@ def series_card(found: Sequence[StandOut], total: int, unseen: str = "") -> list
 
 def is_projection(inputs: PageInputs) -> bool:
     """Return True when an image was made from several slices before this run."""
-    images = (inputs.manifest.projection or {}).get("images", ())
-    return any(image["z_range"][1] - image["z_range"][0] > 1 for image in images)
+    return any(n > 1 for n in planes_projected(inputs))
 
 
 __all__ = [

@@ -173,11 +173,6 @@ def standing(inputs: PageInputs) -> list[StandOut]:
     return [] if intensity is None else standing_out(intensity)
 
 
-def not_looked_for() -> str:
-    """Return what no check of single images looks for."""
-    return say("not_looked_for")
-
-
 def not_checked_texts(result: CheckResult) -> tuple[str, ...]:
     """Return why images were not looked at, with their number unless it is all of them."""
     why = say("reasons")
@@ -211,7 +206,6 @@ __all__ = [
     "how_found",
     "image_checks",
     "not_checked_texts",
-    "not_looked_for",
     "questions_text",
     "set_apart",
     "standing",

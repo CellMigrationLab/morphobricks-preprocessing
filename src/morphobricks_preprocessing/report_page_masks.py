@@ -21,7 +21,7 @@ from .report_kit import esc, folded, note_html, table_html, tabs_html
 from .report_page_design import condition_text, messages_html, named
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_marks import number
-from .report_page_mask_files import empty_object_lines, files_html
+from .report_page_mask_files import content_lines, files_html
 from .report_page_mask_shots import (
     COLOUR,
     COLOURS,
@@ -234,7 +234,7 @@ def mask_facts(inputs: PageInputs) -> list[str]:
             )
     if uncut := [c.name for c in counted if c.uncut]:
         found.append(say("uncut", uncut=named(uncut)))
-    return found + [f"{line}." for line in empty_object_lines(inputs.masks)]
+    return found + [f"{line}." for line in content_lines(inputs.masks)[0]]
 
 
 # The pictures of the outlines -------------------------------------------------------------------

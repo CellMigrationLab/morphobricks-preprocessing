@@ -32,7 +32,6 @@ from .notebook_render import _label
 from .notebook_report_limits import ReportLimitBoxes
 from .notebook_values import display_range
 from .planes import Plane
-from .run_labels import NO_LABELS, RunLabels
 from .run_request import ReportLimits
 
 OUTLIER_LIMIT_MIN = 0.5
@@ -255,13 +254,13 @@ class IntensityPanel:
         self.checked()
 
 
-def intensity_findings_html(report: IntensityReport, labels: RunLabels = NO_LABELS) -> str:
+def intensity_findings_html(report: IntensityReport) -> str:
     """Render the intensity warnings as a table, then what to do about each kind."""
     if not report.warnings:
         return ""
     titles = {code: CHECK_TITLES[code] for code in INTENSITY_CODES}
     actions = actions_html(report.warnings, titles)
-    table = issues_table_html(report.warnings, labels.channel)
+    table = issues_table_html(report.warnings)
     return table + ui.status("info", "What to do", actions, raw=True)
 
 

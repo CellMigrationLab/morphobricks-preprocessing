@@ -132,11 +132,13 @@ def left_out_note(inputs: PageInputs) -> str:
     """Return what the pages' statistics leave out: the run's Z-stacks; empty without one."""
     files = inputs.manifest.files
     stacks = sum(f.image_kind == VOLUME for f in files)
-    if not stacks:
-        return ""
-    if stacks == len(files):
-        return say("only_stacks")
-    return say("planes_only", stacks=stacks)
+    some = say("planes_only", stacks=stacks)
+    return _part_of(stacks, len(files), some, say("only_stacks"))
+
+
+def _part_of(part: int, total: int, some: str, every: str) -> str:
+    """Return what is said when ``part`` of the images are concerned; nothing when none is."""
+    return "" if not part else every if part == total else some
 
 
 def gaps_by_channel(
@@ -253,7 +255,7 @@ def projection_text(inputs: PageInputs) -> str:
     if not record:
         return ""
     method = {"max": "maximum"}.get(record["method"], record["method"])
-    counts = _planes_projected(record)
+    counts = planes_projected(inputs)
     planes = sorted({n for n in counts if n > 1})
     if not planes:
         return say("projection_one_plane")
@@ -265,18 +267,16 @@ def projection_text(inputs: PageInputs) -> str:
 
 def projection_headline(inputs: PageInputs) -> str:
     """Return the projection in one sentence for a headline, with a leading space, or nothing."""
-    counts = _planes_projected(inputs.manifest.projection or {"images": []})
+    counts = planes_projected(inputs)
     projected = sum(n > 1 for n in counts)
-    if not projected:
-        return ""
-    if projected == len(counts):
-        return say("are_projections")
-    return say("some_projections", projected=projected, n=len(counts))
+    some = say("some_projections", projected=projected, n=len(counts))
+    return _part_of(projected, len(counts), some, say("are_projections"))
 
 
-def _planes_projected(record: Mapping) -> list[int]:
-    """Return how many planes each image of the projection record was made from."""
-    return [image["z_range"][1] - image["z_range"][0] for image in record["images"]]
+def planes_projected(inputs: PageInputs) -> list[int]:
+    """Return how many planes each image was made from; empty when none is a projection."""
+    images = (inputs.manifest.projection or {}).get("images", ())
+    return [image["z_range"][1] - image["z_range"][0] for image in images]
 
 
 def sort_issues(issues: Sequence[Mapping]) -> tuple[list[Mapping], list[Mapping]]:

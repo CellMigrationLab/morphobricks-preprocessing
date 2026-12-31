@@ -100,11 +100,6 @@ class _Refused(ValueError):
     """Why one picture is not shown, in words for the page."""
 
 
-def _mapping(entry: FileEntry) -> AxisMapping:
-    """Return the image's roles as the run recorded them."""
-    return AxisMapping(entry.axes, tuple(entry.roles or ()), entry.singleton_roles)
-
-
 def _close(shot: Shot) -> bool:
     """Return True for a closer look at a region, whose mask says where."""
     return shot.centre and bool(shot.masks) and shot.masks[0].region
@@ -185,7 +180,7 @@ class _Reader:
         entry = self.entries[shot.path]
         path, recorded = self.root / entry.relative_path, Fingerprint.recorded(entry)
         self._same(entry, path, recorded, say("changed"))
-        mapping = _mapping(entry)
+        mapping = entry.mapping
         layout = plane_layout(path, mapping)
         depth = mapping.index_of("Z")
         z = None if depth is None else layout.shape[depth] // 2

@@ -20,7 +20,6 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .axes import AxisMapping
 from .block_cache import CacheStats
 from .fingerprint import Fingerprint
 from .manifest import FileEntry
@@ -59,7 +58,7 @@ class WindowInputs:
             If the header no longer fits the recorded axes.
         """
         entry = self._checked(fov)
-        layout = plane_layout(self.experiment_root / entry.relative_path, _mapping(entry))
+        layout = plane_layout(self.experiment_root / entry.relative_path, entry.mapping)
         return layout.plane_shape
 
     def read_window(
@@ -122,7 +121,7 @@ class WindowInputs:
         entry, indices, plane = self._window_request(fov, t, z, channels, level)
         return read_source_window(
             self.experiment_root / entry.relative_path,
-            _mapping(entry),
+            entry.mapping,
             bounds=bounds,
             channels=indices,
             level=level,
@@ -163,7 +162,7 @@ class WindowInputs:
         entry = self._checked(fov)
         reader = WindowReader(
             self.experiment_root / entry.relative_path,
-            _mapping(entry),
+            entry.mapping,
             cache_bytes=cache_bytes,
             memory_limit=memory_limit,
             fingerprint=Fingerprint.recorded(entry),
@@ -198,7 +197,7 @@ class WindowInputs:
         indices = [self.channel_index(entry.relative_path, c) for c in channels]
         return cache_plan(
             self.experiment_root / entry.relative_path,
-            _mapping(entry),
+            entry.mapping,
             window=window,
             margin=margin,
             channels=indices,
@@ -217,7 +216,7 @@ class WindowInputs:
             )
         entry = self._checked(fov)
         _check_planes(entry.relative_path, self._fov(entry), z, t)
-        mapping = _mapping(entry)
+        mapping = entry.mapping
         indices = [self.channel_index(entry.relative_path, c) for c in channels]
         plane = {r.lower(): i for r, i in (("Z", z), ("T", t)) if mapping.index_of(r) is not None}
         return entry, indices, plane
@@ -323,8 +322,3 @@ def _coordinate(value: object, name: str, call: str) -> int:
             "coordinate: give the row's z and t (PlaneRecord.z, PlaneRecord.t)."
         )
     return int(value)
-
-
-def _mapping(entry: FileEntry) -> AxisMapping:
-    """Return an image's own mapping as the run recorded it."""
-    return AxisMapping(entry.axes, tuple(entry.roles or ()), entry.singleton_roles)

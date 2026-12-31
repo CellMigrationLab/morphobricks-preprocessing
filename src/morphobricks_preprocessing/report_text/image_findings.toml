@@ -9,7 +9,6 @@ Find out which of the two names is right, and whether another image was lost dur
 extra_copy = """
 Put the missing image back, or leave the extra copy out. Then run preprocessing again."""
 not_checked_line = "{why} ({n:,} {n:image/images})"
-not_looked_for = "blur in only part of an image (a gap between the cells gives the same values)"
 leave_out = """
 To leave it out, list it under “Exclude images” in the notebook, or add --exclude IMAGE on the command
 line, then run preprocessing again."""

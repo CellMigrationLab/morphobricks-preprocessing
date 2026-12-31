@@ -25,7 +25,7 @@ from morphobricks_preprocessing.report_page_design import (
     repeats_by_condition,
     sort_issues,
 )
-from morphobricks_preprocessing.report_page_mask_files import mask_content_lines
+from morphobricks_preprocessing.report_page_mask_files import content_lines
 from morphobricks_preprocessing.report_page_objects import percent_text
 from morphobricks_preprocessing.report_page_sections import is_note
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
@@ -261,7 +261,7 @@ def test_cells_without_a_nucleus_are_said_in_words(inputs):
     masks = replace(
         inputs.masks, relationships=Report(), declared=(("cells", "Cells", "instances"),)
     )
-    assert mask_content_lines(masks) == [
+    assert sum(content_lines(masks), []) == [
         "cells with no Nuclei inside: 660 of 1,632 (40 %)",
         "<i> with no Nuclei inside: 6 of 978 (less than 1 %); Nuclei that cross the border of <i>, "
         "counted in none: 6",

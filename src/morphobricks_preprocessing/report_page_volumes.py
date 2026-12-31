@@ -54,10 +54,6 @@ def _z_step(entry: FileEntry) -> tuple[str, str]:
     return say("not_known")
 
 
-def _without_z_step(stacks: Sequence[FileEntry]) -> list[FileEntry]:
-    return [f for f in stacks if _z_step(f)[1] == "-"]
-
-
 # The section -------------------------------------------------------------------------------
 
 
@@ -151,7 +147,7 @@ def stacks_cards(inputs: PageInputs) -> tuple[list[Action], set[str]]:
     if not stacks:
         return [], set()
     found, told = copies_card(inputs), set()
-    if lacking := _without_z_step(stacks):
+    if lacking := [f for f in stacks if _z_step(f)[1] == "-"]:
         found.append(_z_step_card(lacking, len(stacks)))
         told.add(AXIS_UNCALIBRATED)  # missing X or Y sizes have their own card (report_page_size)
         # Z steps in pixels beside Z steps in µm keep the warning that they cannot be compared.

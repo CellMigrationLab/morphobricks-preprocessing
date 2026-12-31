@@ -16,7 +16,6 @@ from pathlib import Path
 
 from ._report_text import texts
 from .discovery_report import REPORT_HTML_FILENAME
-from .image_checks import not_looked_for
 from .report_findings import ReportFindings, findings_of
 from .report_kit import card, esc, json_island, note_html, page_html
 from .report_page_card import (
@@ -55,11 +54,6 @@ class Report:
 
     page: str
     findings: ReportFindings
-
-
-def _compares(inputs: PageInputs) -> bool:
-    """Return True when the run holds conditions to compare."""
-    return len({f.labels[0] for f in inputs.manifest.files}) > 1
 
 
 def _too_large(page: str, limit: int | None = None) -> int:
@@ -143,7 +137,7 @@ def _recorded(inputs: PageInputs, rows: Sequence[Row]) -> ReportFindings:
     unread = [f"{words(section)['title']} {why}." for section, why in unchecked(list(rows))]
     sizes = [a for _, a in warned if a.about.code == NO_SIZE and not a.compare]
     unread += [f"{a.title}. {a.found}" for a in sizes]
-    unread += [f"{NO_CHECK} {what}." for what in (not_looked_for(), *unseen(inputs))]
+    unread += [f"{NO_CHECK} {what}." for what in unseen(inputs)]
     return ReportFindings(findings_of(inputs, [a for _, a in warned]), tuple(unread))
 
 
@@ -197,8 +191,9 @@ def _html(
     found = [a for _, a in sorted((p for r in rows for p in (*r.warned, *r.noted)),
                                   key=lambda pair: pair[0])]  # fmt: skip
     summary, seen = shown == "summary", [r for r in rows if r.shown]
-    first, every = first_part(rows, _compares(inputs), linked=not summary)
-    left = unchecked_part(rows, (not_looked_for(), *unseen(inputs)), linked=not summary)
+    compares = len({f.labels[0] for f in inputs.manifest.files}) > 1
+    first, every = first_part(rows, compares, linked=not summary)
+    left = unchecked_part(rows, unseen(inputs), linked=not summary)
     sections = {
         "first": plain_section("first", first + _left_out(inputs) + extra, every),
         "unchecked": plain_section("unchecked", *left),

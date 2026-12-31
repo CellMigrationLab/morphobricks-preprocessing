@@ -9,6 +9,7 @@ stacks = "{stacks} a Z-stack: {z_count} slices."
 together = """
 The time points of one film belong together: they are neither repeats nor separate images, so count
 the film once."""
+blur_in_part = "blur in only part of an image (a gap between the cells gives the same values)"
 blurred_times = "blurred or shifted time points: play the films"
 lost_slices = "slices lost in the stacks before they were projected: go through the slices of some stacks"
 colour_zero = "signal cut off at 0 in colour images"
