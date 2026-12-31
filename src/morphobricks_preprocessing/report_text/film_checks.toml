@@ -1,5 +1,8 @@
 # The findings on films: dark time points, and signal that changes slowly.
 
+films = "films"
+all = "All"
+became = ["dimmer", "brighter"]
 every_film = "every film"
 in_repeats = ", in {part} of {word} repeat {shown}"
 count_of = "{count} of the {n}"

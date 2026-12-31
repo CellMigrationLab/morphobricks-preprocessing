@@ -16,8 +16,9 @@ In {where}, the bright area is much larger (at least {outlined_area_fold_limit:g
 outlines of {mask}. This can be normal (a stain larger than the outline), or objects are missed
 everywhere: a few images show which."""
 not_checked_why = """
-missing outlines were not looked for in {where}: fewer than {least} images can be used there. An image can be used when it
-has one slice and one time point, a clear stain, and outlines that follow the stain."""
+missing outlines were not looked for in {where}: fewer than {least} images can be used there."""
+can_be_used = """
+An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain."""
 missed_title = "Many {masks} may have no outline in {where}"
 missed_title_more = ", and many {masks} in {where}"
 missed_found = """

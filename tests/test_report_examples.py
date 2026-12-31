@@ -55,8 +55,8 @@ def _claims_what_ran(rows) -> None:
             continue
         said = answer_text(row).removesuffix(row.part.answer) if row.part.answer else ""
         if not (cover.done or cover.partly):
-            assert row.mark == "none" and " found (" not in said, said
-        claimed = said.split(" found")[0] if " found" in said else ""
+            assert row.mark == "none" and "not found: " not in said, said
+        claimed = said.partition("not found: ")[2].partition(". ")[0]
         for part, check in checks.items():
             assert cover.parts is None or part in cover.parts or check not in claimed, said
         assert row.mark != "ok" or not cover.unmade and cover.done == cover.total, said

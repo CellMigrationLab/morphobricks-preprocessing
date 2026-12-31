@@ -1,5 +1,6 @@
 # The findings on signal cut off at 0, and what the checks of single images found in each image.
 
+blurred_repeat = "{names} {n:looks/look} less sharp than the other repeats in {channels}"
 z_stacks_in_3d = "Z-stacks kept in 3-D"
 zeros_columns = ["image", "channel", "pixels at 0"]
 zeros_note = """

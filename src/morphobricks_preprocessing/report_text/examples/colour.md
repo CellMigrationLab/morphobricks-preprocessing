@@ -58,6 +58,8 @@ Data (CSV)
 
 Every biological repeat has the number of images the description declares.
 
+The folders were confirmed as biological repeats on 2026-01-01.
+
 ## What should I look at first?
 
 1 thing to check.
@@ -66,7 +68,7 @@ Every biological repeat has the number of images the description declares.
 
 No single image is named by a check (12 images). The findings on whole repeats, conditions or the experiment concern more images.
 
-Looked for and not found: large differences in brightness between the repeats of a condition; images with too many saturated pixels and images with a weak signal cut off at 0; mask files that do not fit their images and outlines that follow no channel; images with much less tissue than the others
+Looked for and not found: a large difference in brightness between the repeats of a condition; an image with too many saturated pixels; a mask file that does not fit its image, and outlines that follow no channel; an image with much less tissue than the others, and an image that is nearly all tissue or shows no clear glass
 
 Not checked, or only in part: Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
@@ -154,7 +156,7 @@ tumour | patient3 | not described | R, G, B | none | 2
 
 ## Are my repeats and conditions imaged alike? ✅ Nothing to check
 
-No large differences in brightness between the repeats of a condition found (12 of 12 images). The settings of the microscope were not read, and no difference between conditions is judged here. All repeats of a condition are about equally bright.
+Looked for and not found: a large difference in brightness between the repeats of a condition (12 of 12 images). The settings of the microscope were not read, and no difference between conditions is judged here. All repeats of a condition are about equally bright.
 
 R
 
@@ -540,7 +542,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the signal too bright or cut off? ✅ Nothing to check
 
-No images with too many saturated pixels or images with a weak signal cut off at 0 found (12 of 12 images). Whether the signal is too weak was not checked.
+Looked for and not found: an image with too many saturated pixels (12 of 12 images). Whether the signal is too weak was not checked.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
@@ -1846,11 +1848,11 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ➖ Partly checked
 
-No image is there twice: no same file found. Same pixels and same field were not looked for: colour images have no such check.
+Looked for and not found: the same file twice. Not looked for: the same pixels twice, and the same field twice. The reason: colour images have no such check.
 
 ## Do the masks belong to these images? Nothing found
 
-No mask files that do not fit their images or outlines that follow no channel found (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
+Looked for and not found: a mask file that does not fit its image, and outlines that follow no channel (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
 
 colour image · green: left out by the mask
 
@@ -1934,7 +1936,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Was the tissue found well? ✅ Nothing to check
 
-No images with much less tissue than the others found (12 of 12 images). Whether the edge of the tissue is right was not checked. Tissue covers 2 % to 37 % of an image.
+Looked for and not found: an image with much less tissue than the others, and an image that is nearly all tissue or shows no clear glass (12 of 12 images). Whether the edge of the tissue is right was not checked. Tissue covers 2 % to 37 % of an image.
 
 colour image
 

@@ -106,9 +106,9 @@ def test_two_swapped_channels_give_one_mutual_swap():
     (issue,) = report.validation_issues()
     assert issue.code == POSSIBLE_CHANNEL_SWAP and not issue.is_error
     assert issue.paths == ("ctrl/rep2/t1",)
-    assert "channels DAPI and GFP look swapped" in issue.message
+    assert "channels DAPI and GFP look exchanged" in issue.message
     assert issue.message.count("distance") == 2  # both channels' distances are given
-    assert "swapped" in issue.message and "nearest" not in issue.message.casefold()
+    assert "exchanged" in issue.message and "nearest" not in issue.message.casefold()
 
 
 def test_a_dim_channel_is_unlike_the_others_but_no_swap():
@@ -124,7 +124,7 @@ def test_a_dim_channel_is_unlike_the_others_but_no_swap():
     (issue,) = report.validation_issues()
     assert issue.code == CHANNEL_UNLIKE_OTHERS
     assert "its level and brightness and contrast differ" in issue.message
-    assert "swapped" not in issue.message
+    assert "exchanged" not in issue.message
 
 
 def test_an_all_zero_channel_is_unlike_the_others():

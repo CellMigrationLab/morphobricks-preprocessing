@@ -18,18 +18,18 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from statistics import median
 
-from .image_check_limits import LEAST_STRUCTURE, LESS_SHARP_SHARE, REPEAT_LESS_SHARP_SHARE
+from .image_check_limits import LEAST_STRUCTURE, LESS_SHARP_SHARE
 from .image_checks_model import CheckResult, Flag, result_of
 from .image_groups import (
-    Group,
+    Values,
     compared,
     few_reasons,
+    measured,
     single_images,
     typical_of,
     unavailable,
 )
 from .image_qc import ImageQc
-from .image_qc_table import IDENTITY
 from .report_page_model import PageInputs
 
 LESS_SHARP, REPEAT = "image_less_sharp", "repeat_less_sharp"
@@ -52,16 +52,10 @@ def sharpness(qc: ImageQc) -> float | None:
     return (near - 1 + qc.tenengrad / qc.normalized_variance) / (near - far)
 
 
-def sharpness_by_group(inputs: PageInputs) -> dict[Group, dict[str, float]]:
+def sharpness_by_group(inputs: PageInputs) -> Values:
     """Return the sharpness of each image that can be compared, by group."""
     reasons = single_images(inputs.manifest.files, inputs.manifest.image_type)
-    condition, repeat = IDENTITY.index("condition"), IDENTITY.index("biological_repeat")
-    groups: dict[Group, dict[str, float]] = defaultdict(dict)
-    for row in inputs.qc_rows or ():
-        if row.relative_path not in reasons and (value := sharpness(row.qc)) is not None:
-            key = (row.identity[condition], row.identity[repeat], row.key[1])
-            groups[key][row.relative_path] = value
-    return groups
+    return measured(inputs, sharpness, reasons)
 
 
 def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckResult]:
@@ -105,7 +99,7 @@ def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
         for f in inputs.manifest.files
         if f.relative_path not in judged
     }
-    return *found, result_of(REPEAT, images, {**left, **reasons}, flags, REPEAT_LESS_SHARP_SHARE)
+    return *found, result_of(REPEAT, images, {**left, **reasons}, flags, LESS_SHARP_SHARE)
 
 
 def least_sharp(inputs: PageInputs) -> list[Flag]:
@@ -117,9 +111,7 @@ def least_sharp(inputs: PageInputs) -> list[Flag]:
     return _less_sharp({g: v for g, v in groups.items() if len(v) >= least}, float("inf"))[:1]
 
 
-def _less_sharp(
-    groups: dict[Group, dict[str, float]], limit: float = LESS_SHARP_SHARE
-) -> list[Flag]:
+def _less_sharp(groups: Values, limit: float = LESS_SHARP_SHARE) -> list[Flag]:
     """Return a flag for each image and channel under the limit, the least sharp first."""
     flags = []
     for (_, _, channel), values in groups.items():
@@ -135,7 +127,7 @@ def _less_sharp(
     return sorted(flags, key=lambda f: (f.score, f.images, f.channel))
 
 
-def _repeats(groups: dict[Group, dict[str, float]]) -> tuple[list[Flag], set[str]]:
+def _repeats(groups: Values) -> tuple[list[Flag], set[str]]:
     """Return a flag for each repeat and channel under the limit, and the images compared.
 
     A flag names the repeat's images; ``typical`` is the middle image of the other repeats.
@@ -149,7 +141,7 @@ def _repeats(groups: dict[Group, dict[str, float]]) -> tuple[list[Flag], set[str
             continue
         judged |= set(values)
         usual = median(median(v.values()) for v in others)
-        if usual > 0 and (share := median(values.values()) / usual) < REPEAT_LESS_SHARP_SHARE:
+        if usual > 0 and (share := median(values.values()) / usual) < LESS_SHARP_SHARE:
             every = {path: value for v in others for path, value in v.items()}
             flags.append(
                 Flag(

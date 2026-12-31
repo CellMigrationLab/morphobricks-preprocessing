@@ -69,3 +69,17 @@
 - PDFs of plots keep letters of 6 pt or more, and say their width. The scale bar has a dark outline, on the page and in
   saved pictures.
 - Words: "exchanged" for channels, "biological repeat", and the title of a finding instead of its code.
+- What was looked for and not found is said verb first and in plain words ("Looked for and not found: exchanged
+  channels, and a channel unlike itself in other wells or dishes"), the same way in every section.
+- An image, or a repeat, is less sharp when it has under half of the usual fine detail (images: 60 % before).
+- Colour images that are nearly all tissue, or whose empty glass is not found or not sure, are warnings:
+  `nearly_all_tissue`, `no_glass_found`, `glass_not_sure`.
+- Masks that lie inside one another in a circle, and separate outlines that all have one number, are findings of the
+  section on objects.
+- Details: when the folders were confirmed as repeats, what two repeats cannot tell, and how far each channel is
+  from the same one in the other wells or dishes.
+- Channels that look exchanged and channels unlike themselves are two findings, each with its number of wells or
+  dishes. The other wells of a repeat are in question only when half of its wells or more look exchanged; fewer come
+  after the findings on whole repeats.
+- Short answers stay short with many conditions: three names at most, and the values of each condition in Details.
+- A repeat less sharp than the others is named, with its channels.

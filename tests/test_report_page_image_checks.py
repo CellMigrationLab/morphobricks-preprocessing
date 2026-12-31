@@ -119,11 +119,12 @@ def test_few_or_many_cells_are_named_only_where_every_channel_agrees(monkeypatch
     def reason(dna, actin, flag=asked):
         areas = {("g", "DNA"): {"a": dna, **usual}, ("g", "ACTIN"): {"a": actin, **usual}}
         monkeypatch.setattr(report_page_image_checks, "measured", lambda *_: areas)
+        page.kept.clear()
         return density(page, flag)
 
     counts = SimpleNamespace(objects={"a": 40, "b": 42, "c": 44})
     files = tuple(SimpleNamespace(relative_path=p, labels=("g", "r", "single")) for p in "abc")
-    page = SimpleNamespace(manifest=SimpleNamespace(files=files))
+    page = SimpleNamespace(manifest=SimpleNamespace(files=files), kept={})
     monkeypatch.setattr(report_page_image_checks, "object_counts", lambda _: ([], []))
 
     assert reason(0.1, 0.2) == "few" and reason(0.6, 0.8) == "crowded"

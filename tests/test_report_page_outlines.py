@@ -16,9 +16,10 @@ import pytest
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.mask_follow import Follows, ImageFollow, Separation
-from morphobricks_preprocessing.mask_scan import MaskReport, PairRelation
+from morphobricks_preprocessing.mask_scan import MaskReport, MaskTypeSummary, PairRelation
 from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_card import answer_text
 from morphobricks_preprocessing.report_page_mask_shots import (
     DOUBTED,
     IN_DOUBT,
@@ -103,6 +104,17 @@ def experiment(inputs, bright, *, value=0.9, each=EACH, objects=20, clear=0.8):
         qc_rows=tuple(rows),
         follows=Follows(tuple(follows), len(every), len(every)),
         masks=masks,
+    )
+
+
+def test_the_answer_stays_short_with_sixty_conditions(inputs):
+    few = experiment(inputs, {f"BRD-K{i:08d}-001-02-5": 1.1 for i in range(60)}, each=2)
+    row = row_of(few, "objects")
+    said = answer_text(row)
+    assert "and 57 more" in said or "every condition" in said
+    assert len(said) < 520, said
+    assert (
+        "An image can be used when" not in said and "An image can be used when" in row.part.details
     )
 
 
@@ -369,7 +381,9 @@ def pairs(page, alone, *, one=100, several=0, relation="inside"):
         for i, f in enumerate(page.manifest.files)
     )
     relation = PairRelation("Nuclei", "Cells", relation, True, evidence)
-    report = replace(page.masks.relationships, pairs=(relation,), partners=partners)
+    types = {n: MaskTypeSummary(n, "instances", EACH, EACH, 1.0) for n in ("Nuclei", "Cells")}
+    report = page.masks.relationships
+    report = replace(report, types=types, pairs=(relation,), partners=partners)
     return replace(page, masks=replace(page.masks, relationships=report))
 
 

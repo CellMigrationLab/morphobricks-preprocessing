@@ -72,6 +72,8 @@ Data (CSV)
 
 Every biological repeat has the number of images the description declares.
 
+The folders were confirmed as biological repeats on 2026-01-01.
+
 ## What should I look at first?
 
 6 things to check, the most serious first.
@@ -92,7 +94,7 @@ Before you compare conditions: each of these can look like a difference between 
 
 1 of 12 images is named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images. Most checks of single images were not made in this run.
 
-Looked for and not found: mask files that do not fit their images
+Looked for and not found: a mask file that does not fit its image
 
 Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Is the signal too bright or cut off?; Which images are unlike the others?; Is any image there twice?
 
@@ -118,7 +120,7 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
-2 things to check: Give the pixel size: 1 of 12 images has none; Missing pixel size. Every image has 160 × 160 pixels (height × width). The pixel size is not known for all. The slices are 1 to 2 µm apart, where it is known (11 of 12).
+2 things to check: Give the pixel size: 1 of 12 images has none; missing pixel size. Every image has 160 × 160 pixels (height × width). The pixel size is not known for all. The slices are 1 to 2 µm apart, where it is known (11 of 12).
 
 ### What to do
 
@@ -200,7 +202,7 @@ drug | day3 | not described | Tubulin | none | 2
 
 ## Are the Z step and time step the same in all imaging units? ⚠️ Please check
 
-2 things to check: Give the Z step: 1 of 12 Z-stacks has none; The distance between slices (Z step) differs. Z step: 1 micrometre, 1 micrometre, not recorded, 2 micrometres.
+2 things to check: Give the Z step: 1 of 12 Z-stacks has none; the distance between slices (Z step) differs. Z step: 1 micrometre, 1 micrometre, not recorded, 2 micrometres.
 
 condition | biological repeat | well or dish | images | Z step
 
@@ -330,7 +332,7 @@ No measure of single images was recorded: Z-stacks kept in 3-D have none.
 
 ## Is any image there twice? ➖ Partly checked
 
-No image is there twice: no same file found. Same pixels and same field were not looked for: Z-stacks kept in 3-D have no such check.
+Looked for and not found: the same file twice. Not looked for: the same pixels twice, and the same field twice. The reason: Z-stacks kept in 3-D have no such check.
 
 ## Are my Z-stacks complete? ⚠️ Please check
 
@@ -520,7 +522,7 @@ Z-stacks, each by one slice and its maximum projection along Z. In order: Slice 
 
 ## Do the masks belong to these images? Nothing found
 
-No mask files that do not fit their images found (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
+Looked for and not found: a mask file that does not fit its image (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -560,7 +562,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ⚠️ Please check
 
-Objects cut by the first or last slice: Cells, 9 of 99. Missing outlines were not looked for in Cells in every condition: fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain. The number of outlines was not compared between the images: no value to compare. Outlines of Cells in the middle image (lowest to highest): DMSO 9 (0 to 9); drug 9.
+Objects cut by the first or last slice: Cells, 9 of 99. Missing outlines were not looked for in Cells in every condition: fewer than 5 images can be used there. The number of outlines was not compared between the images: no value to compare. Outlines of Cells in the middle image (lowest to highest): DMSO 9 (0 to 9); drug 9.
 
 This figure needs JavaScript; its numbers are in the table below it.
 

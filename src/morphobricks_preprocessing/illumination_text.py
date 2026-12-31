@@ -29,7 +29,6 @@ say = texts("light")
 WHY = say("why", light_fewest=LIGHT_FEWEST, min_side=MIN_SIDE)
 """Why a group is not assessed, by reason."""
 
-NOT_IN_RUN = say("not_in_run")
 NOTHING = say("nothing", percent=100 * (1 - CORNER_LIMIT))
 NOTHING_SOME = say("nothing_some")
 """The same where some repeats have too few images for all of it (:data:`FEW_IMAGES`)."""
@@ -235,7 +234,6 @@ __all__ = [
     "LIMITS",
     "MEANING",
     "NOTHING",
-    "NOT_IN_RUN",
     "Observation",
     "what_to_do",
     "WHY",

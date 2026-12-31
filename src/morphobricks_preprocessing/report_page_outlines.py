@@ -29,7 +29,7 @@ from .mask_follow import FOLLOWS, WITHIN
 from .outline_checks import AlonePair, alone_pairs, alone_share
 from .report_kit import folded, list_html, note_html, table_html
 from .report_limits import ReportLimits
-from .report_page_design import condition_text, named
+from .report_page_design import condition_text, in_conditions, named
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_mask_shots import COLOURS, drawn_mask, in_doubt, mask_channel, mask_files
 from .report_page_model import About, Action, PageInputs, Shot
@@ -159,8 +159,11 @@ def uncovered_line(inputs: PageInputs, masks: Iterable[str]) -> str:
     )
 
 
-def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
-    """Return in which conditions missing outlines were not looked for, and why; else empty."""
+def not_compared(inputs: PageInputs, masks: Iterable[str], whole: bool = True) -> str:
+    """Return in which conditions missing outlines were not looked for, and why; else empty.
+
+    Without ``whole``, for the short answer: three conditions at most, without their numbers.
+    """
     groups: dict[tuple[str, ...], list[Missing]] = {}
     if len({f.labels[0] for f in inputs.manifest.files}) > 1:
         for m in outlined(inputs, masks):
@@ -175,11 +178,14 @@ def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
         + (
             say("every_condition")
             if every <= set(conditions)
-            else named([f"{inputs.condition(c)} ({_usable(those, c)})" for c in conditions])
+            else ", ".join(f"{inputs.condition(c)} ({_usable(those, c)})" for c in conditions)
+            if whole
+            else in_conditions([inputs.condition(c) for c in conditions])
         )
         for conditions, those in groups.items()
     )
-    return say("not_checked_why", where=where, least=least)
+    said = say("not_checked_why", where=where, least=least)
+    return f"{said} {say('can_be_used')}" if whole else said
 
 
 def _usable(those: Sequence[Missing], condition: str) -> str:
@@ -277,7 +283,7 @@ def missing_steps(inputs: PageInputs, found: Sequence[Missing]) -> tuple[str, ..
 
 
 def _named_conditions(inputs: PageInputs, found: Sequence[Missing]) -> str:
-    return named([inputs.condition(c) for c in _conditions(found)])
+    return in_conditions([inputs.condition(c) for c in _conditions(found)])
 
 
 def _conditions(found: Sequence[Missing]) -> list[str]:

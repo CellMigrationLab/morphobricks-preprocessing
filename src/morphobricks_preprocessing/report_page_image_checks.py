@@ -26,7 +26,7 @@ from .image_twice import SAME_FIELD
 from .image_type import RGB
 from .manifest_volume import VOLUME
 from .report_kit import note_html, table_html
-from .report_page_design import named
+from .report_page_design import in_conditions, named
 from .report_page_model import About, Action, PageInputs
 from .report_page_objects import beside, object_counts, percent_text
 from .report_page_repeats import measure_name
@@ -36,6 +36,7 @@ from .zero_cut import ZeroCut
 
 say = texts("image_checks")
 
+AREAS = "areas"
 AREA = 1.25
 """Times the stained area of the typical image from which, in every channel, an image is crowded; as
 many times less, it holds few cells."""
@@ -120,7 +121,9 @@ def density(inputs: PageInputs, flag: Flag) -> str:
     """
     if not {BRIGHTNESS, "amount", "texture"} <= set(flag.questions):
         return "none"
-    areas = measured(inputs, "foreground_fraction", ()).values()
+    if AREAS not in inputs.kept:
+        inputs.kept[AREAS] = measured(inputs, "foreground_fraction", ())
+    areas = inputs.kept[AREAS].values()
     ratios = [of[flag.images[0]] / median(of.values()) for of in areas
               if flag.images[0] in of and median(of.values())]  # fmt: skip
     if not ratios or (min(ratios) < AREA and max(ratios) > 1 / AREA) or _as_many(inputs, flag):
@@ -213,6 +216,19 @@ def stands_out_table(inputs: PageInputs) -> str:
     return table_html(say("stands_out_columns"), rows, whole=True) if rows else ""
 
 
+def _blurred_title(inputs: PageInputs, result: CheckResult) -> str:
+    """Return which repeats are less sharp, and in which channels."""
+    labels = {f.relative_path: f.labels for f in inputs.manifest.files}
+    places = {inputs.place(labels[flag.images[0]])[:2] for flag in result.flags}
+    every = {inputs.condition(condition) for condition, *_ in labels.values()}
+    repeats = sorted({repeat for _, repeat in places})
+    if len(places) < len(repeats) * len(every):  # not in every condition
+        repeats = [f"{repeat} ({condition})" for condition, repeat in sorted(places)]
+    channels = list(dict.fromkeys(flag.channel for flag in result.flags))
+    names = in_conditions(repeats)
+    return say("blurred_repeat", names=names, n=len(repeats), channels=named(channels))
+
+
 def image_cards(inputs: PageInputs) -> list[Action]:
     """Return the finding of each check of single images that names something."""
     checks, found = image_checks(inputs), []
@@ -223,7 +239,8 @@ def image_cards(inputs: PageInputs) -> list[Action]:
     ):
         table = _unlike_table if result.code == UNLIKE else flag_table
         if card := finding(result, table(inputs, result)):
-            found.append(card)
+            blurred = result.code == REPEAT
+            found.append(replace(card, title=_blurred_title(inputs, result)) if blurred else card)
     return found
 
 

@@ -19,7 +19,7 @@ title = "What should I look at first?"
 [read]
 title = "Were all my images read, with the right size?"
 assumes = "the pixel size in the files, or the one you gave, is that of the microscope."
-checks = { files = "unreadable image files", size = "differences in image size or pixel size" }
+checks = { files = "an image file that cannot be read", size = "a difference in image size or pixel size" }
 
 [channels]
 title = "Are the channels tagged correctly?"
@@ -27,13 +27,13 @@ gap = "One stain leaking into another channel was not looked for."
 assumes.wells = """
 most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen."""
 absent = "Channels: the images have only one, or are colour images, so none can be exchanged."
-checks = { wells = "channels unlike the same channel in the other wells or dishes", images = "images with exchanged channels" }
+checks = { images = "exchanged channels", wells = "a channel unlike itself in other wells or dishes" }
 
 [steps]
 title = "Are the Z step and time step the same in all imaging units?"
 assumes = "the steps written in the files are those of the microscope."
 absent = "Z step and time step: no file of this run holds several slices or time points."
-checks = { z = "differences in Z step or number of slices", t = "differences in time step or number of time points" }
+checks = { z = "a difference in Z step or number of slices", t = "a difference in time step or number of time points" }
 
 [alike]
 title = "Are my repeats and conditions imaged alike?"
@@ -42,14 +42,14 @@ The settings of the microscope were not read, and no difference between conditio
 assumes = """
 all repeats were imaged with the same settings, which this page cannot see: equal brightness does not
 prove it. Only then does a difference come from the staining or the biology."""
-checks = { brightness = "large differences in brightness between the repeats of a condition", focus = "less sharp repeats" }
+checks = { brightness = "a large difference in brightness between the repeats of a condition", focus = "a repeat less sharp than the others" }
 
 [light]
 title = "Is the light even across the image?"
 gap = "A tilted sample can look the same as uneven light."
 assumes = """
 the sample lies at another place in each image, so that what stays at one place is the light."""
-checks = { corners = "dark corners", shadows = "fixed shadows" }
+checks = { corners = "dark corners", shadows = "a fixed shadow" }
 
 [focus]
 title = "Is every image in focus?"
@@ -57,41 +57,39 @@ gap = "Blur in a part of an image was not looked for."
 assumes = """
 most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one
 that all images share, is mostly missed."""
-checks = { blur = "images less sharp than the others" }
+checks = { blur = "an image less sharp than the others" }
 
 [bright]
 title = "Is the signal too bright or cut off?"
 gap = "Whether the signal is too weak was not checked."
 assumes = "a signal is cut off only at 0 and at the highest value the files or the camera can hold."
-checks = { high = "images with too many saturated pixels", zero = "images with a weak signal cut off at 0" }
+checks = { high = "an image with too many saturated pixels", zero = "a weak signal cut off at 0" }
 
 [unlike]
 title = "Which images are unlike the others?"
 assumes = """
 most images of a repeat are good. An image is only compared with the others of its condition and
 repeat."""
-checks = { unlike = "images unlike the others of their repeat" }
+checks = { unlike = "an image unlike the others of its repeat" }
 
 [twice]
 title = "Is any image there twice?"
 assumes = { field = "the bright spots of two different fields never lie in the same pattern." }
-checks = { file = "same file", pixels = "same pixels", field = "same field" }
-listed = "images that are there twice"
-lead = "No image is there twice: no"
+checks = { file = "the same file twice", pixels = "the same pixels twice", field = "the same field twice" }
 
 [films]
 title = "Does the brightness of my films stay the same?"
 gap = "Drift, focus and repeated time points were not looked for."
 assumes = "the light and the exposure stayed the same through each film."
 absent = "Films: this run has none."
-checks = { time = "films with a dark time point or a steady change of brightness" }
+checks = { time = "a film with a dark time point or a steady change of brightness" }
 
 [stacks]
 title = "Are my Z-stacks complete?"
 gap = "Signal lost with depth was not checked."
 assumes = "the number of slices in the files is that of the microscope."
 absent = "Z-stacks: this run keeps none in 3-D."
-checks = { copies = "slices that copy the one before" }
+checks = { copies = "a slice that copies the one before" }
 
 [masks]
 title = "Do the masks belong to these images?"
@@ -100,21 +98,21 @@ assumes = """
 each mask has the name of its own image, and most masks of a type are right: only then can the page
 point out a wrong one."""
 absent = "Masks: this run has none."
-checks = { files = "mask files that do not fit their images", follow = "outlines that follow no channel" }
+checks = { files = "a mask file that does not fit its image", follow = "outlines that follow no channel" }
 
 [objects]
 title = "Are my objects outlined and whole?"
 gap = "Merged, split and missing objects were not looked for."
 assumes = "each outline is one object, and every object has one."
 absent = "Outlines of objects: this run has no mask of objects."
-checks = { empty = "images without outlines", missing = "conditions with missing outlines", partner = "objects without a partner", number = "unusual numbers of outlines" }
+checks = { empty = "an image without outlines", missing = "a condition with missing outlines", partner = "objects without a partner", number = "an unusual number of outlines" }
 
 [tissue]
 title = "Was the tissue found well?"
 gap = "Whether the edge of the tissue is right was not checked."
 assumes = "the glass is brighter than the tissue, and the images of a repeat hold about as much tissue."
 absent = "Tissue: this run has no colour images."
-checks = { share = "images with much less tissue than the others" }
+checks = { share = "an image with much less tissue than the others", glass = "an image that is nearly all tissue or shows no clear glass" }
 
 [unchecked]
 title = "What was not checked?"

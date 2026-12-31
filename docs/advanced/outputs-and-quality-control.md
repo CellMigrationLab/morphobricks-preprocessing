@@ -150,13 +150,14 @@ Read it as a description, not a verdict:
   in three questions or more (brightness, evenness, amount of stain, stain against background, texture). Those that
   stand out in one or two are in the details. Where more than half of the images of a repeat would be named, none
   is: what is usual there is not known, and the details say so.
-- A tick names what was checked ("No films with a dark time point or a steady change of brightness found (6 of 6 films)") and what was not. It never says that
-  the images are right.
+- A tick names what was checked ("Looked for and not found: a film with a dark time point or a steady change of
+  brightness (6 of 6 films)") and what was not. It never says that the images are right.
 - **One image that changes its repeat**: when repeats differ less than the limit without an image that another
   check names, the difference is a note with a link to that image, and no warning about the repeat. The run
   still records it.
-- **Channels that may be exchanged** in some wells of a repeat: the other wells of that repeat were probably imaged
-  the same way, so they are listed too. Look at them before you correct anything.
+- **Channels that look exchanged** in half of the wells of a repeat or more: its other wells were probably imaged
+  the same way, so they are listed too. Look at them before you correct anything. In fewer wells, the finding is
+  about these wells only: a nearly empty well can look like it.
 - The time points of one recording belong together: they are neither repeats nor separate images.
 - Every fold includes the camera's offset and the background, so the true fold above the background
   is usually larger.
@@ -268,6 +269,9 @@ image and never stops a run. Preprocessing records histograms; it does not norma
 | `saturated_image` | More pixels than `saturation_limit` are saturated. | Exposure; saturated intensities cannot be recovered. |
 | `saturated_signal` | More than 5 % (`saturated_signal_limit`) of the signal, the pixels above the image's own threshold, are saturated. A stain that covers little of the image can lose its brightest part while `saturated_image` stays silent. | Exposure; do not compare intensities in that image. |
 | `tissue_mostly_lost` | A colour image has less than half (`lost_tissue_limit`) the tissue of the other images of its repeat. | Tissue torn off, folded or out of the field. |
+| `nearly_all_tissue` | 95 % or more of a colour image is taken as tissue. | Right only without empty glass; else a white border, glare or uneven light counts as tissue. |
+| `no_glass_found` | No clear area of empty glass was found in a colour image. | Its palest tissue may be left out as glass. |
+| `glass_not_sure` | Much of a colour image is pure white, and a darker, even area was taken as the glass. | If the white is the glass, pale tissue is missing. |
 | `no_intensity_spread` | An image has no intensity spread in a channel. | A blank or failed channel. |
 | `channel_unlike_others`, `possible_channel_swap`, `ambiguous_channel_swap` | A channel does not look like the same channel elsewhere, or two channels look exchanged. | The channel order of that acquisition and your channel list. |
 | `narrow_histogram_range` | A channel's central range (1st to 99.8th percentile) covers fewer bins than `min_central_bins`; only for histograms that are not exact. | The bit depth, the exposure and the `histogram_range` setting. |

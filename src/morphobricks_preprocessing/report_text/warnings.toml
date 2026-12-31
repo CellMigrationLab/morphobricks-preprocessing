@@ -451,6 +451,28 @@ Open the image: was the tissue torn off, folded or out of the field? If so, you 
 image out, or say that only what is left was measured. If the sample is small, or this field has \
 little tissue, it is as good as the others."""
 
+[nearly_all_tissue]
+message = """
+Image {image}: {share:.3g} % of it is taken as tissue. That is right only if it shows almost no empty \
+glass. A white border, strong glare or uneven light can make the glass count as tissue."""
+action = "Open the image: is it tissue nearly everywhere? If not, look at its tissue mask before you use it."
+
+[no_glass_found]
+message = """
+Image {image}: no clear area of empty glass was found, so its palest tissue may be left out as if it \
+were glass."""
+action = """
+Look at the tissue mask of this image: is pale tissue missing? Next time, image an area that includes \
+some empty glass."""
+
+[glass_not_sure]
+message = """
+Image {image}: much of it is pure white, and a darker, even area was taken as the empty glass. That is \
+right if the white is filling or a border. If the white is the glass, pale tissue is missing."""
+action = """
+Look at the tissue mask of this image: is pale tissue missing? If so, draw the mask yourself or use \
+your own."""
+
 [partial_channel_coverage]
 message = """
 Some biological repeats have a channel in only some of their wells or dishes (partial presence). \

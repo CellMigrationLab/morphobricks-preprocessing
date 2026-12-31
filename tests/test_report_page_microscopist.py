@@ -15,6 +15,8 @@ from morphobricks_preprocessing.channel_identity_model import (
 )
 from morphobricks_preprocessing.illumination import CORNER_LIMIT
 from morphobricks_preprocessing.image_check_limits import LIGHT_CORNER
+from morphobricks_preprocessing.image_type import RGB
+from morphobricks_preprocessing.mask_scan import MaskReport, MaskTypeSummary, PairRelation
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_card import answer_text, first_part, section_html
 from morphobricks_preprocessing.report_page_coverage import COVERED
@@ -22,7 +24,8 @@ from morphobricks_preprocessing.report_page_design import named_projections
 from morphobricks_preprocessing.report_page_experiment import _units_table, steps_part
 from morphobricks_preprocessing.report_page_illumination import _picture
 from morphobricks_preprocessing.report_page_imaging import counts_title, differs_within_only
-from morphobricks_preprocessing.report_page_model import About, Action, Coverage, Part
+from morphobricks_preprocessing.report_page_mask_files import kind_cards
+from morphobricks_preprocessing.report_page_model import About, Action, Coverage, MaskPage, Part
 from morphobricks_preprocessing.report_page_one_image import (
     ONE_IMAGE,
     of_named_images,
@@ -47,8 +50,8 @@ def test_a_mark_without_a_finding_names_what_was_checked(key):
     section = next(s for s in SECTIONS if s.key == key)
     told = words(section)
     said = answer_text(Row(section, coverage=Coverage(4, 4), part=Part()))
-    lead, *checks = told.get("lead", "No"), *told["checks"].values()
-    assert said.startswith(f"{lead} {checks[0]}") and " found (4 of 4 images)." in said
+    checks = list(told["checks"].values())
+    assert said.startswith(f"Looked for and not found: {checks[0]}") and " (4 of 4 images)." in said
     assert all(check in said for check in checks) and said.endswith(told.get("gap", "images)."))
     for part, check in told["checks"].items():  # only what was looked for is named
         made = Coverage(4, 4, parts=(part,))
@@ -58,10 +61,54 @@ def test_a_mark_without_a_finding_names_what_was_checked(key):
     assert none == "Not checked: why."
 
 
+def test_a_second_finding_follows_in_a_small_letter_unless_it_starts_with_a_name(inputs):
+    light = next(s for s in SECTIONS if s.key == "light")
+    titles = [
+        "Uneven light",
+        "Repeats differ",
+        "Control: dark",
+        "DNA is dark",
+        "Img_1.tif is dark",
+    ]
+    for second in titles[1:]:
+        both = tuple((i, Action(t, "", (), About("x"))) for i, t in enumerate((titles[0], second)))
+        row = Row(light, warned=both, coverage=Coverage(4, 4), names=frozenset({"Control"}))
+        small = second.replace("Repeats", "repeats")
+        assert f"Uneven light; {small}" in answer_text(row)
+    assert set(inputs.manifest.files[0].channel_ids) < row_of(inputs, "light").names
+
+
+def test_only_what_ran_is_said_of_colour_images_and_of_one_image(inputs):
+    colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
+    assert coverage.bright(colour).parts == ("high",)
+    assert "cut off at 0" not in answer_text(row_of(colour, "bright"))
+    light = next(s for s in SECTIONS if s.key == "light")
+    row = Row(light, warned=((1, Action("Uneven", "", (), About("x"))),), coverage=Coverage(1, 1))
+    assert ["whole repeats" in first_part([row], False, n)[0] for n in (1, 2)] == [False, True]
+
+
+def test_masks_in_a_circle_or_with_one_number_are_findings(inputs):
+    def page(kinds, pairs=(), pieces=6.0):
+        types = {n: MaskTypeSummary(n, kind, 4, 4, pieces) for n, kind in kinds.items()}
+        report = MaskReport(images=4, types=types, pairs=pairs)
+        declared = tuple((f"{n}_id", n, "instances") for n in kinds)
+        return replace(inputs, masks=MaskPage(declared=declared, relationships=report))
+
+    ab = PairRelation("a", "b", "inside", True, {})
+    circle = page({"a": "instances", "b": "instances"}, (ab, replace(ab, child="b", parent="a")))
+    (card,) = kind_cards(circle)
+    assert (card.about.code, sorted(card.about.masks)) == ("mask_hierarchy_cycle", ["a_id", "b_id"])
+    (card,) = kind_cards(page({"a": "one_value", "b": "instances"}))
+    assert (card.about.code, card.about.masks) == ("one_number_for_all", ("a_id",))
+    assert card in [a for _, a in row_of(page({"a": "one_value"}), "objects").warned]
+    assert kind_cards(page({"a": "one_value"}, pieces=1.0)) == []  # one object in each image
+    assert kind_cards(inputs) == []
+
+
 def test_the_first_list_names_what_was_checked_and_not_the_question(inputs):
     films = next(s for s in SECTIONS if s.key == "films")
     body, _ = first_part([Row(films, coverage=Coverage(2, 2))], False, 2)
-    assert "films with a dark time point or a steady change of brightness" in body
+    assert "a film with a dark time point or a steady change of brightness" in body
 
 
 def test_a_repeat_that_one_named_image_lifts_is_no_finding_of_its_own(inputs):
@@ -177,7 +224,7 @@ def test_one_image_is_said_to_be_read_and_nothing_to_be_compared(inputs):
     assert coverage.read(one).parts == ("files",)
     assert (coverage.steps(one).done, coverage.steps(one).total) == (0, 1)
     said = answer_text(row_of(one, "read"))
-    assert "unreadable image files found (1 of 1 image)" in said and "differences" not in said
+    assert "an image file that cannot be read (1 of 1 image)" in said and "difference" not in said
     two = replace(film, relative_path="b.tif")
     two = replace(inputs, manifest=replace(inputs.manifest, files=(film, two)))
     assert coverage.read(two).parts == ("files", "size") and coverage.steps(two).done == 2

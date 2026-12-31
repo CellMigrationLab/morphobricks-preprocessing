@@ -17,6 +17,7 @@ from scipy import ndimage
 
 from described_tree import run_described
 from morphobricks_preprocessing import image_twice, prefill_mapping
+from morphobricks_preprocessing.image_check_limits import LESS_SHARP_SHARE
 from morphobricks_preprocessing.image_checks import (
     beside_text,
     finding,
@@ -40,7 +41,7 @@ from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.mask_scan import MaskReport
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_page import render_report
-from morphobricks_preprocessing.report_page_image_checks import noted_table
+from morphobricks_preprocessing.report_page_image_checks import image_cards, noted_table
 from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_repeat_map import repeat_map
 from morphobricks_preprocessing.report_page_sections import mark
@@ -192,12 +193,20 @@ def test_a_finding_says_what_it_is_about(odd):
     assert "1 pair of images" in card.title and card.steps
 
 
+def test_the_limit_of_the_focus_is_half():
+    """The page, the docs and the check name the same limit."""
+    assert LESS_SHARP_SHARE == 0.5
+
+
 def test_a_repeat_less_sharp_than_the_others_is_named(tmp_path):
     images = usual(count=5)
     images |= {f"ctrl/r3/d1/{i}.tif": taken(field(300 + i), 300 + i, blur=3.0) for i in range(5)}
-    checks = image_checks(checked(tmp_path, images))
+    inputs = checked(tmp_path, images)
+    checks = image_checks(inputs)
     assert named(checks.repeats_less_sharp) == [f"ctrl/r3/d1/{i}.tif" for i in range(5)]
     assert not checks.less_sharp.flags  # each is like the others of its repeat
+    titles = [a.title for a in image_cards(inputs) if a.about.code == "repeat_less_sharp"]
+    assert titles and titles[0].startswith("r3 looks less sharp than the other repeats in ")
 
 
 def test_an_image_with_other_content_stands_out_in_several_questions(tmp_path):

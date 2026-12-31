@@ -12,3 +12,7 @@
 - The tables of the report no longer give pixel sizes with 15 digits, or 177 file names in one line.
 - The page of a run with about 2,000 images keeps its plots: long tables have fewer rows, and large plots show each
   repeat as a summary, instead of no plot at all. It is also made much faster.
+- A channel unlike itself in some wells or dishes is on the page also when the difference between repeats that would
+  explain it is made by one named image.
+- Colour images: a signal cut off at 0 is no longer given as looked for.
+- Pictures of the page are loaded at once, so none is blank while scrolling.

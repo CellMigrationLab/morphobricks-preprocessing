@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from statistics import fmean
 
 from ._report_text import texts
-from .image_check_limits import REPEAT_LESS_SHARP_SHARE
+from .image_check_limits import LESS_SHARP_SHARE
 from .image_checks import image_checks
 from .image_focus import sharpness_by_group
 from .image_groups import Values, measured
@@ -134,7 +134,7 @@ def _comment(
             found[measure, kind].append(say("square", place=place, ratio=_shown(ratio)))
     columns, lines = say("columns"), []
     least = inputs.findings.intensity.settings.min_images
-    reasons = say("unnamed", least=least, limit=REPEAT_LESS_SHARP_SHARE)
+    reasons = say("unnamed", least=least, limit=LESS_SHARP_SHARE)
     for (measure, kind), places in found.items():
         why = reasons.get(kind, reasons["other"])
         lines.append(f"{columns[measure].capitalize()}: {named(places)}. {why}")

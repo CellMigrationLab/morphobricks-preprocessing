@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from ._report_text import texts
 from .image_channels import EXCHANGED
@@ -27,7 +27,6 @@ from .report_page_sections import (
     assumed,
     is_note,
     looked_for,
-    not_looked_for,
     unchecked,
     words,
 )
@@ -51,6 +50,15 @@ def _sentence(text: str) -> str:
     return text + ("" if not text or text.endswith((".", "?", ":")) else ".")
 
 
+def _inside(title: str, names: Collection[str]) -> str:
+    """Return a title as it is written after another: a small letter, but for a name or "DNA"."""
+    first = title.split(" ")[0]
+    keep = first[1:] != first[1:].lower() or not first.isalpha()  # an abbreviation, or a file
+    if keep or any(re.match(rf"{re.escape(name)}\b", title) for name in names if name):
+        return title
+    return title[:1].lower() + title[1:]
+
+
 def _why(row: Row) -> str:
     """Return why not every image was looked at, to end a sentence with."""
     return "; ".join(why.rstrip(".") for why in row.coverage.why)
@@ -66,12 +74,12 @@ def _looked_at(row: Row) -> str:
     cover, unit, told = row.coverage, _unit(row), words(row.section)
     if row.mark == "none":
         return say("none", why=_why(row))
-    clear = say("clear", lead=told.get("lead", say("no")), either=looked_for(row, "or"))
+    clear = say("clear", nothing_in=say("nothing_in"), what=looked_for(row))
     if row.part.clear:
         said = _sentence(row.part.clear)
     elif cover.partly and not cover.where:
-        left = not_looked_for(row)
-        said = say("nothing_but", clear=clear, left=left[:1].upper() + left[1:], why=_why(row))
+        left = looked_for(row, made=False)
+        said = say("nothing_but", clear=clear, left=left, why=_why(row))
         said = said if left else say("nothing_more", clear=clear, why=_why(row))
     elif cover.partly:
         said = say("clear_where", clear=clear, where=cover.where, why=_why(row))
@@ -98,11 +106,12 @@ def answer_text(row: Row) -> str:
     cover, said = row.coverage, ""
     if row.warned:
         titles = [a.title.rstrip(".") for _, a in row.warned]
+        small = [_inside(title, row.names) for title in titles[1:LINES]]
         more = len(titles) - LINES
         said = _sentence(titles[0])
         if len(titles) > 1:
             left = f" {say('more_findings', n=more)}" if more > 0 else ""
-            said = say("several", n=len(titles), titles="; ".join(titles[:LINES])) + left
+            said = say("several", n=len(titles), titles="; ".join([titles[0], *small])) + left
         if cover is not None and cover.done < cover.total:
             said += f" {_not_all(row)}"
     elif cover is not None:
@@ -198,7 +207,7 @@ def _link(row: Row, linked: bool, found: bool = False) -> str:
     One that is not on the page links to the list of what was not checked.
     """
     told = words(row.section)
-    title = esc(told.get("listed") or looked_for(row, "and") if found else told["title"])
+    title = esc(looked_for(row) if found else told["title"])
     return (
         f'<a href="#{row.section.key if row.shown else "unchecked"}">{title}</a>'
         if linked
@@ -233,7 +242,7 @@ def _unnamed(rows: Sequence[Row], images: int) -> str:
     warned = [a for r in rows for _, a in r.warned]
     said = say("named_images", n=len(named), images=plural(images, "image"))
     text = said["some" if 0 < len(named) < images else "all" if named else "none"]
-    if any(not named.intersection(a.about.images) for a in warned):
+    if images > 1 and any(not named.intersection(a.about.images) for a in warned):
         text += f" {say('whole_too')}"
     asked = [r for r in rows if r.section.group == IMAGES and r.coverage and r.coverage.total]
     if len(named) < images and 2 * sum(r.mark == "none" for r in asked) > len(asked):

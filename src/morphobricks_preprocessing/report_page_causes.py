@@ -28,7 +28,11 @@ CAUSES = (
     (TISSUE_MOSTLY_LOST, UNLIKE, "images"),
     (SATURATED_SIGNAL, UNLIKE, "images"),
     *((code, ONE_IMAGE, "images") for code in (SATURATED_SIGNAL, UNLIKE, "image_less_sharp")),
-    ("possible_channel_swap", REPEAT_INTENSITY_SHIFT, "pairs"),  # a repeat and a channel
+    (
+        "possible_channel_swap",
+        REPEAT_INTENSITY_SHIFT,
+        "pairs",
+    ),  # a repeat exchanged in half of it or more, and a channel
     ("ambiguous_channel_swap", REPEAT_INTENSITY_SHIFT, "pairs"),
     ("outlines_may_not_match", "outlines_without_partner", "pairs"),  # an image and its mask
     ("outlines_missing", "outlines_without_partner", "pairs"),  # a mask and a condition

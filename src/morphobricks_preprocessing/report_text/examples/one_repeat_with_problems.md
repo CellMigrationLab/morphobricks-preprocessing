@@ -72,6 +72,8 @@ Data (CSV)
 
 Every biological repeat has the number of images the description declares.
 
+The folders were confirmed as biological repeats on 2026-01-01.
+
 ## What should I look at first?
 
 First: Only one biological repeat per condition: you can describe the conditions, not compare them.
@@ -124,7 +126,7 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
-2 things to check: 1 image or slide file could not be read and is missing from this run (.czi); Give the pixel size: 2 of 16 images have none. Every image has 160 × 160 pixels (height × width). The pixel size is not known for all.
+2 things to check: 1 image or slide file could not be read and is missing from this run (.czi); give the pixel size: 2 of 16 images have none. Every image has 160 × 160 pixels (height × width). The pixel size is not known for all.
 
 ### What to do
 
@@ -200,7 +202,7 @@ CYX | CYX | header | 1 | 16
 
 ## Are the channels tagged correctly? ➖ Partly checked
 
-No images with exchanged channels found. Channels unlike the same channel in the other wells or dishes were not looked for: fewer than 3 other wells or dishes of its pixel type have this channel. One stain leaking into another channel was not looked for. This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
+Looked for and not found: exchanged channels. Not looked for: a channel unlike itself in other wells or dishes. The reason: fewer than 3 other wells or dishes of its pixel type have this channel. One stain leaking into another channel was not looked for. This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
 
 DNA20 µm
 
@@ -468,7 +470,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Partly checked
 
-No dark corners found (16 of 16 images). A tilted sample can look the same as uneven light. Fixed shadows were not looked for: that needs 30 images in a repeat. The darkest corner has more than 99 % of the brightness of the centre (Actin, repeat day1). With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
+Looked for and not found: dark corners (16 of 16 images). A tilted sample can look the same as uneven light. Fixed shadows were not looked for: that needs 30 images in a repeat. The darkest corner has more than 99 % of the brightness of the centre (Actin, repeat day1). With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
 
 100 %100 %100 %100 %
 
@@ -504,7 +506,7 @@ day1 | Actin | 15 | 1.00 | not judged | -
 
 ## Is every image in focus? ➖ Partly checked
 
-No images less sharp than the others found in 15 of 16 images. Not checked in the others: no value to compare (1 image). Blur in a part of an image was not looked for. An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
+Looked for and not found: an image less sharp than the others (15 of 16 images). Not checked in the others: no value to compare (1 image). Blur in a part of an image was not looked for. An image is named below 50 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
 
 Actin20 µm
 

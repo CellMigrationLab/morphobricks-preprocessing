@@ -31,3 +31,19 @@ two_segmentations_same_objects = "Two segmentations of the same objects"
 none_declared = "The experiment description declares no mask."
 objects_given_no_parent = "Objects given no parent (a tie)"
 hierarchy_direct_parents_only = "Hierarchy (direct parents only)"
+
+[circle]
+title = "{names} each lie inside one another"
+found = "This cannot be: an object cannot hold the one that holds it."
+steps = [
+    "Open a mask of each kind: is it in the folder with its own name?",
+    "Put each file in the right folder, then run preprocessing and the mask step again.",
+]
+
+[one_number]
+title = "All outlines of {names} have the same number"
+found = "Each image has several separate outlines, which count as one object."
+steps = [
+    "If each outline is an object, give each its own number.",
+    "If they mark an area, describe the experiment again and say that it is an area.",
+]

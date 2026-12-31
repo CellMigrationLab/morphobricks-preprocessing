@@ -21,7 +21,8 @@ from .mask_text import (
     per_plane_note,
 )
 from .report_kit import esc, folded, list_html, note_html, table_html
-from .report_page_model import CHECKED, MaskPage, PageInputs, scrub
+from .report_page_design import named
+from .report_page_model import CHECKED, About, Action, MaskPage, PageInputs, scrub
 from .report_page_objects import percent_text
 
 say = texts("mask_files")
@@ -126,6 +127,28 @@ def _in_planes(deep: Sequence[str], pair: PairRelation) -> str:
     return f"; {say('per_plane')}" if {pair.child, pair.parent} & set(deep) else ""
 
 
+def kind_cards(inputs: PageInputs) -> list[Action]:
+    """Return the findings on the mask types: some in a circle, or objects without numbers."""
+    report = inputs.masks.relationships
+    if report is None:
+        return []
+    ids = {source: mask_id for mask_id, source, _ in inputs.masks.declared}
+    kinds = {source: kind for _, source, kind in inputs.masks.declared}
+    one = [
+        name
+        for name, seen in report.types.items()  # of one object in each image, one number is right
+        if (seen.kind, kinds.get(name)) == ("one_value", "instances")
+        and seen.median_pieces_per_label > 1
+    ]
+    found = [(cycle, "circle", "mask_hierarchy_cycle") for cycle in report.hierarchy_cycles]
+    found += [(one, "one_number", "one_number_for_all")] * bool(one)
+    return [
+        Action(**say(key, names=named(masks)), about=About(code, masks=masks))
+        for of, key, code in found
+        for masks in [tuple(ids.get(name, name) for name in of)]
+    ]
+
+
 def _relationship_tables(masks: MaskPage) -> str:
     """Return the mask step's description as tables: types, relationships, ties, hierarchy."""
     report = masks.relationships
@@ -148,4 +171,4 @@ def _relationship_tables(masks: MaskPage) -> str:
     return body + note_html(mask_thresholds_used(report))
 
 
-__all__ = ["content_lines", "files_html", "relationships_html"]
+__all__ = ["content_lines", "files_html", "kind_cards", "relationships_html"]

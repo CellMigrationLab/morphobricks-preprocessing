@@ -265,8 +265,8 @@ def _picture(entry: Mapping) -> str:
     )
     return (
         '<figure class="shown"><span class="view light">'
-        f'<img src="data:image/png;base64,{esc(picture["png"])}" alt="{esc(caption)}" '
-        f'loading="lazy">{corners}</span><figcaption>{esc(caption)}</figcaption></figure>'
+        f'<img src="data:image/png;base64,{esc(picture["png"])}" alt="{esc(caption)}">'
+        f"{corners}</span><figcaption>{esc(caption)}</figcaption></figure>"
     )
 
 

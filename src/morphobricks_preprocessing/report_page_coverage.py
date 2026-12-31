@@ -193,7 +193,8 @@ def bright(inputs: PageInputs) -> Coverage:
     left = {p for i in intensity.notes if i.code == SATURATION_NOT_ASSESSABLE for p in i.items}
     whole = inputs.manifest.dtype.startswith(("uint", "int"))
     done = {s.source_relative_path for s in intensity.summaries} - left if whole else ()
-    return _planes(inputs, done, [say("no_highest") if whole else say("decimal")])
+    found = _planes(inputs, done, [say("no_highest") if whole else say("decimal")])
+    return replace(found, parts=("high",)) if inputs.manifest.image_type == RGB else found
 
 
 def unlike(inputs: PageInputs) -> Coverage:
@@ -254,7 +255,9 @@ def objects(inputs: PageInputs) -> Coverage:
     done, names = masked.intersection(*(c.objects for c in counts)), [c.name for c in counts]
     why = [say("no_count")] if done < masked else []
     seen, unmade = [m for m in outlined(inputs, names) if m.covers and m.ratios], []
-    if left := not_compared(inputs, names):  # missing outlines, not looked for everywhere
+    if left := not_compared(
+        inputs, names, whole=False
+    ):  # missing outlines, not looked for everywhere
         unmade.append(f"{left[0].upper()}{left[1:].rstrip('.')}.")
     number, pairs = image_checks(inputs).outline_number, inputs.masks.relationships.relationships
     if number.checked < len(done):
@@ -271,9 +274,9 @@ def tissue(inputs: PageInputs) -> Coverage:
         return Coverage(0, 0)
     found = ((inputs.run_report or {}).get(SIGNAL) or {}).get("tissue") or {"images": ()}
     done, total = len(found["images"]), len(inputs.manifest.files)
-    if total < 2:
-        return Coverage(0, total, (say("only_one"),))
-    return Coverage(done, total, (say("tissue"),) if done < total else ())
+    parts, why = _made(share=done > 1, glass=done), [say("tissue")] if done < total else []
+    why += [say("only_one")] if total < 2 else []
+    return Coverage(done, total, tuple(why), partly=done > 0 and total < 2, parts=parts)
 
 
 COVERED = {

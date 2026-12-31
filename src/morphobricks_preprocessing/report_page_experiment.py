@@ -17,6 +17,7 @@ from .frame_intervals import interval_rows
 from .image_checks import beside_text, image_checks, set_apart
 from .image_type import RGB
 from .report_kit import list_html, note_html, table_html
+from .report_page_actions import lacking_card
 from .report_page_data import (
     calibration_table,
     channels_table,
@@ -31,11 +32,9 @@ from .report_page_design import (
     condition_text,
     control_card,
     design_text,
-    gaps_by_channel,
     messages_html,
     named,
     projection_headline,
-    repeats_by_condition,
     repeats_question,
     sample_text,
     several_channels,
@@ -44,11 +43,12 @@ from .report_page_design import (
     technical_repeats,
     undescribed_repeats,
 )
-from .report_page_findings import beside_swaps, unexplained, unjudged
+from .report_page_findings import beside_swaps, unjudged
 from .report_page_front import series_facts
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_imaging import condition_names
 from .report_page_model import PageInputs, Part, scrub
+from .report_page_one_image import unexplained
 from .report_page_pair import pair_figure
 from .report_page_plots import Figures
 from .report_page_shots import channel_shots, check_flags, doubt_flags, field_shots, second_shots
@@ -140,9 +140,38 @@ def _sample(inputs: PageInputs, path: str) -> str:
 
 def _missing_channels(inputs: PageInputs) -> str:
     """Return that some repeats lack a channel, with a leading space; or ""."""
-    gaps = gaps_by_channel(inputs, repeats_by_condition(inputs))
-    channels = list(dict.fromkeys(channel for channel, *_ in gaps))
-    return f" {say('lacking', names=named(channels), n=len(channels))}" if channels else ""
+    names = [c for card in lacking_card(inputs) for c in card.about.channels]
+    return f" {say('lacking', names=named(names), n=len(names))}" if names else ""
+
+
+def _repeats_text(inputs: PageInputs) -> str:
+    """Return when the repeats were confirmed, and what two of them cannot tell."""
+    if undescribed_repeats(inputs):
+        return ""
+    described = inputs.description.repeats.values() if inputs.description else ()
+    dates = sorted({r.confirmed_on for r in described if r.confirmed})
+    lines = [say("confirmed", dates=named(dates))] if dates else []
+    pairs = {f.labels[:2] for f in inputs.manifest.files}
+    if 2 in Counter(condition for condition, _ in pairs).values():
+        lines.append(say("two_repeats"))
+    return note_html(" ".join(lines)) if lines else ""
+
+
+def _distances_table(inputs: PageInputs) -> str:
+    """Return how far each channel of each well or dish is from the same one in the others."""
+    found: dict[tuple, dict[str, str]] = defaultdict(dict)
+    for unit, channel, distance in inputs.findings.identity.distances:
+        found[unit][channel] = say("distance", distance=distance)
+    channels = sorted({c for of in found.values() for c in of})
+    rows = [(*inputs.place(u), *(of.get(c, "-") for c in channels)) for u, of in found.items()]
+    if not rows:
+        return ""
+    head = (*say("unit_columns"), *channels)
+    limit = inputs.findings.identity.settings.outlier_limit
+    return (
+        f"<h3>{say('distances')}</h3>{note_html(say('distances_note', limit=limit))}"
+        + table_html(head, rows, numeric=range(3, len(head)))
+    )
 
 
 def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
@@ -180,7 +209,7 @@ def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
         for c, s in field_shots(inputs, named)
     ]
     details = _conditions_table(inputs) + technical_table(inputs, Counter(f.labels for f in files))
-    details += _declared_counts(inputs)
+    details += _declared_counts(inputs) + _repeats_text(inputs)
     if (shown := gallery(fields)) and len(fields) > 1:
         details += f"<h3>{say('fields')}</h3>{shown}"
         details += pictures_legend(say("fields"), fields, say("example_how"))
@@ -252,6 +281,7 @@ def _units_table(inputs: PageInputs) -> tuple[str, str]:
     rows = [(*inputs.place(u), *(cell(u, c) for c in channels)) for u in sorted(having)]
     calm = {say("ok"), say("not_compared"), say("as_repeat"), say("differs")}
     asked = [r for r in rows if set(r[3:]) - calm]
+    asked.sort(key=lambda r: not set(r[3:]) - calm - {say("beside_swap")})  # a finding first
     head = (*say("unit_columns"), *channels)
     return table_html(head, asked[:ROWS]) if asked else "", table_html(head, rows)
 
@@ -271,10 +301,11 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
     details = every + declared_channels_html(inputs)
     details += f"<h3>{say('by_acquisition')}</h3>{channels_table(inputs)}"
     if identity is not None:
+        details += _distances_table(inputs)
         if identity.not_checked:
             details += f"<h3>{say('not_compared_title', n=len(identity.not_checked))}</h3>"
             rows = [(*inputs.place(n.unit), n.channel, n.reason) for n in identity.not_checked]
-            details += table_html((*say("unit_columns"), "channel", "why"), rows)
+            details += table_html((*say("unit_columns"), *say("why_columns")), rows)
         if other := not_compared_text(identity):
             details += note_html(other)
         details += note_html(say("limits_used", limits=identity_limits(identity.settings)))
@@ -287,7 +318,11 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
         if f not in asked_of and f.channel not in unknown
     }
     if dim:
-        answer.append(say("see_repeats", n=len(dim), channels=named(sorted(dim))))
+        said = say("see_repeats", n=len(dim), channels=named(sorted(dim)))
+        if asked_of:  # the answer is long already
+            details = note_html(said) + details
+        else:
+            answer.append(said)
     return Part(" ".join(answer), figure + asked, legend, details)
 
 

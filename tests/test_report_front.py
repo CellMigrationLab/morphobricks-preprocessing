@@ -16,6 +16,7 @@ from morphobricks_preprocessing.report_page_front import (
 )
 from morphobricks_preprocessing.report_page_imaging import (
     background_card,
+    background_text,
     imaging_table,
     setting_facts,
 )
@@ -77,7 +78,7 @@ def test_a_background_that_differs_between_conditions_is_imaged_differently():
         levels = _levels(
             dict(zip("ab", low, strict=True)), dict(zip("ab", high, strict=True)), step, dtype
         )
-        return " ".join(setting_facts(_inputs(files, intensity=levels, **limits)))
+        return background_text(_inputs(files, intensity=levels, **limits))
 
     found = said((100, 300), (1000, 40000))
     assert found.startswith("The background differs between conditions, because of the imaging or")

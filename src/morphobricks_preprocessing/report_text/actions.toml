@@ -38,8 +38,12 @@ repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
 repeats_found = """
 {n:,} {n:difference/differences} of {limit}-fold or more between the repeats of the same
 condition.{intensity}"""
-swapped_title = "Channels may be exchanged"
-unlike_title = "A channel looks different in some wells or dishes"
+exchanged_pair = "{a} and {b} look exchanged"
+exchanged_like = "{a} looks like {b}"
+exchanged_one_of = "Two of {channels} look exchanged"
+in_wells = "{said} in {n:,} of {total:,} wells or dishes"
+unlike_title = "{channels} {n:looks unlike itself/look unlike themselves}"
+mostly = ", {all:all/most} in {repeat}"
 missing_channel = "{channels} {n:is/are} not in every repeat"
 missing_channel_steps = [
     "If it was imaged there, check that the files were exported with all channels.",
@@ -75,16 +79,26 @@ In {n:,} {n:well or dish/wells or dishes}, the brightness and contrast differ fr
 experiment is compared as a whole, so the condition itself can give this."""
 steps = ["See how bright the images of each condition are, in the Details of this section."]
 
-[identity]
+[exchanged]
 found = """
-In {n:,} {n:well or dish/wells or dishes}, a channel looks different from the same channel in
-the others."""
+In {n:,} {n:well or dish/wells or dishes}, a channel looks more like another channel than like
+itself elsewhere. A nearly empty image can give this too."""
 steps = [
     "Open an image of each well or dish listed: does each channel show its stain?",
     """
 If two channels are exchanged, correct the channel names in the description and run
 preprocessing again.""",
     """
-If they are right, look up whether the stain or the exposure differed there, or whether the
+If they are right, look up whether the stain or the exposure differed there.""",
+]
+
+[unlike]
+found = """
+In {n:,} {n:well or dish/wells or dishes}, a channel looks different from the same channel in
+the others."""
+steps = [
+    "Open an image of each well or dish listed: does the channel show its stain?",
+    """
+If it does, look up whether the stain or the exposure differed there, or whether the
 condition itself changes the stain.""",
 ]

@@ -13,9 +13,17 @@ from collections.abc import Mapping
 from morphobricks_normalization.repeat_comparison import RepeatComparison, compare_repeats
 
 from ._report_text import texts
+from .channel_identity_model import ChannelFinding
 from .image_checks import image_checks, standing
-from .report_page_design import named, short_names
-from .report_page_findings import SharedShift, other_differences, shared_shifts
+from .report_page_design import in_conditions, named, short_names
+from .report_page_findings import (
+    UNLIKE_OTHERS,
+    SharedShift,
+    explained_by,
+    other_differences,
+    shared_shifts,
+    unjudged,
+)
 from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import limit_text
 from .report_page_saturation import saturated
@@ -113,6 +121,22 @@ def own_differences(inputs: PageInputs) -> list[RepeatComparison]:
     return [c for c in other_differences(intensity, own_shifts(inputs)) if _key(c) not in known]
 
 
+def unexplained(inputs: PageInputs) -> list[ChannelFinding]:
+    """Return the channels that look unlike themselves for no difference between repeats.
+
+    Only a difference that is itself a finding explains one, else neither would be on the page.
+    None of a channel that cannot be judged (:func:`.report_page_findings.unjudged`).
+    """
+    identity = inputs.findings.identity
+    named = [*own_differences(inputs), *(c for s in own_shifts(inputs) for c in s.comparisons)]
+    unknown = unjudged(inputs)
+    return [
+        f
+        for f in (identity.findings if identity else ())
+        if not explained_by(f, named) and not (f.code == UNLIKE_OTHERS and f.channel in unknown)
+    ]
+
+
 def one_image_text(inputs: PageInputs, known: Mapping[Key, tuple[str, ...]] | None = None) -> str:
     """Return the sentence on the images that make a difference between repeats; or ""."""
     known = of_named_images(inputs) if known is None else known
@@ -124,7 +148,7 @@ def one_image_text(inputs: PageInputs, known: Mapping[Key, tuple[str, ...]] | No
     places: dict[str, set[str]] = {}
     for condition, channel, _ in known:
         places.setdefault(channel, set()).add(inputs.condition(condition))
-    where = named([f"{c} ({', '.join(sorted(of))})" for c, of in sorted(places.items())])
+    where = in_conditions([f"{c} ({', '.join(sorted(of))})" for c, of in sorted(places.items())])
     return say("without", n=len(paths), names=names, channels=where, limit=limit)
 
 
@@ -152,4 +176,5 @@ __all__ = [
     "one_image_text",
     "own_differences",
     "own_shifts",
+    "unexplained",
 ]

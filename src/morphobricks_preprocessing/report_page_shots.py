@@ -11,7 +11,6 @@ order, within the page's limits.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import replace
 from statistics import median
 
@@ -23,6 +22,7 @@ from .image_checks import image_checks, set_apart
 from .image_checks_model import CheckResult, Flag
 from .image_focus import least_sharp
 from .image_groups import UNLIKE
+from .image_groups import typical_of as middle_of
 from .image_qc_table import IDENTITY
 from .image_type import RGB
 from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
@@ -37,14 +37,13 @@ from .report_page_findings import (
     beside_swaps,
     recorded_value,
     same_repeat,
-    unexplained,
 )
 from .report_page_front import listed_time_points
 from .report_page_image_checks import scores, zero_images
 from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Shot
 from .report_page_objects import percent_text
-from .report_page_one_image import own_shifts
+from .report_page_one_image import own_shifts, unexplained
 from .report_page_outlines import alone_shots
 from .report_page_pair import pair_shots
 from .report_page_repeats import HIGH, MEDIAN
@@ -69,12 +68,6 @@ def shown_condition(shift: SharedShift) -> str:
     return max(shift.comparisons, key=lambda c: (c.fold or 0.0, c.condition)).condition
 
 
-def _middle(members: Sequence[tuple[str, float]]) -> str:
-    """Return the path whose value is nearest the median of all (ties to the first path)."""
-    centre = median(v for _, v in members)
-    return min(members, key=lambda m: (abs(m[1] - centre), m[0]))[0]
-
-
 def shift_shots(
     inputs: PageInputs, intensity: IntensityReport, shift: SharedShift, index: int
 ) -> list[tuple[str, Shot]]:
@@ -93,7 +86,10 @@ def shift_shots(
         (
             inputs.repeat(condition, folder),
             Shot(
-                f"shift-{index}-{i}", _middle(members[folder]), (shift.channel,), f"shift-{index}"
+                f"shift-{index}-{i}",
+                middle_of(dict(members[folder])),
+                (shift.channel,),
+                f"shift-{index}",
             ),
         )
         for i, folder in enumerate(folders)
@@ -120,7 +116,7 @@ def typical_of(
             and s.source_relative_path not in named
         ]
         if others:
-            return _middle(others)
+            return middle_of(dict(others))
     return None
 
 
@@ -201,7 +197,7 @@ def tissue_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
         others = [s.source_relative_path for s in others if s.source_relative_path not in lost]
         others = [(p, share[p]) for p in others if p in share]
         said = say("tissue", share=percent_text(share[path])) if path in share else ""
-        flag = Flag((path,), typical=_middle(others) if others else None)
+        flag = Flag((path,), typical=middle_of(dict(others)) if others else None)
         found.append((flag, said))
     return found
 

@@ -37,7 +37,7 @@ CONTROL_WORD = re.compile(
 Also siCtrl or DMSO1; not WT1, which is a gene."""
 _NUMBERED = re.compile(r"(?:ch|c|channel)?[ _-]?\d+", re.IGNORECASE)
 """A channel ID that says only which channel it is, not what it shows."""
-NAMED_AT_MOST = 6
+NAMED_AT_MOST, CONDITIONS_AT_MOST = 6, 3
 """Conditions named in one sentence at most."""
 NAMED_FILES = 6
 """Files named in one recorded message at most."""
@@ -179,7 +179,9 @@ def gaps_by_channel(
         lacking = tuple(c for c, (n, total) in counts.items() if n < total)
         if absent:
             those = "that" if len(absent) == 1 else "those"
-            text = say("channel_missing", channel=channel, absent=named(absent), those=those)
+            text = say(
+                "channel_missing", channel=channel, absent=in_conditions(absent), those=those
+            )
             lines.append((channel, text, lacking))
         if fewer:
             lines.append((channel, _fewer_repeats(channel, fewer, len(found)), lacking))
@@ -193,7 +195,7 @@ def _fewer_repeats(channel: str, fewer: Mapping[str, tuple[int, int]], condition
         text = say("channel_some_repeats", channel=channel, n=n, total=total)
     else:
         where = [f"{condition} ({n} of {total})" for condition, (n, total) in fewer.items()]
-        text = say("channel_not_every_repeat", channel=channel, where=named(where))
+        text = say("channel_not_every_repeat", channel=channel, where=in_conditions(where))
     least = min(n for n, _ in fewer.values())
     if least < MIN_REPRODUCIBLE:
         few = (
@@ -205,11 +207,16 @@ def _fewer_repeats(channel: str, fewer: Mapping[str, tuple[int, int]], condition
     return text
 
 
-def named(names: Sequence[str]) -> str:
-    """Return the names as a list, at most :data:`NAMED_AT_MOST` of them."""
-    shown = ", ".join(names[:NAMED_AT_MOST])
-    left = len(names) - NAMED_AT_MOST
+def named(names: Sequence[str], most: int = NAMED_AT_MOST) -> str:
+    """Return the names as a list, at most ``most`` of them."""
+    shown = ", ".join(names[:most])
+    left = len(names) - most
     return say("more", shown=shown, left=left) if left > 0 else shown
+
+
+def in_conditions(names: Sequence[str]) -> str:
+    """Return conditions as a list for a title or an answer: their names can be long."""
+    return named(names, CONDITIONS_AT_MOST)
 
 
 def short_names(inputs: PageInputs, paths: Iterable[str]) -> list[str]:
@@ -264,7 +271,7 @@ def one_repeat_card(inputs: PageInputs) -> list[Action]:
         title = say("one_image")
     title = title[len(images) > 1]
     if len(few) < len(images):
-        title = say("some_repeats", names=named([condition_text(inputs, c) for c in few]))
+        title = say("some_repeats", names=in_conditions([condition_text(inputs, c) for c in few]))
     about = About(ONE_REPEAT, conditions=tuple(few))
     return [Action(**say("few_repeats", title=title), about=about, compare=False)]
 
@@ -411,6 +418,7 @@ __all__ = [
     "control_card",
     "design_text",
     "messages_html",
+    "in_conditions",
     "named",
     "names_card",
     "projection_headline",

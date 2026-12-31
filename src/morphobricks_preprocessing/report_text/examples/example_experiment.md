@@ -92,6 +92,8 @@ Data (CSV)
 
 Every biological repeat has the number of images the description declares.
 
+The folders were confirmed as biological repeats on 2026-01-01.
+
 ## What should I look at first?
 
 3 things to check, the most serious first.
@@ -106,7 +108,7 @@ Before you compare conditions: each of these can look like a difference between 
 
 1 of 12 images is named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-Looked for and not found: unreadable image files and differences in image size or pixel size; images that are there twice; mask files that do not fit their images and outlines that follow no channel
+Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size; the same file twice, the same pixels twice, and the same field twice; a mask file that does not fit its image, and outlines that follow no channel
 
 Not checked, or only in part: Are the channels tagged correctly?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Are my objects outlined and whole?
 
@@ -126,7 +128,7 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ✅ Nothing to check
 
-No unreadable image files or differences in image size or pixel size found (12 of 12 images). Every image has 392 × 392 pixels (height × width). One pixel is 0.598 µm, so each shows 234 × 234 µm.
+Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size (12 of 12 images). Every image has 392 × 392 pixels (height × width). One pixel is 0.598 µm, so each shows 234 × 234 µm.
 
 This assumes: the pixel size in the files, or the one you gave, is that of the microscope.
 
@@ -166,7 +168,7 @@ CYX | CYX | header | 1 | 12
 
 ## Are the channels tagged correctly? ➖ Partly checked
 
-No channels unlike the same channel in the other wells or dishes found. Images with exchanged channels were not looked for: too few images in each biological repeat to compare one with the others. One stain leaking into another channel was not looked for. AGP, Mito differ in a whole repeat: see the section on repeats and conditions.
+Looked for and not found: a channel unlike itself in other wells or dishes. Not looked for: exchanged channels. The reason: too few images in each biological repeat to compare one with the others. One stain leaking into another channel was not looked for. AGP, Mito look different in some wells or dishes only because the whole repeat is brighter or dimmer. The section on repeats and conditions names every channel in which repeats differ.
 
 DNA50 µm
 
@@ -256,11 +258,41 @@ FK-866 | repeat_03 | D19 | DNA, AGP, Mito | DNA, AGP, Mito | 1
 
 FK-866 | repeat_03 | H04 | DNA, AGP, Mito | DNA, AGP, Mito | 1
 
+### How far each channel is from the same one in the other wells or dishes
+
+In usual differences between wells or dishes: about 1 is usual, and one above 3.5 can be named.
+
+condition | biological repeat | well or dish | AGP | DNA | Mito
+
+DMSO | repeat_01 | E08 | 1.1 | 0.32 | 1.9
+
+DMSO | repeat_01 | I15 | 0.57 | 0.61 | 3.3
+
+DMSO | repeat_02 | E08 | 0.84 | 0.21 | 0.14
+
+DMSO | repeat_02 | I15 | 0.65 | 0.75 | 0.17
+
+DMSO | repeat_03 | E08 | 0.82 | 0.22 | 2.3
+
+DMSO | repeat_03 | I15 | 1.2 | 0.34 | 2.9
+
+FK-866 | repeat_01 | D19 | 1.3 | 1.8 | 3
+
+FK-866 | repeat_01 | H04 | 0.33 | 1.1 | 3.8
+
+FK-866 | repeat_02 | D19 | 0.74 | 0.66 | 0.29
+
+FK-866 | repeat_02 | H04 | 1.2 | 0.75 | 0.75
+
+FK-866 | repeat_03 | D19 | 0.49 | 0.55 | 0.33
+
+FK-866 | repeat_03 | H04 | 3.6 | 3 | 1.1
+
 Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; an exchange when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 ## Are my repeats and conditions imaged alike? ⚠️ Please check
 
-2 things to check: repeat_01 is dimmer than the other repeats in Mito, in every condition; Repeats also differ in AGP, DNA, up to 1.81-fold (FK-866). The focus of the repeats was not compared: too few images in each repeat to judge the focus of a whole repeat. The largest difference between the repeats of a condition is 5.38-fold (Mito, FK-866).
+2 things to check: repeat_01 is dimmer than the other repeats in Mito, in every condition; repeats also differ in AGP, DNA, up to 1.81-fold (FK-866). The focus of the repeats was not compared: too few images in each repeat to judge the focus of a whole repeat. The largest difference between the repeats of a condition is 5.38-fold (Mito, FK-866).
 
 DNA ⚠
 
@@ -2082,7 +2114,7 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ✅ Nothing to check
 
-No image is there twice: no same file, same pixels or same field found (12 of 12 images).
+Looked for and not found: the same file twice, the same pixels twice, and the same field twice (12 of 12 images).
 
 This assumes: the bright spots of two different fields never lie in the same pattern.
 
@@ -2092,7 +2124,7 @@ How the same field is looked for: images of one pixel size are compared by their
 
 ## Do the masks belong to these images? Nothing found
 
-No mask files that do not fit their images or outlines that follow no channel found (24 of 24 mask files). Look at the outlines yourself: no check says that they are right. Drawn here: Cells on AGP. The description does not say from which channel this mask was made, so the channel in which they stand out most is shown.
+Looked for and not found: a mask file that does not fit its image, and outlines that follow no channel (24 of 24 mask files). Look at the outlines yourself: no check says that they are right. Drawn here: Cells on AGP. The description does not say from which channel this mask was made, so the channel in which they stand out most is shown.
 
 AGP20 µm
 
@@ -2230,7 +2262,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ➖ Partly checked
 
-No images without outlines, conditions with missing outlines or objects without a partner found (12 of 12 images). Merged, split and missing objects were not looked for. Missing outlines were not looked for in Cells in DMSO (1 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain. The number of outlines was not compared between the images: too few images in each biological repeat to compare one with the others. Outlines of Cells in the middle image (lowest to highest): DMSO 50 (43 to 54); FK-866 21 (19 to 39); the border cuts 32 % of them.
+Looked for and not found: an image without outlines, a condition with missing outlines, and objects without a partner (12 of 12 images). Merged, split and missing objects were not looked for. Missing outlines were not looked for in Cells in DMSO: fewer than 5 images can be used there. The number of outlines was not compared between the images: too few images in each biological repeat to compare one with the others. Outlines of Cells in the middle image (lowest to highest): DMSO 50 (43 to 54); FK-866 21 (19 to 39); the border cuts 32 % of them.
 
 This figure needs JavaScript; its numbers are in the table below it.
 

@@ -1,6 +1,5 @@
 # Uneven light and fixed shadows, for the page and for discovery_report.txt.
 
-not_in_run = "Not assessed in this run: its report holds no light check."
 nothing = """
 Nothing found: no fixed shadow, and no corner more than {percent:.0f} % darker than the centre, in
 what was assessed."""

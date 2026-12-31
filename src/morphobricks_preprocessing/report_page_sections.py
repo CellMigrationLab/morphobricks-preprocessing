@@ -12,9 +12,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
+from morphobricks_normalization.issues import REPEAT_INTENSITY_SHIFT
+
 from ._report_text import texts
+from .channel_identity_model import AMBIGUOUS_CHANNEL_SWAP, POSSIBLE_CHANNEL_SWAP
 from .image_checks_model import mark_of
 from .image_groups import UNLIKE
+from .intensity import GLASS_CODES
 from .report_page_actions import ONLY_CHANNEL_UNLIKE, UNBALANCED, actions
 from .report_page_alike import alike_part
 from .report_page_causes import causes_first
@@ -63,6 +67,7 @@ class Section:
         return (*self.serious, *self.warns, *self.notes)
 
 
+EXCHANGES = POSSIBLE_CHANNEL_SWAP, AMBIGUOUS_CHANNEL_SWAP
 SECTIONS = (
     Section(
         "imaged",
@@ -103,7 +108,7 @@ SECTIONS = (
         "channels",
         EXPERIMENT,
         channels_part,
-        serious=("possible_channel_swap", "ambiguous_channel_swap", "image_channels_exchanged"),
+        serious=(*EXCHANGES, "image_channels_exchanged"),
         warns=(
             *("channel_unlike_others", "channel_name_not_in_header", "partial_channel_coverage"),
             *("channel_order_differs_from_header", "channels_without_name", "W_UNUSED_CHANNEL"),
@@ -185,7 +190,7 @@ SECTIONS = (
         serious=("outlines_missing",),
         warns=(
             *("outlines_without_partner", "objects_cut_by_stack", "time_points_without_outline"),
-            *("mask_hierarchy_cycle", "no_objects"),
+            *("mask_hierarchy_cycle", "one_number_for_all"),
             "outline_number_unlike_others",
         ),
         notes=("few_whole_outlines", "cut_outlines_unlike_others"),
@@ -194,7 +199,7 @@ SECTIONS = (
         "tissue",
         MASKS,
         tissue_part,
-        warns=("tissue_mostly_lost", "numbered_cores"),
+        warns=("tissue_mostly_lost", *GLASS_CODES, "numbered_cores"),
     ),
     Section("unchecked", END),
     Section("files", END),
@@ -214,6 +219,8 @@ class Row:
     noted: tuple[tuple[int, Action], ...] = ()
     coverage: Coverage | None = None
     part: Part = field(default_factory=Part)
+    names: frozenset[str] = frozenset()
+    """The user's own names, which are never changed: conditions, repeats, channels and masks."""
 
     @property
     def mark(self) -> str:
@@ -252,16 +259,19 @@ def is_note(finding: Action) -> bool:
 def in_order(found: list[Action]) -> list[Action]:
     """Return the findings: warnings before notes, the serious first, then as the page's sections.
 
+    Channels exchanged in a few wells or dishes only come after the findings on whole repeats.
     Unequal numbers of images, then images unlike the others come last: most often nothing is wrong.
 
     One that may come from another stands after it (:func:`.report_page_causes.causes_first`).
     """
 
-    def place(finding: Action) -> tuple[bool, bool, bool, bool, int]:
+    def place(finding: Action) -> tuple[bool, bool, bool, bool, int, bool]:
         code, section = finding.about.code, HOME.get(finding.about.code, READ)
-        serious = finding.error or code in section.serious
+        few = code in EXCHANGES and not finding.about.pairs
+        serious = finding.error or (code in section.serious and not few)
         late = code == UNLIKE, code == UNBALANCED
-        return is_note(finding), not serious, *late, SECTIONS.index(section)
+        after = HOME[REPEAT_INTENSITY_SHIFT] if few else section
+        return is_note(finding), not serious, *late, SECTIONS.index(after), few
 
     return causes_first(sorted(found, key=place))
 
@@ -269,6 +279,10 @@ def in_order(found: list[Action]) -> list[Action]:
 def rows_of(inputs: PageInputs) -> list[Row]:
     """Return every section with its findings and coverage, not drawn yet (:func:`drawn`)."""
     found = list(enumerate(in_order(actions(inputs)), 1))
+    names = {inputs.condition(f.labels[0]) for f in inputs.manifest.files}
+    names |= {name for f in inputs.manifest.files for name in inputs.place(f.labels)}
+    names |= {c for f in inputs.manifest.files for c in f.channel_ids}
+    names |= {mask for mask, *_ in inputs.masks.declared}
     rows = []
     for section in SECTIONS:
         mine = [(i, a) for i, a in found if HOME.get(a.about.code, READ) is section]
@@ -278,6 +292,7 @@ def rows_of(inputs: PageInputs) -> list[Row]:
                 tuple((i, a) for i, a in mine if not is_note(a)),
                 tuple((i, a) for i, a in mine if is_note(a)),
                 COVERED[section.key](inputs) if section.key in COVERED else None,
+                names=frozenset(names),
             )
         )
     return rows
@@ -297,23 +312,15 @@ def words(section: Section) -> dict[str, str]:
     return say(section.key)
 
 
-def _joined(names: list[str], last: str) -> str:
+def _joined(names: list[str]) -> str:
     *most, end = names or [""]
-    return f"{', '.join(most)} {last} {end}" if most else end
+    return f"{', '.join(most)}, and {end}" if most else end
 
 
-def looked_for(row: Row, last: str) -> str:
-    """Return what the checks that were made look for, the ``last`` two joined by that word."""
+def looked_for(row: Row, made: bool = True) -> str:
+    """Return what the checks that were ``made`` look for, or those that were not; maybe empty."""
     checks, parts = words(row.section)["checks"], row.coverage.parts if row.coverage else None
-    return _joined([t for part, t in checks.items() if parts is None or part in parts], last)
-
-
-def not_looked_for(row: Row) -> str:
-    """Return what the checks that were not made would look for; empty when all were."""
-    checks, parts = words(row.section)["checks"], row.coverage.parts if row.coverage else None
-    return _joined(
-        [t for part, t in checks.items() if parts is not None and part not in parts], "and"
-    )
+    return _joined([t for part, t in checks.items() if (parts is None or part in parts) == made])
 
 
 def assumed(row: Row) -> str:
@@ -347,7 +354,6 @@ __all__ = [
     "in_order",
     "is_note",
     "looked_for",
-    "not_looked_for",
     "mark",
     "rows_of",
     "unchecked",

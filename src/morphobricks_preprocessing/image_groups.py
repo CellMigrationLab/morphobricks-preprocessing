@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import replace
+from operator import attrgetter
 from statistics import median, stdev
 
 import numpy as np
@@ -31,6 +32,7 @@ from morphobricks_normalization.summaries import ImageSummary
 
 from .image_check_limits import FEWEST_ALONE
 from .image_checks_model import CheckResult, Flag, result_of
+from .image_qc import ImageQc
 from .image_qc_table import IDENTITY
 from .image_type import RGB
 from .intensity import IntensityReport
@@ -205,12 +207,18 @@ def far_flags(
     return flags
 
 
-def measured(inputs: PageInputs, measure: str, without: Iterable[str]) -> Values:
-    """Return one measure of ``image_qc.csv`` by group; of a film, the middle of its time points."""
+def measured(
+    inputs: PageInputs, measure: str | Callable[[ImageQc], float | None], without: Iterable[str]
+) -> Values:
+    """Return one measure of ``image_qc.csv`` by group; of a film, the middle of its time points.
+
+    ``measure`` is its column, or a function of the row's values.
+    """
+    value_of = attrgetter(measure) if isinstance(measure, str) else measure
     left_out, planes = set(without), defaultdict(lambda: defaultdict(list))
     condition, repeat = IDENTITY.index("condition"), IDENTITY.index("biological_repeat")
     for row in inputs.qc_rows or ():
-        value = getattr(row.qc, measure)
+        value = value_of(row.qc)
         if value is not None and row.relative_path not in left_out:
             group = (row.identity[condition], row.identity[repeat], row.key[1])
             planes[group][row.relative_path].append(value)

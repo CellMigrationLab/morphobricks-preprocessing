@@ -70,10 +70,9 @@ def _left_out(inputs: PageInputs) -> str:
     count = sum(p.reason == LEFT_OUT for p in inputs.pictures.values())
     if not count:
         return ""
-    were = "was" if count == 1 else "were"
     return (
         '<p class="note" id="pictures-left-out">'
-        f"{say('pictures_left_out', count=count, n=len(inputs.pictures), were=were)}"
+        f"{say('pictures_left_out', count=count, n=len(inputs.pictures))}"
         "</p>"
     )
 

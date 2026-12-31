@@ -135,8 +135,8 @@ def _by_condition(inputs: PageInputs, counts: Sequence[Counts]) -> str:
         spreads = [_spread([c.objects[p] for p in paths if p in c.objects]) for c in counts]
         name = names.get(condition) or inputs.condition(condition)
         rows.append((name, *spreads, *([marks[condition]] if marks else [])))
-    headers = ("condition", *(say("per_image", name=c.name) for c in counts))
-    table = table_html((*headers, *(["outlines"] if marks else [])), rows, whole=True)
+    headers = (say("condition"), *(say("per_image", name=c.name) for c in counts))
+    table = table_html((*headers, *([say("outlines")] if marks else [])), rows, whole=True)
     table += note_html(say("spread"))
     if marks:
         table += note_html(limit_text(inputs.limits) + say("outlines_only"))
@@ -179,11 +179,11 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
         details += note_html(uncovered)
     said = [say("unusual", image=short_names(inputs, [path])[0], mask=mask, score=score)
             for path, mask, score in unusual[:NAMED]]  # fmt: skip
-    more = {flag.images[0] for flag in checks.outline_number.flags}
-    more -= {path for path, *_ in unusual[:NAMED]}
-    said += [say("more_unusual", n=len(more))] if more else []
-    answer = " ".join([_usual(inputs, counts[0]), *said])
-    return Part(answer, strips[0], details=details + relationships_html(inputs.masks))
+    usual = _usual(inputs, counts[0])
+    details += note_html(usual) if said else ""
+    return Part(
+        " ".join(said) or usual, strips[0], details=details + relationships_html(inputs.masks)
+    )
 
 
 def tissue_part(inputs: PageInputs, figures: Figures) -> Part:

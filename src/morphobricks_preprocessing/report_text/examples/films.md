@@ -68,6 +68,8 @@ Data (CSV)
 
 Every biological repeat has the number of images the description declares.
 
+The folders were confirmed as biological repeats on 2026-01-01.
+
 ### One image of each condition
 
 Tubulin20 µm
@@ -102,7 +104,7 @@ Before you compare conditions: 2 of these can look like a difference between con
 
 2 of 6 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-Looked for and not found: unreadable image files and differences in image size or pixel size; images with too many saturated pixels and images with a weak signal cut off at 0
+Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size; an image with too many saturated pixels, and a weak signal cut off at 0
 
 Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
@@ -122,7 +124,7 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ✅ Nothing to check
 
-No unreadable image files or differences in image size or pixel size found (6 of 6 images). Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
+Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size (6 of 6 images). Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
 
 This assumes: the pixel size in the files, or the one you gave, is that of the microscope.
 
@@ -246,7 +248,7 @@ Read from the image metadata, never guessed. Times within 1% of each other count
 
 ## Are my repeats and conditions imaged alike? ➖ Partly checked
 
-No large differences in brightness between the repeats of a condition found (6 of 6 images). The settings of the microscope were not read, and no difference between conditions is judged here. The focus of the repeats was not compared: films have no such check. The largest difference between the repeats of a condition is 1.1-fold (Tubulin, DMSO).
+Looked for and not found: a large difference in brightness between the repeats of a condition (6 of 6 images). The settings of the microscope were not read, and no difference between conditions is judged here. The focus of the repeats was not compared: films have no such check. The largest difference between the repeats of a condition is 1.1-fold (Tubulin, DMSO).
 
 Tubulin
 
@@ -734,7 +736,7 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ✅ Nothing to check
 
-No images with too many saturated pixels or images with a weak signal cut off at 0 found (6 of 6 images). Whether the signal is too weak was not checked. No pixel is at the highest value. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
+Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0 (6 of 6 images). Whether the signal is too weak was not checked. No pixel is at the highest value. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
@@ -924,7 +926,7 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ➖ Partly checked
 
-No image is there twice: no same file found. Same pixels and same field were not looked for: films have no such check.
+Looked for and not found: the same file twice. Not looked for: the same pixels twice, and the same field twice. The reason: films have no such check.
 
 ## Does the brightness of my films stay the same? ⚠️ Please check
 

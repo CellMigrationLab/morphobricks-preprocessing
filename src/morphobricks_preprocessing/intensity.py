@@ -61,10 +61,17 @@ say = texts("intensity")
 
 SATURATED_SIGNAL, TISSUE_MOSTLY_LOST = "saturated_signal", "tissue_mostly_lost"
 """The codes of this brick's own checks on the part that holds signal (:mod:`.signal_checks`)."""
+GLASS_CODES = NEARLY_ALL_TISSUE, NO_GLASS, GLASS_UNSURE = (
+    "nearly_all_tissue",
+    "no_glass_found",
+    "glass_not_sure",
+)
+"""The codes of a colour image whose glass may be wrong, and so its tissue."""
 INTENSITY_CODES = (
     IMAGE_INTENSITY_OUTLIER,
     REPEAT_INTENSITY_SHIFT,
     TISSUE_MOSTLY_LOST,
+    *GLASS_CODES,
     SATURATED_IMAGE,
     SATURATED_SIGNAL,
     NO_INTENSITY_SPREAD,
@@ -415,6 +422,9 @@ CHECK_TITLES = {
     IMAGE_INTENSITY_OUTLIER: "Images far from the others of their biological repeat",
     REPEAT_INTENSITY_SHIFT: "Biological repeats of one condition that differ",
     TISSUE_MOSTLY_LOST: "Images with much less tissue than the others",
+    NEARLY_ALL_TISSUE: "Images that are nearly all tissue",
+    NO_GLASS: "Images without a clear area of empty glass",
+    GLASS_UNSURE: "Images in which the empty glass is not sure",
     SATURATED_IMAGE: "Saturated images",
     SATURATED_SIGNAL: "Images whose signal is saturated",
     NO_INTENSITY_SPREAD: "Images without intensity spread",

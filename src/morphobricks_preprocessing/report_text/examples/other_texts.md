@@ -11,8 +11,7 @@ The findings: what was found, and what to do.
 - `unbalanced`: Unequal numbers of images: 3 to 3 for each [of], fewest in [names]
 - `unbalanced_most`: Unequal numbers of images: 3 to 3 for each [of], most in [names]
 - `only_channel_title`: 3 wells or dishes look different from the others
-- `swapped_title`: Channels may be exchanged
-- `unlike_title`: A channel looks different in some wells or dishes
+- `exchanged_one_of`: Two of [channels] look exchanged
 - `missing_channel`: [channels] are not in every repeat
 - `missing_channel_steps.1`: If it was imaged there, check that the files were exported with all channels.
 - `missing_channel_steps.2`: If it was not, use this channel only where it exists.
@@ -24,10 +23,13 @@ The findings: what was found, and what to do.
 - `beside_swap`: The other wells of this repeat were probably imaged the same way: look at them before you correct anything ([places]).
 - `only_channel.found`: In 3 wells or dishes, the brightness and contrast differ from those of the others. The experiment is compared as a whole, so the condition itself can give this.
 - `only_channel.steps.1`: See how bright the images of each condition are, in the Details of this section.
-- `identity.found`: In 3 wells or dishes, a channel looks different from the same channel in the others.
-- `identity.steps.1`: Open an image of each well or dish listed: does each channel show its stain?
-- `identity.steps.2`: If two channels are exchanged, correct the channel names in the description and run preprocessing again.
-- `identity.steps.3`: If they are right, look up whether the stain or the exposure differed there, or whether the condition itself changes the stain.
+- `exchanged.found`: In 3 wells or dishes, a channel looks more like another channel than like itself elsewhere. A nearly empty image can give this too.
+- `exchanged.steps.1`: Open an image of each well or dish listed: does each channel show its stain?
+- `exchanged.steps.2`: If two channels are exchanged, correct the channel names in the description and run preprocessing again.
+- `exchanged.steps.3`: If they are right, look up whether the stain or the exposure differed there.
+- `unlike.found`: In 3 wells or dishes, a channel looks different from the same channel in the others.
+- `unlike.steps.1`: Open an image of each well or dish listed: does the channel show its stain?
+- `unlike.steps.2`: If it does, look up whether the stain or the exposure differed there, or whether the condition itself changes the stain.
 
 ## alike.toml
 
@@ -165,6 +167,7 @@ Repeats and conditions, "Can conditions be compared?", the control, projections 
 What each section on the experiment shows: what was imaged, the files, the channels, the steps.
 
 - `channels_differ`: The channels, or their order, differ between images (3 lists).
+- `two_repeats`: Where a condition has 2 biological repeats, the report can say that they differ, not which of them stands apart: that can be told from 3 repeats on.
 - `by_you`: you left it out
 - `chunks_no_warning`: Programs usually leave out empty regions: a part that is not stored reads as one fixed value (in a mask, the background). An interrupted copy or download also loses parts: if the image was copied, compare its number of files and bytes with the original's. This is not a warning: the smaller copy of the image in the same file holds nothing there either.
 - `run_notes`: What the run also noted
@@ -303,6 +306,7 @@ The section on uneven light and fixed shadows.
 
 The findings on signal cut off at 0, and what the checks of single images found in each image.
 
+- `blurred_repeat`: [names] look less sharp than the other repeats in [channels]
 - `zeros_columns.3`: pixels at 0
 - `zeros_note`: Named from [zero_share] of the pixels. This limit is provisional. A film counts as one image.
 - `zeros_look`: 3 images to look at.
@@ -348,7 +352,6 @@ The checks of single images (image_checks.py): what each finding says, and why a
 - `findings.repeat_less_sharp.found`: Its middle image has less than 12% of the fine detail of the other repeats of the condition, in one channel or more. Another focus, objective or cell density can give this.
 - `findings.repeat_less_sharp.steps.1`: Compare an image of this repeat with one of another repeat, at full size.
 - `findings.repeat_less_sharp.steps.2`: If the repeat is blurred, do not measure fine structures in it.
-- `findings.outline_number_unlike_others.title`: 3 images have an unusual number of outlines
 - `findings.outline_number_unlike_others.found`: More than 3 times the usual spread above or below the other images of the same condition and repeat. More or fewer cells give this, and so do outlines that are missing, split or joined.
 - `findings.outline_number_unlike_others.steps.1`: Look at the image with its outlines: does each cell have one?
 - `findings.outline_number_unlike_others.steps.2`: If outlines are missing or wrong, correct the mask and run preprocessing again. If not, keep it.
@@ -391,7 +394,6 @@ How each condition was imaged, and backgrounds that differ.
 
 Uneven light and fixed shadows, for the page and for discovery_report.txt.
 
-- `not_in_run`: Not assessed in this run: its report holds no light check.
 - `nothing`: Nothing found: no fixed shadow, and no corner more than 3 % darker than the centre, in what was assessed.
 - `meaning.1`: If this is the light, what lies at a dark place looks dimmer than it is, so part of a difference in brightness is the place in the image. If it is the sample, the pattern is real.
 - `meaning.2`: In a thick sample, think of tilt and depth first. Uneven lighting gives dark corners, and dirt in the light path a shadow. When only one side is dark, the light may be tilted, or the sample, which then leaves the focus or the Z-stack there. A sample with a structure of its own (fibres, tissue), one that always lies at the same place (a pattern, a spheroid, a round well), or a border added to the images can look the same.
@@ -434,6 +436,14 @@ The mask files and their relationships, in the details of the sections on masks 
 - `two_segmentations_same_objects`: Two segmentations of the same objects
 - `none_declared`: The experiment description declares no mask.
 - `objects_given_no_parent`: Objects given no parent (a tie)
+- `circle.title`: [names] each lie inside one another
+- `circle.found`: This cannot be: an object cannot hold the one that holds it.
+- `circle.steps.1`: Open a mask of each kind: is it in the folder with its own name?
+- `circle.steps.2`: Put each file in the right folder, then run preprocessing and the mask step again.
+- `one_number.title`: All outlines of [names] have the same number
+- `one_number.found`: Each image has several separate outlines, which count as one object.
+- `one_number.steps.1`: If each outline is an object, give each its own number.
+- `one_number.steps.2`: If they mark an area, describe the experiment again and say that it is an area.
 
 ## mask_text.toml
 
@@ -538,7 +548,6 @@ What the sections on the objects and on the tissue show.
 
 - `few`: few or no whole outlines
 - `strip_few`: Red circles: images whose number of outlines is unlike the others. Point at one to see it.
-- `more_unusual`: 3 more images with an unusual number, in the Details.
 - `never_checked`: Missing outlines cannot be checked in any condition for [never].
 - `usual_many`: Outlines of [name] in the middle image of a condition: [low] to [high]
 
@@ -548,7 +557,7 @@ Objects without an outline, outlines without a partner, time points without one.
 
 - `could_checked`: that could be checked
 - `everywhere`: In [where], the bright area is much larger (at least 3 times) than the outlines of [mask]. This can be normal (a stain larger than the outline), or objects are missed everywhere: a few images show which.
-- `not_checked_why`: missing outlines were not looked for in [where]: fewer than [least] images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain.
+- `not_checked_why`: missing outlines were not looked for in [where]: fewer than [least] images can be used there.
 - `missed_title_more`: , and many [masks] in [where]
 - `not_in_table`: Not in the table, as their outlines cover the stain in no condition:
 - `not_compared`: not compared ([c])
@@ -575,7 +584,7 @@ Objects without an outline, outlines without a partner, time points without one.
 The frame of the page: title, the notes on size and the failure page.
 
 - `smaller_in_notebook`: The pictures are smaller in this copy, to keep the notebook light. The file report.html has them at full size.
-- `pictures_left_out`: 3 pictures of 3 [were] left out to keep this page within its size limit. Each section says which.
+- `pictures_left_out`: 3 pictures of 3 were left out to keep this page within its size limit. Each section says which.
 - `figures_left_out`: Figures left out
 - `details_left_out`: Details left out
 - `failure_run`: It belongs to the run whose run manifest SHA-256 is [manifest_sha256].
@@ -666,15 +675,15 @@ The questions of the report page, by the key of report_page_sections.SECTIONS: t
 - `groups.experiment`: Experiment and imaging units
 - `groups.images`: Problems with individual images
 - `groups.end`: End
-- `steps.checks.z`: differences in Z step or number of slices
-- `steps.checks.t`: differences in time step or number of time points
-- `alike.checks.focus`: less sharp repeats
-- `light.checks.shadows`: fixed shadows
-- `unlike.checks.unlike`: images unlike the others of their repeat
+- `steps.checks.z`: a difference in Z step or number of slices
+- `steps.checks.t`: a difference in time step or number of time points
+- `alike.checks.focus`: a repeat less sharp than the others
+- `light.checks.shadows`: a fixed shadow
+- `unlike.checks.unlike`: an image unlike the others of its repeat
 - `films.gap`: Drift, focus and repeated time points were not looked for.
-- `films.checks.time`: films with a dark time point or a steady change of brightness
+- `films.checks.time`: a film with a dark time point or a steady change of brightness
 - `stacks.gap`: Signal lost with depth was not checked.
-- `stacks.checks.copies`: slices that copy the one before
+- `stacks.checks.copies`: a slice that copies the one before
 - `files.title`: Which files, versions and settings were used?
 
 ## shots.toml
@@ -939,6 +948,12 @@ The warnings of the checks, by their code: ``message`` says what was found, ``ac
 - `saturated_signal.action`: Saturated pixels have lost their true intensity, so this stain is brighter in this image than the values say: keep that in mind when you compare it with others. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge. Next time, a lower exposure or laser power avoids it.
 - `tissue_mostly_lost.message`: Image [image]: tissue covers 3 % of it, less than [part] the 3 % in the middle one of the other 3 images of condition '[condition]', biological repeat '[repeat]'.[unsure]
 - `tissue_mostly_lost.action`: Open the image: was the tissue torn off, folded or out of the field? If so, you can leave the image out, or say that only what is left was measured. If the sample is small, or this field has little tissue, it is as good as the others.
+- `nearly_all_tissue.message`: Image [image]: 3 % of it is taken as tissue. That is right only if it shows almost no empty glass. A white border, strong glare or uneven light can make the glass count as tissue.
+- `nearly_all_tissue.action`: Open the image: is it tissue nearly everywhere? If not, look at its tissue mask before you use it.
+- `no_glass_found.message`: Image [image]: no clear area of empty glass was found, so its palest tissue may be left out as if it were glass.
+- `no_glass_found.action`: Look at the tissue mask of this image: is pale tissue missing? Next time, image an area that includes some empty glass.
+- `glass_not_sure.message`: Image [image]: much of it is pure white, and a darker, even area was taken as the empty glass. That is right if the white is filling or a border. If the white is the glass, pale tissue is missing.
+- `glass_not_sure.action`: Look at the tissue mask of this image: is pale tissue missing? If so, draw the mask yourself or use your own.
 - `partial_channel_coverage.message`: Some biological repeats have a channel in only some of their wells or dishes (partial presence). Their images are measured as acquired: the missing channel is blank in the histogram table, never zero.
 - `partial_channel_coverage.action`: No action needed for this run. A later step that needs a value of the whole repeat asks whether to use only the wells or dishes that have the channel; that choice is recorded.
 - `channel_missing_from_repeats.message`: Some channels were not imaged in every biological repeat. The images are measured as acquired: the missing channel is blank in the histogram table, never zero.

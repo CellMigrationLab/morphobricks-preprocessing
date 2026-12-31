@@ -146,6 +146,7 @@ def check_channel_identity(
         pixel_types=tuple((dtype, len(units)) for dtype, units in sorted(types.items())),
         offsets=tuple((dtype, channel, o) for (dtype, channel), o in sorted(offsets.items())),
         settings=settings,
+        distances=tuple((*key, place.distance) for key, place in places.items()),
     )
 
 

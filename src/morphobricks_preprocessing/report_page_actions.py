@@ -25,6 +25,7 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison
 from ._damaged_images import DAMAGED_CODE
 from ._report_text import texts
 from .axis_check import AXES_NOT_NAMED
+from .channel_identity_model import ChannelFinding
 from .channel_identity_text import finding_issues
 from .image_checks import standing
 from .image_type import RGB
@@ -37,6 +38,7 @@ from .report_page_design import (
     UNPAIRED,
     control_card,
     gaps_by_channel,
+    in_conditions,
     messages_html,
     named,
     names_card,
@@ -51,9 +53,9 @@ from .report_page_findings import (
     UNLIKE_OTHERS,
     SharedShift,
     beside_swaps,
+    exchanged_repeats,
     explained_by,
     repeats_about,
-    unexplained,
 )
 from .report_page_front import in_named_series, no_interval_card, series_card, split_files
 from .report_page_gallery import Shown, gallery, pictures_legend
@@ -61,10 +63,11 @@ from .report_page_illumination import light_card
 from .report_page_image_checks import image_cards, zero_card
 from .report_page_imaging import background_card, counts_title, differs_within_only
 from .report_page_marks import number
+from .report_page_mask_files import kind_cards
 from .report_page_masks import state_cards
 from .report_page_model import About, Action, PageInputs, scrub
 from .report_page_objects import objects_card
-from .report_page_one_image import one_image_card, own_differences, own_shifts
+from .report_page_one_image import one_image_card, own_differences, own_shifts, unexplained
 from .report_page_outlines import alone_card, empty_times_card
 from .report_page_repeats import (
     MEDIAN,
@@ -223,15 +226,17 @@ def _other_repeats(
             )
         )
     channels = [c for c in intensity.channel_ids if c in {o.channel for o in others}]
-    more = named(channels)
+    more, largest = named(channels), sorted(others, key=lambda c: -(c.fold or 0.0))
     return [
         Action(
             **say(
                 "repeats",
                 shifts="also " if shifts else "",
                 more=more,
-                most=fold_text(max(others, key=lambda c: c.fold or 0.0), limit),
-                where=named(sorted({inputs.condition(c.condition) for c in others})),
+                most=fold_text(largest[0], limit),
+                where=in_conditions(
+                    list(dict.fromkeys(inputs.condition(c.condition) for c in largest))
+                ),
             ),
             found=say(
                 "repeats_found",
@@ -251,43 +256,94 @@ def _other_repeats(
 
 
 def _identity_actions(inputs: PageInputs) -> list[Action]:
-    """Return the card of the channel-identity findings that no shared shift explains."""
+    """Return the cards of the channel-identity findings that no shared shift explains."""
     identity = inputs.findings.identity
     if identity is None:
         return []
     left = unexplained(inputs)
     if not left:
         return []
-    swaps = any(f.code != UNLIKE_OTHERS for f in left)
-    channels = sorted({f.channel for f in left})
-    n, one = len({f.unit for f in left}), not several_channels(inputs)
-    told, title = say("identity", n=n), say("swapped_title") if swaps else say("unlike_title")
-    if one:
-        told, title = say("only_channel", n=n), say("only_channel_title", n=n)
-    if swaps and (beside := beside_swaps(inputs)):
-        places = [" / ".join(inputs.place(unit)) for unit in sorted(beside)]
-        first, *rest = told["steps"]
-        told["steps"] = (first, say("beside_swap", n=len(places), places=named(places)), *rest)
+    kinds = (
+        [f for f in left if f.code != UNLIKE_OTHERS],
+        [f for f in left if f.code == UNLIKE_OTHERS],
+    )
     return [
-        Action(
-            **told,
-            title=f"{title}: {named(channels)}",
-            body=messages_html(
-                [i.message for i in finding_issues(left, identity.settings)], inputs.roots
-            ),
-            about=About(
-                ONLY_CHANNEL_UNLIKE
-                if one
-                else next((f.code for f in left if f.code != UNLIKE_OTHERS), UNLIKE_OTHERS),
-                channels=tuple(channels),
-                conditions=tuple(f.unit[0] for f in left),
-                pairs=tuple((inputs.place(f.unit)[1], f.channel) for f in left),
-            ),
-        )
+        _identity_card(inputs, found, exchanged)
+        for found, exchanged in zip(kinds, (True, False), strict=True)
+        if found
     ]
 
 
-def _channels(inputs: PageInputs) -> list[Action]:
+def _exchanged_text(inputs: PageInputs, found: Sequence[ChannelFinding]) -> str:
+    """Return which channels look like which, and in how many of the wells or dishes."""
+    units: dict[tuple, dict[str, set]] = {}
+    for f in found:
+        unit = units.setdefault(f.unit, {"pair": set(), "like": set(), "one_of": set()})
+        if f.alternatives:
+            unit["one_of"].add(f.channel)
+        elif f.mutual:
+            unit["pair"].add(tuple(sorted((f.channel, f.nearest))))
+        else:
+            unit["like"].add((f.channel, f.nearest))
+    count: Counter[str] = Counter()
+    for unit in units.values():
+        count.update(say("exchanged_pair", a=a, b=b) for a, b in unit["pair"])
+        count.update(say("exchanged_like", a=a, b=b) for a, b in unit["like"])
+        if unit["one_of"]:
+            count[say("exchanged_one_of", channels=", ".join(sorted(unit["one_of"])))] += 1
+    total = len({f.labels for f in inputs.manifest.files})
+    return in_conditions(
+        [say("in_wells", said=said, n=n, total=total) for said, n in count.most_common()]
+    )
+
+
+def _unlike_text(inputs: PageInputs, found: Sequence[ChannelFinding]) -> str:
+    """Return the channels unlike themselves, in how many wells or dishes, and mostly where."""
+    channels, units = sorted({f.channel for f in found}), {f.unit for f in found}
+    (repeat, most), *_ = Counter(inputs.place(u)[1] for u in units).most_common(1)
+    every = {inputs.place(f.labels)[1] for f in inputs.manifest.files}
+    mostly = len(units) > 1 and len(every) > 1 and 2 * most > len(units)
+    said = say("unlike_title", channels=named(channels), n=len(channels))
+    total = len({f.labels for f in inputs.manifest.files})
+    said = say("in_wells", said=said, n=len(units), total=total)
+    return said + (say("mostly", all=most == len(units), repeat=repeat) if mostly else "")
+
+
+def _identity_card(inputs: PageInputs, found: Sequence[ChannelFinding], exchanged: bool) -> Action:
+    """Return the card on the channels that look exchanged, or on those only unlike themselves."""
+    channels = sorted({f.channel for f in found})
+    n, one = len({f.unit for f in found}), not several_channels(inputs)
+    code, pairs = UNLIKE_OTHERS, ()
+    if exchanged:
+        told, title = say("exchanged", n=n), _exchanged_text(inputs, found)
+        code, whole = found[0].code, exchanged_repeats(inputs)
+        places = [(inputs.place(f.unit)[1], f.channel) for f in found]
+        pairs = tuple(place for place in places if place[0] in whole)
+        if beside := beside_swaps(inputs):
+            near = [" / ".join(inputs.place(unit)) for unit in sorted(beside)]
+            first, *rest = told["steps"]
+            said = say("beside_swap", n=len(near), places=in_conditions(near))
+            told["steps"] = (first, said, *rest)
+    elif one:
+        told, code = say("only_channel", n=n), ONLY_CHANNEL_UNLIKE
+        title = f"{say('only_channel_title', n=n)}: {named(channels)}"
+    else:
+        told, title = say("unlike", n=n), _unlike_text(inputs, found)
+    issues = finding_issues(found, inputs.findings.identity.settings)
+    return Action(
+        **told,
+        title=title,
+        body=messages_html([i.message for i in issues], inputs.roots),
+        about=About(
+            code,
+            channels=tuple(channels),
+            conditions=tuple(f.unit[0] for f in found),
+            pairs=pairs,
+        ),
+    )
+
+
+def lacking_card(inputs: PageInputs) -> list[Action]:
     """Return the note on the channels that some repeats lack."""
     gaps = gaps_by_channel(inputs, repeats_by_condition(inputs))
     if not gaps:
@@ -365,10 +421,10 @@ def _unbalanced(inputs: PageInputs, issues: Sequence[Mapping]) -> str:
     if not names:
         return ""
     low, high = min(count.values()), max(count.values())
-    fewest = named([names[p] for p in names if count[p] == low])
+    fewest = in_conditions([names[p] for p in names if count[p] == low])
     what = say("unbalanced_of")[alone]
     if not fewest:
-        most = named([names[p] for p in names if count[p] == high])
+        most = in_conditions([names[p] for p in names if count[p] == high])
         return say("unbalanced_most", low=low, high=high, of=what, names=most)
     return say("unbalanced", low=low, high=high, of=what, names=fewest)
 
@@ -438,7 +494,7 @@ def actions(inputs: PageInputs) -> list[Action]:
         handled |= {SATURATED_IMAGE, SATURATED_SIGNAL}
     if unread := unread_card(inputs):
         handled.add(LEFT_OUT_FILES)
-    if gaps := _channels(inputs):
+    if gaps := lacking_card(inputs):
         handled.add(MISSING_CHANNEL)
     return [
         *(*split_files(inputs), *one_repeat_card(inputs), *control_card(inputs)),
@@ -448,9 +504,9 @@ def actions(inputs: PageInputs) -> list[Action]:
         *(*saturated, *camera_card(inputs), *zero_card(inputs), *image_cards(inputs)),
         *(*odd_card(inputs), *steady_card(inputs), *varies_card(inputs)),
         *(*state_cards(inputs), *objects_card(inputs), *ends_card(inputs)),
-        *(*alone_card(inputs), *empty_times_card(inputs), *core_cards(inputs)),
+        *(*kind_cards(inputs), *alone_card(inputs), *empty_times_card(inputs), *core_cards(inputs)),
         *_general(inputs, handled),
     ]
 
 
-__all__ = ["MISSING_CHANNEL", "ONLY_CHANNEL_UNLIKE", "UNBALANCED", "actions"]
+__all__ = ["MISSING_CHANNEL", "ONLY_CHANNEL_UNLIKE", "UNBALANCED", "actions", "lacking_card"]

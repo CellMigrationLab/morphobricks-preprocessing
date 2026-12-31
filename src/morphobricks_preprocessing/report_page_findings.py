@@ -325,18 +325,30 @@ def explained_by(finding: ChannelFinding, differences: Iterable[RepeatComparison
     )
 
 
+def _exchanged(inputs: PageInputs) -> set[tuple]:
+    """Return the wells or dishes in which channels look exchanged."""
+    identity = inputs.findings.identity
+    return {f.unit for f in (identity.findings if identity else ()) if f.code != UNLIKE_OTHERS}
+
+
+def exchanged_repeats(inputs: PageInputs) -> set[str]:
+    """Return the repeats in which channels look exchanged in half of the wells or dishes or more.
+
+    Fewer say nothing of the whole repeat: one nearly empty well can look like it.
+    """
+    swapped = Counter(inputs.place(unit)[1] for unit in _exchanged(inputs))
+    every = Counter(inputs.place(unit)[1] for unit in {f.labels for f in inputs.manifest.files})
+    return {repeat for repeat, n in swapped.items() if 2 * n >= every[repeat]}
+
+
 def beside_swaps(inputs: PageInputs) -> set[tuple]:
-    """Return the wells or dishes of a repeat in which two channels may be exchanged elsewhere.
+    """Return the other wells or dishes of :func:`exchanged_repeats`.
 
     They were probably imaged the same way, in every condition: not named, and not as expected.
     """
-    identity = inputs.findings.identity
-    if identity is None:
-        return set()
-    swapped = {f.unit for f in identity.findings if f.code != UNLIKE_OTHERS}
-    repeats = {inputs.place(unit)[1] for unit in swapped} - {NO_REPEATS}
+    repeats = exchanged_repeats(inputs) - {NO_REPEATS}
     units = {f.labels for f in inputs.manifest.files}
-    return {u for u in units if inputs.place(u)[1] in repeats} - swapped
+    return {u for u in units if inputs.place(u)[1] in repeats} - _exchanged(inputs)
 
 
 def unjudged(inputs: PageInputs) -> dict[str, tuple[int, int]]:
@@ -356,21 +368,6 @@ def unjudged(inputs: PageInputs) -> dict[str, tuple[int, int]]:
     return {c: (n, seen[c]) for c, n in sorted(odd.items()) if 2 * n > seen[c]}
 
 
-def unexplained(inputs: PageInputs) -> list[ChannelFinding]:
-    """Return the channels that look unlike themselves for no difference between repeats.
-
-    None of a channel that cannot be judged (:func:`unjudged`).
-    """
-    intensity, identity = inputs.findings.intensity, inputs.findings.identity
-    named = [c for c in (intensity.comparisons if intensity else ()) if intensity.is_named(c)]
-    unknown = unjudged(inputs)
-    return [
-        f
-        for f in (identity.findings if identity else ())
-        if not explained_by(f, named) and not (f.code == UNLIKE_OTHERS and f.channel in unknown)
-    ]
-
-
 __all__ = [
     "AT_LEAST",
     "AT_MOST",
@@ -378,6 +375,7 @@ __all__ = [
     "StandOut",
     "UNLIKE_OTHERS",
     "beside_swaps",
+    "exchanged_repeats",
     "explained_by",
     "flagged_measures",
     "near_zero",
@@ -386,7 +384,6 @@ __all__ = [
     "repeats_about",
     "same_repeat",
     "shared_shifts",
-    "unexplained",
     "unjudged",
     "standing_out",
     "unbound_fold",

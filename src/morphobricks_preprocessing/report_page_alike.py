@@ -17,7 +17,7 @@ from .intensity import IntensityReport, RepeatBox, repeat_boxes
 from .report_kit import folded, legend_html, list_html, note_html, table_html, tabs_html
 from .report_page_design import by_reason, left_out_note, undescribed_repeats
 from .report_page_findings import warned_channels
-from .report_page_imaging import condition_names, imaging_table, setting_facts
+from .report_page_imaging import background_text, condition_names, imaging_table, setting_facts
 from .report_page_legends import measured, points
 from .report_page_model import PageInputs, Part
 from .report_page_one_image import one_image_text, own_differences, own_shifts
@@ -48,6 +48,8 @@ ABOUT_ALIKE = 1.05
 def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the map of the repeats, and every value behind it."""
     facts, details = " ".join(setting_facts(inputs)), ""
+    if dark := background_text(inputs):
+        details += note_html(dark)
     if imaging := imaging_table(inputs, condition_names(inputs)):
         details += f"<h3>{say('imaging_title')}</h3>{imaging}{note_html(say('imaging_note'))}"
     intensity = inputs.findings.intensity
@@ -92,8 +94,8 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
             facts += f" {say('about_alike')}" if most.fold < ABOUT_ALIKE else far
     sharp = image_checks(inputs).repeats_less_sharp.flags
     alone = without and not (own_shifts(inputs) or own_differences(inputs) or sharp)
-    clear = f"{without} {most_text}".strip() if alone else ""  # else it follows the findings
-    facts += f" {without}" if not alone else ""
+    clear = f"{without} {most_text}".strip() if alone else ""  # else in the details
+    details = (note_html(without) if without and not alone else "") + details
     return Part(facts.strip(), repeat_map(inputs), details=details, clear=clear)
 
 

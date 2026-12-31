@@ -84,6 +84,8 @@ condition | biological repeat | declared | found
 
 drug | day1 | 6 | 5
 
+The folders were confirmed as biological repeats on 2026-01-01.
+
 ## What should I look at first?
 
 11 things to check, the most serious first.
@@ -100,7 +102,7 @@ drug | day1 | 6 | 5
 
 - Same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm
 
-- Repeats differ in Actin, up to 11-fold (DMSO, drug)
+- Repeats differ in Actin, up to 11-fold (drug, DMSO)
 
 - 1 image looks less sharp than the others
 
@@ -110,7 +112,7 @@ Before you compare conditions: each of these can look like a difference between 
 
 8 of 35 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-Looked for and not found: images without outlines, conditions with missing outlines, objects without a partner and unusual numbers of outlines
+Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines
 
 Not checked, or only in part: Is the light even across the image?
 
@@ -130,7 +132,7 @@ what was found | section | images | can look like a difference between condition
 
 6 | Same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm | Were all my images read, with the right size? | - | yes
 
-7 | Repeats differ in Actin, up to 11-fold (DMSO, drug) | Are my repeats and conditions imaged alike? | - | yes
+7 | Repeats differ in Actin, up to 11-fold (drug, DMSO) | Are my repeats and conditions imaged alike? | - | yes
 
 8 | 1 image looks less sharp than the others | Is every image in focus? | 1 | yes
 
@@ -154,7 +156,7 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
-2 things to check: 1 damaged image left out: field_12.ome.tif; Same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm. Every image has 400 × 400 pixels (height × width). The area they show differs or may differ: see the finding on their size.
+2 things to check: 1 damaged image left out: field_12.ome.tif; same number of pixels, but not the same area: 200 × 200 to 320 × 320 µm. Every image has 400 × 400 pixels (height × width). The area they show differs or may differ: see the finding on their size.
 
 ### What to do
 
@@ -316,11 +318,29 @@ drug | day2 | not described | DNA, Actin, Tubulin | none | 6
 
 drug | day3 | not described | DNA, Actin, Tubulin | none | 6
 
+### How far each channel is from the same one in the other wells or dishes
+
+In usual differences between wells or dishes: about 1 is usual, and one above 3.5 can be named.
+
+condition | biological repeat | well or dish | Actin | DNA | Tubulin
+
+DMSO | day1 | not described | 0.14 | 0.057 | 0.075
+
+DMSO | day2 | not described | 0.075 | 0.011 | 0.061
+
+DMSO | day3 | not described | 2.7 | 0.047 | 0.057
+
+drug | day1 | not described | 0.11 | 0.066 | 0.063
+
+drug | day2 | not described | 0.044 | 0.018 | 0.048
+
+drug | day3 | not described | 2.7 | 0.14 | 0.083
+
 Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; an exchange when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 ## Are my repeats and conditions imaged alike? ⚠️ Please check
 
-Repeats differ in Actin, up to 11-fold (DMSO, drug). Without drug/day3/field_05.ome.tif, which is named by another check, the repeats differ less than 1.5-fold in Tubulin (drug).
+Repeats differ in Actin, up to 11-fold (drug, DMSO).
 
 DNA
 
@@ -384,7 +404,7 @@ This assumes: all repeats were imaged with the same settings, which this page ca
 
 **Details**
 
-### Repeats differ in Actin, up to 11-fold (DMSO, drug)
+### Repeats differ in Actin, up to 11-fold (drug, DMSO)
 
 3 differences of 1.5-fold or more between the repeats of the same condition. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. The middle brightness is that of whole images, so a repeat with more stained material per image is brighter even when all is stained the same.
 
@@ -401,6 +421,8 @@ Without drug/day3/field_05.ome.tif, which is named by another check, the repeats
 - Decide about this image. The other images of its repeat are not in question.
 
 This may come from another finding. Look there first: 3 images are unlike the others of their repeat (drug/day3/field_05.ome.tif)
+
+Without drug/day3/field_05.ome.tif, which is named by another check, the repeats differ less than 1.5-fold in Tubulin (drug).
 
 ### How bright the images of each condition are
 
@@ -902,7 +924,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Partly checked
 
-No dark corners found (35 of 35 images). A tilted sample can look the same as uneven light. Fixed shadows were not looked for: that needs 30 images in a repeat. The darkest corner has 93 % of the brightness of the centre (Actin, repeat day2). With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
+Looked for and not found: dark corners (35 of 35 images). A tilted sample can look the same as uneven light. Fixed shadows were not looked for: that needs 30 images in a repeat. The darkest corner has 93 % of the brightness of the centre (Actin, repeat day2). With under 30 images in a repeat, only a corner more than 30 % darker than the centre is named.
 
 100 %101 %97 %93 %
 
@@ -952,7 +974,7 @@ day3 | Tubulin | 12 | 1.01 | not judged | -
 
 ## Is every image in focus? ⚠️ Please check
 
-1 image looks less sharp than the others. An image is named below 60 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
+1 image looks less sharp than the others. An image is named below 50 % of the usual sharpness. With several channels, two of them or more must be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details.
 
 Actin50 µm
 
@@ -988,15 +1010,13 @@ This assumes: most images of a repeat are sharp: each is compared with them only
 
 ### 1 image looks less sharp than the others
 
-Less than 60% of the fine detail of the typical image of the same condition, repeat and channel. A blurred image gives this. Few cells or bright debris can give the same.
+Less than 50% of the fine detail of the typical image of the same condition, repeat and channel. A blurred image gives this. Few cells or bright debris can give the same.
 
 where | channel or mask | what was found
 
 DMSO/day2/field_04.ome.tif | Actin | 48 % of the usual sharpness
 
 DMSO/day2/field_04.ome.tif | Tubulin | 48 % of the usual sharpness
-
-DMSO/day2/field_04.ome.tif | DNA | 51 % of the usual sharpness
 
 **Sharpness of each image (for image analysts)**
 
@@ -2478,7 +2498,7 @@ How the same field is looked for: images of one pixel size are compared by their
 
 ## Do the masks belong to these images? ⚠️ Please check
 
-2 things to check: The outlines of Cells, Nuclei may not match the image in field_09.ome.tif; No outline in 1 image (Nuclei): drug/day1/field_09.ome.tif. Drawn here: Cells on Tubulin, Nuclei on DNA. The description does not say from which channel these masks were made, so the channel in which they stand out most is shown.
+2 things to check: The outlines of Cells, Nuclei may not match the image in field_09.ome.tif; no outline in 1 image (Nuclei): drug/day1/field_09.ome.tif. Drawn here: Cells on Tubulin, Nuclei on DNA. The description does not say from which channel these masks were made, so the channel in which they stand out most is shown.
 
 Tubulin20 µm
 
@@ -2752,7 +2772,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ✅ Nothing to check
 
-No images without outlines, conditions with missing outlines, objects without a partner or unusual numbers of outlines found (35 of 35 images). Merged, split and missing objects were not looked for. Outlines of Cells in the middle image (lowest to highest): DMSO 80 (79 to 80); drug 80 (5 to 80); the border cuts 18 % of them. drug/day2/field_04.ome.tif, Cells: 28 % of the outlines cut by the border; 15 % in a typical image.
+Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines (35 of 35 images). Merged, split and missing objects were not looked for. drug/day2/field_04.ome.tif, Cells: 28 % of the outlines cut by the border; 15 % in a typical image.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -2839,6 +2859,8 @@ How outlines are counted: one per label of the mask file. An outline that touche
 - Nuclei: no outline in 1 of 35 images.
 
 - Cells with no Nuclei inside: 80 of 2,724 (3 %).
+
+Outlines of Cells in the middle image (lowest to highest): DMSO 80 (79 to 80); drug 80 (5 to 80); the border cuts 18 % of them.
 
 **Suggested relationships**
 

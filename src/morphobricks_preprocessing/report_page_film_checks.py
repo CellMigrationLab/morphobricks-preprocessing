@@ -141,10 +141,10 @@ def _together(inputs: PageInputs, found: Sequence[OddPoint]) -> str:
         if len(names) == 1 and (name := names.pop()) != SINGLE:
             every = [f for f in films(inputs.manifest.files) if f.repeats[place] == name]
             shown = name if place else inputs.repeat(those[0].condition, name)
-            part = say("every_film") if len(every) == len(those) else "films"
+            part = say("every_film") if len(every) == len(those) else say("films")
             where = say("in_repeats", part=part, word=word, shown=shown)
             break
-    of = "All" if count == len(points) else say("count_of", count=count, n=len(points))
+    of = say("all") if count == len(points) else say("count_of", count=count, n=len(points))
     return say("together", of=of, label=label, where=where)
 
 
@@ -247,7 +247,7 @@ def steady_card(inputs: PageInputs) -> list[Action]:
         size = (say("at_least") if saturated else "") + times(
             max(fold, 1 / fold), limits.film_change_fold_limit
         )
-        way = "brighter" if fold > 1 else "dimmer"
+        way = say("became")[fold > 1]
         ways.add(way)
         rows.append((film.name, channel, number(first), number(last), way, size))
         names.add(film.name)

@@ -24,7 +24,7 @@ from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .physical_sizes import pixel_size_groups
 from .report_kit import note_html, table_html
-from .report_page_design import named
+from .report_page_design import in_conditions, named
 from .report_page_findings import near_zero, recorded_value
 from .report_page_marks import number
 from .report_page_model import About, Action, PageInputs
@@ -161,24 +161,26 @@ def settings_apart(inputs: PageInputs) -> dict[str, str]:
                 continue
         if any(not a & b for i, a in enumerate(sets) for b in sets[i + 1 :]):
             each = [f"{inputs.condition(c)} {_few(v)}" for c, v in values.items()]
-            found[name] = named(each)
+            found[name] = in_conditions(each)
     return found
 
 
 def setting_facts(inputs: PageInputs) -> list[str]:
-    """Return what differs between the conditions, and what was not compared (:func:`unmeasured`).
+    """Return the settings that differ between conditions, and what was not compared.
 
-    The settings (:func:`settings_apart`) and the background, which is named by the same rule and
-    a size (:func:`backgrounds`).
+    See :func:`settings_apart` and :func:`unmeasured`; the backgrounds: :func:`background_text`.
     """
     settings = [f"{name}: {values}" for name, values in settings_apart(inputs).items()]
-    dark = [b.text(inputs) for b in backgrounds(inputs)]
     found = []
     if settings:
         found.append(say("settings_differ", settings="; ".join(settings)))
-    if dark:
-        found.append(say("background_differs_between_conditions", dark="; ".join(dark)))
     return found + ([unmeasured(inputs)] if unmeasured(inputs) else [])
+
+
+def background_text(inputs: PageInputs) -> str:
+    """Return the backgrounds that differ between conditions, with their values; or ""."""
+    dark = "; ".join(b.text(inputs) for b in backgrounds(inputs))
+    return say("background_differs_between_conditions", dark=dark) if dark else ""
 
 
 def planes_compared(inputs: PageInputs) -> bool:
@@ -365,6 +367,7 @@ def condition_names(inputs: PageInputs) -> dict[str, str]:
 __all__ = [
     "Background",
     "background_card",
+    "background_text",
     "backgrounds",
     "condition_names",
     "imaging_table",

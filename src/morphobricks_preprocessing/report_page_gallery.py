@@ -124,8 +124,7 @@ def picture_html(shown: Shown) -> str:
     )
     return (
         f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
-        f'<img src="data:{media_type(picture.png)};base64,{data}" alt="{esc(label)}" '
-        f'loading="lazy">'
+        f'<img src="data:{media_type(picture.png)};base64,{data}" alt="{esc(label)}">'
         f"{outline}{numbers}{_channel_names(picture.shot.channels, region)}{scale}</span>"
         f"<figcaption>{caption}</figcaption></figure>"
     )

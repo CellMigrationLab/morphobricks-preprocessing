@@ -280,7 +280,7 @@ def test_a_possible_swap_is_never_explained_by_a_dim_repeat(inputs):
     report = ChannelIdentityReport(findings=(swap,))
     found = with_findings(inputs, intensity(DIM_DAY), report)
     assert "check of the channels" not in card(found, "day2").found
-    assert card(found, "Channels may be exchanged: DNA")
+    assert card(found, "DNA looks like ER in 1 of ")
 
 
 def test_repeats_are_counted_and_matched_by_their_declared_name(inputs, monkeypatch):
