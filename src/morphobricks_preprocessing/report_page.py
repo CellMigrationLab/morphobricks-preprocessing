@@ -337,7 +337,7 @@ def _html(
         todo_card(found, gap=gap, compares=_compares(inputs)),
         _checked_card(inputs, sections, found) + _left_out(inputs) + extra,
     ]
-    cards += [action_card(a, i, len(found)) for i, a in enumerate(found, 1)]
+    cards += [action_card(a, i, found) for i, a in enumerate(found, 1)]
     cards += [o.card for o in overviews]
     cards.append(f'<h2 class="details-title" id="details">{say("all_details")}</h2>')
     cards += [fold(s.key, s.title, s.chips, s.content) for s in sections]

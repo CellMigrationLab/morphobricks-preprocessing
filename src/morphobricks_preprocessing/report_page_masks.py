@@ -175,7 +175,12 @@ def astray_card(inputs: PageInputs, shots: Sequence[MaskShot]) -> list[Action]:
             ),
             body=body,
             sections=("masks",),
-            about=About("outlines_may_not_match", tuple(paths), masks=tuple(masks)),
+            about=About(
+                "outlines_may_not_match",
+                tuple(paths),
+                masks=tuple(masks),
+                pairs=tuple((path, mask) for mask, path in in_doubt(inputs)),
+            ),
         )
     ]
 

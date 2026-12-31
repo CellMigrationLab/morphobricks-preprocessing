@@ -225,6 +225,8 @@ class About:
     ``code`` is its stable short code and ``images`` the images the card names. ``conditions`` are
     the condition folders it concerns; None: those of ``images`` and of ``paths``, other files or
     images it is about without naming them as such; the whole run when there is none of these.
+    ``pairs`` are for :mod:`.report_page_causes`, where one name is not enough: an image and its
+    mask, its time point or its repeat, or a mask and a condition.
     """
 
     code: str
@@ -233,6 +235,7 @@ class About:
     masks: tuple[str, ...] = ()
     conditions: tuple[str, ...] | None = None
     paths: tuple[str, ...] = ()
+    pairs: tuple[tuple[str, str | int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -243,7 +246,9 @@ class Action:
     markup (plots, pictures, lists) and ``sections`` the page's sections it answers for.
     ``short`` is the finding in a few words, for the one line of the first card; ``compare`` is
     False for what cannot look like a difference between conditions. ``about`` says as data what
-    the finding is; every card to solve before conditions are compared has it.
+    the finding is; every card to solve before conditions are compared has it. ``causes`` are the
+    cards it may come from (:mod:`.report_page_causes`): the place of each in the page's list, from
+    1, and the images or masks that both name.
     """
 
     kind: str
@@ -255,6 +260,7 @@ class Action:
     short: str = ""
     compare: bool = True
     about: About | None = None
+    causes: tuple[tuple[int, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)

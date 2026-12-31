@@ -193,6 +193,7 @@ def odd_card(inputs: PageInputs) -> list[Action]:
                 "dark_time_point",
                 images=tuple(o.film.points[o.place][0] for o in found),
                 channels=tuple(o.channel for o in found),
+                pairs=tuple(o.film.points[o.place] for o in found),
             ),
         )
     ]

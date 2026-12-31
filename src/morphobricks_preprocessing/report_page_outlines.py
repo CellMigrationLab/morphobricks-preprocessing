@@ -330,6 +330,8 @@ def _alone(
          percent(p.alone / p.parents))
         for p in pair.worst[:WORST]
     ]  # fmt: skip
+    many = tuple(c for c, (*_, s) in pair.shares.items()
+                 if s >= inputs.limits.unmatched_outlines_limit)  # fmt: skip
     headers = ("image", "condition", f"{outer} without {inner}", f"all {outer}", "share")
     table = table_html(headers, rows, numeric=(2, 3, 4))
     picture = inputs.pictures.get(f"alone-{index}")
@@ -356,10 +358,10 @@ def _alone(
             "outlines_without_partner",
             images=tuple(p.image for p in pair.worst[:WORST]),
             masks=(outer, inner),
-            conditions=tuple(
-                c
-                for c, (*_, s) in pair.shares.items()
-                if s >= inputs.limits.unmatched_outlines_limit
+            conditions=many,
+            pairs=(
+                *((p.image, m) for p in pair.worst for m in (outer, inner)),
+                *((inner, c) for c in many),
             ),
         ),
     )
@@ -388,7 +390,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
     if report is None:
         return []
     movies = {f.relative_path for f in inputs.manifest.files if f.t_count > 1}
-    titles, lines, masks, images = [], [], [], []
+    titles, lines, masks, times = [], [], [], []
     for name, source, _ in inputs.masks.declared:
         numbers = {
             o.image: o.volume or tuple(p.objects for p in o.planes or ())
@@ -406,7 +408,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
                 if t
             ]
             masks.append(name)
-            images += [path for path, t in empty.items() if t]
+            times += [(path, t - 1) for path, found in empty.items() for t in found]
     if not titles:
         return []
     body = list_html(lines)
@@ -418,7 +420,12 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
             **say("empty", titles="; ".join(titles)),
             body=body,
             sections=("masks",),
-            about=About("time_points_without_outline", tuple(images), masks=tuple(masks)),
+            about=About(
+                "time_points_without_outline",
+                tuple(dict.fromkeys(path for path, _ in times)),
+                masks=tuple(masks),
+                pairs=tuple(times),
+            ),
         )
     ]
 

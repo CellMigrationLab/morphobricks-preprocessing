@@ -149,7 +149,11 @@ def twice_card(inputs: PageInputs) -> list[Action]:
             body=list_html(items),
             sections=("images",),
             short=title[0].lower() + title[1:],
-            about=About("same_image_twice", images=tuple(p for paths in found for p in paths)),
+            about=About(
+                "same_image_twice",
+                images=tuple(p for paths in found for p in paths),
+                pairs=tuple((p, "repeat") for ps in found if _rank(inputs, ps) < 2 for p in ps),
+            ),
         )
     ]
 

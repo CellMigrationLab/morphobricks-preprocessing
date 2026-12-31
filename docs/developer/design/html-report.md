@@ -170,6 +170,20 @@ size of the images (section 3b) when images differ.
   conditions are compared, by their number; "What was checked" says how many there are and links to it, without
   those on something alike in all images (`Action.compare`): unnamed axes, extra mask files, a pixel
   size or Z step that every image lacks.
+- **One cause, several cards** (`report_page_causes`). A card that may come from another one is after
+  it, names it with a link and says for which images or masks. All cards stay. `CAUSES` is the only
+  list of such pairs; each holds only where both cards name the same thing:
+
+  | May come from | Card | Both name |
+  |---|---|---|
+  | The same image twice | Outlines may not match | The image |
+  | The same image twice, in several repeats or conditions | Images that stand out | The image |
+  | Much less tissue | Images that stand out | The image |
+  | Images that stand out | Outlines may not match; few whole outlines | The image |
+  | Outlines may not match | Outlines without a partner | The image and the mask |
+  | Outlines may be missing | Outlines without a partner | The inner mask and the condition |
+  | Dark time points | No outline at some time points | The image and the time point |
+
 - **Folds.** The camera's offset and the background are in every fold: said where a fold stands.
 - **Checks of single images** (`report_page_image_checks`; limits in `image_check_limits`, all
   provisional, owner decision of 24 December 2026). Only recorded values are read: the pixels at 0 from the histograms (`zero_cut`), copies from the manifest's
