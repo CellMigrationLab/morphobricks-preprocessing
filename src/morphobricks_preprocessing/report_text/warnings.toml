@@ -27,6 +27,8 @@ zarr reads them as {value}, and the run counts those pixels so in the histograms
 unsure_glass = """
  Its bare glass is not clear, so pale tissue may have been counted as glass: the image shows \
 whether this is true."""
+sizes_xy = "pixel size (x by y)"
+sizes_z = "z-step"
 sizes_drift = """
  Where the sizes change by small steps, each image has the size of another one, so no image \
 stands out and none is listed for that size."""

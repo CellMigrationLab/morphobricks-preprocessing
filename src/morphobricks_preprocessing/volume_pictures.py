@@ -31,6 +31,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ._report_text import texts
 from .inspection_render import (
     DISPLAY_ONLY,
     OVERLAY_PALETTE,
@@ -41,6 +42,8 @@ from .inspection_render import (
     render_overlay,
 )
 
+say = texts("volume_pictures")
+
 MIDDLE, NEAREST_MASK, NO_MASK, EMPTY_MASKS, MASK_UNREADABLE = (
     "middle",
     "nearest_mask",
@@ -49,9 +52,6 @@ MIDDLE, NEAREST_MASK, NO_MASK, EMPTY_MASKS, MASK_UNREADABLE = (
     "mask_unreadable",
 )
 """Why a plane was shown (:attr:`PlaneChoice.reason`)."""
-
-ORIENTATION = "For orientation only."
-PROJECTION_NOTE = "For orientation only: not a result, not used by any step."
 
 
 def middle_plane(z_count: int) -> int:
@@ -115,28 +115,21 @@ def choose_plane(z_count: int, masks: Sequence[VolumeMask] = ()) -> PlaneChoice:
 
 def plane_label(choice: PlaneChoice, channel: str) -> str:
     """Return the label of the shown plane, naming its source coordinates."""
-    where = f"slice {choice.z + 1} of {choice.z_count}, first time point, channel {channel}"
-    masks = f" Masks: {', '.join(choice.mask_ids)}." if choice.mask_ids else ""
-    if choice.reason == NEAREST_MASK:
-        head = (
-            f"{where[0].upper()}{where[1:]}: the slice nearest the middle "
-            f"(slice {middle_plane(choice.z_count) + 1}) with a mask."
-        )
-    else:
-        head = f"{where[0].upper()}{where[1:]}: the middle slice."
-        if choice.reason == NO_MASK:
-            masks = " No mask registered."
-        elif choice.reason == EMPTY_MASKS:
-            masks += " No labelled pixels at the first time point."
-        elif choice.reason == MASK_UNREADABLE:
-            masks += f" A mask could not be read ({choice.detail}); outlines left out."
-    return f"{head}{masks} {ORIENTATION}"
+    shown = say(
+        "shown_slice",
+        slice=choice.z + 1,
+        slices=choice.z_count,
+        middle=middle_plane(choice.z_count) + 1,
+        channel=channel,
+    )["nearest" if choice.reason == NEAREST_MASK else "middle"]
+    masks = say("masks", masks=", ".join(choice.mask_ids)) if choice.mask_ids else ""
+    why = say("about_masks", detail=choice.detail).get(choice.reason, "")
+    return " ".join(filter(None, (shown, masks, why, say("for_orientation"))))
 
 
 def projection_label(z_count: int, channel: str) -> str:
     """Return the label of the maximum projection."""
-    where = f"{z_count} slices at the first time point, channel {channel}"
-    return f"Maximum over Z of {where}. {PROJECTION_NOTE}"
+    return say("maximum", slices=z_count, channel=channel)
 
 
 @dataclass(frozen=True)
@@ -186,14 +179,11 @@ def render_pictures(
             )
             label = plane_label(choice, name)
             if _too_many(masks) and choice.reason in (MIDDLE, NEAREST_MASK):
-                label += (
-                    f" Outlines left out: {len(masks)} masks, more than the "
-                    f"{len(OVERLAY_PALETTE)} outline colours."
-                )
+                label += " " + say("too_many_masks", n=len(masks), colours=len(OVERLAY_PALETTE))
             pictures.append(VolumePicture("plane", c, label, drawn))
             top = render_channel(reduce_array(maximum, undefined="nan")[0], DISPLAY_ONLY)
             label = projection_label(choice.z_count, name)
             pictures.append(VolumePicture("maximum", c, label, top))
     except (RenderError, OSError, ValueError, RuntimeError) as error:
-        return (), f"The pictures could not be made: {error}"
+        return (), say("failed", error=error)
     return tuple(pictures), None

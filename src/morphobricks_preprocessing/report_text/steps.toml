@@ -1,0 +1,57 @@
+# The time between frames and the Z step of the images (frame_intervals.py, z_steps.py, step_groups.py): the
+# tables of the report page, the lines of discovery_report.txt and the groups that a warning names.
+
+range = "{low} to {high}"
+
+# The time between frames of one image, and where it comes from.
+single_frame = "single frame"
+no_time_step = "no time step in the image metadata"
+stated_time_differs = "{source}; the stated step differs from the mean DeltaT, {mean}"
+
+# The lines on the time between frames.
+time_between_frames = """
+Time between frames: {timed} of {series:,} time series recorded{values}{single}. Images and \
+conditions are compared within {tolerance:.0%}; frames are regular when every step is within \
+{even:.0%} of the mean step"""
+single_frames = "; {n:,} single-frame {n:image/images}"
+frames_not_regular = "{image}: frames not regular ({source})"
+image_times_differ = """
+{image}: the stated time step ({stated}) and the mean DeltaT ({mean}) differ by more than \
+{tolerance:.0%}"""
+no_time_recorded = "{image}: no time between frames recorded"
+
+# The Z step of one image, where it comes from and whether its planes are evenly spaced.
+micrometres = "{size} {n:micrometre/micrometres}"
+stated_in_file = "stated in calibration.csv"
+in_metadata = "image metadata"
+no_positions = "plane positions not recorded"
+z_step_differs = "{planes}; the Z step differs from the mean distance, {mean}"
+
+# The lines on the Z step.
+z_step = """
+Z step: {known} of {n:,} {n:Z-stack/Z-stacks} recorded{values}. Images and conditions are compared \
+within {tolerance:.0%}; planes are evenly spaced when every distance is within {even:.0%} of the mean"""
+values = " ({steps})"
+planes_of_image = "{image}: planes {planes}"
+no_z_step = "{image}: no Z step recorded"
+
+# What a warning on steps that differ compares, and the images of each step.
+images_of_condition = "between the images of the condition {condition}"
+images_of_folder = "between the images of the experiment folder"
+between_conditions = "between conditions"
+step_of_conditions = "{step} in the {n:condition/conditions} {conditions}"
+step_of_images = "{step} ({n:,} {n:image/images})"
+step_of_folders = "{step} ({n:,} {n:image/images} in {folders})"
+
+[frame_times]
+regular = "{source}; frame times (OME DeltaT) regular, {times} apart"
+irregular = "{source}; frame times (OME DeltaT) not regular, {times} apart"
+
+[planes_apart]
+even = "evenly spaced, {distances} apart"
+uneven = "not evenly spaced, {distances} apart"
+
+# Of plane positions whose unit the file does not define.
+[planes_no_unit]
+even = "evenly spaced, {low:.3g} to {high:.3g} times the mean distance"
+uneven = "not evenly spaced, {low:.3g} to {high:.3g} times the mean distance"

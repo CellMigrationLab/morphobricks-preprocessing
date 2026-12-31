@@ -24,6 +24,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from ._report_text import texts
 from .axes import AxisMapping, file_axis_lengths
 from .frame_intervals import FIELD as FRAME_FIELD
 from .frame_intervals import interval_data
@@ -37,10 +38,12 @@ from .step_groups import (
     same_step,
     step_warnings,
 )
-from .validation import ValidationIssue, plural
+from .validation import ValidationIssue
 
 if TYPE_CHECKING:
     from .run.preflight import Preflight
+
+say = texts("steps")
 
 CODE = "different_z_steps"
 FIELD = "z_steps"
@@ -54,7 +57,7 @@ EVEN_TOLERANCE = 0.05
 def step_text(micrometers: float) -> str:
     """Return a Z step in micrometres, to four significant figures."""
     size = f"{micrometers:.4g}"
-    return f"{size} micrometre{'s' * (size != '1')}"
+    return say("micrometres", size=size, n=float(size))
 
 
 WORDS = StepWords(CODE, Z_STEP_TOLERANCE, step_text)
@@ -179,10 +182,11 @@ def z_step_rows(data: Mapping) -> list[tuple[str, str, str, str, str]]:
     """Return one row per image of the report's data: image, planes, step, source, spacing."""
     rows = []
     for path, entry in sorted((data.get(FIELD) or {}).get("images", {}).items()):
-        step, source = "not recorded", ""
+        step, source = say("not_recorded"), ""
         if entry["micrometers"] is not None:
             step = step_text(entry["micrometers"])
-            source = "stated in calibration.csv" if entry["source"] == STATED else "image metadata"
+            stated = entry["source"] == STATED
+            source = say("stated_in_file") if stated else say("in_metadata")
         rows.append((path, str(entry["planes"]), step, source, _spacing_text(entry)))
     return rows
 
@@ -191,15 +195,16 @@ def _spacing_text(entry: Mapping) -> str:
     """Say whether an image's planes are evenly spaced, with the distances."""
     given = entry["positions"]
     if given is None:
-        return "plane positions not recorded"
-    text = "evenly spaced" if entry["evenly_spaced"] else "not evenly spaced"
+        return say("no_positions")
+    state = "even" if entry["evenly_spaced"] else "uneven"
     if not given["in_micrometers"]:
-        ratios = [given[name] / given["mean"] for name in ("shortest", "longest")]
-        return f"{text}, {ratios[0]:.3g} to {ratios[1]:.3g} times the mean distance"
-    text += f", {range_text([given['shortest'], given['longest']], step_text)} apart"
+        low, high = (given[name] / given["mean"] for name in ("shortest", "longest"))
+        return say("planes_no_unit", low=low, high=high)[state]
+    distances = range_text([given["shortest"], given["longest"]], step_text)
+    planes = say("planes_apart", distances=distances)[state]
     if entry["step_agrees"] is False:
-        text += f"; the Z step differs from the mean distance, {step_text(given['mean'])}"
-    return text
+        return say("z_step_differs", planes=planes, mean=step_text(given["mean"]))
+    return planes
 
 
 def z_step_lines(data: Mapping) -> list[str]:
@@ -208,17 +213,21 @@ def z_step_lines(data: Mapping) -> list[str]:
     if not images:
         return []
     known = [e["micrometers"] for e in images.values() if e["micrometers"] is not None]
-    line = f"Z step: {len(known)} of {plural(len(images), 'Z-stack')} recorded"
-    line += f" ({range_text(known, step_text)})" if known else ""
     lines = [
-        f"{line}. Images and conditions are compared within {Z_STEP_TOLERANCE:.0%}; planes are "
-        f"evenly spaced when every distance is within {EVEN_TOLERANCE:.0%} of the mean"
+        say(
+            "z_step",
+            known=len(known),
+            n=len(images),
+            values=say("values", steps=range_text(known, step_text)) if known else "",
+            tolerance=Z_STEP_TOLERANCE,
+            even=EVEN_TOLERANCE,
+        )
     ]
     for path, _, _, _, spacing in z_step_rows(data):
         if images[path]["evenly_spaced"] is False or images[path]["step_agrees"] is False:
-            lines.append(f"  {path}: planes {spacing}")
+            lines.append("  " + say("planes_of_image", image=path, planes=spacing))
         if images[path]["micrometers"] is None:
-            lines.append(f"  {path}: no Z step recorded")
+            lines.append("  " + say("no_z_step", image=path))
     return lines
 
 

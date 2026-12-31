@@ -12,7 +12,10 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from .validation import ValidationIssue, plural, told
+from ._report_text import texts
+from .validation import ValidationIssue, told
+
+say = texts("steps")
 
 
 @dataclass(frozen=True)
@@ -66,12 +69,13 @@ def step_warnings(images: Iterable[ImageStep], words: StepWords) -> list[Validat
             agreed[condition] = members
             continue
         parts = "; ".join(_group_text(group, words) for group in groups)
-        whose = f"the condition {condition}" if condition else "the experiment folder"
         found.append(
             told(
                 words.code,
                 sorted(image.path for group in groups[1:] for image in group),
-                between=f"between the images of {whose}",
+                between=say("images_of_condition", condition=condition)
+                if condition
+                else say("images_of_folder"),
                 parts=parts,
                 tolerance=words.tolerance,
             )
@@ -95,15 +99,19 @@ def _between(agreed: Mapping[str, Sequence[ImageStep]], words: StepWords) -> lis
         return []
     groups.sort(key=lambda group: (-len(group), mean[group[0]]))
     parts = "; ".join(
-        f"{range_text([mean[c] for c in group], words.text)} in the "
-        f"condition{'' if len(group) == 1 else 's'} {', '.join(group)}"
+        say(
+            "step_of_conditions",
+            step=range_text([mean[c] for c in group], words.text),
+            n=len(group),
+            conditions=", ".join(group),
+        )
         for group in groups
     )
     return [
         told(
             words.code,
             sorted(i.path for group in groups[1:] for c in group for i in agreed[c]),
-            between="between conditions",
+            between=say("between_conditions"),
             parts=parts,
             tolerance=words.tolerance,
         )
@@ -126,15 +134,17 @@ def _groups(images: Sequence[ImageStep], tolerance: float) -> list[list[ImageSte
 
 def _group_text(group: Sequence[ImageStep], words: StepWords) -> str:
     """Return a group's step and image count, with its folders below the condition."""
-    text = f"{range_text([i.value for i in group], words.text)} ({plural(len(group), 'image')}"
+    step = range_text([i.value for i in group], words.text)
     names = sorted({"/".join(filter(None, image.labels[1:])) for image in group} - {""})
-    return text + (f" in {', '.join(names)}" if names else "") + ")"
+    if not names:
+        return say("step_of_images", step=step, n=len(group))
+    return say("step_of_folders", step=step, n=len(group), folders=", ".join(names))
 
 
 def range_text(values: Sequence[float], text: Callable[[float], str]) -> str:
     """Return one step, or the range of a group's steps."""
     low, high = min(values), max(values)
-    return text(low) if low == high else f"{text(low)} to {text(high)}"
+    return text(low) if low == high else say("range", low=text(low), high=text(high))
 
 
 __all__ = [

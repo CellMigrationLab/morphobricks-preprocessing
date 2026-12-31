@@ -32,15 +32,18 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from ._report_text import texts
 from .axes import AxisMapping, file_axis_lengths
 from .frame_times import SECONDS
 from .step_groups import ImageStep, StepWords, even_steps, range_text, same_step, step_warnings
-from .validation import ValidationIssue, plural, told
+from .validation import ValidationIssue, told
 
 if TYPE_CHECKING:
     from .discovery import LeafFolder
     from .metadata import TiffMetadata
     from .run.preflight import Preflight
+
+say = texts("steps")
 
 CODE = "different_frame_intervals"
 MISSING_CODE = "missing_frame_interval"
@@ -208,17 +211,17 @@ def interval_rows(data: Mapping) -> list[tuple[str, str, str, str]]:
 def _entry_texts(entry: Mapping) -> tuple[str, str]:
     """Return an image's time between frames and where it comes from, in words."""
     if entry["frames"] < 2:
-        return "single frame", ""
+        return say("single_frame"), ""
     if entry["seconds"] is None:
-        return "not recorded", "no time step in the image metadata"
+        return say("not_recorded"), say("no_time_step")
     source = entry["source"] or ""
     found = entry["delta_t"]
     if found is not None:
-        times = f"{time_text(found['shortest'])} to {time_text(found['longest'])}"
-        state = "regular" if entry["regular"] else "not regular"
-        source += f"; frame times (OME DeltaT) {state}, {times} apart"
+        times = say("range", low=time_text(found["shortest"]), high=time_text(found["longest"]))
+        state = "regular" if entry["regular"] else "irregular"
+        source = say("frame_times", source=source, times=times)[state]
         if entry.get("step_agrees") is False:
-            source += f"; the stated step differs from the mean DeltaT, {time_text(found['mean'])}"
+            source = say("stated_time_differs", source=source, mean=time_text(found["mean"]))
     return time_text(entry["seconds"]), source
 
 
@@ -228,38 +231,36 @@ def interval_lines(data: Mapping) -> list[str]:
     if not images:
         return []
     series = {p: e for p, e in images.items() if e["frames"] > 1}
-    timed = [e for e in series.values() if e["seconds"] is not None]
-    line = (
-        f"Time between frames: {len(timed)} of {plural(len(series), 'time series', 'time series')}"
-        " recorded"
+    timed = [e["seconds"] for e in series.values() if e["seconds"] is not None]
+    single = len(images) - len(series)
+    first = say(
+        "time_between_frames",
+        timed=len(timed),
+        series=len(series),
+        values=say("values", steps=range_text(timed, time_text)) if timed else "",
+        single=say("single_frames", n=single) if single else "",
+        tolerance=FRAME_INTERVAL_TOLERANCE,
+        even=REGULARITY_TOLERANCE,
     )
-    if timed:
-        line += f" ({range_text([e['seconds'] for e in timed], time_text)})"
-    if len(images) > len(series):
-        line += f"; {plural(len(images) - len(series), 'single-frame image')}"
-    line += (
-        f". Images and conditions are compared within {FRAME_INTERVAL_TOLERANCE:.0%}; frames "
-        f"are regular when every step is within {REGULARITY_TOLERANCE:.0%} of the mean step"
-    )
-    lines = [line]
-    lines.extend(
-        f"  {path}: frames not regular ({_entry_texts(entry)[1]})"
-        for path, entry in sorted(series.items())
-        if entry["regular"] is False
-    )
-    lines.extend(
-        f"  {path}: the stated time step ({time_text(entry['seconds'])}) and the mean DeltaT "
-        f"({time_text(entry['delta_t']['mean'])}) differ by more than "
-        f"{FRAME_INTERVAL_TOLERANCE:.0%}"
-        for path, entry in sorted(series.items())
-        if entry.get("step_agrees") is False
-    )
-    lines.extend(
-        f"  {path}: no time between frames recorded"
-        for path, entry in sorted(series.items())
-        if entry["seconds"] is None
-    )
-    return lines
+    irregular, differ, unknown = [], [], []
+    for path, entry in sorted(series.items()):
+        if entry["regular"] is False:
+            source = _entry_texts(entry)[1]
+            irregular.append(say("frames_not_regular", image=path, source=source))
+        if entry.get("step_agrees") is False:
+            stated, mean = time_text(entry["seconds"]), time_text(entry["delta_t"]["mean"])
+            differ.append(
+                say(
+                    "image_times_differ",
+                    image=path,
+                    stated=stated,
+                    mean=mean,
+                    tolerance=FRAME_INTERVAL_TOLERANCE,
+                )
+            )
+        if entry["seconds"] is None:
+            unknown.append(say("no_time_recorded", image=path))
+    return [first, *(f"  {line}" for line in (*irregular, *differ, *unknown))]
 
 
 __all__ = [
