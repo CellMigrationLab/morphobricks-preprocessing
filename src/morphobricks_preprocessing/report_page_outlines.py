@@ -330,6 +330,8 @@ def _alone(
          percent(p.alone / p.parents))
         for p in pair.worst[:WORST]
     ]  # fmt: skip
+    many = tuple(c for c, (*_, s) in pair.shares.items()
+                 if s >= inputs.limits.unmatched_outlines_limit)  # fmt: skip
     headers = ("image", "condition", f"{outer} without {inner}", f"all {outer}", "share")
     table = table_html(headers, rows, numeric=(2, 3, 4))
     picture = inputs.pictures.get(f"alone-{index}")
@@ -356,10 +358,10 @@ def _alone(
             "outlines_without_partner",
             images=tuple(p.image for p in pair.worst[:WORST]),
             masks=(outer, inner),
-            conditions=tuple(
-                c
-                for c, (*_, s) in pair.shares.items()
-                if s >= inputs.limits.unmatched_outlines_limit
+            conditions=many,
+            pairs=(
+                *((p.image, m) for p in pair.worst for m in (outer, inner)),
+                *((inner, c) for c in many),
             ),
         ),
     )
@@ -368,15 +370,15 @@ def _alone(
 # Time points without an outline ---------------------------------------------------------------
 
 
-def _spans(numbers: Sequence[int]) -> str:
+def spans(numbers: Sequence[int]) -> str:
     """Return increasing numbers as text, consecutive ones as a span: ``1 to 4, 9``."""
-    spans: list[list[int]] = []
+    runs: list[list[int]] = []
     for n in numbers:
-        if spans and n == spans[-1][-1] + 1:
-            spans[-1] = [spans[-1][0], n]
+        if runs and n == runs[-1][-1] + 1:
+            runs[-1] = [runs[-1][0], n]
         else:
-            spans.append([n])
-    return ", ".join(" to ".join(map(str, s)) for s in spans)
+            runs.append([n])
+    return ", ".join(" to ".join(map(str, r)) for r in runs)
 
 
 def empty_times_card(inputs: PageInputs) -> list[Action]:
@@ -388,7 +390,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
     if report is None:
         return []
     movies = {f.relative_path for f in inputs.manifest.files if f.t_count > 1}
-    titles, lines, masks, images = [], [], [], []
+    titles, lines, masks, times = [], [], [], []
     for name, source, _ in inputs.masks.declared:
         numbers = {
             o.image: o.volume or tuple(p.objects for p in o.planes or ())
@@ -401,12 +403,12 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
         if 0 < none < every:
             titles.append(say("empty_times", name=name, none=none, every=every))
             lines += [
-                say("empty_times_listed", name=name, path=path, t=_spans(t))
+                say("empty_times_listed", name=name, path=path, t=spans(t))
                 for path, t in empty.items()
                 if t
             ]
             masks.append(name)
-            images += [path for path, t in empty.items() if t]
+            times += [(path, t - 1) for path, found in empty.items() for t in found]
     if not titles:
         return []
     body = list_html(lines)
@@ -418,7 +420,12 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
             **say("empty", titles="; ".join(titles)),
             body=body,
             sections=("masks",),
-            about=About("time_points_without_outline", tuple(images), masks=tuple(masks)),
+            about=About(
+                "time_points_without_outline",
+                tuple(dict.fromkeys(path for path, _ in times)),
+                masks=tuple(masks),
+                pairs=tuple(times),
+            ),
         )
     ]
 
@@ -491,5 +498,6 @@ __all__ = [
     "not_compared",
     "outlined",
     "row_marks",
+    "spans",
     "uncovered_line",
 ]

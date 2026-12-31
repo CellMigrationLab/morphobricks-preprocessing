@@ -75,8 +75,8 @@ Every section is a question. A short answer comes first, then the figure or the 
 "How to read this, and what it assumes".
 
 "What was checked" starts with **Can conditions be compared?** The answer says only whether there are
-enough biological repeats, never that the images are comparable: the cards listed
-under it say what can look like a difference between conditions. You can always compare single objects or images between conditions, as an
+enough biological repeats, never that the images are comparable. The list
+"Before you analyse" says at its end which of the things to look at can look like a difference between conditions. You can always compare single objects or images between conditions, as an
 exploration. To say that a difference is reproducible, every condition needs at least 3 biological
 repeats. When nobody described the repeats, the page asks whether the images come from separate
 patients, animals or cultures. Notes (for example, how a large file was read) are listed apart from warnings.

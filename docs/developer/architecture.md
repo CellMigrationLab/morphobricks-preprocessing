@@ -379,7 +379,7 @@ what to look at before the analysis, then the sections in the design's reading o
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
   `report_page.render_report` renders it: the first card (`report_page_summary`,
   `report_page_front`, `report_page_imaging`, `report_page_listed`), the action cards
-  (`report_page_actions`; the one on the size of the images is `report_page_size`, the one on few
+  (`report_page_actions`, in the order of `report_page_causes`; the one on the size of the images is `report_page_size`, the one on few
   whole outlines `report_page_objects`, those on outlines that may be missing or wrong
   `report_page_outlines`, those on the masks `report_page_masks`), the plots
   (`report_page_svg`, from the marks of `report_page_marks`), the texts of their figure legends (`report_page_legends`), the pictures (laid

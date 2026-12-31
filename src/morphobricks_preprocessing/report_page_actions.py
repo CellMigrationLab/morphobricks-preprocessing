@@ -24,7 +24,9 @@ from .axis_check import AXES_NOT_NAMED
 from .channel_identity_text import finding_issues
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
+from .report_findings import is_to_solve
 from .report_kit import chip, esc, list_html, note_html, row_html, table_html
+from .report_page_causes import causes_first
 from .report_page_cores import core_cards
 from .report_page_depth import ends_card
 from .report_page_design import (
@@ -62,7 +64,7 @@ from .report_page_marks import number
 from .report_page_masks import mask_cards
 from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs, scrub
 from .report_page_objects import beside, object_counts, objects_card
-from .report_page_outlines import alone_card, empty_times_card
+from .report_page_outlines import alone_card, empty_times_card, spans
 from .report_page_repeats import (
     MEDIAN,
     fold_text,
@@ -291,7 +293,9 @@ def _images_action(inputs: PageInputs, intensity: IntensityReport, found: list[S
         look = say("images_open")
     steps = say("images_steps", look=look)
     channels = tuple(c for f in found for c in f.channels)
-    about = About(IMAGE_INTENSITY_OUTLIER, tuple(f.path for f in found), channels)
+    paths = tuple(f.path for f in found)
+    pairs = tuple((path, "repeat") for path in paths)
+    about = About(IMAGE_INTENSITY_OUTLIER, paths, channels, pairs=pairs)
     return Action("check", title, text, steps, body, ("images",), about=about)
 
 
@@ -445,7 +449,7 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
 
 
 def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
-    """Return everything to look at before the analysis, problems first.
+    """Return everything to look at before the analysis, problems first, a cause before the rest.
 
     ``sections`` are the page's sections: one that shows a finding which no card answers for
     gets a card pointing to it, so the list never says less than the page.
@@ -500,27 +504,41 @@ def actions(inputs: PageInputs, sections: Sequence[Section]) -> list[Action]:
             title, about = say("section_title", title=s.title), About(f"section_{s.key}")
             found.append(Action(kind, title, s.headline, steps, "", (s.key,), about=about))
     order = {"problem": 0, "observe": 1, "check": 2, "know": 3, "look": 4}
-    return sorted(found, key=lambda a: order[a.kind])
+    return causes_first(sorted(found, key=lambda a: order[a.kind]))
 
 
-def action_card(action: Action, index: int, total: int) -> str:
-    """Return one action's card."""
+def action_card(action: Action, index: int, found: Sequence[Action]) -> str:
+    """Return the card of an action of ``found``, with links to those it may come from."""
     steps = "".join(f"<li>{esc(s)}</li>" for s in action.steps)
-    found = f"<p>{esc(action.found)}</p>" if action.found else ""
+    links = "".join(
+        f'<li><a href="#action-{i}">{i}. {esc(found[i - 1].title)}</a> ({esc(named(both))})</li>'
+        for i, both in action.causes
+    )
+    cause = f"<p>{say('may_come_from')}</p><ul>{links}</ul>" if links else ""
+    said = f"<p>{esc(action.found)}</p>" if action.found else ""
     return (
         f'<section class="card action" id="action-{index}"><p class="note">'
-        f"{chip(action.kind)} {index} of {total}</p><h2>{esc(action.title)}"
-        f'</h2>{found}<div class="do"><h3>{say("what_do")}</h3><ol>{steps}</ol>'
+        f"{chip(action.kind)} {index} of {len(found)}</p><h2>{esc(action.title)}"
+        f'</h2>{cause}{said}<div class="do"><h3>{say("what_do")}</h3><ol>{steps}</ol>'
         f"</div>{action.body}</section>"
     )
 
 
-def todo_card(found: Sequence[Action], linked: bool = True, gap: str = "") -> str:
+def _from(action: Action) -> str:
+    """Return the places of the cards that ``action`` may come from, for its line in the list."""
+    cards = named([str(i) for i, _ in action.causes])
+    return f'<br><span class="note">{say("from", cards=cards)}</span>' if cards else ""
+
+
+def todo_card(
+    found: Sequence[Action], linked: bool = True, gap: str = "", compares: bool = False
+) -> str:
     """Return the page's first card: the actions, each linking to its card when it is there.
 
     ``gap`` says what had no quality check (:func:`.report_page_front.quality_gap`): the title
     names it and it is said apart from the actions, which alone are counted, so that a short or
-    empty list is not read as "all is well".
+    empty list is not read as "all is well". With ``compares``, the run holds conditions to compare:
+    the list says which cards to solve before that (:func:`.report_findings.is_to_solve`).
     """
     said = f"<p>{chip('none')} {esc(gap)}</p>" if gap else ""
     apart = say("what_not_checked") if gap else ""
@@ -535,10 +553,12 @@ def todo_card(found: Sequence[Action], linked: bool = True, gap: str = "") -> st
         row_html(
             f"action-{i}" if linked else "",
             "todo-row",
-            f"{chip(a.kind)}<strong>{esc(a.title)}</strong>",
+            f"{chip(a.kind)}<span><strong>{i}. {esc(a.title)}</strong>{_from(a)}</span>",
         )
         for i, a in enumerate(found, 1)
     )
+    if first := [i for i, a in enumerate(found, 1) if compares and is_to_solve(a)]:
+        rows += f"<p>{esc(say('before_comparing', n=len(first), those=spans(first)))}</p>"
     count = plural(len(found), "thing")
     return (
         '<section class="card" id="todo"><h2>'

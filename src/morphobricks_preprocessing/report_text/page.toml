@@ -9,8 +9,9 @@ compare_nothing_to_solve = """
 <strong>Before you compare:</strong> the checks that were made found nothing that can look like a
 difference between conditions.{unread}"""
 compare_solve_first = """
-<strong>Before you compare, look at these.</strong> Each can look like a difference between
-conditions, or hide one:"""
+<strong>Before you compare:</strong> {n:,} of the things to look at can look like a difference between
+conditions, or hide one. They are named at the end of the list
+<a href="#todo">{BEFORE_YOU_ANALYSE}</a>."""
 small_between_images = "<strong>Small differences between images:</strong> {smaller}"
 light = "<strong>Uneven light and fixed shadows:</strong> {light_text}"
 never_judged = """

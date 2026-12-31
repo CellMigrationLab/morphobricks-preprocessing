@@ -40,21 +40,15 @@ This assumes: each outline is one object, and every object has one: the numbers 
 
 ## Before you analyse: 6 things to look at
 
-⚠️ Please checkMito: repeat_01 is the dimmest repeat in every condition⚠️ Please checkRepeats also differ in AGP, DNA⚠️ Please checkA channel does not look like itself: AGP⚠️ Please checkSaturated signal in 1 image⚠️ Please checkNo control is marked. Is DMSO the control?👁️ LookDo the masks follow the image?
+⚠️ Please check1. Mito: repeat_01 is the dimmest repeat in every condition⚠️ Please check2. Repeats also differ in AGP, DNA⚠️ Please check3. A channel does not look like itself: AGP⚠️ Please check4. Saturated signal in 1 image⚠️ Please check5. No control is marked. Is DMSO the control?👁️ Look6. Do the masks follow the image?
+
+Before you compare conditions, look at 1 to 4: each can look like a difference between conditions, or hide one.
 
 ## What was checked?
 
 Can conditions be compared? Enough biological repeats: yes. The design has 2 conditions, 3 biological repeats in each, so whether a difference is reproducible can be checked across repeats. You can also compare Cells, Nuclei or images. Only the number of repeats is looked at here; this page does not compare the conditions.
 
-Before you compare, look at these. Each can look like a difference between conditions, or hide one:
-
-- Mito: repeat_01 is the dimmest repeat in every condition
-
-- Repeats also differ in AGP, DNA
-
-- A channel does not look like itself: AGP
-
-- Saturated signal in 1 image
+Before you compare: 4 of the things to look at can look like a difference between conditions, or hide one. They are named at the end of the list Before you analyse.
 
 Uneven light and fixed shadows: Not assessed (repeats repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer than 10 images; with so few, a sample that happens to lie in one place looks like uneven light.
 

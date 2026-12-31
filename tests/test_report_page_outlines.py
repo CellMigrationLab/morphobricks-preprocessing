@@ -32,11 +32,11 @@ from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_objects import objects_card
 from morphobricks_preprocessing.report_page_outlines import (
     Missing,
-    _spans,
     alone_card,
     empty_times_card,
     missing_outlines,
     missing_title,
+    spans,
     uncovered_line,
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
@@ -373,6 +373,8 @@ def test_many_cells_without_a_nucleus_have_a_card_with_the_worst_images(inputs):
     assert card.kind == "check"
     assert card.title == "Cells with no Nuclei inside: 12 of 120 outlines (10 %)"
     assert "drug 20 %" in card.found and "ctrl 0 %" in card.found
+    linked = {("Nuclei", "drug"), ("drug/day1/01.tif", "Cells"), ("drug/day1/01.tif", "Nuclei")}
+    assert linked < set(card.about.pairs) and ("Nuclei", "ctrl") not in card.about.pairs
     rows = [r for r in card.body.split("<tr>") if r.startswith("<td>drug/")]
     assert rows[0].startswith("<td>drug/day1/01.tif</td>") and len(rows) == 5
     assert "outside the slice or outside the image" in card.steps[-1]
@@ -419,9 +421,10 @@ def test_time_points_without_an_outline_are_listed(inputs):
     assert card.title == "No outline at some time points: Cells in 4 of 6 time points"
     assert f"Cells, {path}: time points 2 to 4, 6" in card.body
     assert card.title in [a.title for a in actions(movie(3, 0, 0, 0, 4, 0), ())]
+    assert card.about.pairs == ((path, 1), (path, 2), (path, 3), (path, 5))  # from 0
     assert empty_times_card(movie(3, 1, 1, 1, 4, 2)) == []
     assert empty_times_card(movie(0, 0, 0, 0, 0, 0)) == []  # has a card of its own
-    assert _spans([1, 2, 5]) == "1 to 2, 5"
+    assert spans([1, 2, 5]) == "1 to 2, 5"
 
 
 def test_an_edge_of_the_region_is_shown_never_the_empty_middle():

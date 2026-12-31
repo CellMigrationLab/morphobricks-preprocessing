@@ -40,27 +40,15 @@ This assumes: each outline is one object, and every object has one: the numbers 
 
 ## Before you analyse: 9 things to look at
 
-👁️ Look here firstThe outlines of Cells, Nuclei may not match the image in 3 images⚠️ Please checkThe same image is in two conditions⚠️ Please checkMany Cells may have no outline in drug⚠️ Please checkLook at 3 images that stand out⚠️ Please checkSaturated signal in 1 image⚠️ Please check1 image or slide file could not be read and is missing from this run (.czi)⚠️ Please checkGive the pixel size: 2 of 16 images have none⚠️ Please checkNo control is marked. Is DMSO the control?👁️ LookDo the masks follow the image?
+⚠️ Please check1. The same image is in two conditions⚠️ Please check2. Look at 3 images that stand out⚠️ Please check3. The outlines of Cells, Nuclei may not match the image in 3 images may come from 1, 2⚠️ Please check4. Many Cells may have no outline in drug⚠️ Please check5. Saturated signal in 1 image⚠️ Please check6. 1 image or slide file could not be read and is missing from this run (.czi)⚠️ Please check7. Give the pixel size: 2 of 16 images have none⚠️ Please check8. No control is marked. Is DMSO the control?👁️ Look9. Do the masks follow the image?
+
+Before you compare conditions, look at 1 to 7: each can look like a difference between conditions, or hide one.
 
 ## What was checked?
 
 Can conditions be compared? Enough biological repeats: no. You can compare Cells, Nuclei or images between conditions, as an exploration. Each condition has one biological repeat, so this cannot show that a difference is reproducible.
 
-Before you compare, look at these. Each can look like a difference between conditions, or hide one:
-
-- The outlines of Cells, Nuclei may not match the image in 3 images
-
-- The same image is in two conditions
-
-- Many Cells may have no outline in drug
-
-- Look at 3 images that stand out
-
-- Saturated signal in 1 image
-
-- 1 image or slide file could not be read and is missing from this run (.czi)
-
-- Give the pixel size: 2 of 16 images have none
+Before you compare: 7 of the things to look at can look like a difference between conditions, or hide one. They are named at the end of the list Before you analyse.
 
 Small differences between images: 2 images differ less than 2-fold from the others of the same repeat, or only by a few grey levels: not listed, all in discovery_report.txt.
 
@@ -76,61 +64,7 @@ Not judged in any image: focus, debris, bleed-through of one stain into another 
 
 Are the stains in the right order? ➖ Not checkedno channel could be checked (see the list of what was not checked).How do the biological repeats compare, in numbers? ➖ Not checkednot compared: each condition has one biological repeatWhich images need a look? ⚠️ Please check ➖ Partly checked3 images flaggedCan the mask files be used? ⚠️ Please check ➖ Fit not checked32 of 32 mask files can be opened and match their declared type; in 3 images the outlines may not match. Only your eyes can tell whether outlines fit
 
-👁️ Look here first 1 of 9
-
-## The outlines of Cells, Nuclei may not match the image in 3 images
-
-In these images, no channel is clearly brighter or dimmer inside the outlines than outside. In at least half of the other images one is. This is expected where the stain is weak or absent, such as in a negative control or a knock-out. Otherwise the mask file may belong to another image, or be shifted or turned; or most objects may have no outline.
-
-### What to do
-
-- Open the image with its mask: do the outlines lie on the objects, and do most have one? An image without signal, or a copy of another image (see the other cards), comes first: then the mask can be right.
-
-- If not, find the right mask file or segment the image again, then run preprocessing and the mask step again. Measurements made with a wrong mask are wrong.
-
-- If they lie on the objects but many objects have none, correct the segmentation before you count or measure.
-
-- If the outlines are right, for example where the stain is absent or failed, keep the mask.
-
-- DMSO/day1/field_2.ome.tif: Cells. In Actin the average brightness (of a reduced picture) is 200 inside the outlines and 200 outside. In the other 14 images: 1,143 inside and 200 outside.
-
-- DMSO/day1/field_2.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 199 inside the outlines and 199 outside. In the other 13 images: 3,254 inside and 200 outside.
-
-- DMSO/day1/field_6.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 372 inside the outlines and 368 outside. In the other 13 images: 3,254 inside and 200 outside.
-
-- drug/day1/field_7.ome.tif: Cells. In Actin the average brightness (of a reduced picture) is 474 inside the outlines and 421 outside. In the other 14 images: 1,143 inside and 200 outside.
-
-- drug/day1/field_7.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 247 inside the outlines and 373 outside. In the other 13 images: 3,254 inside and 200 outside.
-
-Actin20 µm
-
-DMSO field_2.ome.tif · Cells on Actin · no channel clearly differs inside these outlines · grey range 184 to 215
-
-DNA20 µm
-
-DMSO field_2.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · grey range 184 to 215
-
-DNA20 µm
-
-DMSO field_6.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · grey range 184 to 3,620
-
-Actin20 µm
-
-drug field_7.ome.tif · Cells on Actin · no channel clearly differs inside these outlines · grey range 185 to 1,233
-
-**Legend: Outlines that may not match the image: Cells, Nuclei**
-
-How to read this
-
-Orange frame: an image that the card is about.
-
-For a figure legend
-
-Outlines that may not match the image: Cells, Nuclei. In order: DMSO (Actin, Cells), DMSO (DNA, Nuclei), DMSO (DNA, Nuclei), drug (Actin, Cells). Channels: Actin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (184 to 215; 184 to 215; 184 to 3,620; 185 to 1,233). Scale bar, 20 µm.
-
-Seen by comparing the pixels inside and outside the outlines in every channel. It is not a warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were wrong, this page could not see it.
-
-⚠️ Please check 2 of 9
+⚠️ Please check 1 of 9
 
 ## The same image is in two conditions
 
@@ -144,37 +78,7 @@ Seen by comparing the pixels inside and outside the outlines in every channel. I
 
 - DMSO/day1/field_1.ome.tif = drug/day1/field_7.ome.tif (conditions DMSO, drug)
 
-⚠️ Please check 3 of 9
-
-## Many Cells may have no outline in drug
-
-In drug, the bright stain covers much more of the image than the outlines do; in another condition it does not. The number of outlines per image can then be too low in drug, and a difference between conditions can come from the segmentation. Objects without an outline are not measured either, and they can be the unusual ones. The table lists every condition, also those without a warning or not checked.
-
-### What to do
-
-- Open a few images of drug with their masks, and a few of the other conditions: are there objects without an outline?
-
-- Look too at the conditions without a warning whose value is higher than the others': fewer missed objects stay under the limit.
-
-- If objects were missed, correct the segmentation before you count or measure.
-
-- If only objects at the image border have none, they may have been left out on purpose: keep the masks, and remember that the number per image is without them.
-
-- If the objects without an outline are round and very bright, they can be dividing or dying cells. A treatment can make more of them: decide before you count whether they should have an outline.
-
-- If every object has its outline, something else is bright (debris, haze, another structure): keep the masks.
-
-### Bright area divided by outlined area, in the middle image
-
-condition | Cells, on Actin | Nuclei, on DNA | result
-
-DMSO | 1.0 (7 of 8 images) | 1.0 (6 of 8 images) | no warning
-
-drug | 3.0 (7 of 8 images) | 1.0 (7 of 8 images) | please check
-
-About 1: the outlines cover the stain. Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. In brackets: how many images could be used. The bright area is the part of the image above its own threshold (foreground_fraction in image_qc.csv). Not used: films, Z-stacks, very large images, images in which the stain does not stand out clearly (otsu_separation of 0.65 or less in image_qc.csv), and outlines that do not follow it.
-
-⚠️ Please check 4 of 9
+⚠️ Please check 2 of 9
 
 ## Look at 3 images that stand out
 
@@ -249,6 +153,96 @@ image | channels | differs most in | of the others
 2 | DMSO/day1/field_3.ome.tif | DNA | DNA brightest pixels | at least 19×
 
 3 | DMSO/day1/field_2.ome.tif | Actin, DNA | DNA brightest pixels | 0.06×
+
+⚠️ Please check 3 of 9
+
+## The outlines of Cells, Nuclei may not match the image in 3 images
+
+This may come from another card, at least for what is in brackets. Look there first:
+
+- 1. The same image is in two conditions (drug/day1/field_7.ome.tif)
+
+- 2. Look at 3 images that stand out (DMSO/day1/field_2.ome.tif)
+
+In these images, no channel is clearly brighter or dimmer inside the outlines than outside. In at least half of the other images one is. This is expected where the stain is weak or absent, such as in a negative control or a knock-out. Otherwise the mask file may belong to another image, or be shifted or turned; or most objects may have no outline.
+
+### What to do
+
+- Open the image with its mask: do the outlines lie on the objects, and do most have one? An image without signal, or a copy of another image (see the other cards), comes first: then the mask can be right.
+
+- If not, find the right mask file or segment the image again, then run preprocessing and the mask step again. Measurements made with a wrong mask are wrong.
+
+- If they lie on the objects but many objects have none, correct the segmentation before you count or measure.
+
+- If the outlines are right, for example where the stain is absent or failed, keep the mask.
+
+- DMSO/day1/field_2.ome.tif: Cells. In Actin the average brightness (of a reduced picture) is 200 inside the outlines and 200 outside. In the other 14 images: 1,143 inside and 200 outside.
+
+- DMSO/day1/field_2.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 199 inside the outlines and 199 outside. In the other 13 images: 3,254 inside and 200 outside.
+
+- DMSO/day1/field_6.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 372 inside the outlines and 368 outside. In the other 13 images: 3,254 inside and 200 outside.
+
+- drug/day1/field_7.ome.tif: Cells. In Actin the average brightness (of a reduced picture) is 474 inside the outlines and 421 outside. In the other 14 images: 1,143 inside and 200 outside.
+
+- drug/day1/field_7.ome.tif: Nuclei. In DNA the average brightness (of a reduced picture) is 247 inside the outlines and 373 outside. In the other 13 images: 3,254 inside and 200 outside.
+
+Actin20 µm
+
+DMSO field_2.ome.tif · Cells on Actin · no channel clearly differs inside these outlines · grey range 184 to 215
+
+DNA20 µm
+
+DMSO field_2.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · grey range 184 to 215
+
+DNA20 µm
+
+DMSO field_6.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · grey range 184 to 3,620
+
+Actin20 µm
+
+drug field_7.ome.tif · Cells on Actin · no channel clearly differs inside these outlines · grey range 185 to 1,233
+
+**Legend: Outlines that may not match the image: Cells, Nuclei**
+
+How to read this
+
+Orange frame: an image that the card is about.
+
+For a figure legend
+
+Outlines that may not match the image: Cells, Nuclei. In order: DMSO (Actin, Cells), DMSO (DNA, Nuclei), DMSO (DNA, Nuclei), drug (Actin, Cells). Channels: Actin, DNA. Yellow lines, outlines of Cells. Light blue lines, outlines of Nuclei. Each image has its own display range (184 to 215; 184 to 215; 184 to 3,620; 185 to 1,233). Scale bar, 20 µm.
+
+Seen by comparing the pixels inside and outside the outlines in every channel. It is not a warning of the run and excludes nothing. It needs most masks of a kind to be right: if most were wrong, this page could not see it.
+
+⚠️ Please check 4 of 9
+
+## Many Cells may have no outline in drug
+
+In drug, the bright stain covers much more of the image than the outlines do; in another condition it does not. The number of outlines per image can then be too low in drug, and a difference between conditions can come from the segmentation. Objects without an outline are not measured either, and they can be the unusual ones. The table lists every condition, also those without a warning or not checked.
+
+### What to do
+
+- Open a few images of drug with their masks, and a few of the other conditions: are there objects without an outline?
+
+- Look too at the conditions without a warning whose value is higher than the others': fewer missed objects stay under the limit.
+
+- If objects were missed, correct the segmentation before you count or measure.
+
+- If only objects at the image border have none, they may have been left out on purpose: keep the masks, and remember that the number per image is without them.
+
+- If the objects without an outline are round and very bright, they can be dividing or dying cells. A treatment can make more of them: decide before you count whether they should have an outline.
+
+- If every object has its outline, something else is bright (debris, haze, another structure): keep the masks.
+
+### Bright area divided by outlined area, in the middle image
+
+condition | Cells, on Actin | Nuclei, on DNA | result
+
+DMSO | 1.0 (7 of 8 images) | 1.0 (6 of 8 images) | no warning
+
+drug | 3.0 (7 of 8 images) | 1.0 (7 of 8 images) | please check
+
+About 1: the outlines cover the stain. Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. In brackets: how many images could be used. The bright area is the part of the image above its own threshold (foreground_fraction in image_qc.csv). Not used: films, Z-stacks, very large images, images in which the stain does not stand out clearly (otsu_separation of 0.65 or less in image_qc.csv), and outlines that do not follow it.
 
 ⚠️ Please check 5 of 9
 

@@ -183,9 +183,11 @@ def objects_card(inputs: PageInputs) -> list[Action]:
             "outlines_missing",
             masks=tuple(m.mask for m in missing),
             conditions=tuple(c for m in missing for c in m.conditions),
+            pairs=tuple((m.mask, c) for m in missing for c in m.conditions),
         )
         return [Action("check", title, text, steps, body, ("masks",), about=about)]
-    return [Action("know", few[0], few[1], few_steps, few[2], ("masks",))] if found else []
+    about = About("few_whole_outlines", tuple({path for c in found for path in c.few}))
+    return [Action("know", *few[:2], few_steps, few[2], ("masks",), about=about)] if found else []
 
 
 def _where(inputs: PageInputs, found: list[Counts]) -> str:

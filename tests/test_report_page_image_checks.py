@@ -137,6 +137,7 @@ def test_copies_in_several_conditions_then_repeats_come_first_and_name_the_card(
         (card,) = twice_card(with_copies(inputs, *groups))
         assert card.title == title
     (card,) = twice_card(page)
+    assert {path for path, _ in card.about.pairs} == {*conditions, *repeats}  # not in one repeat
     assert "(conditions ctrl, drug)" in card.body and "(repeats r1, r2)" in card.body
     assert twice_card(with_copies(inputs)) == []
 
