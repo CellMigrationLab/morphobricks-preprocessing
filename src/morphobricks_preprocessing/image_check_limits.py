@@ -21,7 +21,12 @@ LEAST_STRUCTURE = 0.2
 16 pixels. Below, it shows almost nothing but noise or one even slope."""
 LESS_SHARP_SHARE = 0.5
 """An image, or a repeat, is less sharp under this share of the usual sharpness. On made-up copies
-no dimmer, brighter or noisier image is named, and most of those blurred by 2 pixels or more are."""
+no dimmer, brighter or noisier image is named, and most of those blurred by 2 pixels or more are. Of
+108 real images blurred by 4 pixels, 96 % are under it in one channel of three, 38 % in two."""
+
+FEWEST_ALONE = 10
+"""Images from which a group is judged by its own spread where no other group of the run can lend
+its own. With 5 images half of the ordinary ones would stand out: their spread is badly known."""
 
 # The three limits below are not in the recorded settings of the light check: changing one needs a
 # new `illumination.VERSION`, or an earlier run's values would be kept as if nothing had changed.

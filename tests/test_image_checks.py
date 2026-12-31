@@ -35,7 +35,7 @@ from morphobricks_preprocessing.image_checks_model import (
     Flag,
     Pair,
 )
-from morphobricks_preprocessing.image_groups import far_from_others
+from morphobricks_preprocessing.image_groups import ALONE, far_flags, far_from_others
 from morphobricks_preprocessing.image_outlines import outline_checks
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.mask_scan import MaskReport
@@ -216,6 +216,35 @@ def test_far_from_the_others_is_the_rule_of_the_brightness_check():
     assert far_from_others(few, settings) == {}
 
 
+def test_a_group_is_not_judged_by_a_spread_smaller_than_the_usual_one():
+    settings = IntensityCheckSettings()
+    narrow = {f"n{i}": 10 + 0.01 * i for i in range(5)} | {"n4": 11.0}
+    wide = {("c", r, "A"): {f"{r}{i}": 10.0 + i for i in range(5)} for r in ("r2", "r3")}
+    alone = far_flags({("c", "r1", "A"): narrow}, settings, "entropy")
+    assert [f.images for f in alone] == [("n4",)]
+    assert not far_flags({("c", "r1", "A"): narrow, **wide}, settings, "entropy")
+    other = {(c, r, "B"): v for (c, r, _), v in wide.items()}  # another channel lends nothing
+    assert far_flags({("c", "r1", "A"): narrow, **other}, settings, "entropy")
+    far = far_flags({("c", "r1", "A"): {**narrow, "n4": 90.0}, **wide}, settings, "entropy")
+    assert [f.images for f in far] == [("n4",)] and far[0].distance < alone[0].distance * 90
+
+
+def test_in_one_small_group_what_stands_out_is_listed_and_no_finding(tmp_path):
+    images = usual(repeats=("r1",), count=7)
+    images["ctrl/r1/d1/full.tif"] = taken(field(60, count=80, size=6.0), 60)
+    inputs = checked(tmp_path, images)
+    result = image_checks(replace(inputs, findings=_no_brightness(inputs))).unlike
+    assert result.flags == () and result.not_checked == ((ALONE, 8),)
+    assert result.noted[0].images == ("ctrl/r1/d1/full.tif",)
+    assert "badly known" in not_checked_text(result) and finding(result) is None
+
+
+def _no_brightness(inputs):
+    """Return the findings without the run's own check of the brightness, which stays as it is."""
+    intensity = replace(inputs.findings.intensity, issues=())
+    return replace(inputs.findings, intensity=intensity)
+
+
 def test_few_images_and_colour_are_not_checked_and_said_so(tmp_path):
     inputs = checked(tmp_path, usual(repeats=("r1",), count=3))
     checks = image_checks(inputs)
@@ -342,14 +371,28 @@ def with_masks(inputs, counts):
 
 def test_an_unusual_number_and_share_of_outlines_are_named(odd):
     paths = [f.relative_path for f in odd.manifest.files if f.relative_path.startswith("ctrl/r1/")]
+    others = [f.relative_path for f in odd.manifest.files if f.relative_path.startswith("ctrl/r2/")]
     counts = {path: (50 + i, 8 + i % 3) for i, path in enumerate(sorted(paths))}
+    counts |= {path: (50 + i, 8 + i % 3) for i, path in enumerate(others)}
     assert not any(r.flags for r in outline_checks(with_masks(odd, counts)))
     few, cut = sorted(paths)[:2]
     number, share = outline_checks(with_masks(odd, {**counts, few: (12, 2), cut: (52, 40)}))
     assert named(number) == [few] and named(share) == [cut]
     assert number.flags[0].distance < 0 < share.flags[0].distance
-    assert number.mark == CHECK and number.not_checked == (("no_value", 10),)
+    assert number.mark == CHECK and number.not_checked == ()
     assert finding(number).about.masks == ("cells",)
+
+
+def test_outlines_of_one_small_group_are_noted_only(odd):
+    paths = sorted(f.relative_path for f in odd.manifest.files)
+    first, second = ([p for p in paths if p.startswith(f"ctrl/{r}/")][:7] for r in ("r1", "r2"))
+    counts = {path: (50 + i, 8) for i, path in enumerate(first)} | {first[0]: (12, 2)}
+    number, _ = outline_checks(with_masks(odd, counts))
+    assert number.flags == () and named(replace(number, flags=number.noted)) == [first[0]]
+    assert (ALONE, 7) in number.not_checked
+    more = {path: (50 + i, 8) for i, path in enumerate(second)}
+    number, _ = outline_checks(with_masks(odd, counts | more))
+    assert named(number) == [first[0]] and number.noted == ()
 
 
 def test_the_marks_and_the_places_of_a_pair():

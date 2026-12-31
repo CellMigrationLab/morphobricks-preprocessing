@@ -7,6 +7,11 @@ those of the run. :func:`unlike_others` applies it to the measures of ``image_qc
 them in :data:`QUESTIONS`, as several measures of one thing are not several findings. Focus has
 its own check (:mod:`.image_focus`).
 
+The spread of a few images is badly known, and often far too small. So a group is never judged by
+a spread smaller than the usual one of the run's groups in that measure and channel
+(:func:`far_flags`), and a group no other can lend its spread to is judged from
+:data:`.image_check_limits.FEWEST_ALONE` images on (:func:`alone`).
+
 An image that stands out is something to look at, never a verdict: nothing is left out. Pure.
 """
 
@@ -23,9 +28,11 @@ from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER
 from morphobricks_normalization.normalization import NORMAL_CONSISTENCY
 from morphobricks_normalization.summaries import ImageSummary
 
+from .image_check_limits import FEWEST_ALONE
 from .image_checks_model import CheckResult, Flag, result_of
 from .image_qc_table import IDENTITY
 from .image_type import RGB
+from .intensity import IntensityReport
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_page_findings import StandOut, standing_out
@@ -49,6 +56,7 @@ MANY_QUESTIONS = 3
 
 STACK, FILM, COLOUR = "z_stacks", "films", "colour_images"
 FEW, NO_VALUE, UNAVAILABLE = "few_images", "no_value", "not_available"
+ALONE = "few_images_alone"
 """Why an image is not checked (in words: ``reasons`` of ``image_findings.toml``)."""
 
 Group = tuple[str, str, str]
@@ -76,13 +84,13 @@ def single_images(files: Iterable[FileEntry], image_type: str) -> dict[str, str]
 
 
 def far_from_others(
-    values: Mapping[str, float], settings: IntensityCheckSettings, *, logged: bool = False
+    used: Mapping[str, float], settings: IntensityCheckSettings, *, least: float = 0.0
 ) -> dict[str, float]:
     """Return the images far from the others, and how many spreads (below 0: lower).
 
-    Empty for a group under ``min_images``, or one whose other images all have the same value.
+    A spread is that of the others, or ``least`` where that is larger. Empty for a group under
+    ``min_images``, or one whose other images all have the same value.
     """
-    used = {p: math.log(v) for p, v in values.items() if v > 0} if logged else dict(values)
     # Normalization's check, given this measure in place of the median brightness.
     named = {
         path
@@ -90,7 +98,8 @@ def far_from_others(
         if issue.code == IMAGE_INTENSITY_OUTLIER
         for path in issue.items
     }
-    return {path: _spreads(used, path) for path in used if path in named}
+    far = {path: _spreads(used, path, least) for path in used if path in named}
+    return {path: by for path, by in far.items() if abs(by) > settings.outlier_limit}
 
 
 def _as_summary(path: str, value: float) -> ImageSummary:
@@ -102,12 +111,45 @@ def _as_summary(path: str, value: float) -> ImageSummary:
     )
 
 
-def _spreads(values: Mapping[str, float], path: str) -> float:
+def _spreads(values: Mapping[str, float], path: str, least: float) -> float:
     """Return how many robust spreads of the others an image named is from their middle."""
     others = [value for other, value in values.items() if other != path]
-    middle = median(others)
-    spread = NORMAL_CONSISTENCY * median(abs(value - middle) for value in others)
-    return (values[path] - middle) / (spread or stdev(others))
+    return (values[path] - median(others)) / max(_spread(others) or stdev(others), least)
+
+
+def _spread(values: Iterable[float]) -> float:
+    """Return the robust spread of some values: the median distance from their middle, scaled."""
+    values = list(values)
+    middle = median(values)
+    return NORMAL_CONSISTENCY * median(abs(value - middle) for value in values)
+
+
+def _usual_spreads(used: Values, settings: IntensityCheckSettings) -> dict[str, float]:
+    """Return the median spread of the groups of each channel, of those large enough to compare."""
+    spreads = defaultdict(list)
+    for (_, _, channel), values in used.items():
+        if len(values) >= settings.min_images:
+            # The spread of n values of a bell curve is this much too small, by simulation.
+            n = len(values)
+            spreads[channel].append(_spread(values.values()) * n / (n - 1.2))
+    return {channel: median(found) for channel, found in spreads.items()}
+
+
+def alone(grouped: Values, settings: IntensityCheckSettings) -> set[str]:
+    """Return the images of a group with few images and no other group of its channel to lend one.
+
+    Their spread is badly known: what stands out there is listed and is no finding.
+    """
+    large = defaultdict(list)
+    for (_, _, channel), values in grouped.items():
+        if len(values) >= settings.min_images:
+            large[channel].append(values)
+    return {
+        path
+        for groups in large.values()
+        if len(groups) == 1 and len(groups[0]) < FEWEST_ALONE
+        for path in groups[0]
+    }
 
 
 def typical_of(values: Mapping[str, float], without: Iterable[str] = ()) -> str:
@@ -119,10 +161,18 @@ def typical_of(values: Mapping[str, float], without: Iterable[str] = ()) -> str:
 def far_flags(
     grouped: Values, settings: IntensityCheckSettings, measure: str, question: str = ""
 ) -> list[Flag]:
-    """Return a flag for each image of ``grouped`` that is far from its group."""
-    flags = []
-    for (_, _, channel), values in grouped.items():
-        far = far_from_others(values, settings, logged=measure in LOGGED)
+    """Return a flag for each image of ``grouped`` that is far from its group.
+
+    The one rule of every measure of single images: its spreads are never smaller than the usual
+    one of the groups of its channel.
+    """
+    used, flags = grouped, []
+    if measure in LOGGED:
+        used = {g: {p: math.log(v) for p, v in vs.items() if v > 0} for g, vs in grouped.items()}
+    usual = _usual_spreads(used, settings)
+    for group, values in grouped.items():
+        channel = group[2]
+        far = far_from_others(used[group], settings, least=usual.get(channel, 0.0))
         if not far:
             continue
         typical = typical_of(values, far)
@@ -193,7 +243,7 @@ def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     To check: an image that stands out in :data:`MANY_QUESTIONS` questions, or that is much
     brighter or dimmer (the page's list of today, :mod:`.report_page_listed`). A flag of the first
     result holds the image's largest difference and all its questions; one of the second a single
-    measure.
+    measure. In a group :func:`alone` only the brightness makes a finding: the others are noted.
     """
     if none := unavailable(inputs, UNLIKE, STANDS_OUT):
         return none
@@ -202,26 +252,51 @@ def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     settings, moving = intensity.settings, in_named_series(inputs)
     stacks = {f.relative_path: STACK for f in inputs.manifest.files if f.image_kind == VOLUME}
     reasons = {**dict.fromkeys(moving, FILM), **stacks}
-    flags, judged, valued = [], set(), set()
+    flags, judged, valued, lonely = [], set(), set(), set()
     for question, measures in QUESTIONS.items():
         for measure in measures:
             grouped = measured(inputs, measure, reasons)
             judged |= compared(grouped.values(), settings)
+            lonely |= alone(grouped, settings)
             valued |= {path for values in grouped.values() for path in values}
             flags += far_flags(grouped, settings, measure, question)
     bright = [i for i in standing_out(intensity) if i.path not in moving]
     flags += [_brightness(item) for item in bright]
-    flags += [
+    small = [
         Flag((p,), questions=(BRIGHTNESS,)) for p in inputs.findings.smaller if p not in moving
     ]
-    reasons = few_reasons(images, reasons, judged, valued)
+    unsure = {f.images[0] for f in small} - _far_in_brightness(intensity, settings)
+    flags += small
+    reasons = {**dict.fromkeys(lonely, ALONE), **few_reasons(images, reasons, judged, valued)}
     limit = settings.outlier_limit
     flags.sort(key=lambda f: (-abs(f.distance or 0.0), f.images, f.channel or "", f.measure))
-    check = _to_check(flags, {item.path for item in bright})
+    much = {item.path for item in bright}
+    counted = [f for f in flags if f.measure or f.images[0] not in unsure]
+    named = _to_check(counted, much)
+    check = [f for f in named if f.images[0] in much or f.images[0] not in lonely]
+    noted = [f for f in named if f not in check]
     return (
-        result_of(UNLIKE, images, reasons, check, limit),
+        result_of(UNLIKE, images, reasons, check, limit, noted),
         result_of(STANDS_OUT, images, reasons, flags, limit),
     )
+
+
+def _far_in_brightness(intensity: IntensityReport, settings: IntensityCheckSettings) -> set[str]:
+    """Return the images whose brightness is far from their group by the rule of the measures.
+
+    The run's own check uses the spread of the group alone. A difference it names that is small
+    counts as a question only when this rule names it too.
+    """
+    far: set[str] = set()
+    for statistic in ("median", "p_high"):
+        grouped: dict[Group, dict[str, float]] = defaultdict(dict)
+        for s in intensity.summaries:
+            for channel, value in zip(s.channels, getattr(s, statistic), strict=True):
+                if value is not None:
+                    group = (s.condition, s.biological_repeat, channel)
+                    grouped[group][s.source_relative_path] = value
+        far |= {flag.images[0] for flag in far_flags(grouped, settings, statistic)}
+    return far
 
 
 def _to_check(flags: Iterable[Flag], bright: set[str]) -> list[Flag]:
@@ -250,12 +325,14 @@ def _to_check(flags: Iterable[Flag], bright: set[str]) -> list[Flag]:
 
 
 __all__ = [
+    "ALONE",
     "BRIGHTNESS",
     "LOGGED",
     "MANY_QUESTIONS",
     "QUESTIONS",
     "STANDS_OUT",
     "UNLIKE",
+    "alone",
     "compared",
     "far_flags",
     "far_from_others",
