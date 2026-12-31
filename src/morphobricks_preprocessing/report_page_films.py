@@ -25,7 +25,7 @@ from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc, legend_html, note_html
 from .report_limits import ReportLimits
-from .report_page_design import condition_text, messages_html
+from .report_page_design import condition_text, messages_html, sample_text
 from .report_page_findings import recorded_value, unbound_fold
 from .report_page_front import listed_time_points, series_of, time_of
 from .report_page_gallery import Shown, gallery, pictures_legend
@@ -208,6 +208,12 @@ def _change(limits: ReportLimits, film: Film, channel: str, found: Sequence[Imag
     )
 
 
+def _legend_title(inputs: PageInputs, film: Film) -> str:
+    """Return which film the pictures are of: its condition, its repeat and its name."""
+    place = sample_text(inputs, film.points[0][0])
+    return say("pictures_legend", name=", ".join(part for part in (place, film.name) if part))
+
+
 def _film(inputs: PageInputs, index: int, film: Film) -> str:
     """Return one film's pictures and graphs; empty when it has neither."""
     count = say("of_time_points", n=len(film.points))
@@ -215,8 +221,13 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
     if film.dark is not None:
         places = list(say("dark_pictures", dark=film.dark[1]))
     items = [
-        Shown(inputs.pictures.get(film_key(index, i)), word, "", bool(film.dark) and i == 1)
-        for i, word in enumerate(places)
+        Shown(
+            inputs.pictures.get(film_key(index, i)),
+            word,
+            hot=bool(film.dark) and i == 1,
+            said=say("point", label=film.labels[at]),
+        )
+        for i, (word, at) in enumerate(zip(places, film.shown, strict=True))
     ]
     pictures = gallery(items)
     found = summaries_of(inputs, film)
@@ -232,7 +243,7 @@ def _film(inputs: PageInputs, index: int, film: Film) -> str:
     if not pictures and not graphs:
         return ""
     body = f"<h3>{esc(film.name)}</h3><p>{esc(condition_text(inputs, film.condition))}</p>"
-    body += pictures + pictures_legend(say("pictures_legend", name=film.name), items)
+    body += pictures + pictures_legend(_legend_title(inputs, film), items, films=1)
     if len(channels) > CHANNELS:
         graphs += note_html(say("channels_left_out", channels=CHANNELS, n=len(channels)))
     return body + (graphs or note_html(say("no_graph")))
@@ -243,6 +254,8 @@ def films_details(inputs: PageInputs, dark: Dark | None = None) -> str:
     files = inputs.manifest.files
     shown, every = shown_films(files, listed_time_points(inputs), dark), films(files)
     body = "".join(_film(inputs, i, film) for i, film in enumerate(shown))
+    if not shown:
+        return note_html(say("only_stacks"))
     how = say("intro") + (say("dark_first") if any(film.dark for film in shown) else "")
     if any(f.image_kind == VOLUME and f.t_count > 1 for f in files):
         how += say("stacks_not_shown")

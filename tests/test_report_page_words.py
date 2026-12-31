@@ -229,12 +229,13 @@ def test_the_top_line_says_that_a_camera_limit_was_reached(inputs):
     highest = (Highest("DNA", 4095, "A/day1/00.tif", 40),)
     page = replace(page, groups=replace(page.groups, highest=highest))
     assert saturation_line(page) == (
-        "No saturated pixels found. Highest value: DNA 4,095 of the 65,535 the files can hold."
+        "No pixel is at the highest value. "
+        "Highest value: DNA 4,095 of the 65,535 the files can hold."
     )
     assert "<td>DNA</td>" in saturation_html(page) and ">4,095</td>" in saturation_html(page)
     limits = (CameraLimit("A/day1/00.tif", "DNA", 4095, 40),)
     line = saturation_line(replace(page, groups=replace(page.groups, limits=limits)))
-    assert line.startswith("Pixels pile up at 4,095") and "No saturated" not in line
+    assert line.startswith("Pixels pile up at 4,095") and "No pixel is" not in line
 
 
 def test_the_level_of_the_glass_is_told_where_it_is_recorded(inputs):

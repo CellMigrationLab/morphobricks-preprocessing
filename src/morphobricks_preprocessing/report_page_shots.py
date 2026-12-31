@@ -78,7 +78,7 @@ def _middle(members: Sequence[tuple[str, float]]) -> str:
 def shift_shots(
     inputs: PageInputs, intensity: IntensityReport, shift: SharedShift, index: int
 ) -> list[tuple[str, Shot]]:
-    """Return ``(repeat ID, shot)`` of one shared difference, the dimmest repeat always in."""
+    """Return ``(repeat ID, shot)`` of one shared difference, always with the one apart."""
     condition = shown_condition(shift)
     members: dict[str, list[tuple[str, float]]] = {}
     for s in intensity.summaries:
@@ -87,8 +87,8 @@ def shift_shots(
             members.setdefault(s.biological_repeat, []).append((s.source_relative_path, value))
     folders = sorted(members, key=lambda r: inputs.repeat_order(condition, r))
     if len(folders) > REPEATS:
-        lowest = next(c.lowest for c in shift.comparisons if c.condition == condition)
-        folders = [f for f in folders if f == lowest or f in folders[: REPEATS - 1]][:REPEATS]
+        one = next(f for f in folders if inputs.repeat(condition, f) == shift.repeat)
+        folders = [f for f in folders if f == one or f in folders[: REPEATS - 1]][:REPEATS]
     return [
         (
             inputs.repeat(condition, folder),
@@ -103,14 +103,25 @@ def shift_shots(
 def typical_of(
     intensity: IntensityReport, summary: ImageSummary, channel: str, statistic: str, named: set[str]
 ) -> str | None:
-    """Return the image of the same repeat with the middle value; never one of ``named``."""
-    others = [
-        (s.source_relative_path, value)
-        for s in same_repeat(intensity, summary)
-        if (value := recorded_value(s, channel, statistic)) is not None
+    """Return the image of the same repeat with the middle value; never one of ``named``.
+
+    Without one, of the other repeats of the condition.
+    """
+    elsewhere = [
+        s
+        for s in intensity.summaries
+        if s.condition == summary.condition and s.biological_repeat != summary.biological_repeat
     ]
-    others = [o for o in others if o[0] not in named]
-    return _middle(others) if others else None
+    for group in (same_repeat(intensity, summary), elsewhere):
+        others = [
+            (s.source_relative_path, value)
+            for s in group
+            if (value := recorded_value(s, channel, statistic)) is not None
+            and s.source_relative_path not in named
+        ]
+        if others:
+            return _middle(others)
+    return None
 
 
 def check_flags(inputs: PageInputs, result: CheckResult) -> list[tuple[Flag, str]]:

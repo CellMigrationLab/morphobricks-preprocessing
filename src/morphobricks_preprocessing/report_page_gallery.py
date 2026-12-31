@@ -22,8 +22,8 @@ from .report_page_room import media_type
 
 say = texts("gallery")
 
-LISTED = 8
-"""Names or display ranges written in one legend at most; more are under the pictures only."""
+LISTED, NAMED = 8, 24
+"""Display ranges, and names, written in one legend at most; more are under the pictures only."""
 
 
 class Shown(NamedTuple):
@@ -99,8 +99,9 @@ def picture_html(shown: Shown) -> str:
     caption = f"<strong>{esc(title)}</strong><br>{esc(' · '.join(lines))}"
     caption += f'<span class="more"> · {esc(" · ".join(rest))}</span>' if rest else ""
     if picture.png is None:
+        reason = picture.reason.rstrip(".")
         return (
-            f'<figure class="shown">{note_html(say("not_shown", reason=picture.reason))}'
+            f'<figure class="shown">{note_html(say("not_shown", reason=reason))}'
             f"<figcaption>{caption}</figcaption></figure>"
         )
     data = base64.b64encode(picture.png).decode("ascii")
@@ -154,6 +155,8 @@ def _outlines(pictures: Sequence[Picture]) -> str:
             said += say("tinted", colour=tint, mask=mask)
         else:
             said += say("outlined", colour=COLOURS[colour].capitalize(), mask=mask)
+    for cut in dict.fromkeys(p.shot.cut for p in pictures if p.shot.cut is not None):
+        said += say("cut_at", value=number(cut)) if cut else say("cut_at_zero")
     return said
 
 
@@ -182,12 +185,17 @@ def _ranges(pictures: Sequence[Picture]) -> tuple[str, str]:
 
 
 def pictures_legend(
-    title: str, items: Sequence[Shown], how: str = "", assumes: str = "", spans: str = ""
+    title: str,
+    items: Sequence[Shown],
+    how: str = "",
+    assumes: str = "",
+    spans: str = "",
+    films: int = 0,
 ) -> str:
     """Return the legend of pictures: ``how`` to read them, and the text for a figure legend.
 
-    ``spans`` replaces the sentences on the order and the display range. Empty when
-    no picture was made.
+    ``spans`` replaces the sentences on the order and the display range. ``films``: how many
+    films the pictures are of, else each is an image. Empty when no picture was made.
     """
     drawn = [i for i in items if i.picture is not None and i.picture.png is not None]
     if not drawn:
@@ -195,7 +203,7 @@ def pictures_legend(
     pictures = [i.picture for i in drawn if i.picture is not None]
     names = _names(drawn)
     said = f"**{title}.**"
-    if len(set(names)) > 1 and len(names) <= LISTED and not spans:
+    if len(set(names)) > 1 and len(names) <= NAMED and not spans:
         said += say("in_order", names=("; " if any(i.said for i in drawn) else ", ").join(names))
     elif len(names) > 1 and not spans:
         said += say("count", n=len(names))
@@ -211,7 +219,8 @@ def pictures_legend(
     said += say("bar", n=len(bars), bars=", ".join(bars)) if bars else say("no_bar")
     if bars and not all(_scale(p.across)[1] for p in pictures):
         said = f"{said[:-1]}{say('bar_some')}"
-    said += say("n_images", n=len({p.shot.path for p in pictures}))
+    n = len({p.shot.path for p in pictures})
+    said += say("n_films", n=films) if films else say("n_images", n=n)
     hot = say("framed") if any(i.hot for i in drawn) else ""
     return legend_html(" ".join(text for text in (how, read, hot) if text), said, assumes)
 

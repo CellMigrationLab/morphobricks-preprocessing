@@ -9,6 +9,7 @@ import pytest
 
 from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_card import answer_text
 from morphobricks_preprocessing.report_page_film_checks import (
     LEAST_ODD,
     NOT_SEEN,
@@ -151,3 +152,11 @@ def test_a_change_up_to_the_highest_value_is_a_lowest_estimate(inputs):
     (found,) = steady_card(movies(inputs, [*power(1.5, 9), 65535, 65535, 65535]))
     assert ">at least " in found.body
     assert not steady_card(movies(inputs, [1, 1, 1, 2, 3, 4, 5, 6]))  # a few grey levels
+
+
+def test_a_change_that_is_not_steady_is_a_note_without_a_tick(inputs):
+    page = movies(inputs, [1000, 1000, 1700, 2300, 2300, 1700, 1000, 1000, 1000])
+    row = row_of(page, "films")
+    assert not row.warned and row.mark != "ok"
+    assert [a.about.code for _, a in row.noted] == ["film_brightness_varies"]
+    assert "not one steady change" in answer_text(row) and "named from" not in answer_text(row)

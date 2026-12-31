@@ -19,7 +19,10 @@ from __future__ import annotations
 
 import html
 import json
-from collections.abc import Sequence
+import re
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from ._report_text import texts
 from .report_kit_save import SAVE_SCRIPT
@@ -48,8 +51,19 @@ LONG_TEXT = 24
 """Letters from which a cell needs a wide column."""
 MAX_ROWS = 2000
 """The most rows a table of the page holds; a note says how many more are recorded elsewhere."""
+_ROWS = ContextVar("rows", default=MAX_ROWS)
 MANIFEST_META = "morphobricks-run-manifest-sha256"
 """The name of the ``<meta>`` element naming the SHA-256 of the run manifest the page describes."""
+
+
+@contextmanager
+def shorter_tables(rows: int) -> Iterator[None]:
+    """Give every table made inside at most ``rows`` rows: for a page that would be too large."""
+    before = _ROWS.set(rows)
+    try:
+        yield
+    finally:
+        _ROWS.reset(before)
 
 
 def esc(text: object) -> str:
@@ -62,12 +76,17 @@ def note_html(text: str) -> str:
     return f'<p class="note">{esc(text)}</p>'
 
 
+def marked(text: str) -> str:
+    """Return a text for the page: escaped, a command between backticks in a box of its own."""
+    return re.sub(r"`([^`]+)`", r'<code class="line">\1</code>', esc(text))
+
+
 def list_html(lines: Sequence[str], title: str = "", note: str = "", level: int = 3) -> str:
     """Return ``lines`` as a list under ``title``, then ``note``; empty without a line."""
     if not lines:
         return ""
     head = f"<h{level}>{esc(title)}</h{level}>" if title else ""
-    items = "".join(f"<li>{esc(line)}</li>" for line in lines)
+    items = "".join(f"<li>{marked(line)}</li>" for line in lines)
     return f"{head}<ul>{items}</ul>" + (note_html(note) if note else "")
 
 
@@ -176,6 +195,7 @@ def table_html(
     where: str = "",
     fold: str = "",
     key: str = "",
+    whole: bool = False,
 ) -> str:
     """Return a sortable table; past :data:`LONG_TABLE` rows, it is folded.
 
@@ -185,11 +205,12 @@ def table_html(
     ``rows`` hold plain values (escaped here). ``numeric`` are the columns aligned as numbers.
     ``total`` is the count of rows before a cap: when larger than ``len(rows)``, a note says
     how many are not shown and ``where`` they are recorded. Every table holds at most
-    :data:`MAX_ROWS` rows, whatever the caller gives. ``key`` is its id, for a figure whose values
-    it holds.
+    :data:`MAX_ROWS` rows (:func:`shorter_tables`: fewer), whatever the caller gives. ``key`` is its
+    id, for a figure whose values it holds. ``whole`` is for the images a check names: such a
+    table is not made shorter.
     """
     total = len(rows) if total is None else max(total, len(rows))
-    rows = list(rows[:MAX_ROWS])
+    rows = list(rows[: MAX_ROWS if whole else _ROWS.get()])
     where = where or say("output_folders_files")
     long = {i for row in rows for i, v in enumerate(row) if len(str(v)) > LONG_TEXT}
     kinds = [
@@ -313,6 +334,7 @@ __all__ = [
     "json_island",
     "legend_html",
     "list_html",
+    "marked",
     "page_html",
     "table_html",
     "tabs_html",

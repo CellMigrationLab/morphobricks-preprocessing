@@ -54,7 +54,7 @@ not checked?" are made from it, so nothing is listed twice.
 | 9 | Is the signal too bright or cut off? (`bright`) | | With a warning: the image cut off most, its cut pixels in orange |
 | 10 | Which images are unlike the others? (`unlike`) | | With a warning: the images beside a typical one |
 | 11 | Is any image there twice? (`twice`) | | With a warning: up to 5 pairs, side by side |
-| 12 | Are my films good from start to end? (`films`) | | With a warning: the brightness over time and three time points |
+| 12 | Does the brightness of my films stay the same? (`films`) | | With a warning: the brightness over time and three time points |
 | 13 | Are my Z-stacks complete? (`stacks`) | | none |
 | 14 | Do the masks belong to these images? (`masks`) | | The outlines on an image of each condition |
 | 15 | Are my objects outlined and whole? (`objects`) | | The outlines of each image, those named by a check in red |
@@ -237,10 +237,10 @@ real runs and approved it. The page now has each finding in the section of its q
 | Uneven light and fixed shadows | Section 3c | What it does to an intensity per cell, what to do, a link to the pictures |
 | Outlines without a partner, such as cells without a nucleus (`alone_card`) | From 20 % (`unmatched_outlines_limit`) of the outlines of a condition, for a pair whose outlines hold one partner more often than several; else only the line under "Masks" | The share by condition; the first image with both outlines; the 10 images with the largest share |
 | No outline at some time points (`empty_times_card`) | Movies, for a mask with outlines at other time points | The time points of each movie |
-| One repeat is the dimmest in every condition compared | Normalization's comparisons, all named, the same single dimmest repeat, two or more conditions. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One point per image; one condition in each repeat with one grey range |
+| One repeat is dimmer or brighter than the others in every condition compared | Normalization's comparisons, all named; the repeat furthest, as a ratio, from the middle of the *other* repeats is the same one, on the same side, in two or more conditions (`report_page_repeats.always_apart`). With two repeats, neither is named. One finding for all channels of the repeat. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One point per image; one condition in each repeat with one grey range |
 | Images unlike the others | `image_groups.unlike_others`: those that stand out in three questions or more, and the image outlier warnings of 2-fold or more (section 3c), ranked by the number of questions, then by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio; two whole-number values below 10 grey levels give no ratio and are only counted) | The first beside a typical image, then up to 10; all in a table, with the number of outlines in each |
 | Repeats differ in a channel | The other named comparisons | One line per channel and measurement |
-| Channels may be swapped; a channel does not look like itself | The remaining channel-identity findings (a possible swap is never counted under a dim repeat) | Their messages |
+| Channels may be exchanged; a channel looks different from the same channel elsewhere (not judged where more than half of the wells do) | The remaining channel-identity findings (a possible swap is never counted under a dim repeat) | Their messages |
 | The images do not show the same area, or the same area with other pixels; the pixel size is missing (one card, `report_page_size`) | Each image's height and width in pixels and its pixel size, from the manifest. "Please check" from 1.25 times the smallest area, else a note (owner decision D53). Without every pixel size, the card asks for it and speaks of pixels | One row per size: area, pixels, size of a pixel, images, conditions |
 | Few whole outlines (one card, `report_page_objects`; owner decision D51) | Images with fewer than 10 objects that the border does not cut, only for a mask whose typical image has 10 or more. "Know this": few objects can be an effect of the condition (part of the card above when many cells may have no outline). It names the conditions when all its images are in half of them or fewer. Otherwise one line per mask in "Masks" gives the middle number of each condition, or "Not counted yet". No size limit for an object: the page says that specks count | The images, with whole and all outlines of each such mask |
 | A channel not in every repeat; masks refused or changed | The recorded facts of sections 2 and 7 | The steps |
@@ -266,8 +266,8 @@ Rules:
 - **Outlines, not objects.** A mask's labels are "outlines": what the segmentation missed is in no
   number. When no outline of any image touches the border, the page says that cells at the border
   may have been removed before, not that the border cuts none.
-- **Facts, then steps.** A title says what is measured ("Mito: 2021_04_26 is the dimmest repeat in
-  every condition", with the brightest beside it when it is one repeat). No card names a cause, or says which repeat is the unusual one. Steps are
+- **Facts, then steps.** A title says what is measured ("2021_04_26 is dimmer than the other repeats in Mito, in
+  every condition"): the repeat furthest from the others, and none where there are only two. No card names a cause. Steps are
   conditional ("if that differed ..."), and no image is excluded and no setting changed by the
   page.
 - **The ranking orders reading, it judges nothing.** The check's own limit decides what is named.
@@ -299,9 +299,9 @@ normalization's behaviour (no finding is possible below `min_images`).
 "Biological repeats" shows normalization's own comparisons (`compare_repeats`; owner decision of
 15 December 2026), never a ratio computed here: one sentence per channel and measurement with a
 named difference ("Dapi, brightest pixels: 2.45 to 3.16-fold in 9 of 9 conditions compared;
-Biological_repeat_2 is the dimmest in each"), the table of every comparison, and one point per
+Biological_repeat_2 is dimmer than the others"), the table of every comparison, and one point per
 image for the median, and for the high percentile where a difference is named in it. A difference
-with the same dimmest repeat in every condition is said to point to what those images share; a
+with the same repeat apart in every condition is said to point to what those images share; a
 cause is never stated.
 
 ## 4. Source of truth: one verified generation (B1)
@@ -447,7 +447,9 @@ named under the picture.
   picture that cannot fit what is left of it is not read again.
 - **Page limit** (`report_page_room`): 8 MiB for the file. The pictures are planned in turn: the first
   picture (or pair) of every figure, then the second of each, so that no section loses all of its own.
-  Over the limit, the last ones are stored smaller first: as WebP of quality 80 at the same pixels, then
+  A page whose text alone leaves less than 1 MB for them (about 2,000 images of 5 channels) is made
+  shorter first: 50 rows in a table (not in those of the images a check names), with the number of rows and the file that holds all of them, and each repeat of a
+  plot with over 300 points as its summary. Over the limit, the last pictures are stored smaller first: as WebP of quality 80 at the same pixels, then
   of quality 60 at 300 pixels at most (about the size a page shows). Only then are pictures left out,
   the last first, but for the first of each figure; the section says how many, with their names folded,
   and never shows empty places. Then the plots go, then all pictures, then the sections.
@@ -526,7 +528,7 @@ Plotly is copied as described in section 2, with MorphoCoverage's figure script 
 - No CDN, external script, font or network request. CSS, the scripts (plotly.js included) and pictures (PNG, WebP) are inline.
 - Every label, file name and message is escaped; JSON islands use `json_island`'s escaping.
 - No raw manifest or record is embedded.
-- Bounds: plotted points per figure (at most 4,000) and per page (60,000), never exceeded: past the budget the points named by a warning are kept first while they fit, the others share what is left in proportion to each cluster (largest remainders), and the caption says how many points it draws and how many flagged points it had to leave out (they stay in the tables); a curve keeps at least 16 points, and past the budget whole curves are left out, shifted repeats kept first, the plotly.js bundle once (1.5 MB), table rows (long tables show 20 rows and a button, and are capped at
+- Bounds: plotted points per figure (at most 4,000) and per page (60,000), never exceeded: past the budget each repeat is drawn as a summary (a line from the lowest to the highest value, a bar for the middle half, a line at the middle value) with only the points a warning names, and the caption says how many of these it had to leave out (they stay in the tables), so no plot is ever empty; a curve keeps at least 16 points, and past the budget whole curves are left out, shifted repeats kept first, the plotly.js bundle once (1.5 MB), table rows (long tables show 20 rows and a button, and are capped at
   2,000 rows with the count of rows not shown and the file holding them), picture bytes, page
   size. Where a cap applies, the page says so.
 - Without JavaScript every section is readable: tabs and pickers fall back to all panels shown, and each figure has its numbers in a table beside it; only the figures need JavaScript.
@@ -573,7 +575,7 @@ mask step, and that the raw page holds no absolute path before G10's masking.
 | Mask relationships | Suggestions from geometric evidence, not biological relationships. |
 | Condition overview | Descriptive; the unit is named (one value per image, or per repeat as the mean of its images' medians); no test. |
 | Pictures | Examples chosen by a rule, not representative, not the cause of a warning. |
-| A repeat dimmest in every condition | A fact to look up (staining, exposure); it may also be the samples. With two repeats, nothing says which is the unusual one. |
+| A repeat dimmer or brighter in every condition | A fact to look up (staining, exposure); it may also be the samples. With two repeats, nothing says which is the unusual one. |
 | Mask outlines | A few examples to look at; no measure of segmentation accuracy. |
 | Outlines that may not match | An observation to look at: no warning code, exit code, table or exclusion depends on it. Its absence says nothing about the fit of the masks. |
 
@@ -655,7 +657,7 @@ the typical and large runs needed the half-size encoding.
 | A user's own file in the output folder | The page's file list names only files this package writes; tested. |
 | A relative folder name matched inside ordinary text | The scrubber replaces absolute roots only, on path boundaries; tested. |
 | Mask files of a type no declared mask uses | Listed as "not checked", never dropped from the masks section. |
-| Very large tables | Every table is capped at 2,000 rows with a note naming the file that holds the rest; past 8 MiB pictures are stored smaller, then left out, then the figures, then the details (section 7, page limit). |
+| Very large tables | Every table is capped at 2,000 rows with a note naming the file that holds the rest; with no room left for pictures, tables have 50 rows and plots are summaries; past 8 MiB pictures are stored smaller, then left out, then the figures, then the details (section 7, page limit). |
 
 ### Known limits left after the code review
 

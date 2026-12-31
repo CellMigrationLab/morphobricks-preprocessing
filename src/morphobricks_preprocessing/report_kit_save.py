@@ -113,22 +113,29 @@ SAVE_SCRIPT = r"""
       var at = label.getBoundingClientRect(), bar = label.className === 'scale';
       var x = (at.left - size.left) * k, y = (at.top - size.top) * k;
       var wide = at.width * k, high = at.height * k;
+      if (bar) {  // white with a dark edge: seen on a dark and on a bright image
+        pen.fillStyle = '#000000';
+        pen.fillRect(x - 1.5 * k, y - 1.5 * k, wide + 3 * k, 7 * k);
+      }
       pen.fillStyle = bar ? '#ffffff' : 'rgba(0, 0, 0, .65)';
       pen.fillRect(x, y, wide, bar ? 4 * k : high);
       pen.fillStyle = '#ffffff'; pen.textBaseline = 'middle';
       pen.font = '600 ' + 12.5 * k + 'px system-ui, sans-serif';
       pen.textAlign = bar ? 'right' : 'center';
-      if (bar) { pen.shadowColor = '#000000'; pen.shadowBlur = 4 * k; }
-      pen.fillText(label.textContent, bar ? x + wide : x + wide / 2,
-        y + high / 2 + (bar ? 2 * k : 0), bar ? made.width / 2 : wide);
-      pen.shadowBlur = 0;
+      var to = [label.textContent, bar ? x + wide : x + wide / 2,
+        y + high / 2 + (bar ? 3 * k : 0), bar ? made.width / 2 : wide];
+      if (bar) {
+        pen.strokeStyle = '#000000'; pen.lineWidth = 3.5 * k; pen.lineJoin = 'round';
+        pen.strokeText.apply(pen, to);
+      }
+      pen.fillText.apply(pen, to);
     });
     return made;
   }
-  // A PDF of one page that holds one picture.
-  function pdf(made) {
+  // A PDF of one page that holds one picture, `wide` points wide (72 in an inch).
+  function pdf(made, wide) {
     var jpeg = atob(made.toDataURL('image/jpeg', 0.95).split(',')[1]);
-    var wide = 480, high = Math.round(480 * made.height / made.width);
+    var high = Math.round(wide * made.height / made.width);
     var place = 'q ' + wide + ' 0 0 ' + high + ' 0 0 cm /I Do Q';
     var parts = ['<< /Type /Catalog /Pages 2 0 R >>',
       '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -149,9 +156,16 @@ SAVE_SCRIPT = r"""
     }).join('') + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + table + '\n%%EOF\n';
     return Uint8Array.from(text, function (c) { return c.charCodeAt(0); });
   }
-  function both(place, name, made) {
-    button(place, 'PDF', 'Save as PDF', function () {
-      made().then(function (c) { save(name + '.pdf', pdf(c), 'application/pdf'); });
+  // A picture is 169 mm wide. A plot has 0.2 mm for each pixel: 900 are the 180 mm of two columns
+  // of a journal, and its smallest letters (11.5 pixels) are 6.5 points high.
+  function both(place, name, made, plot) {
+    var how = plot ? 'Save as PDF: letters of 6 points or more, up to 180 mm wide (two columns); ' +
+      'a plot with many repeats is wider' : 'Save as PDF, 169 mm wide';
+    button(place, 'PDF', how, function () {
+      made().then(function (c) {
+        var wide = plot ? Math.round(c.width / 3 * 0.567) : 480;
+        save(name + '.pdf', pdf(c, wide), 'application/pdf');
+      });
     });
     button(place, 'PNG', 'Save as PNG', function () {
       made().then(function (c) { save(name + '.png', c.toDataURL('image/png')); });
@@ -182,7 +196,7 @@ SAVE_SCRIPT = r"""
     var title = block.querySelector('.legend > summary > span');  // names the figure
     var name = own(plain(title ? title.textContent.slice(2) : 'plot'));
     if (block.dataset.spec && !window.Plotly) return;
-    both(place, name, function () { return pixels(block); });
+    both(place, name, function () { return pixels(block); }, true);
     button(place, 'SVG', 'Save as SVG: a drawing to edit', function () {
       drawing(block).then(function (text) { save(name + '.svg', text, 'image/svg+xml'); });
     });

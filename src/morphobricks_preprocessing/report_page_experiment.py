@@ -44,7 +44,7 @@ from .report_page_design import (
     technical_repeats,
     undescribed_repeats,
 )
-from .report_page_findings import beside_swaps, unexplained
+from .report_page_findings import beside_swaps, unexplained, unjudged
 from .report_page_front import series_facts
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_imaging import condition_names
@@ -127,7 +127,8 @@ def _declared_counts(inputs: PageInputs) -> str:
             if found[place] != member.image_count:
                 rows.append((*place, member.image_count, found[place]))
     if not rows:
-        return note_html(say("as_declared"))
+        lost = (inputs.run_report or {}).get(DAMAGED_KEY, ())
+        return "" if lost else note_html(say("as_declared"))
     title = f"<h3>{say('not_as_declared')}</h3>"
     return title + table_html(say("count_columns"), sorted(rows), numeric=(2, 3))
 
@@ -153,6 +154,8 @@ def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
         answer += f" {question}"
     answer += "".join(f" {card.title}" for card in control_card(inputs))
     answer += _missing_channels(inputs)
+    if lost := len((inputs.run_report or {}).get(DAMAGED_KEY, ())):
+        answer += f" {say('damaged', n=lost)}"
     shots = channel_shots(inputs, named)
     items = [
         Shown(inputs.pictures.get(s.key), s.channels[0] if len(s.channels) == 1 else say("whole"))
@@ -161,7 +164,7 @@ def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
     first = inputs.stacks.pictures[:1]
     if not shots and first:  # Z-stacks only: the pictures the run made of the first
         items = [
-            Shown(inputs.pictures.get(p.key), p.title, p.channel)
+            Shown(inputs.pictures.get(p.key), p.title, p.channel, said=p.label.split(",")[0])
             for p in inputs.stacks.pictures
             if p.path == first[0].path
         ]
@@ -229,6 +232,7 @@ def _units_table(inputs: PageInputs) -> tuple[str, str]:
     channels = list(dict.fromkeys(c for f in inputs.manifest.files for c in f.channel_ids))
     doubted = {(f.unit, f.channel): f for f in (identity.findings if identity else ())}
     left, beside = {(f.unit, f.channel) for f in unexplained(inputs)}, beside_swaps(inputs)
+    unknown = unjudged(inputs)
     known = set()
     if identity is not None and identity.compared:
         known = {(s.unit, s.channel) for s in identity.signatures}
@@ -239,14 +243,15 @@ def _units_table(inputs: PageInputs) -> tuple[str, str]:
             return say("missing")
         if found := doubted.get((unit, channel)):
             if (unit, channel) not in left:
-                return say("as_repeat")
+                return say("differs") if channel in unknown else say("as_repeat")
             return say("may_be", other=found.nearest) if found.clear else say("unlike")
         if unit in beside:
             return say("beside_swap")
-        return say("ok" if (unit, channel) in known else "not_compared")
+        return say("ok") if (unit, channel) in known else say("not_compared")
 
     rows = [(*inputs.place(u), *(cell(u, c) for c in channels)) for u in sorted(having)]
-    asked = [r for r in rows if set(r[3:]) - {say("ok"), say("not_compared"), say("as_repeat")}]
+    calm = {say("ok"), say("not_compared"), say("as_repeat"), say("differs")}
+    asked = [r for r in rows if set(r[3:]) - calm]
     head = (*say("unit_columns"), *channels)
     return table_html(head, asked[:ROWS]) if asked else "", table_html(head, rows)
 
@@ -275,10 +280,14 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
         details += note_html(say("limits_used", limits=identity_limits(identity.settings)))
     answer = [beside_text(checks.channels)] if checks.channels.checked else []
     answer += [missing.strip()] if (missing := _missing_channels(inputs)) else []
-    asked_of = unexplained(inputs)
-    dim = {(f.channel, ", ".join(inputs.place(f.unit)[:2]))
-           for f in (identity.findings if identity else ()) if f not in asked_of}  # fmt: skip
-    answer += [say("see_repeats", channel=c, repeat=r) for c, r in sorted(dim)]
+    asked_of, unknown = unexplained(inputs), unjudged(inputs)
+    dim = {
+        f.channel
+        for f in (identity.findings if identity else ())
+        if f not in asked_of and f.channel not in unknown
+    }
+    if dim:
+        answer.append(say("see_repeats", n=len(dim), channels=named(sorted(dim))))
     return Part(" ".join(answer), figure + asked, legend, details)
 
 

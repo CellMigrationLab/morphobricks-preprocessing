@@ -8,7 +8,8 @@ together = """
 done to all of them (the microscope, or adding a drug), not to one sample. """
 not_seen = """
 Not found by this check: two dark time points in a row, a dark first or last time point, a
-blurred one, and any in a film of fewer than {least_odd} time points. Play each film."""
+blurred one, time points that repeat earlier ones, and any in a film of fewer than {least_odd} time
+points. Play each film."""
 dark_title = """
 {points:,} {points:time point/time points} darker than the one before and after, in {where}"""
 look_at_others = "Look at the other time points too: this check sees only the brightest pixels of each."
@@ -43,6 +44,19 @@ The middle value of the brightest pixels in the first {ends} and the last {ends}
 the camera's offset and the background included. Named from {film_change_fold_limit:g}-fold,
 when the brightness goes the same way through the film (rank correlation with time of
 {film_trend_limit:g} or more). These limits are provisional."""
+
+largest_change = """
+The largest change: the brightest pixels of {channel} {way} {fold} in {name}, from {first} at time point
+{start} to {last} at time point {end}."""
+from_limit = " A film is named from {fold:g}-fold."
+not_steady = " It is not one steady change, so it is a note and no warning: look at the curve."
+ways = ["fall", "rise"]
+others = "Not so in {names}: look at {n:this film/these films} too."
+
+[varies]
+title = "The brightness of a film changes {fold:g}-fold or more, but not steadily"
+found = "{text} It can be the biology, the light or a dye: only you can tell."
+steps = ["Look at the curve: at which time point does it change, and was something done then?"]
 
 [dark]
 found = """

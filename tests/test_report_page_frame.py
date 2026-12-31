@@ -47,7 +47,9 @@ def test_the_page_has_its_questions_in_the_order_of_the_table_and_each_assumptio
         assumes = words(row.section).get("assumes")
         assert (assumes is None) is (row.section.key in ("first", "unchecked", "files"))
         made = row.coverage is None or row.coverage.done or row.coverage.partly or row.warned
-        assert assumes is None or page.count(esc(assumes)) == bool(made)  # not of a check not made
+        for part, text in (assumes if isinstance(assumes, dict) else {"": assumes or ""}).items():
+            kept = not part or row.warned or not row.coverage or part in (row.coverage.parts or ())
+            assert not text or page.count(esc(text)) == bool(made and kept)  # of no other check
     for row in rows_of(inputs):
         assert row.shown or words(row.section)["absent"] in page
 

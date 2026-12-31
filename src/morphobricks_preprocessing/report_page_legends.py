@@ -56,14 +56,22 @@ def points(
     sizes: Mapping[tuple[str, str], int],
     marks: Sequence[str] = (),
     kind: tuple[str, str] = ("image", ""),
+    many: bool = False,
 ) -> str:
     """Return the legend of a plot with one point for each image, or each ``kind`` of thing.
+
+    With ``many``, a summary of each repeat stands for its points
+    (:func:`.report_page_plots.summary`).
 
     ``marks`` names what else is drawn (the table ``marks`` of the texts); ``kind`` is what a
     point is and the value it shows.
     """
     one, value = kind
-    said = say("points", title=title, one=one, value=f" ({value})" if value else "")
+    value = f" ({value})" if value else ""
+    if many:
+        said = say("points_many", title=title, one=one, value=value)
+    else:
+        said = say("points", title=title, one=one, value=value)
     said += say("apart") if any(repeat != NO_REPEATS for _, repeat in sizes) else "."
     known = say("marks")
     return said + "".join(known[mark] for mark in marks) + sample(sizes, one) + NO_TEST

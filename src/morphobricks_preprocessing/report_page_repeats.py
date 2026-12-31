@@ -2,13 +2,14 @@
 
 From normalization's own comparisons (``compare_repeats``, one per condition, channel and
 measurement): a table of them all, and the words for a ratio and a measure.
-Pure: nothing is measured here, and which repeat is unusual is never said.
+Pure: nothing is measured here. :func:`apart` alone says which repeat stands apart from the others.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from statistics import median
 
 import numpy as np
 from morphobricks_normalization.repeat_comparison import RepeatComparison
@@ -16,6 +17,7 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison
 from ._report_text import texts
 from .intensity import IntensityReport
 from .report_kit import table_html
+from .report_page_marks import number
 from .report_page_model import PageInputs
 
 say = texts("repeats")
@@ -68,14 +70,36 @@ def measures_note(intensity: IntensityReport) -> str:
 
 
 def named_repeats(intensity: IntensityReport, channel: str, statistic: str) -> set[tuple[str, str]]:
-    """Return the ``(condition, repeat)`` pairs named as different in one measurement."""
-    return {
-        (c.condition, repeat)
-        for c in intensity.comparisons
-        if c.channel == channel and c.statistic == statistic and intensity.is_named(c)
-        for repeat in (c.lowest, c.highest)
-        if repeat is not None
-    }
+    """Return the ``(condition, repeat)`` pairs named as different in one measurement.
+
+    The one that stands apart (:func:`apart`), else both ends: which is unusual is then not known.
+    """
+    found, limit = set(), intensity.settings.repeat_fold_limit
+    for c in intensity.comparisons:
+        if (c.channel, c.statistic) == (channel, statistic) and intensity.is_named(c):
+            one = apart(c, limit)
+            found |= {(c.condition, r) for r in ((one,) if one else (c.lowest, c.highest)) if r}
+    return found
+
+
+def others_middle(found: RepeatComparison, repeat: str) -> float:
+    """Return the middle value of the repeats of a condition but ``repeat``."""
+    return median(value for name, value in found.values.items() if name != repeat)
+
+
+def apart(found: RepeatComparison, limit: float) -> str | None:
+    """Return the repeat that stands apart: the furthest from the middle value of the others.
+
+    As a ratio, and ``limit``-fold or more. None with two repeats, as each is then as far from the
+    other, and when two are equally far. The one rule for the repeat a page names.
+    """
+    if len(found.values) < 3 or min(found.values.values()) <= 0:
+        return None
+    far = {r: abs(math.log2(v / others_middle(found, r))) for r, v in found.values.items()}
+    first, second = sorted(far, key=lambda r: -far[r])[:2]
+    if math.isclose(far[first], far[second]) or far[first] < math.log2(limit) - 1e-12:
+        return None
+    return first
 
 
 def by_measurement(intensity: IntensityReport) -> dict[tuple[str, str], list[RepeatComparison]]:
@@ -93,18 +117,18 @@ def not_assessed_table(intensity: IntensityReport) -> str:
     return f"<h3>{say('not_assessed')}</h3>{table_html(say('columns'), rows)}" if rows else ""
 
 
-def dimmest_repeat(inputs: PageInputs, compared: Sequence[RepeatComparison]) -> str | None:
-    """Return the repeat that is the dimmest in every one of ``compared``, by its declared ID.
+def always_apart(
+    inputs: PageInputs, compared: Sequence[RepeatComparison], limit: float
+) -> tuple[str, bool] | None:
+    """Return the repeat that stands apart in every one of ``compared``, and if it is brighter.
 
-    None when it is not always the same one, or when two repeats are equally dim.
+    By its declared ID; None when the conditions do not agree on it (:func:`apart`).
     """
     found = set()
-    for comparison in compared:
-        least = min(comparison.values.values())
-        equal = [repeat for repeat, value in comparison.values.items() if value == least]
-        if len(equal) != 1:
+    for c in compared:
+        if (one := apart(c, limit)) is None:
             return None
-        found.add(inputs.repeat(comparison.condition, equal[0]))
+        found.add((inputs.repeat(c.condition, one), c.values[one] > others_middle(c, one)))
     return found.pop() if len(found) == 1 else None
 
 
@@ -191,19 +215,18 @@ def repeat_value(inputs: PageInputs, found: RepeatComparison, repeat: str | None
     """Return ``repeat (value)`` with the repeat's declared ID."""
     if repeat is None:
         return ""
-    value = found.values[repeat]
-    shown = f"{value:.0f}" if 1e4 <= value < 1e7 else f"{value:.4g}"
-    return f"{inputs.repeat(found.condition, repeat)} ({shown})"
+    return f"{inputs.repeat(found.condition, repeat)} ({number(found.values[repeat])})"
 
 
 __all__ = [
     "HIGH",
     "LOW",
     "MEDIAN",
+    "always_apart",
+    "apart",
     "by_measurement",
     "comparisons_table",
     "coverage",
-    "dimmest_repeat",
     "fold_text",
     "limit_text",
     "measure_name",
@@ -212,5 +235,6 @@ __all__ = [
     "pixels_of",
     "percentile_name",
     "named_repeats",
+    "others_middle",
     "repeat_value",
 ]

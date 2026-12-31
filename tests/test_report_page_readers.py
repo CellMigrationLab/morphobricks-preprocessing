@@ -151,7 +151,7 @@ def test_a_channel_that_was_not_compared_is_never_as_expected(inputs):
 
 def test_a_fold_says_that_the_offset_makes_it_smaller_where_it_stands(inputs):
     found = with_findings(inputs, intensity(DIM_DAY))
-    assert OFFSET in card(found, "DNA:").found and "3-fold" in card(found, "DNA:").found
+    assert OFFSET in card(found, "day2 is dimmer").found
     assert esc(OFFSET) in svg.fold_map(inputs, found.findings.intensity)
     other = intensity({"A": DIM_DAY["A"], "B": {"day1": [(100, 900)], "day2": [(100, 900)]}})
     assert OFFSET in card(with_findings(inputs, other), "Repeats differ").found
@@ -163,7 +163,7 @@ def test_a_fold_says_that_the_offset_makes_it_smaller_where_it_stands(inputs):
 
 def test_the_legend_names_the_line_of_the_mean_only_where_one_is_drawn(inputs):
     def strip(images):
-        days = {"day1": images, "day2": [(3 * a, 3 * b) for a, b in images]}
+        days = {"day1": images, "day2": images, "day3": [(3 * a, 3 * b) for a, b in images]}
         found = intensity({"A": days, "B": days})
         page = with_findings(inputs, found)
         (shift, *_) = shared_shifts(page, found)
@@ -304,7 +304,7 @@ def test_a_size_is_named_only_when_it_is_a_setting(inputs):
 
 def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
     def listed(page):
-        return " ".join(f.title for f in findings_of(page, actions(page)))
+        return " ".join(f.title for f in findings_of(page, [a for a in actions(page) if a.compare]))
 
     page = with_files(inputs, pixel_sizes=())
     assert any(a.title.startswith("Give the pixel size") for a in actions(page))

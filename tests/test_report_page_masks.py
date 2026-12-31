@@ -175,7 +175,7 @@ def test_the_other_masks_of_a_named_image_are_to_be_checked_too(inputs):
     declared = (*inputs.masks.declared, ("Cells", "Cells", "instances"))
     masks = replace(inputs.masks, declared=declared, files=(*inputs.masks.files, *files))
     (card,) = astray_card(replace(inputs, masks=masks))
-    assert "Doubt also Cells there" in card.found
+    assert "Look also at Cells there" in card.found
     assert card.title.startswith("The outlines of Cells, Nuclei may not match")
 
 
@@ -484,7 +484,7 @@ def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
     assert "0.04 %" in shown and "The other 1 of 2 image channels have none" in shown
     none = saturation_html(with_findings(inputs, found))
     line = saturation_line(with_findings(inputs, found))
-    assert line.startswith("No saturated pixels found. Highest value: ch1 119, ch2 819 of")
+    assert line.startswith("No pixel is at the highest value. Highest value: ch1 119, ch2 819 of")
     for said in (none, shown):  # a camera's limit is looked for, others are not seen
         assert "12-bit camera at 4,095" in said and "no saturation" not in said
         assert "piled up at 1,023, 4,095 and 16,383, and" in said

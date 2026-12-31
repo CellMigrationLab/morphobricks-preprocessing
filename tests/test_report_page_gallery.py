@@ -4,6 +4,7 @@ import re
 from dataclasses import replace
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from morphobricks_preprocessing import report_page_legends as legends
@@ -16,6 +17,7 @@ from morphobricks_preprocessing.report_page_gallery import (
     pictures_legend,
 )
 from morphobricks_preprocessing.report_page_marks import csv_text
+from morphobricks_preprocessing.report_page_mask_shots import object_window
 from morphobricks_preprocessing.report_page_model import NO_REPEATS, DrawnMask, Picture, Shot
 from morphobricks_preprocessing.report_page_pair import pair_figure, pair_shots
 
@@ -156,26 +158,71 @@ def test_every_legend_of_a_plot_says_that_no_test_was_made():
 def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_channel():
     one, two = "DNA", "ACTIN"
     flags = [Flag((f"{i}.tif",), c, typical="a.tif") for i, c in enumerate((one, two, one, two))]
-    planned = pair_shots(None, "k", flags)
-    assert [s.key for s in planned] == ["k-0", "k-typical", "k-1", "k-typical-ACTIN", "k-2", "k-3"]
-    assert [s.key for s in planned if s.lead] == ["k-typical", "k-typical-ACTIN"]
-    assert {(s.group, s.channels) for s in planned} == {("k-DNA", (one,)), ("k-ACTIN", (two,))}
+    planned = pair_shots(None, "unlike", flags)
+    assert [s.key for s in planned] == [
+        "unlike-0",
+        "unlike-typical",
+        "unlike-1",
+        "unlike-typical-1",
+        "unlike-2",
+        "unlike-3",
+    ]
+    assert [s.key for s in planned if s.lead] == ["unlike-typical", "unlike-typical-1"]
+    assert {(s.group, s.channels) for s in planned} == {
+        ("unlike-DNA-0", (one,)),
+        ("unlike-ACTIN-1", (two,)),
+    }
     made = {s.key: Picture(s, png=b"x", low=1.0, high=9.0) for s in planned}
     said = [(flag, f"{flag.channel}: score") for flag in flags]
     figure, legend = pair_figure(
-        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "k", said
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "unlike", said
     )
-    assert figure.count("<strong>A typical one") == 2 and "A typical one in ACTIN" in figure
+    assert figure.count("<strong>A typical one") == 2
     assert "Pictures of one channel share one display range" in legend and "1 to 9," in legend
-    made["k-1"] = replace(made["k-1"], low=2.0)  # a page of an earlier run: not one range
+    made["unlike-1"] = replace(made["unlike-1"], low=2.0)  # a page of an earlier run: not one range
     _, other = pair_figure(
-        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "k", said
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "unlike", said
     )
     assert "share one display range" not in other and "has its own display range" in other
-    for key in ("k-1", "k-typical-ACTIN", "k-3"):  # one range for each channel
+    for key in ("unlike-1", "unlike-typical-1", "unlike-3"):  # one range for each channel
         made[key] = replace(made[key], low=5.0)
     _, both = pair_figure(
-        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "k", said
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "unlike", said
     )
     assert "One display range for each channel (DNA, 1 to 9; ACTIN, 5 to 9)." in both
     assert "Pictures of one channel share one display range" in both
+
+
+def test_the_picture_of_outlines_moves_to_a_whole_object():
+    labels = np.zeros((100, 100), int)
+    labels[80:90, 5:15] = 1  # none in the middle: the nearest one, inside the image
+    assert object_window(labels, (40, 40)) == (60, 0, False)
+    labels[45:55, 45:55] = 2
+    assert object_window(labels, (40, 40)) is None  # the middle holds a whole one
+    labels[45:55, 45:55] = 0
+    labels[:, 48:52] = 3  # only crosses the middle
+    assert object_window(labels, (40, 40)) is not None
+    assert object_window(np.zeros((9, 9), int), (4, 4)) is None
+
+
+def test_each_named_image_stands_beside_a_typical_one_of_its_own_repeat():
+    """One channel, two repeats: caption, file and repeat agree."""
+    flags = [Flag((f"A/{r}/bad.tif",), "DNA", typical=f"A/{r}/good_{r}.tif") for r in ("r1", "r2")]
+    shots = {s.key: s for s in pair_shots(None, "unlike", flags)}
+    assert [s.path for k, s in shots.items() if "typical" in k] == [f.typical for f in flags]
+    files = [
+        SimpleNamespace(relative_path=p, labels=("A", p.split("/")[1], "single"))
+        for f in flags
+        for p in (f.images[0], f.typical)
+    ]
+    page = SimpleNamespace(
+        pictures={k: Picture(s, png=b"x", low=1.0, high=9.0) for k, s in shots.items()},
+        manifest=SimpleNamespace(files=files),
+        condition=str,
+        repeat=lambda _, folder: folder,
+        place=lambda labels: labels,
+    )
+    figure, _ = pair_figure(page, "unlike", [(flag, "") for flag in flags])
+    captions = [c for c in re.findall("<figcaption>(.*?)</figcaption>", figure) if "typical" in c]
+    assert [("good_r1.tif" in c, "A, r1" in c) for c in captions] == [(True, True), (False, False)]
+    assert "good_r2.tif" in captions[1] and "A, r2" in captions[1]

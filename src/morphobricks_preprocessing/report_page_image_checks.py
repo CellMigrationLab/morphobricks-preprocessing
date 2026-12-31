@@ -116,16 +116,28 @@ def density(inputs: PageInputs, flag: Flag) -> str:
 
     That is where brightness, amount of stain and texture stand out together, and every channel
     covers less of the image than usual, or every one more (:data:`AREA`): a fault of one channel
-    does not.
+    does not. Never where a mask counts about as many outlines in it as in the rest of its repeat.
     """
     if not {BRIGHTNESS, "amount", "texture"} <= set(flag.questions):
         return "none"
     areas = measured(inputs, "foreground_fraction", ()).values()
     ratios = [of[flag.images[0]] / median(of.values()) for of in areas
               if flag.images[0] in of and median(of.values())]  # fmt: skip
-    if not ratios or (min(ratios) < AREA and max(ratios) > 1 / AREA):
+    if not ratios or (min(ratios) < AREA and max(ratios) > 1 / AREA) or _as_many(inputs, flag):
         return "none"
     return "crowded" if min(ratios) >= AREA else "few"
+
+
+def _as_many(inputs: PageInputs, flag: Flag) -> bool:
+    """Return True when a mask counts about as many outlines in the image as in its repeat."""
+    path = flag.images[0]
+    labels = {f.relative_path: f.labels[:2] for f in inputs.manifest.files}
+    for c in object_counts(inputs)[0]:
+        others = [n for p, n in c.objects.items() if p != path and labels[p] == labels[path]]
+        if path in c.objects and others and median(others):
+            if 1 / AREA < c.objects[path] / median(others) < AREA:
+                return True
+    return False
 
 
 def _score(code: str, flag: Flag) -> str:
@@ -157,7 +169,7 @@ def flag_table(inputs: PageInputs, result: CheckResult) -> str:
         (_about_text(inputs, result.code, flag), flag.channel or "-", score)
         for flag, score in zip(result.flags, scores(inputs, result), strict=True)
     ]
-    return table_html(say("flag_columns"), rows) if rows else ""
+    return table_html(say("flag_columns"), rows, whole=True) if rows else ""
 
 
 def noted_table(inputs: PageInputs, *results: CheckResult) -> str:
@@ -181,7 +193,7 @@ def _unlike_table(inputs: PageInputs, result: CheckResult) -> str:
     if not rows:
         return ""
     bound = any(i.bound and i.ratio for i in standing(inputs))
-    return table_html(say("unlike_columns")[: len(rows[0])], rows) + (
+    return table_html(say("unlike_columns")[: len(rows[0])], rows, whole=True) + (
         note_html(say("bound")) if bound else ""
     )
 
@@ -198,7 +210,7 @@ def stands_out_table(inputs: PageInputs) -> str:
         (path, "; ".join(f"{q} ({', '.join(channels)})" for q, channels in found.items()))
         for path, found in sorted(questions.items(), key=lambda item: (-len(item[1]), item[0]))
     ]
-    return table_html(say("stands_out_columns"), rows) if rows else ""
+    return table_html(say("stands_out_columns"), rows, whole=True) if rows else ""
 
 
 def image_cards(inputs: PageInputs) -> list[Action]:

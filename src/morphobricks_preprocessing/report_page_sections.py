@@ -21,7 +21,7 @@ from .report_page_causes import causes_first
 from .report_page_coverage import COVERED
 from .report_page_design import ONE_REPEAT
 from .report_page_experiment import channels_part, imaged_part, read_part, steps_part
-from .report_page_film_checks import films_part
+from .report_page_film_checks import BRIGHTNESS_VARIES, films_part
 from .report_page_illumination import light_part
 from .report_page_images import bright_part, focus_part, twice_part, unlike_part
 from .report_page_masks import masks_part
@@ -42,8 +42,9 @@ class Section:
     """One question.
 
     ``build`` draws it. ``short``: with nothing found, its figure is in the details. ``by_eye``: the
-    checks cannot say that all is right, so that finding nothing gives no tick. Without an
-    entry in :data:`.report_page_coverage.COVERED` it has a mark only with a warning.
+    checks cannot say that all is right, so that finding nothing gives no tick; a note of ``doubts``
+    does the same. Without an entry in :data:`.report_page_coverage.COVERED` it has a mark only with
+    a warning.
     """
 
     key: str
@@ -54,6 +55,7 @@ class Section:
     notes: tuple[str, ...] = ()
     short: bool = False
     by_eye: bool = False
+    doubts: tuple[str, ...] = ()
 
     @property
     def codes(self) -> tuple[str, ...]:
@@ -155,8 +157,8 @@ SECTIONS = (
         IMAGES,
         films_part,
         warns=("dark_time_point", "steady_brightness_change"),
-        notes=("time_point_unlike_others",),
-        short=True,
+        notes=("time_point_unlike_others", BRIGHTNESS_VARIES),
+        doubts=(BRIGHTNESS_VARIES,),
     ),
     Section("stacks", IMAGES, stacks_part, serious=("same_slice_twice",), short=True),
     Section(
@@ -184,9 +186,9 @@ SECTIONS = (
         warns=(
             *("outlines_without_partner", "objects_cut_by_stack", "time_points_without_outline"),
             *("mask_hierarchy_cycle", "no_objects"),
-            *("outline_number_unlike_others", "cut_outlines_unlike_others"),
+            "outline_number_unlike_others",
         ),
-        notes=("few_whole_outlines",),
+        notes=("few_whole_outlines", "cut_outlines_unlike_others"),
     ),
     Section(
         "tissue",
@@ -217,7 +219,8 @@ class Row:
     def mark(self) -> str:
         """The mark of the section."""
         found = mark(len(self.warned), self.coverage)
-        return "look" if found == "ok" and self.section.by_eye else found
+        doubted = any(a.about.code in self.section.doubts for _, a in self.noted)
+        return "look" if found == "ok" and (self.section.by_eye or doubted) else found
 
     @property
     def shown(self) -> bool:
@@ -230,12 +233,14 @@ def mark(found: int, coverage: Coverage | None) -> str:
     """Return the mark of a question, a kind of :data:`.report_kit.CHIPS`; "" for none.
 
     By :func:`.image_checks_model.mark_of`; one of two checks made is a check in part.
+    So is one with something that was not looked for (``unmade``).
     """
     if not found and (coverage is None or not coverage.total):
         return ""
     if coverage is not None and coverage.partly:
         return mark_of(found, 1, 2)
-    return mark_of(found, *((coverage.done, coverage.total) if coverage else (0, 0)))
+    done, total = (coverage.done, coverage.total) if coverage else (0, 0)
+    return mark_of(found, done, total + bool(done and coverage and coverage.unmade))
 
 
 def is_note(finding: Action) -> bool:
@@ -288,16 +293,47 @@ def drawn(rows: list[Row], inputs: PageInputs, figures: Figures) -> list[Row]:
 
 
 def words(section: Section) -> dict[str, str]:
-    """Return the section's own words: its ``title`` and what it ``assumes``."""
+    """Return the section's own words: its ``title``, its ``checks`` and what it ``assumes``."""
     return say(section.key)
+
+
+def _joined(names: list[str], last: str) -> str:
+    *most, end = names or [""]
+    return f"{', '.join(most)} {last} {end}" if most else end
+
+
+def looked_for(row: Row, last: str) -> str:
+    """Return what the checks that were made look for, the ``last`` two joined by that word."""
+    checks, parts = words(row.section)["checks"], row.coverage.parts if row.coverage else None
+    return _joined([t for part, t in checks.items() if parts is None or part in parts], last)
+
+
+def not_looked_for(row: Row) -> str:
+    """Return what the checks that were not made would look for; empty when all were."""
+    checks, parts = words(row.section)["checks"], row.coverage.parts if row.coverage else None
+    return _joined(
+        [t for part, t in checks.items() if parts is not None and part not in parts], "and"
+    )
+
+
+def assumed(row: Row) -> str:
+    """Return what the checks that were made assume; empty when none was."""
+    told, cover = words(row.section).get("assumes", ""), row.coverage
+    if cover is None or row.warned:
+        return told if isinstance(told, str) else " ".join(told.values())
+    if not (cover.done or cover.partly):
+        return ""
+    if isinstance(told, str):
+        return told
+    return " ".join(t for part, t in told.items() if cover.parts is None or part in cover.parts)
 
 
 def unchecked(rows: list[Row]) -> list[tuple[Section, str]]:
     """Return each question not looked at in every image, and why."""
     return [
-        (r.section, "; ".join(r.coverage.why))
+        (r.section, "; ".join((*r.coverage.why, *r.coverage.unmade)))
         for r in rows
-        if r.coverage is not None and r.coverage.done < r.coverage.total
+        if r.coverage is not None and (r.coverage.done < r.coverage.total or r.coverage.unmade)
     ]
 
 
@@ -306,9 +342,12 @@ __all__ = [
     "SECTIONS",
     "Row",
     "Section",
+    "assumed",
     "drawn",
     "in_order",
     "is_note",
+    "looked_for",
+    "not_looked_for",
     "mark",
     "rows_of",
     "unchecked",

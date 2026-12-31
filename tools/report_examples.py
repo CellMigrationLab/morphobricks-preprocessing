@@ -280,10 +280,15 @@ def _run(*words: object, allowed: tuple[int, ...] = ()) -> None:
         raise RuntimeError(f"{words[0]} failed:\n{said.getvalue()}")
 
 
-def page(draw: Callable[[Path], tuple[str, dict[str, str], list[str]]]) -> str:
-    """Return the report of the images that ``draw`` writes, as HTML, made as a user makes it."""
-    with tempfile.TemporaryDirectory() as made:
-        folder = Path(made)
+def page(
+    draw: Callable[[Path], tuple[str, dict[str, str], list[str]]], made: Path | None = None
+) -> str:
+    """Return the report of the images that ``draw`` writes, as HTML, made as a user makes it.
+
+    The run stays in ``made`` (``images`` and ``output``) when this empty folder is given.
+    """
+    with contextlib.nullcontext(made) if made else tempfile.TemporaryDirectory() as given:
+        folder = Path(given)
         channels, masks, options = draw(folder)
         images, output = folder / "images", folder / "output"
         rgb = ["--image-type", "rgb" if channels == "R,G,B" else "channels"]

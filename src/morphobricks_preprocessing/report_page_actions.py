@@ -26,9 +26,10 @@ from ._damaged_images import DAMAGED_CODE
 from ._report_text import texts
 from .axis_check import AXES_NOT_NAMED
 from .channel_identity_text import finding_issues
+from .image_checks import standing
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
-from .report_kit import esc, list_html, note_html
+from .report_kit import esc, list_html, tabs_html
 from .report_page_cores import core_cards
 from .report_page_depth import ends_card
 from .report_page_design import (
@@ -44,7 +45,7 @@ from .report_page_design import (
     several_channels,
     sort_issues,
 )
-from .report_page_film_checks import dark_points, odd_card, steady_card
+from .report_page_film_checks import dark_points, odd_card, steady_card, varies_card
 from .report_page_films import unseen_films
 from .report_page_findings import (
     UNLIKE_OTHERS,
@@ -52,7 +53,6 @@ from .report_page_findings import (
     beside_swaps,
     explained_by,
     repeats_about,
-    standing_out,
     unexplained,
 )
 from .report_page_front import in_named_series, no_interval_card, series_card, split_files
@@ -60,6 +60,7 @@ from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_illumination import light_card
 from .report_page_image_checks import image_cards, zero_card
 from .report_page_imaging import background_card, counts_title, differs_within_only
+from .report_page_marks import number
 from .report_page_masks import state_cards
 from .report_page_model import About, Action, PageInputs, scrub
 from .report_page_objects import objects_card
@@ -67,10 +68,12 @@ from .report_page_one_image import one_image_card, own_differences, own_shifts
 from .report_page_outlines import alone_card, empty_times_card
 from .report_page_repeats import (
     MEDIAN,
+    apart,
     fold_text,
     limit_text,
     measure_name,
     offset_note,
+    others_middle,
     repeat_value,
 )
 from .report_page_saturation import camera_card, saturation_card
@@ -92,64 +95,105 @@ NAMED = 20
 
 
 def _about(inputs: PageInputs, found: Sequence[RepeatComparison]) -> About:
-    """Return differences between repeats as data, with the dimmest and the brightest of each."""
+    """Return differences between repeats as data, with both ends of each."""
     pairs = {
         (inputs.repeat(c.condition, r), c.channel) for c in found for r in (c.lowest, c.highest)
     }
     return replace(repeats_about(found), pairs=tuple(sorted(pairs)))
 
 
-def _shift_action(
-    inputs: PageInputs, intensity: IntensityReport, shift: SharedShift, index: int
-) -> Action:
-    """Return the card of a channel whose repeats differ the same way in every condition."""
-    limit = intensity.settings.repeat_fold_limit
-    low, high = (fold_text(c, limit) for c in shift.ends())
-    size = f"{low}-fold" if low == high else say("fold", low=low, high=high)
-    most = shift.ends()[1]
-    count = len(shift.comparisons)
-    brightest = {inputs.repeat(c.condition, c.highest) for c in shift.comparisons}
-    also = say("shift_brightest", repeat=brightest.pop()) if len(brightest) == 1 else ""
-    found = say(
+def _apart_sizes(inputs: PageInputs, shift: SharedShift) -> tuple[str, str, str, str]:
+    """Return how many times the repeat differs from the middle of the others, and the largest."""
+    found = []
+    for c in shift.comparisons:
+        one = next(r for r in c.values if inputs.repeat(c.condition, r) == shift.repeat)
+        ratio = c.values[one] / others_middle(c, one)
+        found.append(
+            (ratio if shift.brighter else 1 / ratio, inputs.condition(c.condition), c, one)
+        )
+    found.sort(key=lambda item: item[:2])
+    low, high = (f"{found[i][0]:.2g}" for i in (0, -1))
+    _, condition, most, one = found[-1]
+    size = low if low == high else f"{low} to {high}"
+    return size, condition, repeat_value(inputs, most, one), number(others_middle(most, one))
+
+
+def _shift_text(inputs: PageInputs, shift: SharedShift) -> str:
+    """Return the sentences on one channel of a repeat that stands apart in every condition."""
+    size, condition, value, others = _apart_sizes(inputs, shift)
+    said = say(
         "shift_found",
         repeat=shift.repeat,
-        count=count,
+        count=len(shift.comparisons),
         size=size,
+        change=say("change")[shift.brighter],
         statistic=measure_name(shift.statistic),
-        also=also,
-        condition=inputs.condition(most.condition),
-        lowest=repeat_value(inputs, most, most.lowest),
-        highest=repeat_value(inputs, most, most.highest),
-        intensity=offset_note(intensity),
+        channel=shift.channel,
+        condition=condition,
+        value=value,
+        others=others,
     )
     identity = inputs.findings.identity
     same = [f for f in identity.findings if explained_by(f, shift.comparisons)] if identity else []
-    if same:
-        found += say("shift_identity", n=len(same))
-    steps = say("shift_steps", channel=shift.channel)
+    return said + (say("shift_identity", n=len(same)) if same else "")
+
+
+def _shift_figure(
+    inputs: PageInputs, intensity: IntensityReport, shift: SharedShift, index: int
+) -> str:
+    """Return the plot of one channel of a repeat that stands apart, and an image of each repeat."""
     body = repeat_strip(inputs, intensity, shift)
-    if index < SHIFTS:
-        shots = shift_shots(inputs, intensity, shift, index)
-        items = [Shown(inputs.pictures.get(s.key), r) for r, s in shots]
-        if shown := gallery(items):
-            condition = shown_condition(shift)
-            total = len(next(c.values for c in shift.comparisons if c.condition == condition))
-            part = (
-                say("each_repeat")
-                if len(shots) == total
-                else say("some_repeats", n=len(shots), total=total)
-            )
-            title = f"{inputs.condition(condition)} in {part}"
-            body += f"<h3>{esc(title)}</h3>{shown}"
-            body += pictures_legend(title, items, say("shift_pictures"))
-    title = say(
-        "shift_every_condition",
-        channel=shift.channel,
-        repeat=shift.repeat,
-        measures=" and ".join(map(measure_name, shift.statistics)),
-        n=1 + (count < len({s.condition for s in intensity.summaries})),
-    )
-    return Action(title, found, steps, _about(inputs, shift.comparisons), body)
+    if index >= SHIFTS:
+        return body
+    shots = shift_shots(inputs, intensity, shift, index)
+    items = [Shown(inputs.pictures.get(s.key), r) for r, s in shots]
+    if shown := gallery(items):
+        condition = shown_condition(shift)
+        total = len(next(c.values for c in shift.comparisons if c.condition == condition))
+        few = say("some_repeats", n=len(shots), total=total)
+        part = say("each_repeat") if len(shots) == total else few
+        title = f"{inputs.condition(condition)} in {part}"
+        body += f"<h3>{esc(title)}</h3>{shown}"
+        body += pictures_legend(title, items, say("shift_pictures"))
+    return body
+
+
+def _shift_actions(
+    inputs: PageInputs, intensity: IntensityReport, shifts: Sequence[SharedShift]
+) -> list[Action]:
+    """Return one card for each repeat that stands apart in every condition, with its channels."""
+    groups: dict[tuple[str, bool], list[tuple[int, SharedShift]]] = {}
+    for index, shift in enumerate(shifts):
+        groups.setdefault((shift.repeat, shift.brighter), []).append((index, shift))
+    found = []
+    for (repeat, brighter), members in groups.items():
+        channels = named([s.channel for _, s in members])
+        compared = [c for _, s in members for c in s.comparisons]
+        count = len({c.condition for c in compared})
+        title = say(
+            "shift_every_condition",
+            repeat=repeat,
+            change=say("change")[brighter],
+            channels=channels,
+            n=1 + (count < len({s.condition for s in intensity.summaries})),
+        )
+        said = "".join(_shift_text(inputs, s) for _, s in members)
+        said += say("shift_cause") + offset_note(intensity)
+        drawn = [(s.channel, _shift_figure(inputs, intensity, s, i)) for i, s in members]
+        body = (
+            drawn[0][1] if len(drawn) == 1 else tabs_html(f"shift-{len(found)}", drawn, "Channels")
+        )
+        steps = say("shift_steps", channels=channels, n=len(members), repeat=repeat)
+        found.append(Action(title, said, steps, _about(inputs, compared), body))
+    return found
+
+
+def _which(inputs: PageInputs, found: RepeatComparison, limit: float) -> str:
+    """Return the repeat that stands apart in one comparison, in brackets; empty without one."""
+    if (one := apart(found, limit)) is None:
+        return ""
+    brighter = found.values[one] > others_middle(found, one)
+    return f" ({inputs.repeat(found.condition, one)} {say('change')[brighter]})"
 
 
 def _other_repeats(
@@ -168,7 +212,7 @@ def _other_repeats(
         ordered = sorted(found, key=lambda c: c.fold or 0.0)
         low, high = fold_text(ordered[0], limit), fold_text(ordered[-1], limit)
         size = low if low == high else f"{low} to {high}"
-        where = named([inputs.condition(c.condition) for c in found])
+        where = named([inputs.condition(c.condition) + _which(inputs, c, limit) for c in found])
         items.append(
             say(
                 "repeats_line",
@@ -178,7 +222,7 @@ def _other_repeats(
                 where=where,
             )
         )
-    channels = sorted({c.channel for c in others})
+    channels = [c for c in intensity.channel_ids if c in {o.channel for o in others}]
     more = named(channels)
     return [
         Action(
@@ -312,14 +356,21 @@ def _unpaired(inputs: PageInputs) -> tuple[str, str, str]:
 
 
 def _unbalanced(inputs: PageInputs, issues: Sequence[Mapping]) -> str:
-    """Return the title that says which repeats have fewer or more images, and how many."""
+    """Return the title that says how many images the repeats have, and which have fewest."""
     count = Counter("/".join(f.labels[:2]) for f in inputs.manifest.files)
     place = {"/".join(f.labels[:2]): inputs.place(f.labels)[:2] for f in inputs.manifest.files}
     alone = len(set(place.values())) == len({condition for condition, _ in place.values()})
     named_here = [p for p in dict.fromkeys(p for i in issues for p in i["paths"]) if p in place]
     names = {p: place[p][0] if alone else ", ".join(place[p]) for p in named_here}
-    each = [f"{count[p]:,} in {name}" for p, name in names.items()]
-    return say("unbalanced", each=named(each)) if each else ""
+    if not names:
+        return ""
+    low, high = min(count.values()), max(count.values())
+    fewest = named([names[p] for p in names if count[p] == low])
+    what = say("unbalanced_of")[alone]
+    if not fewest:
+        most = named([names[p] for p in names if count[p] == high])
+        return say("unbalanced_most", low=low, high=high, of=what, names=most)
+    return say("unbalanced", low=low, high=high, of=what, names=fewest)
 
 
 def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
@@ -353,8 +404,7 @@ def _general(inputs: PageInputs, handled: set[str]) -> list[Action]:
                 say("of_this_kind", said=said) if len(issues) > 1 else "",
                 (scrub(steps[0], inputs.roots),) if one else (say("read_messages"),),
                 about,
-                messages_html([_said(i, with_action=not one) for i in issues], inputs.roots)
-                + note_html(say("in_tables", code=code)),
+                messages_html([_said(i, with_action=not one) for i in issues], inputs.roots),
                 compare=code not in ALIKE and not differs_within_only(inputs, code),
                 error=errors > 0,
             )
@@ -367,8 +417,8 @@ def _of_intensity(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list[Act
     intensity = inputs.findings.intensity
     if intensity is None:
         return []
-    found = [_shift_action(inputs, intensity, s, i) for i, s in enumerate(shifts)]
-    images, moving = standing_out(intensity), in_named_series(inputs)
+    found = _shift_actions(inputs, intensity, shifts)
+    images, moving = standing(inputs), in_named_series(inputs)
     unseen = named(unseen_films(inputs, dark_points(inputs)))
     found += series_card([i for i in images if i.path in moving], len(intensity.summaries), unseen)
     return found + _other_repeats(inputs, intensity, shifts) + one_image_card(inputs)
@@ -396,7 +446,7 @@ def actions(inputs: PageInputs) -> list[Action]:
         *(*_identity_actions(inputs), *names_card(inputs), *gaps),
         *(*_of_intensity(inputs, shifts), *background_card(inputs), *light_card(inputs)),
         *(*saturated, *camera_card(inputs), *zero_card(inputs), *image_cards(inputs)),
-        *(*odd_card(inputs), *steady_card(inputs)),
+        *(*odd_card(inputs), *steady_card(inputs), *varies_card(inputs)),
         *(*state_cards(inputs), *objects_card(inputs), *ends_card(inputs)),
         *(*alone_card(inputs), *empty_times_card(inputs), *core_cards(inputs)),
         *_general(inputs, handled),

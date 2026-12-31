@@ -45,7 +45,7 @@ from .masks.labels import check_labels
 from .masks.window import open_mask_windows
 from .planes import plane_layout, read_plane
 from .preview_render import png_bytes
-from .report_page_mask_shots import edge_window, follow_shots, number_places
+from .report_page_mask_shots import edge_window, follow_shots, middle, number_places, object_window
 from .report_page_model import LEFT_OUT, DrawnMask, PageInputs, Picture, Shot, scrub
 from .report_page_size import pixel_micrometres
 from .source_content import current_content
@@ -101,6 +101,9 @@ class _Refused(ValueError):
     """Why one picture is not shown, in words for the page."""
 
 
+SEARCHED = 8  # an object is looked for in the middle of a plane, this many times the part shown
+
+
 def _close(shot: Shot) -> bool:
     """Return True for a closer look at a region, whose mask says where."""
     return shot.centre and bool(shot.masks) and shot.masks[0].region
@@ -143,8 +146,7 @@ def _part(shot: Shot, height: int, width: int) -> Bounds:
         high, wide = min(height, shot.within), min(width, shot.within)
     else:
         return 0, height, 0, width
-    y, x = (height - high) // 2, (width - wide) // 2
-    return y, y + high, x, x + wide
+    return middle(height, width, high, wide)
 
 
 class _Reader:
@@ -190,8 +192,9 @@ class _Reader:
         ids = list(entry.channel_ids)
         wanted = [ids.index(c) for c in shot.channels]
         box, part = _part(shot, height, width), ""
-        if _close(shot):
-            whole = (0, height, 0, width)
+        if shot.centre and shot.masks:
+            near = SEARCHED * (box[1] - box[0]) if not _close(shot) else max(height, width)
+            whole = middle(height, width, min(height, near), min(width, near))
             plane = _Place(wanted, z, t, whole, box_grid(whole, shot.side))
             box, part = self._edge(shot, plane, box)
         sides = (shot.side,) if sparse is None else (shot.side, sparse)
@@ -210,14 +213,16 @@ class _Reader:
         return _Read(channels, labels, ", ".join(where), across)
 
     def _edge(self, shot: Shot, plane: _Place, box: Bounds) -> tuple[Bounds, str]:
-        """Return a part of ``box``'s size at an edge of the shot's region, and what it shows."""
+        """Return a part of ``box``'s size at an edge of the shot's region, or on an object."""
         (labels,) = self._labels(shot, shot.masks[0].path, plane, [plane.grid])
         size, factor = (box[1] - box[0], box[3] - box[2]), plane.grid.factor
-        found = edge_window(labels != 0, tuple(-(-n // factor) for n in size))
+        window = tuple(-(-n // factor) for n in size)
+        found = edge_window(labels != 0, window) if _close(shot) else object_window(labels, window)
         if found is None:
-            return box, say("middle")
-        y, x = (min(i * factor, side - n)
-                for i, side, n in zip(found[:2], plane.box[1::2], size, strict=True))  # fmt: skip
+            return box, say("middle") if _close(shot) else ""
+        y0, y1, x0, x1 = plane.box
+        y, x = (min(start + i * factor, end - n) for i, start, end, n in
+                zip(found[:2], (y0, x0), (y1, x1), size, strict=True))  # fmt: skip
         return (y, y + size[0], x, x + size[1]), say("at_an_edge") if found[2] else ""
 
     def _rows(self, place: _Place, itemsize: int) -> int:
@@ -554,7 +559,7 @@ def read_pictures(
     for done, shot in enumerate(shots):
         told(done, len(shots), shot.path)
         reads = len(shot.channels) + len(shot.masks)
-        cost = reads + _close(shot) + (2 if reader.verify else 0)
+        cost = reads + bool(shot.centre and shot.masks) + (2 if reader.verify else 0)
         if spent + cost > MAX_READS:
             pictures[shot.key] = Picture(shot, reason=LEFT_OUT)
             continue

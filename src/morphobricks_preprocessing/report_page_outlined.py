@@ -8,13 +8,13 @@ from statistics import median
 from ._report_text import texts
 from .image_checks import image_checks
 from .image_type import RGB
+from .intensity import TISSUE_MOSTLY_LOST
 from .outline_checks import Counts
 from .report_kit import folded, legend_html, list_html, note_html, table_html, tabs_html
-from .report_page_design import named
+from .report_page_design import named, short_names
 from .report_page_image_checks import noted_table, scores
 from .report_page_imaging import condition_names
 from .report_page_legends import points
-from .report_page_marks import file_name
 from .report_page_mask_files import relationships_html
 from .report_page_masks import mask_facts
 from .report_page_model import PageInputs, Part
@@ -26,14 +26,25 @@ from .report_page_objects import (
     percent_text,
     stack_counts,
 )
-from .report_page_outlines import limit_text, never_checked, not_compared, row_marks, uncovered_line
+from .report_page_outlines import (
+    alone_shots,
+    limit_text,
+    missing_outlines,
+    never_checked,
+    not_compared,
+    row_marks,
+    uncovered_line,
+)
 from .report_page_pair import pair_figure
 from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
+from .report_page_saturation import grey_glass
 from .report_page_shots import tissue_flags, tissue_shares
 
 say = texts("outlined")
 
-NAMED = 3
+CONDITIONS_TOLD = 4
+"""Conditions whose number of outlines is told one by one at most; of more, the two ends."""
+NAMED = 1
 """Images named beside the figure at most."""
 
 
@@ -50,7 +61,9 @@ def _unusual(inputs: PageInputs) -> list[tuple[str, str, str]]:
 def _strip(inputs: PageInputs, figures: Figures, counts: Counts, index: int) -> str:
     """Return the number of outlines of each image, by condition and repeat."""
     places, told = {}, dict.fromkeys((*counts.few, *counts.empty), say("few"))
-    flagged = {path: score for path, mask, score in _unusual(inputs) if mask == counts.name}
+    number = image_checks(inputs).outline_number.flags  # the figure shows no share that is cut
+    odd = {flag.images[0] for flag in number if flag.channel == counts.name}
+    flagged = {path: score for path, _, score in _unusual(inputs) if path in odd}
     told |= flagged
     for f in inputs.manifest.files:
         if f.relative_path in counts.objects:
@@ -72,8 +85,12 @@ def _strip(inputs: PageInputs, figures: Figures, counts: Counts, index: int) -> 
     drawn, total, left_out = figures.add(f"outlines-{index}", title, clusters, zero=True)
     any_flagged = any(p.flagged for c in clusters for p in c.points)
     how = say("strip_how") + (say("strip_few") if any_flagged else "")
-    legend = points(title, cluster_sizes(clusters), ["few"] if any_flagged else [])
+    value = ("image", say("strip_value", name=counts.name))
+    marks = ["few"] if any_flagged else []
+    legend = points(title, cluster_sizes(clusters), marks, value, drawn < total)
     how += drawn_note(drawn, total, left_out, "images")
+    if total < 2:  # one image: the sentence above says its number
+        return ""
     return figure_block(f"outlines-{index}", legend_html(how, legend))
 
 
@@ -86,10 +103,27 @@ def _spread(values: Sequence[float]) -> str:
     return text if low == high else f"{text} ({count_text(low)} to {count_text(high)})"
 
 
-def _usual(counts: Counts) -> str:
-    """Return the usual number of outlines of an image, and the share the border cuts."""
+def _usual(inputs: PageInputs, counts: Counts) -> str:
+    """Return the usual number of outlines of an image, and the share the border cuts.
+
+    By condition: conditions can differ much, and a middle of all of them is then of no image.
+    """
     cut = counts.cut_share if counts.whole else None  # a Z-stack's are not counted
-    text = say("usual", name=counts.name, values=_spread([*counts.objects.values()]))
+    of: dict[str, list[float]] = {}
+    for f in inputs.manifest.files:
+        if f.relative_path in counts.objects:
+            of.setdefault(f.labels[0], []).append(counts.objects[f.relative_path])
+    if len(counts.objects) == 1:
+        text = say("one", name=counts.name, n=count_text(next(iter(counts.objects.values()))))
+    elif len(of) == 1:
+        text = say("usual", name=counts.name, values=_spread([*counts.objects.values()]))
+    elif len(of) <= CONDITIONS_TOLD:
+        each = [f"{inputs.condition(c)} {_spread(values)}" for c, values in sorted(of.items())]
+        text = say("usual", name=counts.name, values="; ".join(each))
+    else:
+        middle = sorted((median(values), inputs.condition(c)) for c, values in of.items())
+        ends = (f"{count_text(n)} ({name})" for n, name in (middle[0], middle[-1]))
+        text = say("usual_many", name=counts.name, low=next(ends), high=next(ends))
     return text + (say("cut", share=percent_text(cut)) if cut else ".")
 
 
@@ -102,7 +136,7 @@ def _by_condition(inputs: PageInputs, counts: Sequence[Counts]) -> str:
         name = names.get(condition) or inputs.condition(condition)
         rows.append((name, *spreads, *([marks[condition]] if marks else [])))
     headers = ("condition", *(say("per_image", name=c.name) for c in counts))
-    table = table_html((*headers, *(["outlines"] if marks else [])), rows)
+    table = table_html((*headers, *(["outlines"] if marks else [])), rows, whole=True)
     table += note_html(say("spread"))
     if marks:
         table += note_html(limit_text(inputs.limits) + say("outlines_only"))
@@ -111,11 +145,20 @@ def _by_condition(inputs: PageInputs, counts: Sequence[Counts]) -> str:
     return table
 
 
+def _first(inputs: PageInputs, names: Sequence[str], unusual: Sequence[tuple]) -> str:
+    """Return the mask the first finding is about: its figure is on the page itself."""
+    if missing := missing_outlines(inputs, names):
+        return missing[0].mask
+    if alone := alone_shots(inputs):
+        return alone[0].masks[0].mask_id
+    return unusual[0][1] if unusual else ""
+
+
 def objects_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the number of outlines of each image, then how whole they are and how they relate."""
     whole, deep = object_counts(inputs)[0], stack_counts(inputs)
     unusual = _unusual(inputs)
-    first = unusual[0][1] if unusual else ""  # its figure is on the page itself
+    first = _first(inputs, [c.name for c in (*whole, *deep)], unusual)
     counts = sorted([*whole, *deep], key=lambda c: c.name != first)
     if not counts:
         return Part(details=list_html(objects_lines(inputs)) + relationships_html(inputs.masks))
@@ -131,13 +174,15 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
     details += folded(say("how_counted"), lines)
     details += list_html(mask_facts(inputs)) + note_html(say("stacks")) * bool(deep)
     if missing := not_compared(inputs, [c.name for c in counts]):
-        details += note_html(f"{missing[0].upper()}{missing[1:]}.")
+        details += note_html(f"{missing[0].upper()}{missing[1:].rstrip('.')}.")
     if uncovered := uncovered_line(inputs, [c.name for c in whole]):
         details += note_html(uncovered)
-    said = [say("unusual", image=file_name(path), mask=mask, score=score)
+    said = [say("unusual", image=short_names(inputs, [path])[0], mask=mask, score=score)
             for path, mask, score in unusual[:NAMED]]  # fmt: skip
-    said += [say("more_unusual", n=len(unusual) - NAMED)] * (len(unusual) > NAMED)
-    answer = " ".join([_usual(counts[0]), *said])
+    more = {flag.images[0] for flag in checks.outline_number.flags}
+    more -= {path for path, *_ in unusual[:NAMED]}
+    said += [say("more_unusual", n=len(more))] if more else []
+    answer = " ".join([_usual(inputs, counts[0]), *said])
     return Part(answer, strips[0], details=details + relationships_html(inputs.masks))
 
 
@@ -145,10 +190,14 @@ def tissue_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the image with least tissue beside a typical one."""
     if inputs.manifest.image_type != RGB or not (flags := tissue_flags(inputs)):
         return Part()
-    pair = pair_figure(inputs, "tissue", flags)
-    share = [value for _, value in tissue_shares(inputs)]
-    answer = say("tissue_range", low=percent_text(min(share)), high=percent_text(max(share)))
-    return Part(answer if share else "", *pair, note_html(say("tissue_share")))
+    intensity, share = inputs.findings.intensity, [value for _, value in tissue_shares(inputs)]
+    named = intensity is not None and any(i.code == TISSUE_MOSTLY_LOST for i in intensity.warnings)
+    calm = "" if named else say("least_tissue")[len(share) == 1]
+    pair = pair_figure(inputs, "tissue", flags, calm=calm)
+    low, high = (percent_text(of(share)) if share else "" for of in (min, max))
+    answer = say("tissue_range", low=low, high=high)[low == high] if share else ""
+    answer = f"{answer} {grey_glass(inputs)}".strip()
+    return Part(answer, *pair, note_html(say("tissue_share")))
 
 
 __all__ = ["objects_part", "tissue_part"]

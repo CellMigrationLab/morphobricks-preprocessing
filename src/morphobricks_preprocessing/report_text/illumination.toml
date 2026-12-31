@@ -4,7 +4,7 @@ darkest = "The darkest corner has {share} of the brightness of the centre ({chan
 deepest = "The strongest shadow is {share} darker than its surroundings ({channel}, {where})."
 few_images = """
  With under 30 images in a repeat, only a corner more than {percent:.0f} % darker than the centre is
-named, and no shadow is looked for."""
+named."""
 uneven_light_fixed_shadows = "Uneven light and fixed shadows"
 how = """
 The usual brightness at each place of the image, over all the images of one biological repeat
@@ -31,7 +31,8 @@ columns = [
 ]
 figure_legend = """
 **Usual brightness at each place of the image.** In order: {each}. Median over the images, each
-divided by its own median; black, {low:g} and white, {high:g} times the centre."""
+divided by its own median; black, {low:g} and white, {high:g} times the centre. Numbers, brightness of each corner as a
+share of the centre."""
 of_all_images = "all images"
 picture = """
 {upper}{where}, {channel}: usual brightness at each place. Black is {low:g} and white

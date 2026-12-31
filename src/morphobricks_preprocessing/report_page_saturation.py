@@ -7,6 +7,7 @@ as "not looked at". Pure: the shares are normalization's (:class:`ImageSummary`)
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from statistics import median
 
 import numpy as np
@@ -18,7 +19,7 @@ from .image_type import RGB
 from .intensity import SATURATED_SIGNAL
 from .manifest_files import FileEntry
 from .report_kit import list_html, note_html, table_html
-from .report_page_design import named
+from .report_page_design import named, short_names
 from .report_page_model import About, Action, PageInputs
 from .signal_checks import FIELD, recorded_tissue
 from .size_checks import role_size
@@ -33,6 +34,8 @@ SHOWN = 500
 
 
 GLASS = say("glass")
+WHITE = 200
+"""Level of the empty glass (of 255) from which it is called white."""
 
 
 def _shares(inputs: PageInputs) -> tuple[list[tuple[float, str, str]], int]:
@@ -97,15 +100,29 @@ def _piled(inputs: PageInputs) -> str:
     )
 
 
-def glass_line(inputs: PageInputs) -> str:
-    """Return the recorded level of the empty glass of a bright-field run; else empty."""
-    if inputs.manifest.image_type != RGB:
-        return ""
+def _glass(inputs: PageInputs) -> dict[str, Mapping[str, float]]:
+    """Return the recorded level of the empty glass, by image and colour, where it was found."""
     images = {f.relative_path: f.channel_ids for f in inputs.manifest.files}
     known = recorded_tissue((inputs.run_report or {}).get(FIELD), images)
-    levels = {p: t.glass for p, t in known.items() if t.glass_found is True}
-    if not levels:
+    return {p: t.glass for p, t in known.items() if t.glass_found is True}
+
+
+def grey_glass(inputs: PageInputs) -> str:
+    """Return that the empty glass is not white, for the section on tissue; else empty."""
+    usual = [
+        median(values)
+        for values in zip(*(g.values() for g in _glass(inputs).values()), strict=True)
+    ]
+    if not usual or min(usual) >= WHITE:
         return ""
+    return say("glass_grey", low=min(usual), high=max(usual))
+
+
+def glass_line(inputs: PageInputs) -> str:
+    """Return the recorded level of the empty glass of a bright-field run; else empty."""
+    if inputs.manifest.image_type != RGB or not (levels := _glass(inputs)):
+        return ""
+    images = inputs.manifest.files
     ids = [c for c in ("R", "G", "B") if all(c in g for g in levels.values())]
     middle = ", ".join(f"{c} {median(g[c] for g in levels.values()):.0f}" for c in ids)
     text = say("glass_level", middle=middle)
@@ -126,22 +143,27 @@ def saturation_line(inputs: PageInputs) -> str:
     if found[0][0] == 0:
         if piled := _piled(inputs):
             return piled
-        text = say("none")
+        text = say("none") if unknown == 0 else ""
         if unknown:
-            text += say("none_where", n=len(found), total=len(found) + unknown)
-        return f"{text}. {highest_line(inputs)}".rstrip()
+            text = say("none_where", n=len(found), total=len(found) + unknown)
+        return f"{text} {highest_line(inputs)}".strip()
     signal = [(s, *key) for key, (_, s) in _of_signal(inputs).items() if s]
     share, path, channel = max(signal) if signal else found[0]
     whole = next(s for s, *key in found if key == [path, channel])
     entry = next(f for f in inputs.manifest.files if f.relative_path == path)
     text = say(
         "most_saturated",
-        most=percent(share) if share < 1e-5 else say("most", share=percent(share)),
+        most=percent(share),
         of=say("of_what")[bool(signal)],
-        image=path.rsplit("/", 1)[-1],
+        image=short_names(inputs, [path])[0],
         channel=channel,
         n=_pixels(entry, whole),
         all_times=say("times_together", times=entry.t_count) if entry.t_count > 1 else "",
+    )
+    text += say(
+        "limits",
+        signal=percent(inputs.limits.saturated_signal_limit),
+        image=percent(inputs.findings.intensity.settings.saturation_limit),
     )
     return f"{text} {_piled(inputs)}".rstrip()
 
@@ -296,6 +318,7 @@ def _signal_cells(found: tuple[float, float | None] | None) -> tuple[str, str]:
 __all__ = [
     "camera_card",
     "glass_line",
+    "grey_glass",
     "highest_line",
     "saturated",
     "saturation_card",

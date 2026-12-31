@@ -319,16 +319,17 @@ def test_the_point_budgets_are_never_exceeded():
 
     figures = Figures([], 10_000, [])
     drawn, total, _ = figures.add("a", "y", clusters(100, flagged_every=7))
-    assert total == 12_000 and drawn == MAX_POINTS
+    assert total == 12_000 and drawn <= MAX_POINTS
     flags = figures.specs[0]["points"]["flag"]
     assert sum(flags) == sum(1 for i in range(100) if i % 7 == 0) * 120  # every flagged kept
-    drawn, total, _ = figures.add("b", "y", clusters(100))
-    assert drawn == 4000 and figures.budget == 2000
-    drawn, total, _ = figures.add("c", "y", clusters(100))
-    assert drawn == 2000 and figures.budget == 0
-    drawn, total, _ = figures.add("d", "y", clusters(5))
-    assert drawn == 0 and total == 600
-    assert sum(len(s["points"]["x"]) for s in figures.specs) == 10_000
+    spec = figures.specs[0]
+    assert drawn == sum(flags) == len(flags)  # only what a check names, over a summary
+    assert [k["summary"] for k in spec["clusters"]] == [[0, 24.75, 49.5, 74.25, 99]] * 120
+    drawn, total, left_out = figures.add("b", "y", clusters(100))
+    assert (drawn, left_out) == (0, 0) and all(k["summary"] for k in figures.specs[1]["clusters"])
+    drawn, total, _ = figures.add("c", "y", clusters(5))
+    assert drawn == total == 600 and "summary" not in figures.specs[2]["clusters"][0]
+    assert sum(len(s["points"]["x"]) for s in figures.specs) <= 10_000
 
 
 def test_flagged_points_past_the_budget_are_counted_as_left_out():
@@ -338,7 +339,7 @@ def test_flagged_points_past_the_budget_are_counted_as_left_out():
     figures = Figures([], 20, [])
     drawn, total, left_out = figures.add("a", "y", many)
     assert (drawn, total, left_out) == (20, 50, 30)
-    assert "30 flagged images not drawn" in drawn_note(drawn, total, left_out, "images")
+    assert "30 flagged images are not drawn" in drawn_note(drawn, total, left_out, "images")
 
 
 def test_a_page_too_large_for_the_notebook_is_named_by_its_path(tmp_path, monkeypatch):

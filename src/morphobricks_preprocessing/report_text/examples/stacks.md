@@ -30,7 +30,7 @@ The image was chosen by a rule, not because it is typical. Each picture has its 
 
 For a figure legend
 
-One Z-stack of DMSO, day1: a slice and its maximum projection. In order: One slice, Maximum projection. Channel: Tubulin. Each image has its own display range (184 to 757; 192 to 1,585). No scale bar: there is no size in micrometres. n = 1 image.
+One Z-stack of DMSO, day1: a slice and its maximum projection. In order: Slice 5 of 9; Maximum over Z of 9 slices. Channel: Tubulin. Each image has its own display range (184 to 757; 192 to 1,585). No scale bar: there is no size in micrometres. n = 1 image.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -84,15 +84,15 @@ Every biological repeat has the number of images the description declares.
 
 - Give the Z step: 1 of 12 Z-stacks has none
 
-- The distance between slices (Z step) differs 4 images
+- The distance between slices (Z step) differs (4 images)
 
 - Objects cut by the first or last slice: Cells, 9 of 99
 
 Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-11 of 12 images are named by no check of single images or masks. This count leaves out the findings on whole repeats, conditions or the experiment.
+1 of 12 images is named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images. Most checks of single images were not made in this run.
 
-Nothing found in: mask files that do not fit their images, and outlines that follow no channel
+Looked for and not found: mask files that do not fit their images
 
 Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Is the signal too bright or cut off?; Which images are unlike the others?; Is any image there twice?
 
@@ -118,7 +118,7 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ⚠️ Please check
 
-2 things to check. Every image has 160 × 160 pixels (height × width). The pixel size is not known for all. The slices are 1 to 2 µm apart, where it is known (11 of 12).
+2 things to check: Give the pixel size: 1 of 12 images has none; Missing pixel size. Every image has 160 × 160 pixels (height × width). The pixel size is not known for all. The slices are 1 to 2 µm apart, where it is known (11 of 12).
 
 ### What to do
 
@@ -136,15 +136,13 @@ Without it, nothing in these images can be measured in micrometres. The magnific
 
 What to do next
 
-- State it on the notebook's pixel size card. On the command line: morphobricks-preprocessing calibrate FOLDER --size . XY NUMBER um (your folder and your number).
+- State it on the notebook's pixel size card. On the command line, with your folder and your number: morphobricks-preprocessing calibrate FOLDER --size . XY NUMBER um
 
 - Run preprocessing again. No pixel value changes.
 
 ### Missing pixel size
 
 - The pixel size (x by y) and the z-step are known for some images but not for others, so it cannot be checked that they match. (DMSO/day1/stack_0.ome.tif)
-
-Recorded by the run as missing_pixel_size.
 
 recorded
 
@@ -170,7 +168,7 @@ Experiment folder | images
 
 X | X from | Y | Y from | images
 
-0.5 micrometer | header | 0.5 micrometer | header | 11
+0.5 µm | header | 0.5 µm | header | 11
 
 not recorded | - | not recorded | - | 1
 
@@ -202,7 +200,7 @@ drug | day3 | not described | Tubulin | none | 2
 
 ## Are the Z step and time step the same in all imaging units? ⚠️ Please check
 
-2 things to check. Z step: 1 micrometre, 1 micrometre, not recorded, 2 micrometres.
+2 things to check: Give the Z step: 1 of 12 Z-stacks has none; The distance between slices (Z step) differs. Z step: 1 micrometre, 1 micrometre, not recorded, 2 micrometres.
 
 condition | biological repeat | well or dish | images | Z step
 
@@ -247,8 +245,6 @@ What to do next
 - The Z step (the distance between planes) differs between the images of the condition DMSO: 1 micrometre (3 images in day1/single, day2/single); 2 micrometres (2 images in day3/single) (steps within 1% of each other count as the same). Anything counted in planes, such as a depth or a volume, then means something different in these images. (DMSO/day3/stack_2.ome.tif; DMSO/day3/stack_5.ome.tif)
 
 - The Z step (the distance between planes) differs between the images of the condition drug: 1 micrometre (4 images in day1/single, day2/single); 2 micrometres (2 images in day3/single) (steps within 1% of each other count as the same). Anything counted in planes, such as a depth or a volume, then means something different in these images. (drug/day3/stack_2.ome.tif; drug/day3/stack_5.ome.tif)
-
-Recorded by the run as different_z_steps.
 
 ### Z step
 
@@ -334,21 +330,17 @@ No measure of single images was recorded: Z-stacks kept in 3-D have none.
 
 ## Is any image there twice? ➖ Partly checked
 
-Nothing found, but not every check could be made: only copies of the same file were looked for, not the same field imaged twice: Z-stacks kept in 3-D have no such check.
-
-This assumes: the bright spots of two different fields never lie in the same pattern.
+No image is there twice: no same file found. Same pixels and same field were not looked for: Z-stacks kept in 3-D have no such check.
 
 ## Are my Z-stacks complete? ⚠️ Please check
 
-1 of 8 slices repeat the one before (1 Z-stack). 12 Z-stacks, every slice read.
+1 of 8 slices repeat the one before (1 Z-stack). Not looked for: slices that are suddenly dark, and a sample that is cut at the top or the bottom of the stack. 12 Z-stacks, every slice read.
 
 ### What to do
 
 - Open the Z-stack in the microscope's software or in Fiji and go through these slices: does the picture change?
 
 - If the slices are copies, depth and volume there are not reliable. Export the images again from the original files, if you have them.
-
-At the microscope: check that the focus drive moves between the slices.
 
 This assumes: the number of slices in the files is that of the microscope.
 
@@ -524,11 +516,11 @@ To recognise each Z-stack. The maximum projection is the brightest value through
 
 For a figure legend
 
-Z-stacks, each by one slice and its maximum projection along Z. 24 images. Channel: Tubulin. Each image has its own display range. Scale bar, 20 µm; none where the pixel size is not known. n = 12 images.
+Z-stacks, each by one slice and its maximum projection along Z. In order: Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices. Channel: Tubulin. Each image has its own display range. Scale bar, 20 µm; none where the pixel size is not known. n = 12 images.
 
 ## Do the masks belong to these images? Nothing found
 
-Nothing found in: mask files that do not fit their images, and outlines that follow no channel (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
+No mask files that do not fit their images found (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -568,7 +560,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Are my objects outlined and whole? ⚠️ Please check
 
-Objects cut by the first or last slice: Cells, 9 of 99. The main check of this question could not be made: missing outlines were not looked for everywhere: too few images can be used, see Details. Outlines of Cells in an image, usually (and lowest to highest): 9 (0 to 9).
+Objects cut by the first or last slice: Cells, 9 of 99. Missing outlines were not looked for in Cells in every condition: fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain. The number of outlines was not compared between the images: no value to compare. Outlines of Cells in the middle image (lowest to highest): DMSO 9 (0 to 9); drug 9.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -580,7 +572,7 @@ Each point is one image, by condition and, where described, biological repeat.
 
 For a figure legend
 
-Outlines of Cells in each image. Points show individual images, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+Outlines of Cells in each image. Points show individual images (number of outlines of Cells), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
 
 ### What to do
 
@@ -622,7 +614,7 @@ Per image: the middle image; in brackets, the lowest and the highest.
 
 For Z-stacks, the number of different labels in the whole stack. This is the number of objects only if a label keeps its number from slice to slice.
 
-Missing outlines were not looked for in Cells in DMSO (0 of 6 images), drug (0 of 6 images): fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain..
+Missing outlines were not looked for in Cells in every condition: fewer than 5 images can be used there. An image can be used when it has one slice and one time point, a clear stain, and outlines that follow the stain.
 
 **Suggested relationships**
 

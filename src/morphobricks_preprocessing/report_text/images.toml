@@ -14,11 +14,13 @@ images of this condition and repeat differ much from each other: is that expecte
 no_verdict = "Measures that could not be judged"
 map_how = "Conditions are not compared with each other."
 map_assumes = "most images of a repeat are good."
-twice = "Images that are there twice, side by side"
+twice = "{n:Two images/Pairs of images} that may show the same field, side by side"
+twice_compared = ", compared in {channels}"
+one_well = "{n} of the {total} images are in one well or dish: {place}."
 twice_some = "{shown} of {total:,} pairs shown; all are in the Details."
 twice_how = """
-The two pictures of a row are a pair. The line below each names its folder; the first also says how
-the two are alike."""
+The two pictures of a row are a pair. The first line says where each is from; the first picture also
+says how the two are alike."""
 twice_edge = """
  Yellow line: the edge of the other image. What lies inside it is in both."""
 least_sharp = "The least sharp image"
@@ -27,4 +29,3 @@ stands_out = "Images that stand out, not counted as unlike the others"
 stands_out_note = """
 Too few questions, or too few images to know the usual spread: with many images, some always lie
 outside it."""
-top = "main folder"

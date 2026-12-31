@@ -41,7 +41,7 @@ require a new preprocessing run. See
 | `image_qc.csv` | Image quality measures, one row per plane and channel. Not written when every image is a Z-stack kept as a volume. | No |
 | `discovery_report.json`, `.txt` | Every check and message of the last run, also when it stopped. | No |
 | `report.html` | The report page: what the run recorded and checked, for people to read in a browser ([below](#the-report-page)). | No |
-| `report_findings.json` | What the report page asks to solve before conditions are compared, and what was not checked, as data, for later tools. | Yes |
+| `report_findings.json` | Every finding of the report page as data, for later tools: what to solve before conditions are compared, the others, and what was not checked. | Yes |
 | `run_execution.json` | How the images were read (images at once, memory cap), and the limits of the report page. | No |
 | `calibration.csv`, `ignored_masks.toml` | Your calibration statements and skipped mask types, if any. | Through the manifest |
 
@@ -150,7 +150,7 @@ Read it as a description, not a verdict:
   in three questions or more (brightness, evenness, amount of stain, stain against background, texture). Those that
   stand out in one or two are in the details. Where more than half of the images of a repeat would be named, none
   is: what is usual there is not known, and the details say so.
-- A tick names what was checked ("Nothing found in: brightness over time") and what was not. It never says that
+- A tick names what was checked ("No films with a dark time point or a steady change of brightness found (6 of 6 films)") and what was not. It never says that
   the images are right.
 - **One image that changes its repeat**: when repeats differ less than the limit without an image that another
   check names, the difference is a note with a link to that image, and no warning about the repeat. The run

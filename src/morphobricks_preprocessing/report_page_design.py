@@ -39,6 +39,8 @@ _NUMBERED = re.compile(r"(?:ch|c|channel)?[ _-]?\d+", re.IGNORECASE)
 """A channel ID that says only which channel it is, not what it shows."""
 NAMED_AT_MOST = 6
 """Conditions named in one sentence at most."""
+NAMED_FILES = 6
+"""Files named in one recorded message at most."""
 LISTED = 10
 """Messages of one card shown before the rest is folded."""
 MAX_LISTED = 2000
@@ -210,6 +212,12 @@ def named(names: Sequence[str]) -> str:
     return say("more", shown=shown, left=left) if left > 0 else shown
 
 
+def short_names(inputs: PageInputs, paths: Iterable[str]) -> list[str]:
+    """Return the file name of each image, with its folders where the run holds the name twice."""
+    count = Counter(f.relative_path.rsplit("/", 1)[-1] for f in inputs.manifest.files)
+    return [p if count[name := p.rsplit("/", 1)[-1]] > 1 else name for p in paths]
+
+
 def _like_a_control(names: Sequence[str]) -> list[str]:
     """Return the names holding a :data:`CONTROL_WORD` that not every name holds."""
     words = [
@@ -337,9 +345,52 @@ PAIR = say("pair")
 """When to pair folders: said of that warning, in its card and in the table of the warnings."""
 
 
+def _brief(message: str) -> str:
+    """Return a recorded message with 4 digits at most, and the first of a long list of files.
+
+    The whole message is in ``discovery_report.json``.
+    """
+
+    def digits(found: re.Match) -> str:
+        value = float(found[0])
+        return f"{value:.4g}" if value < 1000 else f"{value:.0f}"
+
+    message = re.sub(r"(?<![\w./-])\d+\.\d{5,}(?![\w/-]|\.\w)", digits, message)
+    parts = message.split("; ")
+    if len(parts) <= NAMED_FILES + 2:
+        return message
+    last = re.search(r"\).*$", parts[-1], re.DOTALL)
+    more = say("more_files", n=len(parts) - NAMED_FILES)
+    return "; ".join(parts[:NAMED_FILES]) + more + (last[0] if last else "")
+
+
+_ABOUT = re.compile(
+    r"Condition '([^']*)', (?:biological repeat '([^']*)', )?channel (.*)", re.DOTALL
+)
+_COUNTED = re.compile(r"whether \d+ of its \d+ images (?:are|is an) outliers? ")
+
+
+def by_reason(inputs: PageInputs, messages: Sequence[str]) -> list[str]:
+    """Return recorded messages with one line for each reason, and where it holds at its end."""
+    places: dict[str, dict[str, list[str]]] = {}
+    for message in messages:
+        found = _ABOUT.fullmatch(message)
+        condition, repeat, said = found.groups() if found else ("", "", message)
+        said = _COUNTED.sub(say("whether_outliers"), said)
+        repeats = places.setdefault(said, {}).setdefault(inputs.condition(condition), [])
+        repeats += [inputs.repeat(condition, repeat)] if repeat else []
+    return [
+        said
+        if list(of) == [inputs.condition("")]
+        else say("where_so", said=said, where=named([*(f"{c} ({', '.join(r)})" if r else c
+                                                       for c, r in of.items())]))
+        for said, of in places.items()
+    ]  # fmt: skip
+
+
 def messages_html(messages: Sequence[str], roots: Sequence[str]) -> str:
     """Return messages as a list, those past :data:`LISTED` folded."""
-    items = [f"<li>{esc(scrub(m, roots))}</li>" for m in messages]
+    items = [f"<li>{esc(_brief(scrub(m, roots)))}</li>" for m in messages]
     body = f"<ul>{''.join(items[:LISTED])}</ul>"
     if len(items) > LISTED:
         rest = items[LISTED:MAX_LISTED]
@@ -354,8 +405,8 @@ __all__ = [
     "MIN_REPRODUCIBLE",
     "NOTE_CODES",
     "NAMED_AT_MOST",
+    "by_reason",
     "channel_orders",
-    "ONE_REPEAT",
     "ONE_REPEAT",
     "control_card",
     "design_text",

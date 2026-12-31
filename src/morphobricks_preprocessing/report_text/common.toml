@@ -25,14 +25,16 @@ run = "the run"
 bounds = ["at most", "at least"]
 median_intensity = "median intensity"
 image_channel = "Image {path}, channel {channel}: its "
-points_drawn = " {drawn} of {total} {unit} drawn (the page's point limits)"
-points_flagged_left_out = "; {left_out} flagged {unit} not drawn, listed in the tables."
+points_summary = """
+ The {total:,} {unit} are too many to draw one by one. For each repeat: a line from the lowest to the
+highest value, a bar for the middle half, a short line at the middle value; as points only what a check
+names."""
+points_flagged_left_out = " {n:,} flagged {unit} are not drawn; the tables list them."
 needs_javascript = "This figure needs JavaScript; its numbers are in the table below it."
 no_rows = "No pooled values: the histogram table has no rows."
 partial = """
-No pooled values per repeat: in some repeat a channel is in only some planes, and it is never
-pooled over the planes that have it without your choice (A_SCOPE_INCOMPLETE). The curves leave
-out such repeats too."""
+No pooled values for this repeat: the channel is missing in some of its images. A later step asks whether to
+use only the images that have it."""
 small_differences = """
 {n:,} {n:image/images} {differ} less than {image_fold_limit:g}-fold from the others of the same
 repeat, or only by a few grey levels: not listed, all in {report_text_filename}."""
@@ -46,12 +48,12 @@ correct_missed = "If {names} were missed, correct the segmentation before you co
 run_again = "Run preprocessing again. No pixel value changes."
 find_size = "Find it in the microscope's settings or in the original files."
 state_size = """
-State it on the notebook's pixel size card. On the command line: morphobricks-preprocessing calibrate
-FOLDER --size . XY NUMBER um (your folder and your number)."""
-chunks_title = "OME-Zarr chunks not stored"
+State it on the notebook's pixel size card. On the command line, with your folder and your number:
+`morphobricks-preprocessing calibrate FOLDER --size . XY NUMBER um`"""
+chunks_title = "Parts of OME-Zarr images that are not stored"
 chunks_note = """
-Writers usually leave out empty regions: zarr reads a chunk that is not stored as one fixed value
-(in a mask, the background). An interrupted copy or download also loses chunks: if the image was
+Programs usually leave out empty regions: a part that is not stored reads as one fixed value (in a
+mask, the background). An interrupted copy or download also loses parts: if the image was
 copied, compare its number of files and bytes with the original's."""
 stacks_title = "Can every slice of the Z-stacks be read?"
 biological_repeats = "biological repeats"
@@ -59,7 +61,6 @@ biological_repeat = "biological repeat"
 no_warning = "no warning"
 not_judged = "not judged"
 middle_brightness = "middle brightness"
-fold = "{low} to {high}-fold"
 none_found = "none found"
 how_to_read = [
     "How to read this",
@@ -76,4 +77,6 @@ per_plane = "objects counted in each plane, then summed; one nucleus spans sever
 no_check = "No check looks for:"
 stacks_unchecked = "Z-stacks kept in 3-D have no such check"
 colour_unchecked = "colour images have no such check"
-less_light = "lower the exposure, the laser power or the detector gain until no pixel is at the highest value."
+less_light = """
+lower the exposure, the laser power or the detector gain until the cells are below the highest value. Single
+bright specks at it do not matter."""

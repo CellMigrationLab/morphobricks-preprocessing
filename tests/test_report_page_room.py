@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import replace
 
@@ -14,6 +15,7 @@ from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.inspection_display import box_grid, read_shown
 from morphobricks_preprocessing.notebook_report_link import MAX_EMBEDDED
 from morphobricks_preprocessing.preview_render import png_bytes
+from morphobricks_preprocessing.report_kit import MAX_ROWS, shorter_tables, table_html
 from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
 from morphobricks_preprocessing.report_page_model import (
     LEFT_OUT,
@@ -92,6 +94,30 @@ def test_a_large_run_keeps_every_plot_and_the_first_picture_of_each_figure(
     assert "left out to keep the page small" in page
 
 
+def test_a_page_without_room_for_pictures_is_shorter_and_keeps_every_plot(inputs, monkeypatch):
+    large = replace(large_run(inputs, 2997), pictures={})
+    whole = render_page(large, ())
+    limit = len(whole.encode()) + report_page.PICTURE_ROOM - 1
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", limit)
+    page = render_page(large, ())
+    assert len(page) < len(whole) and "Figures left out" not in page
+    islands = [re.search(r'id="figure-data">(.*?)</script>', p, re.S)[1] for p in (whole, page)]
+    before, after = (json.loads(i)["figures"] for i in islands)
+    assert [f["id"] for f in after] == [f["id"] for f in before]
+    for spec in after:
+        clusters, points = spec.get("clusters", []), spec.get("points", {"y": []})["y"]
+        assert len(points) <= report_page.SHORT_POINTS
+        assert points or not clusters or any(k["summary"] for k in clusters)
+    cut = re.findall(r"<table[^>]*data-part=.*?</table>", page, re.S)
+    rows = {t.count("<tr>") - 1 for t in cut}  # 2,000: the images a check names
+    assert report_page.SHORT_ROWS in rows and rows <= {report_page.SHORT_ROWS, MAX_ROWS}
+    with shorter_tables(2):  # the images a check names are all listed
+        assert table_html(("image",), [("a",)] * 5, whole=True).count("<tr>") == 6
+        assert table_html(("image",), [("a",)] * 5).count("<tr>") == 3
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", limit + 1)
+    assert render_page(large, ()) == whole  # and the tables are whole again
+
+
 def test_every_figure_has_its_first_picture_before_any_has_a_second():
     shots = [Shot(f"unlike-{i}", "a.tif", ("c",), "unlike-c", unit=f"unlike-{i}") for i in range(3)]
     shots.insert(1, Shot("unlike-typical", "b.tif", ("c",), "unlike-c", unit="unlike-0"))
@@ -163,7 +189,7 @@ def test_without_room_for_the_plots_the_pictures_come_back(inputs, monkeypatch):
     large = large_run(inputs, 270)
     shots = plan(large)
     given = replace(large, pictures={s.key: Picture(s, png=b"x" * 3000) for s in shots})
-    least = len(report_page._page(replace(large, pictures={}), (), "all").page.encode())
+    least = len(report_page._page(replace(large, pictures={}), (), "short").page.encode())
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", least - 1)
     page = render_page(given, ())
     assert "Figures left out" in page and "pictures-left-out" not in page
@@ -240,4 +266,4 @@ def test_a_time_point_unlike_the_others_is_a_note_on_the_films(inputs):
     rows = {r.section.key: r for r in rows_of(page)}
     assert report.warnings and not rows["unlike"].warned  # a time point is no faulty image
     ((_, note),) = rows["films"].noted
-    assert note.title == "1 time point differs in brightness from the rest of the repeat"
+    assert note.title == "1 time point differs in brightness from the other time points"

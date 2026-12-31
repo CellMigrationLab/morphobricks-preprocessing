@@ -134,7 +134,7 @@ def _left_out(shown: int, total: int) -> str:
 
 
 def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedShift) -> str:
-    """Return one point per image and repeat of ``shift``'s channel, its dimmest repeat marked."""
+    """Return the images of ``shift``'s channel by repeat, the repeat that stands apart marked."""
     channel, measure = shift.channel, measure_name(shift.statistic)
     clusters = _clusters(inputs, intensity, channel, shift.statistic)
     conditions = list(dict.fromkeys(inputs.condition(c) for c, _ in clusters))
@@ -266,19 +266,25 @@ def time_graph(
 MOST_LINES = 60
 """Films with a line of their own in :func:`films_graph` at most."""
 
+NUMBERED = 3
+"""Films named by a check that have a number at their line, at most."""
+
 
 def films_graph(
-    channel: str, films: Sequence[tuple[str, Sequence[int], Sequence[float], bool]]
+    channel: str, films: Sequence[tuple[str, Sequence[int], Sequence[float], bool]], step: str = ""
 ) -> str:
     """Return the brightest pixels of ``channel`` over time, one line per film, from 0.
 
-    ``films`` are ``(name, time points, values, named by a check)``; those named are drawn last.
+    ``films`` are ``(name, time points, values, named by a check)``; those named are drawn last,
+    with a number at their end when they are few. ``step`` is the time between two time points.
     """
     shown = sorted(films, key=lambda f: f[3], reverse=True)[:MOST_LINES]
     top = max(0.0, *(v for _, _, values, _ in shown for v in values)) or 1.0
     first = min(times[0] for _, times, *_ in shown)
     last = max(times[-1] for _, times, *_ in shown)
     left, width, body = 64.0, 560.0, []
+    few = [name for name, _, _, named in shown if named]
+    few = few if len(few) <= NUMBERED else []
     body += [rule(left, left + width, 122 - tick / top * 110, number(tick)) for tick in ticks(top)]
     for name, times, values, named in reversed(shown):
         across = [left + (t - first) / ((last - first) or 1) * width for t in times]
@@ -289,18 +295,23 @@ def films_graph(
             f'<polyline points="{at}" style="fill:none;stroke:var(--{colour});stroke-width:'
             f'{2.5 if named else 1.5}"{tip_attribute(name)}/>'
         )
+        if name in few:
+            body.append(text_mark(across[-1] + 5, up[-1] + 4, str(few.index(name) + 1), "start"))
     body.append(text_mark(left, 140, say("time_point", time=first), "start", "soft"))
-    body.append(text_mark(left + width, 140, say("time_point", time=last), "end", "soft"))
+    ends = say("time_point", time=last) + (say("time_step", step=step) if step else "")
+    body.append(text_mark(left + width, 140, ends, "end", "soft"))
     key = say("over_time", channel=esc(channel))
     if any(named for *_, named in shown):
-        key = key_html(say("films_named"), say("films_others"), key)
+        hot = "; ".join(f"{i}: {name}" for i, name in enumerate(few, 1)) or say("films_named")
+        key = key_html(hot, say("films_others"), key)
     else:
         key = f'<p class="plot-key">{key}</p>'
     plot = svg_html(
-        left + width + 10, 146, body, say("films_aria", channel=channel), say("films_axis")
+        left + width + 18, 146, body, say("films_aria", channel=channel), say("films_axis")
     )
     rows = [(n, t, v) for n, times, values, _ in films for t, v in zip(times, values, strict=True)]
-    figure = say("films_legend", channel=channel, n=len(films), shown=len(shown))
+    some = "" if len(shown) == len(films) else say("films_drawn", shown=len(shown))
+    figure = say("films_legend", channel=channel, n=len(films), drawn=some)
     data = csv_text([("film", "time point", measure_name("p_high")), *rows])
     return figure_html(key + plot, legend_html(say("films_how"), figure), data=data)
 
@@ -466,6 +477,43 @@ def _map_how(inputs: PageInputs, sizes: set[int], drawn: Collection[str], more: 
     )
 
 
+def _places(
+    rows: Mapping[str, Mapping[str, Sequence]], names: Mapping[str, str], per: int, left: float
+) -> tuple[dict[tuple[str, str], tuple[float, float]], dict[str, float], list[str], float, float]:
+    """Return where the squares of each condition and repeat start, and where each row does.
+
+    Then the names of the repeats, the width and the height. Repeats are columns while they fit;
+    else each row fills the width with its own repeats, with their names above them.
+    """
+    block = max(per * 17 + 18, 16 + _LETTER * max(map(len, names.values())))
+    columns = left + len(names) * block <= WIDTH
+    places, tops, labels, order, y = {}, {}, [], list(names), 0.0
+    if columns:
+        labels = [text_mark(left + i * block, 12, n, "start") for i, n in enumerate(names.values())]
+        y = 22.0
+    for condition, found in rows.items():
+        x, deep, tops[condition] = left, 0, y + (0 if columns else 14)
+        for repeat, members in found.items():
+            high = -(-len(members) // per) * 17
+            if columns:
+                places[condition, repeat] = left + order.index(repeat) * block, y
+                deep = max(deep, high + 8)
+                continue
+            if x > left and x + block > WIDTH:
+                x, y, deep = left, y + deep, 0
+            labels.append(text_mark(x, y + 10, names[repeat], "start"))
+            places[condition, repeat] = x, y + 14
+            x, deep = x + block, max(deep, high + 24)
+        y += deep
+    return (
+        places,
+        tops,
+        labels,
+        left + len(names) * block if columns else max(WIDTH, left + block),
+        y,
+    )
+
+
 def _one_map(
     inputs: PageInputs,
     intensity: IntensityReport,
@@ -487,19 +535,17 @@ def _one_map(
     repeats = list(dict.fromkeys(r for found in rows.values() for r in found))
     names = shortened(repeats)
     per = min(_PER_ROW, max(len(g) for g in groups.values()))
-    block = max(per * 17 + 18, 16 + _LETTER * max(map(len, names.values())))
     left = 18 + _LETTER * max(len(inputs.condition(c)) for c in rows)
-    body = [text_mark(left + i * block, 12, names[r], "start") for i, r in enumerate(repeats)]
-    measure, y, plain, drawn = measure_name(statistic), 22, 0, set()
+    places, tops, body, width, height = _places(rows, names, per, left)
+    measure, plain, drawn = measure_name(statistic), 0, set()
     saved = [say("map_columns", channel=channel, measure=measure)]
     for condition, found in rows.items():
         values = [v for members in found.values() for _, v in members if v is not None and v > 0]
-        centre, deep = median(values) if values else None, 1
-        body.append(text_mark(left - 10, y + 12, inputs.condition(condition), "end"))
+        centre = median(values) if values else None
+        body.append(text_mark(left - 10, tops[condition] + 12, inputs.condition(condition), "end"))
         for repeat, members in found.items():
-            start = left + repeats.index(repeat) * block
+            start, y = places[condition, repeat]
             for i, (path, value) in enumerate(members):
-                deep = max(deep, i // per + 1)
                 at = f'x="{start + i % per * 17:.1f}" y="{y + i // per * 17}"'
                 box = f'{at} width="15" height="15" rx="3"'
                 where, named = f"{inputs.condition(condition)}, {repeat}", path in flagged
@@ -516,18 +562,15 @@ def _one_map(
                 drawn |= {kind, frame}
                 tip = tip_attribute(file_name(path), where, said, why)
                 body.append(f'<rect class="{kind}{frame}" {box}{tip}/>')
-        y += deep * 17 + 8
-    plot = svg_html(left + len(repeats) * block, y, body, say("map_aria", channel=channel))
+    plot = svg_html(width, height, body, say("map_aria", channel=channel))
     each = ""
     if plain:
         each += say("map_no_colour", plain=plain, near_zero_limit=inputs.limits.near_zero_limit)
-    if left + len(repeats) * block > WIDTH:
-        each += say("map_scroll")
     title = say("map_title", channel=channel, measure=measure)
     marks = [name for name, seen in (("framed", " named"), ("blank", "blank")) if seen in drawn]
-    figure = squares(
-        title, measured(intensity, statistic), 2 ** (2.5 * _STEP), marks, _sizes(inputs, groups)
-    )
+    having = {k: known for k, g in groups.items() if (known := [m for m in g if m[1] is not None])}
+    sizes = _sizes(inputs, having or groups)  # a channel can be in some repeats only
+    figure = squares(title, measured(intensity, statistic), 2 ** (2.5 * _STEP), marks, sizes)
     how = _map_how(inputs, {len(g) for g in groups.values()}, drawn, each)
     legend = legend_html(f"{how} {reading[0]}".strip(), figure, reading[1])
     return figure_html(plot, legend, data=csv_text(saved))

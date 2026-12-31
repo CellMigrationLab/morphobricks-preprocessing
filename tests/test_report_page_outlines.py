@@ -205,7 +205,9 @@ def test_the_users_limits_decide_what_is_clear_and_what_is_not_outlined(inputs):
     clear = replace(page, limits=ReportLimits(clear_stain_limit=0.5))
     assert [m.conditions for m in missing_outlines(clear, ["Cells"])] == [("drug",)]
     assert "at least 1.5 times the outlined area, and this ratio" in render_page(clear, ())
-    assert "(otsu_separation of 0.5 or less in image_qc.csv)" in render_page(clear, ())
+    assert "does not stand out clearly from the background" in " ".join(
+        render_page(clear, ()).split()
+    )
     higher = replace(page, limits=replace(clear.limits, outlined_area_fold_limit=1.8))
     assert missing_outlines(higher, ["Cells"]) == []
     lower = replace(page, limits=replace(clear.limits, outlined_area_fold_limit=1.4))
@@ -316,8 +318,8 @@ def test_all_masks_of_an_image_are_in_doubt_when_one_matches_nothing(inputs):
     assert shots[0].why in IN_DOUBT and shots[1].why in IN_DOUBT
     page = replace(page, pictures={m.shot.key: Picture(m.shot, png=b"x") for m in shots})
     (card,) = astray_card(page)
-    assert "Doubt also Cells there: no clear match with their channel either." in card.found
-    assert "in doubt: another mask of this image does not match it" in masks_part(page).figure
+    assert "Look also at Cells there: they do not clearly match their channel either." in card.found
+    assert "look: another mask of this image does not match it" in masks_part(page).figure
     part = masks_part(page)
     assert (part.figure + part.details).count("<img") == len(shots)
     first = table_of(page)
@@ -338,7 +340,7 @@ def test_a_mask_that_follows_its_channel_is_not_in_doubt(inputs):
     shots = mask_shots(page, set())
     shown = {(m.condition, m.why) for m in shots if m.mask_id == "Nuclei"}
     assert ("knock-out", DOUBTED) not in shown and any(c == "knock-out" for c, _ in shown)
-    assert "Doubt also" not in astray_card(page)[0].found
+    assert "Look also at" not in astray_card(page)[0].found
     assert "the outlines of Cells may be wrong in 6 images" in table_of(page)
 
 
@@ -376,7 +378,7 @@ def test_many_cells_without_a_nucleus_have_a_card_with_the_worst_images(inputs):
     page = pairs(page, {"ctrl": [0] * EACH, "drug": [1, 5, 2, 0, 3, 1]})
     (card,) = alone_card(page)
     assert not is_note(card)
-    assert card.title == "Cells with no Nuclei inside: 12 of 120 outlines (10 %)"
+    assert card.title == "12 of 120 Cells have no Nuclei inside (10 %)"
     assert "drug 20 %" in card.found and "ctrl 0 %" in card.found
     linked = {("Nuclei", "drug"), ("drug/day1/01.tif", "Cells"), ("drug/day1/01.tif", "Nuclei")}
     assert linked < set(card.about.pairs) and ("Nuclei", "ctrl") not in card.about.pairs

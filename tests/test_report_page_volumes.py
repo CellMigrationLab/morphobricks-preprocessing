@@ -185,7 +185,7 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
     assert "This run holds both Z-stacks and plane images" in told
     for key in ("alike", "light", "bright", "unlike"):
         assert NO_CHECK in section(page, key) and "Nothing to check" not in section(page, key)
-    assert "for 1 of 2 images" in section(page, "bright")
+    assert "1 of 2 images" in section(page, "bright")
     assert "1 Z-stack not included" in section(page, "alike")
     top = page[page.index('id="imaged"') : page.index('id="first"')]
     assert top.count(IMAGE) == 1 and "c.ome.tif" in top  # the stack has its own pictures

@@ -1225,19 +1225,20 @@ and the fix. It blocks nothing.
 | Byte identity | It repeats the manifest's `written_at` and SHA-256, the only values that differ between two runs of the same inputs (§9); every other byte is the same for any number of workers and on every route. |
 | Content | Paths relative to their folders only; no network request; plotly.js 4.1.1 embedded once; at most 4,000 points per figure and 60,000 per page, never exceeded, with what is left out stated; each repeat's pooled percentiles and cumulative distribution from `report.group_summaries` and `intensity.repeat_distributions` (no repeat pooled over only the planes that have a channel); pictures, some with mask outlines, within fixed limits (160 reads, 512 pixels per side, 31 grey levels, 320 kB each, 2.4 MB in all; drawn by §23.1's rules, pictures that are compared with one range; one over 320 kB is reduced further and gives its size, while the 2.4 MB have room for it), read with the recorded memory limit and only from images and masks whose fingerprint (and, with `verify_content`, the image's content) is the recorded one before and after the read, a mask outline only from the mask the manifest records (its image, type, path, source and roles) and, for a masks-folder mask, from the masks folder the manifest records: a mask with the same path and fingerprint in another masks folder (the mask step given another folder) is not drawn, and the page says why (no content digest is recorded for masks: the outline is checked by fingerprint, size and modification time); any absolute path other than the recorded folders written `<path>`; the page at most 8 MiB (8 × 1024² bytes): beyond it pictures are left out first (examples, then repeats, then the images a card names; each place says so), then the figures, then the sections. |
 
-**The findings to solve first, as data (`report_findings.json`).** The warnings of the page (its list
-"What should I look at first?") that can look like a difference between conditions, or hide one; the page's
-notes are not in it. Both come from one table of the page's questions (`report_page_sections`). It is staged with the page and moved just before it; the mask step removes it
+**The findings of the page, as data (`report_findings.json`).** Every finding the page shows: under `findings`
+the warnings that can look like a difference between conditions, or hide one, to solve first; under `others` the
+page's other warnings and its notes. Page and file come from one table of the page's questions (`report_page_sections`). It is staged with the page and moved just before it; the mask step removes it
 where it marks the page as possibly outdated, and writes it again with the page. A page that cannot be
 built is published without a record; an earlier one then stays only when the rerun is identical (the
 same manifest: the same findings, unless a limit of the report page was changed, §14.1a), and otherwise names another manifest and is refused. It is not in the manifest, nor in the page's list of output files.
 
 | Key | Meaning |
 |---|---|
-| `findings_version` | `"1"`, a string. |
+| `findings_version` | `"2"`, a string. Version `"1"` had no `others`. |
 | `manifest_sha256` | The SHA-256 of the `run_manifest.json` it belongs to. |
 | `not_checked` | The page's own texts on what was not checked: each question of the page that was not looked at in every image, followed by why; that no image has a pixel size although all have the same number of pixels ("The magnification could still differ between the images."); and what no check looks at in the films, projections or colour images of this run ("No check looks for: ..."). Empty when none applies. |
-| `findings` | One object per finding, in the page's order, with exactly the keys below. |
+| `findings` | What to solve before conditions are compared: one object per finding, in the page's order, with exactly the keys below. |
+| `others` | The page's other findings, as `findings`: warnings that cannot look like a difference between conditions (a missing pixel size), and notes. |
 | `code` | What kind of finding it is: the code of the recorded warning it is about, else one of the page's own (below). Several findings can have one code. |
 | `title` | The title on the page. |
 | `conditions` | The IDs of the conditions it concerns (`Fov.condition_id`), sorted; `null` when it concerns the whole run: every condition, or nothing that names one. |
@@ -1260,13 +1261,13 @@ The page's other codes: `outlines_missing`, `objects_cut_by_stack`, `dark_time_p
 `signal_cut_at_zero`, `same_slice_twice`, `outlines_may_not_match`, `outlines_cover_image`,
 `mask_refused`,
 `mask_to_check_again`, `mask_changed`, `mask_without_outline`, `missing_z_step`,
-`one_file_per_time_point` and `one_file_per_slice`. The page also shows `no_control_marked`,
+`one_file_per_time_point` and `one_file_per_slice`. In `others` only: `no_control_marked`,
 `channels_without_name`, `time_point_unlike_others`, `small_size_difference`,
+`film_brightness_varies` (a film that changes as much as the limit, but not steadily),
 `repeats_in_one_condition`, `one_repeat_per_condition` and
-`repeat_shift_of_named_images` (repeats that differ only because of an image another check names), which cannot look like a difference between conditions and are never in
-the record.
+`repeat_shift_of_named_images` (repeats that differ only because of an image another check names).
 
-`RunInputs.report_findings()` returns a `ReportFindings` with both parts: `findings` (`ReportFinding`
+`RunInputs.report_findings()` returns a `ReportFindings`: `findings` and `others` (`ReportFinding`
 objects, tuples for the lists, None for `null`) and `not_checked`. `RunInputs.open` does not look at the file, and a run without it can be used. A record that is
 missing, cannot be read, is of another version or names another manifest than the one opened is a
 `RunInputsError` that says which: never an empty result. No finding means only that the checks that

@@ -8,10 +8,11 @@ number, and [image] for the value of that name.
 The findings: what was found, and what to do.
 
 - `one_thin`: 1 image with much less tissue than the others
-- `unbalanced`: Unequal numbers of images: [each]
-- `only_channel_title`: 3 groups of images look different from the others
-- `swapped_title`: Channels may be swapped
-- `unlike_title`: A channel does not look like itself
+- `unbalanced`: Unequal numbers of images: 3 to 3 for each [of], fewest in [names]
+- `unbalanced_most`: Unequal numbers of images: 3 to 3 for each [of], most in [names]
+- `only_channel_title`: 3 wells or dishes look different from the others
+- `swapped_title`: Channels may be exchanged
+- `unlike_title`: A channel looks different in some wells or dishes
 - `missing_channel`: [channels] are not in every repeat
 - `missing_channel_steps.1`: If it was imaged there, check that the files were exported with all channels.
 - `missing_channel_steps.2`: If it was not, use this channel only where it exists.
@@ -19,7 +20,7 @@ The findings: what was found, and what to do.
 - `one_condition_each_note`: Nothing is missing when each animal, embryo or patient belongs to one group.
 - `not_in_every_condition`: Some biological repeats are not in every condition
 - `not_in_every_condition_note`: No action is needed if a repeat was not made for a condition.
-- `read_messages`: Read the messages in the Details, and what each asks for.
+- `read_messages`: Each message in the Details says what to do about it.
 - `beside_swap`: The other wells of this repeat were probably imaged the same way: look at them before you correct anything ([places]).
 - `only_channel.found`: In 3 wells or dishes, the brightness and contrast differ from those of the others. The experiment is compared as a whole, so the condition itself can give this.
 - `only_channel.steps.1`: See how bright the images of each condition are, in the Details of this section.
@@ -28,15 +29,25 @@ The findings: what was found, and what to do.
 - `identity.steps.2`: If two channels are exchanged, correct the channel names in the description and run preprocessing again.
 - `identity.steps.3`: If they are right, look up whether the stain or the exposure differed there, or whether the condition itself changes the stain.
 
+## alike.toml
+
+The section on the repeats and the conditions.
+
+- `with_it`: With the image itself, up to [fold]-fold ([channel], [condition]).
+
 ## card.toml
 
 How a section says its answer, the first list, and what was not checked.
 
+- `nothing_more`: [clear], but not every check could be made: [why].
 - `not_every`: Not every check could be made: [why].
-- `nothing_first`: No check found anything to look at.
+- `no_check_beside`: The main check of this question could not be made: [why].
+- `nothing_first.1`: No check found anything to look at.
+- `nothing_first.2`: Apart from this, no check found anything to look at.
 - `only_checked`: This says nothing about what was not checked.
-- `all_done`: Every check could be made on every image.
-- `microscope.uneven_light`: take an image without a sample with the same settings, and level the dish or slide.
+- `all_done`: Every check of this page was made on every image. Each section says what its checks cannot see.
+- `named_images.all`: Every image is named by a check of single images or masks ([images]).
+- `microscope.uneven_light`: clean the camera window and the objective if the shape is a spot or a ring, take an image without a sample with the same settings, and level the dish or slide.
 - `microscope.signal_cut_at_zero`: raise the offset of the detector until the empty background is above 0, and collect more light where the signal is weak.
 - `microscope.repeat_less_sharp`: check the focus before each repeat.
 
@@ -54,14 +65,16 @@ Words used in more than one part of the page: chips, tables, and small notes.
 - `left_out`: left out to keep the page within its size limit
 - `no_pooled_values`: No pooled values: the page was built without the histogram rows.
 - `single.1`: condition '[single]', biological repeat '[single]'
-- `points_drawn`: [drawn] of [total] [unit] drawn (the page's point limits)
-- `points_flagged_left_out`: ; [left_out] flagged [unit] not drawn, listed in the tables.
+- `single_repeat.1`: , biological repeat '[single]'
+- `points_summary`: The 3 [unit] are too many to draw one by one. For each repeat: a line from the lowest to the highest value, a bar for the middle half, a short line at the middle value; as points only what a check names.
+- `points_flagged_left_out`: 3 flagged [unit] are not drawn; the tables list them.
 - `no_rows`: No pooled values: the histogram table has no rows.
-- `partial`: No pooled values per repeat: in some repeat a channel is in only some planes, and it is never pooled over the planes that have it without your choice (A_SCOPE_INCOMPLETE). The curves leave out such repeats too.
+- `partial`: No pooled values for this repeat: the channel is missing in some of its images. A later step asks whether to use only the images that have it.
 - `less_1`: less than 1 %
 - `shown_smaller`: shown smaller, at [width] × [height] pixels, to keep the page small
-- `chunks_title`: OME-Zarr chunks not stored
-- `chunks_note`: Writers usually leave out empty regions: zarr reads a chunk that is not stored as one fixed value (in a mask, the background). An interrupted copy or download also loses chunks: if the image was copied, compare its number of files and bytes with the original's.
+- `state_size`: State it on the notebook's pixel size card. On the command line, with your folder and your number: `morphobricks-preprocessing calibrate FOLDER --size . XY NUMBER um`
+- `chunks_title`: Parts of OME-Zarr images that are not stored
+- `chunks_note`: Programs usually leave out empty regions: a part that is not stored reads as one fixed value (in a mask, the background). An interrupted copy or download also loses parts: if the image was copied, compare its number of files and bytes with the original's.
 - `stacks_title`: Can every slice of the Z-stacks be read?
 - `how_to_read.2`: How to read this, and what it assumes
 
@@ -70,6 +83,7 @@ Words used in more than one part of the page: chips, tables, and small notes.
 The card on the numbers of tissue cores.
 
 - `cores_legend`: Numbered tissue cores ([mask_id]); each number is that of its core in the mask file
+- `cores_columns.3`: cores
 - `cores_columns.4`: cut by the image border
 - `cores.title`: Please check the number of cores: 3 in 3 images
 - `cores.found`: [mask_id] gives a number to each separate piece of tissue of at least [limits] mm². It cannot know what a core is: large dirt gets a number too, cores that touch share one, and a core in several large parts gets several.
@@ -84,13 +98,17 @@ Why a question was not looked at in every image, after "Not checked: ".
 - `zarr`: (OME-Zarr: make it in another program, such as Fiji)
 - `few_units`: there are too few wells or dishes to compare
 - `light`: this run holds no check of the light
-- `no_highest`: a channel has no pixel value, or its values have no highest one
+- `no_highest`: the values of a channel have no fixed highest value (decimal numbers), or it has no pixels
 - `decimal`: decimal numbers have no highest value
 - `short_films`: a film needs [least_odd] time points or more with a known brightness
 - `slices`: this run did not record whether neighbouring slices are the same
 - `mask_step`: run the mask step to check the mask files
 - `no_count`: a mask file could not be counted
 - `tissue`: the share of tissue was not measured in every image
+- `only_one`: only one image: there is nothing to compare it with
+- `unjudged`: [channel] was not judged: it looks different in 3 of [total] wells or dishes, so its usual look is not known.
+- `focus_part`: The focus of the repeats was compared for 3 images only.
+- `numbers`: The number of outlines was compared in 3 of 3 images only: [why].
 
 ## data.toml
 
@@ -106,7 +124,6 @@ Z-stacks: copied slices, and objects cut by the first or last slice.
 
 - `copies_not_known`: Whether neighbouring slices hold exactly the same pixels is not known: run preprocessing again to see it.
 - `no_z_stack`: no Z-stack
-- `time_point`: , time point [t]
 
 ## design.toml
 
@@ -121,6 +138,7 @@ Repeats and conditions, "Can conditions be compared?", the control, projections 
 - `planes_only`: Plane images only; 3 Z-stacks not included. Histograms, normalization and image quality measures are not computed for Z-stacks.
 - `channel_missing`: Channel [channel] was not imaged in [absent], so it cannot be compared between [those] and the other conditions.
 - `channel_some_repeats`: Channel [channel] was imaged in only 3 of the 3 biological repeats of each condition.
+- `more_files`: ; and 3 more, all in discovery_report.json
 - `channel_not_every_repeat`: Channel [channel] was not imaged in every biological repeat of [where].
 - `channel_exploration`: Comparing this channel is then an exploration: with [few], it cannot show that a difference is reproducible.
 - `projection_one_plane`: every image had one slice, so none was projected
@@ -148,9 +166,10 @@ What each section on the experiment shows: what was imaged, the files, the chann
 
 - `channels_differ`: The channels, or their order, differ between images (3 lists).
 - `by_you`: you left it out
-- `chunks_no_warning`: Writers usually leave out empty regions: zarr reads a chunk that is not stored as one fixed value (in a mask, the background). An interrupted copy or download also loses chunks: if the image was copied, compare its number of files and bytes with the original's. These are not warnings: the next pyramid level gives no sign of data there. Chunks the next level stores data for have the warning missing_zarr_chunks.
+- `chunks_no_warning`: Programs usually leave out empty regions: a part that is not stored reads as one fixed value (in a mask, the background). An interrupted copy or download also loses parts: if the image was copied, compare its number of files and bytes with the original's. This is not a warning: the smaller copy of the image in the same file holds nothing there either.
 - `run_notes`: What the run also noted
-- `unlike`: unlike itself
+- `unlike`: looks different
+- `differs`: differs, not judged
 - `beside_swap`: look: same repeat as the exchanged ones
 - `lacking`: [names] are missing in some repeats.
 
@@ -159,13 +178,13 @@ What each section on the experiment shows: what was imaged, the files, the chann
 The text "For a figure legend" under each plot, as a paper gives it: a title, then full sentences. No advice, no reading of the result. The pictures have theirs in gallery.toml.
 
 - `points`: **[title].** Points show individual [one]s[value], coloured by condition
+- `points_many`: **[title].** Summary of individual [one]s[value] in each group: line, lowest to highest; bar, middle half; short line, middle value; points, only the [one]s named by a check; coloured by condition
 - `strip`: **[channel] intensity in each biological repeat.** Points show individual images ([value]); orange, [repeat]; grey, the other repeats.[order]
 - `means.1`: Lines, means of the repeats.
 - `means.2`: Lines, means of the repeats with three images or more.
-- `bars`: **Images flagged as far from the others of their [group].** Bars show individual images: how many times brighter or dimmer than the median of the other images of the same [group], in the channel and the measure where it is largest; log scale.[cut] Orange, images shown below[others].[none][bound] n = 3 of 3 images.
+- `bars`: **Images named as unlike the others of their [group].** Bars show individual images: how many times brighter or dimmer than the median of the other images of the same [group], in the channel and the measure where it is largest; log scale.[cut] Orange, images shown below[others].[none][bound] 3 of n = 3 images are named.
 - `bars_none`: Full height, 3 images without a ratio (a value is 0 or below, or both are close to zero).
 - `bars_bound`: Where many pixels are saturated, the difference is at least the one shown.
-- `bars_others`: ; grey, the others
 - `folds`: **Differences between the biological repeats.** Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images ([values]). Bold, [limit]-fold or more; strongest colour from 3-fold.
 - `repeat_ratios`: **Biological repeats compared with each other, [channel].** Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 3-fold up or down. Bold, named by a check.
 - `folds_blank`: –, not compared.
@@ -176,6 +195,7 @@ The text "For a figure legend" under each plot, as a paper gives it: a title, th
 - `film`: **[channel] over time in [name].** Orange, [high]; grey, [middle]; of the whole image at each time point. n = 1 film, 3 time points.
 - `n_undescribed`: n = [each] per condition; the biological repeats were not described.
 - `n_none`: The biological repeats were not described.
+- `marks.few`: Red circles, images unlike the others of their repeat.
 - `marks.blocks`: Squares, planes read in parts.
 
 ## film_checks.toml
@@ -184,16 +204,22 @@ The findings on films: dark time points, and signal that changes slowly.
 
 - `together`: [of] are time point [label][where]. The same time point in several films points to something done to all of them (the microscope, or adding a drug), not to one sample.
 - `projections`: The images are Z projections, which hide slices lost at other time points: go through the slices of the original stacks before you use the rest of these films.
+- `from_limit`: A film is named from 3-fold.
+- `not_steady`: It is not one steady change, so it is a note and no warning: look at the curve.
+- `others`: Not so in [names]: look at these films too.
+- `varies.title`: The brightness of a film changes 3-fold or more, but not steadily
+- `varies.found`: [text] It can be the biology, the light or a dye: only you can tell.
+- `varies.steps.1`: Look at the curve: at which time point does it change, and was something done then?
 
 ## films.toml
 
 The card with the pictures and graphs of the films.
 
-- `channels_left_out`: The first [channels] of 3 channels.
 - `no_graph`: No brightness over time: not recorded.
 - `films_left_out`: 3 of 3 films are shown, from as many conditions and repeats as there is room for; the others are named below.
-- `stacks_not_shown`: Z-stacks over time are not shown here: only their first time point is pictured.
+- `stacks_not_shown`: Films of Z-stacks are not shown here, and their brightness over time was not checked.
 - `not_shown`: Not shown: 3 films
+- `only_stacks`: Films of Z-stacks are not shown here, and their brightness over time was not checked.
 
 ## front.toml
 
@@ -205,9 +231,9 @@ Films and Z-stacks, also by the names of the files.
 - `slices_by_name`: By their names, 3 images look like slices of 3 Z-stacks. Each counts as an image of its own: to keep a stack together, save it as one file.
 - `times_the_others`: [bound] 3x the others
 - `see_films`: Look at the brightness of each film over time, in the section on films
-- `no_room`: (no room there for [unseen]: play these yourself)
+- `no_room`: (not shown there: [unseen]; open these films yourself)
 - `one_unlike`: . One time point unlike those before and after it can be a fault; a slow change can be the sample, the dye or bleaching.
-- `time_points.title`: 3 time points differ in brightness from the rest of the repeat
+- `time_points.title`: 3 time points differ in brightness from the other time points
 - `time_points.found`: 3 of 3 images. By their names these images are time points of films. A sample changes with time (cells divide, tissue grows), so they are not listed as images that may be faulty.
 - `one_file_per_time_point.title`: 3 images look like time points of 3 films, not like separate images
 - `one_file_per_time_point.found`: Their names differ only in a running number after t, time or frame. Each counts as an image of its own, so the numbers of images on this page are higher than the number of films or fields.
@@ -226,23 +252,23 @@ The pictures: the words over and under each, and the text for their figure legen
 - `not_shown`: Not shown: [reason].
 - `tinted_outside`: tinted outside
 - `tints.1`: Blue
+- `cut_at_zero`: Red, pixels at 0.
 
 ## identity.toml
 
 The words of the channel check: its warnings by code, its limits and what was not checked. The command line prints them too, so they are plain ASCII. "Well or dish": one technical repeat.
 
-- `actions.possible_channel_swap`: Check the channel tags of this well or dish (its channel order) against how its images were acquired. If they are swapped, correct its channels in the experiment description and run again. Nothing was changed or blocked.
-- `actions.ambiguous_channel_swap`: Check the channel tags of every channel named for this well or dish against how its images were acquired: they look swapped in more than one way the check cannot tell apart, so it names no pair. Once the acquisition shows which are swapped, correct its channels in the experiment description and run again. Nothing was changed or blocked.
-- `actions.channel_unlike_others`: Look at the images of this well or dish in this channel: check its channel tag and how the images were exported, and whether the stain, exposure or acquisition differed from the other wells or dishes. Nothing was changed or blocked.
+- `actions.possible_channel_swap`: Check the channel names of this well or dish (its channel order) against how its images were acquired. If they are exchanged, correct its channels in the experiment description and run again. Nothing was changed or blocked.
+- `actions.ambiguous_channel_swap`: Check the name of every channel listed for this well or dish against how its images were acquired: they look exchanged in more than one way the check cannot tell apart, so it names no pair. Once the acquisition shows which are exchanged, correct its channels in the experiment description and run again. Nothing was changed or blocked.
+- `actions.channel_unlike_others`: Look at the images of this well or dish in this channel: check its channel name and how the images were exported, and whether the stain, exposure or acquisition differed from the other wells or dishes. Nothing was changed or blocked.
 - `unchanged`: Nothing was changed or blocked.
-- `titles.possible_channel_swap`: Channels that look swapped with another channel of their well or dish
-- `titles.ambiguous_channel_swap`: Channels that look swapped in more than one way
+- `titles.possible_channel_swap`: Channels that look exchanged with another channel of their well or dish
+- `titles.ambiguous_channel_swap`: Channels that look exchanged in more than one way
 - `titles.channel_unlike_others`: Channels unlike the same channel of the other wells or dishes
-- `components.spread`: contrast
 - `others.1`: the other wells or dishes of its condition
 - `others.2`: the other wells or dishes of the experiment (compared across conditions)
-- `swap`: In the well or dish [place], channels [a] and [b] look swapped: compared with [others], its [a] looks like [b] (distance 3 to [a], 3 to [b]) and its [b] like [a] (distance 3 to [b], 3 to [a]).
-- `ambiguous`: In the well or dish [place], channels [channels] look swapped in more than one way: compared with [others], [parts]. The possible pairs are within 3 robust deviations of each other in the larger of their two cross distances, so no pair is named.
+- `swap`: In the well or dish [place], channels [a] and [b] look exchanged: compared with [others], its [a] looks like [b] (distance 3 to [a], 3 to [b]) and its [b] like [a] (distance 3 to [b], 3 to [a]).
+- `ambiguous`: In the well or dish [place], channels [channels] look exchanged in more than one way: compared with [others], [parts]. Several exchanges fit about equally well (within 3 times the usual spread), so none is named.
 - `ambiguous_part`: its [channel] looks like [alike] (distance 3 to [channel], [near])
 - `ambiguous_alike`: [alike] look alike in the other wells or dishes, which is why no pair can be chosen for [channel].
 - `like_another`: In the well or dish [place], channel [channel] does not look like [channel] in [others] but like [near], another channel of this well or dish ([distances]; limit 3).
@@ -268,11 +294,10 @@ The section on uneven light and fixed shadows.
 - `uneven_light_fixed_shadows`: Uneven light and fixed shadows
 - `no_room`: The picture was left out to keep the page within its size limit.
 - `uneven_light.2`: a fixed shadow
-- `in_repeats`: in repeat [groups]
 - `uneven`: [uneven] darker than the centre [repeats]: down to 3 times the centre ([channel]).
 - `shadow`: One or more areas are always darker [repeats]: up to 3 % darker than their surroundings ([channel]).
 - `title`: [capitalize]: the sample looks dimmer at some places of the image
-- `figure_legend`: **Usual brightness at each place of the image.** In order: [each]. Median over the images, each divided by its own median; black, 3 and white, 3 times the centre.
+- `figure_legend`: **Usual brightness at each place of the image.** In order: [each]. Median over the images, each divided by its own median; black, 3 and white, 3 times the centre. Numbers, brightness of each corner as a share of the centre.
 
 ## image_checks.toml
 
@@ -284,6 +309,7 @@ The findings on signal cut off at 0, and what the checks of single images found 
 - `zeros_decimal`: Not looked for in [those].
 - `decimal`: decimal numbers
 - `likely.few`: ; few cells are the likely reason
+- `likely.crowded`: ; many cells are the likely reason
 - `alike`: , likeness 3 of 1
 - `noted`: Images that stand out, without a warning
 - `noted_note`: With under 10 images of one repeat, and no other repeat, the usual spread is badly known. Look at these images, but they can be as good as the others.
@@ -306,8 +332,8 @@ The checks of single images (image_checks.py): what each finding says, and why a
 - `reasons.few_outlines`: too few outlines to give a share
 - `reasons.not_available`: the measures were not recorded
 - `reasons.one_channel`: only one channel
-- `reasons.no_content`: the run did not record the fingerprint of the file
-- `reasons.images_not_read`: taken over from an earlier run without enough bright spots to compare, so not compared with the new images
+- `reasons.no_content`: the run did not record what the file holds
+- `reasons.images_not_read`: read in an earlier run and not again in this one, so not compared with the new images
 - `reasons.other_image_size`: too small, too large or too few bright spots to compare with the images of another size
 - `reasons.spots_in_place`: bright spots at the very same place as in another image, and too little else to tell one field from bright pixels of the camera
 - `reasons.small_images`: images under 128 pixels wide or high
@@ -323,7 +349,7 @@ The checks of single images (image_checks.py): what each finding says, and why a
 - `findings.repeat_less_sharp.steps.1`: Compare an image of this repeat with one of another repeat, at full size.
 - `findings.repeat_less_sharp.steps.2`: If the repeat is blurred, do not measure fine structures in it.
 - `findings.outline_number_unlike_others.title`: 3 images have an unusual number of outlines
-- `findings.outline_number_unlike_others.found`: More than 3 spreads above or below the other images of the same condition and repeat. More or fewer cells give this, and so do outlines that are missing, split or joined.
+- `findings.outline_number_unlike_others.found`: More than 3 times the usual spread above or below the other images of the same condition and repeat. More or fewer cells give this, and so do outlines that are missing, split or joined.
 - `findings.outline_number_unlike_others.steps.1`: Look at the image with its outlines: does each cell have one?
 - `findings.outline_number_unlike_others.steps.2`: If outlines are missing or wrong, correct the mask and run preprocessing again. If not, keep it.
 
@@ -336,17 +362,14 @@ What each section on single images shows.
 - `no_standard`: [where]: more than half of these images would be named, so what is usual there is not known and none is. The images of this condition and repeat differ much from each other: is that expected?
 - `twice_some`: [shown] of 3 pairs shown; all are in the Details.
 - `one_channel`: Less sharp in one channel only
-- `top`: main folder
 
 ## imaging.toml
 
 How each condition was imaged, and backgrounds that differ.
 
 - `image_size`: Image size
-- `time_points`: Time points
 - `extents.1`: Image size
 - `extents.2`: Slices
-- `extents.3`: Time points
 - `lengths_differ`: Films of different length: [numbers] time points
 - `slices_differ`: Z-stacks of different depth: [numbers] slices
 - `settings_differ`: These settings differ between conditions. This can look like an effect of the condition: [settings].
@@ -375,8 +398,8 @@ Uneven light and fixed shadows, for the page and for discovery_report.txt.
 - `one_repeat`: The images are grouped by biological repeat, so this shadow and the repeat cannot be told apart: a difference between repeats can come from the light.
 - `every_repeat`: Every repeat has a shadow. Where the pictures show the same one, it changes the repeats alike; where they differ, a difference between repeats can come from the light.
 - `look`: Look at the picture[where], then at a few images: is it the light or the sample? A blank image (no sample) taken with the same settings shows the light alone.
-- `align`: If it is the light, not your sample: before the next acquisition, have the alignment of the lamp or laser and the field stop checked. Cleaning does not cure it. Four corners that are about equally dark are common on many microscopes: a flat-field correction helps, aligning may not. If the sample was tilted, level it next time.
-- `clean`: If the shadow is dirt, not your sample: clean the light path (camera window, filters, objective) before the next acquisition.
+- `align`: If it is the light, not your sample: before the next acquisition, have the alignment of the lamp or laser and the field stop checked. Dark corners do not go away by cleaning; a dark spot or ring can. Four corners that are about equally dark are common on many microscopes: a flat-field correction helps, aligning may not. If only one side is dark, think of a tilted dish or of the sample first, and level it next time.
+- `clean`: If the shadow is dirt, not your sample: clean the light path before the next acquisition. The same shadow in all channels is on a part they share (camera window, objective); in one channel, on its filter.
 - `correct`: If it is the light, correct it before you measure brightness: use a flat-field correction for this repeat and channel, made from blank images if you have them (for example in BaSiC or CellProfiler). One made from the images themselves can also remove a pattern of the sample. If it is the sample, do not correct it. Preprocessing corrects nothing.
 - `until_then`: Until you know, a difference in brightness between a dark area and the rest of the image can come from the light, also inside one repeat.
 - `every`: all images (repeats not described)
@@ -424,15 +447,15 @@ What the masks look like and how they relate: the tables of the page and of the 
 - `through`: (through another mask)
 - `not_described`: not described yet
 - `no_parent`: [child] in [parent]: 3 of 3 [child] labels overlap two or more [parent] labels equally; no parent was assigned
-- `cycle`: Warning (mask_hierarchy_cycle): the direct parents of [names] form a cycle ([links]), so no parent-child hierarchy can be inferred for them; they are shown together below. Check these masks.
+- `cycle`: [names] each lie inside one another ([links]), which cannot be: check that the right files are in each mask folder. They are shown together below.
 - `others_default`: [changed]; the others the defaults.
 
 ## masks.toml
 
 The section on the masks, and the findings on masks to correct.
 
-- `doubt_another_mask_image`: in doubt: another mask of this image does not match it
-- `astray_doubt`: Doubt also [sorted] [where]: no clear match with their channel either.
+- `doubt_another_mask_image`: look: another mask of this image does not match it
+- `astray_doubt`: Look also at [sorted] [where]: they do not clearly match their channel either.
 - `uncut`: [uncut]: no outline touches the image border in any image with a checked mask. Objects at the border may have been removed before this run.
 - `shown_made_from`: Shown on [channel], the channel this mask was made from (as described); [how].
 - `shown_first`: Shown on [channel], the first channel: no channel could be compared; [how].
@@ -466,7 +489,6 @@ The image measures (image_qc.csv), in the details of two sections.
 - `blank_recorded_reasons`: Blank, with the recorded reasons:
 - `no_plane_value`: No plane has a value.
 - `qc_plot_squares`: Squares are planes read in blocks; their values are those of the whole plane.
-- `plane_place`: slice [z], time point [t]
 
 ## more.toml
 
@@ -515,7 +537,10 @@ Why the outlines of a mask are not counted, for the report and for the messages 
 What the sections on the objects and on the tissue show.
 
 - `few`: few or no whole outlines
+- `strip_few`: Red circles: images whose number of outlines is unlike the others. Point at one to see it.
+- `more_unusual`: 3 more images with an unusual number, in the Details.
 - `never_checked`: Missing outlines cannot be checked in any condition for [never].
+- `usual_many`: Outlines of [name] in the middle image of a condition: [low] to [high]
 
 ## outlines.toml
 
@@ -528,14 +553,15 @@ Objects without an outline, outlines without a partner, time points without one.
 - `not_in_table`: Not in the table, as their outlines cover the stain in no condition:
 - `not_compared`: not compared ([c])
 - `no_warning_not_checked`: no warning; [unknown] not checked
-- `alone_first`: The first image of the table
+- `alone_first`: The image with the largest share
 - `alone_images`: The images with the largest share
 - `alone_note`: Shown from 3 % of the outlines of a condition.
 - `empty_times_listed`: [name], [path]: time points [t]
 - `can_used`: [mask] ([condition] can be used)
 - `short_not_checked`: missing outlines not checked: [named]
+- `alone.title`: 3 of 3 [outer] have no [inner] inside ([share])
 - `alone.found`: By condition: [each]. Such outlines can be small pieces left by the segmentation, or objects whose [inner] outline was missed or crosses their border. They are counted in the [outer] per image, and measured like the others.
-- `alone.steps.1`: Open the first images of the table with both masks: small pieces, or real objects?
+- `alone.steps.1`: Open the first images of the table with both masks: small pieces, or real objects? In a stitched image, look at the seams and the dark tiles first.
 - `alone.steps.2`: If they are small pieces, remove them or segment again, then run preprocessing and the mask step again.
 - `alone.steps.3`: If they are real, correct the [inner] masks, or keep them if nothing is wrong (for example when the other outline lies outside the slice or outside the image).
 - `empty.title`: No outline at some time points: [titles]
@@ -565,6 +591,11 @@ The frame of the page: title, the notes on size and the failure page.
 The figure "typical beside worst" of every check of single images.
 
 - `some_shown`: [shown] of 3 shown; all are in the Details.
+- `titles.tissue`: Images with much less tissue than the others
+- `typical.condition`: One of another repeat, to compare
+- `typical.other`: One of another condition, to compare
+- `beside.condition`: On the left the image that differs most, on the right, for comparison, an image of the same condition from another repeat.
+- `beside.other`: On the left the image that differs most, on the right, for comparison, an image of another condition.
 
 ## pictures.toml
 
@@ -599,8 +630,9 @@ The map of the biological repeats against each other.
 - `title`: Each biological repeat against the others of its condition
 - `value`: mean of its images [mean], 3× the other repeats
 - `more`: The first [most] of 3 repeats. All are in the data of this figure.
-- `unnamed.focus`: Not named: the middle image of the repeat is not under half of the usual sharpness.
-- `columns.evenness`: unevenness
+- `key`: compared with the other repeats: <i class="swatch q0"></i>alike
+- `tiny`: under 0.01×
+- `unnamed.focus`: Below 1× is less sharp, above 1× is sharper: other structures, or noise. Only a repeat with less than 12% of the usual sharpness is named.
 
 ## repeats.toml
 
@@ -615,12 +647,13 @@ Saturated pixels: the values, their table, and the finding on the limit of a cam
 - `not_z_stacks`: (not in the Z-stacks)
 - `piled`: Pixels pile up at [values], the highest value of a camera with fewer bits, in 3 images ([sorted]): see the finding on it.
 - `glass_not_known`: ; not known in 3 images
-- `none_where`: , in the 3 of [total] image channels where this can be told
+- `none_where`: No pixel is at the highest value in the 3 of 3 image channels where this can be told.
 - `times_together`: ; its [times] time points together, one alone can have more
 - `every_channel`: Every image channel measured has some.
 - `cannot_tell`: In 3 it cannot be told (decimal numbers, or no pixel value).
-- `more_in_table`: and [more] more, in the table under “Which images are unlike the others?”
+- `more_in_table`: and [more] more, in the table below
 - `camera_note_limits`: Named when the highest value of a plane is one of these, with [least_pixels] pixels or more at it and more than [pile] times the mean number at each of the [below] values below. These limits are provisional. Images kept as Z-stacks are not looked at.
+- `glass_grey`: The empty glass is grey here (3 to 3 of 255), which makes pale tissue hard to tell from it: look at the edge of the tissue.
 - `camera.title`: Brightness may be cut off at [named] in [images]
 - `camera.found`: The highest value there is exactly [named], the highest a 10-, 12- or 14-bit camera or detector gives, and pixels pile up at it. Their true brightness is then lost, although the files could hold higher values.
 - `camera.steps.1`: Look up how many bits the camera or detector had: 1,023 is 10 bits, 4,095 is 12, 16,383 is 14 (65,472, 65,520 and 65,532 where the values were multiplied to fill 16 bits).
@@ -628,19 +661,20 @@ Saturated pixels: the values, their table, and the finding on the limit of a cam
 
 ## sections.toml
 
-The questions of the report page, by the key of report_page_sections.SECTIONS: the title, what the answer assumes, what a mark without a finding stands for (what was checked, and what the question asks beyond that), and what section 17 says when the run holds nothing the question is about.
+The questions of the report page, by the key of report_page_sections.SECTIONS: the title, what the answer assumes (by check where they differ), what each check looks for (`checks`: only those that were made are named), and what the question asks beyond that (`gap`), and what section 17 says when the run holds nothing the question is about.
 
 - `groups.experiment`: Experiment and imaging units
 - `groups.images`: Problems with individual images
 - `groups.end`: End
-- `channels.checked`: the brightness of each channel, against the same channel in the other wells or dishes
-- `steps.checked`: the Z step, the time step, and the numbers of slices and time points
-- `unlike.checked`: brightness, evenness, amount of stain, contrast and texture of each image
-- `films.checked`: brightness over time
-- `films.gap`: Drift and focus were not checked.
-- `stacks.checked`: slices copied from the one before
-- `stacks.gap`: Whether the top and the bottom of the sample are inside, and signal lost with depth, was not checked.
-- `objects.checked`: images without outlines, objects without a partner, and unusual numbers of outlines
+- `steps.checks.z`: differences in Z step or number of slices
+- `steps.checks.t`: differences in time step or number of time points
+- `alike.checks.focus`: less sharp repeats
+- `light.checks.shadows`: fixed shadows
+- `unlike.checks.unlike`: images unlike the others of their repeat
+- `films.gap`: Drift, focus and repeated time points were not looked for.
+- `films.checks.time`: films with a dark time point or a steady change of brightness
+- `stacks.gap`: Signal lost with depth was not checked.
+- `stacks.checks.copies`: slices that copy the one before
 - `files.title`: Which files, versions and settings were used?
 
 ## shots.toml
@@ -669,6 +703,7 @@ The card on the size of the images and of their pixels.
 - `step_see_table`: See in the table which images show a larger area, and in which conditions.
 - `step_usually_nothing`: If the pixel sizes are right, usually nothing to do. To be exact, compare per area, not per image.
 - `step_nothing`: Nothing to do for numbers per image: the areas are about the same.
+- `missing_only`: Give the pixel size: the image has none
 - `missing_and_differ`: , and the images differ in size
 - `missing_times`: : the largest has [times] times as many pixels as the smallest
 - `show_larger`: images show a larger area than others
@@ -731,19 +766,20 @@ The words in and under the plots: images, films, repeats and the map.
 - `brightness_time_point`: [channel]: brightness at each time point
 - `folds_blank`: –: not compared; point at the square to see why.
 - `no_repeat_value`: no repeat has a value
-- `not_compared`: not compared: [why]
 - `folds_aria`: How far biological repeats differ, by channel and condition
 - `map_too_large`: Not drawn: over 3 squares. The values are in plane_histograms.parquet.
 - `flagged_check`: flagged by a check
 - `map_aria`: [channel]: every image against its condition
 - `map_no_colour`: No colour for 3 images: under 3 grey levels, like the middle of the condition, a ratio says nothing.
-- `map_scroll`: Scroll the map sideways to see all of it.
 - `map_columns.5`: divided by the middle of its condition
 - `map_one`: A condition with one image is always grey: there is nothing to compare it with.
 - `square`: [what] [value]: 3× its condition's middle
 - `square_none`: no value: [what]
 - `square_few`: [what] [value]: too few grey levels to compare
-- `films_legend`: **[channel]: brightness of each film over time.** [shown] of 3 films; one line per film.
+- `time_step`: (every [step])
+- `films_axis`: brightest pixels (grey levels)
+- `films_legend`: **[channel]: brightness of each film over time.** Each line is one film: the 99.8th percentile of all pixels of [channel] at each time point. Orange, films named by a check; grey, the others. n = 3 films[drawn]. No statistical test was performed.
+- `films_drawn`: ([shown] drawn)
 
 ## unread.toml
 
@@ -771,7 +807,7 @@ The notes on the pictures of Z-stacks.
 - `others_read`: 3 of 3; the 3 others read as [fill]
 - `not_kept`: it was not kept
 - `shown_slice.nearest`: Slice [slice] of [slices], first time point, channel [channel]: the slice nearest the middle (slice [middle]) with a mask.
-- `about_masks.no_mask`: No mask registered.
+- `about_masks.no_mask`: No mask was given for this stack.
 - `about_masks.mask_unreadable`: A mask could not be read ([detail]); outlines left out.
 
 ## volumes.toml
@@ -798,8 +834,8 @@ The warnings of the checks, by their code: ``message`` says what was found, ``ac
 - `order_from_header`: If the header is right, use its order[fix]: before the description is published, describe again with it; after that, correct the channels in the notebook, or describe into a new output folder.
 - `order_unknown`: The header cannot give the right order, because it repeats a name: look it up where the images were acquired. If your list is wrong, use the right order: before the description is published, describe again with it; after that, correct the channels in the notebook, or describe into a new output folder.
 - `not_an_image`: 3 excluded paths do not match any analysed image of the experiment.
-- `chunks_not_stored`: The OME-Zarr image [path]: 3 of 3 chunks are not stored ([share])
-- `chunks_read_as`: zarr reads them as [value], and the run counts those pixels so in the histograms and the image QC.
+- `chunks_not_stored`: The OME-Zarr image [path]: 3 of 3 parts are not stored ([share])
+- `chunks_read_as`: they read as [value], and the run counts those pixels so in the histograms and in image_qc.csv.
 - `unsure_glass`: Its bare glass is not clear, so pale tissue may have been counted as glass: the image shows whether this is true.
 - `sizes_drift`: Where the sizes change by small steps, each image has the size of another one, so no image stands out and none is listed for that size.
 - `sizes_from.2`: , from the image metadata and calibration.csv,
@@ -819,13 +855,13 @@ The warnings of the checks, by their code: ``message`` says what was found, ``ac
 - `non_tiff_file.action`: No action needed if these are not images. Convert images in other formats to TIFF or OME-Zarr to include them.
 - `empty_folder.message`: 3 folders contain no images and no subfolders and will not be analysed.
 - `empty_folder.action`: No action needed if this is expected. Otherwise add the missing images or remove the folders.
-- `missing_zarr_chunks.message`: The OME-Zarr image [path]: 3 of [total] chunks are not stored ([share]); zarr reads them as [value], and the run counts those pixels so in the histograms and the image QC. Writers usually leave out empty regions; an interrupted copy or download also loses chunks, and the files do not tell which.
+- `missing_zarr_chunks.message`: The OME-Zarr image [path]: 3 of [total] parts are not stored ([share]); they read as [value], and the run counts those pixels so in the histograms and in image_qc.csv. Usually these are empty regions; an interrupted copy or download gives the same, and the files do not tell which.
 - `missing_zarr_chunks.action`: Nothing to do if its writer left out empty regions (most writers do). If the image was copied or downloaded, compare its number of files and bytes with the original's, and copy it again if they differ.
-- `missing_zarr_chunks_with_data.message`: The OME-Zarr image [path]: 3 of [total] chunks are not stored ([share]) where the next pyramid level stores data; zarr reads them as [value], and the run counts those pixels so in the histograms and the image QC. Writers usually leave out empty regions, also next to data, but these may be lost: an interrupted copy or download loses chunks.
+- `missing_zarr_chunks_with_data.message`: The OME-Zarr image [path]: 3 of [total] parts are not stored ([share]) where the smaller copy of the image in the same file holds data; they read as [value], and the run counts those pixels so in the histograms and in image_qc.csv. These parts may be lost: an interrupted copy or download gives this.
 - `missing_zarr_chunks_with_data.action`: If the image was copied or downloaded, compare its number of files and bytes with the original's, and copy it again if they differ.
 - `different_sizes.message`: The images have different widths or heights (height x width in pixels): [summary]. They can still be processed together.
 - `different_sizes.action`: No action needed if the sizes are expected, for example images cropped differently. Otherwise check that these images were acquired with the same camera settings.
-- `different_plane_counts.message`: The images have different numbers of planes ([described]). Every plane is still analysed, but images with more planes weigh more in pooled statistics.
+- `different_plane_counts.message`: The films or Z-stacks differ in length ([described]). Every slice and time point is still analysed, but longer ones weigh more in the values of a whole repeat.
 - `different_plane_counts.action`: No action needed if this is expected, for example time series of different lengths. Otherwise check that these images were acquired with the same time points.
 - `missing_frame_interval.message`: The time between frames is recorded for [known] of 3 time series but not for 3 others, so these cannot be compared with the rest.
 - `missing_frame_interval.action`: If you know the time between frames, export these images again with their metadata (OME TimeIncrement or ImageJ finterval). If not, there is nothing to do: rates in time units can be compared between the images whose time is known.
@@ -845,10 +881,10 @@ The warnings of the checks, by their code: ``message`` says what was found, ``ac
 - `planes_measured_in_blocks.message`: The planes of 3 images are too large to measure whole within the limit of [limit]: one channel and its histogram would need up to [largest], so blocks are read (exactly the same histograms). Reading all channels without a histogram needs another amount.
 - `masks_on_projected_images.message`: 3 masks are paired with images that are [method] projections of Z-stacks. Masks are never projected: they are used as they are, and nothing says they were drawn on the [method] projection. A label image has no meaningful maximum, mean or sum, so a mask made on the stack would not describe these images.
 - `masks_on_projected_images.action`: Check that the masks were made on, or for, the [method] projections. The run records this warning and the method in the manifest.
-- `RUN_FOLDER_VERSION.message`: RUN_FOLDER_VERSION: [manifest] was written by another preprocessing (run manifest version [found]; this one reads [reads]). The axes, excluded images, masks folder and settings of that run are not taken over: an image it left out is analysed unless you exclude it again.
+- `RUN_FOLDER_VERSION.message`: This output folder holds a run of another version of the program ([manifest], version [found]; this one reads [reads]). Its axes, excluded images, masks folder and settings are not used: an image it left out is analysed unless you exclude it again.
 - `mask_status_not_recorded.message`: The masks were read from [folder], not from the masks folder the run in this output folder recorded, so their checks are not recorded as the run's: [status_file] and any earlier mask_relationships.json are left as they were, no mask_relationships.json is written for these masks, and the report shows no relationships for them.
 - `mask_status_not_recorded.action`: To check the run's masks, run the mask step on the masks folder the run recorded; to use these masks, run preprocessing with this masks folder, then the mask step.
-- `mask_over_read_limit.message`: Some masks keep all their depth slices or time points together, so opening one of them needs more than [limit] of memory. This step could read them with the higher memory limit you gave, but the next steps and the other bricks will refuse them, whatever the limit.
+- `mask_over_read_limit.message`: Some masks keep all their depth slices or time points together, so opening one of them needs more than [limit] of memory. This step could read them with the higher memory limit you gave, but the next steps will refuse them, whatever the limit.
 - `mask_over_read_limit.action`: [fixes]. Then run preprocessing and this step again.
 - `mask_in_inspection_folder.message`: 3 TIFF files in the folder of tissue-mask's pictures are not one of its pictures and will not be used: nothing in that folder is read as a mask.
 - `mask_in_inspection_folder.action`: Move the masks to their mask type's folders: <type>/<condition>/.../<image>.tif.
@@ -866,7 +902,7 @@ The warnings of the checks, by their code: ``message`` says what was found, ``ac
 - `channel_name_not_in_header.action`: If it is a typing error, use the right name: before the description is published, describe again with it; after that, correct the channels in the notebook, or describe into a new output folder. If it is your own name for the channel, nothing needs to be done.
 - `channel_order_differs_from_header.message`: The channels may be swapped. Your channel list is [channels], but the headers of 3 images name [how]: [listed]. Your list is used, so if it is in the wrong order, the values of each of these channels are another channel's.
 - `channel_order_differs_from_header.action`: [order] If your list is right, nothing needs to be done.
-- `chunks_too_large_for_windows.message`: 3 OME-Zarr images cannot be read in windows within the memory limit of [limit]: the chunks are so large that even a window of one pixel needs up to [largest] (a chunk is decoded whole). Preprocessing reads them, but a later brick that reads windows (a patch-window route) will refuse them.
+- `chunks_too_large_for_windows.message`: 3 OME-Zarr images cannot be read in parts within the memory limit of [limit]: they are stored in pieces so large that reading one pixel needs up to [largest]. Preprocessing reads them, but a later step that reads images in parts will refuse them.
 - `non_finite_pixels.message`: 3 images contain 3 pixels that are not numbers or infinite (NaN, ±infinity). They are left out of the histograms and counted separately.
 - `non_finite_pixels.action`: No action needed if these values mark missing data.
 - `no_finite_pixels.message`: 3 planes have no finite pixel values in at least one channel. These channels are kept in the table with zero counts and left out of group statistics.
@@ -881,11 +917,11 @@ The warnings of the checks, by their code: ``message`` says what was found, ``ac
 - `calibration_differs_from_header.action`: No action needed if the image metadata are wrong. Otherwise correct or remove the statements in calibration.csv.
 - `invalid_physical_calibration.message`: 3 images give a calibration in their metadata that cannot be used ([details]). The sizes it gives are not used: these images are uncalibrated on those axes, and no size is substituted.
 - `invalid_physical_calibration.action`: Correct the calibration in these images' metadata (for OME-Zarr images, the coordinateTransformations), or state their pixel sizes in calibration.csv (the 'calibrate' command).
-- `partial_pixel_size.message`: 3 images have a pixel size along only one of X and Y ([listed]). Bricks that measure lengths will refuse such an image: a partial calibration is never completed or approximated.
+- `partial_pixel_size.message`: 3 images have a pixel size along only one of X and Y ([listed]). Lengths cannot be measured in such an image until both sizes are given: nothing is guessed.
 - `partial_pixel_size.action`: State both sizes in calibration.csv (the 'calibrate' command), or state both as pixels to measure in pixels.
-- `non_square_pixels.message`: 3 images have pixels that are not square: the Y and X sizes differ by more than 0.1 % of the larger ([listed]). Bricks that measure lengths (perimeter, Feret diameter, axis lengths) will refuse such an image; nothing is approximated.
+- `non_square_pixels.message`: 3 images have pixels that are not square: the Y and X sizes differ by more than 0.1 % of the larger ([listed]). Lengths (perimeter, longest diameter) cannot be measured in such an image; nothing is approximated.
 - `non_square_pixels.action`: If the pixels are square, state both sizes, equal, in calibration.csv (the 'calibrate' command). No action needed if no lengths are measured.
-- `near_square_pixels.message`: 3 images have Y and X sizes that differ by 0.1 % or less ([listed]). They are square (0.1 % of the larger size): bricks measure at both exact sizes, never at their mean.
+- `near_square_pixels.message`: 3 images have Y and X sizes that differ by 0.1 % or less ([listed]). They are square (0.1 % of the larger size): lengths are measured with both exact sizes, never with their mean.
 - `near_square_pixels.action`: No action needed.
 - `different_pixel_sizes.message`: The physical pixel sizes[where] differ ([described]; sizes within 12% of each other count as the same). Objects then look larger or smaller in some images than in others.[drift]
 - `different_pixel_sizes.action`: No action needed if the images were acquired with different objectives on purpose. Otherwise check the microscope settings or the metadata of these images[stated].
@@ -904,9 +940,9 @@ The warnings of the checks, by their code: ``message`` says what was found, ``ac
 - `tissue_mostly_lost.message`: Image [image]: tissue covers 3 % of it, less than [part] the 3 % in the middle one of the other 3 images of condition '[condition]', biological repeat '[repeat]'.[unsure]
 - `tissue_mostly_lost.action`: Open the image: was the tissue torn off, folded or out of the field? If so, you can leave the image out, or say that only what is left was measured. If the sample is small, or this field has little tissue, it is as good as the others.
 - `partial_channel_coverage.message`: Some biological repeats have a channel in only some of their wells or dishes (partial presence). Their images are measured as acquired: the missing channel is blank in the histogram table, never zero.
-- `partial_channel_coverage.action`: No action needed for this run. Later analyses that pool such a channel over a whole repeat refuse it (A_SCOPE_INCOMPLETE) unless you choose to use only the wells or dishes that have it; that choice is recorded.
+- `partial_channel_coverage.action`: No action needed for this run. A later step that needs a value of the whole repeat asks whether to use only the wells or dishes that have the channel; that choice is recorded.
 - `channel_missing_from_repeats.message`: Some channels were not imaged in every biological repeat. The images are measured as acquired: the missing channel is blank in the histogram table, never zero.
 - `channel_missing_from_repeats.action`: Check that the channels of each folder are declared correctly. If they are, no action is needed for this run: a result about such a channel rests only on the biological repeats that have it.
 - `W_UNUSED_CHANNEL.message`: The label [key] is declared, but no folder's channels use it.
-- `W_REPEAT_MISSING_CONDITIONS.message`: Replicate [key] has no folder of [value].
-- `W_REFERENCE_UNPAIRED.message`: [key] and [value], the condition it is compared against, share no replicate.
+- `W_REPEAT_MISSING_CONDITIONS.message`: Biological repeat [key] has no folder of [value].
+- `W_REFERENCE_UNPAIRED.message`: [key] and [value], the condition it is compared against, have no biological repeat in common.

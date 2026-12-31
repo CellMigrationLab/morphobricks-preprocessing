@@ -496,11 +496,11 @@ def test_the_plan_is_bounded(inputs):
         for i in range(30)
     )  # fmt: skip
     found = with_findings(inputs, intensity(values))
-    found = replace(found, manifest=replace(inputs.manifest, files=files))
-    found = replace(found, masks=MaskPage())
+    found = replace(found, manifest=replace(inputs.manifest, files=files), masks=MaskPage())
     shots = plan(found)
     assert sum(s.key.startswith("field") for s in shots) == FIELDS
-    assert sum(s.key.startswith("unlike") for s in shots) == 1 + 1 + MORE  # worst, typical
+    unlike = [s for s in shots if s.key.startswith("unlike")]
+    assert len(unlike) == 2 * (1 + MORE)  # each with a typical one
     assert len({s.key for s in shots}) == len(shots)
     page = render_page(replace(found, pictures={s.key: Picture(s, reason="r") for s in shots}), ())
     assert page.count("images are unlike the others") >= 1

@@ -29,6 +29,6 @@ Slice {slice} of {slices}{FIRST_TIME_POINT}, channel {channel}: the slice neares
 
 # Why the picture has no outlines.
 [about_masks]
-no_mask = "No mask registered."
+no_mask = "No mask was given for this stack."
 empty_masks = "No labelled pixels{AT_FIRST_TIME_POINT}."
 mask_unreadable = "A mask could not be read ({detail}); outlines left out."

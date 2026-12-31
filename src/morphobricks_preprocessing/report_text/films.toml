@@ -20,10 +20,12 @@ dark_first = " Films with a dark time point come first, and are shown by it and 
 films_left_out = """
  {n} of {every:,} {every:film/films} are shown, from as many conditions and repeats as there is
 room for; the others are named below."""
-stacks_not_shown = " Z-stacks over time are not shown here: only their first time point is pictured."
+stacks_not_shown = " Films of Z-stacks are not shown here, and their brightness over time was not checked."
 not_shown = "Not shown: {n:,} {n:film/films}"
-pictures_legend = "Film {name}"
+pictures_legend = "Time points of one film: {name}"
 graphs = """
 Each point is one time point: all pixels of the image, background included. {SLOW_CHANGE}
 A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in
 it."""
+point = "time point {label}"
+only_stacks = "Films of Z-stacks are not shown here, and their brightness over time was not checked."

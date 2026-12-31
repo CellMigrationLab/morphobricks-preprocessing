@@ -256,7 +256,7 @@ def test_a_warning_has_its_general_card_unless_this_card_tells_it(inputs, images
     assert told_codes(found) == told
     shown = " ".join(a.body for a in actions(found))
     for code in (*CODES, NO_SIZE):
-        assert (f"Recorded by the run as {code}." in shown) is (code not in told)
+        assert (f"Recorded {code}." in shown) is (code not in told)
 
 
 def test_an_older_manifest_or_a_volume_keeps_the_general_cards(inputs):
@@ -268,8 +268,8 @@ def test_an_older_manifest_or_a_volume_keeps_the_general_cards(inputs):
         assert [a.title for a in size_card(today)] == [f"{GIVE}1 of 3 images has none"]
         assert size_card(today)[0].body == ""
         shown = " ".join(a.body for a in actions(today))
-        assert all(f"Recorded by the run as {code}." in shown for code in CODES)
-        assert f"Recorded by the run as {NO_SIZE}" not in shown
+        assert all(f"Recorded {code}." in shown for code in CODES)
+        assert f"Recorded {NO_SIZE}" not in shown
 
 
 def test_a_size_that_gives_no_area_keeps_the_general_cards(inputs):
@@ -299,8 +299,8 @@ def test_the_statement_leaves_the_warnings_that_say_something_else(inputs):
     found = sized(inputs, (64, 64, "pixels"), (32, 32, "pixels"), (64, 64, 0.5))
     assert size_card(found) == []
     shown = " ".join(a.body for a in actions(found))
-    assert "Recorded by the run as different_sizes." in shown
-    assert "Recorded by the run as missing_pixel_size." in shown and NO_SIZE not in shown
+    assert "Recorded different_sizes." in shown
+    assert "Recorded missing_pixel_size." in shown and NO_SIZE not in shown
     assert len(row_of(found, "read").warned) == 3
 
 

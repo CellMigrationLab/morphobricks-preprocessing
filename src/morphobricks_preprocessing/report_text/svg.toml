@@ -41,7 +41,6 @@ per_block = " {counts} {counts:image/images} in each block of squares."
 map_no_colour = """
  No colour for {plain:,} {plain:image/images}: under {near_zero_limit:g} grey levels, like the
 middle of the condition, a ratio says nothing."""
-map_scroll = " Scroll the map sideways to see all of it."
 map_how = """
 Each square is one image{beside}; its colour is its ratio to the middle image of its condition. Grey:
 about the same.{one}{blank}{framed}{own}{each}"""
@@ -67,10 +66,14 @@ square_none = "no value: {what}"
 square_few = "{what} {value}: too few grey levels to compare"
 films_named = "named by a check"
 films_others = "the other films"
+time_step = " (every {step})"
 films_aria = "{channel}: brightness of each film over time"
-films_axis = "grey levels"
+films_axis = "brightest pixels (grey levels)"
 films_how = """
 Each line is one film: the brightest pixels (the 99.8th percentile) at each time point. Point at a line
 to see which film it is."""
 films_legend = """
-**{channel}: brightness of each film over time.** {shown} of {n} {n:film/films}; one line per film."""
+**{channel}: brightness of each film over time.** Each line is one film: the 99.8th percentile of all pixels
+of {channel} at each time point. Orange, films named by a check; grey, the others. n = {n} {n:film/films}{drawn}.
+No statistical test was performed."""
+films_drawn = " ({shown} drawn)"

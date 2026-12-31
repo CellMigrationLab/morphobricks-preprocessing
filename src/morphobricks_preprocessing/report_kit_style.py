@@ -215,8 +215,9 @@ text.on-q4, text.on-q5 { fill: var(--on-dark); }
 .mean { stroke: var(--text); stroke-width: 2.5; }
 svg circle { stroke: var(--surface); stroke-width: 1; }
 .hot { fill: var(--hot); } .calm { fill: var(--calm); } .blank { fill: var(--blank); }
-.q0 { fill: var(--q0); } .q1 { fill: var(--q1); } .q2 { fill: var(--q2); }
-.q3 { fill: var(--q3); } .q4 { fill: var(--q4); } .q5 { fill: var(--q5); }
+.q0 { fill: var(--q0); background: var(--q0); } .q1 { fill: var(--q1); background: var(--q1); }
+.q2 { fill: var(--q2); background: var(--q2); } .q3 { fill: var(--q3); background: var(--q3); }
+.q4 { fill: var(--q4); background: var(--q4); } .q5 { fill: var(--q5); background: var(--q5); }
 .d0 { fill: var(--d0); background: var(--d0); } .d1 { fill: var(--d1); background: var(--d1); }
 .d2 { fill: var(--d2); background: var(--d2); } .d3 { fill: var(--d3); background: var(--d3); }
 .d4 { fill: var(--d4); background: var(--d4); } .d5 { fill: var(--d5); background: var(--d5); }
@@ -249,10 +250,17 @@ rect.named { stroke: var(--text); stroke-width: 2; }
 .corner { transform: none; } .corner.low { background: #b34700; }
 .corner.top { top: 4px; } .corner.bottom { bottom: 4px; }
 .corner.left { left: 4px; } .corner.right { right: 4px; }
-.scale { position: absolute; right: 3%; bottom: 3%; border-top: 4px solid #ffffff; color: #ffffff;
+/* White with a dark edge: seen on a dark and on a bright image. */
+.scale { position: absolute; right: 3%; bottom: 3%; padding-top: 6px; color: #ffffff;
   font-size: 12.5px; line-height: 1.25; white-space: nowrap;
   display: flex; justify-content: flex-end;
-  text-shadow: 0 0 3px #000000, 0 0 3px #000000; box-shadow: 0 0 2px #000000; }
+  text-shadow: 1.5px 0 1px #000000, -1.5px 0 1px #000000, 0 1.5px 1px #000000, 0 -1.5px 1px #000000,
+    1px 1px 1px #000000, -1px -1px 1px #000000, 0 0 3px #000000; }
+.scale::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 4px;
+  background: #ffffff; outline: 1.5px solid #000000; }
+.note.aside { margin: 6px 0 0; text-align: right; }
+code.line { background: var(--surface-2); border-radius: 4px; padding: 1px 5px;
+  overflow-wrap: anywhere; }
 figure.shown { background: none; border: 2px solid transparent; border-radius: 8px;
   min-width: 0; padding: 0; }
 figure.shown.hot { border-color: var(--hot); }

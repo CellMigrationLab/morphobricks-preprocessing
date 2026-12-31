@@ -63,6 +63,7 @@ from ..report_page_pictures import (
     read_follows,
     read_pictures,
 )
+from ..report_page_room import in_notebook
 from ..report_page_shots import plan
 from ..report_page_source import (
     ReportSourceError,
@@ -340,6 +341,7 @@ def listed_checks(report: IntensityReport) -> tuple[IntensityReport, str]:
 __all__ = [
     "NOTEBOOK_BYTES",
     "REPORT_HTML_FILENAME",
+    "in_notebook",
     "listed_checks",
     "mark_page_pending",
     "refresh_page",

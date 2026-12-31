@@ -22,9 +22,9 @@ from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_repeats import (
     HIGH,
     MEDIAN,
+    always_apart,
     by_measurement,
     comparisons_table,
-    dimmest_repeat,
     fold_text,
     measures_note,
     named_repeats,
@@ -71,18 +71,19 @@ def section(inputs, values, limit=1.5):
     return row_of(found, "alike", figures), figures
 
 
-def test_the_same_dimmest_repeat_is_found_only_when_there_is_one(inputs):
+def test_the_repeat_that_stands_apart_is_the_same_in_every_condition_or_none(inputs):
     """By its declared name, and in the conditions given."""
 
-    def dimmest(values):
-        return dimmest_repeat(inputs, by_measurement(report(values))["DNA", MEDIAN])
+    def one(values, statistic=MEDIAN):
+        return always_apart(inputs, by_measurement(report(values))["DNA", statistic], 1.5)
 
-    assert dimmest_repeat(inputs, by_measurement(report(SAME_DAY))["DNA", HIGH]) == "day2"
-    assert dimmest({"A": {"x": (100, 500), "y": (200, 500)}}) == "x"
-    crossed = {"A": {"x": (100, 500), "y": (200, 500)}, "B": {"x": (200, 500), "y": (100, 500)}}
-    assert dimmest(crossed) is None
-    equal = {"a": (100, 500), "b": (100, 500), "d": (200, 500)}
-    assert dimmest({"A": equal, "B": equal}) is None
+    assert one(SAME_DAY, HIGH) == ("day2", False)
+    assert one({"A": {"x": (100, 500), "y": (200, 500)}}) is None  # of two, neither
+    bright = {"a": (100, 500), "b": (100, 500), "d": (200, 500)}
+    assert one({"A": bright, "B": bright}) == ("d", True)
+    assert one({"A": bright, "B": {"a": (200, 500), "b": (100, 500), "d": (100, 500)}}) is None
+    pairs = {"a": (100, 500), "b": (100, 500), "d": (200, 500), "e": (200, 500)}
+    assert one({"A": pairs}) is None  # equally far
 
 
 def test_the_tab_of_the_first_warning_is_open_and_marked():
@@ -97,7 +98,7 @@ def test_the_tab_of_the_first_warning_is_open_and_marked():
 def test_repeats_are_named_by_measurement():
     found = report(SAME_DAY)
     assert named_repeats(found, "DNA", MEDIAN) == set()
-    assert named_repeats(found, "DNA", HIGH) == {(c, d) for c in "ABC" for d in ("day1", "day2")}
+    assert named_repeats(found, "DNA", HIGH) == {(c, "day2") for c in "ABC"}
 
 
 def test_every_comparison_is_listed_with_its_values(inputs):
@@ -111,10 +112,10 @@ def test_every_comparison_is_listed_with_its_values(inputs):
 def test_the_section_draws_the_measurement_in_which_a_difference_is_named(inputs):
     shown, figures = section(inputs, SAME_DAY)
     assert shown.mark == "check"
-    assert answer_text(shown).startswith("DNA: day2 is the dimmest repeat in every")
+    assert answer_text(shown).startswith("day2 is dimmer than the other repeats in DNA")
     assert [s["id"] for s in figures.specs][:2] == ["repeats-0", "repeats-0-high"]
     quiet, figures = section(inputs, SAME_DAY, limit=3)
-    assert quiet.mark == "ok" and "(9 of 9 images)" in answer_text(quiet)
+    assert quiet.mark == "partial" and "(9 of 9 images)" in answer_text(quiet)
     assert "repeats-0-high" not in [s["id"] for s in figures.specs]
 
 
@@ -153,7 +154,7 @@ def test_the_percentile_figure_draws_percentiles_and_marks_its_own_differences(i
     median, high = figures.specs[0], figures.specs[1]
     assert max(median["points"]["y"]) == 101 and max(high["points"]["y"]) == 700
     assert not any(c["marked"] for c in median["clusters"])
-    assert [c["repeat"] for c in high["clusters"] if c["marked"]] == ["day1", "day2"] * 3
+    assert [c["repeat"] for c in high["clusters"] if c["marked"]] == ["day2"] * 3
 
 
 def test_the_brightest_pixels_are_said_to_miss_a_speck_unless_only_the_stain_is_measured():

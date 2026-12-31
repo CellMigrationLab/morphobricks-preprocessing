@@ -201,7 +201,7 @@ def test_the_recordings_of_the_listed_time_points_are_the_ones_shown(inputs):
 def test_a_listed_recording_without_room_is_named(inputs):
     page = recordings(inputs, 9, odd=range(1, 9))
     assert unseen_films(page) == ["a/e7/E7_t1.tif to E7_t6.tif", "a/e8/E8_t1.tif to E8_t6.tif"]
-    assert "(no room there for a/e7/E7_t1.tif to E7_t6.tif, a/e8/" in steps(page)[0]
+    assert "(not shown there: a/e7/E7_t1.tif to E7_t6.tif, a/e8/" in steps(page)[0]
 
 
 def steps(page):

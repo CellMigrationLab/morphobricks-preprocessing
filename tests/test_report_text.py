@@ -156,7 +156,7 @@ def test_every_warning_of_the_bank_is_given_and_says_what_to_do():
 
 def test_a_warning_can_have_a_place_of_any_name():
     said = told("W_REPEAT_MISSING_CONDITIONS", key="R1", value="drug")
-    assert said.message == "Replicate R1 has no folder of drug."
+    assert said.message == "Biological repeat R1 has no folder of drug."
 
 
 def test_a_text_agrees_with_its_number():

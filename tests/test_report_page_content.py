@@ -97,7 +97,7 @@ def test_a_channel_in_only_some_planes_of_a_repeat_is_not_pooled(run):
     partial = type(first)(**{**fields, "histograms": first.histograms[:1]})
     groups = repeat_groups([partial, *records[1:]])
     assert groups.summaries == ()
-    assert "A_SCOPE_INCOMPLETE" in groups.note
+    assert "No pooled values for this repeat" in groups.note
 
 
 def _curve(i: int, n: int, marked: bool = False):

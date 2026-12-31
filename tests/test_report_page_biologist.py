@@ -7,10 +7,16 @@ from dataclasses import replace
 
 import pytest
 
+from morphobricks_preprocessing.channel_identity_model import (
+    ChannelFinding,
+    ChannelIdentityReport,
+    ChannelSignature,
+)
 from morphobricks_preprocessing.image_groups import NO_STANDARD, no_standard, unlike_others
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.report_page_card import first_part, unchecked_part
-from morphobricks_preprocessing.report_page_design import one_repeat_card
+from morphobricks_preprocessing.report_page_design import by_reason, one_repeat_card
+from morphobricks_preprocessing.report_page_findings import unexplained, unjudged
 from morphobricks_preprocessing.report_page_model import MaskPage
 from morphobricks_preprocessing.report_page_sections import rows_of
 from morphobricks_preprocessing.report_page_shots import typical_of
@@ -65,12 +71,12 @@ def test_an_image_a_check_names_is_never_the_typical_one(inputs):
     assert typical_of(report, first, "DNA", "median", paths) is None
 
 
-def test_the_brightest_repeat_is_named_by_its_measure_only(inputs):
+def test_a_repeat_apart_is_named_whatever_the_brightest_is(inputs):
     values = {c: {"d1": [(100, 900)], "d2": [(100, 300)], "d3": [(100, 800)]} for c in "AB"}
     values["B"]["d3"] = [(100, 1500)]
     (_, card), = row_of(of_images(inputs, values), "alike").warned  # fmt: skip
-    assert "(brightest pixels)" in card.title and "brightest repeat in every" not in card.title
-    assert "is the brightest in each" not in card.found  # d1 in A, d3 in B
+    assert card.title.startswith("d2 is dimmer than the other repeats in DNA")
+    assert "d1" not in card.title and "d3" not in card.title  # the brightest: d1 in A, d3 in B
 
 
 @pytest.mark.parametrize(
@@ -108,3 +114,35 @@ def test_masks_without_a_finding_have_no_tick(inputs):
 
 def test_a_check_not_made_assumes_nothing(inputs):
     assert "This assumes" not in section_of(inputs, "light")
+
+
+def test_a_channel_that_differs_in_most_wells_is_not_judged(inputs):
+    """More than half of the wells: there is no usual look to compare with, and no warning."""
+    units = [("A", "r1", f"w{i}") for i in range(4)]
+    odd = ChannelFinding("channel_unlike_others", units[0], "DNA", 4.0, ("level",), (1, 2, 1))
+    signatures = tuple(ChannelSignature(u, "DNA", "uint16", 1, 2, 1, None, 5) for u in units)
+
+    def page(n):
+        found = tuple(replace(odd, unit=u) for u in units[:n])
+        identity = ChannelIdentityReport(signatures=signatures, findings=found, compared=4)
+        return replace(inputs, findings=replace(inputs.findings, identity=identity))
+
+    assert unjudged(page(2)) == {} and len(unexplained(page(2))) == 2
+    assert unjudged(page(3)) == {"DNA": (3, 4)} and unexplained(page(3)) == []
+
+
+def test_the_same_reason_is_written_once_with_its_conditions(inputs):
+    messages = [f"Condition '{c}', channel DNA: cannot be compared." for c in "AB"]
+    spread = "channel DNA: whether {} outliers in their median intensity cannot be assessed."
+    messages += [
+        "Condition 'A', biological repeat 'r1', " + spread.format("5 of its 5 images are"),
+        "Condition 'B', biological repeat 'r2', "
+        + spread.format("1 of its 5 images is an").replace("outliers", "outlier"),
+        "Another note.",
+    ]
+    assert by_reason(inputs, messages) == [
+        "DNA: cannot be compared. So in A, B.",
+        "DNA: whether images are outliers in their median intensity cannot be assessed. "
+        "So in A (r1), B (r2).",
+        "Another note.",
+    ]

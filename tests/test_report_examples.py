@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
+
+from morphobricks_preprocessing import report_page
+from morphobricks_preprocessing.report_findings import FINDINGS_FILENAME
+from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_plots import Figures
+from morphobricks_preprocessing.report_page_sections import drawn, words
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from report_examples import EXAMPLES, FOLDER, other_texts, page, text  # noqa: E402
@@ -39,10 +47,68 @@ def _written_in_python(shown: str) -> list[str]:
     return found
 
 
+def _claims_what_ran(rows) -> None:
+    """No section names a check that was not made, and none is ticked for less than all."""
+    for row in rows:
+        cover, checks = row.coverage, words(row.section).get("checks", {})
+        if cover is None or row.warned or not row.shown:
+            continue
+        said = answer_text(row).removesuffix(row.part.answer) if row.part.answer else ""
+        if not (cover.done or cover.partly):
+            assert row.mark == "none" and " found (" not in said, said
+        claimed = said.split(" found")[0] if " found" in said else ""
+        for part, check in checks.items():
+            assert cover.parts is None or part in cover.parts or check not in claimed, said
+        assert row.mark != "ok" or not cover.unmade and cover.done == cover.total, said
+
+
+def _counts_the_repeats(shown: str, files) -> None:
+    """The legend of a channel's map has no more repeats than hold the channel."""
+    for channel, n in re.findall(
+        r"Biological repeats compared with each other, (\S+)\. .*? n = (?:\d+ to )?(\d+) bio", shown
+    ):
+        held = {f.labels[:2] for f in files if channel in f.channel_ids}
+        assert int(n) <= max(Counter(condition for condition, _ in held).values()), channel
+
+
+def _captions_agree(shown: str, files) -> None:
+    """The file a caption names lies in the condition and the repeat that it says."""
+    held = {(f.relative_path.rsplit("/", 1)[-1], *f.labels[:2]) for f in files}
+    title = "(?:A typical one of the same repeat|One of another repeat, to compare)"
+    said = title + r" (\S+) · ([^,·]+), (\S+) ·"
+    for name, condition, repeat in re.findall(said, shown, re.M):
+        assert (name.rsplit("/", 1)[-1], condition, repeat) in held
+
+
+def _lists_every_finding(shown: str, rows, recorded) -> None:
+    """The page and ``report_findings.json`` hold the same findings."""
+    listed = [(a.about.code, a.title) for r in rows for _, a in (*r.warned, *r.noted)]
+    told = [(f["code"], f["title"]) for part in ("findings", "others") for f in recorded[part]]
+    assert sorted(told) == sorted(listed)
+    table = shown.partition("what was found | section |")[2]
+    titles = re.findall(r"^\d+ \| (.+?)(?: \(note\))? \| ", table.partition("\n## ")[0], re.M)
+    assert sorted(titles) == sorted(" ".join(title.split()) for _, title in listed)
+
+
 @pytest.mark.parametrize("name", EXAMPLES)
-def test_the_example_is_the_text_of_the_page(name):
+def test_the_example_is_the_text_of_the_page(name, tmp_path, monkeypatch):
+    seen = []
+    whole = report_page._html
+
+    def html(inputs, drawing, shown):
+        seen.append((inputs, drawing[0]))
+        return whole(inputs, drawing, shown)
+
+    monkeypatch.setattr(report_page, "_html", html)
     written = (FOLDER / f"{name}.md").read_text(encoding="utf-8")
-    shown = text(page(EXAMPLES[name]))
+    shown = text(page(EXAMPLES[name], tmp_path))
+    inputs, rows = seen[-1]
+    files = inputs.manifest.files
+    _claims_what_ran(drawn(rows, inputs, Figures([], 0, [])))
+    _counts_the_repeats(shown, files)
+    _captions_agree(shown, files)
+    recorded = (tmp_path / "output" / FINDINGS_FILENAME).read_text(encoding="utf-8")
+    _lists_every_finding(shown, rows, json.loads(recorded))
     assert _written_in_python(shown) == [], "write these words in report_text/"
     assert _words(shown) == _words(written), "run: python tools/report_examples.py"
 

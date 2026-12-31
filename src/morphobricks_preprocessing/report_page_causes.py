@@ -32,6 +32,8 @@ CAUSES = (
     ("ambiguous_channel_swap", REPEAT_INTENSITY_SHIFT, "pairs"),
     ("outlines_may_not_match", "outlines_without_partner", "pairs"),  # an image and its mask
     ("outlines_missing", "outlines_without_partner", "pairs"),  # a mask and a condition
+    ("mask_without_outline", "outlines_without_partner", "pairs"),
+    ("mask_without_outline", "outline_number_unlike_others", "images"),
     ("dark_time_point", "time_points_without_outline", "pairs"),  # an image and a time point
 )
 """The codes (``About.code``) of a cause and of its consequence; never in a circle."""

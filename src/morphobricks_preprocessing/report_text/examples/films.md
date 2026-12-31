@@ -100,11 +100,11 @@ One image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image 
 
 Before you compare conditions: 2 of these can look like a difference between conditions, or hide one.
 
-4 of 6 images are named by no check of single images or masks. This count leaves out the findings on whole repeats, conditions or the experiment.
+2 of 6 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-Nothing found in: the size and the pixel size of the files; the brightness, background and focus of the repeats of each condition; pixels at the highest value and at 0
+Looked for and not found: unreadable image files and differences in image size or pixel size; images with too many saturated pixels and images with a weak signal cut off at 0
 
-Not checked, or only in part: Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
+Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
 **Details**
 
@@ -112,9 +112,9 @@ what was found | section | images | can look like a difference between condition
 
 1 | The time between time points is not recorded in any of the films | Are the Z step and time step the same in all imaging units? | - | no
 
-2 | 1 time point darker than the one before and after, in 1 film | Are my films good from start to end? | 1 | yes
+2 | 1 time point darker than the one before and after, in 1 film | Does the brightness of my films stay the same? | 1 | yes
 
-3 | 1 of 6 films gets steadily dimmer, 2-fold or more | Are my films good from start to end? | 1 | yes
+3 | 1 of 6 films gets steadily dimmer, 2-fold or more | Does the brightness of my films stay the same? | 1 | yes
 
 4 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
 
@@ -122,7 +122,7 @@ The findings marked “note” are facts to know, not faults.
 
 ## Were all my images read, with the right size? ✅ Nothing to check
 
-Nothing found in: the size and the pixel size of the files (6 of 6 images). Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
+No unreadable image files or differences in image size or pixel size found (6 of 6 images). Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
 
 This assumes: the pixel size in the files, or the one you gave, is that of the microscope.
 
@@ -152,7 +152,7 @@ Experiment folder | images
 
 X | X from | Y | Y from | images
 
-0.5 micrometer | header | 0.5 micrometer | header | 6
+0.5 µm | header | 0.5 µm | header | 6
 
 ### Dimensions
 
@@ -244,17 +244,19 @@ drug/day3/film.ome.tif | 12 | not recorded | no time step in the image metadata
 
 Read from the image metadata, never guessed. Times within 1% of each other count as the same; images and conditions with different times are the warning different_frame_intervals (the run goes on). An image without a recorded time is not compared; a film where only some images record one is the warning missing_frame_interval. Frames are regular when every step is within 5% of the mean step.
 
-## Are my repeats and conditions imaged alike? ✅ Nothing to check
+## Are my repeats and conditions imaged alike? ➖ Partly checked
 
-Nothing found in: the brightness, background and focus of the repeats of each condition (6 of 6 images). The settings of the microscope were not read, and the conditions were not compared with each other. The largest difference between the repeats of a condition is 1.1-fold (Tubulin, DMSO).
+No large differences in brightness between the repeats of a condition found (6 of 6 images). The settings of the microscope were not read, and no difference between conditions is judged here. The focus of the repeats was not compared: films have no such check. The largest difference between the repeats of a condition is 1.1-fold (Tubulin, DMSO).
 
 Tubulin
+
+compared with the other repeats: alike 2.6× or more, up or down
 
 **Legend: Biological repeats compared with each other, Tubulin**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The stronger the colour, the larger the difference, up or down. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
 
 For a figure legend
 
@@ -296,9 +298,9 @@ Differences between the biological repeats. Each square is one condition and one
 
 condition | channel | measurement | fold | dimmest | brightest | flagged
 
-DMSO | Tubulin | brightest pixels | 1.1 | day2 (1907) | day1 (2093) | no
+DMSO | Tubulin | brightest pixels | 1.1 | day2 (1,907) | day1 (2,093) | no
 
-drug | Tubulin | brightest pixels | 1.09 | day2 (1907) | day1 (2083) | no
+drug | Tubulin | brightest pixels | 1.09 | day2 (1,907) | day1 (2,083) | no
 
 DMSO | Tubulin | middle brightness | 1 | day1 (202) | day1 (202) | no
 
@@ -732,7 +734,7 @@ Data of all the measures (CSV)
 
 ## Is the signal too bright or cut off? ✅ Nothing to check
 
-Nothing found in: pixels at the highest value and at 0 (6 of 6 images). Whether the signal is too weak was not checked. No saturated pixels found. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
+No images with too many saturated pixels or images with a weak signal cut off at 0 found (6 of 6 images). Whether the signal is too weak was not checked. No pixel is at the highest value. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
@@ -922,15 +924,13 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ➖ Partly checked
 
-Nothing found, but not every check could be made: only copies of the same file were looked for, not the same field imaged twice: films have no such check.
+No image is there twice: no same file found. Same pixels and same field were not looked for: films have no such check.
 
-This assumes: the bright spots of two different fields never lie in the same pattern.
+## Does the brightness of my films stay the same? ⚠️ Please check
 
-## Are my films good from start to end? ⚠️ Please check
+2 things to check: 1 time point darker than the one before and after, in 1 film; 1 of 6 films gets steadily dimmer, 2-fold or more. The largest change: the brightest pixels of Tubulin rise 7× in DMSO/day2/film.ome.tif, from 276 at time point 7 to 1,920 at time point 12.
 
-2 things to check.
-
-Tubulin over timenamed by a checkthe other films
+Tubulin over time1: DMSO/day2/film.ome.tif; 2: drug/day3/film.ome.tifthe other films
 
 **Legend: Tubulin: brightness of each film over time**
 
@@ -940,7 +940,7 @@ Each line is one film: the brightest pixels (the 99.8th percentile) at each time
 
 For a figure legend
 
-Tubulin: brightness of each film over time. 6 of 6 films; one line per film.
+Tubulin: brightness of each film over time. Each line is one film: the 99.8th percentile of all pixels of Tubulin at each time point. Orange, films named by a check; grey, the others. n = 6 films. No statistical test was performed.
 
 ### What to do
 
@@ -970,7 +970,7 @@ film | channel | time point | brightest pixels | before | after | of its darker 
 
 DMSO/day2/film.ome.tif | Tubulin | 7 | 276 | 1,809 | 1,720 | 16 %
 
-Named when the brightest pixels are below 85 % of both neighbours and the drop is at least 5 times the usual step of the film. These limits are provisional. Not found by this check: two dark time points in a row, a dark first or last time point, a blurred one, and any in a film of fewer than 9 time points. Play each film.
+Named when the brightest pixels are below 85 % of both neighbours and the drop is at least 5 times the usual step of the film. These limits are provisional. Not found by this check: two dark time points in a row, a dark first or last time point, a blurred one, time points that repeat earlier ones, and any in a film of fewer than 9 time points. Play each film.
 
 ### 1 of 6 films gets steadily dimmer, 2-fold or more
 
@@ -1008,7 +1008,7 @@ Tubulin20 µm
 
 The one after film.ome.tif · time point 8 · grey range 185 to 1,806
 
-**Legend: Film DMSO/day2/film.ome.tif**
+**Legend: Time points of one film: DMSO, day2, DMSO/day2/film.ome.tif**
 
 How to read this
 
@@ -1016,7 +1016,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film DMSO/day2/film.ome.tif. In order: The one before, Dark in Tubulin, The one after. Channel: Tubulin. Display range 185 to 1,806, the same for all images. Scale bar, 20 µm. n = 1 image.
+Time points of one film: DMSO, day2, DMSO/day2/film.ome.tif. In order: time point 6; time point 7; time point 8. Channel: Tubulin. Display range 185 to 1,806, the same for all images. Scale bar, 20 µm. n = 1 film.
 
 Tubulin, brightest pixels: 1,874 at time point 1 and 1,920 at time point 12 (1.02×). Lowest 276 (time point 7), highest 1,920 (time point 12).
 
@@ -1048,7 +1048,7 @@ Tubulin20 µm
 
 Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,902
 
-**Legend: Film DMSO/day1/film.ome.tif**
+**Legend: Time points of one film: DMSO, day1, DMSO/day1/film.ome.tif**
 
 How to read this
 
@@ -1056,7 +1056,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film DMSO/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,902, the same for all images. Scale bar, 20 µm. n = 1 image.
+Time points of one film: DMSO, day1, DMSO/day1/film.ome.tif. In order: time point 1; time point 6; time point 12. Channel: Tubulin. Display range 184 to 1,902, the same for all images. Scale bar, 20 µm. n = 1 film.
 
 Tubulin, brightest pixels: 1,864 at time point 1 and 1,871 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,107 (time point 4).
 
@@ -1088,7 +1088,7 @@ Tubulin20 µm
 
 Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,901
 
-**Legend: Film drug/day1/film.ome.tif**
+**Legend: Time points of one film: drug, day1, drug/day1/film.ome.tif**
 
 How to read this
 
@@ -1096,7 +1096,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film drug/day1/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,901, the same for all images. Scale bar, 20 µm. n = 1 image.
+Time points of one film: drug, day1, drug/day1/film.ome.tif. In order: time point 1; time point 6; time point 12. Channel: Tubulin. Display range 184 to 1,901, the same for all images. Scale bar, 20 µm. n = 1 film.
 
 Tubulin, brightest pixels: 1,865 at time point 1 and 1,872 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,106 (time point 4).
 
@@ -1128,7 +1128,7 @@ Tubulin20 µm
 
 Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,919
 
-**Legend: Film drug/day2/film.ome.tif**
+**Legend: Time points of one film: drug, day2, drug/day2/film.ome.tif**
 
 How to read this
 
@@ -1136,7 +1136,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film drug/day2/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 1,919, the same for all images. Scale bar, 20 µm. n = 1 image.
+Time points of one film: drug, day2, drug/day2/film.ome.tif. In order: time point 1; time point 6; time point 12. Channel: Tubulin. Display range 184 to 1,919, the same for all images. Scale bar, 20 µm. n = 1 film.
 
 Tubulin, brightest pixels: 1,874 at time point 1 and 1,922 at time point 12 (1.03×). Lowest 1,720 (time point 8), highest 1,922 (time point 12).
 
@@ -1168,7 +1168,7 @@ Tubulin20 µm
 
 Last of 12 time points film.ome.tif · time point 12 · grey range 185 to 2,012
 
-**Legend: Film DMSO/day3/film.ome.tif**
+**Legend: Time points of one film: DMSO, day3, DMSO/day3/film.ome.tif**
 
 How to read this
 
@@ -1176,7 +1176,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film DMSO/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 185 to 2,012, the same for all images. Scale bar, 20 µm. n = 1 image.
+Time points of one film: DMSO, day3, DMSO/day3/film.ome.tif. In order: time point 1; time point 6; time point 12. Channel: Tubulin. Display range 185 to 2,012, the same for all images. Scale bar, 20 µm. n = 1 film.
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 1,795 at time point 12 (0.89×). Lowest 1,761 (time point 6), highest 2,015 (time point 1).
 
@@ -1208,7 +1208,7 @@ Tubulin20 µm
 
 Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 2,012
 
-**Legend: Film drug/day3/film.ome.tif**
+**Legend: Time points of one film: drug, day3, drug/day3/film.ome.tif**
 
 How to read this
 
@@ -1216,7 +1216,7 @@ Pictures of one channel share one display range, so their brightness can be comp
 
 For a figure legend
 
-Film drug/day3/film.ome.tif. In order: First of 12 time points, Middle of 12 time points, Last of 12 time points. Channel: Tubulin. Display range 184 to 2,012, the same for all images. Scale bar, 20 µm. n = 1 image.
+Time points of one film: drug, day3, drug/day3/film.ome.tif. In order: time point 1; time point 6; time point 12. Channel: Tubulin. Display range 184 to 2,012, the same for all images. Scale bar, 20 µm. n = 1 film.
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 685 at time point 12 (0.34×). Lowest 685 (time point 12), highest 2,015 (time point 1).
 
@@ -1232,7 +1232,7 @@ For a figure legend
 
 Tubulin over time in drug/day3/film.ome.tif. Orange, 99.8th percentile of all pixels; grey, median of all pixels; of the whole image at each time point. n = 1 film, 12 time points. No statistical test was performed.
 
-Not found by this check: two dark time points in a row, a dark first or last time point, a blurred one, and any in a film of fewer than 9 time points. Play each film.
+Not found by this check: two dark time points in a row, a dark first or last time point, a blurred one, time points that repeat earlier ones, and any in a film of fewer than 9 time points. Play each film.
 
 ## What was not checked?
 

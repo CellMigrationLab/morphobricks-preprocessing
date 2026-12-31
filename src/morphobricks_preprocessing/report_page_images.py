@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import cmath
 import math
+from collections import Counter
+from collections.abc import Collection
 
 from morphobricks_normalization.issues import (
     IMAGE_OUTLIER_NOT_ASSESSABLE,
@@ -21,14 +23,20 @@ from .image_type import RGB
 from .intensity import describe_settings
 from .manifest_volume import VOLUME
 from .report_kit import list_html, note_html
+from .report_page_design import (
+    by_reason,
+    named_projections,
+    planes_projected,
+    sample_text,
+    short_names,
+)
 from .report_page_design import named as listed
-from .report_page_design import named_projections, planes_projected, sample_text
 from .report_page_findings import flagged_measures, shared_shifts
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_image_checks import flag_table, stands_out_table, zero_images, zero_text
 from .report_page_listed import smaller_text
 from .report_page_measures import measures_html
-from .report_page_model import PageInputs, Part
+from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Part
 from .report_page_pair import pair_figure
 from .report_page_plots import Figures
 from .report_page_repeats import measures_note
@@ -46,7 +54,8 @@ WHOLE = 0.9
 def _messages(inputs: PageInputs, code: str) -> list[str]:
     """Return what the check of brightness noted under ``code``."""
     intensity = inputs.findings.intensity
-    return [i.message for i in (intensity.notes if intensity else ()) if i.code == code]
+    notes = intensity.notes if intensity else ()
+    return by_reason(inputs, [i.message for i in notes if i.code == code])
 
 
 def focus_part(inputs: PageInputs, figures: Figures) -> Part:
@@ -79,6 +88,15 @@ def bright_part(inputs: PageInputs, figures: Figures) -> Part:
     return Part(answer.strip(), *pair, details)
 
 
+def _one_well(inputs: PageInputs, paths: Collection[str]) -> str:
+    """Return the well or dish that holds half of the images named or more; "" without one."""
+    of = Counter(f.labels for f in inputs.manifest.files if f.relative_path in paths)
+    labels, n = of.most_common(1)[0] if of else (None, 0)
+    if n < 2 or 2 * n < len(paths) or len(of) < 2 and len(paths) < 3:
+        return ""
+    return say("one_well", n=n, total=len(paths), place=", ".join(inputs.place(labels)))
+
+
 def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the images unlike the others of their repeat, then every image in one map."""
     intensity, details = inputs.findings.intensity, ""
@@ -101,6 +119,7 @@ def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
     details += list_html(_messages(inputs, IMAGE_OUTLIER_NOT_ASSESSABLE), say("no_verdict"))
     details += note_html(say("limits_used", limits=describe_settings(intensity.settings)))
     answer = beside_text(image_checks(inputs).unlike) if flags else ""
+    answer = f"{answer} {_one_well(inputs, named)}".strip()
     details += measures_html(inputs, figures, sharpness=False)
     if inputs.manifest.image_type == RGB:  # the page has no section on the focus
         details += measures_html(inputs, figures, sharpness=True)
@@ -128,23 +147,32 @@ def _edges(inputs: PageInputs, flag: Flag) -> tuple[tuple, tuple]:
     )
 
 
+def _place(inputs: PageInputs, path: str) -> str:
+    """Return the condition, the repeat, the well or dish and the name of an image of a pair."""
+    labels = next(f.labels for f in inputs.manifest.files if f.relative_path == path)
+    place = [p for p in inputs.place(labels) if p not in (ALL_IMAGES, NO_REPEATS)]
+    return ", ".join([*place, *short_names(inputs, [path])])
+
+
 def twice_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the images that are there twice, side by side."""
     items = [
-        Shown(inputs.pictures.get(shot.key), shot.path.rpartition("/")[0] or say("top"), said,
-              edge=edge)
+        Shown(inputs.pictures.get(shot.key), _place(inputs, shot.path), said, edge=edge)
         for flag, score, pair in twice_shots(inputs)
         for shot, said, edge in zip(pair, (score, ""), _edges(inputs, flag), strict=True)
     ]  # fmt: skip
     checks = image_checks(inputs)
     every = sum(len(r.flags) for r in (checks.same_file, checks.same_pixels, checks.same_field))
     how = say("twice_how") + (say("twice_edge") if any(i.edge for i in items) else "")
+    title = say("twice", n=len(items) // 2)
+    seen = {flag.channel for flag, *_ in twice_shots(inputs) if flag.spots and flag.channel}
+    title += say("twice_compared", channels=listed(sorted(seen))) if seen else ""
     field = checks.same_field
     details = note_html(beside_text(field)) if field.checked else ""
     figure = gallery(items, "two")
     if 0 < len(items) < 2 * every:
         figure += note_html(say("twice_some", shown=len(items) // 2, total=every))
-    return Part("", figure, pictures_legend(say("twice"), items, how), details)
+    return Part("", figure, pictures_legend(title, items, how), details)
 
 
 __all__ = ["bright_part", "focus_part", "twice_part", "unlike_part"]

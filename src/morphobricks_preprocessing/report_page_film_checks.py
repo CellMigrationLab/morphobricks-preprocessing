@@ -23,12 +23,15 @@ import numpy as np
 
 from ._report_text import texts
 from .description_rules import SINGLE
+from .frame_intervals import FIELD, time_text
 from .mask_follow import ranked
 from .report_kit import note_html, table_html
 from .report_limits import ReportLimits
+from .report_page_design import named as listed
+from .report_page_design import short_names
 from .report_page_films import SLOW_CHANGE, Film, films, films_details, summaries_of
 from .report_page_findings import near_zero, recorded_value, unbound_fold
-from .report_page_front import is_projection
+from .report_page_front import is_projection, listed_time_points
 from .report_page_marks import number
 from .report_page_model import About, Action, PageInputs, Part
 from .report_page_repeats import HIGH
@@ -40,6 +43,9 @@ say = texts("film_checks")
 LEAST_ODD = 9
 """Time points from which a film is judged: in a shorter one, the odd time point and its two
 neighbours are so many of the steps that the usual step is that of the fault itself."""
+BRIGHTNESS_VARIES = "film_brightness_varies"
+FEW_OTHERS = 3
+"""Films without a finding named at most, where most of them have one."""
 ENDS = 3
 """Time points at each end whose middle value is compared; a film needs twice as many."""
 
@@ -274,6 +280,57 @@ def steady_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
+def _largest(inputs: PageInputs) -> tuple[float, str]:
+    """Return the largest change of brightness in any film, highest over lowest, and its text.
+
+    ``(1.0, "")`` where no ratio says anything.
+    """
+    most, text = 1.0, ""
+    for film, channel, values, summaries in brightest(inputs):
+        low, high = (values.index(of(values)) for of in (min, max))
+        fold = unbound_fold(
+            inputs.limits, summaries[low], values[low], summaries[high], values[high]
+        )
+        if fold is not None and fold > most:
+            first, last = sorted((low, high))
+            (name,) = short_names(inputs, [film.points[0][0]])
+            most, text = (
+                fold,
+                say(
+                    "largest_change",
+                    channel=channel,
+                    name=name if film.movie else film.name,
+                    way=say("ways")[last == high],
+                    fold=times(fold, inputs.limits.film_change_fold_limit),
+                    first=number(values[first]),
+                    start=film.labels[first],
+                    last=number(values[last]),
+                    end=film.labels[last],
+                ),
+            )
+    return most, text
+
+
+def varies_card(inputs: PageInputs) -> list[Action]:
+    """Return the note on films whose brightness changes much, but not steadily; none without."""
+    most, text = _largest(inputs)
+    told = odd_points(inputs) or _steady(inputs) or listed_time_points(inputs)
+    if most < inputs.limits.film_change_fold_limit or told:
+        return []
+    fold = inputs.limits.film_change_fold_limit
+    return [
+        Action(**say("varies", fold=fold, text=text), about=About(BRIGHTNESS_VARIES), compare=False)
+    ]
+
+
+def _step(inputs: PageInputs, shown: Sequence[Film]) -> str:
+    """Return the time between two time points where the files of every film say the same one."""
+    images = (inputs.run_report or {}).get(FIELD, {}).get("images", {})
+    known = {images.get(film.points[0][0], {}).get("seconds") for film in shown if film.movie}
+    same = len(known) == 1 and all(film.movie for film in shown)
+    return time_text(seconds) if same and (seconds := known.pop()) else ""
+
+
 def films_part(inputs: PageInputs, figures: object = None) -> Part:
     """Return the brightness of every film over time, in one graph for the channel shown."""
     every = brightest(inputs)
@@ -288,13 +345,26 @@ def films_part(inputs: PageInputs, figures: object = None) -> Part:
             for film, channel, values, _ in every
             if channel == shown
         ]
-        figure = films_graph(shown, lines)
-    return Part(
-        "", figure, details=films_details(inputs, dark_points(inputs)) + note_html(NOT_SEEN)
-    )
+        figure = films_graph(shown, lines, _step(inputs, [film for film, *_ in every]))
+    details = films_details(inputs, dark_points(inputs)) + note_html(NOT_SEEN)
+    most, largest = _largest(inputs)
+    limit = inputs.limits.film_change_fold_limit
+    if largest and not flagged:
+        largest += say("from_limit", fold=limit) if most < limit else say("not_steady")
+    return Part(f"{largest} {_apart(inputs)}".strip(), figure, details=details)
+
+
+def _apart(inputs: PageInputs) -> str:
+    """Return the films that do not change as nearly all others do; empty without a few."""
+    named = {film.name for film, *_ in _steady(inputs)}
+    others = sorted({film.name for film, *_ in brightest(inputs)} - named)
+    if len(named) < 2 or not 0 < len(others) <= FEW_OTHERS:
+        return ""
+    return say("others", names=listed(short_names(inputs, others)), n=len(others))
 
 
 __all__ = [
+    "BRIGHTNESS_VARIES",
     "LEAST_ODD",
     "NOT_SEEN",
     "OddPoint",
@@ -306,6 +376,7 @@ __all__ = [
     "odd_places",
     "odd_points",
     "steady_card",
+    "varies_card",
     "steady_fold",
     "usual_step",
 ]

@@ -18,7 +18,7 @@ from pathlib import Path
 from ._report_text import texts
 from .discovery_report import REPORT_HTML_FILENAME
 from .report_findings import ReportFindings, findings_of
-from .report_kit import card, esc, json_island, note_html, page_html
+from .report_kit import card, esc, json_island, note_html, page_html, shorter_tables
 from .report_page_card import (
     files_section,
     first_part,
@@ -32,7 +32,7 @@ from .report_page_illumination import has_light_pictures, without_light_pictures
 from .report_page_model import LEFT_OUT, PageInputs
 from .report_page_more import files_part
 from .report_page_plots import PAGE_POINTS, Figures
-from .report_page_room import STEPS, fewer, lighter
+from .report_page_room import STEPS, fewer, lighter, text_bytes
 from .report_page_sections import Row, drawn, rows_of, unchecked, words
 
 say = texts("page")
@@ -40,6 +40,10 @@ say = texts("page")
 ASSET = Path(__file__).with_name("report_assets") / "plotly-cartesian.min.js"
 MAX_PAGE_BYTES = 8 * 1024 * 1024
 """The page's size at most (design section 7); past it, pictures, then the plots, are left out."""
+PICTURE_ROOM = 1_000_000
+"""Without this much room beside its text, a page has shorter tables and plots before any other."""
+SHORT_ROWS, SHORT_POINTS = 50, 300
+"""The rows of a table and the points of a plot of such a page, at most."""
 NOTEBOOK_BYTES = 5_000_000
 """The size up to which the notebook shows the page, or its copy with smaller pictures."""
 TITLE = say("title")
@@ -74,12 +78,13 @@ def _left_out(inputs: PageInputs) -> str:
     )
 
 
-def _with_room(inputs: PageInputs, made: Callable[[PageInputs], Report], every: bool) -> Report:
-    """Return the page ``made`` of ``inputs``, its pictures made smaller, then fewer, to fit.
+def _with_room(
+    inputs: PageInputs, report: Report, made: Callable[[PageInputs], Report], every: bool
+) -> Report:
+    """Return the ``report``, ``made`` of ``inputs``, its pictures made smaller, then fewer, to fit.
 
     The first picture of each figure stays, unless ``every`` one may go.
     """
-    report = made(inputs)
     changes = [partial(lighter, step=step) for step in STEPS]
     changes += [partial(fewer, every=False)] + [partial(fewer, every=True)] * every
     for change in changes:
@@ -87,7 +92,9 @@ def _with_room(inputs: PageInputs, made: Callable[[PageInputs], Report], every: 
             pictures = change(inputs.pictures, excess)
             if pictures == inputs.pictures:
                 break
+            kept = inputs.kept  # no picture changes what was found
             inputs = replace(inputs, pictures=pictures)
+            inputs.kept.update(kept)
             report = made(inputs)
     if _too_large(report.page) > 0 and has_light_pictures(inputs):
         report = made(without_light_pictures(inputs))  # the last to go
@@ -99,11 +106,23 @@ def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
 
     :data:`MAX_PAGE_BYTES` holds. Over it, the pictures are made smaller, then left out but for
     the first of each figure, then the plots are left out, then all pictures, then the sections.
-    The notebook has its own limit (:func:`.report_page_room.in_notebook`).
+    A page whose text leaves them no room (:data:`PICTURE_ROOM`) is ``"short"`` before that: its
+    tables have fewer rows, and each repeat of a large plot is a summary. The notebook has its
+    own limit (:func:`.report_page_room.in_notebook`).
     """
-    for shown in ("all", "no figures"):
+    report = _page(inputs, outputs, "all")
+    if text_bytes(report.page) > MAX_PAGE_BYTES - PICTURE_ROOM:
+        report = _page(inputs, outputs, "short")
+        parts = "short", "no figures"
+    else:
+        parts = "all", "no figures"
+    for shown in parts:
+        report = report if shown != "no figures" else _page(inputs, outputs, shown)
         report = _with_room(
-            inputs, lambda given, part=shown: _page(given, outputs, part), shown != "all"
+            inputs,
+            report,
+            lambda given, part=shown: _page(given, outputs, part),
+            shown == "no figures",
         )
         if _too_large(report.page) <= 0:
             return report
@@ -111,13 +130,21 @@ def render_report(inputs: PageInputs, outputs: Sequence[str]) -> Report:
 
 
 def _recorded(inputs: PageInputs, rows: Sequence[Row]) -> ReportFindings:
-    """Return what is recorded beside the page: its warnings, and what was not checked."""
-    warned = sorted((pair for r in rows for pair in r.warned), key=lambda pair: pair[0])
+    """Return what is recorded beside the page: all its findings, and what was not checked.
+
+    First those to solve before conditions are compared: the warnings that ``compare``.
+    """
+    warned, noted = (
+        [a for _, a in sorted((p for r in rows for p in getattr(r, kind)), key=lambda p: p[0])]
+        for kind in ("warned", "noted")
+    )
     unread = [f"{words(section)['title']} {why}." for section, why in unchecked(list(rows))]
-    sizes = [a for _, a in warned if a.about.code == NO_SIZE and not a.compare]
+    sizes = [a for a in warned if a.about.code == NO_SIZE and not a.compare]
     unread += [f"{a.title}. {a.found}" for a in sizes]
     unread += [f"{NO_CHECK} {what}." for what in unseen(inputs)]
-    return ReportFindings(findings_of(inputs, [a for _, a in warned]), tuple(unread))
+    first = [a for a in warned if a.compare]
+    others = [*(a for a in warned if not a.compare), *noted]
+    return ReportFindings(findings_of(inputs, first), tuple(unread), findings_of(inputs, others))
 
 
 def only_findings(inputs: PageInputs, outputs: Sequence[str]) -> Report:
@@ -126,10 +153,17 @@ def only_findings(inputs: PageInputs, outputs: Sequence[str]) -> Report:
 
 
 def _page(inputs: PageInputs, outputs: Sequence[str], shown: str) -> Report:
-    """Return the page with ``"all"`` of it, with ``"no figures"``, or its ``"summary"`` only."""
+    """Return the page: ``"all"``, ``"short"``, with ``"no figures"``, or its ``"summary"``."""
+    if shown != "all":
+        with shorter_tables(SHORT_ROWS):
+            return _made(inputs, outputs, shown)
+    return _made(inputs, outputs, shown)
+
+
+def _made(inputs: PageInputs, outputs: Sequence[str], shown: str) -> Report:
     rows = rows_of(inputs)
     names = sorted(f.relative_path for f in inputs.manifest.files)
-    figures = Figures(names, PAGE_POINTS, [])
+    figures = Figures(names, PAGE_POINTS, [], *([SHORT_POINTS] if shown == "short" else []))
     page = _html(inputs, (rows, figures, outputs), shown)
     return Report(page, _recorded(inputs, rows))
 
@@ -186,7 +220,7 @@ def _html(
                 sections[row.section.key] = section_html(row, found)
     cards = [sections[r.section.key] for r in seen]
     island = ("", "")
-    if shown == "all":
+    if shown in ("all", "short"):
         plotly = ASSET.read_text(encoding="utf-8").replace("</script", "<\\/script")
         island = json_island({"names": figures.names, "figures": figures.specs}), plotly
     else:

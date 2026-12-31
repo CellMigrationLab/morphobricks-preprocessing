@@ -22,9 +22,8 @@ import ipywidgets as widgets
 
 from . import notebook_style as ui
 from .notebook_plots import intensity_findings_html
-from .report_page_room import in_notebook
 from .run import RunResult
-from .run.report_step import NOTEBOOK_BYTES, REPORT_HTML_FILENAME, listed_checks
+from .run.report_step import NOTEBOOK_BYTES, REPORT_HTML_FILENAME, in_notebook, listed_checks
 
 
 def _count(n: int, word: str) -> str:

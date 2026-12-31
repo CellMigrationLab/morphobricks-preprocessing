@@ -15,12 +15,12 @@ from ._report_text import texts
 from .image_checks import image_checks, not_checked_texts
 from .intensity import IntensityReport, RepeatBox, repeat_boxes
 from .report_kit import folded, legend_html, list_html, note_html, table_html, tabs_html
-from .report_page_design import left_out_note, undescribed_repeats
+from .report_page_design import by_reason, left_out_note, undescribed_repeats
 from .report_page_findings import warned_channels
 from .report_page_imaging import condition_names, imaging_table, setting_facts
 from .report_page_legends import measured, points
 from .report_page_model import PageInputs, Part
-from .report_page_one_image import one_image_text
+from .report_page_one_image import one_image_text, own_differences, own_shifts
 from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
 from .report_page_pooled import conditions_overview, pooled_panel
 from .report_page_repeat_map import repeat_map
@@ -71,7 +71,7 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
         if len(few) < len(
             {s.condition for s in intensity.summaries}
         ):  # else the line above says it
-            details += list_html([i.message for i in notes])
+            details += list_html(by_reason(inputs, [i.message for i in notes]))
     if why := "; ".join(not_checked_texts(image_checks(inputs).repeats_less_sharp)):
         details += note_html(say("sharpness_not", why=why))
     details += not_assessed_table(intensity)
@@ -81,14 +81,20 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     more += folded(say("every_image"), _repeat_figures(inputs, intensity, figures))
     more += folded(say("by_condition"), conditions_overview(inputs, figures))
     details += folded(say("for_analysts"), more)
+    without, most_text = one_image_text(inputs), ""
     if ratios := [c for c in intensity.comparisons if c.fold is not None]:
         most = max(ratios, key=lambda c: c.fold)
         condition = inputs.condition(most.condition)
         fold = fold_text(most, limit)
         far = say("largest", fold=fold, channel=most.channel, condition=condition)
-        facts += f" {say('about_alike')}" if most.fold < ABOUT_ALIKE else far
-    facts += f" {one_image_text(inputs)}"
-    return Part(facts.strip(), repeat_map(inputs), details=details)
+        most_text = say("with_it", fold=fold, channel=most.channel, condition=condition)
+        if not without:
+            facts += f" {say('about_alike')}" if most.fold < ABOUT_ALIKE else far
+    sharp = image_checks(inputs).repeats_less_sharp.flags
+    alone = without and not (own_shifts(inputs) or own_differences(inputs) or sharp)
+    clear = f"{without} {most_text}".strip() if alone else ""  # else it follows the findings
+    facts += f" {without}" if not alone else ""
+    return Part(facts.strip(), repeat_map(inputs), details=details, clear=clear)
 
 
 def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Figures) -> str:
@@ -122,6 +128,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
                 b.paths, b.medians, b.highs, b.flagged, strict=True
             )
         ]
+        shifted = set().union(*(named_repeats(intensity, channel, s) for s in (MEDIAN, HIGH)))
         table = table_html(
             (
                 "condition",
@@ -137,7 +144,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
             where="plane_histograms.parquet",
             key=image_table(intensity, channel),
         )
-        pooled = pooled_panel(inputs, channel, index, figures, intensity.shifted_repeats(channel))
+        pooled = pooled_panel(inputs, channel, index, figures, shifted)
         panels.append((channel, body + table + pooled))
     return tabs_html("repeats", panels, "Channels", warned_channels(inputs, intensity))
 
@@ -175,7 +182,7 @@ def _repeat_figure(
         say("image_plot_title", channel=channel, name=name),
         measured(intensity, statistic),
     )
-    figure = points(title, cluster_sizes(clusters), marks, ("image", value))
+    figure = points(title, cluster_sizes(clusters), marks, ("image", value), drawn < total)
     return figure_block(figure_id, legend_html(how, figure))
 
 

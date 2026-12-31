@@ -6,7 +6,7 @@ least {limit} times that of the lowest condition. No warning: under this limit, 
 the objects can still be without an outline."""
 not_used = """
 Not used: films, Z-stacks, very large images, images in which the stain does not stand out clearly
-(otsu_separation of {clear_stain_limit:g} or less in image_qc.csv), and outlines that do not follow
+from the background, and outlines that do not follow
 it."""
 every_condition = "every condition"
 this_run = "this run"
@@ -32,16 +32,15 @@ check_this = "please check"
 table_title = "Bright area divided by outlined area, in the middle image"
 table_note = """
 About 1: the outlines cover the stain. {limits} In brackets: how many images could be used. The
-bright area is the part of the image above its own threshold (foreground_fraction in
-image_qc.csv). {unused}"""
+bright area is the part of the image above its own threshold. {unused}"""
 no_warning_not_checked = "no warning; {unknown} not checked"
 missed_steps = [
     """
 Open a few images of {named_conditions} with their masks, and a few of the other conditions: are
 there objects without an outline?""",
     """
-Look too at the conditions without a warning whose value is higher than the others': fewer
-missed objects stay under the limit.""",
+Look too at the conditions without a warning whose value is higher than the others': with fewer
+missed objects, a condition is not named.""",
     "If objects were missed, correct the segmentation before you count or measure.",
     """
 If only objects at the image border have none, they may have been left out on purpose: keep the
@@ -53,7 +52,7 @@ treatment can make more of them: decide before you count whether they should hav
 If every object has its outline, something else is bright (debris, haze, another structure): keep
 the masks.""",
 ]
-alone_first = "The first image of the table"
+alone_first = "The image with the largest share"
 alone_images = "The images with the largest share"
 alone_note = "Shown from {percent:g} % of the outlines of a condition."
 empty_times = "{name} in {none:,} of {every:,} {every:time point/time points}"
@@ -67,13 +66,15 @@ no_warning_but = "no warning, but {on}"
 short_not_checked = "missing outlines not checked: {named}"
 
 [alone]
-title = "{outer} with no {inner} inside: {alone:,} of {every:,} outlines ({share})"
+title = "{alone:,} of {every:,} {outer} have no {inner} inside ({share})"
 found = """
 By condition: {each}. Such outlines can be small pieces left by the segmentation, or objects
 whose {inner} outline was missed or crosses their border. They are counted in the {outer} per
 image, and measured like the others."""
 steps = [
-    "Open the first images of the table with both masks: small pieces, or real objects?",
+    """
+Open the first images of the table with both masks: small pieces, or real objects? In a stitched image,
+look at the seams and the dark tiles first.""",
     """
 If they are small pieces, remove them or segment again, then run preprocessing and the mask step
 again.""",

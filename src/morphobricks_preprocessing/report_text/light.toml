@@ -37,12 +37,12 @@ Look at the picture{where}, then at a few images: is it the light or the sample?
 (no sample) taken with the same settings shows the light alone."""
 align = """
 If it is the light, not your sample: before the next acquisition, have the alignment of the lamp
-or laser and the field stop checked. Cleaning does not cure it. Four corners that are about equally
-dark are common on many microscopes: a flat-field correction helps, aligning may not. If the sample was tilted, level
-it next time."""
+or laser and the field stop checked. Dark corners do not go away by cleaning; a dark spot or ring can. Four corners that are about equally
+dark are common on many microscopes: a flat-field correction helps, aligning may not. If only one side is
+dark, think of a tilted dish or of the sample first, and level it next time."""
 clean = """
-If the shadow is dirt, not your sample: clean the light path (camera window, filters, objective)
-before the next acquisition."""
+If the shadow is dirt, not your sample: clean the light path before the next acquisition. The same shadow in
+all channels is on a part they share (camera window, objective); in one channel, on its filter."""
 correct = """
 If it is the light, correct it before you measure brightness: use a flat-field correction for this
 repeat and channel, made from blank images if you have them (for example in BaSiC or CellProfiler).

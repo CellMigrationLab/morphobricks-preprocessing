@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -118,11 +119,20 @@ def test_few_or_many_cells_are_named_only_where_every_channel_agrees(monkeypatch
     def reason(dna, actin, flag=asked):
         areas = {("g", "DNA"): {"a": dna, **usual}, ("g", "ACTIN"): {"a": actin, **usual}}
         monkeypatch.setattr(report_page_image_checks, "measured", lambda *_: areas)
-        return density(None, flag)
+        return density(page, flag)
+
+    counts = SimpleNamespace(objects={"a": 40, "b": 42, "c": 44})
+    files = tuple(SimpleNamespace(relative_path=p, labels=("g", "r", "single")) for p in "abc")
+    page = SimpleNamespace(manifest=SimpleNamespace(files=files))
+    monkeypatch.setattr(report_page_image_checks, "object_counts", lambda _: ([], []))
 
     assert reason(0.1, 0.2) == "few" and reason(0.6, 0.8) == "crowded"
     assert reason(0.1, 0.8) == reason(0.4, 0.1) == "none"  # the channels do not agree
     assert reason(0.1, 0.1, replace(asked, questions=("brightness", "amount"))) == "none"
+    monkeypatch.setattr(report_page_image_checks, "object_counts", lambda _: ([counts], []))
+    assert reason(0.1, 0.2) == "none"  # as many outlines as in the others: not few cells
+    counts.objects["a"] = 5
+    assert reason(0.1, 0.2) == "few"
 
 
 def test_an_unlike_image_comes_after_the_faults():
@@ -185,8 +195,8 @@ def test_without_fingerprints_the_page_says_copies_were_not_looked_for(faulty):
     files = tuple(replace(f, content_sha256=None) for f in inputs.manifest.files)
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
     assert "same_image_twice" not in {a.about.code for a in image_cards(page)}
-    assert "did not record the fingerprint" in section_of(page, "twice")
-    assert "not every check could be made" in section_of(page, "twice")  # the pixels were
+    assert "did not record what the file holds" in section_of(page, "twice")
+    assert 'class="chip na"' in section_of(page, "twice")  # the pixels were compared
 
 
 def record(pixels, t=0):

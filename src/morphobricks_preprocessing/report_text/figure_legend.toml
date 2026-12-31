@@ -2,6 +2,9 @@
 # No advice, no reading of the result. The pictures have theirs in gallery.toml.
 
 points = "**{title}.** Points show individual {one}s{value}, coloured by condition"
+points_many = """
+**{title}.** Summary of individual {one}s{value} in each group: line, lowest to highest; bar, middle half;
+short line, middle value; points, only the {one}s named by a check; coloured by condition"""
 apart = ", with the biological repeats side by side."
 strip = """
 **{channel} intensity in each biological repeat.** Points show individual images ({value}); orange,
@@ -12,10 +15,10 @@ means = [
     " Lines, means of the repeats with three images or more.",
 ]
 bars = """
-**Images flagged as far from the others of their {group}.** Bars show individual images: how many
+**Images named as unlike the others of their {group}.** Bars show individual images: how many
 times brighter or dimmer than the median of the other images of the same {group}, in the channel and
 the measure where it is largest; log scale.{cut} Orange, images shown below{others}.{none}{bound}
-n = {total:,} of {images:,} images."""
+{total:,} of n = {images:,} images are named."""
 bars_group = ["condition and biological repeat", "condition"]
 bars_none = " Full height, {n} {n:image/images} without a ratio (a value is 0 or below, or both are close to zero)."
 bars_bound = """
@@ -38,7 +41,7 @@ curves = """
 **{channel}: distribution of the pixel intensities.** Each line is {one}: share of all its pixels at
 or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps
 between {points} intensities at most, so between two of them the true line lies higher."""
-curves_dashed = " Dashed lines, the dimmest and the brightest repeat where their difference is flagged."
+curves_dashed = " Dashed lines, repeats that differ from the others of their condition."
 medians = """
 **{channel}: intensity of all pixels together.** Each point is {one}: {value}, its images taken
 together; coloured by condition."""
@@ -61,8 +64,8 @@ no_test = " No statistical test was performed."
 [marks]
 flagged = " Red circles, images flagged in this channel by any check."
 few = " Red circles, images unlike the others of their repeat."
-marked = " ⚠, the dimmest and the brightest repeat where their difference is flagged."
+marked = " ⚠, repeats that differ from the others of their condition."
 blocks = " Squares, planes read in parts."
 log = " Log scale."
-framed = " Black frame, image flagged by any check of this channel or of the whole image."
+framed = " Framed, image flagged by any check of this channel or of the whole image."
 blank = " Empty squares, no ratio: no value, a value of 0 or below, or too few grey levels."

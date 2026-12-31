@@ -117,7 +117,9 @@ def _pictures(inputs: PageInputs, stacks: Sequence[FileEntry]) -> str:
     shown: dict[str, str] = {}
     every: list[Shown] = []
     for (path, channel), items in blocks.items():
-        pair = [Shown(inputs.pictures.get(i.key), i.title) for i in items]
+        pair = [
+            Shown(inputs.pictures.get(i.key), i.title, said=i.label.split(",")[0]) for i in items
+        ]
         every += pair
         shown[path] = shown.get(path, "") + (
             f'<div class="pair"><p><strong>{esc(path)}</strong><br>{esc(channel)}</p>'

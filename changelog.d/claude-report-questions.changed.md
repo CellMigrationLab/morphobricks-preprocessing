@@ -10,7 +10,9 @@
 - With no uneven light found, the page still shows the average image with the darkest corner; the run's report
   (`discovery_report.json`, `illumination`) then holds that one picture.
 - A mask without any outline in some of the images, while others have outlines, is a warning with these images.
-- A brightness difference between repeats names both, the dimmest and the brightest, with their values.
+- A brightness difference between repeats names the repeat that stands apart: the one furthest, as a ratio, from the
+  middle of the other repeats, brighter or dimmer. With two repeats, or when conditions disagree, none is named. The
+  same repeat apart in several channels is one finding.
 - The details of a section are at most about three screens in the largest test run: long tables scroll in a
   box, values of every image and measures for image analysts are in folds, and masks and channels are in tabs.
 - The tab with the first warning is open, and tabs with a warning are marked.
@@ -25,8 +27,8 @@
 - The section on light shows and names the strongest shadow, or else the darkest corner.
 - Two images that share only a part of a field have the edge of the other drawn on them.
 - Red circles mark only the images that a check names. Saved files each have a name of their own.
-- Every tick says what was checked, and what was not: "Nothing found in: brightness over time. Drift and focus
-  were not checked."
+- Every tick says what was looked for and not found, in how many images, and what was not looked for. Each such
+  sentence is built from the checks that ran: nothing is ticked where nothing was compared, as with one image.
 - "What should I look at first?" starts with what no repair changes: one image or one repeat per condition, and a
   channel that some repeats lack. It says how many images no check names.
 - Images saved as one file per time point are called time points of a film in the first section, also when the
@@ -51,3 +53,19 @@
   before any shows more, and pictures are stored smaller (WebP) before one is left out. Pictures left out are one
   line with their names, never empty places. The notebook shows a copy with smaller pictures of a page over
   5 MB, and says that the file has them at full size.
+- `report_findings.json` has version 2: with `others`, it holds every finding the page shows, also those that cannot
+  look like a difference between conditions, and the notes. `RunInputs.report_findings()` returns them as `others`.
+- A channel that looks different in more than half of the wells or dishes is said not to be judged: its usual look is
+  not known.
+- A film whose brightness changes 2-fold or more, but not steadily, has a note. The section says how large the largest
+  change is, and at which time points. Up to three named films have a number at their line, and the axis says the time
+  step.
+- Plots with too many images to draw show each repeat as a summary (lowest to highest value, the middle half, the
+  middle value) with the images that a check names, instead of a few points or none.
+- The advice of findings that may come from another one starts with a link to it. The same reason is written once, with
+  the conditions where it holds.
+- Legends can be used in a manuscript as they are: what is shown, sample, channel, slice, scale bar, grey range and
+  number.
+- PDFs of plots keep letters of 6 pt or more, and say their width. The scale bar has a dark outline, on the page and in
+  saved pictures.
+- Words: "exchanged" for channels, "biological repeat", and the title of a finding instead of its code.

@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 
+from morphobricks_preprocessing import report_page_coverage as coverage
 from morphobricks_preprocessing import report_page_illumination
 from morphobricks_preprocessing.channel_identity_model import (
     ChannelFinding,
@@ -46,8 +47,13 @@ def test_a_mark_without_a_finding_names_what_was_checked(key):
     section = next(s for s in SECTIONS if s.key == key)
     told = words(section)
     said = answer_text(Row(section, coverage=Coverage(4, 4), part=Part()))
-    assert said.startswith(f"Nothing found in: {told['checked']} (4 of 4 images).")
-    assert said.endswith(told.get("gap", "images)."))
+    lead, *checks = told.get("lead", "No"), *told["checks"].values()
+    assert said.startswith(f"{lead} {checks[0]}") and " found (4 of 4 images)." in said
+    assert all(check in said for check in checks) and said.endswith(told.get("gap", "images)."))
+    for part, check in told["checks"].items():  # only what was looked for is named
+        made = Coverage(4, 4, parts=(part,))
+        said = answer_text(Row(section, coverage=made, part=Part()))
+        assert check in said and not any(other in said for other in checks if other != check)
     none = answer_text(Row(section, coverage=Coverage(0, 4, ("why",)), part=Part()))
     assert none == "Not checked: why."
 
@@ -55,7 +61,7 @@ def test_a_mark_without_a_finding_names_what_was_checked(key):
 def test_the_first_list_names_what_was_checked_and_not_the_question(inputs):
     films = next(s for s in SECTIONS if s.key == "films")
     body, _ = first_part([Row(films, coverage=Coverage(2, 2))], False, 2)
-    assert "brightness over time" in body and "good from start to end" not in body
+    assert "films with a dark time point or a steady change of brightness" in body
 
 
 def test_a_repeat_that_one_named_image_lifts_is_no_finding_of_its_own(inputs):
@@ -68,7 +74,13 @@ def test_a_repeat_that_one_named_image_lifts_is_no_finding_of_its_own(inputs):
     (note,) = [a for a in actions(page) if a.about.code == ONE_IMAGE]
     assert note.about.images == known and not note.compare
     row = row_of(page, "alike")
-    assert not row.warned and "Without 09.tif, which is named by another check" in row.part.answer
+    assert (
+        not row.warned and "Without A/r1/09.tif, which is named by another check" in row.part.clear
+    )
+    assert (
+        answer_text(row).startswith("Without A/r1/09.tif")
+        and "With the image itself" in row.part.clear
+    )
 
 
 def test_a_repeat_that_differs_in_all_its_images_stays_a_finding(inputs):
@@ -156,3 +168,16 @@ def test_what_can_be_done_at_the_microscope_is_one_line(inputs):
     found = Action("Uneven light", "", ("Look.",), About("uneven_light"))
     drawn = section_html(Row(light, warned=((1, found),), coverage=Coverage(4, 4)), [found])
     assert drawn.count("At the microscope:") == 1
+
+
+def test_one_image_is_said_to_be_read_and_nothing_to_be_compared(inputs):
+    """No tick for a comparison that nothing was compared in."""
+    film = replace(inputs.manifest.files[0], t_count=5)
+    one = replace(inputs, manifest=replace(inputs.manifest, files=(film,)))
+    assert coverage.read(one).parts == ("files",)
+    assert (coverage.steps(one).done, coverage.steps(one).total) == (0, 1)
+    said = answer_text(row_of(one, "read"))
+    assert "unreadable image files found (1 of 1 image)" in said and "differences" not in said
+    two = replace(film, relative_path="b.tif")
+    two = replace(inputs, manifest=replace(inputs.manifest, files=(film, two)))
+    assert coverage.read(two).parts == ("files", "size") and coverage.steps(two).done == 2

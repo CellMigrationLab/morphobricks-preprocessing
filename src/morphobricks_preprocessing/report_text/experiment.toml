@@ -9,6 +9,7 @@ grid_many = ["biological repeats", "images in each repeat"]
 none = "none"
 condition_columns = ["condition", "compared with", "biological repeats", "wells or dishes", "images"]
 as_declared = "Every biological repeat has the number of images the description declares."
+damaged = "{n:,} more {n:image/images} cannot be read and {n:was/were} left out: see the section on the files."
 not_as_declared = "Not the declared number of images"
 count_columns = ["condition", "biological repeat", "declared", "found"]
 whole = "Whole image"
@@ -27,14 +28,15 @@ by_you = "you left it out"
 left_out_title = "Files left out of every result"
 left_out_columns = ["file", "why"]
 chunks_no_warning = """
-{CHUNKS_NOTE} These are not warnings: the next pyramid level gives no sign of data there. Chunks the
-next level stores data for have the warning missing_zarr_chunks."""
+{CHUNKS_NOTE} This is not a warning: the smaller copy of the image in the same file holds nothing there
+either."""
 run_notes = "What the run also noted"
 missing = "missing"
 may_be = "looks like {other}"
-unlike = "unlike itself"
+unlike = "looks different"
+differs = "differs, not judged"
 as_repeat = "differs, as its whole repeat does"
-see_repeats = "{channel} differs in a whole repeat ({repeat}): see the section on repeats and conditions."
+see_repeats = "{channels} {n:differs/differ} in a whole repeat: see the section on repeats and conditions."
 not_compared = "there, not compared"
 ok = "as expected"
 beside_swap = "look: same repeat as the exchanged ones"

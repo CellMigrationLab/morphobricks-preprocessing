@@ -16,18 +16,18 @@ highest_value = "Highest value: {named}{limit}."
 piled = """
 Pixels pile up at {values}, the highest value of a camera with fewer bits, in {n:,}
 {n:image/images} ({sorted}): see the finding on it."""
-glass_level = "Level of the empty glass (255 is the highest value): {middle}"
-glass_lowest = " in the middle image, lowest {values:.0f} in {name}"
+glass_level = "Level of the empty glass (255 is the highest value), usually {middle}"
+glass_lowest = "; lowest {values:.0f} in {name}"
 glass_not_known = "; not known in {without:,} {without:image/images}"
 glass_pictures = """
 {text}. The pictures here are stretched for display, so glass looks white also where it is
 darker."""
-none = "No saturated pixels found"
-none_where = ", in the {n} of {total} image channels where this can be told"
-most = "at most {share}"
+none = "No pixel is at the highest value."
+none_where = "No pixel is at the highest value in the {n:,} of {total:,} image channels where this can be told."
 of_what = ["an image", "the signal of an image"]
 most_saturated = """
-Saturated pixels: {most} of {of} ({image}, {channel}: {n:,} {n:pixel/pixels}{all_times})."""
+The most saturated: {most} of {of} ({image}, {channel}: {n:,} {n:pixel/pixels}{all_times}). Those spots are
+brighter than measured."""
 times_together = "; its {times} time points together, one alone can have more"
 share_image = """
 The share of all pixels of the image that are at the highest value the files can hold, the empty
@@ -51,19 +51,25 @@ columns = [
 highest_columns = ["channel", "highest value", "image", "pixels at it"]
 of_signal = "{of_signal} of the signal"
 whole_image = "{share} of the whole image"
-more_in_table = "and {more} more, in the table under “Which images are unlike the others?”"
+more_in_table = "and {more} more, in the table below"
 more = "and {more} more"
 camera_note_limits = """
 Named when the highest value of a plane is one of these, with {least_pixels} pixels or more at
 it and more than {pile} times the mean number at each of the {below} values below. These limits
 are provisional. Images kept as Z-stacks are not looked at."""
+glass_grey = """
+The empty glass is grey here ({low:.0f} to {high:.0f} of 255), which makes pale tissue hard to tell from
+it: look at the edge of the tissue."""
+limits = """
+ An image is named from {signal} of its signal or {image} of all its pixels, so a few pixels are enough where
+the signal is small."""
 
 [card]
 title = "Saturated signal in {images} ({n:,} {n:pixel/pixels})"
 found = """
 Many of the brightest pixels are at the highest value the files can hold, so their true
 brightness is lost. The signal is what is brighter than the image's own threshold; the empty
-background is left out. The number of the structures does not change by it."""
+background is left out."""
 steps = [
     """
 In these images the true brightness of this channel is higher than measured, so comparisons of

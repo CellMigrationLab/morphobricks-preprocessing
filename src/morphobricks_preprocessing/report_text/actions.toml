@@ -5,39 +5,41 @@ more_cells = """
 is brighter even when all is stained the same."""
 damaged = "{n:,} damaged {n:image/images} left out: {names}"
 one_thin = "1 image with much less tissue than the others"
+change = ["dimmer", "brighter"]
 shift_found = """
-{repeat} is the dimmest repeat in each of the {count} conditions compared. The brightest repeat
-is {size} brighter ({statistic}).{also} The largest difference is in {condition}: {lowest} against
-{highest}. Nothing here says which repeat is the unusual one.{intensity}"""
+{channel}: {repeat} is {size} times {change} than the middle of the other repeats
+({statistic}), in each of the {count} conditions compared. Largest in {condition}: {value}
+against {others}. """
+shift_cause = "The numbers do not say why it differs."
 shift_identity = """
- {n:,} {n:warning/warnings} of the channel-identity check {n:concerns/concern} the same channel, in the
-dimmest or the brightest repeat."""
+{n:,} {n:warning/warnings} of the check of the channels {n:is/are} about this channel too. """
 shift_steps = [
     """
-Compare the conditions within each repeat, so that this difference is not taken for one between
-conditions. Then look up how {channel} was stained and imaged in each repeat: staining batch,
+Look up how {channels} {n:was/were} stained and imaged in {repeat} and in the others: staining batch,
 exposure, laser or lamp power.""",
     """
-If the staining or the imaging differed, see whether the difference between the conditions is the
-same in every repeat.""",
+Compare the conditions within each repeat, so that this difference is not taken for one between
+conditions.""",
     """
-If neither differed, the samples themselves may differ. Keep the images and note the difference.""",
+If neither the staining nor the imaging differed, the samples may. Keep the images and note the
+difference.""",
 ]
 each_repeat = "each repeat"
 some_repeats = "{n} of its {total} repeats"
 shift_pictures = """
 For each repeat shown: the image nearest its middle value."""
 shift_every_condition = """
-{channel}: {repeat} is the dimmest repeat in every condition{n:/ compared} ({measures})"""
-shift_brightest = " By this measure, {repeat} is the brightest in each."
-unbalanced = "Unequal numbers of images: {each}"
-only_channel_title = "{n:One group/{n:,} groups} of images {n:looks/look} different from the others"
+{repeat} is {change} than the other repeats in {channels}, in every condition{n:/ compared}"""
+unbalanced = "Unequal numbers of images: {low:,} to {high:,} for each {of}, fewest in {names}"
+unbalanced_most = "Unequal numbers of images: {low:,} to {high:,} for each {of}, most in {names}"
+unbalanced_of = ["biological repeat", "condition"]
+only_channel_title = "{n:One well or dish/{n:,} wells or dishes} {n:looks/look} different from the others"
 repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
 repeats_found = """
 {n:,} {n:difference/differences} of {limit}-fold or more between the repeats of the same
 condition.{intensity}"""
-swapped_title = "Channels may be swapped"
-unlike_title = "A channel does not look like itself"
+swapped_title = "Channels may be exchanged"
+unlike_title = "A channel looks different in some wells or dishes"
 missing_channel = "{channels} {n:is/are} not in every repeat"
 missing_channel_steps = [
     "If it was imaged there, check that the files were exported with all channels.",
@@ -49,8 +51,7 @@ one_condition_each_note = "Nothing is missing when each animal, embryo or patien
 not_in_every_condition = "Some biological repeats are not in every condition"
 not_in_every_condition_note = "No action is needed if a repeat was not made for a condition. "
 of_this_kind = "{said} of this kind."
-read_messages = "Read the messages in the Details, and what each asks for."
-in_tables = "Recorded by the run as {code}."
+read_messages = "Each message in the Details says what to do about it."
 
 beside_swap = """
 The other {n:well/wells} of this repeat {n:was/were} probably imaged the same way: look at them before you
@@ -60,8 +61,7 @@ correct anything ({places})."""
 title = "Repeats {shifts}differ in {more}, up to {most}-fold ({where})"
 steps = [
     """
-See the map of the repeats: which channel, which condition? The dimmest and the brightest repeat of
-each are named in the Details.""",
+See the map of the repeats: which channel, which condition? The repeats are named in the Details.""",
     """
 Look at the images of those repeats: less in the image, a different focus or a different staining?""",
     """

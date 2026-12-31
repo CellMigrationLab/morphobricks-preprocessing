@@ -273,6 +273,10 @@ class Coverage:
     With a ``total`` of 0 the run holds nothing the question is about. ``partly``: of several
     checks, one could look at more than ``done``, which is what all of them looked at. ``off``: no
     image of this kind is ever checked for it, so the page has one line on it and no section.
+
+    ``parts`` are the checks of the section that were made, by their key in ``sections.toml``: only
+    these are named; None is all of them. ``unmade`` says what could not be looked for at all, or
+    not everywhere: then there is no tick. ``where`` ends what is said of a check made in part.
     """
 
     done: int
@@ -281,19 +285,24 @@ class Coverage:
     unit: str = "image"
     partly: bool = False
     off: bool = False
+    parts: tuple[str, ...] | None = None
+    unmade: tuple[str, ...] = ()
+    where: str = ""
 
 
 @dataclass(frozen=True)
 class Part:
     """What one section shows besides its findings: ``answer`` in words, the rest as markup.
 
-    ``figure`` is on the page with its ``legend``, ``details`` are folded.
+    ``figure`` is on the page with its ``legend``, ``details`` are folded. ``clear`` replaces the
+    sentence that nothing was found, where that alone would mislead.
     """
 
     answer: str = ""
     figure: str = ""
     legend: str = ""
     details: str = ""
+    clear: str = ""
 
 
 @dataclass(frozen=True)

@@ -382,6 +382,7 @@ def test_the_page_holds_the_card_and_leaves_its_picture_out_last(ran, monkeypatc
     full = render_page(inputs, ())
     assert not any(p.png for p in inputs.pictures.values()) and 'alt="Repeat r1' in full
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", len(full.encode()) - 1)
+    monkeypatch.setattr(report_page, "PICTURE_ROOM", 0)  # else its text is made shorter first
     small = render_page(inputs, ())
     assert 'alt="Repeat r1' not in small and NO_ROOM in small
     assert len(small.encode()) < len(full.encode())

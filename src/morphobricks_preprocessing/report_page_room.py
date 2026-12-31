@@ -112,6 +112,11 @@ def lighter(
     return found
 
 
+def text_bytes(page: str) -> int:
+    """Return the bytes of a page without its pictures."""
+    return len(page.encode("utf-8")) - sum(len(m[1]) for m in _PICTURE.finditer(page))
+
+
 def fewer(pictures: Mapping[str, Picture], excess: int, *, every: bool) -> dict[str, Picture]:
     """Return the pictures without the last ones, at least ``excess`` bytes of them.
 

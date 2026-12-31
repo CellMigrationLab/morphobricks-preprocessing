@@ -219,7 +219,7 @@ def size_text(inputs: PageInputs) -> str:
         return say("area_differs", text=text)
     one = sizes.known[0]
     return say(
-        "one_pixel", text=text, size=_pixel(one.size), sizes=_each(sizes), field=_by(one.field)
+        "one_pixel", text=text, size=_pixel(one.size), sizes=_each(sizes), field=_field(one.field)
     )
 
 
@@ -239,7 +239,7 @@ def _stacks_text(files: Sequence[FileEntry]) -> str:
         text += say("area_differs_stacks")
     else:
         text += say(
-            "one_pixel_after", size=_pixel(one.size), sizes=_each(sizes), field=_by(one.field)
+            "one_pixel_after", size=_pixel(one.size), sizes=_each(sizes), field=_field(one.field)
         )
     steps = [z_micrometres(f) for f in files]
     known = [step for step in steps if step is not None]
@@ -280,7 +280,10 @@ def _title(sizes: _Sizes, larger: bool) -> str:
             if sizes.size_differs
             else say("title_may_differ")  # or a binned image's size is wrong
         )
-        return say("extent", what=what, low=_by(low.field), high=_by(high.field))
+        first, last = _field(low.field), _field(high.field)
+        if first[-3:] == last[-3:]:  # the unit, once
+            first = first[:-3]
+        return say("extent", what=what, low=first, high=last)
     if sizes.ratio > SAME_AREA:
         show = "show" if sizes.size_differs else say("may_show")
         return say("title_slightly", show=show)
@@ -348,7 +351,8 @@ def _steps(sizes: _Sizes, larger: bool) -> tuple[str, ...]:
 
 def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> Action:
     """Return the card asking for the pixel size, with what is known of the images' sizes."""
-    title = say("missing_title", missing=missing, n=len(inputs.manifest.files))
+    every = len(inputs.manifest.files)
+    title = say("missing_title", missing=missing, n=every) if every > 1 else say("missing_only")
     found = say("missing_found")
     steps = say("missing_steps")
     lacking = tuple(f.relative_path for f in inputs.manifest.files if unsized([f]))
@@ -425,6 +429,13 @@ def _times(ratio: float, limit: float) -> str:
         ratio = min(ratio, limit - 0.01)
     digits = 3 if ratio < max(2, limit) else 2
     return f"{ratio:,.0f}" if ratio >= 100 else f"{ratio:.{digits}g}"
+
+
+def _field(pair: tuple[float, float]) -> str:
+    """Return height × width in µm, or in mm from 10,000 µm, with the unit."""
+    if max(pair) < 10_000:
+        return f"{_by(pair)} µm"
+    return " × ".join(f"{n / 1000:.1f}" for n in pair) + " mm"
 
 
 def _by(pair: tuple[float, float]) -> str:

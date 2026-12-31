@@ -162,8 +162,12 @@ def no_standard(groups: Iterable[Collection[str]], named: Collection[str]) -> se
 
 
 def typical_of(values: Mapping[str, float], without: Iterable[str] = ()) -> str:
-    """Return the image with the middle value, one of ``without`` only when there is no other."""
-    middle, left_out = median(values.values()), set(without)
+    """Return the image with the middle value, one of ``without`` only when there is no other.
+
+    The middle is that of the other images too, so that an image named does not move it.
+    """
+    left_out = set(without)
+    middle = median([v for p, v in values.items() if p not in left_out] or values.values())
     return min(values, key=lambda path: (path in left_out, abs(values[path] - middle), path))
 
 

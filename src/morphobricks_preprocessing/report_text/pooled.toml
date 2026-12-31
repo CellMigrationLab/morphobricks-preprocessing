@@ -17,7 +17,7 @@ curves = """
 Each curve is {one}: the share of its pooled pixels at or
 below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to
 inspect, not a test."""
-curves_dashed = " Dashed: the dimmest and the brightest repeat where their difference is flagged."
+curves_dashed = " Dashed: repeats that differ from the others of their condition."
 curves_left_out = " {drawn} of {n} curves drawn (the page's point limits)."
 medians_axis = "pooled median"
 medians = """

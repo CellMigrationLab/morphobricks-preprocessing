@@ -151,7 +151,7 @@ def test_an_image_of_one_channel_is_named_by_that_channel(odd):
 def test_what_a_check_misses_is_said_when_it_names_nothing(tmp_path):
     checks = image_checks(checked(tmp_path, usual(count=2)))
     assert "only the brightness" in beside_text(checks.channels)
-    assert "no fault" in beside_text(checks.unlike)
+    assert "so can a fault" in beside_text(checks.unlike)
 
 
 def test_channels_exchanged_in_one_image_are_named(odd):
@@ -428,7 +428,7 @@ def test_several_checks_of_one_question_give_one_mark(odd):
     assert (cover.done, cover.partly) == (0, True)  # the pixels and the fields were compared
     assert mark(0, cover) == PARTLY and mark(1, cover) == CHECK
     assert mark(0, replace(cover, partly=False)) == NOT_CHECKED
-    assert "did not record the fingerprint" in cover.why[0]
+    assert "did not record what the file holds" in cover.why[0]
 
 
 def test_the_map_of_the_repeats_compares_each_with_the_others(tmp_path):

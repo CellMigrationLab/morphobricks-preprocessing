@@ -64,9 +64,9 @@ Every biological repeat has the number of images the description declares.
 
 - Give the pixel size: 12 of 12 images have none
 
-12 of 12 images are named by no check of single images or masks. This count leaves out the findings on whole repeats, conditions or the experiment.
+No single image is named by a check (12 images). The findings on whole repeats, conditions or the experiment concern more images.
 
-Nothing found in: the brightness, background and focus of the repeats of each condition; pixels at the highest value and at 0; mask files that do not fit their images, and outlines that follow no channel; images with much less tissue than the others, and the numbers of the cores
+Looked for and not found: large differences in brightness between the repeats of a condition; images with too many saturated pixels and images with a weak signal cut off at 0; mask files that do not fit their images and outlines that follow no channel; images with much less tissue than the others
 
 Not checked, or only in part: Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
@@ -84,7 +84,7 @@ Give the pixel size: 12 of 12 images have none. Every image has 320 × 320 pixel
 
 - Find it in the microscope's settings or in the original files.
 
-- State it on the notebook's pixel size card. On the command line: morphobricks-preprocessing calibrate FOLDER --size . XY NUMBER um (your folder and your number).
+- State it on the notebook's pixel size card. On the command line, with your folder and your number: morphobricks-preprocessing calibrate FOLDER --size . XY NUMBER um
 
 - Run preprocessing again. No pixel value changes.
 
@@ -154,15 +154,17 @@ tumour | patient3 | not described | R, G, B | none | 2
 
 ## Are my repeats and conditions imaged alike? ✅ Nothing to check
 
-Nothing found in: the brightness, background and focus of the repeats of each condition (12 of 12 images). The settings of the microscope were not read, and the conditions were not compared with each other. All repeats of a condition are about equally bright.
+No large differences in brightness between the repeats of a condition found (12 of 12 images). The settings of the microscope were not read, and no difference between conditions is judged here. All repeats of a condition are about equally bright.
 
 R
+
+compared with the other repeats: alike 2.6× or more, up or down
 
 **Legend: Biological repeats compared with each other, R**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The stronger the colour, the larger the difference, up or down. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
 
 For a figure legend
 
@@ -170,11 +172,13 @@ Biological repeats compared with each other, R. Each square is one biological re
 
 G
 
+compared with the other repeats: alike 2.6× or more, up or down
+
 **Legend: Biological repeats compared with each other, G**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The stronger the colour, the larger the difference, up or down. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
 
 For a figure legend
 
@@ -182,11 +186,13 @@ Biological repeats compared with each other, G. Each square is one biological re
 
 B
 
+compared with the other repeats: alike 2.6× or more, up or down
+
 **Legend: Biological repeats compared with each other, B**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike. The stronger the colour, the larger the difference, up or down. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
 
 For a figure legend
 
@@ -244,11 +250,11 @@ Differences between the biological repeats. Each square is one condition and one
 
 condition | channel | measurement | fold | dimmest | brightest | flagged
 
-healthy | G | middle brightness | 1 | patient2 (158.5) | patient1 (159) | no
+healthy | G | middle brightness | 1 | patient2 (158) | patient1 (159) | no
 
-healthy | B | middle brightness | 1 | patient2 (188.5) | patient1 (189) | no
+healthy | B | middle brightness | 1 | patient2 (188) | patient1 (189) | no
 
-healthy | R | middle brightness | 1 | patient2 (220.5) | patient1 (221) | no
+healthy | R | middle brightness | 1 | patient2 (220) | patient1 (221) | no
 
 tumour | B | middle brightness | 1 | patient1 (189) | patient1 (189) | no
 
@@ -534,13 +540,13 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the signal too bright or cut off? ✅ Nothing to check
 
-Nothing found in: pixels at the highest value and at 0 (12 of 12 images). Whether the signal is too weak was not checked.
+No images with too many saturated pixels or images with a weak signal cut off at 0 found (12 of 12 images). Whether the signal is too weak was not checked.
 
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
 **Details**
 
-- Level of the empty glass (255 is the highest value): R 241, G 241, B 242 in the middle image, lowest 214 in core_5.tif. The pictures here are stretched for display, so glass looks white also where it is darker.
+- Level of the empty glass (255 is the highest value), usually R 241, G 241, B 242; lowest 214 in core_5.tif. The pictures here are stretched for display, so glass looks white also where it is darker.
 
 - Pixels at 0: not looked for in colour images.
 
@@ -1840,13 +1846,11 @@ Data of all the measures (CSV)
 
 ## Is any image there twice? ➖ Partly checked
 
-Nothing found, but not every check could be made: only copies of the same file were looked for, not the same field imaged twice: colour images have no such check.
-
-This assumes: the bright spots of two different fields never lie in the same pattern.
+No image is there twice: no same file found. Same pixels and same field were not looked for: colour images have no such check.
 
 ## Do the masks belong to these images? Nothing found
 
-Nothing found in: mask files that do not fit their images, and outlines that follow no channel (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
+No mask files that do not fit their images or outlines that follow no channel found (12 of 12 mask files). Look at the outlines yourself: no check says that they are right.
 
 colour image · green: left out by the mask
 
@@ -1856,7 +1860,7 @@ colour image · green: left out by the mask
 
 tumour core_0.tif · Tissue, in colour · each colour stretched for display · no scale bar: pixel size not known
 
-**Legend: The outlines of the masks, on one image of each condition**
+**Legend: What Tissue leaves out on one image of each condition**
 
 How to read this
 
@@ -1864,7 +1868,7 @@ Look for tissue that is left out, and for background that is taken in. The tint 
 
 For a figure legend
 
-The outlines of the masks, on one image of each condition. In order: healthy, tumour. Green, area outside Tissue. The display range of each colour was stretched in each image. No scale bar: there is no size in micrometres. n = 2 images.
+What Tissue leaves out on one image of each condition. In order: healthy, tumour. Green, area outside Tissue. The display range of each colour was stretched in each image. No scale bar: there is no size in micrometres. n = 2 images.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -1882,7 +1886,7 @@ colour image · green: left out by the mask
 
 tumour core_5.tif · Tissue, in colour · closer · the image these outlines follow least · at an edge of the mask · each colour stretched for display · no scale bar: pixel size not known
 
-Objects are shown on the middle of the image, regions on the whole image. Each picture has its own display range.
+Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
 
 **For image analysts: every mask against every channel**
 
@@ -1930,27 +1934,27 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 ## Was the tissue found well? ✅ Nothing to check
 
-Nothing found in: images with much less tissue than the others, and the numbers of the cores (12 of 12 images). Whether the edge of the tissue is right was not checked. Tissue covers 2 % to 37 % of an image.
+No images with much less tissue than the others found (12 of 12 images). Whether the edge of the tissue is right was not checked. Tissue covers 2 % to 37 % of an image.
 
 colour image
 
-Look at this one first core_4.tif · tissue covers 2 % of the image · each colour stretched for display · no scale bar: pixel size not known
+The image with the least tissue core_4.tif · tissue covers 2 % of the image · each colour stretched for display · no scale bar: pixel size not known
 
 colour image
 
-A typical one core_1.tif · each colour stretched for display · no scale bar: pixel size not known
+A typical one of the same repeat core_1.tif · healthy, patient2 · each colour stretched for display · no scale bar: pixel size not known
 
-**Legend: 2 images in colour**
+**Legend: The image with the least tissue**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. A much brighter image than the typical one can have white areas. Enlarge a picture to read more. Each colour is stretched in each image, so do not compare how strong the colours are. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Each colour is stretched in each image, so do not compare how strong the colours are.
 
 For a figure legend
 
-2 images in colour. In order: healthy, patient2, tissue covers 2 % of the image; healthy, patient2, for comparison. The display range of each colour was stretched in each image. No scale bar: there is no size in micrometres. n = 2 images.
+The image with the least tissue. In order: healthy, patient2, healthy/patient2/core_4.tif, tissue covers 2 % of the image; healthy, patient2, healthy/patient2/core_1.tif, for comparison. The display range of each colour was stretched in each image. No scale bar: there is no size in micrometres. n = 2 images.
 
-This assumes: the glass is almost white, and the images of a repeat hold about as much tissue.
+This assumes: the glass is brighter than the tissue, and the images of a repeat hold about as much tissue.
 
 **Details**
 

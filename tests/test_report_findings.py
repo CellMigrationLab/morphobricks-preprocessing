@@ -140,10 +140,11 @@ def test_the_record_of_an_unfinished_publication_is_read_where_it_is(run):
 @pytest.mark.parametrize(
     ("change", "why"),
     [
-        (lambda d: d.update(findings_version="2"), "it is of version '2'"),
+        (lambda d: d.update(findings_version="1"), "it is of version '1'"),
         (lambda d: d.pop("findings_version"), "no findings version"),
         (lambda d: d.pop("findings"), "its keys are not those"),
         (lambda d: d.pop("not_checked"), "its keys are not those"),
+        (lambda d: d.pop("others"), "its keys are not those"),
         (lambda d: d.update(not_checked="nothing"), "not of the type"),
         (lambda d: d.update(not_checked=[1]), "not text"),
         (lambda d: d["findings"][0].pop("images"), "exactly the keys"),
@@ -301,7 +302,6 @@ def test_the_conditions_a_finding_concerns(about, expected):
         manifest=SimpleNamespace(files=files), description=SimpleNamespace(conditions=conditions)
     )
     cards = [
-        Action("alike", "", (), About("alike"), compare=False),
         Action("One", "", (), About("one", **about)),
     ]
     images = tuple(about.get("images", ()))

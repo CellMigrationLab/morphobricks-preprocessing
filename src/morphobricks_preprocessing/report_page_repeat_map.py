@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from statistics import fmean
 
 from ._report_text import texts
+from .image_check_limits import REPEAT_LESS_SHARP_SHARE
 from .image_checks import image_checks
 from .image_focus import sharpness_by_group
 from .image_groups import Values, measured
@@ -82,6 +83,18 @@ def _flagged(inputs: PageInputs) -> set[tuple[str, tuple[str, str, str]]]:
     return found
 
 
+def _shown(ratio: float) -> str:
+    """Return a ratio as a square says it, never as a power of ten."""
+    return say("tiny") if ratio < 0.01 else f"{ratio:.2g}×" if ratio < 100 else f"{ratio:,.0f}×"
+
+
+def _key() -> str:
+    """Return the colours of the map in words, above it."""
+    shades = "".join(f'<i class="swatch q{i}"></i>' for i in range(1, _RAMP))
+    end = say("key_end", end=2**_STRONG)
+    return f'<p class="plot-key"><span>{say("key")} {shades}{end}</span></p>'
+
+
 def _square(
     at: tuple[float, float], value: tuple[float, float] | None, strong: bool, tip: str
 ) -> list[str]:
@@ -95,29 +108,34 @@ def _square(
     said = tip_attribute(tip, say("value", mean=number(value[0]), ratio=value[1]))
     return [
         f'<rect class="q{step}" {box}{said}/>',
-        text_mark(x + _CELL / 2, y + 19, f"{value[1]:.2g}×", kind=kind),
+        text_mark(x + _CELL / 2, y + 19, _shown(value[1]), kind=kind),
     ]
 
 
 def _comment(
-    inputs: PageInputs, channel: str, ratios: Mapping[str, Mapping], flagged: set, few: set[str]
+    inputs: PageInputs,
+    channel: str,
+    ratios: Mapping[str, Mapping],
+    flagged: set,
+    few: set[tuple[str, str]],
 ) -> str:
     """Return why the strongest squares no check names are not named; empty without any.
 
-    ``few`` are the channels whose repeats have too few images to judge their focus.
+    ``few`` are the conditions and channels in which a repeat has too few images to judge its focus.
     """
-    found: dict[str, list[str]] = defaultdict(list)
+    found: dict[tuple[str, str], list[str]] = defaultdict(list)
     for measure, of in ratios.items():
         for (condition, repeat, name), (_, ratio) in sorted(of.items()):
             key = condition, repeat, name
             if name != channel or abs(math.log2(ratio)) < _STRONG or (measure, key) in flagged:
                 continue
             place = ", ".join((inputs.condition(condition), inputs.repeat(condition, repeat)))
-            found[measure].append(say("square", place=place, ratio=ratio))
+            kind = "focus_few" if measure == "focus" and (condition, channel) in few else measure
+            found[measure, kind].append(say("square", place=place, ratio=_shown(ratio)))
     columns, lines = say("columns"), []
-    reasons = say("unnamed", least=inputs.findings.intensity.settings.min_images)
-    for measure, places in found.items():
-        kind = "focus_few" if measure == "focus" and channel in few else measure
+    least = inputs.findings.intensity.settings.min_images
+    reasons = say("unnamed", least=least, limit=REPEAT_LESS_SHARP_SHARE)
+    for (measure, kind), places in found.items():
         why = reasons.get(kind, reasons["other"])
         lines.append(f"{columns[measure].capitalize()}: {named(places)}. {why}")
     return "".join(map(note_html, lines))
@@ -173,14 +191,14 @@ def _one_channel(
         counted[condition].add(repeat)
     plot += comment
     legend = repeat_ratios(channel, 2**_STRONG, {c: len(r) for c, r in counted.items()})
-    return figure_html(plot, legend_html(say("how"), legend), data=csv_text(saved))
+    return figure_html(_key() + plot, legend_html(say("how"), legend), data=csv_text(saved))
 
 
 def repeat_map(inputs: PageInputs) -> str:
     """Return the map of every channel, one tab each; empty without two repeats to compare."""
     values, least = _values(inputs), inputs.findings.intensity.settings.min_images
     ratios = {name: _ratios(of) for name, of in values.items()}
-    few = {channel for (_, _, channel), of in values["focus"].items() if len(of) < least}
+    few = {(c, channel) for (c, _, channel), of in values["focus"].items() if len(of) < least}
     flagged = _flagged(inputs)
     panels = [
         (channel, drawn)

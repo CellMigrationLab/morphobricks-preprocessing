@@ -2,12 +2,12 @@
 
 follows_least = "the image these outlines follow least"
 no_channel_clearly_differs = "no channel clearly differs inside these outlines"
-doubt_another_mask_image = "in doubt: another mask of this image does not match it"
+doubt_another_mask_image = "look: another mask of this image does not match it"
 astray_line = """
 {path}: {mask}. In {channel} the average brightness (of a reduced picture) is {inside} inside the outlines and
 {outside} outside. In the other {n}: {others_inside} inside and {others_outside} outside."""
 these_images = "in {count} of these images"
-astray_doubt = " Doubt also {sorted} {where}: no clear match with their channel either."
+astray_doubt = " Look also at {sorted} {where}: they do not clearly match their channel either."
 colour = ", in colour"
 other_image = "the other image"
 half_of_the_others = "at least half of the other images"
@@ -45,13 +45,19 @@ conditions_left_out = """
  {n} of {masked} conditions with masks are shown, for want of room or because no picture could
 be made; without one: {without}."""
 look_objects = """
-Look for outlines of {objects} that are merged, split, missing or drawn on the background."""
+Look for {objects} that are merged, split, missing or outlined on the background. If another channel
+shows their border better, judge them there."""
 above = "Its pictures are above, at the start of this section."
 drawn_on = """
 Drawn here: {each}. The description does not say from which channel {n:this mask was/these masks were} made, so the
 channel in which they stand out most is shown."""
 drawn_on_one = "{mask} on {channel}"
-masks_drawn = "The outlines of the masks, on one image of each condition"
+lines_title = "Outlines of {masks} {where}"
+tint_title = "What {masks} leaves out {where}"
+where.doubt = "on the images a check names, then on one image of each condition"
+where.each = "on one image of each condition"
+where.one = "on one image"
+see_missing = "Missing outlines: see the next section."
 look_how = ["The tint is what the mask file leaves out.", """
 The lines are the outlines of the mask file, drawn on the channel named above the pictures. An
 outline that follows its object lies on its edge."""]
@@ -60,7 +66,7 @@ look_regions = "Look for tissue that is left out, and for background that is tak
 look_cores = """
 In {cores}, look for dirt with a number, two cores with one number, and one core with two
 numbers."""
-objects_shown_middle_image = "Objects are shown on the middle of the image, regions on the whole image."
+objects_shown_middle_image = "Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image."
 compared = " {compared:,} of {images:,} images were compared with their outlines"
 compared_all = "; the mask step compares them all."
 picture_range = "{legend} Each picture has its own display range."
@@ -76,7 +82,7 @@ mask step again.""",
 ]
 
 [empty_images]
-title = "No outline in {n:,} {n:image/images} ({masks})"
+title = "No outline in {n:,} {n:image/images} ({masks}){names}"
 found = "Other images have outlines in this mask."
 steps = [
     "Is the image really empty? Open it with its mask.",

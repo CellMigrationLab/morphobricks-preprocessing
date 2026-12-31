@@ -108,11 +108,15 @@ def _metric_panel(
         how += drawn_note(drawn, total, left_out, "planes") + say("qc_plot_file")
         marks = [m for m, seen in (("blocks", parts), ("log", info.log_scale)) if seen]
         figure = points(
-            f"{info.name}, {channel}", cluster_sizes(clusters, info.log_scale), marks, ("plane", "")
+            f"{info.name}, {channel}",
+            cluster_sizes(clusters, info.log_scale),
+            marks,
+            ("plane", ""),
+            drawn < total,
         )
         named = {p.name for k in clusters for p in k.points}
         figure += planes(len(named), sum(len(k.points) for k in clusters))
-        block = figure_block(figure_id, legend_html(how, figure))
+        block = figure_block(figure_id, legend_html(how, figure)) if total > 1 else ""
         tabs.append((channel, block + _qc_table(clusters)))
     link = csv_link(inputs, IMAGE_QC_FILENAME, say("qc_all"))
     return head + tabs_html(f"qc-{metric}", tabs, "Channels") + link

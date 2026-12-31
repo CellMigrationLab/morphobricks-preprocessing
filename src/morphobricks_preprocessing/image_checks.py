@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 
 from ._report_text import texts
 from .image_channels import exchanged_channels
+from .image_check_limits import LESS_SHARP_SHARE
 from .image_checks_model import CheckResult, Flag, Pair, result_of
 from .image_focus import focus_checks
 from .image_groups import UNAVAILABLE, UNLIKE, single_images, unlike_others
@@ -32,6 +33,7 @@ from .report_page_model import About, Action, PageInputs
 say = texts("image_findings")
 NO_CONTENT = "no_content"
 KEPT = "image_checks"
+STANDING = "standing"
 
 
 TURNED = 2.0
@@ -149,7 +151,7 @@ def finding(result: CheckResult, body: str = "") -> Action | None:
 
 def beside_text(result: CheckResult) -> str:
     """Return what to read beside a result, also when it named nothing; "" for most checks."""
-    return say("beside").get(result.code, "")
+    return say("beside", sharp=100 * LESS_SHARP_SHARE).get(result.code, "")
 
 
 def set_apart(inputs: PageInputs) -> set[str]:
@@ -169,8 +171,10 @@ def set_apart(inputs: PageInputs) -> set[str]:
 
 def standing(inputs: PageInputs) -> list[StandOut]:
     """Return the images much brighter or dimmer than the others of their repeat."""
-    intensity = inputs.findings.intensity
-    return [] if intensity is None else standing_out(intensity)
+    if STANDING not in inputs.kept:
+        intensity = inputs.findings.intensity
+        inputs.kept[STANDING] = [] if intensity is None else standing_out(intensity)
+    return inputs.kept[STANDING]
 
 
 def not_checked_texts(result: CheckResult) -> tuple[str, ...]:

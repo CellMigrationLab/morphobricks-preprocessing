@@ -169,9 +169,14 @@ def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
     if not groups:
         return ""
     least = inputs.findings.intensity.settings.min_images
+    every = {f.labels[0] for f in inputs.manifest.files}
     where = "; ".join(
         f"{named([m.mask for m in those])} in "
-        + named([f"{inputs.condition(c)} ({_usable(those, c)})" for c in conditions])
+        + (
+            say("every_condition")
+            if every <= set(conditions)
+            else named([f"{inputs.condition(c)} ({_usable(those, c)})" for c in conditions])
+        )
         for conditions, those in groups.items()
     )
     return say("not_checked_why", where=where, least=least)
@@ -252,7 +257,7 @@ def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
             say(
                 "table_note",
                 limits=limit_text(inputs.limits),
-                unused=say("not_used", clear_stain_limit=inputs.limits.clear_stain_limit) + never,
+                unused=say("not_used") + never,
             )
         )
     )
