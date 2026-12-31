@@ -453,6 +453,7 @@ for reason in field.left_out:
 | `outlines_without_partner` | Many outlines without a partner, such as cells without a nucleus: at least `unmatched_outlines_limit`, and at least `image_fold_limit` times their share in those images. |
 | `not_compared_yet` | A note (`warning` is false): too few images of this condition and repeat, as in a new condition. |
 | `left_out` | Your own limits leave the image out. |
+| `no_limit_set`, `limits_not_for_z_stacks` | Said at the start: your `[live]` settings name channels but set no limit, so nothing is left out; the experiment has Z-stacks, which your limits never leave out. |
 | `W_AXIS_UNCALIBRATED`, `first_images_not_compared`, `first_masks_not_counted` | Said at the start: no pixel size in micrometres; the first run was made with another version; the masks of the first images were not counted. |
 
 - An image is compared with the first run and the images registered so far, of the same condition and
@@ -464,6 +465,8 @@ for reason in field.left_out:
 - To leave out poor images automatically, set limits in the
   [`[live]` section](settings.md#limits-for-a-running-acquisition-live) of your settings file. The
   image stays in the experiment: exclude it yourself from the run of the whole experiment.
+- No message names a blurred image, and a blur that hardly changes how bright the image is gives no
+  message at all; a sharpness limit of your own, `min_laplacian_variance` in that section, finds it.
 - Differences between repeats and conditions, uneven light and the final outliers need every image:
   read them in the report of the whole run.
 
