@@ -352,8 +352,9 @@ def steps_part(inputs: PageInputs, figures: Figures) -> Part:
     head = (*say("unit_columns"), *say("step_columns"))
     shown = [[row[i] for i in keep] for row in rows]
     table = table_html([head[i] for i in keep], shown, numeric=(3,))
-    said = [say("step", what=head[i].capitalize(), values=", ".join(sorted({r[i] for r in rows})))
-            for i in steps if len({r[i] for r in rows}) <= 3]  # fmt: skip
+    known = {i: {step for row in rows for step in row[i].split(", ")} for i in steps}
+    said = [say("step", what=head[i].capitalize(), values=", ".join(sorted(v)))
+            for i, v in known.items() if len(v) <= 3]  # fmt: skip
     return Part(" ".join(said), table if columns else "", details=step_tables_html(report))
 
 

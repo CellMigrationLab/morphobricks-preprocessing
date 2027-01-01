@@ -131,7 +131,8 @@ def test_plain_stacks_never_name_their_axes(tmp_path, writer, roles):
     assert not found.is_error and found.paths == ("a.tif",)
     assert axes_ok(review) and review.axes_from == {"a.tif": "confirmed"}
     assert review.confirmed_files == ("a.tif",)
-    assert f"header {meta.axes}, confirmed {roles}: a.tif" in found.message
+    header = meta.axes.replace("Q", "?")  # Q is the reader's own letter
+    assert f"header {header}, confirmed {roles}: a.tif" in found.message
     assert "read with the roles you confirmed" in found.message
     # The run manifest (version 1) has no axes_from field: the message must not claim it.
     assert "manifest" not in found.message

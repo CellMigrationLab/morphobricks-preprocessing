@@ -71,9 +71,11 @@ def split_files(inputs: PageInputs) -> list[Action]:
     for key, token in (("one_file_per_time_point", _TIME), ("one_file_per_slice", _SLICE)):
         if apart := series_of(paths, token):
             images = tuple(path for those in apart for path in those)
+            whole = len(images) == len(paths)
+            which = say("every_one") if whole else say("so_many", n=len(images))
             found.append(
                 Action(
-                    **say(key, n=len(images), apart=len(apart)),
+                    **say(key, which=which, apart=len(apart)),
                     about=About(key, images=images),
                     compare=False,
                 )
@@ -168,10 +170,13 @@ def listed_time_points(inputs: PageInputs) -> set[str]:
     return {i.path for i in standing_out(intensity) if i.path in moving}
 
 
-def series_card(found: Sequence[StandOut], total: int, unseen: str = "") -> list[Action]:
+def series_card(
+    found: Sequence[StandOut], total: int, unseen: str = "", drawn: bool = True
+) -> list[Action]:
     """Return the note on time points far from the rest of their repeat; none without any.
 
-    ``unseen`` names their recordings that the card on films has no room for.
+    ``unseen`` names their recordings that the card on films has no room for; ``drawn``: the
+    section has graphs of them, which films of Z-stacks do not.
     """
     if not found:
         return []
@@ -189,7 +194,7 @@ def series_card(found: Sequence[StandOut], total: int, unseen: str = "") -> list
         Action(
             **say("time_points", n=len(found), total=total),
             steps=(
-                say("see_films")
+                (say("see_films") if drawn else say("open_films"))
                 + (say("no_room", unseen=unseen) if unseen else "")
                 + say("one_unlike"),
                 say("keep"),

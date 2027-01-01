@@ -105,7 +105,7 @@ def _metric_panel(
         drawn, total, left_out = figures.add(
             figure_id, f"{info.name}, {channel}", clusters, info.log_scale
         )
-        how = say("qc_plot") + (say("qc_plot_log") if info.log_scale else say("qc_plot_linear"))
+        how = say("qc_plot") + (say("qc_plot_log") if info.log_scale else "")
         if parts := any(p.in_blocks for k in clusters for p in k.points):
             how += say("qc_plot_squares")
         how += drawn_note(drawn, total, left_out, "planes") + say("qc_plot_file")

@@ -20,11 +20,11 @@ from .image_focus import sharpness_by_group
 from .image_groups import Values, measured
 from .report_kit import legend_html, note_html, tabs_html
 from .report_page_design import channel_orders, named
-from .report_page_findings import recorded_value, warned_channels
+from .report_page_findings import recorded_value
 from .report_page_legends import repeat_ratios
 from .report_page_marks import csv_text, figure_html, number, svg_html, text_mark, tip_attribute
 from .report_page_model import PageInputs
-from .report_page_one_image import of_named_images, own_differences, own_shifts
+from .report_page_one_image import of_named_images, own_channels
 from .report_page_repeats import HIGH, LOW, MEDIAN, named_repeats
 
 say = texts("repeat_map")
@@ -72,10 +72,10 @@ def _ratios(values: Values) -> dict[tuple, tuple[float, float]]:
 
 def _flagged(inputs: PageInputs) -> set[tuple[str, tuple[str, str, str]]]:
     """Return what the checks name: ``(measure, (condition, repeat, channel))``."""
-    intensity, found = inputs.findings.intensity, set()
+    intensity, explained, found = inputs.findings.intensity, of_named_images(inputs), set()
     for channel in intensity.channel_ids:
         for name in ("brightness", "brightest"):
-            for place in named_repeats(intensity, channel, _BRIGHT[name]):
+            for place in named_repeats(intensity, channel, _BRIGHT[name], explained):
                 found.add((name, (*place, channel)))
     labels = {f.relative_path: f.labels for f in inputs.manifest.files}
     for flag in image_checks(inputs).repeats_less_sharp.flags:
@@ -124,6 +124,7 @@ def _comment(
     ``few`` are the conditions and channels in which a repeat has too few images to judge its focus.
     """
     found: dict[tuple[str, str], list[str]] = defaultdict(list)
+    explained = of_named_images(inputs)
     for measure, of in ratios.items():
         for (condition, repeat, name), (_, ratio) in sorted(of.items()):
             key = condition, repeat, name
@@ -131,6 +132,8 @@ def _comment(
                 continue
             place = ", ".join((inputs.condition(condition), inputs.repeat(condition, repeat)))
             kind = "focus_few" if measure == "focus" and (condition, channel) in few else measure
+            if (condition, channel, _BRIGHT.get(measure)) in explained:
+                kind = "by_image"
             found[measure, kind].append(say("square", place=place, ratio=_shown(ratio)))
     columns, lines = say("columns"), []
     least = inputs.findings.intensity.settings.min_images
@@ -209,11 +212,7 @@ def repeat_map(inputs: PageInputs) -> str:
             )
         )
     ]
-    warned = warned_channels(inputs, inputs.findings.intensity)
-    warned += sorted({place[2] for _, place in flagged})
-    single = of_named_images(inputs)  # a difference that one image makes warns of that image
-    own = {c.channel for c in own_differences(inputs)} | {s.channel for s in own_shifts(inputs)}
-    warned = [c for c in warned if c in own or c not in {channel for _, channel, _ in single}]
+    warned = [*own_channels(inputs), *sorted({place[2] for _, place in flagged})]
     return tabs_html("repeat-map", panels, "Channels", warned) if panels else ""
 
 

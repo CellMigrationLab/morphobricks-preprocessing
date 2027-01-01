@@ -190,6 +190,8 @@ def axis_check_issues(
             groups.setdefault((meta.axes, mapping.roles_string), []).append((meta, mapping))
         parts = []
         for (axes, roles), members in sorted(groups.items()):
+            if code == AXES_NOT_NAMED:
+                axes = axes.replace("Q", "?")  # Q is the reader's letter for an axis without a name
             text = (
                 f"header {axes}, confirmed {roles}: {_some([m.relative_path for m, _ in members])}"
             )

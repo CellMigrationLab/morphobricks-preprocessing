@@ -49,7 +49,7 @@ def _z_step(entry: FileEntry) -> tuple[str, str]:
     for size in entry.pixel_sizes:
         if size.role == "Z" and size.micrometers() is not None:
             source = say("stated_you") if size.source == STATED else say("image_file")
-            return f"{size.value:g} {size.unit}", source
+            return f"{size.micrometers():.4g} µm", source
     if step_in_pixels(entry):
         return say("pixels")
     return say("not_known")
@@ -61,7 +61,8 @@ def _z_step(entry: FileEntry) -> tuple[str, str]:
 def stacks_part(inputs: PageInputs, figures: object = None) -> Part:
     """Return the Z-stacks' numbers and pictures, and the pictures as data for the mask step."""
     stacks = volumes(inputs)
-    details = note_html(copies_text(inputs)) + note_html(say("every_plane"))
+    details = note_html(copies_text(inputs))
+    details += f"<h3>{say('stacks_title')}</h3>{note_html(say('every_plane'))}"
     details += note_html(_next_tool(inputs))
     details += table_html(
         say("columns"),

@@ -26,5 +26,5 @@ The share of tissue is measured on the image itself, not on a tissue mask, so th
 differ."""
 least_tissue = ["The image with the least tissue", "The image"]
 strip_value = "number of outlines of {name}"
-one = "{n} outlines of {name} in the image"
+one = "{n} {count:outline/outlines} of {name} in the image"
 usual_many = "Outlines of {name} in the middle image of a condition: {low} to {high}"

@@ -8,7 +8,7 @@ Pure: nothing is measured here. :func:`apart` alone says which repeat stands apa
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from statistics import median
 
 import numpy as np
@@ -69,13 +69,21 @@ def measures_note(intensity: IntensityReport) -> str:
     )
 
 
-def named_repeats(intensity: IntensityReport, channel: str, statistic: str) -> set[tuple[str, str]]:
+def named_repeats(
+    intensity: IntensityReport,
+    channel: str,
+    statistic: str,
+    explained: Collection[tuple[str, str, str]] = (),
+) -> set[tuple[str, str]]:
     """Return the ``(condition, repeat)`` pairs named as different in one measurement.
 
+    Not those of ``explained``: a named image makes them (:mod:`.report_page_one_image`).
     The one that stands apart (:func:`apart`), else both ends: which is unusual is then not known.
     """
     found, limit = set(), intensity.settings.repeat_fold_limit
     for c in intensity.comparisons:
+        if (c.condition, c.channel, c.statistic) in explained:
+            continue
         if (c.channel, c.statistic) == (channel, statistic) and intensity.is_named(c):
             one = apart(c, limit)
             found |= {(c.condition, r) for r in ((one,) if one else (c.lowest, c.highest)) if r}
@@ -189,8 +197,13 @@ def coverage(intensity: IntensityReport) -> tuple[set[str], list[tuple[str, str,
     return compared, missing
 
 
-def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
+def comparisons_table(
+    inputs: PageInputs,
+    intensity: IntensityReport,
+    explained: Collection[tuple[str, str, str]] = (),
+) -> str:
     """Return the table of every comparison with a ratio, the largest first."""
+    flagged = say("flagged")
     found = [c for c in intensity.comparisons if c.fold is not None]
     found.sort(key=lambda c: (-(c.fold or 0), c.condition, c.channel, c.statistic))
     rows = [
@@ -201,7 +214,13 @@ def comparisons_table(inputs: PageInputs, intensity: IntensityReport) -> str:
             fold_text(c, intensity.settings.repeat_fold_limit),
             repeat_value(inputs, c, c.lowest),
             repeat_value(inputs, c, c.highest),
-            "yes" if intensity.is_named(c) else "no",
+            flagged[
+                "by_image"
+                if (c.condition, c.channel, c.statistic) in explained
+                else "yes"
+                if intensity.is_named(c)
+                else "no"
+            ],
         )
         for c in found
     ]

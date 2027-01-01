@@ -25,6 +25,9 @@ partner_note = """
 Some can be real; many can mean that one of the two segmentations missed objects or found false
 ones. Open a few images with their masks."""
 mask_types_suggested_kinds = "Mask types (suggested kinds)"
+over_time = """
+In a film, the objects of every time point are added up: an object seen at 10 time points counts 10
+times."""
 relationships_found = "Relationships found"
 none_no_mask_type = "None: no mask type is inside or grouped by another."
 two_segmentations_same_objects = "Two segmentations of the same objects"

@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 NOTHING, CHECK, PARTLY, NOT_CHECKED = "ok", "check", "partial", "none"
-"""The marks, kinds of :data:`.report_kit.CHIPS`: nothing to check, please check, partly checked,
+"""The marks, kinds of :data:`.report_kit.CHIPS`: nothing found, please check, partly checked,
 not checked."""
 
 

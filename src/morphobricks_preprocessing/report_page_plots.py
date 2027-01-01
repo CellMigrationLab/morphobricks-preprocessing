@@ -139,14 +139,13 @@ def strip_figure(
     clusters: Sequence[Cluster],
     cap: int,
     log: bool = False,
-    zero: bool = False,
 ) -> tuple[dict, int, int]:
     """Return a strip figure's specification, the points it draws and the points it holds.
 
     ``clusters`` are drawn in the given order, grouped by condition. ``cap`` is the budget of
     points of this figure (at most :data:`MAX_POINTS`). Non-finite values are never drawn
     (a blank value is counted by the caller, never drawn as 0); a log figure leaves out
-    values that are not positive, and its caller says so. ``zero`` starts the axis at 0. With more
+    values that are not positive, and its caller says so. With more
     points than ``cap``, each cluster is its :func:`summary` and only flagged points are drawn.
     """
     usable = [_usable(k, log) for k in clusters]
@@ -157,7 +156,7 @@ def strip_figure(
     chosen, left_out = allocate(named, cap)
     conditions = list(dict.fromkeys(k.condition for k in clusters))
     colours = condition_colours(conditions)
-    spec: dict = {"id": figure_id, "ylabel": ylabel, "log": log, "zero": zero}
+    spec: dict = {"id": figure_id, "ylabel": ylabel, "log": log}
     spec |= {"clusters": [], "conditions": []}
     xs: dict[str, list[float]] = {c: [] for c in conditions}
     points = {"x": [], "y": [], "cluster": [], "name": [], "note": [], "flag": [], "block": []}
@@ -282,7 +281,6 @@ class Figures:
         ylabel: str,
         clusters: Sequence[Cluster],
         log: bool = False,
-        zero: bool = False,
     ) -> tuple[int, int, int]:
         """Add a strip figure within the remaining budget.
 
@@ -290,7 +288,7 @@ class Figures:
         page's figures together never draw more than its budget.
         """
         cap = min(self.budget, self.most)
-        spec, drawn, total = strip_figure(figure_id, ylabel, clusters, cap, log, zero)
+        spec, drawn, total = strip_figure(figure_id, ylabel, clusters, cap, log)
         self.budget = max(0, self.budget - drawn)
         self.specs.append(spec)
         return drawn, total, spec["flagged_left_out"]

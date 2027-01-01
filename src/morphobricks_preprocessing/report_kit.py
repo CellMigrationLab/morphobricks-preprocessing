@@ -34,7 +34,7 @@ say = texts("common")
 # The findings and coverage words of design section 3, with MorphoCoverage's chip kinds and
 # markers (``_style.Status``).
 CHIPS = {
-    "ok": ("ok", "✅", say("no_warnings")),
+    "ok": ("ok", "✅", say("nothing_found")),
     "look": ("na", "", say("nothing_found")),
     "check": ("caution", "⚠️", say("please_check")),
     "problem": ("problem", "❌", "Problem"),

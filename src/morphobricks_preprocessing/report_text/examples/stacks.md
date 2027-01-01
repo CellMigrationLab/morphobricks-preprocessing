@@ -210,21 +210,21 @@ drug | day3 | not described | Tubulin | none | 2
 
 ## Are the Z step and time step the same in all imaging units? ⚠️ Please check
 
-2 things to check: Give the Z step: 1 of 12 Z-stacks has none; the distance between slices (Z step) differs. Z step: 1 micrometre, 1 micrometre, not recorded, 2 micrometres.
+2 things to check: Give the Z step: 1 of 12 Z-stacks has none; the distance between slices (Z step) differs. Z step: 1 µm, 2 µm, not recorded.
 
 condition | biological repeat | well or dish | images | Z step
 
-DMSO | day1 | not described | 2 | 1 micrometre, not recorded
+DMSO | day1 | not described | 2 | 1 µm, not recorded
 
-DMSO | day2 | not described | 2 | 1 micrometre
+DMSO | day2 | not described | 2 | 1 µm
 
-DMSO | day3 | not described | 2 | 2 micrometres
+DMSO | day3 | not described | 2 | 2 µm
 
-drug | day1 | not described | 2 | 1 micrometre
+drug | day1 | not described | 2 | 1 µm
 
-drug | day2 | not described | 2 | 1 micrometre
+drug | day2 | not described | 2 | 1 µm
 
-drug | day3 | not described | 2 | 2 micrometres
+drug | day3 | not described | 2 | 2 µm
 
 ### What to do
 
@@ -258,7 +258,7 @@ What to do next
 
 ### Z step
 
-- Z step: 11 of 12 Z-stacks recorded (1 micrometre to 2 micrometres). Images and conditions are compared within 1%; planes are evenly spaced when every distance is within 5% of the mean
+- Z step: 11 of 12 Z-stacks recorded (1 µm to 2 µm). Images and conditions are compared within 1%; planes are evenly spaced when every distance is within 5% of the mean
 
 - DMSO/day1/stack_0.ome.tif: no Z step recorded
 
@@ -266,29 +266,29 @@ image | slices | Z step | from | spacing
 
 DMSO/day1/stack_0.ome.tif | 9 | not recorded | none | plane positions not recorded
 
-DMSO/day1/stack_3.ome.tif | 9 | 1 micrometre | image metadata | plane positions not recorded
+DMSO/day1/stack_3.ome.tif | 9 | 1 µm | image metadata | plane positions not recorded
 
-DMSO/day2/stack_1.ome.tif | 9 | 1 micrometre | image metadata | plane positions not recorded
+DMSO/day2/stack_1.ome.tif | 9 | 1 µm | image metadata | plane positions not recorded
 
-DMSO/day2/stack_4.ome.tif | 9 | 1 micrometre | image metadata | plane positions not recorded
+DMSO/day2/stack_4.ome.tif | 9 | 1 µm | image metadata | plane positions not recorded
 
-DMSO/day3/stack_2.ome.tif | 9 | 2 micrometres | image metadata | plane positions not recorded
+DMSO/day3/stack_2.ome.tif | 9 | 2 µm | image metadata | plane positions not recorded
 
-DMSO/day3/stack_5.ome.tif | 9 | 2 micrometres | image metadata | plane positions not recorded
+DMSO/day3/stack_5.ome.tif | 9 | 2 µm | image metadata | plane positions not recorded
 
-drug/day1/stack_0.ome.tif | 9 | 1 micrometre | image metadata | plane positions not recorded
+drug/day1/stack_0.ome.tif | 9 | 1 µm | image metadata | plane positions not recorded
 
-drug/day1/stack_3.ome.tif | 9 | 1 micrometre | image metadata | plane positions not recorded
+drug/day1/stack_3.ome.tif | 9 | 1 µm | image metadata | plane positions not recorded
 
-drug/day2/stack_1.ome.tif | 9 | 1 micrometre | image metadata | plane positions not recorded
+drug/day2/stack_1.ome.tif | 9 | 1 µm | image metadata | plane positions not recorded
 
-drug/day2/stack_4.ome.tif | 9 | 1 micrometre | image metadata | plane positions not recorded
+drug/day2/stack_4.ome.tif | 9 | 1 µm | image metadata | plane positions not recorded
 
-drug/day3/stack_2.ome.tif | 9 | 2 micrometres | image metadata | plane positions not recorded
+drug/day3/stack_2.ome.tif | 9 | 2 µm | image metadata | plane positions not recorded
 
-drug/day3/stack_5.ome.tif | 9 | 2 micrometres | image metadata | plane positions not recorded
+drug/day3/stack_5.ome.tif | 9 | 2 µm | image metadata | plane positions not recorded
 
-The Z step is read from the image metadata or stated by you, never guessed. Steps within 1% of each other count as the same; images and conditions with different steps are the warning different_z_steps (the run goes on). The slice positions (OME PositionZ) only tell whether the slices are evenly spaced: every distance within 5% of the mean.
+The Z step is read from the image metadata or stated by you, never guessed. Steps within 1% of each other count as the same; different steps give a warning, and the run goes on. The slice positions (OME PositionZ) only tell whether the slices are evenly spaced: every distance within 5% of the mean.
 
 ## Are my repeats and conditions imaged alike? ➖ Partly checked
 
@@ -314,13 +314,13 @@ This assumes: all repeats were imaged with the same settings, which this page ca
 
 ### How bright the images of each condition are
 
-condition | pixel size | Z step | Tubulin: middle brightness | Tubulin: brightest pixels
+condition | pixel size | Z step | Tubulin: middle brightness, sum of slices | Tubulin: brightest pixels, sum of slices
 
 DMSO | 0.5 x 0.5 µm, not recorded | 3 different values | 1,815 | 5,916
 
 drug | 0.5 x 0.5 µm | 1 µm, 2 µm | 1,818 | 5,898
 
-Settings that differ between images, and the middle image's brightness. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+The settings in the table are those that differ between images. The brightness is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
 Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
@@ -334,11 +334,11 @@ The focus of the repeats was not judged everywhere: the slices of a Z-stack that
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 For a figure legend
 
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, flagged from 1.5-fold; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
 
 **Every comparison**
 
@@ -414,7 +414,7 @@ Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biol
 
 Not checked: the slices of a Z-stack that are out of focus hide a blur in their sum.
 
-## Is the signal too bright or cut off? ✅ Nothing to check
+## Is the signal too bright or cut off? ✅ Nothing found
 
 Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0 (12 of 12 images). Whether the signal is too weak was not checked.
 
@@ -432,7 +432,7 @@ Not checked: too few images in each biological repeat to compare one with the ot
 
 Tubulin
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged: 0 images
+dimmer brighter than the middle image of its condition (ends: 2.4× or more)
 
 **Legend: Tubulin: middle brightness of each image, compared within each condition**
 
@@ -534,6 +534,8 @@ Not found: a slice that is dark at two time points in a row, and in a Z-stack wi
 
 Neighbouring slices with exactly the same pixels: in 1 Z-stack. Empty slices, of one single value, are not counted, and neighbouring time points are not compared.
 
+### Can every slice of the Z-stacks be read?
+
 Every slice of every Z-stack was opened in this run, in every channel and at every time point, and all of them could be read. This says that the files open, not that the Z-stacks are complete or good.
 
 No next tool was named for this run, so whether it takes Z-stacks was not checked. Few MorphoBricks tools take Z-stacks; the others refuse a run that holds them.
@@ -542,27 +544,27 @@ Z-stack | height × width (pixels) | size of a pixel | slices | Z step | Z step 
 
 DMSO/day1/stack_0.ome.tif | 160 × 160 | not known | 9 | not known | - | 1 | 1 | 9 | 2 shown
 
-DMSO/day1/stack_3.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 micrometer | image file | 1 | 1 | 9 | 2 shown
+DMSO/day1/stack_3.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 µm | image file | 1 | 1 | 9 | 2 shown
 
-DMSO/day2/stack_1.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 micrometer | image file | 1 | 1 | 9 | 2 shown
+DMSO/day2/stack_1.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 µm | image file | 1 | 1 | 9 | 2 shown
 
-DMSO/day2/stack_4.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 micrometer | image file | 1 | 1 | 9 | 2 shown
+DMSO/day2/stack_4.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 µm | image file | 1 | 1 | 9 | 2 shown
 
-DMSO/day3/stack_2.ome.tif | 160 × 160 | 0.5 µm | 9 | 2 micrometer | image file | 1 | 1 | 9 | 2 shown
+DMSO/day3/stack_2.ome.tif | 160 × 160 | 0.5 µm | 9 | 2 µm | image file | 1 | 1 | 9 | 2 shown
 
-DMSO/day3/stack_5.ome.tif | 160 × 160 | 0.5 µm | 9 | 2 micrometer | image file | 1 | 1 | 9 | 2 shown
+DMSO/day3/stack_5.ome.tif | 160 × 160 | 0.5 µm | 9 | 2 µm | image file | 1 | 1 | 9 | 2 shown
 
-drug/day1/stack_0.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 micrometer | image file | 1 | 1 | 9 | 2 shown
+drug/day1/stack_0.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 µm | image file | 1 | 1 | 9 | 2 shown
 
-drug/day1/stack_3.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 micrometer | image file | 1 | 1 | 9 | 2 shown
+drug/day1/stack_3.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 µm | image file | 1 | 1 | 9 | 2 shown
 
-drug/day2/stack_1.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 micrometer | image file | 1 | 1 | 9 | 2 shown
+drug/day2/stack_1.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 µm | image file | 1 | 1 | 9 | 2 shown
 
-drug/day2/stack_4.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 micrometer | image file | 1 | 1 | 9 | 2 shown
+drug/day2/stack_4.ome.tif | 160 × 160 | 0.5 µm | 9 | 1 µm | image file | 1 | 1 | 9 | 2 shown
 
-drug/day3/stack_2.ome.tif | 160 × 160 | 0.5 µm | 9 | 2 micrometer | image file | 1 | 1 | 9 | 2 shown
+drug/day3/stack_2.ome.tif | 160 × 160 | 0.5 µm | 9 | 2 µm | image file | 1 | 1 | 9 | 2 shown
 
-drug/day3/stack_5.ome.tif | 160 × 160 | 0.5 µm | 9 | 2 micrometer | image file | 1 | 1 | 9 | 2 shown
+drug/day3/stack_5.ome.tif | 160 × 160 | 0.5 µm | 9 | 2 µm | image file | 1 | 1 | 9 | 2 shown
 
 ### What do the Z-stacks look like?
 
@@ -690,7 +692,7 @@ Maximum projection stack_5.ome.tif · grey range 191 to 1,619 · Maximum over Z 
 
 How to read this
 
-To recognise each Z-stack. The maximum projection is the brightest value through all slices. For orientation only: nothing was measured on the pictures, and each has its own display range. Masks are drawn in colour on the slice, not on the maximum projection. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+To recognise each Z-stack. The maximum projection is the brightest value through all slices. For orientation only: nothing was measured on the pictures. Masks are drawn in colour on the slice, not on the maximum projection. Each picture has its own display range, so a weak stain can look as bright as a strong one.
 
 For a figure legend
 

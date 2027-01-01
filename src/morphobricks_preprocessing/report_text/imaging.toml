@@ -36,8 +36,14 @@ background_why = """
  Another exposure, laser or lamp power, gain or camera offset does this, and so can haze, unbound
 stain or a sample that fills the image. Such a difference is in every brightness you measure, and
 can look like an effect of the condition."""
+sum_of_slices = ", sum of slices"
 pictures_title = "The middle image of each condition"
-brightness_columns = ["{channel}: {middle}", "{channel}: brightest pixels"]
+brightness_columns = ["{channel}: {middle}{sums}", "{channel}: brightest pixels{sums}"]
+imaging_settings = "The settings in the table are those that differ between images. "
+imaging_note = """
+{settings}The brightness is that of the middle image. A difference between
+conditions can come from the microscope, the staining or the condition. The exposure, the laser power
+and the gain are not read from the files: compare them yourself."""
 
 [background_card]
 title = "The background of {channel} differs between conditions"

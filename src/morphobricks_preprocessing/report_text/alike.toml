@@ -1,10 +1,6 @@
 # The section on the repeats and the conditions.
 
 imaging_title = "How bright the images of each condition are"
-imaging_note = """
-Settings that differ between images, and the middle image's brightness. A difference between
-conditions can come from the microscope, the staining or the condition. The exposure, the laser power
-and the gain are not read from the files: compare them yourself."""
 how = """
 Each repeat's value is the mean of its images' values, for the middle brightness and for the
 brightest pixels (for a stain that covers less than half of an image). {intensity} Named from
