@@ -357,7 +357,7 @@ def _sharded(array: Path, layout: CopyLayout, dtype: np.dtype) -> ArrayWriter:
             "fill_value": False if dtype.kind == "b" else 0,
             "codecs": [{"name": "sharding_indexed", "configuration": sharding}],
             "dimension_names": [role.lower() for role in layout.axes],
-            "attributes": {},
+            "attributes": {"morphobricks": {"image_bank": True}},
         },
     )
     return ArrayWriter(array, layout.shape, chunks, _stored(dtype), per_shard)

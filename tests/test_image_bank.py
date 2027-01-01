@@ -332,6 +332,38 @@ def test_a_large_mask_stays_within_the_memory_limit_or_is_refused_first(tmp_path
 
 
 @needs_zarr3
+@pytest.mark.parametrize("compression", ["zstd", "packbits"])
+def test_a_mask_that_has_no_windows_is_read_whole_or_left_out_alone(tmp_path, compression):
+    made = experiment(tmp_path, "YX", (1500, 1100), np.uint8, {"cells": ("instances", np.uint16)})
+    path = tmp_path / "masks" / "cells" / "ctrl" / "rep1" / "a.tif"
+    stored = tifffile.imread(path)
+    tifffile.imwrite(path, stored, photometric="minisblack", compression=compression)
+    result = run_experiment(output_folder=made.output, mode=BANK)
+    assert result.image_bank, [i.message for i in result.issues]
+    bank = ImageBank.open(made.output)
+    assert np.array_equal(bank.read(IMAGES[0]).outlines["cells"], stored)
+    (issue,) = writer.write_bank(made.output, 4 * 2**20)
+    assert issue.code == "image_bank_without_outlines" and len(issue.paths) == 1
+    assert issue.paths[0].startswith("cells/ctrl/rep1/a.tif (")
+    bank = ImageBank.open(made.output)
+    assert bank.read(IMAGES[0], window=(0, 9, 0, 9)).left_out == ("cells",)
+    assert "cells" in bank.read(IMAGES[1], window=(0, 9, 0, 9)).outlines
+
+
+@needs_zarr3
+def test_a_folder_of_the_user_in_the_bank_is_never_replaced(tmp_path):
+    made = experiment(tmp_path, "YX", (40, 50), np.uint8, {})
+    mine = made.output / BANK_FOLDER / "ctrl" / "rep1" / "a.ome.zarr"
+    write_ngff(mine, np.ones((40, 50), np.uint8), axes="yx")
+    before = {p: p.read_bytes() for p in mine.rglob("*") if p.is_file()}
+    result = run_experiment(output_folder=made.output, mode=BANK)
+    assert result.written and result.image_bank is None
+    (issue,) = [i for i in result.issues if i.code == "image_bank_not_written"]
+    assert "a.ome.zarr is not an image of the image bank; move it elsewhere" in issue.message
+    assert before == {p: p.read_bytes() for p in mine.rglob("*") if p.is_file()}
+
+
+@needs_zarr3
 def test_a_mask_too_large_to_number_is_left_out_alone_and_said(tmp_path):
     masks = {"cells": ("instances", np.uint16), "tissue": ("binary", bool)}
     made = experiment(tmp_path, "YX", (1500, 1100), np.uint8, masks)

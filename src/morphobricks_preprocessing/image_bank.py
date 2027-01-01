@@ -20,6 +20,7 @@ import logging
 import math
 import shutil
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -45,6 +46,8 @@ from .mask_requests import CONNECTED_COMPONENTS
 from .masks import MaskFile
 from .masks.binary import label_binary
 from .masks.objects import OBJECT_LABELS, objects_read_plan
+from .masks.read import open_mask
+from .masks.whole import whole_plane_memory
 from .masks.window import open_mask_windows
 from .object_places import object_places
 from .ome_zarr_copy import (
@@ -65,6 +68,7 @@ from .run_inputs import RunInputs
 from .run_inputs_error import RunInputsError
 from .run_inputs_request import BINARY
 from .validation import ValidationIssue, error, told
+from .window_source import WindowLayoutError
 from .zarr_input import ZarrUnavailableError, _zarr_major
 
 logger = logging.getLogger(__name__)
@@ -184,6 +188,13 @@ def _whole(bank: Path, item: dict) -> bool:
     return _written(bank / item["image"]) == item and not lost_file(bank, item)
 
 
+def _refuse_foreign(path: Path) -> None:
+    """Refuse to replace a folder that the bank did not write; either of two files says it did."""
+    files = [file for file in (path / "zarr.json", path / "0" / "zarr.json") if file.is_file()]
+    if path.exists() and not any('"image_bank"' in f.read_text(encoding="utf-8") for f in files):
+        raise ValueError(f"{path} is not an image of the image bank; move it elsewhere.")
+
+
 def _layout(axes: str, shape: tuple[int, ...], sizes: Mapping, names: tuple = ()) -> CopyLayout:
     """Return the layout of a store with the run's pixel sizes, its axes in the order of NGFF."""
     order, lengths = ngff_order(axes, shape)
@@ -196,6 +207,7 @@ def _write_image(inputs: RunInputs, item: dict, bank: Path, memory_limit: int) -
     """Write one image and its masks under a working name, then give it its own."""
     target = bank / item["image"]
     partial = target.with_name(target.name + _PARTIAL)
+    _refuse_foreign(target)
     shutil.rmtree(partial, ignore_errors=True)
     entry = inputs._checked(item["source_relative_path"])
     sizes, dtype = entry.sizes_by_role(), np.dtype(inputs.manifest.dtype)
@@ -213,14 +225,30 @@ def _write_image(inputs: RunInputs, item: dict, bank: Path, memory_limit: int) -
     partial.rename(target)
 
 
-def _band_rows(item: dict, name: str, mask: MaskFile, width: int, memory_limit: int) -> int | None:
-    """Return the rows of a mask read at once; None for its whole plane.
+def _reading(
+    inputs: RunInputs, item: dict, name: str, memory_limit: int
+) -> tuple[MaskFile, Path | None, int | None, int]:
+    """Return a mask, its folder, the rows read at once (None: whole planes) and the memory.
 
-    The numbers of the objects of a true/false mask depend on the whole plane.
+    A plane over the memory limit is read in bands of rows when its file allows it. The numbers
+    of the objects of a true/false mask depend on the whole plane.
     """
+    root, rows = inputs.experiment_root, None
+    image = item["source_relative_path"]
+    mask, folder = inputs._recorded_mask(image, name, None, None, unchecked=True)
+    height, width = shape = _layout(mask.axes, mask.shape, {}).shape[-2:]
+    need = whole_plane_memory(mask, folder, root)
     if item["masks"][name]["representation"] == BINARY:
-        return None
-    return max(1, memory_limit // (4 * width * np.dtype(mask.dtype).itemsize))
+        need = objects_read_plan(shape, mask.dtype, CONNECTED_COMPONENTS, need).peak_bytes
+    elif need > memory_limit:
+        with (
+            suppress(WindowLayoutError),
+            open_mask_windows(mask, folder, root, memory_limit=memory_limit) as opened,
+        ):
+            band = max(1, memory_limit // (4 * width * np.dtype(mask.dtype).itemsize))
+            need = opened.plan((0, min(band, height), 0, width)).memory_estimate
+            rows = band
+    return mask, folder, rows, need
 
 
 def _too_large(inputs: RunInputs, items: list[dict], memory_limit: int) -> dict[tuple, str]:
@@ -228,18 +256,9 @@ def _too_large(inputs: RunInputs, items: list[dict], memory_limit: int) -> dict[
     found = {}
     for item in items:
         for name in item["masks"]:
-            image, root = item["source_relative_path"], inputs.experiment_root
-            mask, folder = inputs._recorded_mask(image, name, None, None, unchecked=True)
-            height, width = _layout(mask.axes, mask.shape, {}).shape[-2:]
-            rows = _band_rows(item, name, mask, width, memory_limit)
-            with open_mask_windows(mask, folder, root, memory_limit=memory_limit) as opened:
-                plan = opened.plan((0, min(rows or height, height), 0, width))
-            need = plan.memory_estimate
-            if rows is None:
-                shape = (height, width)
-                need = objects_read_plan(shape, mask.dtype, CONNECTED_COMPONENTS, need).peak_bytes
+            mask, _, _, need = _reading(inputs, item, name, memory_limit)
             if need > memory_limit:
-                found[image, name] = f"{mask.path} ({format_bytes(need)})"
+                found[item["source_relative_path"], name] = f"{mask.path} ({format_bytes(need)})"
     return found
 
 
@@ -247,24 +266,31 @@ def _write_mask(
     inputs: RunInputs, item: dict, name: str, target: Path, memory_limit: int, sizes: Mapping
 ) -> None:
     """Write the object numbers of one mask: as stored, or given to each true region."""
-    image, root = item["source_relative_path"], inputs.experiment_root
-    mask, folder = inputs._recorded_mask(image, name, None, None, unchecked=True)
-    layout = _layout(mask.axes, mask.shape, sizes)
+    mask, folder, rows, _ = _reading(inputs, item, name, memory_limit)
+    layout, root = _layout(mask.axes, mask.shape, sizes), inputs.experiment_root
     height, width = layout.shape[-2:]
-    rows = _band_rows(item, name, mask, width, memory_limit)
-    dtype = OBJECT_LABELS if rows is None else np.dtype(mask.dtype).newbyteorder("=")
+    binary = item["masks"][name]["representation"] == BINARY
+    dtype = OBJECT_LABELS if binary else np.dtype(mask.dtype).newbyteorder("=")
     array = start_bank_labels(target, name, layout, dtype)
-    with open_mask_windows(mask, folder, root, memory_limit=memory_limit) as opened:
+    with (
+        open_mask(mask, folder, root)
+        if rows is None
+        else open_mask_windows(mask, folder, root, memory_limit=memory_limit)
+    ) as opened:
         for position in np.ndindex(*layout.shape[:-2]):
-            where = dict(zip(layout.axes.lower(), position, strict=False))
+            where = {"Z": 0, "T": 0} | dict(zip(layout.axes, position, strict=False))
             with array.plane(position) as plane:
                 for y in range(0, height, rows or height):
-                    bottom = min(y + (rows or height), height)
-                    pixels = opened.read((y, bottom, 0, width), **where)
                     if rows is None:
+                        pixels = opened.read(where, memory_limit)
+                    else:
+                        bounds = (y, min(y + rows, height), 0, width)
+                        pixels = opened.read(bounds, z=where["Z"], t=where["T"])
+                    if binary:
                         pixels = label_binary(pixels, name=f"the mask {mask.path}")
                     plane.write(y, 0, pixels.astype(array.dtype, copy=False))
     array.close()
+    image = item["source_relative_path"]
     inputs._recorded_mask(image, name, None, None, unchecked=True)  # still unchanged
 
 
