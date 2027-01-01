@@ -69,6 +69,11 @@ def labels_of(names: Sequence[str], order: str | None) -> tuple[str, str, str]:
     return tuple(labels)
 
 
+def missing_levels(depth: int, order: str | None) -> list[str]:
+    """Return the :data:`LEVELS` that a folder ``depth`` folders down does not have."""
+    return [LEVELS[level] for level in FOLDER_ORDERS[order or CONDITION_FIRST][depth:]]
+
+
 def check_order(order: str | None) -> str | None:
     """Return ``order``, or raise ``ValueError`` when it is not one of :data:`FOLDER_ORDERS`."""
     if order is not None and order not in FOLDER_ORDERS:
@@ -263,6 +268,7 @@ __all__ = [
     "check_order",
     "labels_of",
     "missing_condition",
+    "missing_levels",
     "order_hint",
     "order_text",
     "read_order",

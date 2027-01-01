@@ -351,10 +351,12 @@ def discover_experiment(
         walker.issues.extend(found := check_output_folder(root, output_folder))
         walker.excluded = root.joinpath(found[0].paths[0]) if found else None  # walk's name
     walker.visit(root, ())
-    leaves = walker.leaves
+    # The same order whatever the folders' order on disk.
+    leaves = sorted(walker.leaves, key=lambda leaf: leaf.labels)
     folders = [() if f.relative_path == ROOT else f.relative_path.split("/") for f in leaves]
     hint = order_hint(folders, order, asked=folder_order is None and order is not None)
-    issues = (*walker.finish(), *hint, *walker.links.issues(), *mask_name_issues(leaves))
+    found = (*missing_condition(leaves), *hint)
+    issues = (*walker.finish(), *found, *walker.links.issues(), *mask_name_issues(leaves))
     return DiscoveryResult(root, tuple(leaves), issues, order)
 
 
@@ -427,7 +429,7 @@ class _Walker:
             self.visit(path, (*names, path.name))
 
     def _check_names(self, subfolders: list[Path], depth: int) -> None:
-        # Names of one level are compared, wherever the order puts that level.
+        """Compare the names of one level, wherever the order puts that level."""
         level = (*FOLDER_ORDERS[self.order or CONDITION_FIRST], len(LEVELS))[depth]
         # Names are compared ignoring case, experiment-wide (decision D-e): Windows and
         # macOS would merge "Ctrl" and "ctrl" in a copy, and later bricks would key "Rep1"
@@ -468,8 +470,6 @@ class _Walker:
 
     def finish(self) -> tuple[ValidationIssue, ...]:
         issues = self.issues
-        self.leaves.sort(key=lambda leaf: leaf.labels)  # the same whatever the order on disk
-        issues.extend(missing_condition(self.leaves))
         if self.unreadable:
             issues.append(
                 error(

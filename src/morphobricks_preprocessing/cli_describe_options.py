@@ -64,13 +64,6 @@ true. Then check and run preprocessing.""",
         help="use separate channel descriptions for each acquisition; complete and publish "
         "them in the notebook. By default, one channel list is used for the whole experiment",
     )
-    describe.add_argument(
-        "--folder-order",
-        choices=tuple(FOLDER_ORDERS),
-        help="what the first folders are. condition_first (the default): condition / biological "
-        "repeat / technical repeat; repeat_first: biological repeat / condition / technical "
-        "repeat. Kept with the description, so check and run read the folders the same way",
-    )
     _add_fast_options(describe)
     describe.add_argument(
         "--publish",
@@ -79,6 +72,17 @@ true. Then check and run preprocessing.""",
         "When a question is still open, exit with status 1 and list it",
     )
     return describe
+
+
+def _add_folder_order(describe: argparse.ArgumentParser) -> None:
+    """Add ``--folder-order`` (:mod:`.folder_order`)."""
+    describe.add_argument(
+        "--folder-order",
+        choices=tuple(FOLDER_ORDERS),
+        help="what the first folders are. condition_first (the default): condition / biological "
+        "repeat / technical repeat; repeat_first: biological repeat / condition / technical "
+        "repeat. Kept with the description, so check and run read the folders the same way",
+    )
 
 
 def _add_planned(describe: argparse.ArgumentParser) -> None:
@@ -167,6 +171,7 @@ def _add_fast_options(describe: argparse.ArgumentParser) -> None:
         "experiment folder before this option. An image that is not three interleaved "
         "samples is still refused",
     )
+    _add_folder_order(describe)
     _add_dimension_options(describe)
     add_consumer_options(describe)  # Spec ADR 0009 (O7): fast-mode publication only
     _add_planned(describe)

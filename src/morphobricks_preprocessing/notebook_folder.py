@@ -130,10 +130,10 @@ class _FolderStep:
         """Build the experiment folder and output folder cards."""
         self.folder = widgets.Text(
             value=folder,
+            # Both boxes: read once typed (Enter or leaving the box), never at each key: a folder
+            # passed through on the way to another is never restored or written to.
             placeholder="e.g. D:/microscopy/experiment_2026_10",
             layout=widgets.Layout(flex="1 1 auto", width="auto"),
-            # Read once typed (Enter or leaving the box), never at each key: a folder passed
-            # through on the way to another is never restored or written to.
             continuous_update=False,
         )
         self.folder_browse = ui.button(
@@ -143,8 +143,6 @@ class _FolderStep:
             value=output,
             placeholder="leave empty to use the default folder shown below",
             layout=widgets.Layout(flex="1 1 auto", width="auto"),
-            # Read once typed (Enter or leaving the box), never at each key: a folder passed
-            # through on the way to another is never restored or written to.
             continuous_update=False,
         )
         self.output_browse = ui.button(

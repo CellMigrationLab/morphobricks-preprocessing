@@ -42,14 +42,16 @@ as an identity alone.
 ## 1. Folder hierarchy and labels
 
 ```
-<experiment root>/<condition>/<biological repeat>/<technical repeat>/<image>.tif
+<experiment root>/<condition>/<biological repeat>/<technical repeat>/<image>.tif     condition_first (default)
+<experiment root>/<biological repeat>/<condition>/<technical repeat>/<image>.tif     repeat_first
 ```
 
 | Rule | Detail |
 |---|---|
 | Images | TIFF files (`.tif`, `.tiff`, any case), Aperio SVS slides (`.svs`, any case; a TIFF variant whose baseline image alone is read, §2 "Series", issue #294) and OME-Zarr images: folders whose names end in `.zarr` (any case, usually `.ome.zarr`). An OME-Zarr folder is one image, never a subfolder, and is not entered. Both may be mixed in one experiment. |
+| Order | Stated when the experiment is described (`folder_order`: `scan_dataset`, `describe --folder-order`, the notebook's Order of the folders) and kept in the output folder's `folder_order.toml` (`version`, `folder_order`), which every later step reads; without the file, condition first. It applies to the images and the masks. `folder_order.labels_of` is the one place where folder names become labels: the description, the manifest and every later brick hold labels in the one order condition, biological repeat, technical repeat. The other order for an output folder already described is the error `folder_order_differs`. Names that look like the other order are the warning `folder_order_unsure`, never a change. |
 | Leaf folder | A folder that contains images and no subfolders. Only images directly in leaf folders are analysed. A folder holding both images and subfolders is the error `tiff_outside_leaf` (OME-Zarr images included): its images have no level, and every MorphoBricks brick refuses such a folder rather than skip them. |
-| Missing levels | A branch may stop early; the missing labels are `single`. If the root itself is the leaf, all three labels are `single`. |
+| Missing levels | A branch may stop early; the missing labels are `single`. If the root itself is the leaf, all three labels are `single`. With the repeat first, the condition folder is missing in every repeat or in none (`condition_folder_missing`): a condition `single` is the only condition (experiment-v1 §3.2). |
 | Skipped levels | Not possible: a level only exists below its parent level. |
 | Folders named `single` | `single` is the MorphoBricks value of a level with one member, the value missing levels get. A folder named `single` in lower case is accepted as that value when it is the only folder in its place (system folders aside): `<condition>/single/<image>.tif` gives the biological repeat and the technical repeat `single`, the labels of `<condition>/<image>.tif`. It stays an error (`reserved_folder_name`) when it is spelled in another case (`Single`, a different label) or has other folders beside it (its level would then have several members, one called `single`). |
 | Uniqueness | Folder names need only be unique among siblings, ignoring case. Two folder names of one level (condition, biological repeat or technical repeat) that differ only in case are the error `case_conflict`, whether siblings or anywhere in the experiment (`ctrl/Rep1` and `treated/rep1`; decision D-e, §16). |
@@ -270,7 +272,7 @@ and as or inside a file or folder the brick writes or keeps in the output folder
 (`plane_histograms.parquet`, an earlier run's `plane_histograms.csv`, `run_manifest.json`,
 `image_qc.csv`, the report files,
 `run_execution.json`, `check_headers.json`, `experiment_design.csv`, `calibration.csv`,
-`mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`, the description
+`mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`, `folder_order.toml`, the description
 `morphobricks.toml`, `morphobricks.draft.json`, `morphobricks.records.jsonl`,
 `morphobricks_entry.json`, the lock, `.morphobricks-conversion.json`, the publication and
 staging folders `.publish` and `.staging` (§9.4), the mask step's records `.mask_scan` (§15.1), the notebook's folder of OME-Zarr copies

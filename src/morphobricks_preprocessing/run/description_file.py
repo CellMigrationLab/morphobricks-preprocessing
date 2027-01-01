@@ -45,6 +45,7 @@ import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict, Unpack
 
 from .._io import give_output_mode
 from ..description import Description, DescriptionError, description_from_bytes
@@ -68,6 +69,7 @@ from ..description_transition import (
 from ..description_write import canonical_bytes
 from ..design import DESIGN_FILENAME
 from ..design_derive import derived_design_bytes
+from ..draft import Draft
 from ..folder_order import ORDER_FILENAME, order_text
 from ..records_file import CODE as RECORDS_FILE_INVALID
 from ..records_file import RecordsIssue, check_records, encode_record
@@ -334,7 +336,19 @@ def _compare(
     return old
 
 
-def publish_description(  # noqa: PLR0913
+class WrittenWithIt(TypedDict, total=False):
+    """The files written in the same publication as the description, or not at all."""
+
+    write_design: bool
+    folder_order: str | None
+
+
+def written_with(draft: Draft) -> WrittenWithIt:
+    """Return what a draft's description is published with: the design and the folders' order."""
+    return {"write_design": True, "folder_order": draft.folder_order}
+
+
+def publish_description(
     output_folder: str | os.PathLike,
     candidate: Description,
     *,
@@ -343,8 +357,7 @@ def publish_description(  # noqa: PLR0913
     removals: tuple[Removal, ...] = (),
     recorded_on: str | None = None,
     switch_mode: bool = False,
-    write_design: bool = False,
-    folder_order: str | None = None,
+    **with_it: Unpack[WrittenWithIt],
 ) -> Publication:
     """Publish ``candidate`` as ``morphobricks.toml``, or refuse and write nothing.
 
@@ -425,12 +438,11 @@ def publish_description(  # noqa: PLR0913
             removals=removals,
             recorded_on=recorded_on,
             switch_mode=switch_mode,
-            write_design=write_design,
-            folder_order=folder_order,
+            **with_it,
         )
 
 
-def publish_locked(  # noqa: PLR0913
+def publish_locked(
     folder: Path,
     candidate: Description,
     *,
@@ -439,8 +451,7 @@ def publish_locked(  # noqa: PLR0913
     removals: tuple[Removal, ...] = (),
     recorded_on: str | None = None,
     switch_mode: bool = False,
-    write_design: bool = False,
-    folder_order: str | None = None,
+    **with_it: Unpack[WrittenWithIt],
 ) -> Publication:
     """Publish like :func:`publish_description` for a caller that already holds the lock.
 
@@ -452,6 +463,7 @@ def publish_locked(  # noqa: PLR0913
     the lock). Any other caller checks for one first, as :func:`publish_description` does.
     """
     path = folder / DESCRIPTION_FILENAME
+    write_design, folder_order = with_it.get("write_design"), with_it.get("folder_order")
     try:
         published = read_file_bytes(path)
         read_records(folder)  # a symbolic or torn records file refuses before anything

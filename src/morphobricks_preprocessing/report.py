@@ -21,7 +21,7 @@ from .axes import AxisMapping, AxisReview, axis_length_ranges, axis_name
 from .dataset import BalanceTable
 from .discovery import DiscoveryResult
 from .discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
-from .folder_order import CONDITION_FIRST, FOLDER_ORDERS
+from .folder_order import missing_levels
 from .manifest_volume import AXIS_UNCALIBRATED
 from .recorded_sizes import RecordedSize
 from .run.preflight import Preflight
@@ -106,13 +106,11 @@ def checks_found(issues: Sequence[ValidationIssue]) -> tuple[str, str]:
 def label_tree(discovery: DiscoveryResult) -> str:
     """Show the folders that will be analysed as an indented tree with their labels.
 
-    Each leaf folder shows its number of images and, where levels are missing,
-    which labels become ``single``.
+    Each leaf folder shows its number of images and the missing levels, which are ``single``.
     """
     lines = [f"{discovery.root.name}/"]
-    levels = FOLDER_ORDERS[discovery.folder_order or CONDITION_FIRST]
     printed: set[tuple[str, ...]] = set()
-    for leaf in discovery.leaves:
+    for leaf in sorted(discovery.leaves, key=lambda leaf: leaf.relative_path.split("/")):
         parts = () if leaf.relative_path == "." else tuple(leaf.relative_path.split("/"))
         for depth in range(1, len(parts)):
             if parts[:depth] not in printed:
@@ -122,7 +120,7 @@ def label_tree(discovery: DiscoveryResult) -> str:
         if not parts:
             lines.append(f"    ({images} directly in the experiment folder; all labels: single)")
             continue
-        missing = [LEVEL_NAMES[LEVELS[level]] for level in levels[len(parts) :]]
+        missing = [LEVEL_NAMES[name] for name in missing_levels(len(parts), discovery.folder_order)]
         note = f"{images}; {' and '.join(missing)}: single" if missing else images
         lines.append(f"{'    ' * len(parts)}{parts[-1]}/  ({note})")
     return "\n".join(lines)

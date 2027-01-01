@@ -58,7 +58,7 @@ from .metadata import MetadataReport, header_depth_slices, inspect_images
 from .physical_check import check_physical
 from .run._damaged_step import without_damaged_headers
 from .run.check_step import missing_answered
-from .run.description_file import Publication, publish_description
+from .run.description_file import Publication, publish_description, written_with
 from .run.description_run import without_global_channel_checks
 from .size_checks import Z_STACK_CODE
 from .validation import ValidationIssue
@@ -461,12 +461,7 @@ def _checked_fast(
     output = base.scan.output_folder
     output.mkdir(parents=True, exist_ok=True)
     publication = publish_description(
-        output,
-        candidate,
-        base_sha256=sha,
-        recorded_on=publish,
-        write_design=True,
-        folder_order=draft.folder_order,
+        output, candidate, base_sha256=sha, recorded_on=publish, **written_with(draft)
     )
     return replace(found, publication=publication, run_axes=_run_axes(headers, axes))
 

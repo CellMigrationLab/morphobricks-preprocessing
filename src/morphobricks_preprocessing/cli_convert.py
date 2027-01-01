@@ -36,6 +36,7 @@ from .cli_run import mapping_option, parse_size, print_progress
 from .conversion import ConversionResult, convert_experiment
 from .conversion_record import RECORD_FILENAME
 from .discovery import default_output_folder
+from .folder_order import CONDITION_FIRST, read_order
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
 from .printed_commands import axes_option, by_hand_lines, option_text, quote_word
@@ -230,11 +231,13 @@ def convert_command(args: argparse.Namespace) -> int:
     if args.mask_axes and args.project is None:
         print("--mask-axes needs --project: masks are looked at only then.", file=sys.stderr)
         return 2
-    pre = preflight(args.experiment, args.to, exclude=args.exclude)
+    # Copies keep their folders whatever the order, so it is not asked about here.
+    pre = preflight(args.experiment, args.to, exclude=args.exclude, folder_order=CONDITION_FIRST)
     mapping = mapping_option(args, pre, None)
     if mapping is None or mapping is False:
         return 1
     output, given, masks = originals_scope(args)
+    order = read_order(output)
     result = convert_experiment(
         args.experiment,
         mapping,
@@ -259,7 +262,7 @@ def convert_command(args: argparse.Namespace) -> int:
         print()
     if result.projection is not None:
         output, given = default_output_folder(Path(args.to).resolve()), True
-    after = _NextOptions(tuple(args.exclude), args.missing_as_singleton)
+    after = _NextOptions(tuple(args.exclude), args.missing_as_singleton, order)
     print(conversion_text(result, output, given=given, store=args.store, after=after))
     return 0 if result.written else 1
 
@@ -291,6 +294,7 @@ class _NextOptions:
 
     exclude: tuple[str, ...] = ()
     missing_as_singleton: bool = False
+    folder_order: str | None = None
 
     def arguments(self) -> str:
         """Return the options as command-line text, each path quoted for the shell."""
@@ -312,9 +316,10 @@ def _next_commands(result: ConversionResult, output: Path, after: _NextOptions) 
     keep = _NextOptions(after.exclude, missing).arguments()
     folder, out = quote_word(str(dest)), quote_word(str(output))
     axes = axes_option(result.suggested_axes)
+    order = f" --folder-order {after.folder_order}" if after.folder_order else ""
     lines = [
         *([SINGLE_PLANES] if answer.single_planes and not after.missing_as_singleton else []),
-        f"  morphobricks-preprocessing describe {folder} --output {out}{keep}",
+        f"  morphobricks-preprocessing describe {folder} --output {out}{keep}{order}",
         "Publish the description with describe --publish and your confirmed channel and "
         "design options (or in the notebook). Once it is published, run:",
     ]

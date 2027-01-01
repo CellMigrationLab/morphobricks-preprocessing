@@ -75,6 +75,7 @@ from .description_reconcile import (
 )
 from .draft import Draft, draft_from_discovery
 from .draft_answers import valid_day
+from .folder_order import REPEAT_FIRST
 from .report import format_issues
 from .run.description_file import PublicationRefused
 from .validation import has_errors, plural
@@ -147,6 +148,12 @@ def _confirm_again(rec: Reconciliation) -> dict[str, tuple[str, ...]]:
     }
     return {repeat: reasons for repeat, reasons in found.items() if reasons}
 
+
+SHARED_REPEATS = (
+    "  The folders are read with the repeat first, so each repeat is proposed as one preparation "
+    "shared by its conditions (paired). Confirm it only if that is true."
+)
+"""Said with the repeats of a repeat-first experiment: pairing is confirmed, never assumed."""
 
 PREVIEW_NOTE = (
     "Preview only. No description has been saved. Your options are reflected above; the "
@@ -514,6 +521,8 @@ def draft_lines(
         for folder, slot in sorted(draft.technical_repeats.items())
     ]
     out += ["", "Biological repeats"]
+    if draft.folder_order == REPEAT_FIRST:
+        out.append(SHARED_REPEATS)
     for group, repeat in sorted(draft.repeats.items()):
         state = f"confirmed on {repeat.confirmed_on}" if repeat.confirmed else "not confirmed"
         said = proposal("repeats", group, repeat.id.proposed, repeat.id.confirmed)

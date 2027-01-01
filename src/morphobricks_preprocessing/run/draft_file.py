@@ -65,7 +65,13 @@ from ..draft_format import (
 )
 from ..folder_order import ORDER_FILENAME, order_text
 from ..repeat_review import REVIEW_UNCONFIRMED, unconfirmed
-from .description_file import Publication, PublicationRefused, check_base, publish_locked
+from .description_file import (
+    Publication,
+    PublicationRefused,
+    check_base,
+    publish_locked,
+    written_with,
+)
 from .lock import output_lock
 from .output_guard import refuse_output_inside_masks
 
@@ -437,7 +443,6 @@ def answers_publication(
     terms = {
         "base_sha256": answers.base_sha256,
         "switch_mode": answers.switch_mode,
-        "write_design": True,
-        "folder_order": draft.folder_order,
+        **written_with(draft),
     }
     return candidate, terms
