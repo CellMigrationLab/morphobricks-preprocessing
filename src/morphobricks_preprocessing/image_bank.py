@@ -48,7 +48,7 @@ logger = logging.getLogger(__name__)
 
 def copy_outlines(
     pre: Preflight, memory_limit: int, checking: Callable[[str, int, int, str], None] | None
-) -> tuple[ValidationIssue, ...] | None:
+) -> list[ValidationIssue] | None:
     """Copy the masks of a run's masks folder into its image bank; return the warnings.
 
     None when there is nothing to copy: no bank, or every mask is in it as its file is now.
@@ -82,7 +82,7 @@ def copy_outlines(
         found.append(told("bank_outlines_not_copied", kept, n=len(kept), reason=reason))
     if replaced:
         found.append(told("bank_outlines_replaced", replaced, n=len(replaced)))
-    return tuple(found)
+    return found
 
 
 def _why(exc: Exception) -> str:
