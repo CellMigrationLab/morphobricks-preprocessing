@@ -31,8 +31,10 @@ from doc_examples import (
     written,
 )
 from morphobricks_preprocessing import workflow as wf
+from morphobricks_preprocessing.testing import make_clean_run
 from same_memory import same_memory  # noqa: F401 (autouse: every route the same memory)
 from test_python_api import _ome
+from zarr_tree import zarr_major
 
 PYTHON = ADVANCED / "python.md"
 DESCRIBE = ADVANCED / "describe-your-experiment.md"
@@ -47,7 +49,7 @@ DOCUMENTED = {
     PYTHON: {
         "quick-start", "changing-description", "reusing",
         "one-field", "one-field-cellpose", "field-session", "field-messages",
-        "open-image", "prepare-folder",
+        "open-image", "prepare-folder", "image-bank",
     },
     DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
     SETTINGS: {"settings-workflow", "settings-workflow-cli"},
@@ -152,6 +154,16 @@ def test_reusing_a_registered_dataset_reads_nothing_again(tmp_path, monkeypatch)
     registered(tmp_path, monkeypatch)
     again = run_python(PYTHON, "reusing")["again"]
     assert again.written and again.read == () and len(again.unchanged) == 4
+
+
+@pytest.mark.skipif(zarr_major() < 3, reason="the bank is OME-NGFF 0.5")
+def test_the_image_bank_example_reads_an_object(tmp_path, monkeypatch):
+    make_clean_run(tmp_path / "made", mask_types=("Cells",))
+    (tmp_path / "made" / "output").rename(tmp_path / OUT)
+    monkeypatch.chdir(tmp_path)
+    made = run_python(PYTHON, "image-bank")
+    assert made["number"] in made["view"].outlines["Cells"]
+    assert made["corner"].pixels.shape[-2:] == (8, 8)
 
 
 # --- Describe your experiment -------------------------------------------------------------

@@ -40,8 +40,9 @@ FILES = (
     "morphobricks_entry.json",
     ".morphobricks-preprocessing.lock",
     ".morphobricks-conversion.json",
+    "image_bank.json",
 )
-FOLDERS = (".publish", ".staging", ".mask_scan", "ome_zarr")
+FOLDERS = (".publish", ".staging", ".mask_scan", "ome_zarr", "image_bank")
 VARYING = {
     "morphobricks.draft.unused-": "morphobricks.draft.unused-3.json",
     "projected_max": "projected_max",

@@ -172,13 +172,7 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
         "run before any pixel is read. Not with a number of workers (drops the file's)",
     )
     _add_image_bank(run)
-    checks = run.add_argument_group(
-        "intensity checks", "limits of the warnings printed after the run; the defaults suit most"
-    )
-    for name, (kind, metavar, text) in INTENSITY_HELP.items():
-        checks.add_argument(
-            "--" + name.replace("_", "-"), dest=name, type=kind, metavar=metavar, help=text
-        )
+    _add_intensity_checks(run)
 
 
 def _add_image_bank(run: argparse.ArgumentParser) -> None:
@@ -190,6 +184,17 @@ def _add_image_bank(run: argparse.ArgumentParser) -> None:
         "outlines of the objects, for other programs to read. The space it takes is said before "
         "it is written (default: no image bank)",
     )
+
+
+def _add_intensity_checks(run: argparse.ArgumentParser) -> None:
+    """Add one option per limit of the intensity warnings."""
+    checks = run.add_argument_group(
+        "intensity checks", "limits of the warnings printed after the run; the defaults suit most"
+    )
+    for name, (kind, metavar, text) in INTENSITY_HELP.items():
+        checks.add_argument(
+            "--" + name.replace("_", "-"), dest=name, type=kind, metavar=metavar, help=text
+        )
 
 
 def add_report_limits(run: argparse.ArgumentParser) -> None:

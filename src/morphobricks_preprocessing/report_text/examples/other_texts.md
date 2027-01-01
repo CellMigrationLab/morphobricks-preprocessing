@@ -1053,3 +1053,5 @@ The warnings of the checks, by their code: ``message`` says what was found, ``ac
 - `W_UNUSED_CHANNEL.message`: The label [key] is declared, but no folder's channels use it.
 - `W_REPEAT_MISSING_CONDITIONS.message`: Biological repeat [key] has no folder of [value].
 - `W_REFERENCE_UNPAIRED.message`: [key] and [value], the condition it is compared against, have no biological repeat in common.
+- `image_bank_not_written.message`: The image bank is not complete: [reason] The results of this run are written and can be used.
+- `image_bank_not_written.action`: Correct this and run again with the image bank: the images already copied are kept. Or go on without it: only the programs that show or read images from the bank need it.

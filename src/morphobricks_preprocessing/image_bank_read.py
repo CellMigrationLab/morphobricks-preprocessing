@@ -120,7 +120,7 @@ class ImageBank:
         margin: int = 0,
         t: int = 0,
         z: int = 0,
-        memory_limit: int = DEFAULT_MEMORY_LIMIT,
+        masks: Sequence[str] | None = None,
     ) -> BankView:
         """Read a window of one plane: its raw pixels and the outlines there.
 
@@ -138,30 +138,37 @@ class ImageBank:
             wider on each side and cut at the image border.
         t, z
             Time point and slice, from 0.
-        memory_limit
-            Largest working memory of one read, in bytes.
+        masks
+            The mask types whose outlines are wanted (fewer are faster); None: the object's own
+            type with ``object``, else every type the image has.
 
         Raises
         ------
         ImageBankError
-            For an image, channel or object the bank does not have, or a damaged bank.
+            For an image, channel, mask or object the bank does not have, or a damaged bank.
         """
         item = self._item(image)
         store = self.folder / item["image"]
         opened = open_ngff(store)
         _refuse_missing(opened.array, store)
         height, width = opened.shape[-2:]
+        if masks is None:
+            masks = tuple(item["masks"]) if object is None else object[:1]
         if object is not None:
             y0, y1, x0, x1 = self._box(item, *object, t, z)
             window = (max(y0 - margin, 0), min(y1 + margin, height),
                       max(x0 - margin, 0), min(x1 + margin, width))  # fmt: skip
         window = window or (0, height, 0, width)
         wanted = item["channels"] if channels is None else list(channels)
-        if unknown := sorted(set(wanted) - set(item["channels"])):
-            raise ImageBankError(
-                f"{item['source_relative_path']} has no channel {', '.join(unknown)}; its channels "
-                f"are {', '.join(item['channels'])}."
-            )
+        for kind, asked, there in (
+            ("channel", wanted, item["channels"]),
+            ("mask", masks, item["masks"]),
+        ):
+            if unknown := sorted(set(asked) - set(there)):
+                raise ImageBankError(
+                    f"{item['source_relative_path']} has no {kind} {', '.join(unknown)}. In the "
+                    f"bank: {', '.join(there) or 'none'}."
+                )
         pixels = read_window(
             store,
             AxisMapping(opened.axes, opened.axes),
@@ -169,11 +176,11 @@ class ImageBank:
             channels=[item["channels"].index(name) for name in wanted],
             z=z if "Z" in opened.axes else None,
             t=t if "T" in opened.axes else None,
-            memory_limit=memory_limit,
+            memory_limit=DEFAULT_MEMORY_LIMIT,
         )
         outlines = {
-            name: bank_plane(self.folder, item, name, t, z, memory_limit, window)
-            for name in item["masks"]
+            name: bank_plane(self.folder, item, name, t, z, DEFAULT_MEMORY_LIMIT, window)
+            for name in masks
         }
         return BankView(pixels, outlines, tuple(window))
 

@@ -102,6 +102,8 @@ def test_common_section_equals_the_run_and_its_settings_classes():
         for name, default in field_defaults(cls).items():
             assert entry_value(common[name]) == default, name
     covered = {"memory_limit", "bin_count", "mode", "verify_content", "workers", "max_ram"}
+    covered |= {"image_bank"}  # the run's own choice, off by default
+    assert entry_value(common["image_bank"]) is mode.image_bank is False
     covered |= {
         f.name
         for cls in (HistogramSettings, IntensityCheckSettings, ReportLimits)

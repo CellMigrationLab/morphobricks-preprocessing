@@ -3100,7 +3100,7 @@ results are published.
 | Stale | `ImageBank.open` refuses a bank whose images or masks are not those of the run now published |
 | Space | `image_bank_no_room` (error, before any pixel is read) when the disk has less than the estimate |
 | Failure | The results stay published; the warning `image_bank_not_written` says why |
-| Reading | `ImageBank.open(output).read(image, channels, window= or object=, margin=, t=, z=)` returns `pixels`, `outlines`, `bounds`. A lost file is an `ImageBankError`, never zeros |
+| Reading | `ImageBank.open(output).read(image, channels, window= or object=, margin=, t=, z=, masks=)` returns `pixels`, `outlines`, `bounds`. A lost file is an `ImageBankError`, never zeros |
 
 ## Where each guarantee is enforced
 
