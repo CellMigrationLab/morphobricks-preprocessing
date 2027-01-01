@@ -227,7 +227,7 @@ def test_remote_install_is_pinned_to_one_exact_commit():
     source = _source(INSTALL)
     tag = _setting("RELEASE_TAG")
     ref = _setting("RELEASE_REF")
-    assert re.fullmatch(r"v\d+\.\d+\.\d+(rc\d+)?", tag), tag
+    assert re.fullmatch(r"v\d+\.\d+\.\d+((a|rc)\d+)?", tag), tag
     assert re.fullmatch(r"[0-9a-f]{40}", ref), ref
     assert "@{RELEASE_REF}" in source
     assert _setting("current_version") == tag.removeprefix("v")
