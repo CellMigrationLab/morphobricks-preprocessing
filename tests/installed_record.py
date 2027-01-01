@@ -15,7 +15,7 @@ from pathlib import Path
 
 DISTRIBUTION = "morphobricks-preprocessing"
 NORMALIZATION = "morphobricks-normalization"
-PINNED_VERSION = "0.12.1"
+PINNED_VERSION = "0.13.0a1"
 """The version both notebooks' RELEASE_REF commits hold."""
 
 

@@ -19,7 +19,7 @@ The provided notebook installs the package automatically. If you are using the n
 For standalone Python or command-line use, install into a new environment with Python 3.11 to 3.14 and Git:
 
 ```bash
-python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.12.1"
+python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.13.0a1"
 ```
 
 For optional dependencies, including OME-Zarr support, see [Installation in detail](advanced/installation.md).
