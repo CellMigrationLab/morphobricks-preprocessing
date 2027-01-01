@@ -33,7 +33,7 @@ Below 1× is less sharp: are the images blurred? Above 1× is sharper: other str
 condition a repeat has too few images with a value ({least} are needed in each)."""
 brightness = "Not named: the repeat furthest from the others is, or both ends when none stands apart."
 brightest = "Not named: the repeat furthest from the others is, or both ends when none stands apart."
-by_image = "Not named: one image that is named already makes the difference."
+by_image = "Not named: without the images that are already named, the difference is under the limit."
 other = "Not judged: this column has no limit and is shown to compare."
 
 [columns]

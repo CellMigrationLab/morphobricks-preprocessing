@@ -177,8 +177,7 @@ def light(inputs: PageInputs) -> Coverage:
     done = [
         f.relative_path for f in inputs.manifest.files if not any(is_in(inputs, f, e) for e in left)
     ]
-    reasons = {e.get("reason") for e in left}  # the details say more than the first sentence
-    why = [text.split(". ")[0] for reason, text in WHY.items() if reason in reasons]
+    why = [text for reason, text in WHY.items() if any(e.get("reason") == reason for e in left)]
     sums = summed(inputs.run_report)
     seen = _planes(inputs, done, why, colour=False, projected=False, sums=sums)
     judged = [e for e in found["groups"] if e["status"] == ASSESSED]

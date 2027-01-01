@@ -436,7 +436,7 @@ The focus of the repeats was not judged everywhere: too few images in each repea
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by an image that is named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 For a figure legend
 

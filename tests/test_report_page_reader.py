@@ -65,6 +65,17 @@ def a_dim_day(folder):
     return "DNA,Actin", {}, []
 
 
+def one_blurred_image(folder):
+    """One image blurred in its second channel: named as a whole, not for its brightness."""
+    for i in range(10):
+        cells = scene(i, 6, SIDE)[0]
+        dna = stain(cells, 1500, i, 2000, soft=40 if i == 4 else 0)
+        save(
+            folder / f"images/DMSO/day1/f{i}.ome.tif", np.stack([stain(cells, 900, i), dna]), "CYX"
+        )
+    return "Actin,DNA", {}, []
+
+
 def one_film(folder):
     """One film of one cell, with its mask."""
     cells = np.zeros((SIDE, SIDE), np.uint16)
@@ -113,7 +124,9 @@ def test_a_difference_that_one_named_image_makes_is_not_flagged_on_the_repeat(sa
     assert "Nothing found" in part.partition("</h2>")[0] and "another check" in part
     assert " strong" not in part.partition("plot-key")[2].partition("</svg>")[0]
     table = _plain(part.partition("Every comparison")[2])
-    assert "no: made by an image that is named elsewhere" in table and " yes " not in table
+    assert (
+        "no: under the limit without the images named elsewhere" in table and " yes " not in table
+    )
 
 
 def test_the_map_opens_on_the_channel_of_the_image_that_is_unlike(said):
@@ -121,6 +134,12 @@ def test_the_map_opens_on_the_channel_of_the_image_that_is_unlike(said):
     tabs = body.partition('id="image-map-tab-0"')[2]
     first = re.search(r'aria-selected="true"[^>]*>([^<]*)', f'id="image-map-tab-0"{tabs}')[1]
     assert first == "DNA ⚠"
+
+
+def test_the_map_opens_on_the_channel_an_image_named_as_a_whole_differs_most_in(said):
+    body = said(one_blurred_image)["unlike"]
+    assert "most in DNA" in _plain(body)
+    assert re.search(r'id="image-map-tab-1"[^>]*aria-selected="true"[^>]*>DNA', body)
 
 
 def test_the_saturation_table_starts_with_the_image_of_the_sentence(said):

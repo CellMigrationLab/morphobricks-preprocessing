@@ -19,4 +19,4 @@ not_assessed = "Not assessed"
 columns = ["condition", "channel", "measurement", "why no ratio"]
 too_large = "past float64 (more than 1.8e308)"
 every_comparison = "Every comparison"
-flagged = { yes = "yes", no = "no", by_image = "no: made by an image that is named elsewhere" }
+flagged = { yes = "yes", no = "no", by_image = "no: under the limit without the images named elsewhere" }

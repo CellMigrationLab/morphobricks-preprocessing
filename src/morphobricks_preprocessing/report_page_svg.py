@@ -332,14 +332,12 @@ def fold_map(
     """
     limit = intensity.settings.repeat_fold_limit
     most: dict[tuple[str, str], RepeatComparison] = {}
-    bold = {
-        (c.channel, c.condition)
-        for c in intensity.comparisons
-        if intensity.is_named(c) and (c.condition, c.channel, c.statistic) not in explained
-    }
+    bold: set[tuple[str, str]] = set()
     reasons: dict[tuple[str, str], str] = {}
     for c in intensity.comparisons:
         key = (c.channel, c.condition)
+        if intensity.is_named(c) and (c.condition, c.channel, c.statistic) not in explained:
+            bold.add(key)
         if c.fold is None:
             reasons.setdefault(key, c.reason)
         if c.fold is not None and (key not in most or c.fold > (most[key].fold or 0)):
@@ -449,8 +447,8 @@ def image_map(
         drawn = _one_map(inputs, intensity, (c, statistics.get(c, MEDIAN)), framed, reading)
         said = f'<span><i class="swatch d3 named"></i>flagged{some}</span>'
         panels.append((c, f"{scale}{said if flagged is not None else ''}</p>{drawn}"))
-    warned = sorted((c for c in channels if here[c]), key=lambda c: c != first)
-    return tabs_html("image-map", panels, "Channels", warned)
+    warned = [c for c in channels if here[c]]
+    return tabs_html("image-map", panels, "Channels", [first, *warned] if first else warned)
 
 
 def _square(what: str, value: float | None, centre: float | None, few: bool) -> tuple[str, str]:

@@ -444,7 +444,7 @@ Each repeat's value is the mean of its images' values, for the middle brightness
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by an image that is named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 For a figure legend
 
@@ -460,7 +460,7 @@ drug | Actin | brightest pixels | 9.41 | day1 (1,274) | day2 (11,998) | yes
 
 DMSO | Actin | brightest pixels | 1.85 | day2 (1,271) | day3 (2,356) | yes
 
-drug | Tubulin | brightest pixels | 1.59 | day1 (779) | day3 (1,241) | no: made by an image that is named elsewhere
+drug | Tubulin | brightest pixels | 1.59 | day1 (779) | day3 (1,241) | no: under the limit without the images named elsewhere
 
 DMSO | Actin | middle brightness | 1.18 | day1 (223) | day2 (264) | no
 

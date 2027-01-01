@@ -242,7 +242,7 @@ tumour | R | brightest pixels | no image of the condition has pixels in the chan
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by an image that is named elsewhere.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere.
 
 For a figure legend
 

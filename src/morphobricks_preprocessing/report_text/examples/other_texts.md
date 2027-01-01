@@ -701,7 +701,7 @@ The map of the biological repeats against each other.
 - `key`: compared with the other repeats: <i class="swatch q0"></i>alike
 - `tiny`: under 0.01×
 - `unnamed.focus`: Below 1× is less sharp, above 1× is sharper: other structures, or noise. Only a repeat with less than 12% of the usual sharpness is named.
-- `unnamed.by_image`: Not named: one image that is named already makes the difference.
+- `unnamed.by_image`: Not named: without the images that are already named, the difference is under the limit.
 
 ## repeats.toml
 
