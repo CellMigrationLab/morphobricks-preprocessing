@@ -116,6 +116,8 @@ def test_notebook_uses_stable_page_api_not_a_new_app_method():
 # ``describe``), while the cell keeps the released call until the release PR moves RELEASE_REF and
 # the call together, adding the new pair here.
 RELEASE_CALLS = {
+    # v0.13.0a1
+    "f3c95badbf0f48073db8df458edb5ea3f890ac49": "PreprocessingNotebook()",
     # v0.12.1
     "406aacff3b275840ba39d8be81f88d1684e35918": "PreprocessingNotebook()",
     # v0.12.0
