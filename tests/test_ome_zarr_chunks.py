@@ -3,7 +3,7 @@
 ``convert --store ome-zarr`` wrote each plane as one chunk, so a later brick's windowed route
 (``RunInputs.window_reader``) decoded the whole plane for every window and refused the first
 patch of a slide (``WindowMemoryError``) after ``check`` had passed. Copies are now written in
-chunks of one plane by at most 1024 x 1024 pixels, block by block; ``check`` warns about a
+compressed chunks of one plane by about 256 x 256 pixels, block by block; ``check`` warns about a
 store whose chunks no window reader can serve (``chunks_too_large_for_windows``), and the
 reader refuses it when opened, with the same advice. The TIFF slides are written lazily, tile
 by tile, and the large single-chunk stores hold metadata only.
@@ -19,12 +19,11 @@ import numpy as np
 import pytest
 import tifffile
 
-pytest.importorskip("zarr")
+pytest.importorskip("zarr", minversion="3")
 
 from morphobricks_preprocessing.axes import AxisMapping, prefill_mapping  # noqa: E402
 from morphobricks_preprocessing.cli import main  # noqa: E402
 from morphobricks_preprocessing.conversion import convert_experiment  # noqa: E402
-from morphobricks_preprocessing.ome_zarr_copy import CHUNK_SIDE, chunk_shape  # noqa: E402
 from morphobricks_preprocessing.window_chunks import (  # noqa: E402
     CODE,
     check_window_chunks,
@@ -32,6 +31,7 @@ from morphobricks_preprocessing.window_chunks import (  # noqa: E402
 )
 from morphobricks_preprocessing.window_reader import WindowReader, cache_plan  # noqa: E402
 from morphobricks_preprocessing.windows import WindowMemoryError, read_window  # noqa: E402
+from morphobricks_preprocessing.zarr_chunks import chunk_grid  # noqa: E402
 from zarr_tree import Unwritten, write_ngff  # noqa: E402
 
 C, Y, X, TILE = 2, 3000, 2600, 256
@@ -91,17 +91,15 @@ def converted(tmp_path_factory):
     return dest, peak
 
 
-def test_the_copy_is_written_in_1024_px_chunks_one_plane_deep(converted):
+def test_the_copy_is_one_file_of_small_compressed_chunks_one_plane_deep(converted):
+    import zarr
+
     dest, _ = converted
-    store = dest / COPY
-    array = json.loads((store / "0/.zarray").read_text(encoding="utf-8"))
-    assert array["shape"] == [C, Y, X]
-    assert array["chunks"] == [1, CHUNK_SIDE, CHUNK_SIDE] == list(chunk_shape((C, Y, X)))
-    # 3 x 3 chunk files per channel, each full size (an edge chunk too, as Zarr 2 stores it)
-    found = (store / "0").rglob("[0-9]")
-    files = sorted(p.relative_to(store / "0").as_posix() for p in found if p.is_file())
-    assert files == [f"{c}/{r}/{k}" for c in range(C) for r in range(3) for k in range(3)]
-    assert {(store / "0" / f).stat().st_size for f in files} == {CHUNK_SIDE * CHUNK_SIDE * 2}
+    array = zarr.open_group(dest / COPY, mode="r")["0"]
+    assert array.shape == (C, Y, X)
+    assert array.chunks == (1, 250, 260) and array.shards == (C, 3000, 2600)
+    (file,) = (p for p in (dest / COPY / "0/c").rglob("*") if p.is_file())
+    assert file.stat().st_size < 0.75 * C * PLANE
 
 
 def test_the_copy_holds_every_pixel_and_was_never_held_whole(converted):
@@ -115,8 +113,9 @@ def test_the_copy_holds_every_pixel_and_was_never_held_whole(converted):
 
 
 def test_a_small_plane_is_one_chunk_no_larger_than_itself():
-    assert chunk_shape((3, 4, 16, 20)) == (1, 1, 16, 20)
-    assert chunk_shape((5000, 700)) == (1024, 700)
+    assert chunk_grid((3, 4, 16, 20)) == ((1, 1, 16, 20), (3, 4, 1, 1))
+    assert chunk_grid((5, 1080, 1080)) == ((1, 270, 270), (5, 4, 4))  # never stored as 1280
+    assert chunk_grid((5000, 700)) == ((250, 234), (16, 3))  # more rows: a second file
 
 
 def test_a_window_of_the_copy_is_read_within_the_memory_limit(converted):
@@ -126,7 +125,7 @@ def test_a_window_of_the_copy_is_read_within_the_memory_limit(converted):
     assert check_window_chunks(dest, {COPY: MAPPING}, memory_limit=limit) == []
     plan = cache_plan(path, MAPPING, window=(512, 512), margin=(32, 32), channels=[0, 1])
     with WindowReader(path, MAPPING, cache_bytes=plan.cache_bytes, memory_limit=limit) as reader:
-        bounds = (900, 1700, 1000, 1800)  # across four chunks
+        bounds = (900, 1700, 1000, 1800)  # across several chunks
         window = reader.read_window(bounds=bounds, channels=[1, 0])
         assert reader.window_plan(bounds=bounds, channels=[1, 0]).memory_estimate <= limit
     expected = np.stack([pixels(c, 900, 1700, 1000, 1800) for c in (1, 0)])

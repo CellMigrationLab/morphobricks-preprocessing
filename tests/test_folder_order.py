@@ -38,6 +38,7 @@ from morphobricks_preprocessing.folder_order import (
 from morphobricks_preprocessing.report import label_tree
 from morphobricks_preprocessing.run.description_file import publish_description
 from plane_table_rows import text_rows
+from zarr_tree import needs_zarr3
 
 DAY = "2026-12-31"
 ORDERS = (CONDITION_FIRST, REPEAT_FIRST)
@@ -334,6 +335,7 @@ def test_folders_and_images_added_later(tmp_path):
         assert read_order(made.output_folder) == REPEAT_FIRST
 
 
+@needs_zarr3
 def test_ome_zarr_copies_keep_the_folders(tmp_path, capsys):
     pytest.importorskip("zarr")
     write(tmp_path, REPEAT_FIRST, UNITS[:4])

@@ -374,7 +374,7 @@ morphobricks-preprocessing run my_zstacks_max
 ### OME-Zarr copies of RGB images
 
 Large RGB slides (brightfield, H&E) are best read by later tools in windows, which OME-Zarr
-copies allow: each copy is stored in chunks of one plane by at most 1024 x 1024 pixels. Here an
+copies allow: each copy is stored in small chunks, compressed without loss. Here an
 organised experiment of RGB TIFF images is converted to OME-Zarr, then described, registered and
 preprocessed as its own experiment:
 
@@ -398,7 +398,7 @@ What differs from the other copies:
 - OME-NGFF has no field for colour, so the copies cannot say RGB themselves. **Declare the image
   type yourself**: `image_type="rgb"` with the channels `R`, `G`, `B` (`--image-type rgb
   --channels R,G,B`). The run then uses the type the published description declares.
-- Writing the copies needs nothing extra; reading them needs the `zarr` extra
+- Writing and reading the copies need the `zarr` extra with zarr 3
   ([installation](installation.md)).
 
 The copies are written to `my_experiment_zarr`, as `field_01.ome.zarr` and so on, so each

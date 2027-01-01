@@ -1,4 +1,4 @@
-"""Write one image as an OME-Zarr copy (OME-NGFF 0.4), plane by plane (contract §17).
+"""Write one image as an OME-Zarr copy (OME-NGFF 0.5), plane by plane (contract §17).
 
 Owner (11 November 2026): the notebook can also save the experiment as OME-Zarr, once the axes
 are confirmed, as a recorded conversion. A copy is written by
@@ -6,25 +6,24 @@ are confirmed, as a recorded conversion. A copy is written by
 work folder (``.partial``) and conversion record as the named-axis OME-TIFF copies, with these
 writers in place of :mod:`.ome_tiff_copy`'s.
 
-The store is written directly (no ``zarr`` package is needed to write it; reading it needs the
-``zarr`` extra, as for any OME-Zarr image): a Zarr version 2 group with one array ``0``,
-uncompressed, little-endian, in chunks of one plane by at most :data:`CHUNK_SIDE` rows and
-columns (``1 x ... x 1024 x 1024``, :func:`chunk_shape`), so every chunk has a fixed file and
-the same copy is the same bytes. Spatial chunks let a later brick read a window of a large
-image by decoding only the chunks under it (:mod:`.window_reader`): a whole plane in one chunk
-had to be decoded whole for every window, which no memory limit could serve on a slide
-(v0.10.1). Each plane is written as it is read, block by block (:meth:`.planes.Plane.blocks`,
-within the memory limit), each block's part of each chunk written in place: a plane is never
-held whole unless it is read whole. One level only (no pyramid): the brick reads level 0 alone
-(:data:`.windows.LEVEL`). Each plane is the plane read under the
+The store is written directly: a Zarr version 3 group with one array ``0``, compressed without
+loss, in chunks of one plane by about 256 x 256 pixels that lie together in one file per image
+(:mod:`.zarr_chunks`), so the same copy is the same bytes. It is the only form that is written;
+OME-NGFF 0.4 is still read. Writing it needs the ``zarr`` extra with zarr 3, as reading it does
+(:func:`can_write`). Small chunks let a later brick read a window of a large image by decoding
+only the chunks under it (:mod:`.window_reader`). Each plane is written as it is read, block by
+block (:meth:`.planes.Plane.blocks`, within the memory limit), and a chunk is written once its
+pixels have arrived: a plane is never held whole unless it is read whole. One level only (no
+pyramid): the brick reads level 0 alone (:data:`.windows.LEVEL`). The axes have the order that
+OME-NGFF requires (:func:`ngff_order`). Each plane is the plane read under the
 confirmed roles, bit for bit; a projected copy's planes are computed as in
 :func:`.ome_tiff_copy.write_projected_copy`. The metadata follow the copy's layout
 (:class:`.copy_axes.CopyLayout`): the axes by role with their units, the level-0 ``scale`` from
 the pixel sizes (an unknown size is the placeholder 1, named under ``metadata`` /
 ``unknown_scale`` so it is read as unknown, :mod:`.physical_sizes`), the channel names under
-``omero`` (with the ``color`` and ``window`` OME-NGFF 0.4 requires: white and the pixel type's
+``omero`` (with the ``color`` and ``window`` OME-NGFF requires: white and the pixel type's
 whole range, never read from the pixels), and a projected copy's description under
-``morphobricks``. Significant bits cannot be stated in OME-NGFF 0.4 and are not written (the
+``morphobricks``. Significant bits cannot be stated in OME-NGFF and are not written (the
 record says so).
 
 A copy's name is the image's with ``.ome.zarr`` in place of its TIFF extension
@@ -38,7 +37,6 @@ import json
 import os
 from dataclasses import replace
 from pathlib import Path
-from typing import BinaryIO
 
 import numpy as np
 
@@ -51,6 +49,8 @@ from .planes import DEFAULT_MEMORY_LIMIT, iter_planes, read_plane
 from .planned_copy import PlannedCopy
 from .projection import PlaneAccumulator
 from .projection_record import ProjectionEntry, projection_description
+from .zarr_chunks import ZSTD_LEVEL, ArrayWriter, chunk_grid
+from .zarr_input import ZarrUnavailableError, _zarr_major
 
 NOTEBOOK_FOLDER_NAME = "ome_zarr"
 """The folder of OME-Zarr copies the notebook writes in the output folder (*Images*: a copy as
@@ -63,16 +63,11 @@ OME_ZARR = "ome-zarr"
 """The store of a copy written as OME-Zarr."""
 STORES = (OME_TIFF, OME_ZARR)
 ZARR_COPY_SUFFIX = ".ome.zarr"
-NGFF_VERSION = "0.4"
+NGFF_VERSION = "0.5"
 _AXIS_TYPES = {"T": "time", "C": "channel", "Z": "space", "Y": "space", "X": "space"}
-CHUNK_SIDE = 1024
-"""The largest chunk along Y and along X of an OME-Zarr copy (one plane along every other axis).
-
-1024 x 1024 is bioformats2raw's default and common practice for OME-NGFF 0.4 images: 1 MiB
-(``uint8``) to 8 MiB (``float64``) per chunk, so a window reader decodes a few MiB per chunk it
-touches, while a slide of 100,000 x 100,000 pixels has about 10,000 chunk files per plane."""
+"""The type of each axis, in the order OME-NGFF requires: time, channel, then space."""
 OMERO_COLOUR = "FFFFFF"
-"""The ``color`` of every ``omero`` channel (required by OME-NGFF 0.4; display only)."""
+"""The ``color`` of every ``omero`` channel (required by OME-NGFF; display only)."""
 
 
 def zarr_copy_name(relative_path: str) -> str:
@@ -82,29 +77,46 @@ def zarr_copy_name(relative_path: str) -> str:
     return f"{folder}/{name}" if folder else name
 
 
+def can_write() -> bool:
+    """Return True with zarr 3, which reads the copies and brings their compression."""
+    try:
+        return _zarr_major() >= 3
+    except ZarrUnavailableError:
+        return False
+
+
+def ngff_order(axes: str, shape: tuple[int, ...]) -> tuple[str, tuple[int, ...]]:
+    """Return axes and their lengths in the order OME-NGFF requires: time, channel, space."""
+    order = "".join(axis for axis in _AXIS_TYPES if axis in axes)
+    return order, tuple(shape[axes.index(axis)] for axis in order)
+
+
 def as_zarr_copy(planned: PlannedCopy) -> PlannedCopy:
     """Return a planned OME-TIFF copy as the same copy written as OME-Zarr.
 
     A byte-for-byte copy (an excluded image, an OME-Zarr image) is left as it is. The entry
-    takes the copy's name and keeps the source's path; significant bits are not carried.
+    takes the copy's name and keeps the source's path; significant bits are not carried. The
+    axes take the order of OME-NGFF (:func:`ngff_order`).
     """
     if planned.layout is None:
         return planned
     source = planned.entry.relative_path
+    axes, shape = ngff_order(planned.layout.axes, planned.layout.shape)
     entry = replace(
         planned.entry,
         relative_path=zarr_copy_name(source),
         source_relative_path=source,
+        copy_axes=axes,
         significant_bits=None,
     )
-    layout = replace(planned.layout, significant_bits=None)
+    layout = replace(planned.layout, axes=axes, shape=shape, significant_bits=None)
     return replace(planned, entry=entry, layout=layout, store=OME_ZARR)
 
 
 def _window(dtype: np.dtype) -> dict:
     """Return an ``omero`` channel window: the pixel type's whole range (display only).
 
-    OME-NGFF 0.4 requires a ``window`` and a ``color`` for every ``omero`` channel. Neither is
+    OME-NGFF requires a ``window`` and a ``color`` for every ``omero`` channel. Neither is
     read from the pixels: the window is the type's own range, so nothing about the data (no
     contrast, no normalization) is stated, and the same copy stays the same bytes.
     """
@@ -118,7 +130,7 @@ def _window(dtype: np.dtype) -> dict:
 
 
 def _metadata(layout: CopyLayout, dtype: np.dtype, description: str | None) -> dict:
-    """Return the group's attributes: OME-NGFF 0.4 multiscales, channel names, description."""
+    """Return the group's attributes: OME-NGFF multiscales, channel names, description."""
     sizes = {size.role: size for size in layout.sizes}
     axes, scale, unknown = [], [], []
     for role in layout.axes:
@@ -131,7 +143,6 @@ def _metadata(layout: CopyLayout, dtype: np.dtype, description: str | None) -> d
         axes.append(axis)
         scale.append(float(size.value) if size is not None and size.value is not None else 1.0)
     multiscale: dict = {
-        "version": NGFF_VERSION,
         "axes": axes,
         "datasets": [
             {"path": "0", "coordinateTransformations": [{"type": "scale", "scale": scale}]}
@@ -139,18 +150,17 @@ def _metadata(layout: CopyLayout, dtype: np.dtype, description: str | None) -> d
     }
     if unknown:
         multiscale["metadata"] = {UNKNOWN_SCALE_KEY: unknown}
-    attrs: dict = {"multiscales": [multiscale]}
+    ome: dict = {"version": NGFF_VERSION, "multiscales": [multiscale]}
     if layout.channel_names:
         window = _window(dtype)
-        attrs["omero"] = {
+        ome["omero"] = {
             "channels": [
                 {"color": OMERO_COLOUR, "label": name, "window": dict(window)}
                 for name in layout.channel_names
             ]
         }
-    if description:
-        attrs["morphobricks"] = {"description": description}
-    return attrs
+    made = {"morphobricks": {"description": description}} if description else {}
+    return {"ome": ome, **made}
 
 
 def _json(path: Path, data: dict) -> None:
@@ -159,107 +169,52 @@ def _json(path: Path, data: dict) -> None:
     path.write_bytes(text.encode("utf-8"))
 
 
-def chunk_shape(shape: tuple[int, ...]) -> tuple[int, ...]:
-    """Return the chunks of a copy of ``shape``: 1 along each leading axis, at most 1024 in Y, X."""
-    *leading, rows, cols = shape
-    return (*([1] * len(leading)), min(rows, CHUNK_SIDE), min(cols, CHUNK_SIDE))
+def _node(folder: Path, kind: str, **metadata: object) -> None:
+    """Write the ``zarr.json`` of a group or an array."""
+    _json(folder / "zarr.json", {"zarr_format": 3, "node_type": kind, **metadata})
 
 
-def _lay_out(target: Path, layout: CopyLayout, dtype: np.dtype, description: str | None) -> Path:
-    """Write the store's metadata and return the folder of the array's chunks."""
-    target.mkdir(parents=True)
+def _lay_out(
+    target: Path, layout: CopyLayout, dtype: np.dtype, description: str | None
+) -> ArrayWriter:
+    """Write the metadata of a copy and return the writer of its pixels."""
     array = target / "0"
-    array.mkdir()
-    _json(target / ".zgroup", {"zarr_format": 2})
-    _json(target / ".zattrs", _metadata(layout, dtype, description))
-    stored = dtype.newbyteorder("<") if dtype.itemsize > 1 else dtype
-    _json(
-        array / ".zarray",
-        {
-            "zarr_format": 2,
-            "shape": list(layout.shape),
-            "chunks": list(chunk_shape(layout.shape)),
-            "dtype": stored.str,
-            "compressor": None,
-            "filters": None,
-            "fill_value": 0,
-            "order": "C",
-            "dimension_separator": "/",
-        },
+    array.mkdir(parents=True)
+    _node(target, "group", attributes=_metadata(layout, dtype, description))
+    chunks, per_shard = chunk_grid(layout.shape)
+    little = {"name": "bytes", "configuration": {"endian": "little"}}
+    zstd = {"name": "zstd", "configuration": {"level": ZSTD_LEVEL, "checksum": False}}
+    sharding = {
+        "chunk_shape": chunks,
+        "codecs": [little, zstd],
+        "index_codecs": [little, {"name": "crc32c"}],
+        "index_location": "end",
+    }
+    shard = [n * side for n, side in zip(per_shard, chunks, strict=True)]
+    _node(
+        array,
+        "array",
+        shape=layout.shape,
+        data_type=dtype.name,
+        chunk_grid={"name": "regular", "configuration": {"chunk_shape": shard}},
+        chunk_key_encoding={"name": "default", "configuration": {"separator": "/"}},
+        fill_value=False if dtype.kind == "b" else 0,
+        codecs=[{"name": "sharding_indexed", "configuration": sharding}],
+        dimension_names=[role.lower() for role in layout.axes],
     )
-    return array
+    return ArrayWriter(array, layout.shape, _stored(dtype))
 
 
-class _PlaneChunks:
-    """The chunk files of one plane, written in place block by block (never the whole plane).
-
-    Each chunk file is created at its full size (an edge chunk too, as Zarr version 2 stores
-    it, its outside zero, the ``fill_value``) the first time a block reaches it; each block's
-    part of it is written at its place. Files of the chunk rows a block no longer reaches are
-    closed, so a plane read in bands holds about two rows of chunk files open at once.
-    """
-
-    def __init__(
-        self, array: Path, position: tuple[int, ...], chunks: tuple[int, int], dtype: np.dtype
-    ) -> None:
-        self.folder = array.joinpath(*(str(i) for i in position))
-        self.chunks, self.itemsize = chunks, dtype.itemsize
-        self.open: dict[tuple[int, int], BinaryIO] = {}
-        self.made: set[tuple[int, int]] = set()
-
-    def _file(self, key: tuple[int, int]) -> BinaryIO:
-        """Return the open file of the chunk at ``key`` (its grid row and column)."""
-        stream = self.open.get(key)
-        if stream is not None:
-            return stream
-        path = self.folder / str(key[0]) / str(key[1])
-        if key in self.made:
-            stream = open(path, "r+b")
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            stream = open(path, "w+b")
-            stream.truncate(self.chunks[0] * self.chunks[1] * self.itemsize)
-            self.made.add(key)
-        self.open[key] = stream
-        return stream
-
-    def _drop(self, below: int) -> None:
-        """Close the files of the chunk rows above grid row ``below``."""
-        for key in [key for key in self.open if key[0] < below]:
-            self.open.pop(key).close()
-
-    def write(self, y: int, x: int, pixels: np.ndarray) -> None:
-        """Write the stored values ``pixels`` (little-endian) at row ``y`` and column ``x``."""
-        ch, cw = self.chunks
-        height, width = pixels.shape
-        self._drop(y // ch)
-        for gy in range(y // ch, -(-(y + height) // ch)):
-            a, b = max(y, gy * ch), min(y + height, (gy + 1) * ch)
-            for gx in range(x // cw, -(-(x + width) // cw)):
-                c, d = max(x, gx * cw), min(x + width, (gx + 1) * cw)
-                part = pixels[a - y : b - y, c - x : d - x]
-                stream = self._file((gy, gx))
-                start = ((a - gy * ch) * cw + (c - gx * cw)) * self.itemsize
-                if d - c == cw:  # whole chunk rows: one contiguous run of the file
-                    stream.seek(start)
-                    stream.write(memoryview(np.ascontiguousarray(part)).cast("B"))
-                    continue
-                for r in range(b - a):
-                    stream.seek(start + r * cw * self.itemsize)
-                    stream.write(memoryview(np.ascontiguousarray(part[r])).cast("B"))
-
-    def close(self) -> None:
-        """Close every chunk file still open."""
-        while self.open:
-            self.open.popitem()[1].close()
+def _stored(dtype: np.dtype) -> np.dtype:
+    """Return the pixel type as the store holds it: little-endian."""
+    return dtype.newbyteorder("<") if dtype.itemsize > 1 else dtype
 
 
 def _little(pixels: np.ndarray, dtype: np.dtype) -> np.ndarray:
-    """Return pixels of exactly ``dtype`` as contiguous little-endian values; never a cast."""
+    """Return pixels of exactly ``dtype`` as little-endian values; never a cast."""
     if pixels.dtype != dtype:
         raise CopyWriteError(f"a plane is {pixels.dtype}, not {dtype} as its header said")
-    stored = dtype.newbyteorder("<") if dtype.itemsize > 1 else dtype
-    return np.ascontiguousarray(pixels).astype(stored, copy=False)
+    return pixels.astype(_stored(dtype), copy=False)
 
 
 def write_named_zarr(
@@ -286,7 +241,8 @@ def write_named_zarr(
     dtype
         The pixel type the inspected header gives; a plane of another type is refused.
     memory_limit
-        Working-memory limit per plane, which is only read (``measure=False``).
+        Working-memory limit per plane, which is only read (``measure=False``). Beside it, one
+        row of chunks (about 256 rows of the image) waits until it is complete.
 
     Raises
     ------
@@ -299,17 +255,13 @@ def write_named_zarr(
     """
     dtype = np.dtype(dtype)
     array = _lay_out(Path(target), layout, dtype, layout.description)
-    chunks = chunk_shape(layout.shape)[-2:]
     roles = [role.lower() for role in layout.axes[:-2]]
     for plane in iter_planes(source, mapping, memory_limit=memory_limit, measure=False):
-        position = tuple(int(plane.coordinates[role]) for role in roles)
-        files = _PlaneChunks(array, position, chunks, dtype)
-        try:
+        with array.plane(tuple(int(plane.coordinates[role]) for role in roles)) as chunks:
             for block in plane.blocks():
-                files.write(block.y, block.x, _little(block.pixels, dtype))
-        finally:
-            files.close()
+                chunks.write(block.y, block.x, _little(block.pixels, dtype))
         del block, plane  # let go before the next one is read, as its plan counts
+    array.close()
 
 
 def write_projected_zarr(
@@ -335,7 +287,6 @@ def write_projected_zarr(
     start, stop = details.z_range
     out = np.dtype(details.output_dtype)
     array = _lay_out(Path(target), layout, out, projection_description(details))
-    chunks = chunk_shape(layout.shape)[-2:]
     roles = [role.lower() for role in layout.axes[:-2]]
     has_z = mapping.index_of("Z") is not None
     for position in np.ndindex(*layout.shape[:-2]):
@@ -355,15 +306,12 @@ def write_projected_zarr(
             if plane.pixels is None:
                 raise CopyWriteError(f"a plane of {source} does not fit the memory limit")
             running.add(plane.pixels)
-        files = _PlaneChunks(array, tuple(int(i) for i in position), chunks, out)
-        try:
-            files.write(0, 0, _little(running.result(), out))
-        finally:
-            files.close()
+        with array.plane(position) as chunks:
+            chunks.write(0, 0, _little(running.result(), out))
+    array.close()
 
 
 __all__ = [
-    "CHUNK_SIDE",
     "NGFF_VERSION",
     "OMERO_COLOUR",
     "OME_TIFF",
@@ -371,7 +319,8 @@ __all__ = [
     "STORES",
     "ZARR_COPY_SUFFIX",
     "as_zarr_copy",
-    "chunk_shape",
+    "can_write",
+    "ngff_order",
     "write_named_zarr",
     "write_projected_zarr",
     "zarr_copy_name",

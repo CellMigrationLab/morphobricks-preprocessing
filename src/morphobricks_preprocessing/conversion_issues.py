@@ -237,7 +237,8 @@ def differs_issue(dest: Path, paths: list[str]) -> ValidationIssue:
         f"{plural(len(paths), 'image')} in {dest} differ from the copies this conversion "
         "would write: their source or roles changed, the copy was changed, the image is no "
         "longer in the experiment, or the copies were made by an earlier version of "
-        "preprocessing, which did not keep the name of a single channel (such a folder is used as "
+        "preprocessing, which kept the axes of an OME-Zarr stack in the order of the image, and "
+        "did not keep the name of a single channel (such a folder is used as "
         "it is only when nothing else changed and no image was added). Nothing was overwritten.",
         paths,
         "Results already made from these copies stay usable if the copies themselves were not "
@@ -335,6 +336,17 @@ def rgb_axes_issue(paths: list[str]) -> ValidationIssue:
         paths,
         "Give the stored order of these images with the colour samples as C: an RGB TIFF "
         "stores its colours last, so --axes YXC.",
+    )
+
+
+def zarr_needed_issue() -> ValidationIssue:
+    """Refuse OME-Zarr copies without zarr 3, which writing and reading them need."""
+    return error(
+        "ome_zarr_copy_needs_zarr",
+        "OME-Zarr copies need version 3 of the zarr package. Nothing was written.",
+        (),
+        "Install it with Python 3.11 or later: "
+        'pip install --upgrade "morphobricks-preprocessing[zarr]" "zarr>=3".',
     )
 
 

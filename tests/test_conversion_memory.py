@@ -2,7 +2,8 @@
 
 The peak of writing the copy, with :mod:`tracemalloc`, against ``PlaneLayout.memory_estimate``
 or, in blocks, ``block_memory_estimate``: for one strip and for large tiles, two planes each, so
-that a plane still held while the next is read would show. Projections keep their own check.
+that a plane still held while the next is read would show. An OME-Zarr copy also holds the chunks
+that wait for their pixels. Projections keep their own check.
 """
 
 import gc
@@ -29,6 +30,9 @@ HOW = {
     "uncompressed, large tiles": {"tile": (768, 768)},
 }
 WRITE = {"ome-zarr": write_named_zarr, "ome-tiff": write_named_copy}
+# An OME-Zarr chunk is compressed once its pixels have arrived: at most one row of chunks waits,
+# beside two chunks as one is compressed. Nothing waits for an OME-TIFF.
+WAITING = {"ome-zarr": SIDE * 256 + 2 * 256 * 256, "ome-tiff": 0}
 
 
 def peak(write, path, target, mapping, limit):
@@ -59,7 +63,8 @@ def test_a_copy_is_written_within_its_plan(how, dtype, tmp_path):
             layout = plane_layout(path, mapping, memory_limit=limit, measure=False)
             plan = layout.block_memory_estimate if layout.in_blocks else layout.memory_estimate
             used = peak(write, path, tmp_path / f"{store}-{limit}", mapping, limit)
-            assert used <= plan <= limit, (store, layout)
+            assert used <= plan + WAITING[store] * data.itemsize, (store, layout)
+            assert plan <= limit
 
 
 def test_a_jpeg_2000_plane_counts_its_decoder(tmp_path):

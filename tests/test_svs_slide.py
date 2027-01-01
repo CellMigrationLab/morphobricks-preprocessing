@@ -25,6 +25,7 @@ from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run_inputs import RunInputs
 from morphobricks_preprocessing.windows import WindowLevelError
 from tiff_tree import write_data, write_file
+from zarr_tree import needs_zarr3
 
 DESCRIPTION = "Aperio Image Library v12.0.15\r\n64x48 (16x16) RGB|AppMag = 20|MPP = {mpp}"
 CALIBRATED = DESCRIPTION.format(mpp="0.4990")
@@ -227,6 +228,7 @@ def test_planes_read_in_blocks_are_the_baseline_too(tmp_path):
     assert whole.csv_path.read_bytes() == blocks.csv_path.read_bytes()
 
 
+@needs_zarr3
 def test_an_ome_zarr_copy_holds_the_baseline_only(slide_run):
     zarr = pytest.importorskip("zarr")
     root, _, bases, _ = slide_run
@@ -278,6 +280,7 @@ def test_a_slide_to_convert_to_ome_tiff_is_refused_before_writing(tmp_path):
     assert "--store ome-zarr" in refused[0].action
 
 
+@needs_zarr3
 def test_a_slide_to_project_to_ome_tiff_is_refused_before_writing(tmp_path):
     root, copies = tmp_path / "exp", tmp_path / "copies"
     write_svs(root / "ctrl" / "s1.svs", focal_planes=2)

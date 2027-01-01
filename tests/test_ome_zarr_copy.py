@@ -1,7 +1,7 @@
 """OME-Zarr copies: a recorded conversion, asked on the first screen (owner, 11 November 2026).
 
 ``convert_experiment(store="ome-zarr")`` writes every image that is read as an OME-Zarr image
-(OME-NGFF 0.4), plane for plane under the confirmed roles, with the conversion record; the
+(OME-NGFF 0.5), plane for plane under the confirmed roles, with the conversion record; the
 notebook offers it on the Axes step once the roles are confirmed, when the option of the first
 screen is ticked. The originals are only read; records without OME-Zarr copies are unchanged.
 """
@@ -16,8 +16,9 @@ import numpy as np
 import pytest
 import tifffile
 
-pytest.importorskip("zarr")
+zarr = pytest.importorskip("zarr", minversion="3")
 
+from morphobricks_preprocessing import ome_zarr_copy  # noqa: E402
 from morphobricks_preprocessing.axes import AxisMapping, prefill_mapping  # noqa: E402
 from morphobricks_preprocessing.axis_review import review_axes  # noqa: E402
 from morphobricks_preprocessing.conversion import convert_experiment  # noqa: E402
@@ -26,10 +27,13 @@ from morphobricks_preprocessing.conversion_record import (  # noqa: E402
     CopyEntry,
     read_record,
 )
+from morphobricks_preprocessing.copy_axes import CopyLayout  # noqa: E402
 from morphobricks_preprocessing.ome_zarr_copy import zarr_copy_name  # noqa: E402
 from morphobricks_preprocessing.planes import iter_planes  # noqa: E402
 from morphobricks_preprocessing.projection import Projection  # noqa: E402
 from morphobricks_preprocessing.run import preflight  # noqa: E402
+from morphobricks_preprocessing.zarr_chunks import last_shard  # noqa: E402
+from morphobricks_preprocessing.zarr_input import open_ngff  # noqa: E402
 from test_notebook_check_save import FOLDERS, answer_all  # noqa: E402
 from test_notebook_projection import NAMES, digests, write_stacks  # noqa: E402
 
@@ -68,8 +72,10 @@ def test_every_image_is_written_plane_for_plane_with_its_metadata_and_recorded(t
     assert meta.axes == "TCYX" and np.array_equal(copy, data["ctrl/rep1/a.tif"])
     assert meta.channel_names == tuple(NAMES)
     assert (meta.physical_sizes.x, meta.physical_sizes.x_unit) == (0.3, "micrometer")
-    attrs = json.loads((dest / "ctrl/rep1/a.ome.zarr/.zattrs").read_text(encoding="utf-8"))
-    assert attrs["multiscales"][0]["version"] == "0.4"
+    attrs = json.loads((dest / "ctrl/rep1/a.ome.zarr/zarr.json").read_text(encoding="utf-8"))
+    attrs = attrs["attributes"]["ome"]
+    assert attrs["version"] == "0.5"
+    assert [a["name"] for a in attrs["multiscales"][0]["axes"]] == ["t", "c", "y", "x"]
     # The time step is not in the header: a placeholder scale, named as unknown, read as none.
     assert attrs["multiscales"][0]["metadata"] == {"unknown_scale": ["t"]}
     assert meta.physical_sizes.t is None
@@ -86,6 +92,45 @@ def test_every_image_is_written_plane_for_plane_with_its_metadata_and_recorded(t
     assert again.written and len(again.reused) == len(FOLDERS) and again.record_sha256 == sha256
 
 
+def test_the_copy_has_the_axes_in_the_order_ome_zarr_requires(tmp_path):
+    root, dest = tmp_path / "exp", tmp_path / "copies"
+    data = write_stacks(root, "ZCTYX", (4, 3, 2, 16, 20))
+    assert convert_experiment(root, prefill_mapping("ZCTYX"), dest, store="ome-zarr").written
+    copy = open_ngff(dest / "ctrl/rep1/a.ome.zarr")
+    assert copy.axes == read_record(dest)[0].entry("ctrl/rep1/a.ome.zarr").copy_axes == "TCZYX"
+    assert np.array_equal(copy.array[:], data["ctrl/rep1/a.tif"].transpose(2, 1, 0, 3, 4))
+
+
+def test_without_zarr_3_the_copies_are_refused_before_anything_is_written(tmp_path, monkeypatch):
+    root, dest = tmp_path / "exp", tmp_path / "copies"
+    write_stacks(root, "CYX", (3, 16, 20))
+    monkeypatch.setattr(ome_zarr_copy, "_zarr_major", lambda: 2)
+    result = convert_experiment(root, prefill_mapping("CYX"), dest, store="ome-zarr")
+    assert [i.code for i in result.issues] == ["ome_zarr_copy_needs_zarr"] and not dest.exists()
+    assert convert_experiment(root, prefill_mapping("CYX"), dest).written  # as OME-TIFF
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.float32, bool])
+def test_zarr_reads_the_array_exactly_whatever_its_size(tmp_path, dtype):
+    """Several shards, chunks that do not divide the plane, blocks in any order."""
+    shape = (2, 4300, 300)
+    data = np.random.default_rng(0).integers(0, 2 if dtype is bool else 250, shape).astype(dtype)
+    writer = ome_zarr_copy._lay_out(tmp_path / "a", CopyLayout("CYX", shape), data.dtype, None)
+    for c in (1, 0):
+        with writer.plane((c,)) as plane:
+            for y in (2000, 0, 4000):
+                plane.write(y, 130, data[c, y : y + 2000, 130:])
+                plane.write(y, 0, data[c, y : y + 2000, :130])
+    writer.close()
+    array = zarr.open_group(tmp_path / "a", mode="r")["0"]
+    assert array.dtype == dtype and np.array_equal(array[:], data)
+    assert array.chunks == (1, 253, 300) and array.metadata.dimension_names == ("c", "y", "x")
+    found = (p for p in (tmp_path / "a/0/c").rglob("*") if p.is_file())
+    files = sorted(p.relative_to(tmp_path / "a/0").as_posix() for p in found)
+    assert files == ["c/0/0/0", "c/0/1/0"]
+    assert "/".join(last_shard(shape)) == files[-1]  # the longest path, which the plan checks
+
+
 def test_the_same_copy_is_the_same_bytes(tmp_path):
     root = tmp_path / "exp"
     write_stacks(root, "CYX", (3, 16, 16))
@@ -100,8 +145,11 @@ def test_the_same_copy_is_the_same_bytes(tmp_path):
         }
 
     first = tree(tmp_path / "one")
-    assert first == tree(tmp_path / "two") and "0/0/0/0" in first and ".zarray" not in first
-    assert "0/.zarray" in first
+    assert first == tree(tmp_path / "two") and set(first) == {
+        "zarr.json",
+        "0/zarr.json",
+        "0/c/0/0/0",
+    }
 
 
 def test_a_projection_can_be_written_as_ome_zarr(tmp_path):
@@ -115,8 +163,8 @@ def test_a_projection_can_be_written_as_ome_zarr(tmp_path):
     assert meta.axes == "CYX" and np.array_equal(copy, data["drug/rep2/a.tif"].max(axis=0))
     entry = read_record(dest)[0].entry("drug/rep2/a.ome.zarr")
     assert entry.projection.source_relative_path == "drug/rep2/a.tif"
-    attrs = json.loads((dest / "drug/rep2/a.ome.zarr/.zattrs").read_text(encoding="utf-8"))
-    assert "max" in attrs["morphobricks"]["description"]
+    attrs = json.loads((dest / "drug/rep2/a.ome.zarr/zarr.json").read_text(encoding="utf-8"))
+    assert "max" in attrs["attributes"]["morphobricks"]["description"]
 
 
 def test_a_changed_source_is_named_by_the_check_of_the_copies(tmp_path):
@@ -252,22 +300,22 @@ def test_ticked_with_z_stacks_the_projection_is_written_as_ome_zarr(tmp_path):
     result = nb._write_projection()
     copies = out / "projected_max_zarr"
     assert result.written and result.destination == copies
-    assert (copies / "ctrl/rep1/a.ome.zarr/.zattrs").is_file()
+    assert (copies / "ctrl/rep1/a.ome.zarr/zarr.json").is_file()
     assert nb.folder.value == str(copies) and "Z" not in nb.mapping.roles
     nb.quick_confirm.click()
     answer_all(nb)
     assert nb.save_experiment() and nb.run().written
 
 
-def test_the_omero_channels_have_what_ome_ngff_0_4_requires(tmp_path):
-    # Review of #287: the OME-NGFF 0.4 image schema requires a ``window`` (start, end, min,
-    # max) and a ``color`` for every omero channel; a label alone is not valid 0.4. They are
+def test_the_omero_channels_have_what_ome_ngff_requires(tmp_path):
+    # Review of #287: the OME-NGFF image schema requires a ``window`` (start, end, min,
+    # max) and a ``color`` for every omero channel; a label alone is not valid. They are
     # display only: white and the pixel type's whole range, never read from the pixels.
     root, dest = tmp_path / "exp", tmp_path / "copies"
     write_stacks(root, "TCYX", (2, 3, 16, 20))
     assert convert_experiment(root, prefill_mapping("TCYX"), dest, store="ome-zarr").written
-    attrs = json.loads((dest / "ctrl/rep1/a.ome.zarr/.zattrs").read_text(encoding="utf-8"))
-    channels = attrs["omero"]["channels"]
+    attrs = json.loads((dest / "ctrl/rep1/a.ome.zarr/zarr.json").read_text(encoding="utf-8"))
+    channels = attrs["attributes"]["ome"]["omero"]["channels"]
     assert [c["label"] for c in channels] == NAMES
     for channel in channels:
         assert channel["color"] == "FFFFFF"
@@ -280,9 +328,9 @@ def test_the_omero_channels_have_what_ome_ngff_0_4_requires(tmp_path):
     assert convert_experiment(
         stacks, prefill_mapping("ZCYX"), projected, projection=mean, store="ome-zarr"
     ).written
-    attrs = json.loads((projected / "ctrl/rep1/a.ome.zarr/.zattrs").read_text(encoding="utf-8"))
+    attrs = json.loads((projected / "ctrl/rep1/a.ome.zarr/zarr.json").read_text(encoding="utf-8"))
     top = float(np.finfo(np.float64).max)
-    for channel in attrs["omero"]["channels"]:
+    for channel in attrs["attributes"]["ome"]["omero"]["channels"]:
         assert channel["window"] == {"min": -top, "max": top, "start": -top, "end": top}
 
 

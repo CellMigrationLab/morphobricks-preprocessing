@@ -27,6 +27,7 @@ from morphobricks_preprocessing.cli_run_options import parse_size
 from morphobricks_preprocessing.notebook_run import RUN_DEFAULTS
 from morphobricks_preprocessing.notebook_zarr_copy import OPTION_LABEL, WRITE_LABEL
 from tiff_tree import write_data
+from zarr_tree import needs_zarr3
 
 MIB = 2**20
 GIB = 2**30
@@ -70,6 +71,7 @@ def histograms(result):
     return [(h.pixel_min, h.pixel_max, h.counts.tolist()) for h in found]
 
 
+@needs_zarr3
 @pytest.mark.parametrize("compression", sorted(CODES))
 def test_the_command_a_refused_run_names_gives_a_copy_that_runs_at_the_same_limit(
     compression, tmp_path, capsys
@@ -88,13 +90,14 @@ def test_the_command_a_refused_run_names_gives_a_copy_that_runs_at_the_same_limi
 
     assert main(words[1:]) == 0, capsys.readouterr()
     (store,) = copies.glob("ctrl/rep1/*.zarr")
-    assert zarr.open_group(store, mode="r")["0"].chunks[-2:] == (1024, 1024)
+    assert zarr.open_group(store, mode="r")["0"].chunks[-2:] == (256, 256)
     copied = run_described(copies, YX, output_folder=tmp_path / "of_copy", memory_limit=LIMIT)
     whole = run_described(experiment, YX, output_folder=tmp_path / "whole", memory_limit=GIB)
     assert copied.written and whole.written
     assert histograms(copied) == histograms(whole)
 
 
+@needs_zarr3
 @pytest.mark.parametrize("command", ["run", "check"])
 def test_the_command_excludes_what_you_excluded_and_never_a_damaged_image(
     command, tmp_path, capsys
@@ -116,6 +119,7 @@ def test_the_command_excludes_what_you_excluded_and_never_a_damaged_image(
     assert "damaged.tif" in capsys.readouterr().out
 
 
+@needs_zarr3
 @pytest.mark.parametrize("compression", sorted(CODES))
 def test_a_refused_conversion_names_a_limit_that_works_and_does_not_advise_converting(
     compression, tmp_path

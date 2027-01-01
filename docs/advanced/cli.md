@@ -912,7 +912,7 @@ and moved into place together.
 
 ### OME-Zarr copies (`--store ome-zarr`)
 
-`--store ome-zarr` writes every image that is read as an OME-Zarr image (OME-NGFF 0.4, named
+`--store ome-zarr` writes every image that is read as an OME-Zarr image (OME-NGFF 0.5, named
 `<image>.ome.zarr`, so its position ID is unchanged), with the same plan, lock, conversion record
 and refusals as the OME-TIFF copies. The notebook's **Also save a copy as OME-Zarr** and Python's
 `convert_experiment(..., store="ome-zarr")` write the same copies.
@@ -924,11 +924,15 @@ and refusals as the OME-TIFF copies. The notebook's **Also save a copy as OME-Za
   OME-TIFF store copies a slide unchanged (with its label and macro images) when its roles
   agree with its header, and refuses to rewrite one (`svs_needs_ome_zarr_copy`): use
   `--store ome-zarr` for slides.
-- Writing the copies needs no extra package; reading OME-Zarr images needs the `zarr` extra.
-- The copies are stored in chunks of one plane by at most 1024 x 1024 pixels (since v0.10.1;
-  before, one chunk per plane), so a later tool can read a large slide in windows. Copies written
-  before v0.10.1 are not rewritten by a new conversion into the same folder: convert into a new
-  folder.
+- Writing the copies needs the `zarr` extra with zarr 3; without it nothing is written
+  (`ome_zarr_copy_needs_zarr`).
+- The copies are compressed without loss, about the size of compressed TIFF files. They are stored
+  in small chunks, so a later tool can read a large slide in windows, and an image of up to about
+  4096 x 4096 pixels is one file of pixels.
+- The axes are in the order OME-Zarr requires: time, channel, then space. The copy of a `ZCYX`
+  stack is `CZYX`; the commands that `convert` prints give the roles.
+- Copies written by an earlier version stay usable and are kept as they are. To have them in the
+  new form, convert into a new folder.
 
 ```bash
 morphobricks-preprocessing convert my_experiment --to my_experiment_zarr --axes YXC --store ome-zarr

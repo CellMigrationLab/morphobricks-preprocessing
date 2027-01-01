@@ -4,7 +4,7 @@ Two errors of :func:`.planes.check_planes`: ``plane_over_memory_limit`` (a plane
 in one piece is decoded whole) and ``compression_not_bounded`` (a codec that is only read whole).
 For both, one conversion to OME-Zarr works: it only reads each plane, with less memory than a run,
 which also measures it, so the default limit is mostly enough. The copy is stored in chunks of
-1024 x 1024 pixels (:data:`.ome_zarr_copy.CHUNK_SIDE`), which preprocessing then reads in pieces
+about 256 x 256 pixels (:mod:`.zarr_chunks`), which preprocessing then reads in pieces
 within the default limit; a later program that needs a whole plane still needs the memory for it.
 A run with a higher limit also reads the images as they are. The texts name the command that works,
 with a limit only where the default one is too low, and say so when this computer has too little

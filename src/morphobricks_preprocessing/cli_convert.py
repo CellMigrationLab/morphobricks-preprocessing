@@ -8,12 +8,12 @@ wrote and the next commands: ``check`` and ``run`` on the copy tree, with the ou
 folder of the runs on the originals (``--output``, by default the experiment's default
 one). The command is offered for any experiment.
 
-``--store ome-zarr`` writes every image that is read as an OME-Zarr copy instead (OME-NGFF 0.4,
+``--store ome-zarr`` writes every image that is read as an OME-Zarr copy instead (OME-NGFF 0.5,
 ``<position>.ome.zarr``, :mod:`.ome_zarr_copy`), exactly as
 ``convert_experiment(..., store="ome-zarr")`` and the notebook's *Also save a copy as
 OME-Zarr*; RGB colour TIFFs included (their three samples are the copy's channel axis; OME-NGFF
 states no colour interpretation, so the published description's ``rgb`` is what ``check`` and
-``run`` follow). Reading the copies needs the ``zarr`` extra; writing them does not.
+``run`` follow). Writing and reading the copies need the ``zarr`` extra.
 
 ``--project max|mean|sum`` (issue #176) writes every image as a recorded 2-D projection of
 its Z-stack instead (no default method; ``--z-range START:STOP`` for the whole experiment).
@@ -141,9 +141,8 @@ def _add_store_options(convert: argparse.ArgumentParser) -> None:
         choices=STORES,
         default=OME_TIFF,
         help="ome-tiff (default): correct the axis metadata where needed and copy the other "
-        "images unchanged; ome-zarr: convert every selected image to OME-Zarr (OME-NGFF 0.4), "
-        "RGB images included. Writing the copies needs no extra package; reading them (and "
-        "OME-Zarr originals) needs the zarr extra",
+        "images unchanged; ome-zarr: convert every selected image to OME-Zarr (OME-NGFF 0.5), "
+        "RGB images included, compressed without loss. This needs the zarr extra with zarr 3",
     )
     convert.add_argument("--log", metavar="FILE", help="write technical details to this file")
 
