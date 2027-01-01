@@ -79,9 +79,9 @@ def test_the_step_its_source_and_even_planes_are_reported(tmp_path):
     }
     assert z_step_rows(report)[1][4] == "plane positions not recorded"
     text = (out / "discovery_report.txt").read_text(encoding="utf-8")
-    assert "Z step: 2 of 2 Z-stacks recorded (0.5 micrometres to 0.504 micrometres)" in text
+    assert "Z step: 2 of 2 Z-stacks recorded (0.5 µm to 0.504 µm)" in text
     page = (out / "report.html").read_text(encoding="utf-8")
-    assert "<h3>Z step</h3>" in page and "evenly spaced, 0.5 micrometres apart" in page
+    assert "<h3>Z step</h3>" in page and "evenly spaced, 0.5 µm apart" in page
 
 
 def test_a_condition_whose_steps_differ_names_its_repeats_and_the_run_goes_on(tmp_path):
@@ -129,8 +129,8 @@ def test_uneven_planes_and_a_step_that_disagrees_are_report_lines(tmp_path):
     write(tmp_path / "exp/ctrl/rep1/b.ome.tif", 0, 1, 2, 3)
     _, report, _ = run(tmp_path)
     uneven, other = z_step_lines(report)[1:]
-    assert "not evenly spaced, 0.5 micrometres to 1 micrometre apart" in uneven
-    assert "the Z step differs from the mean distance, 1 micrometre" in other
+    assert "not evenly spaced, 0.5 µm to 1 µm apart" in uneven
+    assert "the Z step differs from the mean distance, 1 µm" in other
 
 
 def test_single_planes_have_no_step(tmp_path):

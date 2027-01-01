@@ -50,6 +50,7 @@ from morphobricks_preprocessing.report_page_outlines import (
 from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_pooled import conditions_overview
 from morphobricks_preprocessing.report_page_repeats import OFFSET, measures_note
+from morphobricks_preprocessing.report_page_sections import rows_of, unchecked
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_volume_pictures import timeless
 from morphobricks_preprocessing.testing import make_clean_run
@@ -130,6 +131,23 @@ def test_the_number_on_uneven_light_is_that_of_the_picture_shown(inputs):
     part = shown(dark, lit("r4", "ER", 0.8, shadow=False))
     assert "71 % of the brightness of the centre (DNA, repeat r1)" in part.answer
     assert "r1, DNA" in part.figure
+
+
+@pytest.mark.parametrize(
+    ("reason", "advice"),
+    [("same_scene", "look at a few images"), ("images_not_read", "To check them, run again")],
+)
+def test_the_reason_why_light_was_not_checked_keeps_its_advice(inputs, reason, advice):
+    left = [
+        lit(repeat, channel, 0.9, status="not_assessed", reason=reason, shadow=None)
+        for repeat in {f.labels[1] for f in inputs.manifest.files}
+        for channel in inputs.manifest.files[0].channel_ids
+    ]
+    light = {"version": VERSION, "groups": left, "largest_ratio": 4.0}
+    page = replace(inputs, run_report={**inputs.run_report, "illumination": light})
+    (told,) = [why for section, why in unchecked(rows_of(page)) if section.key == "light"]
+    assert advice in told  # report_findings.json
+    assert advice in section_of(page, "light").partition("<details")[0]
 
 
 # Channels -----------------------------------------------------------------------------------

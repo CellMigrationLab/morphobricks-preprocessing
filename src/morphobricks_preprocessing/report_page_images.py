@@ -108,9 +108,10 @@ def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
     pair = pair_figure(inputs, "unlike", flags, measures_note(intensity))
     shifts, named = shared_shifts(inputs, intensity), {flag.images[0] for flag, _ in flags}
     reading = say("map_how"), say("map_assumes")
-    first = shifts[0].channel if shifts else None
+    first = flags[0][0].channel if flags else None
     measured = flagged_measures(intensity, shifts)
-    details += image_map(inputs, intensity, measured, first, named, reading)
+    checked = named if named or image_checks(inputs).unlike.checked else None
+    details += image_map(inputs, intensity, measured, first, checked, reading)
     if table := stands_out_table(inputs):
         details += f"<h3>{say('stands_out')}</h3>{note_html(say('stands_out_note'))}{table}"
     if smaller := smaller_text(inputs.findings.smaller, inputs.limits):

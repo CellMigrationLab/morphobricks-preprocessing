@@ -322,17 +322,22 @@ def films_graph(
 
 
 def fold_map(
-    inputs: PageInputs, intensity: IntensityReport, how: str = "", assumes: str = ""
+    inputs: PageInputs,
+    intensity: IntensityReport,
+    explained: Collection[tuple[str, str, str]] = (),
 ) -> str:
     """Return channels against conditions: how far the repeats differ; empty without a ratio.
 
-    ``how`` and ``assumes`` end the legend's part on how to read it.
+    The comparisons of ``explained`` are not bold: a named image makes them.
     """
     limit = intensity.settings.repeat_fold_limit
     most: dict[tuple[str, str], RepeatComparison] = {}
+    bold: set[tuple[str, str]] = set()
     reasons: dict[tuple[str, str], str] = {}
     for c in intensity.comparisons:
         key = (c.channel, c.condition)
+        if intensity.is_named(c) and (c.condition, c.channel, c.statistic) not in explained:
+            bold.add(key)
         if c.fold is None:
             reasons.setdefault(key, c.reason)
         if c.fold is not None and (key not in most or c.fold > (most[key].fold or 0)):
@@ -373,7 +378,7 @@ def fold_map(
                 say("in_measure", statistic=measure_name(found.statistic)),
                 ", ".join(ends),
             )
-            strong = " strong" if intensity.is_named(found) else ""
+            strong = " strong" if (channel, condition) in bold else ""
             body.append(f'<rect class="q{step}" {box}{tip}/>')
             body.append(text_mark(middle, y + 21, f"{shown}×", kind=f"on-q{step}{strong}"))
     plot = svg_html(
@@ -381,13 +386,11 @@ def fold_map(
         say("folds_aria"),
     )  # fmt: skip
     blank = any('class="blank"' in mark for mark in body)
-    legend = _fold_legend(intensity, blank, limit_text(limit), (how, assumes))
+    legend = _fold_legend(intensity, blank, limit_text(limit))
     return figure_html(plot, legend, FOLDS)
 
 
-def _fold_legend(
-    intensity: IntensityReport, blank: bool, limit: str, reading: tuple[str, str]
-) -> str:
+def _fold_legend(intensity: IntensityReport, blank: bool, limit: str) -> str:
     """Return the legend of :func:`fold_map`; ``blank`` when a square has no ratio."""
     text = say(
         "folds",
@@ -403,7 +406,7 @@ def _fold_legend(
         c for c, _ in {(s.condition, s.biological_repeat) for s in intensity.summaries}
     )
     figure = folds(values, limit, 2 ** (_FULL * (_RAMP - 1) / _RAMP), blank, repeats)
-    return legend_html(f"{text} {reading[0]}".strip(), figure, reading[1])
+    return legend_html(text, figure)
 
 
 def image_map(
@@ -411,7 +414,7 @@ def image_map(
     intensity: IntensityReport,
     statistics: Mapping[str, str],
     first: str | None,
-    flagged: Collection[str] = (),
+    flagged: Collection[str] | None = (),
     reading: tuple[str, str] = ("", ""),
 ) -> str:
     """Return one square per image and channel, against the middle image of its condition.
@@ -419,8 +422,8 @@ def image_map(
     ``statistics`` gives the measurement of each channel (the median when absent), the one its
     repeats or images are flagged in; ``first`` is the channel shown first; ``flagged`` are the
     images the page counts as flagged: each is framed in the channels it is flagged in, or in
-    every one when a check of the whole image named it. ``reading`` ends each legend: how to read
-    the map, and what it assumes.
+    every one when a check of the whole image named it; None when no check was made: nothing is said
+    of flags. ``reading`` ends each legend: how to read the map, and what it assumes.
     """
     channels = list(intensity.channel_ids)
     if len(channels) * len(intensity.summaries) > MAX_SQUARES:
@@ -428,12 +431,9 @@ def image_map(
     scale = (
         '<p class="plot-key"><span>dimmer '
         + "".join(f'<i class="swatch d{i}"></i>' for i in range(7))
-        + (
-            f" {say('brighter_middle_image_condition', end=2 ** (2.5 * _STEP))}</span><span>"
-            '<i class="swatch d3 named"></i>flagged'
-        )
+        + f" {say('brighter_middle_image_condition', end=2 ** (2.5 * _STEP))}</span>"
     )
-    every, panels = set(flagged), []
+    every, panels = set(flagged or ()), []
     here = {c: every & set(intensity.flagged_images(c)) for c in channels}
     whole = every.difference(*here.values())  # named by no channel's check, such as lost tissue
     for c in channels:
@@ -445,7 +445,8 @@ def image_map(
         if len(framed) < len(every):
             some += say("map_table", n=len(every))
         drawn = _one_map(inputs, intensity, (c, statistics.get(c, MEDIAN)), framed, reading)
-        panels.append((c, f"{scale}{some}</span></p>{drawn}"))
+        said = f'<span><i class="swatch d3 named"></i>flagged{some}</span>'
+        panels.append((c, f"{scale}{said if flagged is not None else ''}</p>{drawn}"))
     warned = [c for c in channels if here[c]]
     return tabs_html("image-map", panels, "Channels", [first, *warned] if first else warned)
 

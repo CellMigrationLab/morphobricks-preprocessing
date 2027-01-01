@@ -370,7 +370,7 @@ PLOTLY_SCRIPT = r"""
         tickvals: ticks.length ? ticks : undefined,
         ticktext: ticks.length ? ticks.map(String) : undefined,
         exponentformat: 'none', gridcolor: t.grid, zeroline: false,
-        type: spec.log ? 'log' : 'linear', rangemode: spec.zero ? 'tozero' : 'normal' },
+        type: spec.log ? 'log' : 'linear', rangemode: 'tozero' },
       annotations: spec.clusters.map(function (k, i) {
         return { x: k.x, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false,
           xanchor: slant && !up ? 'left' : 'center', textangle: slant, text: escape(names[i]),

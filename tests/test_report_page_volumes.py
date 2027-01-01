@@ -92,8 +92,8 @@ def two_stacks(tmp_path_factory):
 def test_the_page_says_the_planes_the_z_step_and_what_was_not_computed(two_stacks):
     _, page = two_stacks
     told = section(page, "stacks")
-    assert f"{A} 32 × 32 0.1 µm 5 0.7 micrometer image file 1 1 5 2 shown" in told
-    assert f"{B} 32 × 32 0.1 µm 7 0.7 micrometer image file 1 1 7 2 shown" in told
+    assert f"{A} 32 × 32 0.1 µm 5 0.7 µm image file 1 1 5 2 shown" in told
+    assert f"{B} 32 × 32 0.1 µm 7 0.7 µm image file 1 1 7 2 shown" in told
     assert "Every image has 32 × 32 pixels (height × width). One pixel is 0.1 µm" in text(page)
     assert "The slices are 0.7 µm apart." in text(page)
     assert "2 Z-stacks, every slice read." in told and "all of them could be read" in told
@@ -104,7 +104,7 @@ def test_a_check_that_no_stack_had_is_never_said_to_be_fine(two_stacks):
     _, page = two_stacks
     for key in ("alike", "light", "unlike"):
         assert "Not checked" in section(page, key)
-        assert "Nothing to check" not in section(page, key)
+        assert "Nothing found" not in section(page, key)
     assert "hide a blur in their sum" in section(page, "focus")
     assert "has no rows" not in text(page)
     assert "plane_histograms.parquet" not in section(page, "files")
@@ -178,9 +178,7 @@ def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
 
 def test_every_channel_of_a_stack_is_counted(tmp_path):
     _, page = page_of(tmp_path, {A: stack((2, 3, 16, 16))}, "CZYX")
-    assert f"{A} 16 × 16 0.1 µm 3 0.7 micrometer image file 1 2 6 4 shown" in section(
-        page, "stacks"
-    )
+    assert f"{A} 16 × 16 0.1 µm 3 0.7 µm image file 1 2 6 4 shown" in section(page, "stacks")
 
 
 def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
@@ -189,7 +187,7 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
     told = text(page)
     assert "This run holds both Z-stacks and plane images" in told
     for key in ("alike", "light", "unlike"):
-        assert NO_CHECK in section(page, key) and "Nothing to check" not in section(page, key)
+        assert NO_CHECK in section(page, key) and "Nothing found" not in section(page, key)
     assert "(2 of 2 images)" in section(page, "bright")  # the slices are counted
     assert "1 Z-stack not included" in section(page, "alike")
     top = page[page.index('id="imaged"') : page.index('id="first"')]
@@ -198,9 +196,7 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
 
 def test_a_time_lapse_of_stacks_counts_every_plane(tmp_path):
     _, page = page_of(tmp_path, {A: stack((2, 3, 16, 16))}, "TZYX")
-    assert f"{A} 16 × 16 0.1 µm 3 0.7 micrometer image file 2 1 6 2 shown" in section(
-        page, "stacks"
-    )
+    assert f"{A} 16 × 16 0.1 µm 3 0.7 µm image file 2 1 6 2 shown" in section(page, "stacks")
     assert "at its first time point" in text(page)
 
 
@@ -361,7 +357,7 @@ def test_a_picture_with_a_refused_mask_is_not_kept_and_a_foreign_page_is_not_use
 def test_a_z_step_you_stated_is_told_from_the_files_own():
     stack = entry("a.tif")
     stack.pixel_sizes = (RecordedSize("Z", 0.5, "micrometer", STATED),)
-    assert report_page_volumes._z_step(stack) == ("0.5 micrometer", "stated by you")
+    assert report_page_volumes._z_step(stack) == ("0.5 µm", "stated by you")
 
 
 def test_pixels_of_a_written_png_are_read_back_and_another_png_is_refused():

@@ -2,14 +2,13 @@
 
 times_note = """
 Read from the image metadata, never guessed. Times within {frame_interval_tolerance:.0%} of each
-other count as the same; images and conditions with different times are the warning
-different_frame_intervals (the run goes on). An image without a recorded time is not compared; a
-film where only some images record one is the warning missing_frame_interval. Frames are regular
+other count as the same; different times give a warning, and the run goes on. An image without a recorded time is not compared; when
+only some images record one, this gives a warning. Frames are regular
 when every step is within {regularity_tolerance:.0%} of the mean step."""
 z_step_note = """
 The Z step is read from the image metadata or stated by you, never guessed. Steps within
-{z_step_tolerance:.0%} of each other count as the same; images and conditions with different steps
-are the warning different_z_steps (the run goes on). The slice positions (OME PositionZ) only tell
+{z_step_tolerance:.0%} of each other count as the same; different steps give a
+warning, and the run goes on. The slice positions (OME PositionZ) only tell
 whether the slices are evenly spaced: every distance within {even_tolerance:.0%} of the mean."""
 time_between_frames = "Time between frames"
 times_columns = ["image", "frames", "time between frames", "from"]
@@ -28,6 +27,7 @@ depths_in_pixels = """
 {steps} of {stacks:,} {stacks:Z-stack/Z-stacks} {steps:has its Z step/have their Z step} in
 pixels, as you stated; depths cannot be compared in micrometres."""
 pixel_columns = ["X", "X from", "Y", "Y from", "images"]
+no_name = "{axes} (?: not named in the file)"
 axes_columns = ["stored axes", "roles", "roles from", "planes per image", "images"]
 names_columns = ["condition", "biological repeat", "technical repeat", "channel IDs", "header names"]
 not_declared = "not declared"

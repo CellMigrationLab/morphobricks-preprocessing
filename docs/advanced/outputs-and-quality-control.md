@@ -71,7 +71,7 @@ something was found, **This assumes**, and Details with everything else. Its mar
 
 | Mark | Meaning |
 |---|---|
-| Nothing to check | The check was made on every image and found nothing. It does not say that the data are good. |
+| Nothing found | The check was made on every image and found nothing. It does not say that the data are good. |
 | Please check | Something to look at. It is not an error, and nothing was left out or corrected. |
 | Partly checked | Nothing found, but some images or some checks could not be made; the section says why. |
 | Not checked | The check could not be made, for example with too few images or repeats. |

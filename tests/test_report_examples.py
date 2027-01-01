@@ -20,6 +20,7 @@ from morphobricks_preprocessing.report_page_sections import drawn, words
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from report_examples import EXAMPLES, FOLDER, other_texts, page, text  # noqa: E402
+from report_page_rules import check_page  # noqa: E402
 from text_outside_bank import sentences  # noqa: E402
 
 COVERAGE = FOLDER.parent / "coverage.toml"
@@ -119,7 +120,9 @@ def test_the_example_is_the_text_of_the_page(name, tmp_path, monkeypatch):
 
     monkeypatch.setattr(report_page, "_html", html)
     written = (FOLDER / f"{name}.md").read_text(encoding="utf-8")
-    shown = text(page(EXAMPLES[name], tmp_path))
+    markup = page(EXAMPLES[name], tmp_path)
+    check_page(markup)
+    shown = text(markup)
     inputs, rows = seen[-1]
     files = inputs.manifest.files
     _claims_what_ran(drawn(rows, inputs, Figures([], 0, [])))

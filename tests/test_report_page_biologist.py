@@ -200,7 +200,7 @@ def test_what_cannot_be_compared_leads_the_first_list(inputs, values, said):
     (card,) = one_repeat_card(page)
     assert said in card.title
     body, _ = first_part(rows_of(page), True, len(page.manifest.files))
-    assert body.startswith("<p><strong>First:</strong>") and said in body
+    assert body.startswith("<p><strong>Keep in mind:</strong>") and said in body
     enough = of_images(inputs, {"A": {"r1": [(1, 2)], "r2": [(1, 2)]}})
     assert one_repeat_card(enough) == []
 

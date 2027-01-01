@@ -62,6 +62,11 @@ def step_text(micrometers: float) -> str:
     return say("micrometres", size=size, n=float(size))
 
 
+def _symbol_text(micrometers: float) -> str:
+    """Return a Z step as the page and the report write a length; the warnings are ASCII."""
+    return f"{micrometers:.4g} µm"
+
+
 WORDS = StepWords(CODE, Z_STEP_TOLERANCE, step_text)
 
 
@@ -188,7 +193,7 @@ def z_step_rows(data: Mapping) -> list[tuple[str, str, str, str, str]]:
     for path, entry in sorted((data.get(FIELD) or {}).get("images", {}).items()):
         step, source = say("not_recorded"), ""
         if entry["micrometers"] is not None:
-            step = step_text(entry["micrometers"])
+            step = _symbol_text(entry["micrometers"])
             stated = entry["source"] == STATED
             source = say("stated_in_file") if stated else say("in_metadata")
         rows.append((path, str(entry["planes"]), step, source, _spacing_text(entry)))
@@ -204,10 +209,10 @@ def _spacing_text(entry: Mapping) -> str:
     if not given["in_micrometers"]:
         low, high = (given[name] / given["mean"] for name in ("shortest", "longest"))
         return say("planes_no_unit", low=low, high=high)[state]
-    distances = range_text([given["shortest"], given["longest"]], step_text)
+    distances = range_text([given["shortest"], given["longest"]], _symbol_text)
     planes = say("planes_apart", distances=distances)[state]
     if entry["step_agrees"] is False:
-        return say("z_step_differs", planes=planes, mean=step_text(given["mean"]))
+        return say("z_step_differs", planes=planes, mean=_symbol_text(given["mean"]))
     return planes
 
 
@@ -222,7 +227,7 @@ def z_step_lines(data: Mapping) -> list[str]:
             "z_step",
             known=len(known),
             n=len(images),
-            values=say("values", steps=range_text(known, step_text)) if known else "",
+            values=say("values", steps=range_text(known, _symbol_text)) if known else "",
             tolerance=Z_STEP_TOLERANCE,
             even=EVEN_TOLERANCE,
         )

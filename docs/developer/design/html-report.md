@@ -68,7 +68,7 @@ what the answer assumes (always visible), then the details. A run that holds not
 (films, stacks, masks, tissue) has no such section; section 17 says so.
 
 **One mark for each section** (`image_checks_model.mark_of`): **Please check** with a warning; else
-**Nothing to check** only when every image was looked at and nothing was found; else **Partly checked**
+**Nothing found** only when every image was looked at and nothing was found; else **Partly checked**
 or **Not checked**, with the reason. `report_page_coverage` counts what was looked at; of several checks
 of one question, what all of them looked at. A note changes no mark. Sections 2, 17 and 18 have none.
 

@@ -60,8 +60,8 @@ def _inside(title: str, names: Collection[str]) -> str:
 
 
 def _why(row: Row) -> str:
-    """Return why not every image was looked at, to end a sentence with."""
-    return "; ".join(why.rstrip(".") for why in row.coverage.why)
+    """Return why not every image was looked at, to end a sentence with; never empty."""
+    return "; ".join(why.rstrip(".") for why in row.coverage.why) or say("no_reason")
 
 
 def _unit(row: Row) -> str:
