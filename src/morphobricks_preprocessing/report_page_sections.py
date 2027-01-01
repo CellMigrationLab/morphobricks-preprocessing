@@ -101,6 +101,7 @@ SECTIONS = (
             *("files_beside_images", "empty_folder", "hard_linked_file", "axes_not_named"),
             *("small_size_difference", "near_square_pixels", "svs_baseline_only"),
             *("planes_read_in_blocks", "planes_measured_in_blocks", "default_cap_read_serially"),
+            "image_bank_not_written",
         ),
         short=True,
     ),

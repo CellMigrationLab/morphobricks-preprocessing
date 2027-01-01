@@ -411,6 +411,7 @@ def test_the_run_workers_are_a_run_mode_option():
         ("reads", "ImageReads | None", None),  # what was already read of that image
         # From which size the report page names something; None: as recorded (26 Dec 2026)
         ("report_limits", "ReportLimits | None", None),
+        ("image_bank", "bool", False),  # a second copy of the images, off by default (1 Jan 2027)
     ]
     assert package.RunMode is RunMode
     parameters = inspect.signature(run_experiment).parameters
