@@ -103,7 +103,7 @@ def test_a_protected_name_linking_out_of_the_output_is_refused(clean, tmp_path, 
     assert f"the run's {name}" in _refused(capsys, outside, b"user file\n")
 
 
-@pytest.mark.parametrize("folder", ["ome_zarr", "projected_max", "Projected_Mean_z2-5_zarr"])
+@pytest.mark.parametrize("folder", ["projected_max", "Projected_Mean_z2-5_zarr"])
 def test_a_protected_folder_linking_out_of_the_output_is_refused(clean, tmp_path, capsys, folder):
     outside = tmp_path / "elsewhere"
     outside.mkdir()

@@ -10,8 +10,8 @@ one). The command is offered for any experiment.
 
 ``--store ome-zarr`` writes every image that is read as an OME-Zarr copy instead (OME-NGFF 0.5,
 ``<position>.ome.zarr``, :mod:`.ome_zarr_copy`), exactly as
-``convert_experiment(..., store="ome-zarr")`` and the notebook's *Also save a copy as
-OME-Zarr*; RGB colour TIFFs included (their three samples are the copy's channel axis; OME-NGFF
+``convert_experiment(..., store="ome-zarr")`` and the notebook's *Work on an image
+bank*; RGB colour TIFFs included (their three samples are the copy's channel axis; OME-NGFF
 states no colour interpretation, so the published description's ``rgb`` is what ``check`` and
 ``run`` follow). Writing and reading the copies need the ``zarr`` extra.
 
@@ -37,6 +37,7 @@ from .conversion import ConversionResult, convert_experiment
 from .conversion_record import RECORD_FILENAME
 from .dataset_scan import CONDITION_FIRST, recorded_order
 from .discovery import default_output_folder
+from .image_bank import space_text
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
 from .printed_commands import axes_option, by_hand_lines, option_text, quote_word
@@ -142,7 +143,8 @@ def _add_store_options(convert: argparse.ArgumentParser) -> None:
         default=OME_TIFF,
         help="ome-tiff (default): correct the axis metadata where needed and copy the other "
         "images unchanged; ome-zarr: convert every selected image to OME-Zarr (OME-NGFF 0.5), "
-        "RGB images included, compressed without loss. This needs the zarr extra with zarr 3",
+        "RGB images included, compressed without loss. This folder is an image bank: the run puts "
+        "your masks in it too. This needs the zarr extra with zarr 3",
     )
     convert.add_argument("--log", metavar="FILE", help="write technical details to this file")
 
@@ -237,6 +239,8 @@ def convert_command(args: argparse.Namespace) -> int:
     mapping = order is not False and mapping_option(args, pre, None)
     if mapping is None or mapping is False:
         return 1
+    if args.store == OME_ZARR:
+        print(space_text(pre.metadata.files, Path(args.to)))
     result = convert_experiment(
         args.experiment,
         mapping,
@@ -390,7 +394,7 @@ def conversion_text(
     # given with --output; a default one may hold no run (the user then gives theirs).
     where = "" if given else f" (by default {output}; if your runs used another one, give it)"
     lines = [
-        f"Named-axis copies in {dest}:",
+        f"{'Image bank' if store == OME_ZARR else 'Named-axis copies'} in {dest}:",
         f"  written as {fmt} with your roles: {plural(len(result.converted), 'image')}",
         f"  copied as they are: {plural(len(result.copied), 'image')}",
         f"  already there and unchanged: {plural(len(result.reused), 'image')}",

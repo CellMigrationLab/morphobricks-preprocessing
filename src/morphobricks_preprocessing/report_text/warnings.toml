@@ -524,3 +524,26 @@ action = ""
 [W_REFERENCE_UNPAIRED]
 message = "{key} and {value}, the condition it is compared against, have no biological repeat in common."
 action = ""
+
+[bank_outlines_not_copied]
+message = """
+{n:,} {n:mask was/masks were} not copied into the image bank: {reason} {n:It is/They are} read from \
+the masks folder."""
+action = """
+Nothing is lost: the run uses {n:this mask/these masks}. To have all in one place, correct this and \
+run again."""
+
+[bank_outlines_replaced]
+message = """
+{n:,} {n:mask file/mask files} changed, so {n:its copy/their copies} in the image bank {n:was/were} \
+replaced."""
+action = """
+Earlier runs on this image bank must be run again before they can be opened."""
+
+[outlines_only_in_bank]
+message = """
+{n:,} {n:mask of the image bank has/masks of the image bank have} no file in the masks folder \
+{folder}. {n:It is/They are} used from the image bank."""
+action = """
+Nothing to do if this is right. If not, check the masks folder. To leave a type of mask out, use \
+declare-masks --ignore."""

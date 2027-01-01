@@ -38,6 +38,7 @@ from ..zarr_input import (
 )
 from ..zarr_missing import label_counts
 from .checks import _header_issues
+from .copied import copied_from, counted_once
 from .model import FOLDER, OME_ZARR, MaskFile, MaskInventory, MissingChunks
 from .pairing import ImageNames
 
@@ -105,13 +106,19 @@ def find_masks(
     of_excluded: list[str] = []
     if masks_folder is not None:
         folder = Path(masks_folder).resolve()
+    labels, unreadable = _label_masks(discovery.root, images)
+    copies = [f for f in labels if copied_from(discovery.root / f.path) is not None]
+    if folder is not None and (folder.exists() or not copies):
         issues.extend(_folder_issues(folder, discovery.root, output_folder))
         if not has_errors(issues):
-            found, extra = _folder_masks(folder, discovery, images, of_excluded, ignore)
-            files.extend(found)
+            files, extra = _folder_masks(folder, discovery, images, of_excluded, ignore)
             issues.extend(extra)
-    found, unreadable = _label_masks(discovery.root, images)
-    files.extend(found)
+    if folder is not None and not has_errors(issues):
+        there = {(f.image, f.mask_type) for f in files}
+        alone = [f for f in copies if (f.image, f.mask_type) not in there]
+        if alone := [f.path for f in alone if f.mask_type not in ignore]:
+            issues.append(told("outlines_only_in_bank", alone, n=len(alone), folder=folder))
+    files = counted_once([*files, *labels], folder, discovery.root)
     files = [f for f in files if f.mask_type not in ignore]
     issues.extend(_name_issues(files))
     issues.extend(_description_name_issues(files))

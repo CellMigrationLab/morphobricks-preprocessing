@@ -1,0 +1,1 @@
+- The notebook writes the image bank beside the experiment (`<experiment>_image_bank`), no longer into the folder `ome_zarr` of the output folder.

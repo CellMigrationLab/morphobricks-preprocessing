@@ -653,7 +653,8 @@ the [masks page](masks.md#cellpose), and the settings on the [settings page](set
 
 Stated pixel sizes are `wf.calibration_entry(target, axis, size, unit)` statements written with
 `wf.update_calibration(output_folder, change)` (read and written under the lock); the next run
-records them. Named-axis copies, OME-Zarr copies and Z projections are previewed with
+records them. Named-axis copies, an [image bank](calibration-and-conversion.md#the-image-bank)
+(`store="ome-zarr"`) and Z projections are previewed with
 `wf.preview_conversion(experiment, mapping, destination, ...)` and written with
 `wf.convert_experiment(...)`, with an explicit `projection=wf.Projection("max")`; describe and
 run the copies as their own experiment. Complete tested examples are on the page

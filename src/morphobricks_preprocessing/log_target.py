@@ -30,7 +30,6 @@ from .links import parts_below
 from .manifest import MANIFEST_FILENAME
 from .mask_representation import REPRESENTATION_FILENAME
 from .mask_scan import MASK_REPORT_FILENAME
-from .ome_zarr_copy import NOTEBOOK_FOLDER_NAME
 from .projection import COPY_FOLDER_PREFIX, METHODS
 from .report_findings import FINDINGS_FILENAME
 from .run.draft_file import UNUSED_PREFIX
@@ -70,7 +69,6 @@ PROTECTED_OUTPUTS = frozenset(
         IGNORED_FILENAME,
         ORDER_FILENAME,
         ENTRY_FILENAME,
-        NOTEBOOK_FOLDER_NAME,
     }
 )
 """Names in an output folder a log may not be written to, or inside: the one registry of the

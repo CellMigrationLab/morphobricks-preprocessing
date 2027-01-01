@@ -15,10 +15,12 @@ from ..consumer_check import ConsumerOutcome
 from ..consumer_request import ConsumerRequest
 from ..content_memo import ContentMemo
 from ..fingerprint import Fingerprint
+from ..image_bank import copy_outlines
 from ..lab_links import LabLinks
 from ..manifest import FileEntry, RunManifest
 from ..mask_record import mask_manifest
 from ..metadata import TiffMetadata
+from ..validation import ValidationIssue
 from ._damaged_step import damaged_headers
 from .description_run import RunDescription
 from .expected import ExpectedSources
@@ -56,6 +58,8 @@ class RunOptions:
     _headers: Mapping[str, tuple[Fingerprint, TiffMetadata]] = field(default_factory=dict)
     """The headers this run already read, when it started again without the images it found
     damaged when it read them (:mod:`._damaged_step`)."""
+    _outlines: tuple[ValidationIssue, ...] | None = None
+    """The warnings of copying the masks into the image bank, once this run did it."""
     _already_read: frozenset[str] = frozenset()
     """The images whose rows this run already read and staged, likewise."""
 
@@ -140,6 +144,19 @@ class SourcesChangedError(Exception):
         self.paths = paths
         self.compared = compared  # a key of CHANGE_TEXTS (mask_binding's for masks)
         self.masks = masks
+
+
+def with_outlines(options: RunOptions, pre: Preflight) -> RunOptions | None:
+    """Copy the masks of a run on an image bank into it; return the options of the same run.
+
+    None when there is nothing to copy, or this run did it (:mod:`..image_bank`).
+    """
+    if options._outlines is not None or pre.masks is None:
+        return None
+    files, root = {f.relative_path: f for f in pre.metadata.files}, pre.discovery.root
+    limit = options.memory_limit
+    found = copy_outlines(pre.masks, files, root, limit, options.checking)
+    return None if found is None else replace(options, _outlines=tuple(found))
 
 
 def _without_damaged(options: RunOptions, pre: Preflight, rows: Rows) -> RunOptions | None:

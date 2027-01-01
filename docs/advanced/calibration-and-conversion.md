@@ -14,7 +14,7 @@ It follows [Register your dataset](../usage.md#prepare-your-inputs).
 | The headers give no pixel size, or a wrong one | Calibration: state the verified sizes | Preprocess again; calibration alone does not change histograms |
 | The images do not name their axes, or name them wrongly | State the roles for the run, or write named-axis copies | Copies: describe and preprocess them |
 | The images are Z-stacks | [Keep them as volumes, or project them](#z-stacks-keep-them-or-project-them) | Kept: run on the stacks. Projected: describe and preprocess the copies |
-| Large images, such as RGB slides, that later tools should read in windows | Conversion: write OME-Zarr copies ([example](#ome-zarr-copies-of-rgb-images)) | Describe and preprocess the copies |
+| You want your images and masks in one compressed folder, or later tools should read large images such as slides in parts | [Make an image bank](#the-image-bank) | Describe and preprocess the image bank |
 
 ## Axis roles
 
@@ -94,11 +94,67 @@ folder.
   `sum`, optionally over a range of slices). It is a scientific choice: a maximum projection and
   a sum describe different quantities. The run records the method, and later tools can read it.
 
-**Masks are not converted.** Your masks folder stays outside the copies, and a mask is only
+**`convert` does not copy masks.** Your masks folder stays outside the copies (the run puts the masks
+in [an image bank](#the-image-bank)), and a mask is only
 valid for a copy whose planes correspond to it pixel for pixel. After a projection, a mask made
 for one slice or for the stack is not automatically valid for the projected image; the run
 records such masks and warns (`masks_on_projected_images`). After a Y/X swap, masks of the
 original images no longer align. Make or check the masks on the copies.
+
+## The image bank
+
+An image bank is one folder that holds a compressed copy of all your images and the outlines of
+your objects (your masks). You make it before the run, and the run works on it instead of on your
+original files. It is optional.
+
+**When to use it.** You want one tidy folder to keep, move or share. Your images are large, and
+later tools should read only small parts of them. Or you want to see images and outlines together in
+napari or Fiji. With small images and no such need, work on the original files.
+
+**Steps.**
+
+1. Make the image bank: `convert --store ome-zarr` on the command line,
+   `convert_experiment(..., store="ome-zarr")` in Python, or **Work on an image bank** on the first
+   screen of the notebook. Put it beside your experiment, for example `my_experiment_image_bank`.
+   The notebook does this by itself.
+2. Describe and run the image bank as your experiment, and give your masks folder as usual. The run
+   first copies the masks into the image bank, unchanged, and then reads only the image bank.
+3. To run again with other settings, use the same image bank with another output folder. Nothing is
+   copied again.
+
+```bash
+morphobricks-preprocessing convert my_experiment --to my_experiment_image_bank --axes CYX --store ome-zarr
+morphobricks-preprocessing describe my_experiment_image_bank --channels DNA,Actin --image-type channels --accept-ids --comparable --confirmed-on 2026-12-04 --publish
+morphobricks-preprocessing declare-masks --output my_experiment_image_bank_MorphoBricks_Preprocessing --masks my_masks --type Cells=instances
+morphobricks-preprocessing run my_experiment_image_bank --masks my_masks
+morphobricks-preprocessing masks --output my_experiment_image_bank_MorphoBricks_Preprocessing
+```
+
+**Space.** The image bank takes about the space of TIFF files compressed without loss. It is smaller
+than uncompressed files, and several times larger than images saved as JPEG, as many slides are. The
+largest size it can have is shown before it is written. Your original files are only read: you decide
+whether to keep them on this computer.
+
+**If a mask changes.** The next run copies it again and says so. Earlier runs on the same image bank
+then have to be run again. You can move the masks folder away once its masks are in the image bank;
+the run uses the copies and says so. A mask that cannot be copied is used from the masks folder, with
+a warning.
+
+**What it does not do.**
+
+- The results do not change: they are the same as on the original files.
+- It holds one set of outlines for each name of mask. To compare two segmentations, give them two
+  names, such as `Cells` and `Cells_v2`.
+- All runs on an image bank see all its outlines. A run described before a kind of mask was added asks
+  what this mask is, or you leave it out with `declare-masks --ignore`.
+- `convert-mask` does not read masks in an image bank yet. Convert the masks before the first run on
+  the image bank.
+- Images that were already OME-Zarr are copied as they are. Those of the older form 0.4 take no
+  outlines: their masks are used from the masks folder, with a warning.
+- Some parts of other MorphoBricks tools do not read OME-Zarr images yet, for example some cell
+  pictures and live previews.
+
+Making an image bank needs the `zarr` extra with zarr 3 ([installation](installation.md)).
 
 ## Parameters
 
@@ -109,7 +165,7 @@ original images no longer align. Make or check the masks on the copies.
 | Write named-axis copies | `wf.convert_experiment(exp, axes, destination)` | `convert EXP --to DEST --axes ROLES` |
 | Keep Z-stacks as volumes | `keep_z_stacks=True` | `--keep-z-stacks` |
 | Project Z-stacks | `projection=wf.Projection("max")` | `--project max` |
-| Write OME-Zarr copies | `store="ome-zarr"` | `--store ome-zarr` |
+| Make an image bank | `store="ome-zarr"` | `--store ome-zarr` |
 | Preview a conversion | `wf.preview_conversion(...)` | printed by `convert` |
 
 A calibration statement has a target (`.` for the whole experiment, a folder or an image,
@@ -135,7 +191,7 @@ with `--pixels`. The complete signatures are in the examples below and in the
 - `convert` keeps each image's stored order of dimensions; images stored in different orders
   must be exported again in one order. A plain stack holding several dimensions interleaved
   cannot be split by roles: save it again with its dimensions named.
-- OME-Zarr copies cannot record that an image is RGB: declare `image_type="rgb"` yourself.
+- An image bank cannot record that an image is RGB: declare `image_type="rgb"` yourself.
 - Every option and refusal is in the command-line reference:
   [stating pixel sizes](cli.md#stating-pixel-sizes-calibrate) and
   [named-axis copies](cli.md#named-axis-copies-convert).
@@ -371,12 +427,11 @@ morphobricks-preprocessing run my_zstacks_max
 
 </details>
 
-### OME-Zarr copies of RGB images
+### An image bank of RGB images
 
-Large RGB slides (brightfield, H&E) are best read by later tools in windows, which OME-Zarr
-copies allow: each copy is stored in small chunks, compressed without loss. Here an
-organised experiment of RGB TIFF images is converted to OME-Zarr, then described, registered and
-preprocessed as its own experiment:
+Later tools read large RGB slides (brightfield, H&E) best in small parts, which an
+[image bank](#the-image-bank) allows. Here an image bank is made of an organised experiment of RGB
+TIFF images, then described, registered and preprocessed as its own experiment:
 
 ```text
 my_experiment/
@@ -401,11 +456,11 @@ What differs from the other copies:
 - Writing and reading the copies need the `zarr` extra with zarr 3
   ([installation](installation.md)).
 
-The copies are written to `my_experiment_zarr`, as `field_01.ome.zarr` and so on, so each
-image keeps its position ID. The registered dataset is `my_experiment_zarr_MorphoBricks_Preprocessing`.
+The copies are written to `my_experiment_image_bank`, as `field_01.ome.zarr` and so on, so each
+image keeps its position ID. The registered dataset is `my_experiment_image_bank_MorphoBricks_Preprocessing`.
 
 <details>
-<summary><strong>Python — Convert RGB images to OME-Zarr and register them</strong></summary>
+<summary><strong>Python — Make an image bank of RGB images and register it</strong></summary>
 
 <!-- example: ome-zarr-rgb -->
 ```python
@@ -413,7 +468,7 @@ import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import workflow as wf
 
 axes = mp.AxisMapping("YXS", ("Y", "X", "C"))  # the stored order and its roles
-copies = wf.convert_experiment("my_experiment", axes, "my_experiment_zarr", store="ome-zarr")
+copies = wf.convert_experiment("my_experiment", axes, "my_experiment_image_bank", store="ome-zarr")
 if not copies.written:
     raise SystemExit(f"Not converted: {[issue.code for issue in copies.issues]}")
 print(copies.converted)  # one .ome.zarr image per TIFF
@@ -425,12 +480,12 @@ statements = mp.FastStatements(
     comparable=True,  # only if each biological repeat was prepared and imaged comparably
     confirmed_on="2026-12-04",
 )
-registered = mp.register_dataset(mp.scan_dataset("my_experiment_zarr"), statements)
+registered = mp.register_dataset(mp.scan_dataset("my_experiment_image_bank"), statements)
 if not registered.published:
     raise SystemExit(f"Not published: {registered.blockers} {registered.issues}")
-if not mp.validate_dataset("my_experiment_zarr").ok:
+if not mp.validate_dataset("my_experiment_image_bank").ok:
     raise SystemExit("Fix the errors of the check report, then check again.")
-plan = mp.plan_preprocessing("my_experiment_zarr")
+plan = mp.plan_preprocessing("my_experiment_image_bank")
 if not plan.ready:
     raise SystemExit("; ".join(plan.problems))
 result = mp.preprocess_dataset(plan)
@@ -442,14 +497,14 @@ print(mp.RunInputs.open(result.output_folder).manifest.image_type)  # rgb
 </details>
 
 <details>
-<summary><strong>CLI — Convert RGB images to OME-Zarr and register them</strong></summary>
+<summary><strong>CLI — Make an image bank of RGB images and register it</strong></summary>
 
 <!-- example: ome-zarr-rgb-cli -->
 ```bash
-morphobricks-preprocessing convert my_experiment --to my_experiment_zarr --axes YXC --store ome-zarr
-morphobricks-preprocessing describe my_experiment_zarr --channels R,G,B --image-type rgb --accept-ids --comparable --confirmed-on 2026-12-04 --publish
-morphobricks-preprocessing check my_experiment_zarr
-morphobricks-preprocessing run my_experiment_zarr
+morphobricks-preprocessing convert my_experiment --to my_experiment_image_bank --axes YXC --store ome-zarr
+morphobricks-preprocessing describe my_experiment_image_bank --channels R,G,B --image-type rgb --accept-ids --comparable --confirmed-on 2026-12-04 --publish
+morphobricks-preprocessing check my_experiment_image_bank
+morphobricks-preprocessing run my_experiment_image_bank
 ```
 
 Run the commands in order and stop at the first one that does not succeed.
@@ -457,4 +512,4 @@ Run the commands in order and stop at the first one that does not succeed.
 </details>
 
 Fluorescence images are converted the same way with `store="ome-zarr"` (`--store ome-zarr`) and
-their own axes; `--project` writes OME-Zarr projections.
+their own axes; `--project` writes an image bank of projections.

@@ -24,6 +24,7 @@ output folder may hold the experiment it describes (contract §15). Masks are ne
 
 from __future__ import annotations
 
+import glob
 import html
 import traceback
 from pathlib import Path
@@ -45,7 +46,7 @@ from .notebook_render import blocked_line, issues_brief_html
 from .notebook_viewer import READ_ERRORS
 from .notebook_z_stacks import FLATTEN, _ZStackChoice
 from .notebook_z_stacks import INTRO as Z_INTRO
-from .ome_zarr_copy import OME_TIFF, OME_ZARR, ZARR_COPY_SUFFIX
+from .ome_zarr_copy import OME_ZARR, ZARR_COPY_SUFFIX, bank_folder
 from .projection import COPY_FOLDER_PREFIX, METHODS, Projection
 from .validation import plural
 from .z_stack_service import PROJECTED_WITH_STACKS, common_slices, why_no_copies
@@ -74,12 +75,12 @@ KEPT = (
 )
 
 
-def copies_folder(output: Path, projection: Projection, store: str = OME_TIFF) -> Path:
+def copies_folder(output: Path, projection: Projection) -> Path:
     """Return the folder of the projected copies inside the output folder."""
     name = FOLDER_PREFIX + projection.method
     if projection.z_range is not None:
         name += f"_z{projection.z_range[0]}-{projection.z_range[1]}"
-    return output / (name + ("_zarr" if store == OME_ZARR else ""))
+    return output / name
 
 
 def projection_words(method: str, z_range: tuple[int, int] | None) -> str:
@@ -89,10 +90,11 @@ def projection_words(method: str, z_range: tuple[int, int] | None) -> str:
 
 
 def earlier_projections(root: Path, output: Path) -> list[tuple[Path, Projection]]:
-    """Return the projected copy trees of ``root`` already in the output folder, by name."""
+    """Return the projected copies of ``root``: in the output folder, or an image bank beside it."""
+    banks = _projected_trees(root.parent, f"{root.name}_")
     return [
         (folder, read.projection)
-        for folder, read in _projected_trees(output)
+        for folder, read in (*_projected_trees(output), *banks)
         if isinstance(read, ConversionRecord)
         and read.projection is not None
         and Path(read.source_root) == root
@@ -112,12 +114,15 @@ def unusable_projections(output: Path) -> list[tuple[Path, str]]:
     ]
 
 
-def _projected_trees(output: Path) -> list[tuple[Path, ConversionRecord | Exception]]:
-    """Return every ``projected_*`` folder with a record in the output folder: read, or why not."""
+def _projected_trees(
+    output: Path, start: str = ""
+) -> list[tuple[Path, ConversionRecord | Exception]]:
+    """Return every ``<start>projected_*`` folder with a record in ``output``: read, or why not."""
     trees: list[tuple[Path, ConversionRecord | Exception]] = []
     if not output.is_dir():
         return trees
-    for record_file in sorted(output.glob(f"{FOLDER_PREFIX}*/{RECORD_FILENAME}")):
+    names = f"{glob.escape(start)}{FOLDER_PREFIX}*"
+    for record_file in sorted(output.glob(f"{names}/{RECORD_FILENAME}")):
         try:
             read = read_record(record_file.parent)
         except (ConversionRecordError, OSError) as exc:
@@ -299,12 +304,19 @@ class _ProjectionCard(_ZStackChoice):
             self.projection_where.value = ""
             return
         store = self._copy_store()
-        dest = copies_folder(self._output_path(self.preflight.discovery.root), chosen, store)
-        kind = " as OME-Zarr (asked on Images)" if store == OME_ZARR else ""
+        dest = self._copies_folder(chosen)
+        kind = " as an image bank (asked on Images)" if store == OME_ZARR else ""
         self.projection_where.value = (
             f"<div>The {html.escape(projection_words(chosen.method, chosen.z_range))} of every "
             f"image is written{kind} to <b>{html.escape(str(dest))}</b>.</div>"
         )
+
+    def _copies_folder(self, chosen: Projection) -> Path:
+        """Return where the copies go: an image bank beside the experiment, or the output folder."""
+        root = Path(self.preflight.discovery.root)
+        output = self._output_path(root)
+        folder = copies_folder(output, chosen)
+        return bank_folder(root, folder.name) if self._copy_store() == OME_ZARR else folder
 
     # Looking -------------------------------------------------------------------------------
 
@@ -370,7 +382,7 @@ class _ProjectionCard(_ZStackChoice):
                 result = convert_experiment(
                     root,
                     self.mapping,
-                    copies_folder(output, chosen, self._copy_store()),
+                    self._copies_folder(chosen),
                     exclude=self.preflight.excluded,
                     missing_as_singleton=self.missing_as_singleton.value,
                     memory_limit=self._memory_limit(),

@@ -118,11 +118,11 @@ def _set_the_box(need: int) -> str:
 
 
 def _copy_in_the_notebook(need: int, limit: int) -> str:
-    """Return the notebook's steps to the OME-Zarr copy; the box only when ``limit`` is too low."""
+    """Return the notebook's steps to the image bank; the box only when ``limit`` is too low."""
     box = f"{_set_the_box(need)}; " if need > limit else ""
     return (
-        f"In the notebook: {box}tick Also save a copy as OME-Zarr on the first screen, then "
-        "click Write the OME-Zarr copy under Axes."
+        f"In the notebook: {box}tick Work on an image bank on the first screen, then "
+        "click Write the image bank under Axes."
     )
 
 

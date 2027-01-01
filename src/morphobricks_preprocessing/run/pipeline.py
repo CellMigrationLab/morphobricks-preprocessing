@@ -89,6 +89,7 @@ from .state import (
     _every_source,
     _without_damaged,
     run_options,
+    with_outlines,
 )
 from .steps import (
     Checked,
@@ -296,6 +297,9 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     checked.issues.extend(_not_expected(options, inputs, pre.header_fingerprints))  # bc B2
     if has_errors(checked.issues):
         return _stop(run, base, None)
+    if (once := with_outlines(options, pre)) is not None:
+        return _locked_run(given, output, once)  # once more, with the masks of the image bank
+    checked.issues.extend(options._outlines or ())
     if inputs.verify_content and pre.masks is not None:
         run = _with_mask_content(run)
         if has_errors(checked.issues):
