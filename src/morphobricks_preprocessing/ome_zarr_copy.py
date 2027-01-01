@@ -118,9 +118,9 @@ def as_zarr_copy(planned: PlannedCopy) -> PlannedCopy:
     return replace(planned, entry=entry, layout=layout, store=OME_ZARR)
 
 
-def compression_note() -> str:
-    """Return what to say of copies written without the ``zarr`` extra; nothing with it."""
-    if encoder() is not None:
+def compression_note(store: str | None) -> str:
+    """Return what to say of OME-Zarr copies written without the ``zarr`` extra, else nothing."""
+    if store != OME_ZARR or encoder() is not None:
         return ""
     return (
         "\n\nThe copies are stored without compression. With the zarr extra "

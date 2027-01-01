@@ -63,6 +63,7 @@ from .field_files import FieldRefused, keep_projection, place, stated, unchanged
 from .field_fit import experiment_issues, zero_planes
 from .field_masks import FieldMasks, check_masks, stated_mask_axes
 from .field_source import FieldSource, read_source
+from .folder_order import read_order
 from .links import is_inside
 from .live_checks import LiveMessage
 from .live_limits import LeftOut
@@ -320,7 +321,7 @@ def _preprocessed(
 def _run(source: FieldSource, wanted: _Wanted, folder: Path, reads: ImageReads) -> RunResult:
     """Describe the one image with the experiment's answers, then preprocess it."""
     image, images, output = wanted.image, folder / IMAGES, folder / OUTPUT
-    scan = scan_dataset(images, output)
+    scan = scan_dataset(images, output, folder_order=read_order(source.output))
     answers = _inherited(scan, source, image)
     used = taken_over(source.recorded, (), False)
     roles = _roles(image, images, output, wanted.axes, reads)

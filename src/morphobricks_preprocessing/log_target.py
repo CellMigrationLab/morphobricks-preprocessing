@@ -23,6 +23,7 @@ from .description_file import DESCRIPTION_FILENAME, DRAFT_FILENAME, RECORDS_FILE
 from .design import DESIGN_FILENAME
 from .discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
 from .entry_publish import ENTRY_FILENAME
+from .folder_order import ORDER_FILENAME
 from .ignored_masks import IGNORED_FILENAME
 from .image_bank_record import BANK_FOLDER, BANK_RECORD
 from .image_qc_record import IMAGE_QC_FILENAME
@@ -68,6 +69,7 @@ PROTECTED_OUTPUTS = frozenset(
         RECORDS_FILENAME,
         REPRESENTATION_FILENAME,
         IGNORED_FILENAME,
+        ORDER_FILENAME,
         ENTRY_FILENAME,
         NOTEBOOK_FOLDER_NAME,
         BANK_FOLDER,

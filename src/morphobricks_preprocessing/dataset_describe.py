@@ -46,7 +46,7 @@ from .channel_order import agreement, describe_warnings
 from .consumer_describe import describe_gate, gated, rechecked
 from .consumer_request import BundledManifests, ConsumerRequest, request_from
 from .dataset_axes import AxisAnswer, axes_for_run
-from .dataset_scan import DatasetScan, id_list, require_bool
+from .dataset_scan import DatasetScan, id_list, keep_order, require_bool
 from .describe_ids import apply_ids
 from .description import Description
 from .description_run_text import physical_issues
@@ -58,7 +58,7 @@ from .metadata import MetadataReport, header_depth_slices, inspect_images
 from .physical_check import check_physical
 from .run._damaged_step import without_damaged_headers
 from .run.check_step import missing_answered
-from .run.description_file import Publication, publish_description
+from .run.description_file import Publication, publish_description, written_with
 from .run.description_run import without_global_channel_checks
 from .size_checks import Z_STACK_CODE
 from .validation import ValidationIssue
@@ -325,9 +325,8 @@ def describe_fast(
     ``consumer_manifests`` and ``no_consumer``: the consumer the description is checked for
     (Spec ADR 0009, O7), with the roles the headers name; a refused check publishes nothing.
     ``missing_as_singleton``: the user's answer that an image lacking some of the axes has one
-    plane along them, judged by the roles the headers suggest, as ``check`` does.
-    For a scan with a published description (give ``draft``) only folders that joined since are
-    published (:mod:`.added_folders`); ``unchanged``: the statements are the published ones.
+    plane along them, judged by the roles the headers suggest, as ``check`` does. With a
+    published description (give ``draft``) only folders that joined since are published.
     """
     if not isinstance(consumer, ConsumerRequest):
         consumer = request_from(consumer, consumer_manifests, no_consumer=no_consumer)
@@ -453,6 +452,7 @@ def _checked_fast(
     if base.scan.published is not None and sha == "absent":  # the same again, or a change
         if not found.ready or not _same_statements(candidate, base.scan.published.description):
             return found
+        keep_order(base.scan.output_folder, draft.folder_order if publish else None)
         return replace(found, unchanged=True, run_axes=_run_axes(headers, axes))
     if publish is None or not found.ready:
         return found
@@ -461,7 +461,7 @@ def _checked_fast(
     output = base.scan.output_folder
     output.mkdir(parents=True, exist_ok=True)
     publication = publish_description(
-        output, candidate, base_sha256=sha, recorded_on=publish, write_design=True
+        output, candidate, base_sha256=sha, recorded_on=publish, **written_with(draft)
     )
     return replace(found, publication=publication, run_axes=_run_axes(headers, axes))
 

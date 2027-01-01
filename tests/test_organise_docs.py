@@ -19,7 +19,16 @@ from morphobricks_preprocessing import workflow as wf
 from test_python_api import _ome
 
 PAGE = Path(__file__).resolve().parents[1] / "docs" / "organise-your-data.md"
-NAMES = ("hierarchy", "simple", "paired", "unpaired", "technical", "tissue", "masks")
+NAMES = (
+    "hierarchy",
+    "simple",
+    "paired",
+    "unpaired",
+    "technical",
+    "tissue",
+    "masks",
+    "repeat_first",
+)
 
 
 def tree(name: str) -> str:
@@ -62,10 +71,10 @@ def build(root: Path, block: str) -> list[Path]:
     return paths
 
 
-def layout(root: Path, block: str):
+def layout(root: Path, block: str, order: str | None = None):
     """Scan the experiment a tree draws; return (conditions, repeats by members, technical)."""
     experiment = build(root, block)[0].parts[0]
-    scan = mp.scan_dataset(root / experiment)
+    scan = mp.scan_dataset(root / experiment, folder_order=order)
     assert scan.ok, [issue.code for issue in scan.issues]
     draft = scan.draft
     repeats = {
@@ -98,6 +107,13 @@ def test_matching_repeat_names_are_paired(tmp_path):
     conditions, repeats, technical = layout(tmp_path, tree("paired"))
     assert conditions == {"ctrl", "treated"}
     assert repeats == {f"repeat_0{i}": ["ctrl", "treated"] for i in (1, 2, 3)}
+    assert technical == {"single"}
+
+
+def test_the_repeat_can_come_first(tmp_path):
+    conditions, repeats, technical = layout(tmp_path, tree("repeat_first"), "repeat_first")
+    assert conditions == {"ctrl", "treated"}
+    assert repeats == {"repeat_01": ["ctrl", "treated"], "repeat_02": ["ctrl", "treated"]}
     assert technical == {"single"}
 
 

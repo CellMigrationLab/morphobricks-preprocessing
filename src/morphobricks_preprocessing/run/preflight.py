@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
+from typing import TypedDict, Unpack
 
 from .._damaged_images import damaged_issues, damaged_paths
 from ..axes import (
@@ -205,6 +206,12 @@ def sample_planes(
     return samples
 
 
+class FolderLevels(TypedDict, total=False):
+    """How the folders are read (:func:`.discovery.discover_experiment`)."""
+
+    folder_order: str | None
+
+
 def preflight(
     experiment_root: str | os.PathLike,
     output_folder: str | os.PathLike | None = None,
@@ -215,6 +222,7 @@ def preflight(
     bind_headers: bool = False,
     progress: Callable[[str, int, int, str], None] | None = None,
     recorded: Mapping[str, tuple[Fingerprint, TiffMetadata]] | None = None,
+    **levels: Unpack[FolderLevels],
 ) -> Preflight:
     """Pass 1: check the folder and the image headers without reading pixels.
 
@@ -255,6 +263,9 @@ def preflight(
         not opened (:attr:`Preflight.headers_reused`); every other image is read. Implies
         ``bind_headers``. An image recorded as damaged (:func:`._damaged_step.damaged_headers`)
         is left out the same way.
+    **levels
+        ``folder_order``: the order of the folders, before the experiment is described
+        (:func:`.discovery.discover_experiment`).
 
     Returns
     -------
@@ -265,7 +276,7 @@ def preflight(
     output = default_output_folder(root) if output_folder is None else Path(output_folder)
     report("folders", 0, 1, "")
     discovery = discover_experiment(
-        root, output, progress=lambda folder: report("folders", 0, 1, folder)
+        root, output, progress=lambda folder: report("folders", 0, 1, folder), **levels
     )
     # Every run is described: a folder label that is not NFC cannot be a source folder.
     more = (*non_nfc_folders_issue(discovery.leaves), *older_run_issues(output))

@@ -34,6 +34,7 @@ FILES = (
     "mask_relationships.json",
     "mask_representation.json",
     "ignored_masks.toml",
+    "folder_order.toml",
     "morphobricks.toml",
     "morphobricks.draft.json",
     "morphobricks.records.jsonl",

@@ -71,6 +71,29 @@ damaged or incomplete. Such an image is missing from every result. It is never c
 without objects."""
 action = "Copy or export the damaged images again, then run again: the next run reads them."
 
+[folder_order_unsure]
+message = """
+The first folders ({repeats}) look like biological repeats, and the folders in them \
+({conditions}) like conditions. They are read now as {first} (condition) / {second} (biological \
+repeat). With the repeat first they are read as {first} (biological repeat) / {second} \
+(condition)."""
+action = """
+If {first} is a biological repeat, describe the experiment with the repeat first: \
+--folder-order repeat_first on the command line, folder_order="repeat_first" in Python, or Order \
+of the folders in the notebook. If it is already described, use a new output folder. If {first} is \
+a condition, nothing needs to be done."""
+
+[folder_order_unsure_repeat_first]
+message = """
+The first folders ({conditions}) look like conditions, and the folders in them ({repeats}) like \
+biological repeats. They are read now as {first} (biological repeat) / {second} (condition). With \
+the condition first they are read as {first} (condition) / {second} (biological repeat)."""
+action = """
+If {first} is a condition, describe the experiment with the condition first: --folder-order \
+condition_first on the command line, folder_order="condition_first" in Python, or Order of the \
+folders in the notebook. If it is already described, use a new output folder. If {first} is a \
+biological repeat, nothing needs to be done."""
+
 [non_tiff_file]
 message = """
 {n:,} {n:file is/files are} not in a format that is read (TIFF, Aperio SVS or OME-Zarr) and will \

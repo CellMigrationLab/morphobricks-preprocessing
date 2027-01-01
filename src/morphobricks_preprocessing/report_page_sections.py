@@ -76,7 +76,7 @@ SECTIONS = (
         warns=(
             *("repeat_missing_conditions", "W_REPEAT_MISSING_CONDITIONS", "W_REFERENCE_UNPAIRED"),
             *(UNBALANCED, "one_file_per_time_point", "one_file_per_slice"),
-            "excluded_path_not_found",
+            *("excluded_path_not_found", "folder_order_unsure", "folder_order_unsure_repeat_first"),
         ),
         notes=(
             *("no_control_marked", "repeats_in_one_condition"),

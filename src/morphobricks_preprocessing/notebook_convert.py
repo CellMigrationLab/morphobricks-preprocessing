@@ -37,6 +37,7 @@ from .axis_check import AXIS_CHECK_CODES
 from .conversion import ConversionResult, convert_experiment
 from .conversion_plan import ConversionPreview, preview_conversion
 from .conversion_record import RECORD_FILENAME
+from .notebook_folder_inputs import open_copies
 from .notebook_options import _WIDE
 from .notebook_output import _LockCard
 from .notebook_progress import Wait
@@ -355,8 +356,7 @@ class _ConvertCard:
         copies = self._converted_to
         # The run on the copies keeps the output folder (its design, image type and
         # calibration), so an empty box, meaning the originals' default, is filled in.
-        self.output.value = str(self._output_path(self.preflight.discovery.root))
-        self.folder.value = str(copies)
+        open_copies(self, copies, self._output_path(self.preflight.discovery.root))
         self.check_folder()
 
 

@@ -17,11 +17,14 @@ from .discovery import check_output_folder, default_output_folder
 from .manifest import MANIFEST_FILENAME
 from .notebook_folder_inputs import (
     FoldersEditedError,
+    build_folder_order,
     check_inputs,
+    chosen_order,
     expected_check_failure,
     file_in_the_way,
     has_default_output,
     root_folder_hint,
+    show_recorded_order,
 )
 from .notebook_folder_previews import DRAWN_AT_ONCE, LabelPreviews
 from .notebook_options import _WIDE, EXCLUDABLE_CODES
@@ -127,10 +130,10 @@ class _FolderStep:
         """Build the experiment folder and output folder cards."""
         self.folder = widgets.Text(
             value=folder,
+            # Both boxes: read once typed (Enter or leaving the box), never at each key: a folder
+            # passed through on the way to another is never restored or written to.
             placeholder="e.g. D:/microscopy/experiment_2026_10",
             layout=widgets.Layout(flex="1 1 auto", width="auto"),
-            # Read once typed (Enter or leaving the box), never at each key: a folder passed
-            # through on the way to another is never restored or written to.
             continuous_update=False,
         )
         self.folder_browse = ui.button(
@@ -140,8 +143,6 @@ class _FolderStep:
             value=output,
             placeholder="leave empty to use the default folder shown below",
             layout=widgets.Layout(flex="1 1 auto", width="auto"),
-            # Read once typed (Enter or leaving the box), never at each key: a folder passed
-            # through on the way to another is never restored or written to.
             continuous_update=False,
         )
         self.output_browse = ui.button(
@@ -153,10 +154,11 @@ class _FolderStep:
             [
                 widgets.HBox([self.folder, self.folder_browse], layout=widgets.Layout(**_WIDE)),
                 ui.help_text(
-                    "The folder that contains your condition folders, or the images "
+                    "The folder that holds your condition or repeat folders, or the images "
                     "themselves. Paste the path or use <b>Browse…</b>. Nothing inside it is "
                     "ever changed."
                 ),
+                build_folder_order(self),
             ],
         )
         self.output_card = ui.card(
@@ -187,8 +189,9 @@ class _FolderStep:
                 ui.help_text(
                     "Each row is a folder of images and the labels its images get. "
                     "<i>single</i> means the level has one member: the folder level is "
-                    "missing, or the folder is named single. To change a label, "
-                    "rename the folder and press <b>Check folder</b> again."
+                    "missing, or the folder is named single. If conditions and repeats are "
+                    "exchanged, change the order of the folders above. To change a label, "
+                    "rename the folder. Then press <b>Check folder</b> again."
                 ),
                 self.labels_table,
                 self.label_previews.widget,
@@ -281,6 +284,7 @@ class _FolderStep:
                         bind_headers=True,
                         progress=check_progress(wait),
                         recorded=recorded,
+                        folder_order=chosen_order(self),
                     )
                     found = checked_folder.found
                     wait.phase("Comparing the images within each folder")
@@ -377,14 +381,10 @@ class _FolderStep:
             )
         elif warnings:
             self.folder_status.value = ui.status(
-                "warn",
-                f"Ready, with {plural(len(warnings), 'warning')} to read.",
+                "warn", f"Ready, with {plural(len(warnings), 'warning')} to read."
             )
         else:
-            self.folder_status.value = ui.status(
-                "ok",
-                "The folder looks good.",
-            )
+            self.folder_status.value = ui.status("ok", "The folder looks good.")
         self.folder_tiles.value = ui.tiles(_folder_tiles(pre, counted))
         # Consistency issues have their own card next to the balance table; the
         # messages card keeps the folder, file and readability problems.
@@ -546,8 +546,8 @@ class _FolderStep:
 
     def _update_output_hint(self) -> None:
         """Say where the results will be written, and warn about a folder inside."""
-        folder = ui.clean_path(self.folder.value)
-        output = self._output_folder()
+        show_recorded_order(self)
+        folder, output = ui.clean_path(self.folder.value), self._output_folder()
         if not folder and not output:
             self.output_hint.value = (
                 "<div class='mb-help'>Results go next to the experiment folder, in "

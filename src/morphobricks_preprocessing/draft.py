@@ -129,6 +129,9 @@ class Draft:
     (section 4.9, append-only): every ID in it stays listed in the description built from the
     draft, so the ID of a repeat or condition the user confirms removed is retired, never
     dropped (issue #283). The IDs it lists that are still in use are not refused as reuse.
+
+    ``folder_order`` is the order of the folders you stated, kept in the output folder when the
+    draft is saved or published; None when you stated none.
     """
 
     conditions: Mapping[str, IdSlot]
@@ -137,6 +140,7 @@ class Draft:
     references: Mapping[str, str] = field(default_factory=dict)
     used_ids: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     listed_ids: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    folder_order: str | None = None
 
     def open_questions(self) -> tuple[OpenQuestion, ...]:
         """Return every question still open; a draft with any cannot be published."""
@@ -370,7 +374,8 @@ def draft_from_discovery(
     """
     used = {kind: tuple(values) for kind, values in (used_ids or {}).items()}
     listed = {kind: tuple(values) for kind, values in (listed_ids or {}).items()}
-    return _draft(_members(discovery, set(excluded)), {}, used, listed)
+    draft = _draft(_members(discovery, set(excluded)), {}, used, listed)
+    return replace(draft, folder_order=discovery.folder_order)
 
 
 __all__ = [

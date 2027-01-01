@@ -39,6 +39,7 @@ from .conversion_record import (
     read_record,
 )
 from .image_view import ViewRequest, read_projection_view
+from .notebook_folder_inputs import open_copies
 from .notebook_progress import Wait
 from .notebook_render import blocked_line, issues_brief_html
 from .notebook_viewer import READ_ERRORS
@@ -429,8 +430,7 @@ class _ProjectionCard(_ZStackChoice):
 
     def _use_copies(self, copies: Path, output: Path) -> None:
         """Open the copy tree as the experiment (scan and check again), the output folder kept."""
-        self.output.value = str(output)  # an empty box would mean the copies' own default
-        self.folder.value = str(copies)
+        open_copies(self, copies, output)
         self._quick_scan()
         self.check_folder()
         self.projection_status.value = ""

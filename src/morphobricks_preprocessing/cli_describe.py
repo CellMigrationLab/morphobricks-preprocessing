@@ -60,7 +60,7 @@ from .dataset_describe import (
     tagged_headers,
 )
 from .dataset_describe import describe_fast as describe_fast_dataset
-from .dataset_scan import DatasetScan, scan_dataset
+from .dataset_scan import REPEAT_FIRST, DatasetScan, recorded_order, scan_dataset
 from .describe_ids import apply_ids
 from .describe_questions import fast_question_lines, proposal, question_blockers, question_lines
 from .description import DescriptionError
@@ -148,6 +148,12 @@ def _confirm_again(rec: Reconciliation) -> dict[str, tuple[str, ...]]:
     return {repeat: reasons for repeat, reasons in found.items() if reasons}
 
 
+SHARED_REPEATS = (
+    "  The folders are read with the repeat first, so each repeat is proposed as one preparation "
+    "shared by its conditions (paired). Confirm it only if that is true."
+)
+"""Said with the repeats of a repeat-first experiment: pairing is confirmed, never assumed."""
+
 PREVIEW_NOTE = (
     "Preview only. No description has been saved. Your options are reflected above; the "
     "channel list and the image headers are validated when you publish (--publish)."
@@ -180,7 +186,9 @@ def _refused(args: argparse.Namespace, scan: DatasetScan) -> bool:
 
 def describe_command(args: argparse.Namespace) -> int:
     """Print the draft (or the comparison with the published description); return the status."""
-    scan = scan_dataset(args.experiment, args.output, exclude=args.exclude)
+    scan = scan_dataset(
+        args.experiment, args.output, exclude=args.exclude, folder_order=args.folder_order
+    )
     if _refused(args, scan):
         return 1
     root, output = scan.experiment, scan.output_folder
@@ -228,14 +236,14 @@ def describe_command(args: argparse.Namespace) -> int:
     return 1
 
 
-UNCHANGED = "Nothing changed: {path} already holds exactly this description. Nothing was written."
+UNCHANGED = "Nothing changed: {path} already holds exactly this description. {kept}"
 
 
 def _described_again(args: argparse.Namespace, scan: DatasetScan) -> int | None:
     """Return the status of a command that repeats the published fast-mode description.
 
     None when it states something else, or no channel list: a change is refused as before.
-    The statements are checked as for a new description, with its draft; nothing is written.
+    The statements are checked as for a new description, with its draft.
     """
     if args.strict or args.channels is None:
         return None
@@ -247,17 +255,20 @@ def _described_again(args: argparse.Namespace, scan: DatasetScan) -> int | None:
     draft, refusals = apply_ids(draft, args.id)
     if refusals:
         return None
+    before = recorded_order(scan.experiment, scan.output_folder)
     result = describe_fast_dataset(
         scan,
         _statements(args),
-        publish=False,
+        publish=args.publish,  # the same again publishes nothing; it keeps the folders' order
         draft=draft,
         missing_as_singleton=args.missing_as_singleton,
         **consumer_keywords(args),
     )
     if not result.unchanged:
         return None
-    print(UNCHANGED.format(path=scan.output_folder / "morphobricks.toml"))
+    now = recorded_order(scan.experiment, scan.output_folder)
+    kept = "Nothing was written." if now == before else "The order of the folders is now kept too."
+    print(UNCHANGED.format(path=scan.output_folder / "morphobricks.toml", kept=kept))
     if args.publish:
         _print_next(args, scan, result)
     return 0
@@ -512,6 +523,8 @@ def draft_lines(
         for folder, slot in sorted(draft.technical_repeats.items())
     ]
     out += ["", "Biological repeats"]
+    if draft.folder_order == REPEAT_FIRST:
+        out.append(SHARED_REPEATS)
     for group, repeat in sorted(draft.repeats.items()):
         state = f"confirmed on {repeat.confirmed_on}" if repeat.confirmed else "not confirmed"
         said = proposal("repeats", group, repeat.id.proposed, repeat.id.confirmed)

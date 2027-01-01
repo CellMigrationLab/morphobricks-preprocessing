@@ -45,6 +45,7 @@ import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict, Unpack
 
 from .._io import give_output_mode
 from ..description import Description, DescriptionError, description_from_bytes
@@ -68,6 +69,8 @@ from ..description_transition import (
 from ..description_write import canonical_bytes
 from ..design import DESIGN_FILENAME
 from ..design_derive import derived_design_bytes
+from ..draft import Draft
+from ..folder_order import ORDER_FILENAME, order_text
 from ..records_file import CODE as RECORDS_FILE_INVALID
 from ..records_file import RecordsIssue, check_records, encode_record
 from .description_records import (
@@ -333,6 +336,19 @@ def _compare(
     return old
 
 
+class PublicationTerms(TypedDict, total=False):
+    """A change of mode, and the files written in the same publication or not at all."""
+
+    switch_mode: bool
+    write_design: bool
+    folder_order: str | None
+
+
+def written_with(draft: Draft) -> PublicationTerms:
+    """Return what a draft's description is published with: the design and the folders' order."""
+    return {"write_design": True, "folder_order": draft.folder_order}
+
+
 def publish_description(
     output_folder: str | os.PathLike,
     candidate: Description,
@@ -341,8 +357,7 @@ def publish_description(
     confirmations: tuple[Reconfirmation, ...] = (),
     removals: tuple[Removal, ...] = (),
     recorded_on: str | None = None,
-    switch_mode: bool = False,
-    write_design: bool = False,
+    **terms: Unpack[PublicationTerms],
 ) -> Publication:
     """Publish ``candidate`` as ``morphobricks.toml``, or refuse and write nothing.
 
@@ -372,6 +387,9 @@ def publish_description(
         Also publish the derived ``experiment_design.csv`` (experiment-v1 section 11) with the
         description and records: all are written to temporary files before any is renamed into
         place (module docstring).
+    folder_order
+        The order of the folders you stated (:mod:`.folder_order`), kept beside the description;
+        None writes none.
 
     Returns
     -------
@@ -419,8 +437,7 @@ def publish_description(
             confirmations=confirmations,
             removals=removals,
             recorded_on=recorded_on,
-            switch_mode=switch_mode,
-            write_design=write_design,
+            **terms,
         )
 
 
@@ -432,8 +449,7 @@ def publish_locked(
     confirmations: tuple[Reconfirmation, ...] = (),
     removals: tuple[Removal, ...] = (),
     recorded_on: str | None = None,
-    switch_mode: bool = False,
-    write_design: bool = False,
+    **terms: Unpack[PublicationTerms],
 ) -> Publication:
     """Publish like :func:`publish_description` for a caller that already holds the lock.
 
@@ -444,7 +460,10 @@ def publish_locked(
     since :func:`.draft_file.publish_draft` publishes that very draft (checked under this hold of
     the lock). Any other caller checks for one first, as :func:`publish_description` does.
     """
+    if unknown := sorted(set(terms) - set(PublicationTerms.__annotations__)):
+        raise TypeError(f"publish_description() has no argument {', '.join(unknown)}")
     path = folder / DESCRIPTION_FILENAME
+    write_design, folder_order = terms.get("write_design"), terms.get("folder_order")
     try:
         published = read_file_bytes(path)
         read_records(folder)  # a symbolic or torn records file refuses before anything
@@ -456,7 +475,7 @@ def publish_locked(
     data = canonical_bytes(candidate)
     description_from_bytes(data)  # the exact bytes to be written pass the strict reader
     old = _compare(published, candidate, confirmations)
-    check_mode_switch(old, candidate, switch_mode)
+    check_mode_switch(old, candidate, terms.get("switch_mode", False))
     new_sha = sha256_hex(data)
     records = tuple(_record(c, base, new_sha) for c in sorted(confirmations, key=_order))
     if old is not None:
@@ -468,6 +487,10 @@ def publish_locked(
     elif removals:
         raise ValueError("a removal needs a published file to remove from")
     files = [(path, data, published)]
+    if folder_order is not None:  # first: a description is never there without its order
+        order = folder / ORDER_FILENAME
+        new = order_text(folder_order).encode("utf-8")
+        files.insert(0, (order, new, order.read_bytes() if order.exists() else None))
     if records:  # a record the reader refuses, or a design the writer refuses: nothing written
         files.append(
             (folder / RECORDS_FILENAME, _candidate_records(folder, records), records_before)

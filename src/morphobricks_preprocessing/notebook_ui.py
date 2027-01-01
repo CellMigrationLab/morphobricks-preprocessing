@@ -296,8 +296,9 @@ class PreprocessingNotebook(
         if intro is None:
             intro = (
                 "<b>What happens here:</b> the folders are scanned, the labels are taken "
-                "from the folder names (condition / biological repeat / technical repeat) "
-                "and every image header is checked. Problems are listed with what to do."
+                "from the folder names (condition / biological repeat / technical repeat, or "
+                "the repeat first) and every image header is checked. "
+                "Problems are listed with what to do."
             )
         return ui.page(
             "Step 1 · Check the experiment folder" if title is None else title,

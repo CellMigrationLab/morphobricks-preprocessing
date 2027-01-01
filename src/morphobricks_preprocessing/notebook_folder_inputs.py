@@ -8,7 +8,10 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
+import ipywidgets as widgets
+
 from . import notebook_style as ui
+from .dataset_scan import CONDITION_FIRST, REPEAT_FIRST, recorded_order
 
 
 def expected_check_failure(exc: BaseException) -> bool:
@@ -42,7 +45,72 @@ def check_inputs(app: object) -> tuple:
         app._output_folder(),
         ui.clean_path(app.masks_folder.value),
         tuple(app._excluded()),
+        app.folder_order.value,
     )
+
+
+def build_folder_order(app: object) -> widgets.Dropdown:
+    """Return the choice of what the first folders are; a change makes the check stale."""
+    app.folder_order = widgets.Dropdown(
+        options=[
+            ("not chosen: read as condition / biological repeat / technical repeat", ""),
+            ("condition / biological repeat / technical repeat", CONDITION_FIRST),
+            ("biological repeat / condition / technical repeat", REPEAT_FIRST),
+        ],
+        description="Order of the folders:",
+        style={"description_width": "initial"},
+        layout=widgets.Layout(width="99%", max_width="640px"),
+    )
+
+    def changed(_: object) -> None:
+        if getattr(app, "preflight", None) is not None:
+            app._clear_checked(
+                ui.status("info", "The order of the folders changed.", [app._press_words()])
+            )
+
+    app.folder_order.observe(changed, names="value")
+    return app.folder_order
+
+
+def _recorded_order(app: object) -> str | None:
+    """Return the order kept in the output folder; None without one, or one to read."""
+    folder, output = ui.clean_path(app.folder.value), app._output_folder()
+    if not output and not (folder and has_default_output(folder)):
+        return None
+    try:
+        return recorded_order(folder, output or None)
+    except ValueError:
+        return None  # the check says so
+
+
+def show_recorded_order(app: object) -> None:
+    """Show the order of the experiment and output folder just entered.
+
+    The one kept in the output folder; else the one chosen. An order read from a file, or used
+    by a scan or a check, belongs to that experiment: another folder starts with none chosen.
+    """
+    folder, recorded = ui.clean_path(app.folder.value), _recorded_order(app)
+    if recorded:
+        app._order_of, app.folder_order.value = folder, recorded
+    elif getattr(app, "_order_of", None) not in (None, folder):
+        app._order_of, app.folder_order.value = None, ""
+
+
+def chosen_order(app: object) -> str | None:
+    """Return the order chosen, or kept in the output folder; None without one.
+
+    A scan or a check asks for it: from then on the order is that of the folder entered.
+    """
+    app._order_of = ui.clean_path(app.folder.value)
+    return app.folder_order.value or None
+
+
+def open_copies(app: object, copies: Path, output: Path) -> None:
+    """Enter a folder of copies as the experiment: its output folder and folder order are kept."""
+    order = app.folder_order.value
+    app.output.value = str(output)  # an empty box would mean the copies' own default
+    app.folder.value = str(copies)
+    app.folder_order.value = order
 
 
 def has_default_output(folder: str) -> bool:
@@ -77,10 +145,14 @@ def file_in_the_way(target: Path) -> Path | None:
 
 
 __all__ = [
+    "build_folder_order",
+    "chosen_order",
+    "show_recorded_order",
     "FoldersEditedError",
     "check_inputs",
     "expected_check_failure",
     "file_in_the_way",
     "has_default_output",
+    "open_copies",
     "root_folder_hint",
 ]

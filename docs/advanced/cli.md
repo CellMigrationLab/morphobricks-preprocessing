@@ -134,6 +134,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 | `--id FOLDER=ID` | Give a folder an ID without renaming it (repeatable) | none |
 | `--planned FOLDER` | A folder you will add later, such as `ctrl/repeat_02` (repeatable) | none |
 | `--comparable` | Your statement that each biological repeat's folders were prepared and acquired comparably | off |
+| `--folder-order ORDER` | What the first folders are: `condition_first` (condition / biological repeat / technical repeat) or `repeat_first` (biological repeat / condition / technical repeat). Saved with `--publish`; `check`, `run` and `masks` then read the folders the same way ([both orders](../organise-your-data.md#two-orders-of-the-folders)). Give it again for the copies of `convert` | the saved one, else `condition_first` |
 | `--confirmed-on YYYY-MM-DD` | The date of your statements | none |
 | `--rgb-header-override [FOLDER]` | The three interleaved samples are R, G, B although the TIFF header does not say RGB (repeatable with a folder) | off |
 | `--strict` | Per-acquisition channel descriptions, completed and published in the notebook | off (fast mode) |
@@ -1167,6 +1168,7 @@ experiment or masks folder (given, or recorded by the earlier run), inside the f
 copies (`convert`), or named as one of the files the brick writes or keeps in the output folder
 (`plane_histograms.parquet`, `run_manifest.json`, the reports, `experiment_design.csv`,
 `calibration.csv`, `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`,
+`folder_order.toml`,
 the description `morphobricks.toml`, its draft `morphobricks.draft.json` and the unused drafts
 `morphobricks.draft.unused-N.json`, `morphobricks.records.jsonl`, `morphobricks_entry.json`, the
 lock, the notebook's copy folders `ome_zarr` and `projected_...`) is refused and nothing is written.
