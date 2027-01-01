@@ -15,7 +15,6 @@ from ..consumer_check import ConsumerOutcome
 from ..consumer_request import ConsumerRequest
 from ..content_memo import ContentMemo
 from ..fingerprint import Fingerprint
-from ..image_bank import copy_outlines
 from ..lab_links import LabLinks
 from ..manifest import FileEntry, RunManifest
 from ..mask_record import mask_manifest
@@ -144,19 +143,6 @@ class SourcesChangedError(Exception):
         self.paths = paths
         self.compared = compared  # a key of CHANGE_TEXTS (mask_binding's for masks)
         self.masks = masks
-
-
-def with_outlines(options: RunOptions, pre: Preflight) -> RunOptions | None:
-    """Copy the masks of a run on an image bank into it; return the options of the same run.
-
-    None when there is nothing to copy, or this run did it (:mod:`..image_bank`).
-    """
-    if options._outlines is not None or pre.masks is None:
-        return None
-    files, root = {f.relative_path: f for f in pre.metadata.files}, pre.discovery.root
-    limit = options.memory_limit
-    found = copy_outlines(pre.masks, files, root, limit, options.checking)
-    return None if found is None else replace(options, _outlines=tuple(found))
 
 
 def _without_damaged(options: RunOptions, pre: Preflight, rows: Rows) -> RunOptions | None:

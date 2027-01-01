@@ -134,18 +134,16 @@ def unrecorded_files(
         now = current_fingerprint(experiment_root / entry["relative_path"])
         if now == Fingerprint.recorded(entry):
             images.discard(entry["relative_path"])
-    files = (manifest.masks or {}).get("files", ())
-    recorded_masks = {m["path"] for m in files}
-    from_files = {(m["image"], m["type"]) for m in files if m["source"] == FOLDER}
+    recorded_masks = {m["path"] for m in (manifest.masks or {}).get("files", ())}
     ignored = ignored_types(manifest)  # skipped by the run as ignored_masks.toml lists them
-    # A later run may have copied a file this run read into the image bank: no new mask.
-    labels = [
-        m
-        for m in _label_files(experiment_root, recorded, ignored)
-        if (m.image, m.mask_type) not in from_files or not copied_from(experiment_root / m.path)
+    labels = _label_files(experiment_root, recorded, ignored)
+    copies = [
+        m for m in labels if m.path in recorded_masks and copied_from(experiment_root / m.path)
     ]
-    found = _folder_files(masks_root, discovery, recorded, ignored, followed, labels)
-    masks = {m.path for m in counted_once([*labels, *found], masks_root, experiment_root)}
+    gone = copies and masks_root is not None and not masks_root.exists()  # all are in the bank
+    found = [] if gone else _folder_files(masks_root, discovery, recorded, ignored, followed)
+    now, _ = counted_once([*labels, *found], masks_root, experiment_root, recorded_masks)
+    masks = {m.path for m in now}
     types = {str(t).casefold() for t in (manifest.masks or {}).get("types", ())}
     masks -= conversion_outputs(masks_root, masks, types)
     return UnrecordedFiles(tuple(sorted(images)), tuple(sorted(masks - recorded_masks)))
@@ -157,18 +155,13 @@ def _folder_files(
     recorded: Collection[str],
     ignored: Collection[str] = (),
     followed: frozenset[tuple[str, str]] = frozenset(),
-    labels: Collection[MaskFile] = (),
 ) -> list[MaskFile]:
     """Return the masks-folder files that pair with a recorded image, by the run's rules.
 
     No masks folder (None) has no files; a masks folder that is not a folder (any more) is
-    refused, never read as one without masks (ChatGPT ix S1). With masks copied into an image bank
-    (among ``labels``) it may be gone: they are all there.
+    refused, never read as one without masks (ChatGPT ix S1).
     """
     if masks_root is None:
-        return []
-    copied = any(copied_from(discovery.root / m.path) is not None for m in labels)
-    if copied and not masks_root.exists():
         return []
     if not masks_root.is_dir():
         raise MasksFolderNotFoundError(

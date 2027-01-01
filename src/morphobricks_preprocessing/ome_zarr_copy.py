@@ -34,7 +34,6 @@ path (:attr:`.conversion_record.CopyEntry.source_relative_path`).
 from __future__ import annotations
 
 import json
-import math
 import os
 from collections.abc import Iterable
 from dataclasses import replace
@@ -48,7 +47,7 @@ from .conversion_issues import INSTALL_ZARR
 from .copy_axes import CopyLayout
 from .image_names import position_id
 from .metadata import TiffMetadata
-from .ome_tiff_copy import CopyWriteError
+from .ome_tiff_copy import CopyWriteError, copy_nbytes
 from .physical_sizes import UNKNOWN_SCALE_KEY
 from .plane_issues import format_bytes
 from .planes import DEFAULT_MEMORY_LIMIT, iter_planes, read_plane
@@ -88,7 +87,7 @@ def bank_folder(root: Path, made: str = "") -> Path:
 
 def space_text(files: Iterable[TiffMetadata], folder: Path) -> str:
     """Say how much room an image bank takes at most: its pixels before they are compressed."""
-    need = sum(math.prod(f.shape) * np.dtype(f.dtype).itemsize for f in files if f.readable)
+    need = sum(copy_nbytes(f, f.dtype) for f in files if f.readable)
     free = free_space(folder)
     room = "" if free is None else f" ({format_bytes(free)} free there)"
     return f"It takes at most {format_bytes(need)}{room}."

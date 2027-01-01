@@ -288,6 +288,7 @@ def prepare_mask_step(
         mask_axes=resolved.mask_axes,
         bind_headers=True,
         recorded=known_headers(reads, damaged_headers(damaged)),
+        recorded_masks=None if previous is None else previous.masks,
     )
     pre = replace(pre, masks=pre.masks or MaskInventory(folder=None))  # none found
     mask_issues = _binary_pixel_types(pre.masks, load_description(output.resolve())[0])

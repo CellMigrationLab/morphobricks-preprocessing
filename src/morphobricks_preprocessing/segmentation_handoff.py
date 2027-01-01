@@ -547,7 +547,7 @@ def _paired(inputs: RunInputs, masks_root: str | os.PathLike, mask_type: str) ->
         if is_zarr_name(path.rsplit("/", 1)[-1])
     }
     labels, unreadable = _label_masks(discovery.root, zarr_images)
-    found = counted_once([*found, *labels], folder, discovery.root)
+    found, _ = counted_once([*found, *labels], folder, discovery.root)
     if unreadable:
         raise SegmentationError(
             f"The label images of {', '.join(sorted(unreadable))} cannot be read; the run "

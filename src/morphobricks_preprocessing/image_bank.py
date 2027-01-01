@@ -16,9 +16,10 @@ from __future__ import annotations
 import json
 import logging
 import shutil
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -27,7 +28,7 @@ from .conversion_record import RECORD_FILENAME
 from .copy_axes import OME_UNITS, CopyLayout
 from .manifest_versions import CONTENT_KEY
 from .mask_scan_windows import WHOLE_PLANE, plan_file, windowed_masks
-from .masks import FOLDER, MaskFile, MaskInventory
+from .masks import FOLDER, MaskFile
 from .masks.copied import TRUE_FALSE, copied_from
 from .masks.read import open_mask
 from .metadata import TiffMetadata
@@ -39,28 +40,24 @@ from .run.phases import BANK
 from .source_content import current_content
 from .validation import ValidationIssue, told
 
+if TYPE_CHECKING:
+    from .run.preflight import Preflight
+
 logger = logging.getLogger(__name__)
-Progress = Callable[[str, int, int, str], None]
-
-
-def is_bank(root: Path) -> bool:
-    """Return whether a folder of images was written by this brick's conversion."""
-    return (root / RECORD_FILENAME).is_file()
 
 
 def copy_outlines(
-    masks: MaskInventory,
-    images: Mapping[str, TiffMetadata],
-    root: Path,
-    memory_limit: int,
-    checking: Progress | None,
-) -> list[ValidationIssue] | None:
-    """Copy the masks of the masks folder into the image bank ``root``; return the warnings.
+    pre: Preflight, memory_limit: int, checking: Callable[[str, int, int, str], None] | None
+) -> tuple[ValidationIssue, ...] | None:
+    """Copy the masks of a run's masks folder into its image bank; return the warnings.
 
     None when there is nothing to copy: no bank, or every mask is in it as its file is now.
     """
-    wanted = [m for m in masks.files if m.source == FOLDER and images[m.image].is_ome_zarr]
-    if not wanted or not is_bank(root) or not can_write():
+    masks, root = pre.masks, pre.discovery.root
+    images = {f.relative_path: f for f in pre.metadata.files if f.is_ome_zarr}
+    files = () if masks is None else masks.files
+    wanted = [m for m in files if m.source == FOLDER and m.image in images]
+    if not wanted or not (root / RECORD_FILENAME).is_file() or not can_write():
         return None
     say = checking or (lambda *_: None)
     kept, replaced = {}, []
@@ -75,12 +72,9 @@ def copy_outlines(
                     kept[mask.path] = _why(exc)
                 else:
                     replaced += [mask.path] if earlier else []
-    except OutputLockedError as exc:
-        advice = "If that run was stopped, give --remove-stale-lock to run, or call"
-        kept = {m.path: f'{exc}. {advice} remove_stale_lock("{root}").' for m in wanted}
-    except OSError as exc:  # a bank that cannot be written, or a full disk
+    except (OutputLockedError, OSError) as exc:  # also a bank that cannot be written
         logger.debug("%s cannot be written", root, exc_info=True)
-        kept = {mask.path: _why(exc) for mask in wanted}
+        kept = dict.fromkeys((mask.path for mask in wanted), _why(exc))
     say(BANK, len(wanted), len(wanted), "")
     found = []
     if kept:
@@ -88,11 +82,14 @@ def copy_outlines(
         found.append(told("bank_outlines_not_copied", kept, n=len(kept), reason=reason))
     if replaced:
         found.append(told("bank_outlines_replaced", replaced, n=len(replaced)))
-    return found
+    return tuple(found)
 
 
 def _why(exc: Exception) -> str:
     """Return in one sentence why a mask was not copied."""
+    if isinstance(exc, OutputLockedError):
+        call = f'remove_stale_lock("{exc.path.parent}")'
+        return f"{exc}. If that run was stopped, give --remove-stale-lock to run, or call {call}."
     said = getattr(exc, "strerror", None) or str(exc) or "not enough free memory"
     return said.rstrip(".") + "."
 
@@ -181,4 +178,4 @@ def _list(labels: Path, names: list[str]) -> None:
     write_text_atomic(labels / "zarr.json", json.dumps(node, indent=1, sort_keys=True) + "\n")
 
 
-__all__ = ["copy_outlines", "is_bank"]
+__all__ = ["copy_outlines"]

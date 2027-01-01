@@ -10,6 +10,7 @@ import logging
 import os
 from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
+from typing import TypedDict, Unpack
 
 from ..discovery import (
     DiscoveryResult,
@@ -38,11 +39,18 @@ from ..zarr_input import (
 )
 from ..zarr_missing import label_counts
 from .checks import _header_issues
-from .copied import copied_from, counted_once
+from .copied import counted_once
 from .model import FOLDER, OME_ZARR, MaskFile, MaskInventory, MissingChunks
 from .pairing import ImageNames
 
 logger = logging.getLogger(__name__)
+
+
+class MasksUsed(TypedDict, total=False):
+    """What an earlier run or the user decided about the masks."""
+
+    ignore: Collection[str]
+    recorded: Mapping | None
 
 
 def find_masks(
@@ -54,7 +62,7 @@ def find_masks(
     output_folder: str | os.PathLike | None = None,
     bind: bool = False,
     progress: Callable[[int, int, str], None] | None = None,
-    ignore: Collection[str] = (),
+    **used: Unpack[MasksUsed],
 ) -> MaskInventory:
     """Pair every image with its masks and check them from their headers, without pixels.
 
@@ -89,10 +97,12 @@ def find_masks(
         Called as ``progress(done, total, mask_path)`` before each mask's header is read, and
         as ``progress(total, total, "")`` after the last. It
         changes nothing about the result.
-    ignore
-        Mask types (masks-folder types and OME-Zarr label names) the run skips
+    **used
+        ``ignore``: mask types (masks-folder types and OME-Zarr label names) the run skips
         (``ignored_masks.toml``, :mod:`..ignored_masks`): left out before any check or
-        header read, compared exactly, as declared types are.
+        header read, compared exactly, as declared types are. ``recorded``: the ``masks`` of an
+        earlier run's manifest: its ``folder`` may be gone once its masks are in the image bank,
+        and its ``files``, if given, are used rather than copies made since.
 
     Returns
     -------
@@ -107,18 +117,22 @@ def find_masks(
     if masks_folder is not None:
         folder = Path(masks_folder).resolve()
     labels, unreadable = _label_masks(discovery.root, images)
-    copies = [f for f in labels if copied_from(discovery.root / f.path) is not None]
-    if folder is not None and (folder.exists() or not copies):
+    recorded, ignore = used.get("recorded") or {}, used.get("ignore", ())
+    if folder is None or folder != Path(recorded.get("folder") or ""):
+        recorded = {}
+    gone = bool(recorded) and not folder.exists()
+    if folder is not None and not gone:
         issues.extend(_folder_issues(folder, discovery.root, output_folder))
         if not has_errors(issues):
             files, extra = _folder_masks(folder, discovery, images, of_excluded, ignore)
             issues.extend(extra)
-    if folder is not None and not has_errors(issues):
-        there = {(f.image, f.mask_type) for f in files}
-        alone = [f for f in copies if (f.image, f.mask_type) not in there]
-        if alone := [f.path for f in alone if f.mask_type not in ignore]:
-            issues.append(told("outlines_only_in_bank", alone, n=len(alone), folder=folder))
-    files = counted_once([*files, *labels], folder, discovery.root)
+    paths = {m["path"] for m in recorded.get("files", ())}
+    files, copies = counted_once([*files, *labels], folder, discovery.root, paths)
+    if gone and not copies:
+        issues.extend(_folder_issues(folder, discovery.root, output_folder))
+    alone = [f.path for f in copies if f.mask_type not in ignore]
+    if alone and folder is not None and not has_errors(issues):
+        issues.append(told("outlines_only_in_bank", alone, n=len(alone), folder=folder))
     files = [f for f in files if f.mask_type not in ignore]
     issues.extend(_name_issues(files))
     issues.extend(_description_name_issues(files))

@@ -4,6 +4,7 @@ import errno
 import json
 import os
 import shutil
+import socket
 
 import numpy as np
 import pytest
@@ -297,6 +298,8 @@ def test_a_run_that_read_the_files_opens_after_a_later_run_copied_them(tmp_path,
     assert {m["source"] for m in manifest_masks(first)} == {"folder"}
     run_on(tmp_path / "2", bank, masks)
     assert {m["source"] for m in manifest_masks(first)} == {"folder"}  # it opens
+    mask_step(first)
+    assert {m["source"] for m in manifest_masks(first)} == {"folder"}
 
 
 @pytest.mark.parametrize("code", [errno.EACCES, errno.ENOSPC])
@@ -346,6 +349,19 @@ def test_the_lock_a_stopped_run_left_in_the_bank_is_said_and_removed(tmp_path, c
     assert "Removed the lock of process 1 on another" in said
     assert "Copying 8 masks into the image bank" in said and not lock.exists()
     assert {m["source"] for m in manifest_masks(output)} == {"ome-zarr"}
+
+
+def test_of_two_locks_the_one_kept_is_named(tmp_path, capsys):
+    bank, output = tmp_path / "bank", tmp_path / "o"
+    holders = {output: ("another", 1), bank: (socket.gethostname(), os.getpid())}
+    for folder, (host, pid) in holders.items():
+        folder.mkdir()
+        (folder / LOCK_FILENAME).write_text(json.dumps({"host": host, "pid": pid}))
+    assert main(["calibrate", str(bank), "--output", str(output), "--remove-stale-lock"]) == 1
+    said = capsys.readouterr().out
+    assert "Removed the lock of process 1 on another" in said
+    assert f"The lock was kept in {bank}" in said
+    assert not (output / LOCK_FILENAME).exists() and (bank / LOCK_FILENAME).exists()
 
 
 def test_true_and_false_are_stored_as_ome_zarr_allows(tmp_path):
