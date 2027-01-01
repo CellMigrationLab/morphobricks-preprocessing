@@ -1,1 +1,0 @@
-- The legend of the images of each repeat named a line for the mean also where no line was drawn.

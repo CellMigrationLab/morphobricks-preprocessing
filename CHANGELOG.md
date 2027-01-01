@@ -6,6 +6,246 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## v0.13.0a1 (2027-01-01)
+
+An alpha, for testing with the other bricks. The report page asks 18 questions about your images and flags what to check. `report_findings.json` has version 2: programs that read it need their update to this version. No histogram, normalization or image quality value changes, and no dependency pin. Not run for this alpha: the notebooks by hand in Google Colab, in JupyterLab and with Cellpose on a graphics card.
+
+### Added
+
+- `prepare_open_image(planes, masks, pixel_size, name, output)` saves the image open in a viewer, with
+  its masks, as a run folder of one image that states no condition or repeat, and
+  `prepare_folder(images, masks, answers, output, check)` checks a folder of images without writing
+  anything, then makes its run folder. Both are for programs with a small window; what cannot be
+  used is refused with a sentence to show (`workflow.NotPrepared`), and nothing is written over.
+- `declare-masks --change-type` (`change_type=True` in Python) corrects a mask type that was declared
+  with the wrong representation, for example `binary` for masks with one number per object. Without
+  it such a declaration is still refused, and the refusal prints the command. The earlier run and
+  mask check are not used until `run` and `masks` ran again.
+- A `FieldSession` (experimental) opened with a `fields_folder` tells at once what is wrong with each
+  new image: saturated, blank, far brighter or dimmer than the images of its condition and repeat so
+  far, channels that look swapped, few whole outlines, many outlines without a partner. The checks and
+  limits are those of a normal run. No image is dropped for a message, and a session opened again
+  gives the same messages.
+- Settings section `[live]`: limits of your own that leave out poor images automatically during an
+  acquisition. All are off unless you set them, and each image left out is recorded with the value
+  measured and the limit.
+- A `FieldSession` says at its start when your `[live]` settings name channels but set no limit, so that
+  nothing is left out, and when the experiment has Z-stacks, which the limits never leave out.
+- `field_session.FieldSession` (experimental) registers the images of an experiment one after another
+  while they are acquired. The runs and refusals are those of `register_field`; the description and
+  each image are read once, so it is faster. The source of each mask is said at the start: your
+  masks folder, or Cellpose. A field taken again under the same name is refused while the mask that
+  Cellpose made of the earlier image is there (`mask_already_there`).
+- `pass_findings_on(inputs, folder, brick)` writes the list of problems to solve first (`report_findings.json`) of an
+  opened run into a program's own output folder, for the programs that read this output. A run without a readable
+  list gives one warning and no file.
+- The report page: every picture and plot has one panel "Legend": how to read it, what it assumes, and
+  a text for a figure legend (what a point is, n, colours, display range, scale bar, no test made).
+- The report page: the same small links everywhere. PDF and PNG for a picture (now with its scale bar,
+  channel and numbers), also SVG and Data (CSV) for a plot, Data (CSV) under every table. Plots can be
+  enlarged.
+- New checks of single images: the same pixels in another file (saved again, turned or mirrored),
+  the same field imaged twice (also moved, turned, or with only a part in common; images of one
+  pixel size are compared by the bright spots of one stain, chosen from images spread over the run;
+  a run that adds images compares them with the earlier ones, by the spots the report keeps), images
+  and repeats less sharp than the others, images unlike the others in several questions, two
+  channels exchanged in one image, and an unusual number or share of cut outlines. An image with
+  several channels is named as less sharp when two channels or more are; one less sharp in a single
+  channel is listed in Details. Each check says how many images it looked at and why others were
+  left out of it. The run's report has a new field, `images_twice`. Images are compared by a spread
+  that is never smaller than the usual one of the run's groups, as that of a few images is badly
+  known. In the only group of a run, with fewer than 10 images, what stands out is listed and is no
+  finding.
+- **The report page checks the slices of kept Z-stacks**: slices that are suddenly dark, a first or last slice that still
+  has much signal, signal that grows or fades with depth, and slices with pixels cut off at the highest value or at
+  0. A figure shows the signal through the slices, or every slice at every time point.
+- **The report page checks how films move**: films whose picture slides away from its first time point, and time
+  points that are exact copies of an earlier one, for films of planes and of Z-stacks.
+- **Brightness in the order of imaging**: when the files hold the time they were taken, repeats whose brightness
+  follows the order are named. The times are in `discovery_report.json` (`acquisition_times`).
+- Five limits for these checks, in the settings file, on the command line and in the notebook: `dark_slice_limit`,
+  `stack_end_limit`, `depth_change_fold_limit`, `film_move_limit` and `imaging_order_fold_limit`.
+- **Z-stacks are checked like plane images where their sum allows it**: in a run of kept Z-stacks only, all with the same number of slices, the light, the
+  brightness of repeats and conditions, images unlike the others and the same field imaged twice are checked on the
+  sum of the slices. The focus is not: a sum hides a blur. The Z-stacks named are shown beside a typical one, as
+  maximum projections.
+
+### Changed
+
+- The registration guide says which programs come after preprocessing, and that someone who registers a dataset for another person asks them for the facts and the control.
+- The report says that the cells may be missing too where many nuclei have no outline (and the same for
+  any two masks that belong together), also when the cells have no warning of their own.
+- Documentation shortened and merged: the user guide is now a reference (routes, folder rules, supported
+  images, Cellpose, message codes), the plan is a decision ledger, and finished plans were removed.
+- Every section of the report page is a question with a short answer, its figure or table, and a
+  fold with how to read it and what it assumes. The page warns and explains, and no longer says
+  "do not compare". It uses one word for one thing: "film" and "slice".
+- The run's warnings on single images and channels are listed once, in the section on them.
+- Tables: a column is wide only for long texts and an empty cell says "none". A table of more than
+  20 rows is folded; the line to click names its columns and the number of rows.
+- The channel check, its warnings and its limits say "well or dish" instead of "unit".
+- The words of the warnings are in the text bank (`report_text/warnings.toml`), one source for the
+  report, the command line and the notebook. Codes and what triggers them are unchanged; a few
+  texts are softer, such as the one on a saturated stain.
+- The report page has small download links: "PNG" under a picture, "PNG" and "SVG" under a plot,
+  and "Data (CSV)" where the run wrote the table (`image_qc.csv`, `experiment_design.csv`).
+- The report page: the first card is shorter; what was found and the masks in numbers are in a fold.
+  Plots of intensity start at 0, name the conditions of their curves and say what their axis shows;
+  the patterns of the light stand side by side.
+- The report page lists the things to look at once, under "Before you analyse", now with numbers. The
+  end of that list says which of them can look like a difference between conditions. "What was
+  checked?" keeps what was checked and links to the list.
+- One problem can give several cards on the report page, such as a copied image whose mask then does
+  not fit. A card that may come from another one now stands after it, with a link and the images or
+  masks concerned. Every card stays.
+- **The report page asks 18 questions, in the order you would check an experiment.** Each has a mark
+  (nothing found, please check, checked in part, or not checked), a short answer, at most one figure, what
+  to do when something was found, and what the answer assumes. Everything else is in its Details. The side
+  menu, "What should I look at first?" and "What was not checked?" come from the same table of questions.
+- An image that a check names is shown beside a typical one of its repeat, the same way in every section.
+- The parts "What was checked?" and "Can conditions be compared?" are gone: each finding is in the section
+  of its question. A run in which no control is marked now has a note in the first section.
+- "Are my repeats and conditions imaged alike?" shows a map: each repeat against the others of its condition,
+  in brightness, background, focus, unevenness, amount of stain and texture, for each channel.
+- With no uneven light found, the page still shows the average image with the darkest corner; the run's report
+  (`discovery_report.json`, `illumination`) then holds that one picture.
+- A mask without any outline in some of the images, while others have outlines, is a warning with these images.
+- A brightness difference between repeats names the repeat that stands apart: the one furthest, as a ratio, from the
+  middle of the other repeats, brighter or dimmer. With two repeats, or when conditions disagree, none is named. The
+  same repeat apart in several channels is one finding.
+- The details of a section are at most about three screens in the largest test run: long tables scroll in a
+  box, values of every image and measures for image analysts are in folds, and masks and channels are in tabs.
+- The tab with the first warning is open, and tabs with a warning are marked.
+- Images a check names share the grey range of a typical image of their channel, so one very bright image no
+  longer makes the others dark; under small pictures only the file and what stands out are written.
+- The average image of the light has the brightness of each corner written on it.
+- An image unlike the others is listed after the findings on light, focus, channels, repeats and masks, and
+  the page says that a gap or few cells is the most frequent reason. The ratio is that of the channel named.
+- Outlines that cover almost the whole image are a note, no longer a warning that the mask may not match.
+- A channel that was not compared is never "as expected", and one that differs in a whole repeat is
+  explained by that repeat also when it is the brightest one.
+- The section on light shows and names the darkest finding, a shadow or a corner.
+- Two images that share only a part of a field have the edge of the other drawn on them.
+- Red circles mark only the images that a check names. Saved files each have a name of their own.
+- Every tick says what was looked for and not found, in how many images, and what was not looked for. Each such
+  sentence is built from the checks that ran: nothing is ticked where nothing was compared, as with one image.
+- "What should I look at first?" starts with what no repair changes: one image or one repeat per condition, and a
+  channel that some repeats lack. It says how many images no check names.
+- Images saved as one file per time point are called time points of a film in the first section, also when the
+  name has `frame`.
+- When more than half of the images of a repeat would be named, none is, and a note says so. A typical image is
+  never one that a check names.
+- When wells of one repeat may have exchanged channels, the other wells of that repeat are listed to look at.
+- A repeat that differs only by one image that is named already is a note with a link to that image.
+- A line "At the microscope" says what to change where the cause can be there.
+- The number of repeated slices is in the title of the finding, which is one of the serious ones.
+- Questions that cannot be asked of the images (channels of one-channel images, light and focus of colour
+  images) have one line in the last list instead of a section.
+- Legends say which sample is shown and how many images; the map of the repeats says why a strong colour is not
+  named. Values for image analysts are at the end of the details.
+- File names that say "projection", "zProject" or "MAX" are read as such: "no saturated pixels" is then said to
+  hold for the projection only.
+- Films and Z-stacks of different length are named with their numbers ("3 or 5 time points"), also in the table
+  of the steps. When every condition has the same mix, the page no longer says that it can look like a difference
+  between conditions.
+- The text on images that are there twice says that a repetitive staining can also hide a real pair.
+- Large experiments keep their pictures: `report.html` may be up to 8 MB, every section shows its first pictures
+  before any shows more, and pictures are stored smaller (WebP) before one is left out. Pictures left out are one
+  line with their names, never empty places. The notebook shows a copy with smaller pictures of a page over
+  5 MB, and says that the file has them at full size.
+- `report_findings.json` has version 2: with `others`, it holds every finding the page shows, also those that cannot
+  look like a difference between conditions, and the notes. `RunInputs.report_findings()` returns them as `others`.
+- A channel that looks different in more than half of the wells or dishes is said not to be judged: its usual look is
+  not known.
+- A film whose brightness changes 2-fold or more, but not steadily, has a note. The section says how large the largest
+  change is, and at which time points. Up to three named films have a number at their line, and the axis says the time
+  step.
+- Plots with too many images to draw show each repeat as a summary (lowest to highest value, the middle half, the
+  middle value) with the images that a check names, instead of a few points or none.
+- The advice of findings that may come from another one starts with a link to it. The same reason is written once, with
+  the conditions where it holds.
+- Legends can be used in a manuscript as they are: what is shown, sample, channel, slice, scale bar, grey range and
+  number.
+- PDFs of plots keep letters of 6 pt or more, and say their width. The scale bar has a dark outline, on the page and in
+  saved pictures.
+- Words: "exchanged" for channels, "biological repeat", and the title of a finding instead of its code.
+- What was looked for and not found is said verb first and in plain words ("Looked for and not found: exchanged
+  channels, and a channel unlike itself in other wells or dishes"), the same way in every section.
+- An image is less sharp with under 60 % of the usual fine detail, a whole repeat with under half.
+- Colour images that are nearly all tissue, or whose empty glass is not found or not sure, are warnings:
+  `nearly_all_tissue`, `no_glass_found`, `glass_not_sure`.
+- Masks that lie inside one another in a circle, and separate outlines that all have one number, are findings of the
+  section on objects.
+- Details: when the folders were confirmed as repeats, what two repeats cannot tell, and how far each channel is
+  from the same one in the other wells or dishes.
+- Channels that look exchanged and channels unlike themselves are two findings, each with its number of wells or
+  dishes. The other wells of a repeat are in question only when half of its wells or more look exchanged; fewer come
+  after the findings on whole repeats.
+- Short answers stay short with many conditions: three names at most, and the values of each condition in Details.
+- A repeat less sharp than the others is named, with its channels.
+- The section on films is now called "Are my films good from start to end?". An interrupted run started with an
+  earlier version reads its images again.
+- The report page starts with a short answer: what the number of repeats allows and how many things
+  there are to look at. What was found follows the counts. Figure legends have a title and say what
+  one point is, tables of more than 20 rows are folded under "Details", sections say what they
+  assume, and the texts use the names given to the masks (Lanes, Cells) or "object" instead of
+  "cell".
+- The words of the report page are in TOML files (`report_text/`), one per part of the page, no
+  longer in the Python code. The page says the same as before.
+
+### Fixed
+
+- `declare-masks --masks` warns at once when a mask type is declared `binary` but its first mask holds
+  several values, with the command that corrects it. `masks` still checks every mask.
+- A misspelt mask type is said to be one: `declare-masks --masks` names the folders the masks folder holds.
+  The example ID in the refusal is made from the type's own name, never the ID of another mask type.
+- After `declare-masks`, the next commands name the images folder also before the first run, when the output
+  folder is the default one beside it. Otherwise a line says that `EXPERIMENT` must be replaced first.
+- `check`, `run` and `masks` (and their Python functions) say first that the experiment folder does not exist,
+  instead of only that it has no description.
+- Masks inside the images folder are answered with "move them out and give them with `--masks`", not with
+  "move the images up". The folders are recognised by their names, or because they repeat the images' folders.
+- An image with another number of channels than described is answered with what to do on the command line:
+  export it again, or leave it out with the `--exclude` option, which is printed.
+- `check` reports what the headers already show and `run` would stop on: an image with another number of
+  channels, and an acquisition whose images are all damaged or excluded. It says that damaged pixels are only
+  found when `run` reads them. The refusal of such an acquisition names its images and the way out.
+- When the first image is damaged before `describe`, only that image is named. The channel names are then taken
+  from the first image that can be read, so the good images are no longer said to contradict the list.
+- `describe` warns when a name given with `--channels` is nearly, but not exactly, a channel name in the image
+  headers, for example `Mitoo` for `Mito`. Names of your own give no warning.
+- `describe` lists its open questions under the command-line options that answer them; the notebook comes second.
+- The guide says into which folder to go after `example --output example`, and what to change for that data. The
+  guide and the report page say that the control is marked in the notebook or Python, not on the command line.
+- The report page said that each point or curve is one biological repeat also where nobody described
+  the repeats, and "nothing to look at" also where some checks were not made.
+- The report page: circles around flagged images are red, as their legend says (they were purple).
+- The report page: a click on the head of a table sorts numbers with a thousands comma, and names that
+  begin with a date, in the right order.
+- The report page: the image quality plots count slices and time points from 1, as the rest of the page.
+- A run no longer stops when the middle number of images per condition and repeat is not a whole number,
+  such as 2.5, and the numbers of images differ strongly.
+- A run that reads no image again keeps what the earlier run could compare in its search for images that are
+  there twice.
+- Plots with many repeats or conditions: the names no longer lie over each other. They stand upright where they are
+  close, and a plot that is too narrow for them is scrolled sideways. The axis of values has a number at 1, 2 and
+  5, or at every digit when the values are close.
+- Advice to look at a maximum projection is given only where it holds: not for transmitted light, uneven light or
+  the focus of a slice.
+- The colours of the corners in the map of the light follow the limit of the check.
+- The typical image beside an image that a check names is always of the repeat that its caption says.
+- A difference between repeats is linked to a named image only when it is gone without that image, in the same channel.
+- The picture of outlines moves to the nearest object when the middle of the image holds none.
+- The tables of the report no longer give pixel sizes with 15 digits, or 177 file names in one line.
+- The page of a run with about 2,000 images keeps its plots: long tables have fewer rows, and large plots show each
+  repeat as a summary, instead of no plot at all. It is also made much faster.
+- A channel unlike itself in some wells or dishes is on the page also when the difference between repeats that would
+  explain it is made by one named image.
+- Colour images: a signal cut off at 0 is no longer given as looked for.
+- Pictures of the page are loaded at once, so none is blank while scrolling.
+- `report_findings.json`: the sentences on what was not checked end with one full stop and name no part of the page.
+- The legend of the images of each repeat named a line for the mean also where no line was drawn.
+
 ## v0.12.1 (2026-12-30)
 
 Repairs only: the report page's mask pictures (PR #988) and the memory tests with NumPy 2.6.0 (PR #984). No number, file format or dependency pin changes.
