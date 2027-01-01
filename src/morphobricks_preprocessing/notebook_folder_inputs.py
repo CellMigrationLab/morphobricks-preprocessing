@@ -53,12 +53,13 @@ def build_folder_order(app: object) -> widgets.Dropdown:
     """Return the choice of what the first folders are; a change makes the check stale."""
     app.folder_order = widgets.Dropdown(
         options=[
+            ("not chosen: read as condition / biological repeat / technical repeat", ""),
             ("condition / biological repeat / technical repeat", CONDITION_FIRST),
             ("biological repeat / condition / technical repeat", REPEAT_FIRST),
         ],
         description="Order of the folders:",
         style={"description_width": "initial"},
-        layout=widgets.Layout(width="99%", max_width="560px"),
+        layout=widgets.Layout(width="99%", max_width="640px"),
     )
 
     def changed(_: object) -> None:
@@ -83,14 +84,28 @@ def _recorded_order(app: object) -> str | None:
 
 
 def show_recorded_order(app: object) -> None:
-    """Show the order kept in the output folder just entered, if it holds one."""
-    app.folder_order.value = _recorded_order(app) or app.folder_order.value
+    """Show the order of the experiment and output folder just entered.
+
+    The one kept in the output folder; else the one chosen, which belongs to its experiment:
+    another experiment folder starts with none chosen.
+    """
+    folder = ui.clean_path(app.folder.value)
+    same = folder == getattr(app, "_order_of", folder)
+    app._order_of = folder
+    app.folder_order.value = _recorded_order(app) or (app.folder_order.value if same else "")
 
 
 def chosen_order(app: object) -> str | None:
-    """Return the order to read the folders in; None when nothing was chosen or kept."""
+    """Return the order chosen, or kept in the output folder; None without one."""
+    return app.folder_order.value or None
+
+
+def open_copies(app: object, copies: Path, output: Path) -> None:
+    """Enter a folder of copies as the experiment: its output folder and folder order are kept."""
     order = app.folder_order.value
-    return None if order == (_recorded_order(app) or CONDITION_FIRST) else order
+    app.output.value = str(output)  # an empty box would mean the copies' own default
+    app.folder.value = str(copies)
+    app.folder_order.value = order
 
 
 def has_default_output(folder: str) -> bool:
@@ -133,5 +148,6 @@ __all__ = [
     "expected_check_failure",
     "file_in_the_way",
     "has_default_output",
+    "open_copies",
     "root_folder_hint",
 ]

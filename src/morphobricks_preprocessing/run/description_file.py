@@ -460,6 +460,8 @@ def publish_locked(
     since :func:`.draft_file.publish_draft` publishes that very draft (checked under this hold of
     the lock). Any other caller checks for one first, as :func:`publish_description` does.
     """
+    if unknown := sorted(set(terms) - set(PublicationTerms.__annotations__)):
+        raise TypeError(f"publish_description() has no argument {', '.join(unknown)}")
     path = folder / DESCRIPTION_FILENAME
     write_design, folder_order = terms.get("write_design"), terms.get("folder_order")
     try:

@@ -35,7 +35,7 @@ _VERSION = 1
 _MOST = 0.75
 """The share of the folders that must look alike, or hold a name, before a hint is given."""
 _WORD = re.compile(r"[^\W\d_]+|\d+")
-_LETTER = re.compile(r"[A-Za-z]?[\W_]*\d*")
+_LETTER = re.compile(r"[A-Za-z]?[\W_]*\d{0,4}")  # not Y-27632
 _REPEAT_WORDS = frozenset(
     "rep reps repeat replicate biorep biorepeat biological bio br r n exp expt experiment donor "
     "patient animal mouse day d date week batch run round session jan feb mar apr may jun jul aug "
@@ -160,6 +160,8 @@ def _like_repeat(name: str) -> bool:
     words, numbers = [w for w in found if not w.isdigit()], [w for w in found if w.isdigit()]
     if not words:
         return len(numbers) == 3 or len(numbers) == 1 and len(numbers[0]) in (6, 8)
+    if [len(w) in (6, 8) for w in numbers] == [True] and all(len(w) < 4 for w in words):
+        return True  # a date with initials
     known = [w for w in words if w in _REPEAT_WORDS]
     letters = [w for w in words if w not in known]
     named = any(len(w) > 1 for w in known) or name[0].isalpha() and words[0] in known  # not 10nM
@@ -178,7 +180,7 @@ def _suggested(pairs: Iterable[tuple[str, str]]) -> tuple[list[str], list[str]] 
     for outer, inner in pairs:
         inside[inner].add(outer)
     outers = sorted({outer for found in inside.values() for outer in found})
-    counted = outers == [str(i + 1) for i in range(len(outers))]
+    counted = [name.lstrip("0") for name in outers] == [str(i + 1) for i in range(len(outers))]
     alike = len(outers) if counted else sum(map(_like_repeat, outers))
     if len(outers) < 2 or alike < _MOST * len(outers):
         return None

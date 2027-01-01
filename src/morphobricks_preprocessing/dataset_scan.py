@@ -14,7 +14,7 @@ the folders are discovered, a folder label that is not Unicode NFC is refused
   The draft is then the reopened one (the published file's retired and listed IDs kept), and
   :attr:`DatasetScan.published_answers` are the published answers to start a change from.
 
-Nothing is confirmed for the user and nothing is written. This module adds no rule: it only
+Nothing is confirmed for the user and a scan writes nothing. This module adds no rule: it only
 calls the functions the command line and the notebook call.
 """
 
@@ -25,20 +25,30 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from ._io import write_text_atomic
 from .description import Description
+from .description_file import DESCRIPTION_FILENAME
 from .description_reconcile import CHANNELS_CHANGED, Reconciliation, Status, reconcile
 from .description_removal import RemovalQuestion, removal_questions
 from .discovery import DiscoveryResult, default_output_folder, discover_experiment
 from .draft import Draft, DraftError, OpenQuestion, draft_from_discovery
 from .draft_answers import DraftAnswers
 from .fingerprint import Fingerprint
-from .folder_order import CONDITION_FIRST, FOLDER_ORDERS, REPEAT_FIRST, read_order
+from .folder_order import (
+    CONDITION_FIRST,
+    FOLDER_ORDERS,
+    ORDER_FILENAME,
+    REPEAT_FIRST,
+    order_text,
+    read_order,
+)
 from .metadata import TiffMetadata, inspect_images
 from .name_issues import non_nfc_folders_issue
 from .published_answers import ReopenedAnswers, published_answers, reopen, retired_ids
 from .reconcile_observe import observe_folders
 from .run.description_run import RunDescription, load_description
 from .run.exclusions import nothing_left
+from .run.lock import output_lock
 from .run.recorded import normalise_relative_path
 from .validation import ValidationIssue, has_errors
 
@@ -267,12 +277,25 @@ def recorded_order(
     return read_order(output_folder or default_output_folder(Path(experiment).resolve()))
 
 
+def keep_order(output_folder: Path, order: str | None) -> None:
+    """Keep the order stated for an experiment described without one: it is not asked again.
+
+    Nothing is written when none is stated, one is kept already, or nothing is described yet
+    (the order is then kept with the description). Another order was refused before.
+    """
+    described = (output_folder / DESCRIPTION_FILENAME).is_file()
+    if order is not None and described and read_order(output_folder) is None:
+        with output_lock(output_folder):
+            write_text_atomic(output_folder / ORDER_FILENAME, order_text(order))
+
+
 __all__ = [
     "CONDITION_FIRST",
     "FOLDER_ORDERS",
     "REPEAT_FIRST",
     "DatasetScan",
     "id_list",
+    "keep_order",
     "path_list",
     "recorded_order",
     "require_bool",

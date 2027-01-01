@@ -15,7 +15,7 @@ reaches the page (design section 2).
 from __future__ import annotations
 
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -417,6 +417,25 @@ class PageInputs:
         description of one page never changes.
         """
         return {} if self.description is None else repeat_ids(self.description)
+
+    @cached_property
+    def _labels_under(self) -> dict[str, set[tuple[str, str]]]:
+        found: dict[str, set[tuple[str, str]]] = defaultdict(set)
+        for file in self.manifest.files:
+            parts = file.relative_path.split("/")
+            for end in range(1, len(parts) + 1):
+                found["/".join(parts[:end])].add(file.labels[:2])
+        return dict(found)
+
+    def labels_under(self, path: str) -> set[tuple[str, str]]:
+        """Return the (condition, repeat) of the images at, in or beside ``path``; empty for none.
+
+        From the labels of the manifest, never from the path's own parts: what a folder is
+        depends on the order of the folders (:mod:`.folder_order`).
+        """
+        while path and path not in self._labels_under:
+            path = path.rpartition("/")[0]
+        return self._labels_under.get(path, set())
 
     @cached_property
     def condition_ids(self) -> dict[str, str]:

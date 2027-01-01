@@ -233,11 +233,11 @@ def convert_command(args: argparse.Namespace) -> int:
         return 2
     # Copies keep their folders whatever the order, so it is not asked about here.
     pre = preflight(args.experiment, args.to, exclude=args.exclude, folder_order=CONDITION_FIRST)
-    mapping = mapping_option(args, pre, None)
+    output, given, masks = originals_scope(args)
+    order = _kept_order(args, output)
+    mapping = order is not False and mapping_option(args, pre, None)
     if mapping is None or mapping is False:
         return 1
-    output, given, masks = originals_scope(args)
-    order = recorded_order(args.experiment, output)
     result = convert_experiment(
         args.experiment,
         mapping,
@@ -270,6 +270,15 @@ def convert_command(args: argparse.Namespace) -> int:
 def _masks_unverified(result: ConversionResult) -> bool:
     """Return whether the masks to project could not be looked at (issue #563)."""
     return any(issue.code == "projection_masks_unverified" for issue in result.issues)
+
+
+def _kept_order(args: argparse.Namespace, output: Path) -> str | None | bool:
+    """Return the order of the folders the originals were described in; False, said, if damaged."""
+    try:
+        return recorded_order(args.experiment, output)
+    except ValueError as problem:
+        print(f"{problem}. Put the file back as it was. Nothing was written.", file=sys.stderr)
+        return False
 
 
 def originals_scope(args: argparse.Namespace) -> tuple[Path, bool, str | Path | None]:

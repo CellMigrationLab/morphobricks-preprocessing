@@ -60,7 +60,7 @@ from .dataset_describe import (
     tagged_headers,
 )
 from .dataset_describe import describe_fast as describe_fast_dataset
-from .dataset_scan import REPEAT_FIRST, DatasetScan, scan_dataset
+from .dataset_scan import REPEAT_FIRST, DatasetScan, recorded_order, scan_dataset
 from .describe_ids import apply_ids
 from .describe_questions import fast_question_lines, proposal, question_blockers, question_lines
 from .description import DescriptionError
@@ -236,14 +236,14 @@ def describe_command(args: argparse.Namespace) -> int:
     return 1
 
 
-UNCHANGED = "Nothing changed: {path} already holds exactly this description. Nothing was written."
+UNCHANGED = "Nothing changed: {path} already holds exactly this description. {kept}"
 
 
 def _described_again(args: argparse.Namespace, scan: DatasetScan) -> int | None:
     """Return the status of a command that repeats the published fast-mode description.
 
     None when it states something else, or no channel list: a change is refused as before.
-    The statements are checked as for a new description, with its draft; nothing is written.
+    The statements are checked as for a new description, with its draft.
     """
     if args.strict or args.channels is None:
         return None
@@ -255,17 +255,20 @@ def _described_again(args: argparse.Namespace, scan: DatasetScan) -> int | None:
     draft, refusals = apply_ids(draft, args.id)
     if refusals:
         return None
+    before = recorded_order(scan.experiment, scan.output_folder)
     result = describe_fast_dataset(
         scan,
         _statements(args),
-        publish=False,
+        publish=args.publish,  # the same again publishes nothing; it keeps the folders' order
         draft=draft,
         missing_as_singleton=args.missing_as_singleton,
         **consumer_keywords(args),
     )
     if not result.unchanged:
         return None
-    print(UNCHANGED.format(path=scan.output_folder / "morphobricks.toml"))
+    now = recorded_order(scan.experiment, scan.output_folder)
+    kept = "Nothing was written." if now == before else "The order of the folders is now kept too."
+    print(UNCHANGED.format(path=scan.output_folder / "morphobricks.toml", kept=kept))
     if args.publish:
         _print_next(args, scan, result)
     return 0

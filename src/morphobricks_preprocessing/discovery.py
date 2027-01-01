@@ -34,8 +34,6 @@ from morphobricks_normalization.records import LEVELS, SINGLE
 
 from . import validation
 from .folder_order import (
-    CONDITION_FIRST,
-    FOLDER_ORDERS,
     labels_of,
     missing_condition,
     order_hint,
@@ -428,9 +426,8 @@ class _Walker:
         for path in subfolders:
             self.visit(path, (*names, path.name))
 
-    def _check_names(self, subfolders: list[Path], depth: int) -> None:
-        """Compare the names of one level, wherever the order puts that level."""
-        level = (*FOLDER_ORDERS[self.order or CONDITION_FIRST], len(LEVELS))[depth]
+    def _check_names(self, subfolders: list[Path], level: int) -> None:
+        """Find names of one folder level that differ only by case, and folders like ``single``."""
         # Names are compared ignoring case, experiment-wide (decision D-e): Windows and
         # macOS would merge "Ctrl" and "ctrl" in a copy, and later bricks would key "Rep1"
         # and "rep1" as two biological repeats where design pairing takes them as one.

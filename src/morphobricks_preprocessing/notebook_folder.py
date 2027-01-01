@@ -154,7 +154,7 @@ class _FolderStep:
             [
                 widgets.HBox([self.folder, self.folder_browse], layout=widgets.Layout(**_WIDE)),
                 ui.help_text(
-                    "The folder that contains your condition folders, or the images "
+                    "The folder that holds your condition or repeat folders, or the images "
                     "themselves. Paste the path or use <b>Browse…</b>. Nothing inside it is "
                     "ever changed."
                 ),

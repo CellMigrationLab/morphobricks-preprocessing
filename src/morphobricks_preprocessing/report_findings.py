@@ -13,7 +13,7 @@ limit or sentence is here. A later brick reads the file through ``RunInputs.repo
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 
 from .report_page_model import About, Action, PageInputs
@@ -96,24 +96,19 @@ def findings_of(inputs: PageInputs, cards: Iterable[Action]) -> tuple[ReportFind
 
 def _conditions(inputs: PageInputs, about: About) -> tuple[str, ...] | None:
     """Return the IDs of the conditions a finding concerns; None for the whole run."""
-    of_image = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
-    every = set(of_image.values())
+    every = {f.labels[0] for f in inputs.manifest.files}
     if about.conditions is not None:
-        concerned: set[str | None] = set(about.conditions)
+        concerned = set(about.conditions)
     else:
-        concerned = {_folder(p, of_image, every) for p in (*about.images, *about.paths)}
-    if not concerned or None in concerned or concerned >= every:
+        under = [inputs.labels_under(path) for path in (*about.images, *about.paths)]
+        if not all(under):  # a path outside the folders of the images
+            return None
+        concerned = {condition for labels in under for condition, _ in labels}
+    if not concerned or concerned >= every:
         return None
     described = {} if inputs.description is None else inputs.description.conditions
     ids = {condition.source_folder: key for key, condition in described.items()}
     return tuple(sorted(ids.get(folder, folder) for folder in concerned))
-
-
-def _folder(path: str, of_image: Mapping[str, str], every: Iterable[str]) -> str | None:
-    """Return the condition folder of an image, or of a file or folder in it; None without one."""
-    if path in of_image:
-        return of_image[path]
-    return next((c for c in every if path == c or path.startswith(f"{c}/")), None)
 
 
 def findings_json(found: ReportFindings, manifest_sha256: str) -> str:

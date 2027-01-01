@@ -20,6 +20,7 @@ import ipywidgets as widgets
 from . import notebook_style as ui
 from .check_record import write_check_record
 from .dataset_check import check_findings
+from .dataset_scan import keep_order
 from .discovery import default_output_folder
 from .discovery_report import REPORT_FILENAME, REPORT_TEXT_FILENAME
 from .run import (
@@ -249,6 +250,7 @@ class _OutputCards:
             self.folder_lock.show(output)
         elif report is not None:
             self.check_report.show(output, "The check")
+            keep_order(output, pre.discovery.folder_order)
             _record_headers(pre, output)
 
 
