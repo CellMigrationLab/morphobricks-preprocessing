@@ -301,7 +301,7 @@
    "function": "publish_description",
    "gate": "G5",
    "reason": "ADR 0014 S9 migration of 6 December 2026: the shared gates' first baseline of this brick, replacing tools/adr0014_baseline.json (audit of 5 December 2026, owner decisions of PRs #631/#632); existing code, to shrink",
-   "size": 61,
+   "size": 57,
    "what": "clone ~ src/morphobricks_preprocessing/run/description_file.py::publish_locked"
   },
   "G5 src/morphobricks_preprocessing/windows.py::read_window clone ~ src/morphobricks_preprocessing/windows.py::window_plan": {
