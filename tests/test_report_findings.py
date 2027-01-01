@@ -32,7 +32,7 @@ from morphobricks_preprocessing.report_findings import (
     ReportFindings,
 )
 from morphobricks_preprocessing.report_page_illumination import _about
-from morphobricks_preprocessing.report_page_model import About, Action
+from morphobricks_preprocessing.report_page_model import About, Action, PageInputs
 from morphobricks_preprocessing.run import mask_step, report_step
 from morphobricks_preprocessing.run.generation import PUBLISH_FOLDER
 from morphobricks_preprocessing.run.modes import RunMode
@@ -305,9 +305,8 @@ IDS = {"control": "ctrl", "treated": "drug", "other": "other"}
 def test_the_conditions_a_finding_concerns(about, expected):
     files = [SimpleNamespace(relative_path=p, labels=(c, "r", "t")) for p, c in FILES.items()]
     conditions = {k: SimpleNamespace(source_folder=folder) for k, folder in IDS.items()}
-    inputs = SimpleNamespace(
-        manifest=SimpleNamespace(files=files), description=SimpleNamespace(conditions=conditions)
-    )
+    described = SimpleNamespace(conditions=conditions)
+    inputs = PageInputs(SimpleNamespace(files=files), "", described, None, None)
     cards = [
         Action("One", "", (), About("one", **about)),
     ]

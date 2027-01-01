@@ -1,10 +1,10 @@
 """Folder discovery: find the leaf folders of an experiment and label them.
 
-The experiment root holds up to three levels of folders (condition, biological
-repeat, technical repeat). A folder with images and no subfolders is a leaf;
-its labels are the folder names on the way down, with ``single`` for the levels
-the branch does not have. A folder may itself be named ``single`` (in lower
-case) when it is the only folder in its place: like a missing level, it is a
+The experiment root holds up to three levels of folders: condition, biological repeat,
+technical repeat, or the biological repeat first (:mod:`.folder_order`). A folder with
+images and no subfolders is a leaf; its labels are the folder names on the way down, with
+``single`` for the levels the branch does not have. A folder may itself be named ``single``
+(in lower case) when it is the only folder in its place: like a missing level, it is a
 level with one member (the MorphoBricks convention). The rules are in
 ``docs/advanced/contract.md`` §1.
 
@@ -33,6 +33,12 @@ import numpy as np
 from morphobricks_normalization.records import LEVELS, SINGLE
 
 from . import validation
+from .folder_order import (
+    labels_of,
+    missing_condition,
+    order_hint,
+    stated_order,
+)
 from .image_names import is_image_file_name, is_system_name, position_id
 from .links import LinkGuard, experiment_not_found_issues, relative_inside, sorted_entries
 from .mask_names import mask_name_issues, too_deep_action
@@ -238,14 +244,18 @@ class DiscoveryResult:
     root
         The experiment root, as an absolute path.
     leaves
-        Leaf folders in sorted path order.
+        Leaf folders in the order of their labels, which is path order with the condition first.
     issues
         Errors and warnings about the folder structure.
+    folder_order
+        The order of the levels you stated (:data:`.folder_order.FOLDER_ORDERS`); None when you
+        stated none, which reads the condition first.
     """
 
     root: Path
     leaves: tuple[LeafFolder, ...] = ()
     issues: tuple[ValidationIssue, ...] = ()
+    folder_order: str | None = None
 
     @property
     def images(self) -> tuple[str, ...]:
@@ -299,6 +309,7 @@ def discover_experiment(
     output_folder: str | os.PathLike | None = None,
     *,
     progress: Callable[[str], None] | None = None,
+    folder_order: str | None = None,
 ) -> DiscoveryResult:
     """Walk an experiment folder, find its leaf folders and check its structure.
 
@@ -317,6 +328,9 @@ def discover_experiment(
         Called with each folder's relative path (``"."`` for the experiment folder) before it
         is listed, so a caller can show how far the walk is. It changes nothing about the
         result.
+    folder_order
+        ``"condition_first"`` or ``"repeat_first"``: what the first folders are. None: as stated
+        before for ``output_folder``, else condition first.
 
     Returns
     -------
@@ -327,21 +341,29 @@ def discover_experiment(
     if missing := experiment_not_found_issues(root):
         return DiscoveryResult(root=root, issues=tuple(missing))
 
-    walker = _Walker(root)
+    order, refused = stated_order(output_folder, folder_order)
+    walker = _Walker(root, order)
+    walker.issues.extend(refused)
     walker.progress = progress
     if output_folder is not None:
         walker.issues.extend(found := check_output_folder(root, output_folder))
         walker.excluded = root.joinpath(found[0].paths[0]) if found else None  # walk's name
     walker.visit(root, ())
-    issues = (*walker.finish(), *walker.links.issues(), *mask_name_issues(walker.leaves))
-    return DiscoveryResult(root=root, leaves=tuple(walker.leaves), issues=issues)
+    # The same order whatever the folders' order on disk.
+    leaves = sorted(walker.leaves, key=lambda leaf: leaf.labels)
+    folders = [() if f.relative_path == ROOT else f.relative_path.split("/") for f in leaves]
+    hint = order_hint(folders, order, asked=folder_order is None and order is not None)
+    found = (*missing_condition(leaves, order), *hint)
+    issues = (*walker.finish(), *found, *walker.links.issues(), *mask_name_issues(leaves))
+    return DiscoveryResult(root, tuple(leaves), issues, order)
 
 
 class _Walker:
     """Collects leaf folders and problem paths during one walk."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, order: str | None = None) -> None:
         self.root = root
+        self.order = order
         self.links = LinkGuard(root, "experiment folder")
         self.excluded: Path | None = None
         self.progress: Callable[[str], None] | None = None
@@ -388,7 +410,7 @@ class _Walker:
 
         if not subfolders:
             if tiffs:
-                labels = names + (SINGLE,) * (len(LEVELS) - len(names))
+                labels = labels_of(names, self.order)
                 self.leaves.append(LeafFolder(self.relative(folder), *labels, tuple(tiffs)))
                 self._check_positions(tiffs)
             else:
@@ -405,6 +427,7 @@ class _Walker:
             self.visit(path, (*names, path.name))
 
     def _check_names(self, subfolders: list[Path], level: int) -> None:
+        """Find names of one folder level that differ only by case, and folders like ``single``."""
         # Names are compared ignoring case, experiment-wide (decision D-e): Windows and
         # macOS would merge "Ctrl" and "ctrl" in a copy, and later bricks would key "Rep1"
         # and "rep1" as two biological repeats where design pairing takes them as one.

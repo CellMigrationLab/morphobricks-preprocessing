@@ -379,6 +379,8 @@ continues.
 | `case_conflict` | Error | Folders of one level have names that differ only in case, next to each other or anywhere in the experiment (`control/Rep1` and `treated/rep1`). Spell each name one way, or rename or merge them. |
 | `invalid_name` | Error | A folder or image name starts or ends with a space, or is `NA`, `nan`, `none`, `null`, `n/a` or `<NA>` (any case), which tables read as a missing value. Rename it. |
 | `duplicate_position_id` | Error | Two images in one folder have the same name apart from the extension or upper/lower case (`img_01.tif` and `img_01.ome.zarr`), so their positions cannot be told apart. Rename one, or move it out of the experiment. |
+| `condition_folder_missing` | Error | With the repeat first, some repeats hold condition folders and others hold images directly. Move those images into a condition folder. |
+| `folder_order_differs`, `folder_order_invalid` | Error | The output folder is already described with the other order, or its `folder_order.toml` cannot be read. Use a new output folder. |
 | `folder_too_deep` | Error | Folders below the technical repeat. Move the images up, or select a lower folder as the experiment. |
 | `output_inside_experiment` | Error | The output folder is inside the experiment. Choose another. `calibrate` refuses it too, before it creates the folder or writes `calibration.csv` (`OutputInsideExperimentError` from `write_calibration` and `update_calibration`). Without an experiment given or recorded in the output folder it cannot be checked: `calibrate` then prints a one-line note on stderr and goes on. |
 | `no_images` | Error | No images to analyse (or all excluded). Check the folder. |
@@ -464,6 +466,7 @@ continues.
 | `mask_without_pixels` | Error | The `masks` command (or **Describe the masks**): a mask plane has no pixels (a height or width of 0), so it has no objects to describe. No report is written. Save the mask again with its image's height and width. |
 | `no_usable_planes` | Error | No plane has finite pixel values. Check the images. |
 | `tiff_outside_leaf` | Error | Images sit in a folder that also holds subfolders, so they have no condition or repeat of their own. A folder holds either images or subfolders, never both. Move the images into a folder of their own, or out of the experiment folder. |
+| `folder_order_unsure` | Warning | The folder names look like the other order (repeat first, or condition first). Both readings are shown; the order is not changed. |
 | `non_tiff_file`, `empty_folder` | Warning | Files or folders that are skipped. |
 | `image_named_as_mask` | Error | An image is named like a mask of another image (`f1_mask.tif` beside `f1.tif`; the endings `_mask`, `_masks`, `_cp_masks`, `_labels`, `_label`, `_seg`, `_segmentation`), and a mask is never analysed as an image. If it is a mask, move it into a masks folder outside the experiment, or exclude it; if it is an image, rename it. |
 | `mask_folder_in_experiment` | Warning | A folder inside the experiment is named like a masks folder (`masks`, `ctrl_masks`, `CellLabels`) and holds files named like masks of the images; they would be analysed as images. Move it out of the experiment and give it as the masks folder, or rename it if these are images. |

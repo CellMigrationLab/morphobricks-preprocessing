@@ -416,11 +416,12 @@ def _unpaired(inputs: PageInputs) -> tuple[str, str, str]:
 
 def _unbalanced(inputs: PageInputs, issues: Sequence[Mapping]) -> str:
     """Return the title that says how many images the repeats have, and which have fewest."""
-    count = Counter("/".join(f.labels[:2]) for f in inputs.manifest.files)
-    place = {"/".join(f.labels[:2]): inputs.place(f.labels)[:2] for f in inputs.manifest.files}
+    count = Counter(f.labels[:2] for f in inputs.manifest.files)
+    place = {f.labels[:2]: inputs.place(f.labels)[:2] for f in inputs.manifest.files}
     alone = len(set(place.values())) == len({condition for condition, _ in place.values()})
-    named_here = [p for p in dict.fromkeys(p for i in issues for p in i["paths"]) if p in place]
-    names = {p: place[p][0] if alone else ", ".join(place[p]) for p in named_here}
+    under = [inputs.labels_under(p) for p in dict.fromkeys(p for i in issues for p in i["paths"])]
+    named_here = [key for labels in under if len(labels) == 1 for key in labels]
+    names = {key: place[key][0] if alone else ", ".join(place[key]) for key in named_here}
     if not names:
         return ""
     low, high = min(count.values()), max(count.values())

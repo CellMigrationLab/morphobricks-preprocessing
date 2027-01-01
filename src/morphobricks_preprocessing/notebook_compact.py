@@ -25,9 +25,9 @@ from .notebook_stepper import about, field_rows
 
 FOLDER_INTRO = (
     "<b>What happens here:</b> first the folders are listed (labels from the folder names: "
-    "condition / biological repeat / technical repeat) and one image is shown, so you can see "
-    "that this is the right experiment. Then every image header is read and checked; problems "
-    "are listed with what to do. Nothing in the folder is changed."
+    "condition / biological repeat / technical repeat, or the repeat first) and one image is "
+    "shown, so you can see that this is the right experiment. Then every image header is read "
+    "and checked; problems are listed with what to do. Nothing in the folder is changed."
 )
 FOLDERS_HELP = (
     "<br><b>The folders:</b> paste a path or use <b>Browse…</b> (on Google Colab: Files panel, "

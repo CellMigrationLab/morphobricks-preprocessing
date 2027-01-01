@@ -47,6 +47,7 @@ from .conversion_record import CONVERTED, COPIED, PROJECTED, RECORD_FILENAME, Co
 from .conversion_write import WORK_FOLDER, partial_path
 from .copy_axes import copy_layout
 from .fingerprint import Fingerprint
+from .folder_order import CONDITION_FIRST
 from .links import relative_inside
 from .metadata import TiffMetadata
 from .ome_tiff_copy import copy_nbytes
@@ -147,7 +148,9 @@ def _plan(
     """Plan each image's copy: :func:`plan_conversion` but the length of the copies' paths."""
     projection = how.get("projection")
     as_zarr = how.get("store", OME_TIFF) == OME_ZARR
-    pre = preflight(root, destination, exclude=exclude, bind_headers=True)
+    pre = preflight(  # copies keep their folders whatever the order: it is not asked about
+        root, destination, exclude=exclude, bind_headers=True, folder_order=CONDITION_FIRST
+    )
     unsettled = sorted(rel for rel, bound in pre.header_fingerprints.items() if bound is None)
     if unsettled:
         return (), [header_changed_issue(unsettled)]

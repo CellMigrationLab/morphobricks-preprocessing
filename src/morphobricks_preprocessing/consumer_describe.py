@@ -95,7 +95,11 @@ def describe_gate(
     if any(issue.code == HETEROGENEOUS_LAYOUT for issue in issues):
         return DescribeGate(ConsumerOutcome(request=request))
     pre = check_folder(
-        scan.experiment, scan.output_folder, exclude=scan.excluded, bind_headers=True
+        scan.experiment,
+        scan.output_folder,
+        exclude=scan.excluded,
+        bind_headers=True,
+        folder_order=scan.discovery.folder_order,
     ).checked
     mapping = axes if axes is not None else named_mapping(pre)
     if mapping is None:

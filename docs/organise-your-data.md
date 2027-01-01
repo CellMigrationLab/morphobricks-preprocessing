@@ -51,6 +51,37 @@ my_experiment/                  experiment
 
 </details>
 
+### Two orders of the folders
+
+Use the order your folders already have; nothing is moved or renamed.
+
+- **Condition first** (the default): condition / biological repeat / technical repeat. All examples below use it.
+- **Repeat first:** biological repeat / condition / technical repeat, for example one folder per experiment day. Choose it when you register the dataset: **Order of the folders** in the notebook, or `--folder-order repeat_first` on the command line.
+
+<details>
+<summary><strong>Example with the repeat first</strong></summary>
+
+<!-- organise: repeat_first -->
+```text
+my_experiment/
+    repeat_01/                  biological repeat
+        ctrl/                   condition
+            field_01.tif
+        treated/
+            field_01.tif
+    repeat_02/
+        ctrl/
+            field_01.tif
+        treated/
+            field_01.tif
+```
+
+Each repeat folder holds all its conditions, so its conditions are proposed as paired (example B below). You are asked to confirm this, as with the condition first. Masks follow the same order as the images.
+
+</details>
+
+If the folder names look like the other order, you are told before anything is measured, with both readings. The order is never changed for you.
+
 ## Choose the appropriate folder organisation
 
 Use matching biological-repeat names across conditions only when the samples come from the same biological preparation. Use different names for independent preparations.

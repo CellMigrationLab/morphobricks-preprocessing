@@ -64,9 +64,13 @@ class FolderAnswers(FastStatements):
         What each mask type is, by the name of its folder: ``"instances"`` (one number per object),
         ``"binary"`` (one area) or ``"parent_labels"``. A type left out is taken as ``"instances"``,
         with a warning.
+    folder_order
+        What the first folders are, as in :func:`.dataset_scan.scan_dataset`; None is condition
+        first.
     """
 
     masks: Mapping[str, str] = field(default_factory=dict)
+    folder_order: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse an answer of the wrong kind; nothing is coerced."""
@@ -295,14 +299,15 @@ def _header_issues(
 
 def _look(images: Path, masks: Path | None, answers: FolderAnswers, output: Path) -> _Looked:
     """Read the folders and headers, and judge them with the answers; nothing is written."""
-    scan = scan_dataset(images, output)
+    order = answers.folder_order
+    scan = scan_dataset(images, output, folder_order=order)
     if not scan.ok:
         issues = (*scan.issues, *scan.description_issues)
         problems = tuple(issue for issue in issues if issue.is_error)
         return _Looked(scan, answers, (), PreparedFolder((), {}, {}, problems, warnings_of(issues)))
     missing = _answer_problems(answers)
     statements, channels, issues = _completed(answers, scan.draft)
-    pre = check_folder(images, output, masks_folder=masks).found
+    pre = check_folder(images, output, masks_folder=masks, folder_order=order).found
     declared, said = _masks(pre, answers, masks)
     issues += [*said, *_header_issues(pre, output, statements)]
     rgb = answers.image_type == "rgb"
@@ -350,7 +355,8 @@ def prepare_folder(
     Parameters
     ----------
     images
-        The folder of images, ``condition / repeat / (well) / image``. It is only read.
+        The folder of images, ``condition / repeat / (well) / image`` (or the repeat first:
+        ``answers.folder_order``). It is only read.
     masks
         The folder of masks, one folder per kind of mask with the images' folders in it, or None.
     answers

@@ -31,6 +31,7 @@ from ..channel_identity import ChannelIdentityReport
 from ..content_memo import ContentMemo
 from ..description_file import DESCRIPTION_FILENAME
 from ..fingerprint import Fingerprint
+from ..folder_order import ORDER_FILENAME
 from ..ignored_masks import IGNORED_FILENAME
 from ..image_qc_table import QcRow
 from ..intensity import IntensityReport
@@ -86,6 +87,7 @@ KEPT = (
     DESCRIPTION_FILENAME,
     CALIBRATION_FILENAME,
     IGNORED_FILENAME,
+    ORDER_FILENAME,
     MASK_REPORT_FILENAME,
     REPRESENTATION_FILENAME,
 )
