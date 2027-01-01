@@ -250,7 +250,8 @@ class _OutputCards:
             self.folder_lock.show(output)
         elif report is not None:
             self.check_report.show(output, "The check")
-            keep_order(output, pre.discovery.folder_order)
+            if pre.ok:  # never an order the check refused
+                keep_order(output, pre.discovery.folder_order)
             _record_headers(pre, output)
 
 

@@ -278,13 +278,13 @@ def recorded_order(
 
 
 def keep_order(output_folder: Path, order: str | None) -> None:
-    """Keep the order stated for an experiment described without one: it is not asked again.
+    """Keep condition first, stated for an experiment described without an order: not asked again.
 
-    Nothing is written when none is stated, one is kept already, or nothing is described yet
-    (the order is then kept with the description). Another order was refused before.
+    Nothing else is ever written here: such an experiment is read condition first, so the other
+    order is refused, and before the description the order is kept with it.
     """
     described = (output_folder / DESCRIPTION_FILENAME).is_file()
-    if order is not None and described and read_order(output_folder) is None:
+    if order == CONDITION_FIRST and described and read_order(output_folder) is None:
         with output_lock(output_folder):
             write_text_atomic(output_folder / ORDER_FILENAME, order_text(order))
 

@@ -86,17 +86,22 @@ def _recorded_order(app: object) -> str | None:
 def show_recorded_order(app: object) -> None:
     """Show the order of the experiment and output folder just entered.
 
-    The one kept in the output folder; else the one chosen, which belongs to its experiment:
-    another experiment folder starts with none chosen.
+    The one kept in the output folder; else the one chosen. An order read from a file, or used
+    by a scan or a check, belongs to that experiment: another folder starts with none chosen.
     """
-    folder = ui.clean_path(app.folder.value)
-    same = folder == getattr(app, "_order_of", folder)
-    app._order_of = folder
-    app.folder_order.value = _recorded_order(app) or (app.folder_order.value if same else "")
+    folder, recorded = ui.clean_path(app.folder.value), _recorded_order(app)
+    if recorded:
+        app._order_of, app.folder_order.value = folder, recorded
+    elif getattr(app, "_order_of", None) not in (None, folder):
+        app._order_of, app.folder_order.value = None, ""
 
 
 def chosen_order(app: object) -> str | None:
-    """Return the order chosen, or kept in the output folder; None without one."""
+    """Return the order chosen, or kept in the output folder; None without one.
+
+    A scan or a check asks for it: from then on the order is that of the folder entered.
+    """
+    app._order_of = ui.clean_path(app.folder.value)
     return app.folder_order.value or None
 
 

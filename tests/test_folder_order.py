@@ -470,6 +470,49 @@ def test_the_notebook_keeps_an_order_for_its_experiment(tmp_path):
     assert nb.folder_order.value == REPEAT_FIRST
 
 
+def test_the_notebook_never_keeps_a_refused_order(tmp_path):
+    """Described without an order: the other one is refused, and choosing again goes back."""
+    pytest.importorskip("ipywidgets")
+    pytest.importorskip("matplotlib")
+    from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook
+
+    root, out = write(tmp_path, CONDITION_FIRST, UNITS[:4]), tmp_path / "out"
+    assert describe(tmp_path, CONDITION_FIRST) == 0
+    nb = PreprocessingNotebook(str(root), output_folder=str(out))
+    nb.steps()
+
+    def check(order):
+        nb.folder_order.value = order
+        nb._quick_scan()
+        nb.check_button.click()
+        return [issue.code for issue in nb.preflight.issues if issue.is_error]
+
+    kept = [(REPEAT_FIRST, None), ("", None), (REPEAT_FIRST, None)]
+    kept += [(CONDITION_FIRST, CONDITION_FIRST), (REPEAT_FIRST, CONDITION_FIRST)]
+    for order, then in kept:
+        refused = ["folder_order_differs"] if order == REPEAT_FIRST else []
+        assert (check(order), read_order(out)) == (refused, then)
+    assert main(["check", str(root), "--output", str(out)]) == 0
+    (out / ORDER_FILENAME).write_text("not toml [")
+    assert check(CONDITION_FIRST) == ["folder_order_invalid"]
+    assert "ValueError" not in nb.folder_status.value + nb.folder_issues.value
+
+
+def test_an_order_chosen_before_the_folder_is_kept(tmp_path):
+    pytest.importorskip("ipywidgets")
+    pytest.importorskip("matplotlib")
+    from morphobricks_preprocessing.notebook_ui import PreprocessingNotebook
+
+    root = str(write(tmp_path, REPEAT_FIRST, UNITS[:4]))
+    nb = PreprocessingNotebook()
+    nb.steps()
+    nb.folder_order.value = REPEAT_FIRST
+    for typed in (root[:-2], root):
+        nb.folder.value = typed
+    nb._quick_scan()
+    assert {leaf.condition for leaf in nb._scan.leaves} == {"ctrl", "treated"}
+
+
 def test_the_notebook_asks_for_the_order(tmp_path):
     pytest.importorskip("ipywidgets")
     pytest.importorskip("matplotlib")
