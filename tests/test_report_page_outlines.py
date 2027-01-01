@@ -36,6 +36,7 @@ from morphobricks_preprocessing.report_page_outlines import (
     alone_card,
     empty_times_card,
     missing_outlines,
+    missing_text,
     missing_title,
     spans,
     uncovered_line,
@@ -385,6 +386,24 @@ def pairs(page, alone, *, one=100, several=0, relation="inside"):
     report = page.masks.relationships
     report = replace(report, types=types, pairs=(relation,), partners=partners)
     return replace(page, masks=replace(page.masks, relationships=report))
+
+
+@pytest.mark.parametrize(("cells", "said"), [((), True), (("drug",), False), (("other",), True)])
+def test_the_partner_of_missed_objects_may_be_missing_too(inputs, cells, said):
+    page = pairs(
+        experiment(inputs, {"ctrl": 1.1, "drug": 2.5}), {"ctrl": [0] * EACH, "drug": [0] * EACH}
+    )
+    found = [Missing("Nuclei", "DNA", {}, ("drug",))]
+    found += [Missing("Cells", "AGP", {}, cells)] if cells else []
+    sentence = "Where Nuclei have no outline, Cells may have none either, also without a warning"
+    assert (sentence in missing_text(page, found)) is said
+
+
+def test_masks_that_do_not_belong_together_are_not_said_to_be_missing_too(inputs):
+    page = experiment(inputs, {"ctrl": 1.1, "drug": 2.5})
+    page = pairs(page, {"ctrl": [0] * EACH, "drug": [0] * EACH}, relation="partial overlap")
+    found = [Missing("Nuclei", "DNA", {}, ("drug",))]
+    assert "may have none either" not in missing_text(page, found)
 
 
 def test_many_cells_without_a_nucleus_have_a_card_with_the_worst_images(inputs):
