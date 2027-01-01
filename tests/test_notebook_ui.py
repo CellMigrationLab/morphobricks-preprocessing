@@ -28,7 +28,6 @@ from morphobricks_preprocessing.notebook_ui import (  # noqa: E402
 from morphobricks_preprocessing.planes import DEFAULT_MEMORY_LIMIT, plane_layout  # noqa: E402
 from morphobricks_preprocessing.validation import error, warning  # noqa: E402
 from tiff_tree import design_tree, write_data, write_file  # noqa: E402
-from zarr_tree import zarr_major  # noqa: E402
 
 
 @pytest.fixture
@@ -792,16 +791,6 @@ def test_output_folder_edits_refresh_the_plan(experiment, tmp_path):
     nb = confirmed(experiment)
     nb.output.value = str(tmp_path / "elsewhere")
     assert "elsewhere" in nb.plan.value
-
-
-@pytest.mark.skipif(zarr_major() < 3, reason="the image bank is OME-NGFF 0.5")
-def test_the_image_bank_is_written_when_ticked_and_its_size_is_in_the_plan(experiment, tmp_path):
-    nb = confirmed(experiment, output_folder=str(tmp_path / "out"))
-    assert not nb.image_bank.value and "image bank" not in nb.plan.value
-    nb.image_bank.value = True
-    assert "a second copy of your images" in nb.plan.value and "are free" in nb.plan.value
-    nb.run_button.click()
-    assert (tmp_path / "out" / "image_bank.json").exists()
 
 
 def test_full_run_and_statistics(experiment, tmp_path):

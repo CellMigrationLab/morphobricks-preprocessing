@@ -290,3 +290,21 @@ def test_colour_stacks_and_ome_zarr_go_through_the_same_way(tmp_path, stored):
         view = bank.read(fov.key, z=fov.z_count - 1)
         assert np.array_equal(view.pixels, inputs.read_plane(fov, z=fov.z_count - 1, t=0))
         assert view.outlines.keys() == ({"cells"} if "OME" in stored else set())
+
+
+@needs_zarr3
+def test_the_notebook_says_the_space_and_writes_the_bank_when_ticked(tmp_path):
+    pytest.importorskip("ipywidgets")
+    from test_notebook_ui import confirmed
+
+    rng = np.random.default_rng(0)
+    for name in ("a", "b"):
+        for condition in ("ctrl", "drug"):
+            path = tmp_path / "exp" / condition / "rep1" / f"{name}.ome.tif"
+            write(path, rng.integers(0, 200, (2, 16, 16), np.uint8), "CYX")
+    nb = confirmed(tmp_path / "exp", output_folder=str(tmp_path / "out"))
+    assert not nb.image_bank.value and "image bank" not in nb.plan.value
+    nb.image_bank.value = True
+    assert "a second copy of your images" in nb.plan.value and "are free" in nb.plan.value
+    nb.run_button.click()
+    assert (tmp_path / "out" / BANK_RECORD).exists()
