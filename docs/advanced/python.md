@@ -307,6 +307,7 @@ Name an image by its path in the experiment (`source_relative_path` in the table
 `view.left_out` names the masks that were too large for the memory limit of the run. A bank that is incomplete, damaged or of an earlier state of the
 run is refused (`ImageBankError`). The warnings of the bank are in `result.issues` and on the
 command line, not in `report.html`, which is written before the bank.
+Keep nothing of your own in the folder `image_bank`: a later run may write its images again.
 
 The table of objects joins with a table of measurements made from the same run: `mask_type` is
 their `object_set`, and every other key has the same name in both. If you gave the mask another

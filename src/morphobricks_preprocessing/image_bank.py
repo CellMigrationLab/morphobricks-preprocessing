@@ -20,7 +20,6 @@ import logging
 import math
 import shutil
 from collections.abc import Callable, Mapping
-from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -241,13 +240,13 @@ def _reading(
     if item["masks"][name]["representation"] == BINARY:
         need = objects_read_plan(shape, mask.dtype, CONNECTED_COMPONENTS, need).peak_bytes
     elif need > memory_limit:
-        with (
-            suppress(WindowLayoutError),
-            open_mask_windows(mask, folder, root, memory_limit=memory_limit) as opened,
-        ):
-            band = max(1, memory_limit // (4 * width * np.dtype(mask.dtype).itemsize))
-            need = opened.plan((0, min(band, height), 0, width)).memory_estimate
-            rows = band
+        try:
+            with open_mask_windows(mask, folder, root, memory_limit=memory_limit) as opened:
+                band = max(1, memory_limit // (4 * width * np.dtype(mask.dtype).itemsize))
+                need = opened.plan((0, min(band, height), 0, width)).memory_estimate
+                rows = band
+        except WindowLayoutError:
+            rows = None  # this file is only read as whole planes: the memory is that of a plane
     return mask, folder, rows, need
 
 
