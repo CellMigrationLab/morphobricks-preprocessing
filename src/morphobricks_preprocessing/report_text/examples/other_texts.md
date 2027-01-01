@@ -1057,3 +1057,9 @@ The warnings of the checks, by their code: ``message`` says what was found, ``ac
 - `W_UNUSED_CHANNEL.message`: The label [key] is declared, but no folder's channels use it.
 - `W_REPEAT_MISSING_CONDITIONS.message`: Biological repeat [key] has no folder of [value].
 - `W_REFERENCE_UNPAIRED.message`: [key] and [value], the condition it is compared against, have no biological repeat in common.
+- `bank_outlines_not_copied.message`: 3 masks were not copied into the image bank: [reason] They are read from the masks folder.
+- `bank_outlines_not_copied.action`: Nothing is lost: the run uses these masks. To have all in one place, correct this and run again.
+- `bank_outlines_replaced.message`: 3 mask files changed, so their copies in the image bank were replaced.
+- `bank_outlines_replaced.action`: Earlier runs on this image bank must be run again before they can be opened.
+- `outlines_only_in_bank.message`: 3 masks of the image bank have no file in the masks folder [folder]. They are used from the image bank.
+- `outlines_only_in_bank.action`: Nothing to do if this is right. If not, check the masks folder. To leave a type of mask out, use declare-masks --ignore.
