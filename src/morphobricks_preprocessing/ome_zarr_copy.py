@@ -7,7 +7,7 @@ work folder (``.partial``) and conversion record as the named-axis OME-TIFF copi
 writers in place of :mod:`.ome_tiff_copy`'s.
 
 The store is written directly: a Zarr version 3 group with one array ``0``, compressed without
-loss, in chunks of one plane by about 256 x 256 pixels that lie together in one file per image
+loss, in chunks of one plane by about 512 x 512 pixels that lie together in one file per image
 (:mod:`.zarr_chunks`), so the same copy is the same bytes. It is the only form that is written;
 OME-NGFF 0.4 is still read. Writing it needs the ``zarr`` extra with zarr 3, as reading it does
 (:func:`can_write`). Small chunks let a later brick read a window of a large image by decoding
@@ -34,17 +34,23 @@ path (:attr:`.conversion_record.CopyEntry.source_relative_path`).
 from __future__ import annotations
 
 import json
+import math
 import os
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
+from ._io import free_space
 from .axes import AxisMapping
+from .conversion_issues import INSTALL_ZARR
 from .copy_axes import CopyLayout
 from .image_names import position_id
+from .metadata import TiffMetadata
 from .ome_tiff_copy import CopyWriteError
 from .physical_sizes import UNKNOWN_SCALE_KEY
+from .plane_issues import format_bytes
 from .planes import DEFAULT_MEMORY_LIMIT, iter_planes, read_plane
 from .planned_copy import PlannedCopy
 from .projection import PlaneAccumulator
@@ -80,11 +86,24 @@ def bank_folder(root: Path, made: str = "") -> Path:
     return root.with_name(f"{root.name}{made and '_'}{made}_image_bank")
 
 
+def space_text(files: Iterable[TiffMetadata], folder: Path) -> str:
+    """Say how much room an image bank takes at most: its pixels before they are compressed."""
+    need = sum(math.prod(f.shape) * np.dtype(f.dtype).itemsize for f in files if f.readable)
+    free = free_space(folder)
+    room = "" if free is None else f" ({format_bytes(free)} free there)"
+    return f"It takes at most {format_bytes(need)}{room}."
+
+
 def can_write() -> bool:
-    """Return True with zarr 3, which reads the copies and brings their compression."""
+    """Return True with zarr 3, which reads the copies, and a numcodecs that writes them.
+
+    An upgrade of zarr 2 to zarr 3 can leave a numcodecs without the checksum of a shard.
+    """
     try:
+        from numcodecs import CRC32C  # noqa: F401
+
         return _zarr_major() >= 3
-    except ZarrUnavailableError:
+    except (ImportError, ZarrUnavailableError):
         return False
 
 
@@ -245,7 +264,7 @@ def write_named_zarr(
         The pixel type the inspected header gives; a plane of another type is refused.
     memory_limit
         Working-memory limit per plane, which is only read (``measure=False``). Beside it, one
-        row of chunks (about 256 rows of the image) waits until it is complete.
+        row of chunks (about 512 rows of the image) waits until it is complete.
 
     Raises
     ------
@@ -315,6 +334,7 @@ def write_projected_zarr(
 
 
 __all__ = [
+    "INSTALL_ZARR",
     "NGFF_VERSION",
     "OMERO_COLOUR",
     "OME_TIFF",
@@ -325,6 +345,7 @@ __all__ = [
     "bank_folder",
     "can_write",
     "ngff_order",
+    "space_text",
     "write_named_zarr",
     "write_projected_zarr",
     "zarr_copy_name",

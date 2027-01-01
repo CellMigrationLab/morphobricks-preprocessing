@@ -15,16 +15,15 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 import os
 import shutil
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
 
-from ._io import free_space, write_text_atomic
+from ._io import write_text_atomic
 from .conversion_record import RECORD_FILENAME
 from .copy_axes import OME_UNITS, CopyLayout
 from .manifest_versions import CONTENT_KEY
@@ -35,7 +34,6 @@ from .masks.read import open_mask
 from .metadata import TiffMetadata
 from .ome_zarr_copy import NGFF_VERSION, _lay_out, _node, can_write, ngff_order
 from .plane_errors import PlaneReadError
-from .plane_issues import format_bytes
 from .recorded_sizes import header_sizes
 from .run.lock import OutputLockedError, folder_lock
 from .run.phases import BANK
@@ -49,14 +47,6 @@ Progress = Callable[[str, int, int, str], None]
 def is_bank(root: Path) -> bool:
     """Return whether a folder of images was written by this brick's conversion."""
     return (root / RECORD_FILENAME).is_file()
-
-
-def space_text(files: Iterable[TiffMetadata], folder: Path) -> str:
-    """Say how much room an image bank takes at most: its pixels before they are compressed."""
-    need = sum(math.prod(f.shape) * np.dtype(f.dtype).itemsize for f in files if f.readable)
-    free = free_space(folder)
-    room = "" if free is None else f" ({format_bytes(free)} free there)"
-    return f"It takes at most {format_bytes(need)}{room}."
 
 
 def copy_outlines(
@@ -182,4 +172,4 @@ def _list(labels: Path, names: list[str]) -> None:
     write_text_atomic(labels / "zarr.json", json.dumps(node, indent=1, sort_keys=True) + "\n")
 
 
-__all__ = ["copy_outlines", "is_bank", "space_text"]
+__all__ = ["copy_outlines", "is_bank"]

@@ -24,11 +24,10 @@ import ipywidgets as widgets
 
 from . import notebook_style as ui
 from .conversion import ConversionResult, convert_experiment
-from .image_bank import space_text
 from .notebook_calibration import CALIBRATION_ISSUE_CODES
 from .notebook_progress import Wait
 from .notebook_render import blocked_line, issues_brief_html
-from .ome_zarr_copy import OME_TIFF, OME_ZARR, bank_folder, can_write
+from .ome_zarr_copy import INSTALL_ZARR, OME_TIFF, OME_ZARR, bank_folder, can_write, space_text
 from .size_checks import Z_STACK_CODE
 
 OPTION_LABEL = "Work on an image bank (one compressed copy of your images, with the outlines)"
@@ -37,10 +36,7 @@ OPTION_HELP = (
     "writes the image bank (OME-Zarr) beside your images, and the later steps use it. The run puts "
     "your masks in it too. Napari and Fiji can open it. Your images are only read."
 )
-NO_ZARR = (
-    "version 3 of the zarr package is not installed: "
-    'pip install --upgrade "morphobricks-preprocessing[zarr]" "zarr>=3"'
-)
+NO_ZARR = "version 3 of the zarr package, or a recent numcodecs, is not installed: " + INSTALL_ZARR
 WRITE_LABEL = " Write the image bank and continue with it"
 
 

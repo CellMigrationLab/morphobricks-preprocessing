@@ -37,8 +37,7 @@ from .conversion import ConversionResult, convert_experiment
 from .conversion_record import RECORD_FILENAME
 from .dataset_scan import CONDITION_FIRST, recorded_order
 from .discovery import default_output_folder
-from .image_bank import space_text
-from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
+from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES, space_text
 from .planes import DEFAULT_MEMORY_LIMIT
 from .printed_commands import axes_option, by_hand_lines, option_text, quote_word
 from .projection import METHODS, Projection
@@ -239,7 +238,7 @@ def convert_command(args: argparse.Namespace) -> int:
     mapping = order is not False and mapping_option(args, pre, None)
     if mapping is None or mapping is False:
         return 1
-    if args.store == OME_ZARR:
+    if args.store == OME_ZARR and args.project is None:
         print(space_text(pre.metadata.files, Path(args.to)))
     result = convert_experiment(
         args.experiment,
@@ -255,14 +254,12 @@ def convert_command(args: argparse.Namespace) -> int:
         store=args.store,
     )
     if result.issues:
-        print(format_issues(result.issues))
-        print()
+        print(format_issues(result.issues) + "\n")
     if args.masks is None and masks is not None and _masks_unverified(result):
         print(
             f"The masks folder {masks} was not given with --masks: it is the one the runs in "
-            f"{output} recorded. If it has moved, give its current place with --masks."
+            f"{output} recorded. If it has moved, give its current place with --masks.\n"
         )
-        print()
     if result.projection is not None:
         output, given = default_output_folder(Path(args.to).resolve()), True
     after = _NextOptions(tuple(args.exclude), args.missing_as_singleton, order)
