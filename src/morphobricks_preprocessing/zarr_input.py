@@ -45,6 +45,10 @@ from .zarr_batches import read_in_batches
 from .zarr_damage import COPY_AGAIN, metadata_problem, reading_pixels
 
 ZARR_SUFFIX = ".zarr"
+ZARR_NEEDED = (
+    "OME-Zarr needs the zarr package. Install it with: "
+    'pip install "morphobricks-preprocessing[zarr]"'
+)
 _Node = TypeVar("_Node")
 
 
@@ -554,10 +558,7 @@ def _zarr():  # noqa: ANN202
     try:
         import zarr
     except ImportError as exc:
-        raise ZarrUnavailableError(
-            "OME-Zarr needs the zarr package. Install it with: "
-            'pip install "morphobricks-preprocessing[zarr]"'
-        ) from exc
+        raise ZarrUnavailableError(ZARR_NEEDED) from exc
     return zarr
 
 

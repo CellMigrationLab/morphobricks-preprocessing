@@ -6,15 +6,15 @@ are confirmed, as a recorded conversion. A copy is written by
 work folder (``.partial``) and conversion record as the named-axis OME-TIFF copies, with these
 writers in place of :mod:`.ome_tiff_copy`'s.
 
-The store is written directly (no ``zarr`` package is needed to write it; reading it needs the
-``zarr`` extra, as for any OME-Zarr image): a Zarr version 2 group with one array ``0``,
-uncompressed, little-endian, in chunks of one plane by at most :data:`CHUNK_SIDE` rows and
-columns (``1 x ... x 1024 x 1024``, :func:`chunk_shape`), so every chunk has a fixed file and
-the same copy is the same bytes. Spatial chunks let a later brick read a window of a large
+The store is written directly, with the compressor of the ``zarr`` extra, which reading it needs
+too: a Zarr version 2 group with one array ``0``, compressed without loss, little-endian, in
+chunks of one plane by about :data:`CHUNK_SIDE` rows and columns that fit the image
+(:func:`chunk_shape`), so every chunk has a fixed file and the same copy is the same bytes
+(:mod:`.zarr_chunks`). Spatial chunks let a later brick read a window of a large
 image by decoding only the chunks under it (:mod:`.window_reader`): a whole plane in one chunk
 had to be decoded whole for every window, which no memory limit could serve on a slide
 (v0.10.1). Each plane is written as it is read, block by block (:meth:`.planes.Plane.blocks`,
-within the memory limit), each block's part of each chunk written in place: a plane is never
+within the memory limit), and a chunk is written once its pixels have arrived: a plane is never
 held whole unless it is read whole. One level only (no pyramid): the brick reads level 0 alone
 (:data:`.windows.LEVEL`). Each plane is the plane read under the
 confirmed roles, bit for bit; a projected copy's planes are computed as in
@@ -38,7 +38,6 @@ import json
 import os
 from dataclasses import replace
 from pathlib import Path
-from typing import BinaryIO
 
 import numpy as np
 
@@ -51,6 +50,7 @@ from .planes import DEFAULT_MEMORY_LIMIT, iter_planes, read_plane
 from .planned_copy import PlannedCopy
 from .projection import PlaneAccumulator
 from .projection_record import ProjectionEntry, projection_description
+from .zarr_chunks import BIT_SHUFFLE, BLOSC, ArrayWriter, fitted
 
 NOTEBOOK_FOLDER_NAME = "ome_zarr"
 """The folder of OME-Zarr copies the notebook writes in the output folder (*Images*: a copy as
@@ -66,7 +66,7 @@ ZARR_COPY_SUFFIX = ".ome.zarr"
 NGFF_VERSION = "0.4"
 _AXIS_TYPES = {"T": "time", "C": "channel", "Z": "space", "Y": "space", "X": "space"}
 CHUNK_SIDE = 1024
-"""The largest chunk along Y and along X of an OME-Zarr copy (one plane along every other axis).
+"""About the side of a chunk along Y and X of an OME-Zarr copy (one plane along every other axis).
 
 1024 x 1024 is bioformats2raw's default and common practice for OME-NGFF 0.4 images: 1 MiB
 (``uint8``) to 8 MiB (``float64``) per chunk, so a window reader decodes a few MiB per chunk it
@@ -159,107 +159,48 @@ def _json(path: Path, data: dict) -> None:
     path.write_bytes(text.encode("utf-8"))
 
 
-def chunk_shape(shape: tuple[int, ...]) -> tuple[int, ...]:
-    """Return the chunks of a copy of ``shape``: 1 along each leading axis, at most 1024 in Y, X."""
-    *leading, rows, cols = shape
-    return (*([1] * len(leading)), min(rows, CHUNK_SIDE), min(cols, CHUNK_SIDE))
+def chunk_shape(shape: tuple[int, ...], side: int = CHUNK_SIDE) -> tuple[int, ...]:
+    """Return the chunks of a copy of ``shape``: 1 along each leading axis, about ``side`` in Y, X."""
+    return (*([1] * (len(shape) - 2)), *(fitted(length, side) for length in shape[-2:]))
 
 
-def _lay_out(target: Path, layout: CopyLayout, dtype: np.dtype, description: str | None) -> Path:
-    """Write the store's metadata and return the folder of the array's chunks."""
+def _lay_out(
+    target: Path, layout: CopyLayout, dtype: np.dtype, description: str | None
+) -> ArrayWriter:
+    """Write the metadata of a copy (OME-NGFF 0.4, Zarr 2) and return the writer of its pixels."""
     target.mkdir(parents=True)
     array = target / "0"
     array.mkdir()
     _json(target / ".zgroup", {"zarr_format": 2})
     _json(target / ".zattrs", _metadata(layout, dtype, description))
-    stored = dtype.newbyteorder("<") if dtype.itemsize > 1 else dtype
+    stored, chunks = _stored(dtype), chunk_shape(layout.shape)
     _json(
         array / ".zarray",
         {
             "zarr_format": 2,
             "shape": list(layout.shape),
-            "chunks": list(chunk_shape(layout.shape)),
+            "chunks": list(chunks),
             "dtype": stored.str,
-            "compressor": None,
+            "compressor": {"id": "blosc", "shuffle": BIT_SHUFFLE, **BLOSC},
             "filters": None,
             "fill_value": 0,
             "order": "C",
             "dimension_separator": "/",
         },
     )
-    return array
+    return ArrayWriter(array, layout.shape, chunks, stored)
 
 
-class _PlaneChunks:
-    """The chunk files of one plane, written in place block by block (never the whole plane).
-
-    Each chunk file is created at its full size (an edge chunk too, as Zarr version 2 stores
-    it, its outside zero, the ``fill_value``) the first time a block reaches it; each block's
-    part of it is written at its place. Files of the chunk rows a block no longer reaches are
-    closed, so a plane read in bands holds about two rows of chunk files open at once.
-    """
-
-    def __init__(
-        self, array: Path, position: tuple[int, ...], chunks: tuple[int, int], dtype: np.dtype
-    ) -> None:
-        self.folder = array.joinpath(*(str(i) for i in position))
-        self.chunks, self.itemsize = chunks, dtype.itemsize
-        self.open: dict[tuple[int, int], BinaryIO] = {}
-        self.made: set[tuple[int, int]] = set()
-
-    def _file(self, key: tuple[int, int]) -> BinaryIO:
-        """Return the open file of the chunk at ``key`` (its grid row and column)."""
-        stream = self.open.get(key)
-        if stream is not None:
-            return stream
-        path = self.folder / str(key[0]) / str(key[1])
-        if key in self.made:
-            stream = open(path, "r+b")
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            stream = open(path, "w+b")
-            stream.truncate(self.chunks[0] * self.chunks[1] * self.itemsize)
-            self.made.add(key)
-        self.open[key] = stream
-        return stream
-
-    def _drop(self, below: int) -> None:
-        """Close the files of the chunk rows above grid row ``below``."""
-        for key in [key for key in self.open if key[0] < below]:
-            self.open.pop(key).close()
-
-    def write(self, y: int, x: int, pixels: np.ndarray) -> None:
-        """Write the stored values ``pixels`` (little-endian) at row ``y`` and column ``x``."""
-        ch, cw = self.chunks
-        height, width = pixels.shape
-        self._drop(y // ch)
-        for gy in range(y // ch, -(-(y + height) // ch)):
-            a, b = max(y, gy * ch), min(y + height, (gy + 1) * ch)
-            for gx in range(x // cw, -(-(x + width) // cw)):
-                c, d = max(x, gx * cw), min(x + width, (gx + 1) * cw)
-                part = pixels[a - y : b - y, c - x : d - x]
-                stream = self._file((gy, gx))
-                start = ((a - gy * ch) * cw + (c - gx * cw)) * self.itemsize
-                if d - c == cw:  # whole chunk rows: one contiguous run of the file
-                    stream.seek(start)
-                    stream.write(memoryview(np.ascontiguousarray(part)).cast("B"))
-                    continue
-                for r in range(b - a):
-                    stream.seek(start + r * cw * self.itemsize)
-                    stream.write(memoryview(np.ascontiguousarray(part[r])).cast("B"))
-
-    def close(self) -> None:
-        """Close every chunk file still open."""
-        while self.open:
-            self.open.popitem()[1].close()
+def _stored(dtype: np.dtype) -> np.dtype:
+    """Return the pixel type as the store holds it: little-endian."""
+    return dtype.newbyteorder("<") if dtype.itemsize > 1 else dtype
 
 
 def _little(pixels: np.ndarray, dtype: np.dtype) -> np.ndarray:
-    """Return pixels of exactly ``dtype`` as contiguous little-endian values; never a cast."""
+    """Return pixels of exactly ``dtype`` as little-endian values; never a cast."""
     if pixels.dtype != dtype:
         raise CopyWriteError(f"a plane is {pixels.dtype}, not {dtype} as its header said")
-    stored = dtype.newbyteorder("<") if dtype.itemsize > 1 else dtype
-    return np.ascontiguousarray(pixels).astype(stored, copy=False)
+    return pixels.astype(_stored(dtype), copy=False)
 
 
 def write_named_zarr(
@@ -286,7 +227,8 @@ def write_named_zarr(
     dtype
         The pixel type the inspected header gives; a plane of another type is refused.
     memory_limit
-        Working-memory limit per plane, which is only read (``measure=False``).
+        Working-memory limit per plane, which is only read (``measure=False``). Beside it, one
+        row of chunks (about 1024 rows of the image) waits until it is complete.
 
     Raises
     ------
@@ -299,17 +241,25 @@ def write_named_zarr(
     """
     dtype = np.dtype(dtype)
     array = _lay_out(Path(target), layout, dtype, layout.description)
-    chunks = chunk_shape(layout.shape)[-2:]
+    _write_planes(array, source, layout, mapping, dtype, memory_limit)
+
+
+def _write_planes(
+    array: ArrayWriter,
+    source: str | os.PathLike,
+    layout: CopyLayout,
+    mapping: AxisMapping,
+    dtype: np.dtype,
+    memory_limit: int,
+) -> None:
+    """Write every plane of ``source``, each read only, at its place in the array."""
     roles = [role.lower() for role in layout.axes[:-2]]
     for plane in iter_planes(source, mapping, memory_limit=memory_limit, measure=False):
-        position = tuple(int(plane.coordinates[role]) for role in roles)
-        files = _PlaneChunks(array, position, chunks, dtype)
-        try:
+        with array.plane(tuple(int(plane.coordinates[role]) for role in roles)) as chunks:
             for block in plane.blocks():
-                files.write(block.y, block.x, _little(block.pixels, dtype))
-        finally:
-            files.close()
+                chunks.write(block.y, block.x, _little(block.pixels, dtype))
         del block, plane  # let go before the next one is read, as its plan counts
+    array.close()
 
 
 def write_projected_zarr(
@@ -335,7 +285,6 @@ def write_projected_zarr(
     start, stop = details.z_range
     out = np.dtype(details.output_dtype)
     array = _lay_out(Path(target), layout, out, projection_description(details))
-    chunks = chunk_shape(layout.shape)[-2:]
     roles = [role.lower() for role in layout.axes[:-2]]
     has_z = mapping.index_of("Z") is not None
     for position in np.ndindex(*layout.shape[:-2]):
@@ -355,11 +304,9 @@ def write_projected_zarr(
             if plane.pixels is None:
                 raise CopyWriteError(f"a plane of {source} does not fit the memory limit")
             running.add(plane.pixels)
-        files = _PlaneChunks(array, tuple(int(i) for i in position), chunks, out)
-        try:
-            files.write(0, 0, _little(running.result(), out))
-        finally:
-            files.close()
+        with array.plane(position) as plane:
+            plane.write(0, 0, _little(running.result(), out))
+    array.close()
 
 
 __all__ = [

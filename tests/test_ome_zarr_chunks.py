@@ -3,7 +3,7 @@
 ``convert --store ome-zarr`` wrote each plane as one chunk, so a later brick's windowed route
 (``RunInputs.window_reader``) decoded the whole plane for every window and refused the first
 patch of a slide (``WindowMemoryError``) after ``check`` had passed. Copies are now written in
-chunks of one plane by at most 1024 x 1024 pixels, block by block; ``check`` warns about a
+compressed chunks of one plane by about 1024 x 1024 pixels that fit the image, block by block; ``check`` warns about a
 store whose chunks no window reader can serve (``chunks_too_large_for_windows``), and the
 reader refuses it when opened, with the same advice. The TIFF slides are written lazily, tile
 by tile, and the large single-chunk stores hold metadata only.
@@ -24,7 +24,7 @@ pytest.importorskip("zarr")
 from morphobricks_preprocessing.axes import AxisMapping, prefill_mapping  # noqa: E402
 from morphobricks_preprocessing.cli import main  # noqa: E402
 from morphobricks_preprocessing.conversion import convert_experiment  # noqa: E402
-from morphobricks_preprocessing.ome_zarr_copy import CHUNK_SIDE, chunk_shape  # noqa: E402
+from morphobricks_preprocessing.ome_zarr_copy import chunk_shape  # noqa: E402
 from morphobricks_preprocessing.window_chunks import (  # noqa: E402
     CODE,
     check_window_chunks,
@@ -91,17 +91,17 @@ def converted(tmp_path_factory):
     return dest, peak
 
 
-def test_the_copy_is_written_in_1024_px_chunks_one_plane_deep(converted):
+def test_the_copy_is_written_in_chunks_that_fit_it_one_plane_deep(converted):
     dest, _ = converted
     store = dest / COPY
     array = json.loads((store / "0/.zarray").read_text(encoding="utf-8"))
     assert array["shape"] == [C, Y, X]
-    assert array["chunks"] == [1, CHUNK_SIDE, CHUNK_SIDE] == list(chunk_shape((C, Y, X)))
-    # 3 x 3 chunk files per channel, each full size (an edge chunk too, as Zarr 2 stores it)
+    assert array["chunks"] == [1, 1000, 867] == list(chunk_shape((C, Y, X)))
+    # 3 x 3 chunk files per channel, compressed
     found = (store / "0").rglob("[0-9]")
     files = sorted(p.relative_to(store / "0").as_posix() for p in found if p.is_file())
     assert files == [f"{c}/{r}/{k}" for c in range(C) for r in range(3) for k in range(3)]
-    assert {(store / "0" / f).stat().st_size for f in files} == {CHUNK_SIDE * CHUNK_SIDE * 2}
+    assert sum((store / "0" / f).stat().st_size for f in files) < 0.5 * C * PLANE
 
 
 def test_the_copy_holds_every_pixel_and_was_never_held_whole(converted):
@@ -111,12 +111,13 @@ def test_the_copy_holds_every_pixel_and_was_never_held_whole(converted):
     data = zarr.open(str(dest / COPY / "0"), mode="r")
     for c in range(C):
         assert np.array_equal(data[c], pixels(c, 0, Y, 0, X))
-    assert peak < PLANE / 2  # written block by block: never one plane, let alone the image
+    assert peak < 0.75 * PLANE, peak / PLANE  # never one plane, let alone the image
 
 
 def test_a_small_plane_is_one_chunk_no_larger_than_itself():
     assert chunk_shape((3, 4, 16, 20)) == (1, 1, 16, 20)
-    assert chunk_shape((5000, 700)) == (1024, 700)
+    assert chunk_shape((5000, 700)) == (1000, 700)
+    assert chunk_shape((5, 1080, 1080)) == (1, 1080, 1080)  # never stored as 2048 x 2048
 
 
 def test_a_window_of_the_copy_is_read_within_the_memory_limit(converted):

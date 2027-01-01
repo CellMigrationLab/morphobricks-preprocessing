@@ -539,7 +539,7 @@ def _memory_text(plan: WindowPlan, path: str | os.PathLike) -> str:
 CHUNK_FIX = (
     "If it is an OME-Zarr copy written by 'convert --store ome-zarr' or the notebook before "
     "v0.10.1 (one chunk per plane), convert the original images again into a new folder: "
-    "copies are now written in chunks of 1024 x 1024 pixels. Otherwise save the image again "
+    "copies are now written in chunks of about 1024 x 1024 pixels. Otherwise save the image again "
     "with chunks of at most 1024 x 1024 pixels along Y and X (one plane along the other axes)."
 )
 """What to do about an OME-Zarr image whose chunks are too large for windowed reads."""

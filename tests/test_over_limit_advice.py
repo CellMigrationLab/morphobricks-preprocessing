@@ -88,7 +88,7 @@ def test_the_command_a_refused_run_names_gives_a_copy_that_runs_at_the_same_limi
 
     assert main(words[1:]) == 0, capsys.readouterr()
     (store,) = copies.glob("ctrl/rep1/*.zarr")
-    assert zarr.open_group(store, mode="r")["0"].chunks[-2:] == (1024, 1024)
+    assert zarr.open_group(store, mode="r")["0"].chunks[-2:] == (768, 768)
     copied = run_described(copies, YX, output_folder=tmp_path / "of_copy", memory_limit=LIMIT)
     whole = run_described(experiment, YX, output_folder=tmp_path / "whole", memory_limit=GIB)
     assert copied.written and whole.written

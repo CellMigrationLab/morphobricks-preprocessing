@@ -374,7 +374,7 @@ morphobricks-preprocessing run my_zstacks_max
 ### OME-Zarr copies of RGB images
 
 Large RGB slides (brightfield, H&E) are best read by later tools in windows, which OME-Zarr
-copies allow: each copy is stored in chunks of one plane by at most 1024 x 1024 pixels. Here an
+copies allow: each copy is stored in chunks of one plane by about 1024 x 1024 pixels, compressed without loss. Here an
 organised experiment of RGB TIFF images is converted to OME-Zarr, then described, registered and
 preprocessed as its own experiment:
 
