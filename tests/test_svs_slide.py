@@ -238,7 +238,7 @@ def test_an_ome_zarr_copy_holds_the_baseline_only(slide_run):
     assert result.written and result.converted == ("ctrl/rep1/s1.ome.zarr", "drug/rep1/s1.ome.zarr")
     for rel, base in bases.items():
         group = zarr.open_group(str(root.parent / "copies" / zarr_copy_name(rel)), mode="r")
-        datasets = group.attrs["multiscales"][0]["datasets"]
+        datasets = group.attrs["ome"]["multiscales"][0]["datasets"]
         assert [d["path"] for d in datasets] == ["0"]
         assert datasets[0]["coordinateTransformations"][0]["scale"] == [1.0, 0.499, 0.499]
         assert np.asarray(group["0"]).tobytes() == np.moveaxis(base, -1, 0).tobytes()

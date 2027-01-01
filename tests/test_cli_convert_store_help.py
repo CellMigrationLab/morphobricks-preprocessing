@@ -1,15 +1,12 @@
-"""#667: ``convert --store`` says writing OME-Zarr needs no extra (only reading does)."""
+"""``convert --store`` says that OME-Zarr copies need the zarr extra, with zarr 3."""
+
+import pytest
 
 from morphobricks_preprocessing.cli import build_parser
 
 
-def test_the_store_help_says_only_reading_needs_the_zarr_extra(capsys):
-    parser = build_parser()
-    try:
-        parser.parse_args(["convert", "--help"])
-    except SystemExit:
-        pass
+def test_the_store_help_says_that_the_copies_need_zarr_3(capsys):
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["convert", "--help"])
     text = " ".join(capsys.readouterr().out.split())
-    assert "Writing and reading OME-Zarr needs the zarr extra" not in text
-    assert "Writing the copies needs no extra package" in text
-    assert "needs the zarr extra" in text
+    assert "This needs the zarr extra with zarr 3" in text
