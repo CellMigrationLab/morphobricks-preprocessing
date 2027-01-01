@@ -15,11 +15,16 @@ from pathlib import Path
 PACKAGE = "morphobricks_preprocessing"
 SOURCE_ROOT = "src"
 HATCH_KEYS = frozenset(
-    {"metadata.allow-direct-references", "build.targets.wheel.packages", "build.exclude"}
+    {
+        "metadata.allow-direct-references",
+        "build.targets.wheel.packages",
+        "build.targets.wheel.exclude",
+        "build.exclude",
+    }
 )
 """The ``[tool.hatch]`` settings the check knows to add no file outside the package. They are
-compared, so a change of one is reported as ``pyproject.toml``: ``build.exclude`` applies to
-every target, the wheel included, but only leaves files out. Any other setting
+compared, so a change of one is reported as ``pyproject.toml``: ``build.exclude`` (every
+target) and ``build.targets.wheel.exclude`` only leave files out. Any other setting
 (``force-include``, ``sources``, build hooks, a version source) or a ``hatch.toml`` can put
 other files in the wheel and is refused."""
 HATCH_IGNORED = frozenset({"build.targets.sdist", "envs"})

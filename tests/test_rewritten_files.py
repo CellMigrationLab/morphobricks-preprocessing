@@ -149,6 +149,7 @@ def test_the_comparison_reads_no_mask_whole_again(tree, monkeypatch):
     assert step.ready and hashed == []
     describe_masks(step)
     masks = [name for name in hashed if name == "a.tif"]
-    # The scan's two of the mask and the page's one of the image; without reuse (Windows,
-    # :mod:`.content_memo`) each check of the press reads them again.
-    assert len(masks) <= (3 if content_memo.REUSE else 6)
+    # The scan's two of the mask and the page's one of the image. Without reuse (Windows,
+    # :mod:`.content_memo`) the image is read before and after each picture of it: 4 pictures on
+    # the page, and one comparison with its mask.
+    assert len(masks) <= (3 if content_memo.REUSE else 2 + 2 * (4 + 1))
