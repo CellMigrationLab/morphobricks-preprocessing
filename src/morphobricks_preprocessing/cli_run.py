@@ -58,7 +58,6 @@ from .report import (
 )
 from .required_description import is_published, undescribed_issue
 from .run import FULL, MODES, Preflight, RunResult
-from .run.phases import BANK
 from .run.reuse import blocked_run_issues, newer_run_issues, recorded_experiment_root
 from .run_request import (
     WORKER_KEYS,
@@ -404,7 +403,7 @@ def print_pictures(phase: str, done: int, total: int, path: str) -> None:
 
     Comparing the masks with the images is one line, not one per image.
     """
-    if phase == BANK and path and done == 0:
+    if phase == "bank" and path and done == 0:
         print(f"Copying {plural(total, 'mask')} into the image bank", flush=True)
     if phase == "outlines" and path and done == 0:
         print(f"Comparing the masks with {plural(total, 'image')} for the report", flush=True)

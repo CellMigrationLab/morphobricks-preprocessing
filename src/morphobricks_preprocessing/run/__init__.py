@@ -42,6 +42,7 @@ from .newer_run import NewerRunRefused
 from .pipeline import run_experiment
 from .preflight import Preflight, SamplePlane, preflight, sample_planes
 from .result import RunResult
+from .reuse import recorded_experiment_root
 
 __all__ = [
     "FULL",
@@ -62,6 +63,7 @@ __all__ = [
     "preflight",
     "prepare_mask_step",
     "read_lock",
+    "recorded_experiment_root",
     "recorded_masks",
     "remove_stale_lock",
     "run_experiment",

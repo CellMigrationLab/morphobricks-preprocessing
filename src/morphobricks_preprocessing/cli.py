@@ -89,10 +89,10 @@ from .report import (
 )
 from .run import (
     OutputLockedError,
+    recorded_experiment_root,
     remove_stale_lock,
 )
 from .run.preflight import Preflight
-from .run.reuse import recorded_experiment_root
 
 __all__ = ["build_parser", "main", "parse_size"]
 
