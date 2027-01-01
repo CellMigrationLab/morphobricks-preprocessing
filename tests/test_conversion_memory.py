@@ -16,7 +16,7 @@ from morphobricks_preprocessing import plane_layout, prefill_mapping
 from morphobricks_preprocessing.copy_axes import copy_layout
 from morphobricks_preprocessing.metadata import inspect_image
 from morphobricks_preprocessing.ome_tiff_copy import write_named_copy
-from morphobricks_preprocessing.ome_zarr_copy import write_named_zarr
+from morphobricks_preprocessing.ome_zarr_copy import can_write, write_named_zarr
 from morphobricks_preprocessing.zarr_chunks import CHUNK_SIDE
 from tiff_tree import write_data
 
@@ -30,7 +30,9 @@ HOW = {
     "zstd, large tiles": {"compression": "zstd", "tile": (768, 768)},
     "uncompressed, large tiles": {"tile": (768, 768)},
 }
-WRITE = {"ome-zarr": write_named_zarr, "ome-tiff": write_named_copy}
+WRITE = {"ome-tiff": write_named_copy}
+if can_write():  # with zarr 3
+    WRITE["ome-zarr"] = write_named_zarr
 # An OME-Zarr chunk is compressed once its pixels have arrived: at most one row of chunks waits,
 # beside two chunks as one is compressed. Nothing waits for an OME-TIFF.
 WAITING = {"ome-zarr": SIDE * CHUNK_SIDE + 2 * CHUNK_SIDE**2, "ome-tiff": 0}
