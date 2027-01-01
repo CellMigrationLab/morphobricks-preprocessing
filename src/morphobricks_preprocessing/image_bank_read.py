@@ -31,14 +31,11 @@ from .image_bank_record import (
     bank_items,
     read_bank_record,
 )
-from .masks import OME_ZARR, MaskFile, check_labels
-from .masks.binary import label_binary
-from .masks.read import read_mask_plane
+from .masks import OME_ZARR, MaskFile
 from .masks.window import read_mask_window
 from .planes import DEFAULT_MEMORY_LIMIT
 from .run_inputs import _manifest
 from .run_inputs_error import RunInputsError
-from .run_inputs_request import BINARY
 from .run_inputs_semantic import check_description
 from .windows import read_window
 from .zarr_input import open_ngff, open_ngff_labels
@@ -65,11 +62,14 @@ class BankView:
         numbers it. Empty for an image without masks.
     bounds
         ``(y0, y1, x0, x1)``, the window in the plane, half-open.
+    pixel_size
+        ``(height, width)`` of a pixel in micrometres; None when it is not known.
     """
 
     pixels: np.ndarray
     outlines: dict[str, np.ndarray]
     bounds: tuple[int, int, int, int]
+    pixel_size: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -150,7 +150,8 @@ class ImageBank:
         item = self._item(image)
         store = self.folder / item["image"]
         opened = open_ngff(store)
-        _refuse_missing(opened.array, store)
+        if _lost(opened.array):
+            raise ImageBankError(f"A part of {store} is missing. {AGAIN}")
         height, width = opened.shape[-2:]
         if masks is None:
             masks = tuple(item["masks"]) if object is None else object[:1]
@@ -178,11 +179,9 @@ class ImageBank:
             t=t if "T" in opened.axes else None,
             memory_limit=DEFAULT_MEMORY_LIMIT,
         )
-        outlines = {
-            name: bank_plane(self.folder, item, name, t, z, DEFAULT_MEMORY_LIMIT, window)
-            for name in masks
-        }
-        return BankView(pixels, outlines, tuple(window))
+        outlines = {name: bank_outlines(self.folder, item, name, t, z, window) for name in masks}
+        sizes = tuple(opened.physical_sizes.micrometers(axis) for axis in "YX")
+        return BankView(pixels, outlines, tuple(window), None if None in sizes else sizes)
 
     def _item(self, image: str | Sequence[str]) -> dict:
         """Return the bank's line of an image."""
@@ -198,7 +197,7 @@ class ImageBank:
 
     @cached_property
     def _boxes(self) -> dict[tuple, tuple[int, int, int, int]]:
-        names = ("source_relative_path", "mask_type", "label", "t", "z", "y0", "y1", "x0", "x1")
+        names = ("source_relative_path", "mask_type", "label_id", "t", "z", "y0", "y1", "x0", "x1")
         rows = zip(*(self.objects[name].to_pylist() for name in names), strict=True)
         return {row[:5]: row[5:] for row in rows}
 
@@ -212,40 +211,36 @@ class ImageBank:
         return found
 
 
-def bank_plane(
-    folder: Path,
-    item: dict,
-    mask_type: str,
-    t: int,
-    z: int,
-    memory_limit: int,
-    window: tuple[int, int, int, int] | None = None,
+def bank_outlines(
+    folder: Path, item: dict, mask_type: str, t: int, z: int, window: tuple[int, int, int, int]
 ) -> np.ndarray:
-    """Return the object numbers of one mask plane of the bank, or of a window of it."""
-    mask, name = item["masks"][mask_type], f"{item['image']}/labels/{mask_type}"
+    """Return the object numbers of a window of one mask plane of the bank."""
+    name = f"{item['image']}/labels/{mask_type}"
     found = open_ngff_labels(folder / item["image"], mask_type)
-    _refuse_missing(found.array, folder / name)
+    if _lost(found.array):
+        raise ImageBankError(f"A part of {folder / name} is missing. {AGAIN}")
     stored = MaskFile(
         item["image"], mask_type, name, OME_ZARR, found.shape, found.dtype, found.axes
     )
-    if mask["representation"] == BINARY:  # an object's number depends on the whole plane
-        plane = read_mask_plane(stored, None, folder, z=z, t=t, memory_limit=memory_limit)
-        labels = label_binary(plane, name=f"the mask {name}")
-        return labels if window is None else labels[slice(*window[:2]), slice(*window[2:])].copy()
-    if window is None:
-        labels = read_mask_plane(stored, None, folder, z=z, t=t, memory_limit=memory_limit)
-        check_labels(labels, f"the mask {name}")
-        return labels
     return read_mask_window(
-        stored, None, folder, bounds=window, z=z, t=t, memory_limit=memory_limit
+        stored, None, folder, bounds=window, z=z, t=t, memory_limit=DEFAULT_MEMORY_LIMIT
     )
 
 
-def _refuse_missing(array: object, path: Path) -> None:
-    """Refuse a store with a lost file, which zarr would read as zeros."""
+def lost_file(folder: Path, item: dict) -> bool:
+    """Return whether an image of the bank, or one of its masks, has lost a file."""
+    store = folder / item["image"]
+    try:
+        masks = [open_ngff_labels(store, name) for name in item["masks"]]
+        return any(_lost(found.array) for found in (open_ngff(store), *masks))
+    except (OSError, ValueError):  # the file that describes the pixels
+        return True
+
+
+def _lost(array: object) -> bool:
+    """Return whether a store has lost a file of pixels, which zarr would read as zeros."""
     count = count_missing(array)
-    if count is not None and count.missing:
-        raise ImageBankError(f"A part of {path} is missing. {AGAIN}")
+    return count is not None and count.missing > 0
 
 
 __all__ = ["BankView", "ImageBank", "ImageBankError"]

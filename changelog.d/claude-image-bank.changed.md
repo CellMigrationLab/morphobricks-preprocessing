@@ -1,1 +1,2 @@
-- OME-Zarr copies (`convert --store ome-zarr`) are now compressed without loss, in blocks that fit the image: the copies are about the size of compressed originals instead of several times larger. The pixel values are the same.
+- OME-Zarr copies (`convert --store ome-zarr`) are now compressed without loss, in blocks that fit the image: the copies are about the size of compressed originals instead of several times larger. The pixel values are the same. Without the `zarr` extra they are written as before, without compression.
+- OME-Zarr copies have their axes in the order OME-Zarr requires: time, channel, then space. The copy of a `ZCYX` stack is now `CZYX`; the commands that `convert` prints give the roles.

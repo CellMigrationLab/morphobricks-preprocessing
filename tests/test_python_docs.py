@@ -12,6 +12,8 @@ advanced page, so one test checks that each is marked and run.
 
 from __future__ import annotations
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 
 import morphobricks_preprocessing as mp
@@ -49,7 +51,7 @@ DOCUMENTED = {
     PYTHON: {
         "quick-start", "changing-description", "reusing",
         "one-field", "one-field-cellpose", "field-session", "field-messages",
-        "open-image", "prepare-folder", "image-bank",
+        "open-image", "prepare-folder", "image-bank", "image-bank-join",
     },
     DESCRIBE: {"explicit-ids", "explicit-ids-cli", "explicit-pairing", "strict-layouts"},
     SETTINGS: {"settings-workflow", "settings-workflow-cli"},
@@ -164,6 +166,18 @@ def test_the_image_bank_example_reads_an_object(tmp_path, monkeypatch):
     made = run_python(PYTHON, "image-bank")
     assert made["number"] in made["view"].outlines["Cells"]
     assert made["corner"].pixels.shape[-2:] == (8, 8)
+    # A table of measurements, as the measuring programs name its columns.
+    rows = made["bank"].objects.to_pylist()
+    keys = ("condition", "biological_repeat", "technical_repeat", "position_id", "label_id")
+    measured = [
+        {key: row[key] for key in (*keys, "t", "z")} | {"object_set": row["mask_type"], "area": n}
+        for n, row in enumerate(rows)
+    ]
+    pq.write_table(pa.Table.from_pylist(measured[::-1]), "my_measurements.parquet")
+    made = run_python(PYTHON, "image-bank-join")
+    assert made["joined"].num_rows == len(rows)
+    last = tuple(rows[-1][edge] for edge in ("y0", "y1", "x0", "x1"))
+    assert made["view"].bounds == last and made["largest"]["label_id"] == rows[-1]["label_id"]
 
 
 # --- Describe your experiment -------------------------------------------------------------

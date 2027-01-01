@@ -11,6 +11,7 @@ import html
 import json
 import os
 import re
+import sys
 
 import numpy as np
 import pytest
@@ -20,6 +21,7 @@ pytest.importorskip("zarr")
 
 from morphobricks_preprocessing.axes import AxisMapping, prefill_mapping  # noqa: E402
 from morphobricks_preprocessing.axis_review import review_axes  # noqa: E402
+from morphobricks_preprocessing.cli import main  # noqa: E402
 from morphobricks_preprocessing.conversion import convert_experiment  # noqa: E402
 from morphobricks_preprocessing.conversion_record import (  # noqa: E402
     RECORD_FILENAME,
@@ -30,6 +32,7 @@ from morphobricks_preprocessing.ome_zarr_copy import zarr_copy_name  # noqa: E40
 from morphobricks_preprocessing.planes import iter_planes  # noqa: E402
 from morphobricks_preprocessing.projection import Projection  # noqa: E402
 from morphobricks_preprocessing.run import preflight  # noqa: E402
+from morphobricks_preprocessing.zarr_input import open_ngff  # noqa: E402
 from test_notebook_check_save import FOLDERS, answer_all  # noqa: E402
 from test_notebook_projection import NAMES, digests, write_stacks  # noqa: E402
 
@@ -84,6 +87,31 @@ def test_every_image_is_written_plane_for_plane_with_its_metadata_and_recorded(t
     # The same conversion again writes nothing and keeps the record.
     again = convert_experiment(root, prefill_mapping("TCYX"), dest, store="ome-zarr")
     assert again.written and len(again.reused) == len(FOLDERS) and again.record_sha256 == sha256
+
+
+def test_the_copy_has_the_axes_in_the_order_ome_zarr_requires(tmp_path):
+    root, dest = tmp_path / "exp", tmp_path / "copies"
+    data = write_stacks(root, "ZCTYX", (4, 3, 2, 16, 20))
+    assert convert_experiment(root, prefill_mapping("ZCTYX"), dest, store="ome-zarr").written
+    copy = open_ngff(dest / "ctrl/rep1/a.ome.zarr")
+    assert copy.axes == read_record(dest)[0].entry("ctrl/rep1/a.ome.zarr").copy_axes == "TCZYX"
+    assert np.array_equal(copy.array[:], data["ctrl/rep1/a.tif"].transpose(2, 1, 0, 3, 4))
+
+
+def test_the_copies_are_written_without_the_zarr_extra(tmp_path, monkeypatch, capsys):
+    root, dest = tmp_path / "exp", tmp_path / "copies"
+    data = write_stacks(root, "CYX", (3, 16, 20))
+    command = ["convert", str(root), "--to", str(dest), "--axes", "CYX", "--store", "ome-zarr"]
+    with monkeypatch.context() as without:
+        for package in ("zarr", "numcodecs"):
+            without.setitem(sys.modules, package, None)
+        assert main(command) == 0
+    assert "stored without compression. With the zarr extra" in capsys.readouterr().out
+    meta, copy = read_copy(dest, "ctrl/rep1/a.ome.zarr")
+    assert np.array_equal(copy, data["ctrl/rep1/a.tif"])
+    assert (dest / "ctrl/rep1/a.ome.zarr/0/0/0/0").stat().st_size == 16 * 20 * 2
+    assert main([*command[:3], str(tmp_path / "small"), *command[4:]]) == 0
+    assert "compression" not in capsys.readouterr().out
 
 
 def test_the_same_copy_is_the_same_bytes(tmp_path):

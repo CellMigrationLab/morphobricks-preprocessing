@@ -398,8 +398,8 @@ What differs from the other copies:
 - OME-NGFF has no field for colour, so the copies cannot say RGB themselves. **Declare the image
   type yourself**: `image_type="rgb"` with the channels `R`, `G`, `B` (`--image-type rgb
   --channels R,G,B`). The run then uses the type the published description declares.
-- Writing the copies needs nothing extra; reading them needs the `zarr` extra
-  ([installation](installation.md)).
+- Writing the copies needs nothing extra, but the `zarr` extra makes them smaller; reading them
+  needs it ([installation](installation.md)).
 
 The copies are written to `my_experiment_zarr`, as `field_01.ome.zarr` and so on, so each
 image keeps its position ID. The registered dataset is `my_experiment_zarr_MorphoBricks_Preprocessing`.

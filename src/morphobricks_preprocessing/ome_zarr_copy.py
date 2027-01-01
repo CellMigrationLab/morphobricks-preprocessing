@@ -8,8 +8,8 @@ are confirmed, as a recorded conversion. A copy is written by
 work folder (``.partial``) and conversion record as the named-axis OME-TIFF copies, with these
 writers in place of :mod:`.ome_tiff_copy`'s.
 
-The store is written directly, with the compressor of the ``zarr`` extra, which reading it needs
-too: a Zarr version 2 group with one array ``0``, compressed without loss, little-endian, in
+The store is written directly: a Zarr version 2 group with one array ``0``, compressed without
+loss when the ``zarr`` extra is installed (reading needs it, writing does not), little-endian, in
 chunks of one plane by about :data:`CHUNK_SIDE` rows and columns that fit the image
 (:func:`chunk_shape`), so every chunk has a fixed file and the same copy is the same bytes
 (:mod:`.zarr_chunks`). Spatial chunks let a later brick read a window of a large
@@ -53,7 +53,7 @@ from .planes import DEFAULT_MEMORY_LIMIT, iter_planes, read_plane
 from .planned_copy import PlannedCopy
 from .projection import PlaneAccumulator
 from .projection_record import ProjectionEntry, projection_description
-from .zarr_chunks import BIT_SHUFFLE, BLOSC, SHARD_CHUNKS, ArrayWriter, fitted
+from .zarr_chunks import BIT_SHUFFLE, BLOSC, SHARD_CHUNKS, ArrayWriter, encoder, fitted
 
 NOTEBOOK_FOLDER_NAME = "ome_zarr"
 """The folder of OME-Zarr copies the notebook writes in the output folder (*Images*: a copy as
@@ -68,6 +68,7 @@ STORES = (OME_TIFF, OME_ZARR)
 ZARR_COPY_SUFFIX = ".ome.zarr"
 NGFF_VERSION = "0.4"
 _AXIS_TYPES = {"T": "time", "C": "channel", "Z": "space", "Y": "space", "X": "space"}
+"""The type of each axis, in the order OME-NGFF requires: time, channel, then space."""
 CHUNK_SIDE = 1024
 """About the side of a chunk along Y and X of an OME-Zarr copy (one plane along every other axis).
 
@@ -87,23 +88,44 @@ def zarr_copy_name(relative_path: str) -> str:
     return f"{folder}/{name}" if folder else name
 
 
+def ngff_order(axes: str, shape: tuple[int, ...]) -> tuple[str, tuple[int, ...]]:
+    """Return axes and their lengths in the order OME-NGFF requires: time, channel, space."""
+    order = "".join(axis for axis in _AXIS_TYPES if axis in axes)
+    return order, tuple(shape[axes.index(axis)] for axis in order)
+
+
 def as_zarr_copy(planned: PlannedCopy) -> PlannedCopy:
     """Return a planned OME-TIFF copy as the same copy written as OME-Zarr.
 
     A byte-for-byte copy (an excluded image, an OME-Zarr image) is left as it is. The entry
-    takes the copy's name and keeps the source's path; significant bits are not carried.
+    takes the copy's name and keeps the source's path; significant bits are not carried. The
+    axes take the order of OME-NGFF (:func:`ngff_order`).
     """
     if planned.layout is None:
         return planned
-    source = planned.entry.relative_path
+    source, (axes, shape) = (
+        planned.entry.relative_path,
+        ngff_order(planned.layout.axes, planned.layout.shape),
+    )
     entry = replace(
         planned.entry,
         relative_path=zarr_copy_name(source),
         source_relative_path=source,
+        copy_axes=axes,
         significant_bits=None,
     )
-    layout = replace(planned.layout, significant_bits=None)
+    layout = replace(planned.layout, axes=axes, shape=shape, significant_bits=None)
     return replace(planned, entry=entry, layout=layout, store=OME_ZARR)
+
+
+def compression_note() -> str:
+    """Return what to say of copies written without the ``zarr`` extra; nothing with it."""
+    if encoder() is not None:
+        return ""
+    return (
+        "\n\nThe copies are stored without compression. With the zarr extra "
+        '(pip install "morphobricks-preprocessing[zarr]") they are smaller.'
+    )
 
 
 def _window(dtype: np.dtype) -> dict:
@@ -186,7 +208,7 @@ def _lay_out(
             "shape": list(layout.shape),
             "chunks": list(chunks),
             "dtype": stored.str,
-            "compressor": {"id": "blosc", "shuffle": BIT_SHUFFLE, **BLOSC},
+            "compressor": {"id": "blosc", "shuffle": BIT_SHUFFLE, **BLOSC} if encoder() else None,
             "filters": None,
             "fill_value": 0,
             "order": "C",
@@ -398,7 +420,9 @@ __all__ = [
     "ZARR_COPY_SUFFIX",
     "as_zarr_copy",
     "chunk_shape",
+    "compression_note",
     "finish_bank_image",
+    "ngff_order",
     "start_bank_image",
     "start_bank_labels",
     "write_planes",

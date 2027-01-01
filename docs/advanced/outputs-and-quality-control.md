@@ -68,7 +68,9 @@ it once your masks are registered.
   reads anything when the disk has too little room.
 - **Your images are only read.** They are never changed or moved.
 - **An interrupted run** leaves no `image_bank.json`, so no program takes the bank for a whole one. Run again
-  with the same option: the images already copied are kept.
+  with the same option: the images already copied are kept. This also repairs a bank that lost a file.
+- **Large masks of areas** (true or false, without object numbers) are numbered whole. If that needs
+  more memory than the memory limit, no bank is written and the message names the mask.
 - **After a change of images or masks**, run again with the option. Until then the bank is refused.
 
 It needs zarr 3 (`pip install "morphobricks-preprocessing[zarr]"` on Python 3.11 or later). How to read it: [Python](python.md#reading-the-image-bank).

@@ -294,17 +294,43 @@ output = Path("my_experiment_MorphoBricks_Preprocessing")
 run_experiment(output_folder=output, mode=RunMode(image_bank=True))
 bank = ImageBank.open(output)
 first = bank.objects.to_pylist()[0]  # a pyarrow table: where every object is
-image, number = first["source_relative_path"], first["label"]
+image, number = first["source_relative_path"], first["label_id"]
 view = bank.read(image, object=(first["mask_type"], number), margin=10)
 view.pixels  # (channels, height, width): the raw values
 view.outlines[first["mask_type"]]  # (height, width): the object numbers, 0 outside
 view.bounds  # (y0, y1, x0, x1): where it was cut
+view.pixel_size  # (height, width) of a pixel in micrometres, or None
 corner = bank.read(image, window=(0, 8, 0, 8))  # any window, every mask
 ```
 
 Name an image by its path in the experiment or by its `(condition, biological_repeat,
 technical_repeat, position_id)`. A bank that is incomplete, damaged or of an earlier state of the
 run is refused (`ImageBankError`).
+
+The table of objects joins with a table of measurements made from the same run: `mask_type` is
+their `object_set` (the same word, unless you gave the mask another name for measuring), and every
+other key has the same name in both.
+
+<!-- example: image-bank-join -->
+```python
+from pathlib import Path
+import pyarrow.parquet as pq
+from morphobricks_preprocessing import ImageBank
+
+bank = ImageBank.open(Path("my_experiment_MorphoBricks_Preprocessing"))
+measurements = pq.read_table("my_measurements.parquet")
+same = ["condition", "biological_repeat", "technical_repeat", "position_id", "label_id", "t", "z"]
+joined = measurements.join(
+    bank.objects, [*same, "object_set"], [*same, "mask_type"], join_type="inner"
+)
+largest = joined.sort_by([("area", "descending")]).to_pylist()[0]
+view = bank.read(
+    largest["source_relative_path"],
+    object=(largest["object_set"], largest["label_id"]),
+    t=largest["t"],
+    z=largest["z"],
+)
+```
 
 ## Registering one image while others are still being acquired
 

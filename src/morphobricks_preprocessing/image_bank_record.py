@@ -37,7 +37,7 @@ IDENTITY = (*FOV_KEY, "source_relative_path")
 OBJECT_SCHEMA = pa.schema(
     [
         *((name, pa.string()) for name in (*IDENTITY, "mask_type")),
-        *((name, pa.int64()) for name in ("t", "z", "label")),
+        *((name, pa.int64()) for name in ("t", "z", "label_id")),
         *((name, pa.float64()) for name in ("center_y", "center_x")),
         *((name, pa.int64()) for name in ("y0", "y1", "x0", "x1")),
     ]

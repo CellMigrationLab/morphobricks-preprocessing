@@ -2,8 +2,8 @@
 
 Optional and off by default (``image_bank`` in the settings; owner, 1 January 2027). One
 OME-Zarr image (OME-NGFF 0.5) per image of the run, in the folders of the experiment: the whole
-field with its raw pixels, every channel, slice and time point, and each mask as a label image as it
-is stored. The table of objects says where each object is. Other programs read the bank with
+field with its raw pixels, every channel, slice and time point, and each mask as a label image of
+object numbers. The table of objects says where each object is. Other programs read the bank with
 :class:`.image_bank_read.ImageBank`, without opening the originals.
 
 :func:`write_bank` is the last step of a run, under the run's lock, once its results are
@@ -27,7 +27,7 @@ import pyarrow as pa
 
 from ._io import free_space
 from .copy_axes import OME_UNITS, CopyLayout
-from .image_bank_read import bank_plane
+from .image_bank_read import bank_outlines, lost_file
 from .image_bank_record import (
     BANK_FOLDER,
     BANK_RECORD,
@@ -41,10 +41,21 @@ from .image_bank_record import (
     write_bank_record,
     write_objects,
 )
-from .masks import check_labels
-from .masks.read import open_mask
+from .mask_requests import CONNECTED_COMPONENTS
+from .masks.binary import label_binary
+from .masks.objects import OBJECT_LABELS, objects_read_plan
+from .masks.whole import whole_plane_memory
+from .masks.window import open_mask_windows
 from .object_places import object_places
-from .ome_zarr_copy import finish_bank_image, start_bank_image, start_bank_labels, write_planes
+from .ome_zarr_copy import (
+    ZARR_COPY_SUFFIX,
+    finish_bank_image,
+    ngff_order,
+    start_bank_image,
+    start_bank_labels,
+    write_planes,
+)
+from .plane_errors import PlaneReadError
 from .plane_issues import format_bytes
 from .recorded_sizes import RecordedSize
 from .run.phases import BANK
@@ -52,11 +63,14 @@ from .run.preflight import Preflight
 from .run.result import RunResult
 from .run_inputs import RunInputs
 from .run_inputs_error import RunInputsError
+from .run_inputs_request import BINARY
 from .validation import ValidationIssue, error, told
 from .zarr_input import ZarrUnavailableError, _zarr_major
 
 logger = logging.getLogger(__name__)
 _PARTIAL = ".partial"
+_PIXEL_BYTES = 100
+"""What finding the objects of a band of labels holds, per pixel (65 measured for cells)."""
 Progress = Callable[[str, int, int, str], None]
 
 
@@ -107,9 +121,13 @@ def with_bank(result: RunResult, memory_limit: int, checking: Progress | None) -
         return result
     try:
         folder = write_bank(result.output_folder, memory_limit, checking)
-    except (OSError, ValueError, RunInputsError) as exc:
+    except (OSError, ValueError, RunInputsError, PlaneReadError, MemoryError) as exc:
         logger.debug("The image bank was not written", exc_info=True)
-        found = told("image_bank_not_written", [BANK_FOLDER], reason=str(exc))
+        found = told(
+            "image_bank_not_written",
+            [BANK_FOLDER],
+            reason=str(exc) or "The computer has too little free memory.",
+        )
         return replace(result, issues=(*result.issues, found))
     return replace(result, image_bank=folder)
 
@@ -121,18 +139,22 @@ def write_bank(output: Path, memory_limit: int, checking: Progress | None = None
     items, bank = bank_items(inputs.manifest, kinds), output / BANK_FOLDER
     earlier = read_bank_record(output)
     if earlier is not None and earlier["images"] == items:
-        if all(_written(bank / item["image"]) == item for item in items):
+        if (bank / OBJECTS_FILENAME).is_file() and all(_whole(bank, item) for item in items):
             return bank
+    _refuse_large(inputs, items, memory_limit)
     (output / BANK_RECORD).unlink(missing_ok=True)
-    kept = {item["image"] for item in items}
-    for item in () if earlier is None else earlier["images"]:
-        if item["image"] not in kept:
-            _clear(bank / item["image"])
+    kept = {bank / item["image"] for item in items}
+    for path in list(bank.rglob(f"*{ZARR_COPY_SUFFIX}")):  # of images renamed or taken away
+        if path not in kept and _written(path) is not None:
+            shutil.rmtree(path)
+    ours = {} if earlier is None else {item["image"] for item in earlier["images"]}
     tables = []
     for done, item in enumerate(items):
         if checking is not None:
             checking(BANK, done, len(items), item["source_relative_path"])
-        if _written(bank / item["image"]) != item:
+        if not _whole(bank, item):
+            if item["image"] in ours:  # whatever it has lost
+                shutil.rmtree(bank / item["image"], ignore_errors=True)
             _write_image(inputs, item, bank, memory_limit)
         tables += _objects(item, bank, memory_limit)
     write_objects(bank / OBJECTS_FILENAME, tables)
@@ -160,6 +182,11 @@ def _written(path: Path) -> dict | None:
         return None
 
 
+def _whole(bank: Path, item: dict) -> bool:
+    """Return whether an image of the bank was written from ``item`` and has all its files."""
+    return _written(bank / item["image"]) == item and not lost_file(bank, item)
+
+
 def _clear(path: Path) -> None:
     """Remove an image of a bank; a folder the bank did not write is refused."""
     if path.exists():
@@ -169,12 +196,11 @@ def _clear(path: Path) -> None:
 
 
 def _layout(axes: str, shape: tuple[int, ...], sizes: Mapping, names: tuple = ()) -> CopyLayout:
-    """Return the layout of a store with the run's pixel sizes; Y and X come last."""
-    order = [*(axis for axis in axes if axis not in "YX"), *"YX"]
-    lengths = tuple(shape[axes.index(axis)] for axis in order)
+    """Return the layout of a store with the run's pixel sizes, its axes in the order of NGFF."""
+    order, lengths = ngff_order(axes, shape)
     known = (sizes.get(axis, RecordedSize(axis)) for axis in order if axis != "C")
     known = (size if size.unit in OME_UNITS else RecordedSize(size.role) for size in known)
-    return CopyLayout("".join(order), lengths, tuple(known), channel_names=names)
+    return CopyLayout(order, lengths, tuple(known), channel_names=names)
 
 
 def _write_image(inputs: RunInputs, item: dict, bank: Path, memory_limit: int) -> None:
@@ -198,40 +224,66 @@ def _write_image(inputs: RunInputs, item: dict, bank: Path, memory_limit: int) -
     partial.rename(target)
 
 
+def _refuse_large(inputs: RunInputs, items: list[dict], memory_limit: int) -> None:
+    """Refuse a true/false mask whose objects cannot be numbered in the memory limit (headers)."""
+    for item in items:
+        for name, recorded in item["masks"].items():
+            if recorded["representation"] != BINARY:
+                continue
+            mask, folder = inputs._recorded_mask(
+                item["source_relative_path"], name, None, None, unchecked=True
+            )
+            reading = whole_plane_memory(mask, folder, inputs.experiment_root)
+            plane = _layout(mask.axes, mask.shape, {}).shape[-2:]
+            need = objects_read_plan(plane, mask.dtype, CONNECTED_COMPONENTS, reading).peak_bytes
+            if need > memory_limit:
+                raise ValueError(
+                    f"The mask {mask.path} needs about {format_bytes(need)} of memory to number "
+                    f"its objects, over the memory limit of {format_bytes(memory_limit)}. Raise "
+                    "memory_limit, or save the mask with one number per object."
+                )
+
+
 def _write_mask(
     inputs: RunInputs, item: dict, name: str, target: Path, memory_limit: int, sizes: Mapping
 ) -> None:
-    """Write one mask as it is stored; true/false as 0 and 1, which a label image needs."""
-    image = item["source_relative_path"]
+    """Write the object numbers of one mask: as stored, or given to each true region."""
+    image, root = item["source_relative_path"], inputs.experiment_root
     mask, folder = inputs._recorded_mask(image, name, None, None, unchecked=True)
     layout = _layout(mask.axes, mask.shape, sizes)
-    dtype = np.dtype(mask.dtype).newbyteorder("=")
-    stored = np.dtype(np.uint8) if dtype.kind == "b" else dtype
-    array = start_bank_labels(target, name, layout, stored)
-    with open_mask(mask, folder, inputs.experiment_root) as opened:
+    binary, (height, width) = item["masks"][name]["representation"] == BINARY, layout.shape[-2:]
+    dtype = OBJECT_LABELS if binary else np.dtype(mask.dtype).newbyteorder("=")
+    rows = height if binary else max(1, memory_limit // (4 * width * dtype.itemsize))
+    array = start_bank_labels(target, name, layout, dtype)
+    with open_mask_windows(mask, folder, root, memory_limit=memory_limit) as opened:
         for position in np.ndindex(*layout.shape[:-2]):
-            where = {"Z": 0, "T": 0} | dict(zip(layout.axes, position, strict=False))
-            pixels = opened.read(where, memory_limit)
-            check_labels(pixels, f"the mask {mask.path}")
+            where = dict(zip(layout.axes.lower(), position, strict=False))
             with array.plane(position) as plane:
-                plane.write(0, 0, pixels.astype(array.dtype, copy=False))
+                for y in range(0, height, rows):
+                    pixels = opened.read((y, min(y + rows, height), 0, width), **where)
+                    if binary:  # an object's number depends on the whole plane (_refuse_large)
+                        pixels = label_binary(pixels, name=f"the mask {mask.path}")
+                    plane.write(y, 0, pixels.astype(array.dtype, copy=False))
     array.close()
     inputs._recorded_mask(image, name, None, None, unchecked=True)  # still unchanged
 
 
 def _objects(item: dict, bank: Path, memory_limit: int) -> list[pa.Table]:
-    """Return the objects of one image, read from its labels in the bank."""
+    """Return the objects of one image, read from its labels in the bank, band by band."""
     tables = []
     for name, mask in item["masks"].items():
-        planes = [range(mask["shape"][mask["axes"].index(a)]) if a in mask["axes"] else (0,)
-                  for a in "TZ"]  # fmt: skip
-        for t in planes[0]:
-            for z in planes[1]:
-                found = object_places(bank_plane(bank, item, name, t, z, memory_limit))
-                count = found.label.size
-                same = {key: item[key] for key in IDENTITY} | {"mask_type": name, "t": t, "z": z}
-                columns = {key: [value] * count for key, value in same.items()} | found._asdict()
-                tables.append(pa.table(columns, schema=OBJECT_SCHEMA))
+        size = dict(zip(mask["axes"], mask["shape"], strict=True))
+        height, width = size["Y"], size["X"]
+        rows = max(1, memory_limit // (_PIXEL_BYTES * width))
+        for t, z in np.ndindex(size.get("T", 1), size.get("Z", 1)):
+            bands = (
+                (y, bank_outlines(bank, item, name, t, z, (y, min(y + rows, height), 0, width)))
+                for y in range(0, height, rows)
+            )
+            found = object_places(bands)
+            same = {key: item[key] for key in IDENTITY} | {"mask_type": name, "t": t, "z": z}
+            columns = {key: [value] * found.label_id.size for key, value in same.items()}
+            tables.append(pa.table(columns | found._asdict(), schema=OBJECT_SCHEMA))
     return tables
 
 

@@ -13,7 +13,8 @@ one). The command is offered for any experiment.
 ``convert_experiment(..., store="ome-zarr")`` and the notebook's *Also save a copy as
 OME-Zarr*; RGB colour TIFFs included (their three samples are the copy's channel axis; OME-NGFF
 states no colour interpretation, so the published description's ``rgb`` is what ``check`` and
-``run`` follow). Reading the copies needs the ``zarr`` extra; writing them does not.
+``run`` follow). Reading the copies needs the ``zarr`` extra; writing them does
+not, but they are smaller with it.
 
 ``--project max|mean|sum`` (issue #176) writes every image as a recorded 2-D projection of
 its Z-stack instead (no default method; ``--z-range START:STOP`` for the whole experiment).
@@ -36,7 +37,7 @@ from .cli_run import mapping_option, parse_size, print_progress
 from .conversion import ConversionResult, convert_experiment
 from .conversion_record import RECORD_FILENAME
 from .discovery import default_output_folder
-from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
+from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES, compression_note
 from .planes import DEFAULT_MEMORY_LIMIT
 from .printed_commands import axes_option, by_hand_lines, option_text, quote_word
 from .projection import METHODS, Projection
@@ -141,8 +142,8 @@ def _add_store_options(convert: argparse.ArgumentParser) -> None:
         default=OME_TIFF,
         help="ome-tiff (default): correct the axis metadata where needed and copy the other "
         "images unchanged; ome-zarr: convert every selected image to OME-Zarr (OME-NGFF 0.4), "
-        "RGB images included. Writing the copies needs no extra package; reading them (and "
-        "OME-Zarr originals) needs the zarr extra",
+        "RGB images included. Writing the copies needs no extra package, but they are "
+        "smaller with the zarr extra; reading them (and OME-Zarr originals) needs the zarr extra",
     )
     convert.add_argument("--log", metavar="FILE", help="write technical details to this file")
 
@@ -260,7 +261,8 @@ def convert_command(args: argparse.Namespace) -> int:
     if result.projection is not None:
         output, given = default_output_folder(Path(args.to).resolve()), True
     after = _NextOptions(tuple(args.exclude), args.missing_as_singleton)
-    print(conversion_text(result, output, given=given, store=args.store, after=after))
+    note = compression_note() if result.written and args.store == OME_ZARR else ""
+    print(conversion_text(result, output, given=given, store=args.store, after=after) + note)
     return 0 if result.written else 1
 
 

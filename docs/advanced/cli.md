@@ -924,7 +924,10 @@ and refusals as the OME-TIFF copies. The notebook's **Also save a copy as OME-Za
   OME-TIFF store copies a slide unchanged (with its label and macro images) when its roles
   agree with its header, and refuses to rewrite one (`svs_needs_ome_zarr_copy`): use
   `--store ome-zarr` for slides.
-- Writing the copies needs no extra package; reading OME-Zarr images needs the `zarr` extra.
+- Writing the copies needs no extra package, but the `zarr` extra makes them smaller (compressed
+  without loss); reading OME-Zarr images needs it.
+- The axes of the copies are in the order OME-Zarr requires: time, channel, then space. The copy of
+  a `ZCYX` stack is `CZYX`; the commands printed at the end give the roles to use.
 - The copies are stored in chunks of one plane by at most 1024 x 1024 pixels (since v0.10.1;
   before, one chunk per plane), so a later tool can read a large slide in windows. Copies written
   before v0.10.1 are not rewritten by a new conversion into the same folder: convert into a new

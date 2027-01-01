@@ -125,6 +125,8 @@ def results(tmp_path, kind, case, limit):
     answers = ("--accept-ids", "--comparable", "--confirmed-on", "2026-12-24", "--publish")
     image_type = ("--image-type", "rgb" if case.rgb else "channels")
     axes = "CYX" if case.rgb and kind != "tiff" else case.axes
+    if kind == "copy":  # the copy has the order OME-Zarr requires
+        axes = "".join(a for a in "TCZYX" if a in axes)
     names = "R,G,B" if case.rgb else ",".join(("DNA", "Actin", "Mito")[:channels])
     command(
         *("describe", root, "--output", out, "--axes", axes, "--channels", names),

@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import tracemalloc
 from dataclasses import replace
 
 import numpy as np
@@ -15,6 +16,7 @@ from morphobricks_preprocessing.image_bank_read import ImageBankError
 from morphobricks_preprocessing.image_bank_record import BANK_FOLDER, BANK_RECORD, expected_bytes
 from morphobricks_preprocessing.masks.binary import label_binary
 from morphobricks_preprocessing.object_places import object_places
+from morphobricks_preprocessing.planes import PlaneReadError
 from morphobricks_preprocessing.run import RunMode, run_experiment
 from morphobricks_preprocessing.testing import clean_description
 from morphobricks_preprocessing.testing_described import description_of, publish_and_run
@@ -133,7 +135,7 @@ def test_an_object_of_a_table_leads_to_its_place(tmp_path):
     assert result.image_bank is not None and bank.read(IMAGES[3]).outlines.keys() == {"tissue"}
     rows = bank.objects.to_pylist()
     assert len(rows) == 3 * 3 + 4 * 3
-    row = next(r for r in rows if r["mask_type"] == "cells" and r["label"] == 7)
+    row = next(r for r in rows if r["mask_type"] == "cells" and r["label_id"] == 7)
     key = [row[k] for k in ("condition", "biological_repeat", "technical_repeat", "position_id")]
     view = bank.read(key, ["ch2"], object=("cells", 7), margin=4)
     assert view.bounds == (26, 51, 17, 64) and view.pixels.shape == (1, 25, 47)
@@ -212,6 +214,123 @@ def test_a_bank_of_other_images_or_with_a_lost_file_is_refused(tmp_path):
         ImageBank.open(made.output)
 
 
+@needs_zarr3
+def test_a_stack_in_time_keeps_its_places_names_and_pixel_size(tmp_path):
+    """The store has the axes in the order OME-Zarr requires, whatever the order of the images."""
+    import zarr
+
+    rng, pixels, cells = np.random.default_rng(0), {}, np.zeros((4, 3, 70, 90), np.uint16)
+    for z, t in np.ndindex(4, 3):
+        cells[z, t, 10 * t : 10 * t + 5, 10 * z : 10 * z + 7] = 100 + 10 * t + z
+    sizes = {"PhysicalSizeX": 0.1, "PhysicalSizeY": 0.2, "PhysicalSizeZ": 1.5}
+    for image in IMAGES:
+        pixels[image] = rng.integers(0, 9000, (4, 3, 2, 70, 90), np.uint16)
+        write(tmp_path / "exp" / image, pixels[image], "ZTCYX", **sizes)
+        mask = tmp_path / "masks" / "cells" / image.replace(".ome.tif", ".tif")
+        mask.parent.mkdir(parents=True, exist_ok=True)
+        tifffile.imwrite(mask, cells, photometric="minisblack", metadata={"axes": "ZTYX"})
+    output = tmp_path / "output"
+    output.mkdir()
+    (output / "morphobricks.toml").write_bytes(description_of(clean_description(2, ("cells",)))[1])
+    run_experiment(
+        *(tmp_path / "exp", prefill_mapping("ZTCYX")),
+        output_folder=output,
+        masks_folder=tmp_path / "masks",
+        mode=RunMode(image_bank=True, keep_z_stacks=True),
+    )
+    bank = ImageBank.open(output)
+    assert bank.objects.num_rows == 4 * 12
+    for row in bank.objects.to_pylist():
+        image, label, t, z = (row[k] for k in ("source_relative_path", "label_id", "t", "z"))
+        assert label == 100 + 10 * t + z
+        assert (row["y0"], row["x0"], row["center_y"]) == (10 * t, 10 * z, 10 * t + 2)
+        view = bank.read(image, object=("cells", label), t=t, z=z)
+        y0, y1, x0, x1 = view.bounds
+        assert np.array_equal(view.pixels, pixels[image][z, t, :, y0:y1, x0:x1])
+        assert (view.outlines["cells"] == label).all() and view.pixel_size == (0.2, 0.1)
+    store = zarr.open_group(bank.folder / "ctrl/rep1/a.ome.zarr", mode="r")
+    for group, axes, scale in (
+        (store, "tczyx", [1.0, 1.0, 1.5, 0.2, 0.1]),
+        (store["labels/cells"], "tzyx", [1.0, 1.5, 0.2, 0.1]),
+    ):
+        (found,) = group.attrs["ome"]["multiscales"]
+        assert "".join(a["name"] for a in found["axes"]) == axes
+        assert found["datasets"][0]["coordinateTransformations"][0]["scale"] == scale
+    names = [c["label"] for c in store.attrs["ome"]["omero"]["channels"]]
+    assert names == bank.items[IMAGES[0]]["channels"] == ["ch1", "ch2"]
+
+
+@needs_zarr3
+def test_running_again_repairs_a_bank_that_lost_any_file(tmp_path):
+    masks = {"cells": ("instances", np.uint16)}
+    made = experiment(tmp_path, "CYX", (2, 90, 120), np.uint16, masks)
+    run_experiment(output_folder=made.output, mode=BANK)
+    folder = made.output / BANK_FOLDER
+
+    def files():
+        return {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+    whole = files()
+    for path in [p for p in whole if "ctrl/rep1/a" in p.as_posix() or p.parent == folder]:
+        path.unlink()
+        writer.write_bank(made.output, 2**30)
+        assert files().keys() == whole.keys(), path
+        assert all(whole[p] == data for p, data in files().items() if p.suffix != ".parquet")
+    assert ImageBank.open(made.output).objects.num_rows == 4 * 3
+
+
+@needs_zarr3
+def test_an_image_taken_away_leaves_no_copy(tmp_path):
+    made = experiment(tmp_path, "YX", (40, 50), np.uint8, {})
+    run_experiment(output_folder=made.output, mode=BANK)
+    (made.output / BANK_RECORD).unlink()  # as after an interruption
+    left = made.output / BANK_FOLDER / "ctrl" / "rep1" / "a.ome.zarr"
+    shutil.copytree(left, left.with_name("old.ome.zarr"))
+    writer.write_bank(made.output, 2**30)
+    assert left.exists() and not left.with_name("old.ome.zarr").exists()
+
+
+@needs_zarr3
+@pytest.mark.parametrize("problem", ["damaged", "memory", "changed"])
+def test_a_problem_while_writing_costs_the_bank_and_not_the_results(tmp_path, monkeypatch, problem):
+    made = experiment(tmp_path, "CYX", (2, 90, 120), np.uint16, {})
+    run_experiment(output_folder=made.output, mode=BANK)
+    shutil.rmtree(made.output / BANK_FOLDER / "ctrl")  # some images to write again
+    real = writer.write_planes
+
+    def stops(array, source, *rest):
+        if problem != "changed":
+            raise PlaneReadError("a damaged page") if problem == "damaged" else MemoryError
+        real(array, source, *rest)
+        source.write_bytes(source.read_bytes() + b"0")
+
+    monkeypatch.setattr(writer, "write_planes", stops)
+    result = run_experiment(output_folder=made.output, mode=BANK)
+    assert result.written and result.image_bank is None
+    (issue,) = [i for i in result.issues if i.code == "image_bank_not_written"]
+    told = {"damaged": "a damaged page", "memory": "too little free memory", "changed": "a.ome.tif"}
+    assert told[problem] in issue.message and not (made.output / BANK_RECORD).exists()
+
+
+@needs_zarr3
+def test_a_large_mask_stays_within_the_memory_limit_or_is_refused_first(tmp_path):
+    limit, shape = 4 * 2**20, (1500, 1100)
+    made = experiment(tmp_path, "YX", shape, np.uint8, {"cells": ("instances", np.uint16)})
+    writer.write_bank(made.output, 2**30)
+    places = ImageBank.open(made.output).objects
+    shutil.rmtree(made.output / BANK_FOLDER)
+    tracemalloc.start()
+    writer.write_bank(made.output, limit)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < 1.5 * limit < 1500 * 1100 * 4, peak
+    assert ImageBank.open(made.output).objects.equals(places)
+    made = experiment(tmp_path / "areas", "YX", shape, np.uint8, {"areas": ("binary", bool)})
+    with pytest.raises(ValueError, match="to number its objects, over the memory limit of 4.0 MiB"):
+        writer.write_bank(made.output, limit)
+    assert not (made.output / BANK_FOLDER).exists()
+
+
 def test_the_bank_is_off_by_default_and_refused_before_reading(tmp_path, monkeypatch, caplog):
     caplog.set_level("INFO")
     made = experiment(tmp_path, "YX", (40, 50), np.uint8, {})
@@ -238,11 +357,11 @@ def test_the_places_of_objects():
     labels = np.zeros((6, 8), np.int32)
     labels[1:3, 2:7] = 5
     labels[5, 0] = labels[5, 2] = 9
-    found = object_places(labels)
-    assert found.label.tolist() == [5, 9]
+    found = object_places([(0, labels[:2]), (2, labels[2:])])
+    assert found.label_id.tolist() == [5, 9]
     assert found.center_y.tolist() == [1.5, 5.0] and found.center_x.tolist() == [4.0, 1.0]
     assert [*zip(*(c.tolist() for c in found[3:]), strict=True)] == [(1, 3, 2, 7), (5, 6, 0, 3)]
-    assert object_places(np.zeros((3, 3), np.uint8)).label.size == 0
+    assert object_places([(0, np.zeros((3, 3), np.uint8))]).label_id.size == 0
 
 
 def test_the_command_line_says_the_space_first(tmp_path, capsys, monkeypatch):
@@ -286,7 +405,7 @@ def test_colour_stacks_and_ome_zarr_go_through_the_same_way(tmp_path, stored):
     result = run_experiment(
         tmp_path / "exp", prefill_mapping(axes), output_folder=output, mode=mode
     )
-    assert result.image_bank is not None, result.issues
+    assert result.image_bank is not None, [i.message for i in result.issues]
     inputs, bank = RunInputs.open(output), ImageBank.open(output)
     for fov in inputs.fovs():
         view = bank.read(fov.key, z=fov.z_count - 1)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import NamedTuple
 
 import numpy as np
@@ -15,7 +16,7 @@ class ObjectPlaces(NamedTuple):
     rows ``y0`` to ``y1 - 1``, columns ``x0`` to ``x1 - 1``.
     """
 
-    label: np.ndarray
+    label_id: np.ndarray
     center_y: np.ndarray
     center_x: np.ndarray
     y0: np.ndarray
@@ -24,19 +25,31 @@ class ObjectPlaces(NamedTuple):
     x1: np.ndarray
 
 
-def object_places(labels: np.ndarray) -> ObjectPlaces:
-    """Return the place of every object (a label above 0) of a ``(Y, X)`` plane."""
-    places = np.nonzero(labels)
-    found, number, pixels = np.unique(labels[places], return_inverse=True, return_counts=True)
-    centres, boxes = [], []
-    for along in places:
-        first = np.full(found.size, labels.size, np.int64)
-        last = np.zeros(found.size, np.int64)
-        np.minimum.at(first, number, along)
-        np.maximum.at(last, number, along + 1)
-        centres.append(np.bincount(number, along, found.size) / pixels)
-        boxes += [first, last]
-    return ObjectPlaces(found.astype(np.int64), *centres, *boxes)
+def object_places(bands: Iterable[tuple[int, np.ndarray]]) -> ObjectPlaces:
+    """Return the place of every object (a label above 0) of a plane given in bands of rows.
+
+    Each band is the row it starts at and its ``(rows, X)`` labels.
+    """
+    parts = []
+    for top, labels in bands:
+        y, x = np.nonzero(labels)
+        found = labels[y, x].astype(np.int64)
+        y += top
+        parts.append(_gathered(found, None, y, x, y, y, x, x))
+    found, pixels, y, x, y0, y1, x0, x1 = _gathered(*map(np.concatenate, zip(*parts, strict=True)))
+    return ObjectPlaces(found, y / pixels, x / pixels, y0, y1 + 1, x0, x1 + 1)
+
+
+def _gathered(labels: np.ndarray, *values: np.ndarray | None) -> tuple[np.ndarray, ...]:
+    """Return each label once, with its pixels, sums of y and x, and first and last y and x."""
+    found, number = np.unique(labels, return_inverse=True)
+    sums = [np.bincount(number, each, found.size) for each in values[:3]]
+    ends = []
+    for each, end in zip(values[3:], [np.minimum, np.maximum] * 2, strict=True):
+        ends.append(np.zeros(found.size, np.int64))
+        ends[-1][number] = each  # one of its values, to start from
+        end.at(ends[-1], number, each)
+    return found, *sums, *ends
 
 
 __all__ = ["ObjectPlaces", "object_places"]

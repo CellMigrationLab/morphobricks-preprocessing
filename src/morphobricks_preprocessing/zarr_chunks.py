@@ -10,7 +10,8 @@ The one pixel writer of :mod:`.ome_zarr_copy`, for its two forms:
 The compression is lossless: Blosc's zstd after a bit shuffle, which the microscopy images measured
 took 0.94 times the size of their LZW TIFF files. The chunks fit the image (:func:`fitted`), so an
 image of 1080 pixels is not stored as 2048. A chunk is compressed once all its pixels have arrived;
-the same copy is the same bytes. A chunk of zeros is written like any other, so a file that is
+the same copy is the same bytes. Without the ``zarr`` extra a Zarr 2 chunk is stored as it is
+(:func:`encoder`). A chunk of zeros is written like any other, so a file that is
 missing is a file that was lost.
 """
 
@@ -19,13 +20,11 @@ from __future__ import annotations
 import functools
 import itertools
 import math
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
-
-from .zarr_input import _zarr
 
 BLOSC = {"cname": "zstd", "clevel": 3, "blocksize": 0}
 """The Blosc options that Zarr 2 and Zarr 3 name alike; the shuffle is a bit shuffle."""
@@ -40,12 +39,13 @@ def fitted(length: int, side: int) -> int:
     return math.ceil(length / max(1, round(length / side)))
 
 
-def encoder() -> object:
-    """Return the compressor, whose ``encode`` takes an array; needs the ``zarr`` extra."""
-    _zarr()  # refuses without the extra, which brings numcodecs
-    from numcodecs import Blosc
-
-    return Blosc(shuffle=BIT_SHUFFLE, **BLOSC)
+def encoder() -> Callable[[np.ndarray], bytes] | None:
+    """Return the compression of a chunk, or None without the ``zarr`` extra, which brings it."""
+    try:
+        from numcodecs import Blosc
+    except ImportError:
+        return None
+    return Blosc(shuffle=BIT_SHUFFLE, **BLOSC).encode
 
 
 class _Files:
@@ -121,7 +121,7 @@ class ArrayWriter:
     ) -> None:
         self.plane_shape, self.chunks, self.dtype = shape[-2:], chunks[-2:], dtype
         self.sink = _Files(array) if per_shard is None else _Shards(array, per_shard)
-        self.encode = encoder().encode
+        self.encode = encoder() or np.ndarray.tobytes
 
     def close(self) -> None:
         """Finish the files; the array is not whole before."""
