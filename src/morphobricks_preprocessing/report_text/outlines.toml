@@ -27,6 +27,9 @@ condition it does not. The number of outlines per image can then be too low in {
 difference between conditions can come from the segmentation. Objects without an outline are not
 measured either, and they can be the unusual ones. The table lists every condition, also those
 without a warning or not checked."""
+missed_too = """
+ Where {masks} have no outline, {others} may have none either, also without a warning: they belong to
+the same objects."""
 not_in_table = " Not in the table, as their outlines cover the stain in no condition: "
 not_compared = "not compared ({c})"
 check_this = "please check"
