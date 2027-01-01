@@ -303,13 +303,14 @@ view.pixel_size  # (height, width) of a pixel in micrometres, or None
 corner = bank.read(image, window=(0, 8, 0, 8))  # any window, every mask
 ```
 
-Name an image by its path in the experiment or by its `(condition, biological_repeat,
-technical_repeat, position_id)`. A bank that is incomplete, damaged or of an earlier state of the
+Name an image by its path in the experiment (`source_relative_path` in the table of objects).
+`view.left_out` names the masks that were too large for the memory limit of the run. A bank that is incomplete, damaged or of an earlier state of the
 run is refused (`ImageBankError`).
 
 The table of objects joins with a table of measurements made from the same run: `mask_type` is
-their `object_set` (the same word, unless you gave the mask another name for measuring), and every
-other key has the same name in both.
+their `object_set`, and every other key has the same name in both. If you gave the mask another
+name for measuring, the two words differ: keep the rows of that mask in both tables, join without
+these two columns, and give `read` the `mask_type`.
 
 <!-- example: image-bank-join -->
 ```python
@@ -323,7 +324,7 @@ same = ["condition", "biological_repeat", "technical_repeat", "position_id", "la
 joined = measurements.join(
     bank.objects, [*same, "object_set"], [*same, "mask_type"], join_type="inner"
 )
-largest = joined.sort_by([("area", "descending")]).to_pylist()[0]
+largest = joined.sort_by([("cells__area", "descending")]).to_pylist()[0]
 view = bank.read(
     largest["source_relative_path"],
     object=(largest["object_set"], largest["label_id"]),

@@ -160,20 +160,28 @@ def test_reusing_a_registered_dataset_reads_nothing_again(tmp_path, monkeypatch)
 
 @pytest.mark.skipif(zarr_major() < 3, reason="the bank is OME-NGFF 0.5")
 def test_the_image_bank_example_reads_an_object(tmp_path, monkeypatch):
-    make_clean_run(tmp_path / "made", mask_types=("Cells",))
+    make_clean_run(tmp_path / "made", mask_types=("cells",))
     (tmp_path / "made" / "output").rename(tmp_path / OUT)
     monkeypatch.chdir(tmp_path)
     made = run_python(PYTHON, "image-bank")
-    assert made["number"] in made["view"].outlines["Cells"]
+    assert made["number"] in made["view"].outlines["cells"]
     assert made["corner"].pixels.shape[-2:] == (8, 8)
-    # A table of measurements, as the measuring programs name its columns.
+    # The first columns of a real table of measurements, in its order and types.
     rows = made["bank"].objects.to_pylist()
-    keys = ("condition", "biological_repeat", "technical_repeat", "position_id", "label_id")
+    texts = ("condition", "biological_repeat", "technical_repeat", "position_id", "repeat_group",
+             "condition_id", "technical_repeat_id")  # fmt: skip
+    types = [(name, pa.string()) for name in texts] + [("t", pa.int64()), ("z", pa.int64())]
+    types += [("object_set", pa.string()), ("label_id", pa.int64()), ("cells__area", pa.float64())]
+    types += [("cells__center_x", pa.float64()), ("cells__center_y", pa.float64())]
+    same = {"repeat_group": "biological_repeat", "condition_id": "condition"}
+    same |= {"technical_repeat_id": "technical_repeat", "object_set": "mask_type"}
+    same |= {"cells__center_x": "center_x", "cells__center_y": "center_y"}
     measured = [
-        {key: row[key] for key in (*keys, "t", "z")} | {"object_set": row["mask_type"], "area": n}
+        {name: row.get(same.get(name, name), float(n)) for name, _ in types}
         for n, row in enumerate(rows)
     ]
-    pq.write_table(pa.Table.from_pylist(measured[::-1]), "my_measurements.parquet")
+    table = pa.Table.from_pylist(measured[::-1], schema=pa.schema(types))
+    pq.write_table(table, "my_measurements.parquet")
     made = run_python(PYTHON, "image-bank-join")
     assert made["joined"].num_rows == len(rows)
     last = tuple(rows[-1][edge] for edge in ("y0", "y1", "x0", "x1"))

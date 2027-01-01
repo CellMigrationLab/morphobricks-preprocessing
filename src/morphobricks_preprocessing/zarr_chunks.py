@@ -17,7 +17,6 @@ missing is a file that was lost.
 
 from __future__ import annotations
 
-import functools
 import itertools
 import math
 from collections.abc import Callable, Iterator
@@ -84,28 +83,11 @@ class _Shards:
             file.write(data)
 
     def close(self) -> None:
+        from numcodecs import CRC32C  # comes with zarr 3; adds its checksum at the end
+
         for path, index in self.indexes.items():
-            data = index.tobytes()
             with open(path, "ab") as file:
-                file.write(data + crc32c(data).to_bytes(4, "little"))
-
-
-@functools.cache
-def _crc_table() -> tuple[int, ...]:
-    table = []
-    for value in range(256):
-        for _ in range(8):
-            value = value >> 1 ^ (0x82F63B78 if value & 1 else 0)
-        table.append(value)
-    return tuple(table)
-
-
-def crc32c(data: bytes) -> int:
-    """Return the CRC-32C checksum that ends a shard's index (Python's own is another one)."""
-    table, found = _crc_table(), 0xFFFFFFFF
-    for byte in data:
-        found = table[(found ^ byte) & 255] ^ found >> 8
-    return found ^ 0xFFFFFFFF
+                file.write(CRC32C().encode(index.tobytes()))
 
 
 class ArrayWriter:
@@ -175,7 +157,6 @@ __all__ = [
     "SHARD_CHUNKS",
     "ArrayWriter",
     "PlaneWriter",
-    "crc32c",
     "encoder",
     "fitted",
 ]

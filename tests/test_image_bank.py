@@ -4,6 +4,7 @@ import json
 import shutil
 import tracemalloc
 from dataclasses import replace
+from itertools import product
 
 import numpy as np
 import pytest
@@ -13,11 +14,11 @@ from morphobricks_preprocessing import ImageBank, RunInputs, prefill_mapping
 from morphobricks_preprocessing import image_bank as writer
 from morphobricks_preprocessing.description import Channel, Member, Unit
 from morphobricks_preprocessing.image_bank_read import ImageBankError
-from morphobricks_preprocessing.image_bank_record import BANK_FOLDER, BANK_RECORD, expected_bytes
+from morphobricks_preprocessing.image_bank_record import BANK_FOLDER, BANK_RECORD
 from morphobricks_preprocessing.masks.binary import label_binary
 from morphobricks_preprocessing.object_places import object_places
 from morphobricks_preprocessing.planes import PlaneReadError
-from morphobricks_preprocessing.run import RunMode, run_experiment
+from morphobricks_preprocessing.run import RunMode, preflight, run_experiment
 from morphobricks_preprocessing.testing import clean_description
 from morphobricks_preprocessing.testing_described import description_of, publish_and_run
 from zarr_tree import write_labels, write_ngff, zarr_major
@@ -104,7 +105,7 @@ def test_the_bank_gives_exactly_what_the_originals_give(tmp_path, case):
     shutil.move(tmp_path / "exp", tmp_path / "away")  # the bank needs no original
     views = {}
     for fov in inputs.fovs():
-        whole = bank.read(fov.key, t=fov.t_count - 1)
+        whole = bank.read(fov.relative_path, t=fov.t_count - 1)
         views[fov.relative_path] = whole
         cut = bank.read(
             fov.relative_path, [fov.channel_ids[-1]], window=(5, 62, 2, 77), t=fov.t_count - 1
@@ -136,7 +137,7 @@ def test_an_object_of_a_table_leads_to_its_place(tmp_path):
     rows = bank.objects.to_pylist()
     assert len(rows) == 3 * 3 + 4 * 3
     row = next(r for r in rows if r["mask_type"] == "cells" and r["label_id"] == 7)
-    key = [row[k] for k in ("condition", "biological_repeat", "technical_repeat", "position_id")]
+    key = row["source_relative_path"]
     view = bank.read(key, ["ch2"], object=("cells", 7), margin=4)
     assert view.bounds == (26, 51, 17, 64) and view.pixels.shape == (1, 25, 47)
     assert (row["center_y"], row["center_x"]) == (38.0, 40.0)
@@ -271,8 +272,11 @@ def test_running_again_repairs_a_bank_that_lost_any_file(tmp_path):
         return {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
     whole = files()
-    for path in [p for p in whole if "ctrl/rep1/a" in p.as_posix() or p.parent == folder]:
+    lost = [p for p in whole if "ctrl/rep1/a" in p.as_posix() or p.parent == folder]
+    for path, record in product(lost, (True, False)):
         path.unlink()
+        if not record:  # as after an interruption
+            (made.output / BANK_RECORD).unlink()
         writer.write_bank(made.output, 2**30)
         assert files().keys() == whole.keys(), path
         assert all(whole[p] == data for p, data in files().items() if p.suffix != ".parquet")
@@ -325,10 +329,28 @@ def test_a_large_mask_stays_within_the_memory_limit_or_is_refused_first(tmp_path
     tracemalloc.stop()
     assert peak < 1.5 * limit < 1500 * 1100 * 4, peak
     assert ImageBank.open(made.output).objects.equals(places)
-    made = experiment(tmp_path / "areas", "YX", shape, np.uint8, {"areas": ("binary", bool)})
-    with pytest.raises(ValueError, match="to number its objects, over the memory limit of 4.0 MiB"):
-        writer.write_bank(made.output, limit)
-    assert not (made.output / BANK_FOLDER).exists()
+
+
+@needs_zarr3
+def test_a_mask_too_large_to_number_is_left_out_alone_and_said(tmp_path):
+    masks = {"cells": ("instances", np.uint16), "tissue": ("binary", bool)}
+    made = experiment(tmp_path, "YX", (1500, 1100), np.uint8, masks)
+    result = run_experiment(output_folder=made.output, mode=BANK)
+    for _again in range(2):
+        done = writer.with_bank(replace(result, issues=()), 4 * 2**20, None)
+        (issue,) = done.issues
+        assert done.image_bank and issue.code == "image_bank_without_outlines"
+        assert "The outlines of 4 masks" in issue.message and "4.0 MiB" in issue.message
+        assert "tissue/ctrl/rep1/a.tif" in issue.paths[0] and not issue.is_error
+    bank = ImageBank.open(made.output)
+    view = bank.read(IMAGES[0], window=(0, 9, 0, 30))
+    assert view.pixels.shape == (1, 9, 30) and view.outlines["cells"].max() == 1
+    assert view.outlines.keys() == {"cells"} and view.left_out == ("tissue",)
+    for asked in ({"object": ("tissue", 1)}, {"masks": ["tissue"]}):
+        with pytest.raises(ImageBankError, match="outlines of tissue in .* are not in the image"):
+            bank.read(IMAGES[0], **asked)
+    assert writer.write_bank(made.output, 2**30) == []  # with more memory it is added
+    assert ImageBank.open(made.output).read(IMAGES[0], object=("tissue", 1)).left_out == ()
 
 
 def test_the_bank_is_off_by_default_and_refused_before_reading(tmp_path, monkeypatch, caplog):
@@ -346,11 +368,17 @@ def test_the_bank_is_off_by_default_and_refused_before_reading(tmp_path, monkeyp
     assert [i.code for i in result.issues] == ["image_bank_needs_zarr"]
 
 
-def test_the_space_said_is_about_the_size_of_the_images():
-    images = [((5, 1000, 1000), np.dtype(np.uint16), 6_000_000, False)]
-    assert expected_bytes(images, []) == 6_600_001 or expected_bytes(images, []) == 6_600_000
-    colour = [((1000, 1000, 3), np.dtype(np.uint8), 200_000, True)]  # a JPEG slide grows
-    assert expected_bytes(colour, []) == 3_000_000
+@pytest.mark.parametrize("image_type", ["channels", "rgb"])
+def test_the_space_said_is_about_the_size_of_the_images(tmp_path, image_type):
+    made = experiment(tmp_path, "YX", (40, 50), np.uint8, {"cells": ("instances", np.uint16)})
+    images, masks = (
+        sum(p.stat().st_size for p in (tmp_path / folder).rglob("*.tif"))
+        for folder in ("exp", "masks")
+    )
+    pre = preflight(tmp_path / "exp", made.output, masks_folder=tmp_path / "masks")
+    need, free = writer.planned_bank(pre, image_type, made.output)
+    copied = 4 * 40 * 50 if image_type == "rgb" else 1.1 * images  # a JPEG slide grows
+    assert free and need == pytest.approx(copied + 1.1 * masks, abs=1)
 
 
 def test_the_places_of_objects():
@@ -408,7 +436,7 @@ def test_colour_stacks_and_ome_zarr_go_through_the_same_way(tmp_path, stored):
     assert result.image_bank is not None, [i.message for i in result.issues]
     inputs, bank = RunInputs.open(output), ImageBank.open(output)
     for fov in inputs.fovs():
-        view = bank.read(fov.key, z=fov.z_count - 1)
+        view = bank.read(fov.relative_path, z=fov.z_count - 1)
         assert np.array_equal(view.pixels, inputs.read_plane(fov, z=fov.z_count - 1, t=0))
         assert view.outlines.keys() == ({"cells"} if "OME" in stored else set())
 

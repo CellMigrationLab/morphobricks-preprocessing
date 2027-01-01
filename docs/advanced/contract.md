@@ -3097,11 +3097,11 @@ results are published.
 | `objects.parquet` | One row per object and plane: `condition`, `biological_repeat`, `technical_repeat`, `position_id`, `source_relative_path`, `mask_type`, `t`, `z`, `label_id`, `center_y`, `center_x` (mean pixel position), `y0`, `y1`, `x0`, `x1` (half-open box). In pixels. `label_id` is the number `read_objects` gives: a `binary` mask is numbered by connected region |
 | `image_bank.json` | Written last. Names the folder, the run's `manifest_sha256` and, per image, its identity, channels, masks and the fingerprints of the files copied. Absent: no complete bank |
 | Interrupted | An image is written as `*.ome.zarr.partial` and renamed when whole. The next run with the option keeps whole, unchanged images, and writes again one that lost a file |
-| Memory | Images and masks are written, and objects found, in bands within `memory_limit`. Numbering a `binary` mask needs its whole plane: over the limit by its header, no bank is written (`image_bank_not_written` names the mask) |
+| Memory | Images and masks are written, and objects found, in bands within `memory_limit`. Numbering a `binary` mask needs its whole plane: a mask over the limit by its header is left out alone (`left_out` of its image in `image_bank.json`), the warning `image_bank_without_outlines` names it, and a run with a higher limit adds it |
 | Stale | `ImageBank.open` refuses a bank whose images or masks are not those of the run now published |
-| Space | `image_bank_no_room` (error, before any pixel is read) when the disk has less than the estimate |
+| Space | `image_bank_no_room` (error, before any pixel is read) when the disk has less than the estimate: 1.1 times the files, or the uncompressed pixels of `rgb` images |
 | Failure | The results stay published; the warning `image_bank_not_written` says why |
-| Reading | `ImageBank.open(output).read(image, channels, window= or object=, margin=, t=, z=, masks=)` returns `pixels`, `outlines`, `bounds` and `pixel_size` (height and width in micrometres, or None). A lost file is an `ImageBankError`, never zeros |
+| Reading | `ImageBank.open(output).read(image, channels, window= or object=, margin=, t=, z=, masks=)` returns `pixels`, `outlines`, `bounds`, `pixel_size` (height and width in micrometres, or None) and `left_out`. `image` is its `source_relative_path`. Outlines that were left out are an `ImageBankError` when asked for by name or object. A lost file is an `ImageBankError`, never zeros |
 
 ## Where each guarantee is enforced
 

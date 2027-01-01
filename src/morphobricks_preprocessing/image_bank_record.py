@@ -12,8 +12,7 @@ finished, and a bank made from other images or masks than the run's is never rea
 from __future__ import annotations
 
 import json
-import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Container, Iterable, Mapping
 from pathlib import Path
 
 import pyarrow as pa
@@ -30,8 +29,6 @@ BANK_RECORD = "image_bank.json"
 BANK_FOLDER = "image_bank"
 OBJECTS_FILENAME = "objects.parquet"
 BANK_VERSION = "1"
-COMPRESSED = 1.1
-"""The most the lossless copy took of an already compressed microscopy image, rounded up."""
 IDENTITY = (*FOV_KEY, "source_relative_path")
 """The columns that name an image, as in the run's other tables."""
 OBJECT_SCHEMA = pa.schema(
@@ -44,7 +41,12 @@ OBJECT_SCHEMA = pa.schema(
 )
 
 
-def bank_item(entry: FileEntry, masks: Iterable[Mapping], kinds: Mapping[str, str]) -> dict:
+def bank_item(
+    entry: FileEntry,
+    masks: Iterable[Mapping],
+    kinds: Mapping[str, str],
+    left_out: Container[tuple[str, str]],
+) -> dict:
     """Return what the bank holds of one image: a line of the record.
 
     Parameters
@@ -55,32 +57,41 @@ def bank_item(entry: FileEntry, masks: Iterable[Mapping], kinds: Mapping[str, st
         Its masks there.
     kinds
         The representation of each mask type, as the description declares it.
+    left_out
+        ``(image, mask type)`` of each mask too large for the memory limit: it is not in the bank.
     """
+    found = {
+        mask["type"]: {
+            "source": Fingerprint.recorded(mask).to_data(),
+            "axes": mask["roles"],
+            "shape": list(mask["shape"]),
+            "representation": kinds.get(mask["type"]),
+        }
+        for mask in masks
+    }
+    large = {name for name in found if (entry.relative_path, name) in left_out}
     source = Fingerprint.recorded(entry).to_data() | {"content_sha256": entry.content_sha256}
     return {
         **dict(zip(IDENTITY, (*entry.labels, entry.position_id, entry.relative_path), strict=True)),
         "image": zarr_copy_name(entry.relative_path),
         "source": source,
         "channels": list(entry.channel_ids),
-        "masks": {
-            mask["type"]: {
-                "source": Fingerprint.recorded(mask).to_data(),
-                "axes": mask["roles"],
-                "shape": list(mask["shape"]),
-                "representation": kinds.get(mask["type"]),
-            }
-            for mask in masks
-        },
+        "masks": {name: mask for name, mask in found.items() if name not in large},
+        "left_out": {name: found[name] for name in large},
     }
 
 
-def bank_items(manifest: object, kinds: Mapping[str, str]) -> list[dict]:
+def bank_items(
+    manifest: object, kinds: Mapping[str, str], left_out: Container[tuple[str, str]] = ()
+) -> list[dict]:
     """Return :func:`bank_item` of every image of a run's manifest, sorted by path."""
     masks: dict[str, list] = {}
     for mask in (manifest.masks or {}).get("files", ()):
         masks.setdefault(mask["image"], []).append(mask)
     entries = sorted(manifest.files, key=lambda entry: entry.relative_path)
-    return [bank_item(entry, masks.get(entry.relative_path, ()), kinds) for entry in entries]
+    return [
+        bank_item(entry, masks.get(entry.relative_path, ()), kinds, left_out) for entry in entries
+    ]
 
 
 def read_bank_record(output: Path) -> dict | None:
@@ -110,20 +121,6 @@ def write_objects(path: Path, tables: Iterable[pa.Table]) -> None:
     pq.write_table(pa.concat_tables([OBJECT_SCHEMA.empty_table(), *tables]), path)
 
 
-def expected_bytes(images: Iterable[tuple], masks: Iterable[tuple]) -> int:
-    """Return about how large a bank will be, from the headers.
-
-    Each image and mask is ``(shape, dtype, file size, colour)``. A fluorescence image takes
-    about its own size again and never more than its uncompressed pixels. A colour image is often
-    stored with loss (JPEG), so its uncompressed pixels are counted.
-    """
-    total = 0
-    for shape, dtype, size, colour in (*images, *masks):
-        pixels = math.prod(shape) * dtype.itemsize
-        total += pixels if colour else min(pixels, math.ceil(COMPRESSED * size))
-    return total
-
-
 def bank_text(need: int, free: int | None) -> str:
     """Return the sentence said before a bank is written."""
     room = "" if free is None else f" ({format_bytes(free)} are free)"
@@ -143,7 +140,6 @@ __all__ = [
     "bank_item",
     "bank_items",
     "bank_text",
-    "expected_bytes",
     "read_bank_record",
     "write_bank_record",
     "write_objects",

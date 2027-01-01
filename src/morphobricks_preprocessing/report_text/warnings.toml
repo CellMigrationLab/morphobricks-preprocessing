@@ -502,6 +502,14 @@ action = ""
 message = "{key} and {value}, the condition it is compared against, have no biological repeat in common."
 action = ""
 
+[image_bank_without_outlines]
+message = """
+The outlines of {n:,} {n:mask/masks} are not in the image bank: finding the objects needs more memory than \
+the memory limit ({limit}). The image bank has all images and the other masks."""
+action = """
+Raise the memory limit and run again with the image bank. Or save a true/false mask with one number \
+for each object."""
+
 [image_bank_not_written]
 message = """
 The image bank is not complete: {reason} The results of this run are written and can be used."""

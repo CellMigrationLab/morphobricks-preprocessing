@@ -4,7 +4,7 @@
 
     bank = ImageBank.open("output")
     view = bank.read("ctrl/rep1/a.tif", ["DNA"], window=(0, 256, 0, 256))
-    view = bank.read(("ctrl", "rep1", "rep1", "a"), ["DNA"], object=("cells", 12), margin=10)
+    view = bank.read("ctrl/rep1/a.tif", ["DNA"], object=("cells", 12), margin=10)
     view.pixels, view.outlines["cells"], view.bounds
 
 The pixels are those of :meth:`.run_inputs.RunInputs.read_window`, bit for bit; the originals are
@@ -26,7 +26,6 @@ import pyarrow.parquet as pq
 from .axes import AxisMapping
 from .image_bank_record import (
     BANK_RECORD,
-    IDENTITY,
     OBJECTS_FILENAME,
     bank_items,
     read_bank_record,
@@ -60,6 +59,9 @@ class BankView:
         For each mask type, the ``(height, width)`` object numbers, 0 outside every object. A
         mask of true and false areas is numbered as :meth:`.run_inputs.RunInputs.read_objects`
         numbers it. Empty for an image without masks.
+    left_out
+        The mask types whose outlines are not in the bank: too large for the memory limit of the
+        run that wrote it.
     bounds
         ``(y0, y1, x0, x1)``, the window in the plane, half-open.
     pixel_size
@@ -69,7 +71,8 @@ class BankView:
     pixels: np.ndarray
     outlines: dict[str, np.ndarray]
     bounds: tuple[int, int, int, int]
-    pixel_size: tuple[float, float] | None = None
+    pixel_size: tuple[float, float] | None
+    left_out: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -95,9 +98,11 @@ class ImageBank:
             raise ImageBankError(f"{output} has no complete image bank. {AGAIN}")
         manifest, _ = _manifest(output)
         masks = check_description(output, manifest).masks.values()
-        if record["images"] != bank_items(
-            manifest, {m.source_type: m.representation for m in masks}
-        ):
+        kinds = {m.source_type: m.representation for m in masks}
+        large = {
+            (i["source_relative_path"], name) for i in record["images"] for name in i["left_out"]
+        }
+        if record["images"] != bank_items(manifest, kinds, large):
             raise ImageBankError(
                 f"The image bank of {output} was written from other images or masks than those of "
                 f"its run ({BANK_RECORD}). {AGAIN}"
@@ -112,7 +117,7 @@ class ImageBank:
 
     def read(
         self,
-        image: str | Sequence[str],
+        image: str,
         channels: Sequence[str] | None = None,
         *,
         window: tuple[int, int, int, int] | None = None,
@@ -127,8 +132,7 @@ class ImageBank:
         Parameters
         ----------
         image
-            The image's path in the experiment, or its ``(condition, biological_repeat,
-            technical_repeat, position_id)``, as in every table of MorphoBricks.
+            The image's path in the experiment, ``source_relative_path`` in :attr:`objects`.
         channels
             Channel IDs in the order wanted; None: every channel.
         window
@@ -147,7 +151,9 @@ class ImageBank:
         ImageBankError
             For an image, channel, mask or object the bank does not have, or a damaged bank.
         """
-        item = self._item(image)
+        item = self.items.get(image)
+        if item is None:
+            raise ImageBankError(f"The image bank has no image {image}.")
         store = self.folder / item["image"]
         opened = open_ngff(store)
         if _lost(opened.array):
@@ -155,21 +161,28 @@ class ImageBank:
         height, width = opened.shape[-2:]
         if masks is None:
             masks = tuple(item["masks"]) if object is None else object[:1]
+        wanted = item["channels"] if channels is None else list(channels)
+        needed = [*masks, *(object or ())[:1]]
+        if large := sorted(set(needed) & set(item["left_out"])):
+            raise ImageBankError(
+                f"The outlines of {', '.join(large)} in {image} are not in the image bank: they "
+                "needed more than the memory limit. Raise the memory limit and run again with the "
+                "image bank."
+            )
+        for kind, asked, there in (
+            ("channel", wanted, item["channels"]),
+            ("mask", needed, item["masks"]),
+        ):
+            if unknown := sorted(set(asked) - set(there)):
+                raise ImageBankError(
+                    f"{image} has no {kind} {', '.join(unknown)}. In the bank: "
+                    f"{', '.join(there) or 'none'}."
+                )
         if object is not None:
             y0, y1, x0, x1 = self._box(item, *object, t, z)
             window = (max(y0 - margin, 0), min(y1 + margin, height),
                       max(x0 - margin, 0), min(x1 + margin, width))  # fmt: skip
         window = window or (0, height, 0, width)
-        wanted = item["channels"] if channels is None else list(channels)
-        for kind, asked, there in (
-            ("channel", wanted, item["channels"]),
-            ("mask", masks, item["masks"]),
-        ):
-            if unknown := sorted(set(asked) - set(there)):
-                raise ImageBankError(
-                    f"{item['source_relative_path']} has no {kind} {', '.join(unknown)}. In the "
-                    f"bank: {', '.join(there) or 'none'}."
-                )
         pixels = read_window(
             store,
             AxisMapping(opened.axes, opened.axes),
@@ -181,19 +194,8 @@ class ImageBank:
         )
         outlines = {name: bank_outlines(self.folder, item, name, t, z, window) for name in masks}
         sizes = tuple(opened.physical_sizes.micrometers(axis) for axis in "YX")
-        return BankView(pixels, outlines, tuple(window), None if None in sizes else sizes)
-
-    def _item(self, image: str | Sequence[str]) -> dict:
-        """Return the bank's line of an image."""
-        if isinstance(image, str):
-            found = self.items.get(image)
-        else:
-            key = tuple(image)
-            lines = self.items.values()
-            found = next((i for i in lines if tuple(i[k] for k in IDENTITY[:-1]) == key), None)
-        if found is None:
-            raise ImageBankError(f"The image bank has no image {image}.")
-        return found
+        size = None if None in sizes else sizes
+        return BankView(pixels, outlines, tuple(window), size, tuple(item["left_out"]))
 
     @cached_property
     def _boxes(self) -> dict[tuple, tuple[int, int, int, int]]:
