@@ -65,6 +65,12 @@ def _of_signal(inputs: PageInputs) -> dict[tuple[str, str], tuple[float, float |
     }
 
 
+def _most_first(inputs: PageInputs, found: list[tuple[float, str, str]]) -> list[tuple]:
+    """Return the rows of :func:`_shares`, the largest share of the signal first, where judged."""
+    of = _of_signal(inputs)
+    return sorted(found, key=lambda f: -(of.get(f[1:], (0.0, None))[1] or 0.0))
+
+
 def percent(share: float) -> str:
     """Return a share as a percentage that is 0 only when nothing is saturated."""
     if share == 0:
@@ -153,14 +159,14 @@ def saturation_line(inputs: PageInputs) -> str:
         if unknown:
             text = say("none_where", n=len(found), total=len(found) + unknown)
         return f"{text} {highest_line(inputs)}".strip()
-    signal = [(s, *key) for key, (_, s) in _of_signal(inputs).items() if s]
-    share, path, channel = max(signal) if signal else found[0]
-    whole = next(s for s, *key in found if key == [path, channel])
+    signal = any(s for _, s in _of_signal(inputs).values())
+    whole, path, channel = _most_first(inputs, found)[0]
+    share = _of_signal(inputs).get((path, channel), (0.0, None))[1] if signal else whole
     entry = next(f for f in inputs.manifest.files if f.relative_path == path)
     text = say(
         "most_saturated",
         most=percent(share),
-        of=say("of_what")[bool(signal)],
+        of=say("of_what")[signal],
         image=short_names(inputs, [path])[0],
         channel=channel,
         n=_pixels(entry, whole),
@@ -209,7 +215,7 @@ def saturation_html(inputs: PageInputs) -> str:
     if some:
         rows = [
             (path, channel, percent(share), *_signal_cells(signal.get((path, channel))))
-            for share, path, channel in some
+            for share, path, channel in _most_first(inputs, some)
         ]
         body += table_html(
             say("columns"),

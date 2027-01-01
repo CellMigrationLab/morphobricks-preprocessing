@@ -35,6 +35,7 @@ unbalanced_most = "Unequal numbers of images: {low:,} to {high:,} for each {of},
 unbalanced_of = ["biological repeat", "condition"]
 only_channel_title = "{n:One well or dish/{n:,} wells or dishes} {n:looks/look} different from the others"
 repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
+both_ends = " ({low} dimmest, {high} brightest)"
 repeats_found = """
 {n:,} {n:difference/differences} of {limit}-fold or more between the repeats of the same
 condition.{intensity}"""

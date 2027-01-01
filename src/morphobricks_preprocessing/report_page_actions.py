@@ -48,7 +48,7 @@ from .report_page_design import (
     sort_issues,
 )
 from .report_page_film_checks import dark_points, odd_card, steady_card, varies_card
-from .report_page_films import unseen_films
+from .report_page_films import films, unseen_films
 from .report_page_findings import (
     UNLIKE_OTHERS,
     SharedShift,
@@ -195,9 +195,10 @@ def _shift_actions(
 
 
 def _which(inputs: PageInputs, found: RepeatComparison, limit: float) -> str:
-    """Return the repeat that stands apart in one comparison, in brackets; empty without one."""
+    """Return the repeat that stands apart in one comparison, else both ends, in brackets."""
     if (one := apart(found, limit)) is None:
-        return ""
+        low, high = (inputs.repeat(found.condition, r) for r in (found.lowest, found.highest))
+        return say("both_ends", low=low, high=high)
     brighter = found.values[one] > others_middle(found, one)
     return f" ({inputs.repeat(found.condition, one)} {say('change')[brighter]})"
 
@@ -480,7 +481,8 @@ def _of_intensity(inputs: PageInputs, shifts: Sequence[SharedShift]) -> list[Act
     found = _shift_actions(inputs, intensity, shifts)
     images, moving = standing(inputs), in_named_series(inputs)
     unseen = named(unseen_films(inputs, dark_points(inputs)))
-    found += series_card([i for i in images if i.path in moving], len(intensity.summaries), unseen)
+    odd, drawn = [i for i in images if i.path in moving], bool(films(inputs.manifest.files))
+    found += series_card(odd, len(intensity.summaries), unseen, drawn)
     return found + _other_repeats(inputs, intensity, shifts) + one_image_card(inputs)
 
 

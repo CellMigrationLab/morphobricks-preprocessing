@@ -352,12 +352,14 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
                 row.append(number(median(found)) if found else "-")
         rows.append(row)
     headers = ["condition", *(in_text(n) for n, _ in shown)]
+    sums = say("sum_of_slices") if summed(inputs.run_report) else ""
     for channel in channels:
         middle = pixels_of(say("middle_brightness"), intensity, TISSUE_ONLY)
-        headers += list(say("brightness_columns", channel=channel, middle=middle))
+        headers += list(say("brightness_columns", channel=channel, middle=middle, sums=sums))
     if len(headers) == 1:
         return ""
-    return table_html(headers, rows, numeric=range(1 + len(shown), len(headers)))
+    note = say("imaging_note", settings=say("imaging_settings") if shown else "")
+    return table_html(headers, rows, numeric=range(1 + len(shown), len(headers))) + note_html(note)
 
 
 def condition_names(inputs: PageInputs) -> dict[str, str]:

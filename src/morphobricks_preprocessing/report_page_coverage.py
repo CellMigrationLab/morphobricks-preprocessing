@@ -33,6 +33,7 @@ from .report_page_design import (
 from .report_page_film_checks import LEAST_ODD, judged_films
 from .report_page_films import films
 from .report_page_findings import unjudged
+from .report_page_front import series_of
 from .report_page_illumination import is_in
 from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, REFUSED, Coverage, PageInputs
 from .report_page_moves import followed
@@ -176,7 +177,8 @@ def light(inputs: PageInputs) -> Coverage:
     done = [
         f.relative_path for f in inputs.manifest.files if not any(is_in(inputs, f, e) for e in left)
     ]
-    why = [text for reason, text in WHY.items() if any(e.get("reason") == reason for e in left)]
+    reasons = {e.get("reason") for e in left}  # the details say more than the first sentence
+    why = [text.split(". ")[0] for reason, text in WHY.items() if reason in reasons]
     sums = summed(inputs.run_report)
     seen = _planes(inputs, done, why, colour=False, projected=False, sums=sums)
     judged = [e for e in found["groups"] if e["status"] == ASSESSED]
@@ -239,14 +241,22 @@ def of_films(inputs: PageInputs) -> Coverage:
     files = inputs.manifest.files
     every, done = len(films(files)), len(judged_films(inputs))
     deep = sum(f.image_kind == VOLUME and f.t_count > 1 for f in files)
+    apart = len(series_of(sorted(_paths(inputs, stacks=True))))  # a film of them in several files
     why = [say("short_films", least_odd=LEAST_ODD)] if done < every else []
     why += [say("stack_films")] if deep else []
-    known = series_of_report(inputs.run_report) is not None
+    why += [say("stack_series")] if apart else []
+    known = series_of_report(inputs.run_report) is not None and any(f.t_count > 1 for f in files)
     seen, left = followed(inputs)
     unmade = (left,) if known and left else ()
     parts = _made(time=done, moves=seen, twice=known)
     return Coverage(
-        done, every + deep, tuple(why), "film", not done and known, parts=parts, unmade=unmade
+        done,
+        every + deep + apart,
+        tuple(why),
+        "film",
+        not done and known,
+        parts=parts,
+        unmade=unmade,
     )
 
 

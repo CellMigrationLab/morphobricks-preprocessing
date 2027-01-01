@@ -40,7 +40,7 @@ without_pictures = """
 first_time_point = ", at its first time point"
 pictures_how = """
 To recognise each Z-stack{first}. The maximum projection is the brightest value through all slices.
-For orientation only: nothing was measured on the pictures, and each has its own display range."""
+For orientation only: nothing was measured on the pictures."""
 pictures_masks = " Masks are drawn in colour on the slice, not on the maximum projection."
 pictures_legend = "Z-stacks, each by one slice and its maximum projection along Z"
 pictures_title = "What do the Z-stacks look like?"

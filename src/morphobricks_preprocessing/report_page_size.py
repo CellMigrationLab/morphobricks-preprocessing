@@ -32,7 +32,7 @@ from .manifest_files import FileEntry
 from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .physical_sizes import same_pixel_size
 from .report_kit import note_html, table_html
-from .report_page_data import calibrated, stated_in_pixels, step_in_pixels, unsized
+from .report_page_data import axes_text, calibrated, stated_in_pixels, step_in_pixels, unsized
 from .report_page_design import channel_orders, named, named_projections, projection_text
 from .report_page_model import About, Action, PageInputs
 from .size_checks import role_size
@@ -500,7 +500,7 @@ def data_facts(inputs: PageInputs) -> list[tuple[str, str]]:
             or (say("projection_named", n=len(by_name), total=len(files)) if by_name else "")
             or say("projection_not_known"),
         ),
-        (say("stored_axes"), ", ".join(sorted({f.axes for f in files}))),
+        (say("stored_axes"), ", ".join(sorted({axes_text(f.axes) for f in files}))),
         (
             say("channels"),
             "; or ".join(", ".join(order) for order in channel_orders(inputs)),

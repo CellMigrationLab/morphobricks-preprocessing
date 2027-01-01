@@ -27,7 +27,7 @@ bars_others = "; grey, the others"
 folds = """
 **Differences between the biological repeats.** Each square is one condition and one channel. Numbers
 and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its
-images ({values}). Bold, {limit}-fold or more; strongest colour from {end:.1f}-fold."""
+images ({values}). Bold, flagged from {limit}-fold; strongest colour from {end:.1f}-fold."""
 repeat_ratios = """
 **Biological repeats compared with each other, {channel}.** Each square is one biological repeat.
 Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition;

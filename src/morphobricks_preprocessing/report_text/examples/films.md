@@ -122,7 +122,7 @@ what was found | section | images | can look like a difference between condition
 
 The findings marked “note” are facts to know, not faults.
 
-## Were all my images read, with the right size? ✅ Nothing to check
+## Were all my images read, with the right size? ✅ Nothing found
 
 Looked for and not found: an image file that cannot be read, and a difference in image size or pixel size (6 of 6 images). Every image has 160 × 160 pixels (height × width). One pixel is 0.5 µm, so each shows 80 × 80 µm.
 
@@ -244,7 +244,7 @@ drug/day2/film.ome.tif | 12 | not recorded | no time step in the image metadata
 
 drug/day3/film.ome.tif | 12 | not recorded | no time step in the image metadata
 
-Read from the image metadata, never guessed. Times within 1% of each other count as the same; images and conditions with different times are the warning different_frame_intervals (the run goes on). An image without a recorded time is not compared; a film where only some images record one is the warning missing_frame_interval. Frames are regular when every step is within 5% of the mean step.
+Read from the image metadata, never guessed. Times within 1% of each other count as the same; different times give a warning, and the run goes on. An image without a recorded time is not compared; when only some images record one, this gives a warning. Frames are regular when every step is within 5% of the mean step.
 
 ## Are my repeats and conditions imaged alike? ➖ Partly checked
 
@@ -276,7 +276,7 @@ DMSO | 202 | 2,001
 
 drug | 202 | 2,002
 
-Settings that differ between images, and the middle image's brightness. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+The brightness is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
 Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
@@ -290,11 +290,11 @@ The focus of the repeats was not judged everywhere: films have no such check.
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by an image that is named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 For a figure legend
 
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, flagged from 1.5-fold; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
 
 **Every comparison**
 
@@ -734,7 +734,7 @@ drug | day3 | 12 | 0 | 0.634658 | 0.402246 | 0.77492
 
 Data of all the measures (CSV)
 
-## Is the signal too bright or cut off? ✅ Nothing to check
+## Is the signal too bright or cut off? ✅ Nothing found
 
 Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0 (6 of 6 images). Whether the signal is too weak was not checked. No pixel is at the highest value. Highest value: Tubulin 2,120 of the 65,535 the files can hold.
 
@@ -760,7 +760,7 @@ Not checked: too few images in each biological repeat to compare one with the ot
 
 Tubulin
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged: 0 images
+dimmer brighter than the middle image of its condition (ends: 2.4× or more)
 
 **Legend: Tubulin: middle brightness of each image, compared within each condition**
 

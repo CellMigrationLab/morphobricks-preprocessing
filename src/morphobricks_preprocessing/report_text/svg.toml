@@ -22,7 +22,7 @@ or_brightest = " or the brightest pixels, whichever differs more"
 folds = """
 Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle
 brightness{measured}. The stronger the colour, the larger the difference. Bold: flagged, from
-{limit}-fold.{blank}{intensity}"""
+{limit}-fold, and not made by an image that is named elsewhere.{blank}{intensity}"""
 folds_blank = " –: not compared; point at the square to see why."
 whichever = "{median} or {high}, whichever differs more"
 no_repeat_value = "no repeat has a value"

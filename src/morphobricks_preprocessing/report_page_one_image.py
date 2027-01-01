@@ -121,6 +121,12 @@ def own_differences(inputs: PageInputs) -> list[RepeatComparison]:
     return [c for c in other_differences(intensity, own_shifts(inputs)) if _key(c) not in known]
 
 
+def own_channels(inputs: PageInputs) -> list[str]:
+    """Return the channels in which a repeat itself is named, the most important first."""
+    first = [s.channel for s in own_shifts(inputs)]
+    return list(dict.fromkeys([*first, *sorted(c.channel for c in own_differences(inputs))]))
+
+
 def unexplained(inputs: PageInputs) -> list[ChannelFinding]:
     """Return the channels that look unlike themselves for no difference between repeats.
 
@@ -174,6 +180,7 @@ __all__ = [
     "of_named_images",
     "one_image_card",
     "one_image_text",
+    "own_channels",
     "own_differences",
     "own_shifts",
     "unexplained",

@@ -41,6 +41,7 @@ The section on the repeats and the conditions.
 
 How a section says its answer, the first list, and what was not checked.
 
+- `no_reason`: the run recorded no reason
 - `nothing_more`: [clear], but not every check could be made: [why].
 - `not_every`: Not every check could be made: [why].
 - `no_check_beside`: The main check of this question could not be made: [why].
@@ -79,7 +80,6 @@ Words used in more than one part of the page: chips, tables, and small notes.
 - `state_size`: State it on the notebook's pixel size card. On the command line, with your folder and your number: `morphobricks-preprocessing calibrate FOLDER --size . XY NUMBER um`
 - `chunks_title`: Parts of OME-Zarr images that are not stored
 - `chunks_note`: Programs usually leave out empty regions: a part that is not stored reads as one fixed value (in a mask, the background). An interrupted copy or download also loses parts: if the image was copied, compare its number of files and bytes with the original's.
-- `stacks_title`: Can every slice of the Z-stacks be read?
 - `how_to_read.2`: How to read this, and what it assumes
 - `stacks_unchecked`: Z-stacks kept in 3-D have no such check
 - `brightest_axis`: brightest pixels (grey levels)
@@ -111,6 +111,7 @@ Why a question was not looked at in every image, after "Not checked: ".
 - `short_films`: a film needs [least_odd] time points or more with a known brightness
 - `slices`: This run did not record its slices: run preprocessing again.
 - `stack_films`: films of Z-stacks are only checked for movement and dark slices
+- `stack_series`: Z-stacks saved as one file for each time point are not followed over time
 - `mask_step`: run the mask step to check the mask files
 - `on_projection`: . For a fluorescent stain, run preprocessing on their maximum projection[zarr]; not for transmitted light
 - `no_count`: a mask file could not be counted
@@ -126,6 +127,7 @@ The tables of the section "What was read from the files?".
 
 - `in_pixels`: 3 of 3 images are measured in pixels, as you stated; lengths cannot be compared in micrometres.
 - `depths_in_pixels`: 3 of 3 Z-stacks have their Z step in pixels, as you stated; depths cannot be compared in micrometres.
+- `no_name`: [axes] (?: not named in the file)
 - `not_declared`: not declared
 
 ## depth.toml
@@ -197,7 +199,7 @@ The text "For a figure legend" under each plot, as a paper gives it: a title, th
 - `bars`: **Images named as unlike the others of their [group].** Bars show individual images: how many times brighter or dimmer than the median of the other images of the same [group], in the channel and the measure where it is largest; log scale.[cut] Orange, images shown below[others].[none][bound] 3 of n = 3 images are named.
 - `bars_none`: Full height, 3 images without a ratio (a value is 0 or below, or both are close to zero).
 - `bars_bound`: Where many pixels are saturated, the difference is at least the one shown.
-- `folds`: **Differences between the biological repeats.** Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images ([values]). Bold, [limit]-fold or more; strongest colour from 3-fold.
+- `folds`: **Differences between the biological repeats.** Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images ([values]). Bold, flagged from [limit]-fold; strongest colour from 3-fold.
 - `repeat_ratios`: **Biological repeats compared with each other, [channel].** Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 3-fold up or down. Bold, named by a check.
 - `folds_blank`: –, not compared.
 - `squares`: **[title].** Each square is one image. Rows, conditions[blocks]. Colour, [value] relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 3-fold.
@@ -243,16 +245,18 @@ Films and Z-stacks, also by the names of the files.
 - `lost_slices`: slices lost in the stacks before they were projected: go through the slices of some stacks
 - `slices_by_name`: By their names, 3 images look like slices of 3 Z-stacks. Each counts as an image of its own: to keep a stack together, save it as one file.
 - `times_the_others`: [bound] 3x the others
-- `see_films`: Look at the brightness of each film over time, in the section on films
+- `see_films`: Look at the brightness of each film over time, in the graphs of this section
+- `open_films`: Open these films yourself: films of Z-stacks have no graph here
 - `no_room`: (not shown there: [unseen]; open these films yourself)
 - `one_unlike`: . One time point unlike those before and after it can be a fault; a slow change can be the sample, the dye or bleaching.
+- `every_one`: All images
 - `time_points.title`: 3 time points differ in brightness from the other time points
 - `time_points.found`: 3 of 3 images. By their names these images are time points of films. A sample changes with time (cells divide, tissue grows), so they are not listed as images that may be faulty.
-- `one_file_per_time_point.title`: 3 images look like time points of 3 films, not like separate images
+- `one_file_per_time_point.title`: [which] look like time points of 3 films, not like separate images
 - `one_file_per_time_point.found`: Their names differ only in a running number after t, time or frame. Each counts as an image of its own, so the numbers of images on this page are higher than the number of films or fields.
 - `one_file_per_time_point.steps.1`: To keep a film together, save it as one file with a time axis, then run preprocessing again.
 - `one_file_per_time_point.steps.2`: If they are different fields, nothing needs to change.
-- `one_file_per_slice.title`: 3 images look like slices of 3 Z-stacks
+- `one_file_per_slice.title`: [which] look like slices of 3 Z-stacks
 - `one_file_per_slice.found`: Their names differ only in the slice. Each counts as an image of its own, so the numbers of images on this page are higher than the number of Z-stacks.
 - `one_file_per_slice.steps.1`: To keep a Z-stack together, save it as one file with a Z axis, then run preprocessing again.
 - `one_file_per_slice.steps.2`: If they are different fields, nothing needs to change.
@@ -448,6 +452,7 @@ The mask files and their relationships, in the details of the sections on masks 
 - `files_mask_step_refused`: Files the mask step refused are not recorded anywhere: run the mask step again to see its refusals on this page.
 - `some_images_no_file`: Some images have no file of a declared mask: a later analysis that needs that mask cannot use those images.
 - `cross_border_counted_none`: ; [child] that cross the border of [parent], counted in none: 3
+- `over_time`: In a film, the objects of every time point are added up: an object seen at 10 time points counts 10 times.
 - `two_segmentations_same_objects`: Two segmentations of the same objects
 - `none_declared`: The experiment description declares no mask.
 - `objects_given_no_parent`: Objects given no parent (a tie)
@@ -696,6 +701,7 @@ The map of the biological repeats against each other.
 - `key`: compared with the other repeats: <i class="swatch q0"></i>alike
 - `tiny`: under 0.01×
 - `unnamed.focus`: Below 1× is less sharp, above 1× is sharper: other structures, or noise. Only a repeat with less than 12% of the usual sharpness is named.
+- `unnamed.by_image`: Not named: one image that is named already makes the difference.
 
 ## repeats.toml
 
@@ -761,7 +767,7 @@ The card on the size of the images and of their pixels.
 
 - `binned`: If some images were binned or resized, check their pixel size in the table: a binned image has larger pixels. If one is wrong, state the right one on the notebook's pixel size card or with the calibrate command, and run preprocessing again.
 - `it_shows`: it shows
-- `area_differs_stacks`: The area they show differs or may differ: the table “Can every slice of the Z-stacks be read?” lists each.
+- `area_differs_stacks`: The area they show differs or may differ: the table “Can every slice of the Z-stacks be read?”, in the section on Z-stacks, lists each.
 - `z_step_not_known`: [text] The Z step is not known.
 - `title_differs`: The images do not show the same area
 - `title_may_differ`: The images may not show the same area

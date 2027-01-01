@@ -16,11 +16,16 @@ from .image_checks import image_checks, not_checked_texts
 from .intensity import IntensityReport, RepeatBox, repeat_boxes
 from .report_kit import folded, legend_html, list_html, note_html, table_html, tabs_html
 from .report_page_design import by_reason, left_out_note, undescribed_repeats
-from .report_page_findings import warned_channels
 from .report_page_imaging import background_text, condition_names, imaging_table, setting_facts
 from .report_page_legends import measured, points
 from .report_page_model import PageInputs, Part
-from .report_page_one_image import one_image_text, own_differences, own_shifts
+from .report_page_one_image import (
+    of_named_images,
+    one_image_text,
+    own_channels,
+    own_differences,
+    own_shifts,
+)
 from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
 from .report_page_pooled import conditions_overview, pooled_panel
 from .report_page_repeat_map import repeat_map
@@ -51,7 +56,7 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     if dark := background_text(inputs):
         details += note_html(dark)
     if imaging := imaging_table(inputs, condition_names(inputs)):
-        details += f"<h3>{say('imaging_title')}</h3>{imaging}{note_html(say('imaging_note'))}"
+        details += f"<h3>{say('imaging_title')}</h3>{imaging}"
     intensity = inputs.findings.intensity
     if intensity is None or not intensity.summaries:
         return Part(facts, details=details)
@@ -77,8 +82,9 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     if why := "; ".join(not_checked_texts(image_checks(inputs).repeats_less_sharp)):
         details += note_html(say("sharpness_not", why=why))
     details += not_assessed_table(intensity)
-    more = comparisons_table(inputs, intensity)
-    if shown := fold_map(inputs, intensity):
+    explained = of_named_images(inputs)
+    more = comparisons_table(inputs, intensity, explained)
+    if shown := fold_map(inputs, intensity, explained=explained):
         more = f"<h3>{say('by_channel')}</h3>{shown}{more}"
     more += folded(say("every_image"), _repeat_figures(inputs, intensity, figures))
     more += folded(say("by_condition"), conditions_overview(inputs, figures))
@@ -90,7 +96,7 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
         fold = fold_text(most, limit)
         far = say("largest", fold=fold, channel=most.channel, condition=condition)
         most_text = say("with_it", fold=fold, channel=most.channel, condition=condition)
-        if not without:
+        if not without and most not in own_differences(inputs):  # else their finding says it
             facts += f" {say('about_alike')}" if most.fold < ABOUT_ALIKE else far
     sharp = image_checks(inputs).repeats_less_sharp.flags
     alone = without and not (own_shifts(inputs) or own_differences(inputs) or sharp)
@@ -104,7 +110,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
 
     The median is always drawn; the high percentile too where a difference is named in it.
     """
-    panels = []
+    panels, explained = [], of_named_images(inputs)
     for index, channel in enumerate(intensity.channel_ids):
         boxes = sorted(
             repeat_boxes(intensity, channel),
@@ -112,8 +118,8 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
         )
         body = ""
         for statistic in (MEDIAN, HIGH):
-            named = named_repeats(intensity, channel, statistic)
-            if statistic == MEDIAN or named:
+            named = named_repeats(intensity, channel, statistic, explained)
+            if statistic == MEDIAN or named_repeats(intensity, channel, statistic):
                 figure = (f"repeats-{index}" + ("" if statistic == MEDIAN else "-high"), statistic)
                 body += _repeat_figure(inputs, figures, figure, channel, (boxes, named))
         rows = [
@@ -130,7 +136,9 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
                 b.paths, b.medians, b.highs, b.flagged, strict=True
             )
         ]
-        shifted = set().union(*(named_repeats(intensity, channel, s) for s in (MEDIAN, HIGH)))
+        shifted = set().union(
+            *(named_repeats(intensity, channel, s, explained) for s in (MEDIAN, HIGH))
+        )
         table = table_html(
             (
                 "condition",
@@ -148,7 +156,7 @@ def _repeat_figures(inputs: PageInputs, intensity: IntensityReport, figures: Fig
         )
         pooled = pooled_panel(inputs, channel, index, figures, shifted)
         panels.append((channel, body + table + pooled))
-    return tabs_html("repeats", panels, "Channels", warned_channels(inputs, intensity))
+    return tabs_html("repeats", panels, "Channels", own_channels(inputs))
 
 
 def _repeat_figure(

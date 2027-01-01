@@ -111,10 +111,20 @@ def calibration_table(files: Sequence[FileEntry]) -> str:
     return table_html(say("pixel_columns"), rows, numeric=(4,))
 
 
+def axes_text(axes: str) -> str:
+    """Return the stored axes as the page writes them: "Q" stands for one without a name."""
+    return say("no_name", axes=axes.replace("Q", "?")) if "Q" in axes else axes
+
+
 def dimensions_table(files: Sequence[FileEntry]) -> str:
     """Return the stored axes, their roles and the planes per image, with their counts."""
     found = Counter(
-        (f.axes, "".join(r or "-" for r in (f.roles or ())), f.axes_from or "-", f.plane_count)
+        (
+            axes_text(f.axes),
+            "".join(r or "-" for r in (f.roles or ())),
+            f.axes_from or "-",
+            f.plane_count,
+        )
         for f in files
     )
     rows = [(*key, n) for key, n in sorted(found.items())]
@@ -189,6 +199,7 @@ def technical_table(inputs: PageInputs, units: Mapping[tuple[str, str, str], int
 
 __all__ = [
     "MAX_ROWS",
+    "axes_text",
     "calibrated",
     "calibration_table",
     "channels_table",

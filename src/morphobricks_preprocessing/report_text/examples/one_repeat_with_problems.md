@@ -272,7 +272,7 @@ DMSO | 0.5 x 0.5 µm, not recorded | 202 | 1,232 | 200 | 3,559
 
 drug | 0.5 x 0.5 µm, not recorded | 462 | 1,455 | 200 | 3,544
 
-Settings that differ between images, and the middle image's brightness. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+The settings in the table are those that differ between images. The brightness is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
 Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
@@ -1562,6 +1562,8 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 Many Cells may have no outline in drug. Outlines of Cells in the middle image (lowest to highest): DMSO 9; drug 3; the border cuts 33 % of them.
 
+Cells ⚠
+
 This figure needs JavaScript; its numbers are in the table below it.
 
 **Legend: Outlines of Cells in each image**
@@ -1573,6 +1575,20 @@ Each point is one image, by condition and, where described, biological repeat.
 For a figure legend
 
 Outlines of Cells in each image. Points show individual images (number of outlines of Cells), coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
+
+Nuclei
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Outlines of Nuclei in each image**
+
+How to read this
+
+Each point is one image, by condition and, where described, biological repeat.
+
+For a figure legend
+
+Outlines of Nuclei in each image. Points show individual images (number of outlines of Nuclei), coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 ### What to do
 
@@ -1607,18 +1623,6 @@ DMSO | 1.0 (7 of 8 images) | 1.0 (6 of 8 images) | no warning
 drug | 3.0 (7 of 8 images) | 1.0 (7 of 8 images) | please check
 
 About 1: the outlines cover the stain. Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. In brackets: how many images could be used. The bright area is the part of the image above its own threshold. Not used: films, Z-stacks, very large images, images in which the stain does not stand out clearly from the background, and outlines that do not follow it.
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Outlines of Nuclei in each image**
-
-How to read this
-
-Each point is one image, by condition and, where described, biological repeat.
-
-For a figure legend
-
-Outlines of Nuclei in each image. Points show individual images (number of outlines of Nuclei), coloured by condition, with the biological repeats side by side. n = 1 biological repeat per condition, with 8 images in each. No statistical test was performed.
 
 condition | Cells per image | Nuclei per image | outlines
 

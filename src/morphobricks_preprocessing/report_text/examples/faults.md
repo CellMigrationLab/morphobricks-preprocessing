@@ -432,7 +432,7 @@ DMSO | 0.5 x 0.5 µm, 0.8 x 0.8 µm | 234 | 1,290 | 212 | 3,558 | 432 | 772
 
 drug | 0.5 x 0.5 µm, 0.8 x 0.8 µm | 238 | 1,308 | 215 | 3,552 | 439 | 790
 
-Settings that differ between images, and the middle image's brightness. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+The settings in the table are those that differ between images. The brightness is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
 Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
@@ -444,11 +444,11 @@ Each repeat's value is the mean of its images' values, for the middle brightness
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by an image that is named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 For a figure legend
 
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, flagged from 1.5-fold; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
 
 **Every comparison**
 
@@ -460,7 +460,7 @@ drug | Actin | brightest pixels | 9.41 | day1 (1,274) | day2 (11,998) | yes
 
 DMSO | Actin | brightest pixels | 1.85 | day2 (1,271) | day3 (2,356) | yes
 
-drug | Tubulin | brightest pixels | 1.59 | day1 (779) | day3 (1,241) | yes
+drug | Tubulin | brightest pixels | 1.59 | day1 (779) | day3 (1,241) | no: made by an image that is named elsewhere
 
 DMSO | Actin | middle brightness | 1.18 | day1 (223) | day2 (264) | no
 
@@ -728,7 +728,7 @@ For a figure legend
 
 DNA: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. n = 3 biological repeats per condition. No statistical test was performed.
 
-Tubulin ⚠
+Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -748,11 +748,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure. ⚠: the repeat furthest from the others of its condition, or both ends when none stands apart, where their difference is named.
+Each point is one image, over all its planes, by condition and, where described, biological repeat. Red circles: images flagged in this channel, in this or another measure.
 
 For a figure legend
 
-Tubulin: brightest pixels of each image. Points show individual images (99.8th percentile of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. ⚠, repeats that differ from the others of their condition. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
+Tubulin: brightest pixels of each image. Points show individual images (99.8th percentile of all pixels), coloured by condition, with the biological repeats side by side. Red circles, images flagged in this channel by any check. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
 
 **Show the table: 35 rows, with condition, biological repeat, image, middle brightness, brightest pixels, warnings**
 
@@ -852,11 +852,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test. Dashed: repeats that differ from the others of their condition.
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
 
 For a figure legend
 
-Tubulin: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. Dashed lines, repeats that differ from the others of their condition. n = 3 biological repeats per condition. No statistical test was performed.
+Tubulin: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 128 intensities at most, so between two of them the true line lies higher. n = 3 biological repeats per condition. No statistical test was performed.
 
 **Brightness of each repeat, by condition**
 
@@ -900,7 +900,7 @@ DMSO | 3 | 18 | 210 | 216
 
 drug | 3 | 17 | 213 | 222
 
-Tubulin ⚠
+Tubulin
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -2772,9 +2772,11 @@ Nuclei | Nuclei/drug/day3/field_17.ome.tif | drug/day3/field_17.ome.tif | checke
 
 Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file is checked again against its recorded fingerprint when this page is written, a label stored inside an OME-Zarr image with its own fingerprint.
 
-## Are my objects outlined and whole? ✅ Nothing to check
+## Are my objects outlined and whole? ✅ Nothing found
 
 Looked for and not found: an image without outlines, a condition with missing outlines, objects without a partner, and an unusual number of outlines (35 of 35 images). Merged, split and missing objects were not looked for. drug/day2/field_04.ome.tif, Cells: 28 % of the outlines cut by the border; 15 % in a typical image.
+
+Cells
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -2787,6 +2789,20 @@ Each point is one image, by condition and, where described, biological repeat.
 For a figure legend
 
 Outlines of Cells in each image. Points show individual images (number of outlines of Cells), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
+
+Nuclei
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Outlines of Nuclei in each image**
+
+How to read this
+
+Each point is one image, by condition and, where described, biological repeat.
+
+For a figure legend
+
+Outlines of Nuclei in each image. Points show individual images (number of outlines of Nuclei), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
 
 This assumes: each outline is one object, and every object has one.
 
@@ -2823,18 +2839,6 @@ image | condition | biological repeat | Cells: whole | Cells: all | Nuclei: whol
 drug/day1/field_09.ome.tif | drug | day1 | 70 | 80 | 0 | 0
 
 drug/day2/field_10.ome.tif | drug | day2 | 5 | 5 | 76 | 80
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: Outlines of Nuclei in each image**
-
-How to read this
-
-Each point is one image, by condition and, where described, biological repeat.
-
-For a figure legend
-
-Outlines of Nuclei in each image. Points show individual images (number of outlines of Nuclei), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 5 to 6 images in each. No statistical test was performed.
 
 condition | Cells per image | Nuclei per image | outlines
 

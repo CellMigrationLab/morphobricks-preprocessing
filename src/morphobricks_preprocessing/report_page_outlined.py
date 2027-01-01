@@ -11,23 +11,27 @@ from .image_type import RGB
 from .intensity import TISSUE_MOSTLY_LOST
 from .outline_checks import Counts
 from .report_kit import folded, legend_html, list_html, note_html, table_html, tabs_html
+from .report_page_depth import ends_card
 from .report_page_design import named, short_names
 from .report_page_image_checks import noted_table, scores
 from .report_page_imaging import condition_names
 from .report_page_legends import points
-from .report_page_mask_files import relationships_html
+from .report_page_mask_files import kind_cards, relationships_html
 from .report_page_masks import mask_facts
 from .report_page_model import PageInputs, Part
 from .report_page_objects import (
     count_text,
     how_counted,
     object_counts,
+    objects_card,
     objects_lines,
     percent_text,
     stack_counts,
 )
 from .report_page_outlines import (
+    alone_card,
     alone_shots,
+    empty_times_card,
     limit_text,
     missing_outlines,
     never_checked,
@@ -114,7 +118,8 @@ def _usual(inputs: PageInputs, counts: Counts) -> str:
         if f.relative_path in counts.objects:
             of.setdefault(f.labels[0], []).append(counts.objects[f.relative_path])
     if len(counts.objects) == 1:
-        text = say("one", name=counts.name, n=count_text(next(iter(counts.objects.values()))))
+        (one,) = counts.objects.values()
+        text = say("one", name=counts.name, n=count_text(one), count=one)
     elif len(of) == 1:
         text = say("usual", name=counts.name, values=_spread([*counts.objects.values()]))
     elif len(of) <= CONDITIONS_TOLD:
@@ -154,6 +159,13 @@ def _first(inputs: PageInputs, names: Sequence[str], unusual: Sequence[tuple]) -
     return unusual[0][1] if unusual else ""
 
 
+def _warned(inputs: PageInputs) -> list[str]:
+    """Return the masks a finding of this section is about, for the sign on their tabs."""
+    cards = objects_card, alone_card, ends_card, kind_cards, empty_times_card
+    found = [mask for card in cards for action in card(inputs) for mask in action.about.masks]
+    return [*found, *(flag.channel for flag in image_checks(inputs).outline_number.flags)]
+
+
 def objects_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the number of outlines of each image, then how whole they are and how they relate."""
     whole, deep = object_counts(inputs)[0], stack_counts(inputs)
@@ -163,12 +175,10 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
     if not counts:
         return Part(details=list_html(objects_lines(inputs)) + relationships_html(inputs.masks))
     strips = [_strip(inputs, figures, c, i) for i, c in enumerate(counts)]
-    checks, warned = image_checks(inputs), [c.name for c in counts if c.few or c.empty]
-    warned += [mask for _, mask, _ in unusual]
-    others = [(c.name, strip) for c, strip in zip(counts[1:], strips[1:], strict=True)]
-    several = len(others) > 1
-    details = tabs_html("outlines", others, "Masks", warned) if several else "".join(strips[1:])
-    details += _by_condition(inputs, counts)
+    checks, warned = image_checks(inputs), _warned(inputs)
+    drawn = [(c.name, strip) for c, strip in zip(counts, strips, strict=True) if strip]
+    figure = tabs_html("outlines", drawn, "Masks", warned) if len(drawn) > 1 else "".join(strips)
+    details = _by_condition(inputs, counts)
     details += noted_table(inputs, checks.outline_number, checks.outlines_cut)
     lines = list_html(objects_lines(inputs), note=how_counted(inputs))
     details += folded(say("how_counted"), lines)
@@ -181,9 +191,7 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
             for path, mask, score in unusual[:NAMED]]  # fmt: skip
     usual = _usual(inputs, counts[0])
     details += note_html(usual) if said else ""
-    return Part(
-        " ".join(said) or usual, strips[0], details=details + relationships_html(inputs.masks)
-    )
+    return Part(" ".join(said) or usual, figure, details=details + relationships_html(inputs.masks))
 
 
 def tissue_part(inputs: PageInputs, figures: Figures) -> Part:

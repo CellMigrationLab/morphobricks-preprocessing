@@ -154,7 +154,7 @@ tumour | patient2 | not described | R, G, B | none | 2
 
 tumour | patient3 | not described | R, G, B | none | 2
 
-## Are my repeats and conditions imaged alike? ✅ Nothing to check
+## Are my repeats and conditions imaged alike? ✅ Nothing found
 
 Looked for and not found: a large difference in brightness between the repeats of a condition (12 of 12 images). The settings of the microscope were not read, and no difference between conditions is judged here. All repeats of a condition are about equally bright.
 
@@ -212,7 +212,7 @@ healthy | 189 | - | 159 | - | 221 | -
 
 tumour | 189 | - | 159 | - | 221 | -
 
-Settings that differ between images, and the middle image's brightness. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+The brightness is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
 Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of the stained pixels of the image, the bare glass left out, so an image with less tissue is not brighter for that. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
@@ -242,11 +242,11 @@ tumour | R | brightest pixels | no image of the condition has pixels in the chan
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold.
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by an image that is named elsewhere.
 
 For a figure legend
 
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of the tissue pixels). Bold, 1.5-fold or more; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of the tissue pixels). Bold, flagged from 1.5-fold; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
 
 **Every comparison**
 
@@ -540,7 +540,7 @@ tumour | 3 | 6 | 221 | 240
 
 All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle brightness of each image: the two values of one image differ.
 
-## Is the signal too bright or cut off? ✅ Nothing to check
+## Is the signal too bright or cut off? ✅ Nothing found
 
 Looked for and not found: an image with too many saturated pixels (12 of 12 images). Whether the signal is too weak was not checked.
 
@@ -594,7 +594,7 @@ Not checked: too few images in each biological repeat to compare one with the ot
 
 B
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in B: 0 images
+dimmer brighter than the middle image of its condition (ends: 2.4× or more)
 
 **Legend: B: middle brightness of each image, compared within each condition**
 
@@ -610,7 +610,7 @@ B: middle brightness of each image, compared within each condition. Each square 
 
 G
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in G: 0 images
+dimmer brighter than the middle image of its condition (ends: 2.4× or more)
 
 **Legend: G: middle brightness of each image, compared within each condition**
 
@@ -626,7 +626,7 @@ G: middle brightness of each image, compared within each condition. Each square 
 
 R
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in R: 0 images
+dimmer brighter than the middle image of its condition (ends: 2.4× or more)
 
 **Legend: R: middle brightness of each image, compared within each condition**
 
@@ -1934,7 +1934,7 @@ Tissue | Tissue/tumour/patient3/core_5.tif | tumour/patient3/core_5.tif | checke
 
 Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file is checked again against its recorded fingerprint when this page is written, a label stored inside an OME-Zarr image with its own fingerprint.
 
-## Was the tissue found well? ✅ Nothing to check
+## Was the tissue found well? ✅ Nothing found
 
 Looked for and not found: an image with much less tissue than the others, and an image that is nearly all tissue or shows no clear glass (12 of 12 images). Whether the edge of the tissue is right was not checked. Tissue covers 2 % to 37 % of an image.
 

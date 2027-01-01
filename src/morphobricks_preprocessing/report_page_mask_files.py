@@ -159,6 +159,8 @@ def _relationship_tables(masks: MaskPage) -> str:
     body = list_html(partners, say("partner_title"), say("partner_note"), level=4)
     body += f"<h4>{say('mask_types_suggested_kinds')}</h4>" + table_html(types[0], types[1:])
     body += note_html(note) if (note := per_plane_note(report, ids)) else ""
+    if any(len(o.planes or o.volume) > 1 for o in report.objects):
+        body += note_html(say("over_time"))
     pairs = mask_relationship_rows(report)
     body += f"<h4>{say('relationships_found')}</h4>" + (
         table_html(pairs[0], pairs[1:]) if len(pairs) > 1 else note_html(say("none_no_mask_type"))
