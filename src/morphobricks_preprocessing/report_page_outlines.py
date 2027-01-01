@@ -228,7 +228,25 @@ def missing_title(inputs: PageInputs, found: Sequence[Missing]) -> str:
 def missing_text(inputs: PageInputs, found: Sequence[Missing]) -> str:
     """Return what ``found`` does to the numbers of the page."""
     where = _named_conditions(inputs, found)
-    return say("missed_found", where=where)
+    return say("missed_found", where=where) + _missing_too(inputs, found)
+
+
+def _missing_too(inputs: PageInputs, found: Sequence[Missing]) -> str:
+    """Return that the partners of ``found``, such as cells of nuclei, may be missing too."""
+    report, where = inputs.masks.relationships, {m.mask: set(m.conditions) for m in found}
+    ids = {source: mask_id for mask_id, source, _ in inputs.masks.declared}
+    pairs = [
+        (ids[one], ids[other])
+        for p in (report.relationships if report else ())
+        if p.relation == "inside" and p.direct
+        for one, other in ((p.child, p.parent), (p.parent, p.child))
+    ]
+    # Not a partner that is named itself in all of these conditions.
+    return "".join(
+        say("missed_too", masks=one, others=other)
+        for one, other in sorted(set(pairs))
+        if where.get(one, set()) - where.get(other, set())
+    )
 
 
 def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:

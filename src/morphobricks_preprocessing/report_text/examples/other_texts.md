@@ -611,6 +611,7 @@ Objects without an outline, outlines without a partner, time points without one.
 - `everywhere`: In [where], the bright area is much larger (at least 3 times) than the outlines of [mask]. This can be normal (a stain larger than the outline), or objects are missed everywhere: a few images show which.
 - `not_checked_why`: missing outlines were not looked for in [where]: fewer than [least] images can be used there.
 - `missed_title_more`: , and many [masks] in [where]
+- `missed_too`: Where [masks] have no outline, [others] may have none either, also without a warning: they belong to the same objects.
 - `not_in_table`: Not in the table, as their outlines cover the stain in no condition:
 - `not_compared`: not compared ([c])
 - `no_warning_not_checked`: no warning; [unknown] not checked
