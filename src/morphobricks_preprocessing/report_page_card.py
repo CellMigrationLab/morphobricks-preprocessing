@@ -117,7 +117,8 @@ def answer_text(row: Row) -> str:
     elif cover is not None:
         said = _looked_at(row)
     unmade = " ".join(cover.unmade) if cover is not None and (cover.done or cover.partly) else ""
-    return " ".join(text for text in (said, unmade, _sentence(row.part.answer)) if text)
+    on = cover.on if cover is not None else ""
+    return " ".join(text for text in (said, on, unmade, _sentence(row.part.answer)) if text)
 
 
 def _causes_html(warned: Sequence[Action], found: Sequence[Action]) -> str:

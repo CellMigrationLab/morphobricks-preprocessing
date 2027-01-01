@@ -20,6 +20,7 @@ from .report_page_legends import planes, points
 from .report_page_model import PageInputs
 from .report_page_plots import Cluster, Figures, Point, cluster_sizes, drawn_note, figure_block
 from .report_page_qc import SHARPNESS, metric_info
+from .stack_sum import summed
 
 say = texts("measures")
 
@@ -31,6 +32,8 @@ _Z, _T = IDENTITY.index("z"), IDENTITY.index("t")
 def measures_html(inputs: PageInputs, figures: Figures, sharpness: bool) -> str:
     """Return the measures of ``sharpness``, or the others: one tab each, one figure a channel."""
     rows = inputs.qc_rows
+    if summed(inputs.run_report):  # of sums: not in the table, and no sharpness
+        return ""
     if rows is None:
         return note_html(inputs.qc_note) if inputs.qc_note else ""
     if all(getattr(r.qc, m, None) is None for r in rows for m in METRICS):

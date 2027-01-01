@@ -23,6 +23,7 @@ from .report_page_design import named, short_names
 from .report_page_model import About, Action, PageInputs
 from .signal_checks import FIELD, recorded_tissue
 from .size_checks import role_size
+from .stack_sum import summed
 from .validation import plural
 
 say = texts("saturation")
@@ -39,8 +40,13 @@ WHITE = 200
 
 
 def _shares(inputs: PageInputs) -> tuple[list[tuple[float, str, str]], int]:
-    """Return ``(share, image, channel)``, the largest first, and how many are not known."""
+    """Return ``(share, image, channel)``, the largest first, and how many are not known.
+
+    Nothing of Z-stacks: no pixel of a sum is at the highest value, and each slice is counted.
+    """
     intensity, found, unknown = inputs.findings.intensity, [], 0
+    if summed(inputs.run_report):
+        return [], 0
     for s in () if intensity is None else intensity.summaries:
         for channel, share in zip(s.channels, s.saturated_fraction, strict=True):
             if share is None:

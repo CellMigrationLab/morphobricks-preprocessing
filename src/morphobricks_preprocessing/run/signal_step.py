@@ -21,6 +21,7 @@ from ..manifest import RunSettings
 from ..planes import PlaneReadError, iter_xyc_planes
 from ..signal_checks import FIELD, recorded_tissue, signal_checked
 from .light_step import light_step
+from .series_step import series_step
 from .state import RunState
 from .steps import Rows
 from .twice_step import twice_step
@@ -79,13 +80,14 @@ def signal_step(
 ) -> tuple[IntensityReport, dict]:
     """Return a run's intensity report with the checks on its signal, and the report's fields.
 
-    The fields are what the signal checks, the light check (:mod:`.light_step`) and the search for
-    images that are there twice (:mod:`.twice_step`) recorded.
+    The fields are what the signal checks, the light check (:mod:`.light_step`), the search for
+    images that are there twice (:mod:`.twice_step`) and :mod:`.series_step` recorded.
     """
     tissue = colour_tissue(run, rows, settings)
     intensity = replace(intensity, limits=run.inputs.report_limits)
     intensity, signal = signal_checked(intensity, rows.qc, run.inputs.image_type, tissue)
-    return intensity, {FIELD: signal, **light_step(run, rows), **twice_step(run, rows, settings)}
+    told = {FIELD: signal, **light_step(run, rows), **twice_step(run, rows, settings)}
+    return intensity, told | series_step(run, rows)
 
 
 __all__ = ["colour_tissue", "signal_step"]

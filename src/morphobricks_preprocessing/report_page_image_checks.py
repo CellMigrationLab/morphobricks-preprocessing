@@ -30,6 +30,7 @@ from .report_page_design import in_conditions, named
 from .report_page_model import About, Action, PageInputs
 from .report_page_objects import beside, object_counts, percent_text
 from .report_page_repeats import measure_name
+from .report_page_slices import counted
 from .report_page_svg import ratio_text
 from .validation import plural
 from .zero_cut import ZeroCut
@@ -83,7 +84,7 @@ def zero_text(inputs: PageInputs) -> str:
     if inputs.manifest.image_type == RGB:
         return say("zeros_colour")
     if not inputs.groups.summaries and not inputs.groups.zeros:
-        return say("zeros_no_histograms")
+        return say("zeros_in_slices") if counted(inputs) else say("zeros_no_histograms")
     cut = {z.path for z in inputs.groups.zeros if not z.filled}
     filled = {z.path for z in inputs.groups.zeros if z.filled} - cut
     text = say("zeros_look", n=len(cut)) if cut else f"{say('none_found')}."
@@ -91,6 +92,7 @@ def zero_text(inputs: PageInputs) -> str:
         text += say("zeros_filled", names=named(sorted(filled)))
     decimal = not inputs.manifest.dtype.startswith(("uint", "int"))
     stacks = any(f.image_kind == VOLUME for f in inputs.manifest.files)
+    stacks = stacks and not counted(inputs)  # else each slice is counted
     unread = [say("decimal")] * decimal + [say("z_stacks_in_3d")] * stacks
     return text + (say("zeros_decimal", those=" and in ".join(unread)) if unread else "")
 

@@ -20,6 +20,7 @@ from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc, folded, note_html
 from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs, scrub
+from .stack_sum import summed
 from .validation import plural
 
 say = texts("design")
@@ -149,7 +150,8 @@ def several_channels(inputs: PageInputs) -> bool:
 def left_out_note(inputs: PageInputs) -> str:
     """Return what the pages' statistics leave out: the run's Z-stacks; empty without one."""
     files = inputs.manifest.files
-    stacks = sum(f.image_kind == VOLUME for f in files)
+    kept = {f.relative_path for f in files if f.image_kind == VOLUME}
+    stacks = len(kept - summed(inputs.run_report))
     some = say("planes_only", stacks=stacks)
     return _part_of(stacks, len(files), some, say("only_stacks"))
 

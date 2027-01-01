@@ -29,7 +29,7 @@ from .axis_names import OPEN_AXIS, named_letters
 from .discovery import DiscoveryResult
 from .image_consistency import arrangement_issues, channel_name_issues, dtype_issues
 from .image_files import missing_files, other_files, read_with_others, shared_image_issues
-from .ome_header import ome_details
+from .ome_header import acquired, ome_details
 from .physical_sizes import PhysicalSizes, _tiff_sizes
 from .pixel_size_checks import pixel_size_issues
 from .plane_errors import not_the_file
@@ -138,6 +138,8 @@ class TiffMetadata:
         True when other files can change how this one opens (:func:`.image_files.read_with_others`).
     missing_files
         Files its header names for planes, not there (:func:`.image_files.missing_files`).
+    acquired
+        When the image was taken, as its header says (:func:`.ome_header.acquired`); None without.
     _damaged
         Not readable, and the file is the cause (:func:`.plane_errors.not_the_file`), not the
         computer: a run leaves the image out (:mod:`._damaged_images`).
@@ -165,6 +167,7 @@ class TiffMetadata:
     stored_in: tuple[str, ...] = ()
     read_with_others: bool = False
     missing_files: tuple[str, ...] = ()
+    acquired: str | None = None
     _damaged: bool = False
 
     def length(self, axis: str) -> int:
@@ -324,6 +327,7 @@ def inspect_tiff(path: str | os.PathLike, relative_path: str | None = None) -> T
                 stored_in=other_files(tif, first, relative_path),
                 read_with_others=read_with_others(tif),
                 missing_files=missing_files(tif, first),
+                acquired=acquired(tif),
             )
     except Exception as exc:  # any failure to parse means the file cannot be used
         logger.debug("Cannot read the TIFF header of %s", path, exc_info=True)

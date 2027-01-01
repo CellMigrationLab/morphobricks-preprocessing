@@ -35,11 +35,12 @@ from ..manifest_volume import VOLUME
 from ..plane_errors import image_at_fault
 from ..planes import PlaneReadError
 from ..small_copy import SmallCopy
+from ..stack_sum import sums_compare
 from ..validation import ValidationIssue
 from ..versions import versions_known
 from .image_reads import ImageReads
 from .preflight import Preflight
-from .rows import ChannelReadError, _read_file
+from .rows import ChannelReadError, _read_file, measured_sum
 from .spot_stain import SpotStain
 from .staging import StagedFile, discard_staged, load_staged, stage_file, staging_key
 from .volume_read import mask_identity, read_volume
@@ -294,7 +295,8 @@ def _staging_key(job: FileJob, rel: str, dtype: str) -> dict:
     key = staging_key(RowKey.of(job.entries[rel], job.settings, root), dtype)
     if not _is_volume(job, rel):
         return key
-    return volume_key(key, mask_identity(job.pre, rel), job.settings.memory_limit)
+    summed = sums_compare(job.entries.values())
+    return volume_key(key, mask_identity(job.pre, rel), job.settings.memory_limit, summed)
 
 
 def _resumed(
@@ -312,13 +314,15 @@ def _resumed(
     unchanged = now == Fingerprint.recorded(job.entries[rel])
     volume = isinstance(earlier, StagedVolume)
     staged = earlier.key
-    if volume and earlier.pictures_left_out is None:  # complete: the same at any memory limit
+    left_out = volume and (earlier.pictures_left_out or key.get("summed") and not earlier.light)
+    if volume and not left_out:  # complete: the same at any memory limit
         staged = {**staged, "memory_limit": key.get("memory_limit")}
     same = staged == key and versions_known()  # an unknown version equals none
     full = job.full and rel not in job._already_read
     if not full and same and unchanged and volume == _is_volume(job, rel):
         if volume:
             found.volumes[rel] = earlier
+            found.light[rel] = earlier.light
         else:
             found.records.extend(earlier.records)
             found.narrow.extend(earlier.narrow)
@@ -505,14 +509,18 @@ def _read_volume_between(job: FileJob, rel: str, expected: Fingerprint) -> FileR
     """Check one volume, and that it did not change while it was read (as a file's rows)."""
     root = job.pre.discovery.root
     mapping, entry = job.review.file_mappings[rel], job.entries[rel]
-    check, failure, damaged = read_volume(job.pre, rel, mapping, entry, job.settings.memory_limit)
+    key = _staging_key(job, rel, job.pre.metadata.dtype.name)
+    how = job.settings.memory_limit, key["summed"]
+    check, failure, damaged = read_volume(job.pre, rel, mapping, entry, how)
     if check is None:
         logger.warning("Cannot read the planes of the volume %s: %s", rel, failure)
         return _failed(job, rel, (failure,), damaged)
     if current_fingerprint(root / rel) != expected:
         return FileRead(rel, CHANGED)
-    key = _staging_key(job, rel, job.pre.metadata.dtype.name)
-    return FileRead(rel, READ, volume=from_check(rel, key, check))
+    image = job.pre.discovery.root / rel, rel, entry.labels, entry.position_id
+    summed = measured_sum(check.sums, image, entry.channel_ids, job.settings, job.stain.wanted(rel))
+    volume = from_check(rel, key, check, summed)
+    return FileRead(rel, READ, volume=volume, light=volume.light)
 
 
 def _stage(job: FileJob, key: dict, result: FileRead) -> None:
@@ -549,6 +557,7 @@ def _add(result: FileRead, found: NewRows) -> None:
         found.changed.append(rel)
     elif result.volume is not None:
         found.volumes[rel] = result.volume
+        found.light[rel] = result.light
         found.read.append(rel)
     else:
         found.records.extend(result.rows)

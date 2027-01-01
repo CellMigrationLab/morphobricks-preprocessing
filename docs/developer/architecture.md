@@ -219,7 +219,12 @@ channel (`run.spot_stain` chooses it from a sample). A run keeps both for each i
 (`small_copy.SmallCopy`, staged with its rows). They tell images that show one field, or a part of
 it: `image_points` matches the spots, by groups of four after NucleiSky, `image_twice` compares the
 small copies where an image has too few spots or nothing moved, and `run/twice_step.py` also reads the few images
-with equal histograms to find turned or mirrored copies. Both go into the run's report. The other
+with equal histograms to find turned or mirrored copies. Both go into the run's report. For films
+`image_moves` follows the small copies from time point to time point; for kept Z-stacks `plane_series`
+measures each slice during the read check. `run/series_step.py` records both (`slices_and_time`), and
+`report_page_slices` and `report_page_moves` make the findings. In a run of kept Z-stacks of one depth, the read check
+also adds up the slices of one time point; `run.rows.measured_planes` measures the sum as a plane image, and
+`stack_sum` keeps the values in the run's report and gives them to the page. The other
 checks of single images need no pixel and are made from the recorded outputs: `image_focus`,
 `image_groups` (unlike the others of the repeat, with normalization's rule for brightness),
 `image_channels` (also for `live_checks`) and `image_outlines`. `image_checks.image_checks` runs
@@ -395,7 +400,8 @@ Each completed run publishes `report.html`, one self-contained page of 18 questi
   `report_page_alike` and `report_page_repeat_map`, `report_page_illumination`, `report_page_images` (focus, signal,
   unlike, twice), `report_page_film_checks`, `report_page_volumes`, `report_page_masks` and `report_page_outlined`
   (objects, tissue). `report_page_pair` draws the images any check names; `report_page_shots` and
-  `report_page_mask_shots` choose the pictures and `report_page_pictures` reads them. The plots are in
+  `report_page_mask_shots` choose the pictures and `report_page_pictures` reads them (a Z-stack as its
+  maximum projection: `report_page_whole`). The plots are in
   `report_page_svg`, the figure legends in `report_page_legends`, the shared kit in `report_kit*.py`. The words are
   in `report_text/*.toml`, read by `_report_text.texts` (AGENTS.md, section 7). The vendored plotly bundle is in
   `report_assets/`.

@@ -150,7 +150,8 @@ class Shot:
     pixels read on each side of the middle of the plane at most. ``numbered`` writes the
     numbers of its first mask's objects on it (tissue cores). ``cut`` colours what is at this
     value or above, or, when it is 0, at 0 or below (pixels cut off). The pictures of one ``unit``
-    (its ``group`` when empty) stay on the page or leave it together.
+    (its ``group`` when empty) stay on the page or leave it together. ``maximum`` shows a Z-stack by
+    its maximum projection, not one slice.
     """
 
     key: str
@@ -166,6 +167,7 @@ class Shot:
     cut: float | None = None
     lead: bool = False
     unit: str = ""
+    maximum: bool = False
 
 
 @dataclass(frozen=True)
@@ -277,6 +279,7 @@ class Coverage:
     ``parts`` are the checks of the section that were made, by their key in ``sections.toml``: only
     these are named; None is all of them. ``unmade`` says what could not be looked for at all, or
     not everywhere: then there is no tick. ``where`` ends what is said of a check made in part.
+    ``on`` says what was looked at in place of the images themselves.
     """
 
     done: int
@@ -288,6 +291,7 @@ class Coverage:
     parts: tuple[str, ...] | None = None
     unmade: tuple[str, ...] = ()
     where: str = ""
+    on: str = ""
 
 
 @dataclass(frozen=True)

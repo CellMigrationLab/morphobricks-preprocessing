@@ -30,7 +30,9 @@ def _keys(key: ast.expr, part: str, source: str) -> list[str]:
     if isinstance(key, ast.Constant):
         return [key.value]
     tables = [name for name, text in BANK[part].items() if isinstance(text, dict)]
-    named = {name for name in tables if re.search(rf'"{name}"(, ("|_[A-Z])|\),$)', source, re.M)}
+    named = {
+        name for name in tables if re.search(rf'"{name}"(, ("|_[A-Z])|\),$|\] =)', source, re.M)
+    }
     return [name for name in tables if name in METRICS or name in named]
 
 
@@ -56,8 +58,8 @@ def _asked() -> dict[str, list[tuple[str, set[str], str]]]:
 
 
 ASKED = _asked()
-METRIC_TABLES = {*METRICS, "no_entry"}
-"""The tables of qc.toml: every one is given the values that some of them need."""
+METRIC_TABLES = {*METRICS, "no_entry", "films", "stacks", "moves"}
+"""The tables of qc.toml and of the lines of svg.toml: each is given what some of them need."""
 
 
 def _strings(found) -> list[str]:

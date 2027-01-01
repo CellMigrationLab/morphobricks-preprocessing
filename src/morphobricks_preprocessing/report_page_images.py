@@ -32,7 +32,7 @@ from .report_page_design import (
 )
 from .report_page_design import named as listed
 from .report_page_findings import flagged_measures, shared_shifts
-from .report_page_gallery import Shown, gallery, pictures_legend
+from .report_page_gallery import Shown, gallery, names_more, pictures_legend
 from .report_page_image_checks import flag_table, stands_out_table, zero_images, zero_text
 from .report_page_listed import smaller_text
 from .report_page_measures import measures_html
@@ -41,9 +41,10 @@ from .report_page_pair import pair_figure
 from .report_page_plots import Figures
 from .report_page_repeats import measures_note
 from .report_page_saturation import glass_line, saturated, saturation_html, saturation_line
-from .report_page_shots import check_flags, cut_flags, sharp_flags, twice_shots
+from .report_page_shots import check_flags, cut_flags, sharp_flags, twice_flags, twice_shots
 from .report_page_svg import image_map
 from .size_checks import role_size
+from .stack_sum import summed
 
 say = texts("images")
 
@@ -101,7 +102,7 @@ def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the images unlike the others of their repeat, then every image in one map."""
     intensity, details = inputs.findings.intensity, ""
     planes = any(f.image_kind != VOLUME for f in inputs.manifest.files)
-    if intensity is None or not planes:
+    if intensity is None or not (planes or summed(inputs.run_report)):
         return Part(details=measures_html(inputs, figures, sharpness=False))
     flags = check_flags(inputs, image_checks(inputs).unlike)
     pair = pair_figure(inputs, "unlike", flags, measures_note(intensity))
@@ -171,7 +172,8 @@ def twice_part(inputs: PageInputs, figures: Figures) -> Part:
     details = note_html(beside_text(field)) if field.checked else ""
     figure = gallery(items, "two")
     if 0 < len(items) < 2 * every:
-        figure += note_html(say("twice_some", shown=len(items) // 2, total=every))
+        rest = [" = ".join(flag.images) for flag in twice_flags(inputs)[len(items) // 2 :]]
+        figure += names_more(say("twice_some", shown=len(items) // 2, total=every), rest)
     return Part("", figure, pictures_legend(title, items, how), details)
 
 

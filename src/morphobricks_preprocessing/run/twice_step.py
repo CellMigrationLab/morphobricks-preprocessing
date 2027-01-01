@@ -53,7 +53,8 @@ logger = logging.getLogger(__name__)
 
 def twice_step(run: RunState, rows: Rows, settings: RunSettings) -> dict:
     """Return what a completed run's report says of images that are there twice."""
-    apart = single_images(rows.entries.values(), run.inputs.image_type)
+    summed = {path for path in rows.volumes if rows.light.get(path)}
+    apart = single_images(rows.entries.values(), run.inputs.image_type, summed)
     entries = {path: entry for path, entry in rows.entries.items() if path not in apart}
     pairs, copies = _pixel_pairs(run, _value_keys(rows.records, entries), settings, rows)
     sizes = size_groups(entries.values())
@@ -126,13 +127,17 @@ def _value_keys(records: Iterable[PlaneRecord], images: Mapping) -> dict[str, tu
     for record in records:
         if record.source_relative_path not in images:
             continue
-        found = []
-        for channel, h in sorted(zip(record.channels, record.histograms, strict=True)):
-            counts = hashlib.sha256(np.ascontiguousarray(h.counts).data).hexdigest()
-            found.append((channel, h.pixel_min, h.pixel_max, counts))
-        flat = all(low == high for _, low, high, _ in found)
-        keys[record.source_relative_path] = None if flat else tuple(found)
+        keys[record.source_relative_path] = value_key(record)
     return keys
+
+
+def value_key(record: PlaneRecord) -> tuple | None:
+    """Return what is equal for two planes with the same histograms; None for an empty plane."""
+    found = []
+    for channel, h in sorted(zip(record.channels, record.histograms, strict=True)):
+        counts = hashlib.sha256(np.ascontiguousarray(h.counts).data).hexdigest()
+        found.append((channel, h.pixel_min, h.pixel_max, counts))
+    return None if all(low == high for _, low, high, _ in found) else tuple(found)
 
 
 def _pixel_pairs(

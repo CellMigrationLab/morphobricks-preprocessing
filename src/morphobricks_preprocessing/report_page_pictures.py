@@ -43,11 +43,12 @@ from .mask_record import recorded_roles
 from .masks import FOLDER, MaskFile, MaskInventory
 from .masks.labels import check_labels
 from .masks.window import open_mask_windows
-from .planes import plane_layout, read_plane
+from .planes import plane_layout
 from .preview_render import png_bytes
 from .report_page_mask_shots import edge_window, follow_shots, middle, number_places, object_window
 from .report_page_model import LEFT_OUT, DrawnMask, PageInputs, Picture, Shot, scrub
 from .report_page_size import pixel_micrometres
+from .report_page_whole import StackMaxima, plane_shown
 from .source_content import current_content
 from .window_reader import WindowReader, cache_plan
 from .windows import Bounds, WindowLayoutError, read_window
@@ -159,10 +160,12 @@ class _Reader:
         masks: MaskInventory | None,
         verify: bool,
         memo: ContentMemo | None = None,
+        shots: Sequence[Shot] = (),
     ) -> None:
         self.entries = {e.relative_path: e for e in inputs.manifest.files}
         self.root, self.masks = root, masks
         self.verify, self.memory_limit = verify, inputs.manifest.settings.memory_limit
+        self.maxima = StackMaxima(shots, self.memory_limit)
         self.memo = memo or ContentMemo()  # an unchanged image is hashed once, however often read
         files = () if masks is None else masks.files
         self.mask_files = {(m.image, m.path): m for m in files}
@@ -186,7 +189,7 @@ class _Reader:
         mapping = entry.mapping
         layout = plane_layout(path, mapping)
         depth = mapping.index_of("Z")
-        z = None if depth is None else layout.shape[depth] // 2
+        z = None if depth is None or shot.maximum else layout.shape[depth] // 2
         t = shot.t if mapping.index_of("T") is not None else None
         height, width = (layout.shape[mapping.index_of(a)] for a in "YX")
         ids = list(entry.channel_ids)
@@ -205,10 +208,13 @@ class _Reader:
         few = any(0 < np.count_nonzero(on[0]) < LEAST for on in found)
         used = -1 if few else 0
         place, labels = replace(place, grid=grids[used]), [on[used] for on in found]
-        channels = self._channels(path, mapping, place, layout.dtype.itemsize)
+        if shot.maximum:
+            channels = self.maxima.shown(shot, entry, path, layout, (box, place.grid))
+        else:
+            channels = self._channels(path, mapping, place, layout.dtype.itemsize)
         self._same(entry, path, recorded, say("changed_while_read"))
         where = [f"{n} {i + 1}" for n, i in (("slice", z), ("time point", t)) if i is not None]
-        where += [part] if part else []
+        where = [say("maximum")] * shot.maximum + where + ([part] if part else [])
         size = pixel_micrometres(entry)
         across = None if size is None else size[1] * (box[3] - box[2])
         return _Read(channels, labels, ", ".join(where), across)
@@ -263,13 +269,8 @@ class _Reader:
         """Reduce channels read whole, one at a time."""
         found = []
         for c in place.channels:
-            channel = c if mapping.index_of("C") is not None else None
-            plane = read_plane(
-                path, mapping, z=place.z, c=channel, t=place.t, memory_limit=self.memory_limit
-            ).pixels[None]
-            found += read_shown(
-                lambda b, p=plane: p[:, b[0] : b[1], b[2] : b[3]], place.box, place.grid, 1024
-            )
+            at = {"z": place.z, "c": c if mapping.index_of("C") is not None else None, "t": place.t}
+            found += plane_shown(path, mapping, at, (place.box, place.grid), self.memory_limit)
         return tuple(found)
 
     def _same(self, entry: FileEntry, path: Path, recorded: Fingerprint, why: str) -> None:
@@ -553,11 +554,11 @@ def read_pictures(
     beyond :data:`MAX_READS`, while :data:`MAX_TOTAL_PNG` has room for it.
     """
     told = progress or (lambda *_: None)
-    reader = _Reader(inputs, Path(root), masks, verify, memo)
+    reader = _Reader(inputs, Path(root), masks, verify, memo, shots)
     pictures: dict[str, Picture] = {}
     read: dict[str, _Read] = {}
     spent = 0
-    for done, shot in enumerate(shots):
+    for done, shot in enumerate(reader.maxima.in_turn(shots)):
         told(done, len(shots), shot.path)
         reads = len(shot.channels) + len(shot.masks)
         cost = reads + bool(shot.centre and shot.masks) + (2 if reader.verify else 0)

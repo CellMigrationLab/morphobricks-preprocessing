@@ -21,6 +21,7 @@ from statistics import median
 from .image_check_limits import LEAST_STRUCTURE, LESS_SHARP_SHARE, REPEAT_LESS_SHARP_SHARE
 from .image_checks_model import CheckResult, Flag, result_of
 from .image_groups import (
+    STACK,
     Values,
     compared,
     few_reasons,
@@ -35,6 +36,7 @@ from .report_page_model import PageInputs
 LESS_SHARP, REPEAT = "image_less_sharp", "repeat_less_sharp"
 ONE_CHANNEL = "less_sharp_in_one_channel"
 FEWEST_REPEATS, SMALL_REPEATS = "few_repeats", "small_repeats"
+IN_SUM = "blur_in_sum"
 
 
 def sharpness(qc: ImageQc) -> float | None:
@@ -52,9 +54,15 @@ def sharpness(qc: ImageQc) -> float | None:
     return (near - 1 + qc.tenengrad / qc.normalized_variance) / (near - far)
 
 
+def _apart(inputs: PageInputs) -> dict[str, str]:
+    """Return why images are not compared. Nor is the sum of a Z-stack: a blur is not seen in it."""
+    reasons = single_images(inputs.manifest.files, inputs.manifest.image_type)
+    return {path: IN_SUM if why == STACK else why for path, why in reasons.items()}
+
+
 def sharpness_by_group(inputs: PageInputs) -> Values:
     """Return the sharpness of each image that can be compared, by group."""
-    reasons = single_images(inputs.manifest.files, inputs.manifest.image_type)
+    reasons = _apart(inputs)
     return measured(inputs, sharpness, reasons)
 
 
@@ -72,7 +80,7 @@ def focus_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
         return none
     settings = inputs.findings.intensity.settings
     images = [f.relative_path for f in inputs.manifest.files]
-    reasons = single_images(inputs.manifest.files, inputs.manifest.image_type)
+    reasons = _apart(inputs)
     groups = sharpness_by_group(inputs)
     large = {g: v for g, v in groups.items() if len(v) >= settings.min_images}
     valued = {path for values in groups.values() for path in values}

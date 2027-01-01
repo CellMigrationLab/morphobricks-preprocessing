@@ -1,0 +1,34 @@
+# Films that move, and time points that are there twice.
+
+unmade = """
+In {n:,} of {total:,} {total:film/films} the movement could not be measured: the time points look too different
+from each other, the image is smaller than 128 pixels, or this run did not read the whole film again."""
+
+[film_moves]
+title = "The picture moves in {n:,} of {total:,} {total:film/films}"
+found = """
+The whole picture lies elsewhere than at the first time point. The stage or the sample may have drifted. Cells
+that all go one way, or a sample that grows, look the same here."""
+steps = [
+    "Play the film: does everything move together, also what should stay still?",
+    "If it drifts, align the film before you measure speed or follow objects.",
+    "Look whether objects leave the image at one side.",
+]
+columns = ["film", "channel", "largest distance", "at time point"]
+note = """
+Distance from the first time point in % of the side of the image, in the channel that moves least; of a
+Z-stack, the sum of its slices. Named from {limit:g} %. This limit is provisional: a sample that changes its
+shape can come close to it without a drift. Movement up and down is not measured."""
+
+[time_point_twice]
+title = "{points:,} {points:time point/time points} repeat an earlier one, in {n:,} {n:film/films}"
+found = """
+They hold exactly the same values as an earlier time point. Two images differ at least by the noise of the
+camera, so one is a copy of the other: the film was joined or saved wrongly, or a missing time point
+was filled in."""
+steps = [
+    "Open the film at these time points and look in the original file whether they differ.",
+    "If they are copies, leave them out: nothing moves there, so speeds are too low.",
+]
+columns = ["film", "time point", "is a copy of"]
+note = "All channels, and all slices of a Z-stack, are the same. Empty time points are not counted."

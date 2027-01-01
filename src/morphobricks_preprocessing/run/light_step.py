@@ -42,7 +42,7 @@ def light_image(entry: FileEntry, group: str, copies: Mapping[str, SmallCopy] | 
         group,
         image_size(entry),
         tuple(entry.channel_ids),
-        volume=entry.image_kind == VOLUME,
+        volume=entry.image_kind == VOLUME and not copies,  # else the sum of its slices
         light=None if copies is None else {name: c.tiles for name, c in copies.items()},
     )
 

@@ -68,6 +68,7 @@ from .run.generation import published_path
 from .run_inputs import mask_unchanged
 from .run_inputs_error import RunInputsError
 from .signal_checks import FIELD, with_signal
+from .stack_sum import with_sums
 from .tissue_cores import recorded_cores
 from .validation import ValidationIssue
 from .versions import other_versions
@@ -112,6 +113,7 @@ def page_inputs(
     manifest = read_manifest(manifest_path)
     sha256 = file_sha256(manifest_path)
     qc, masks = rows
+    findings, qc = with_sums(findings, qc, run_report)
     return PageInputs(
         manifest=manifest,
         manifest_sha256=sha256,
@@ -384,7 +386,7 @@ def _page_from(
     qc = _qc_rows(output, manifest, rows.identities)
     report, note = _run_report(output, sha256)
     limits = _limits(output)
-    findings = _findings(manifest, rows, report, limits)
+    findings, qc = with_sums(_findings(manifest, rows, report, limits), qc, report)
     refusals, relationships = masks
     mask_states = mask_page(
         manifest,

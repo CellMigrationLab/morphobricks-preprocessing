@@ -99,7 +99,8 @@ Read it as a description, not a verdict:
   and outlines of another image that match by chance are not found, so look at the pictures too.
 - A warning is a reason to look at the images; it is not an error and corrects nothing.
 - "Not checked" beside a question means that an empty list says nothing about it:
-  brightness, saturation, uneven light and dark or empty slices are not checked in Z-stacks kept in 3-D.
+  the focus and exchanged channels are not checked in Z-stacks kept in 3-D, and brightness, uneven light and one field
+  twice only when all images are Z-stacks with the same number of slices.
   For a fluorescent stain, make a maximum projection, run preprocessing on it and read that page first; then go
   through the slices, as a projection can hide a lost one. For transmitted light, uneven light and the focus of
   a slice, a projection says nothing. Each movie is judged as a whole, and over time only its
@@ -140,8 +141,8 @@ Read it as a description, not a verdict:
   just above it, and asks whether a part is empty, or was masked or stitched. Zeros with almost nothing just above
   them look filled in by a program: the details count them, without a warning. Provisional.
 - **An image that is there twice**: the same file, the same pixels in another file (saved again, turned or
-  mirrored), or the same field imaged twice. Those in two conditions or repeats come first. Films, Z-stacks and
-  colour images are only compared as files. A repetitive staining or pattern (such as micropatterns) can make
+  mirrored), or the same field imaged twice. Those in two conditions or repeats come first. Films and
+  colour images are only compared as files, Z-stacks as files and by their field. A repetitive staining or pattern (such as micropatterns) can make
   different fields look alike and trigger this flag, or hide a real pair among the false ones: look at the two pictures.
 - **Focus**: an image with less than 60 % of the fine detail of the others of its repeat is named; with several
   channels, only when two of them or more are less sharp. A blur of about one pixel, or one that all images
@@ -203,7 +204,7 @@ Read it as a description, not a verdict:
   told apart. It is an observation: no image is corrected or left out, and the run goes on. With 10 to 29
   images it only looks for strong uneven light (a corner more than 30 % darker than the centre,
   provisional) and says that shadows were not judged. When the corners look over 75 % darker there, it says
-  that the light cannot be told from the sample. With fewer than 10 images, colour images or kept Z-stacks it says "not assessed" and why. Pixel values
+  that the light cannot be told from the sample. With fewer than 10 images or colour images it says "not assessed" and why. Pixel values
   are used as stored: a camera offset makes a shadow look weaker and can hide it. After a run that
   read only some of a repeat's images again, use `--mode full` to assess that repeat.
 - For the mask of a Z-stack, "Objects" and the first table give the different labels in the whole
@@ -215,6 +216,26 @@ Read it as a description, not a verdict:
   counted), and "Masks" says how many objects are on the first or the last slice. From 10 % of a
   condition's objects they have a card: their volumes are too small. That is normal when a part of a
   thicker sample was imaged on purpose.
+- **The slices of kept Z-stacks** are compared by their signal: the brightest pixels (99.8th percentile) above the
+  middle pixel. A card names slices with less than 40 % (`dark_slice_limit`) of the signal of the same slice at the
+  time points before and after (without time: of the slices above and below); Z-stacks whose first or last slice
+  has 50 % (`stack_end_limit`) or more of the signal of the brightest slice, so that a part of the sample may lie
+  outside; Z-stacks whose signal grows or fades 2-fold (`depth_change_fold_limit`) or more from the first to the
+  last slices; and slices with 1 % or more of their pixels at the highest value or cut off at 0. Loss of signal with
+  depth is only seen when the sample fills the Z-stack.
+- **The sum of the slices**: when all images of a run are kept Z-stacks with the same number of slices, the slices of each (of a film: those of
+  its middle time point) are added up while they are read. The light, the brightness of repeats and conditions,
+  the images unlike the others and the same field twice are then checked on these sums, with the limits
+  for plane images. A sum grows with the number of slices, so Z-stacks of different depth are not compared. The
+  focus is not judged: in a sum the slices out of focus hide a blur. The sums are not saved, and there
+  is no row for them in the tables.
+- **Films that move**: a card names films whose picture lies 8 % (`film_move_limit`) of the side of the image or
+  more away from the first time point, for films of single planes and of Z-stacks. A sample that grows, or cells
+  that all go one way, look the same as a stage that drifts. Another card names time points with exactly the
+  pixels of an earlier one.
+- **Order of imaging**: when the files hold the time they were taken, a card names repeats of 40 images or more
+  whose brightness changes 1.5-fold (`imaging_order_fold_limit`) or more from the first to the last images. Without
+  times, "What was not checked?" says so. A program that saved the files again may have changed the time.
 - In a run that keeps Z-stacks, "Z-stacks" lists the size, the planes, the Z step and its source of each,
   and says that every plane was read. Histograms, normalization and quality measures are not
   computed for them, so the other sections say what they leave out. The two pictures of a Z-stack

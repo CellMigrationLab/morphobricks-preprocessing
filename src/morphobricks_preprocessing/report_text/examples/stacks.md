@@ -76,7 +76,7 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 ## What should I look at first?
 
-6 things to check, the most serious first.
+8 things to check, the most serious first.
 
 - 1 of 8 slices repeat the one before (1 Z-stack)
 
@@ -88,15 +88,19 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - The distance between slices (Z step) differs (4 images)
 
+- The first or last slice still has much signal in 1 of 12 Z-stacks
+
+- The signal changes 2-fold or more with depth in 1 of 12 Z-stacks
+
 - Objects cut by the first or last slice: Cells, 9 of 99
 
 Before you compare conditions: each of these can look like a difference between conditions, or hide one.
 
-1 of 12 images is named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images. Most checks of single images were not made in this run.
+2 of 12 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-Looked for and not found: a mask file that does not fit its image
+Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0; a mask file that does not fit its image
 
-Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Is the signal too bright or cut off?; Which images are unlike the others?; Is any image there twice?
+Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
 **Details**
 
@@ -112,9 +116,13 @@ what was found | section | images | can look like a difference between condition
 
 5 | The distance between slices (Z step) differs | Are the Z step and time step the same in all imaging units? | 4 | yes
 
-6 | Objects cut by the first or last slice: Cells, 9 of 99 | Are my objects outlined and whole? | - | yes
+6 | The first or last slice still has much signal in 1 of 12 Z-stacks | Are my Z-stacks complete? | 1 | yes
 
-7 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
+7 | The signal changes 2-fold or more with depth in 1 of 12 Z-stacks | Are my Z-stacks complete? | 1 | yes
+
+8 | Objects cut by the first or last slice: Cells, 9 of 99 | Are my objects outlined and whole? | - | yes
+
+9 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
 
 The findings marked “note” are facts to know, not faults.
 
@@ -282,69 +290,199 @@ drug/day3/stack_5.ome.tif | 9 | 2 micrometres | image metadata | plane positions
 
 The Z step is read from the image metadata or stated by you, never guessed. Steps within 1% of each other count as the same; images and conditions with different steps are the warning different_z_steps (the run goes on). The slice positions (OME PositionZ) only tell whether the slices are evenly spaced: every distance within 5% of the mean.
 
-## Are my repeats and conditions imaged alike? ➖ Not checked
+## Are my repeats and conditions imaged alike? ➖ Partly checked
 
-Not checked: Z-stacks kept in 3-D have no such check. For a fluorescent stain, run preprocessing on their maximum projection; not for transmitted light. Brightness and background were not compared between the conditions: the images are Z-stacks.
+Looked for and not found: a large difference in brightness between the repeats of a condition (12 of 12 images). The settings of the microscope were not read, and no difference between conditions is judged here. Of each Z-stack, the sum of its slices is used. The focus of the repeats was not compared: the slices of a Z-stack that are out of focus hide a blur in their sum. The largest difference between the repeats of a condition is 1.15-fold (Tubulin, drug).
+
+Tubulin
+
+compared with the other repeats: alike 2.6× or more, up or down
+
+**Legend: Biological repeats compared with each other, Tubulin**
+
+How to read this
+
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
+
+For a figure legend
+
+Biological repeats compared with each other, Tubulin. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+
+This assumes: all repeats were imaged with the same settings, which this page cannot see: equal brightness does not prove it. Only then does a difference come from the staining or the biology.
 
 **Details**
 
 ### How bright the images of each condition are
 
-condition | pixel size | Z step
+condition | pixel size | Z step | Tubulin: middle brightness | Tubulin: brightest pixels
 
-DMSO | 0.5 x 0.5 µm, not recorded | 3 different values
+DMSO | 0.5 x 0.5 µm, not recorded | 3 different values | 1,815 | 5,916
 
-drug | 0.5 x 0.5 µm | 1 µm, 2 µm
+drug | 0.5 x 0.5 µm | 1 µm, 2 µm | 1,818 | 5,898
 
 Settings that differ between images, and the middle image's brightness. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
+Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
+
+The focus of the repeats was not judged everywhere: the slices of a Z-stack that are out of focus hide a blur in their sum.
+
+**Every value of the repeats (for image analysts)**
+
+### The largest difference in each condition and channel
+
+**Legend: Differences between the biological repeats**
+
+How to read this
+
+Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+
+For a figure legend
+
+Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, 1.5-fold or more; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+
+**Every comparison**
+
+condition | channel | measurement | fold | dimmest | brightest | flagged
+
+drug | Tubulin | brightest pixels | 1.15 | day2 (5,790) | day3 (6,676) | no
+
+DMSO | Tubulin | brightest pixels | 1.03 | day3 (5,915) | day1 (6,097) | no
+
+drug | Tubulin | middle brightness | 1 | day2 (1,816) | day3 (1,818) | no
+
+DMSO | Tubulin | middle brightness | 1 | day2 (1,814) | day1 (1,815) | no
+
+**Brightness of each image, by repeat**
+
+Tubulin
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Tubulin: middle brightness of each image**
+
+How to read this
+
+Each point is one image, over all its planes, by condition and, where described, biological repeat.
+
+For a figure legend
+
+Tubulin: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+
+condition | biological repeat | image | middle brightness | brightest pixels | warnings
+
+DMSO | day1 | DMSO/day1/stack_0.ome.tif | 1815 | 5790 | none
+
+DMSO | day1 | DMSO/day1/stack_3.ome.tif | 1815 | 6404 | none
+
+DMSO | day2 | DMSO/day2/stack_1.ome.tif | 1813 | 5941 | none
+
+DMSO | day2 | DMSO/day2/stack_4.ome.tif | 1815 | 5892 | none
+
+DMSO | day3 | DMSO/day3/stack_2.ome.tif | 1815 | 5940 | none
+
+DMSO | day3 | DMSO/day3/stack_5.ome.tif | 1815 | 5890 | none
+
+drug | day1 | drug/day1/stack_0.ome.tif | 1817 | 5793 | none
+
+drug | day1 | drug/day1/stack_3.ome.tif | 1817 | 6404 | none
+
+drug | day2 | drug/day2/stack_1.ome.tif | 1815 | 5675 | none
+
+drug | day2 | drug/day2/stack_4.ome.tif | 1818 | 5905 | none
+
+drug | day3 | drug/day3/stack_2.ome.tif | 1818 | 7462 | none
+
+drug | day3 | drug/day3/stack_5.ome.tif | 1818 | 5891 | none
+
+### All pixels of each repeat together
+
+No pooled values: Z-stacks are not in the histogram table.
+
+**Brightness of each repeat, by condition**
+
+No pooled values: Z-stacks are not in the histogram table.
+
 ## Is the light even across the image? ➖ Not checked
 
-Not checked: Z-stacks kept in 3-D have no such check.
+Not checked: fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light. Of each Z-stack, the sum of its slices is used.
 
 **Details**
 
-Not assessed (repeats day1, day2, day3; Tubulin): images kept as Z-stacks are not checked.
+Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
 ## Is every image in focus? ➖ Not checked
 
-Not checked: Z-stacks kept in 3-D have no such check.
+Not checked: the slices of a Z-stack that are out of focus hide a blur in their sum.
+
+## Is the signal too bright or cut off? ✅ Nothing to check
+
+Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0 (12 of 12 images). Whether the signal is too weak was not checked.
+
+This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
 **Details**
 
-No measure of single images was recorded: Z-stacks kept in 3-D have none.
-
-## Is the signal too bright or cut off? ➖ Not checked
-
-Not checked: Z-stacks kept in 3-D have no such check. For a fluorescent stain, run preprocessing on their maximum projection; not for transmitted light.
-
-**Details**
-
-- Pixels at 0: not looked for: there are no histograms to read it from.
+- Pixels at 0: counted in each slice of the Z-stacks. A camera of 10, 12 or 14 bits stops below the highest value of a 16-bit file: unless the file says so, its cut-off pixels are not found in Z-stacks.
 
 ## Which images are unlike the others? ➖ Not checked
 
-Not checked: Z-stacks kept in 3-D have no such check.
+Not checked: too few images in each biological repeat to compare one with the others. Of each Z-stack, the sum of its slices is used.
 
 **Details**
 
-No measure of single images was recorded: Z-stacks kept in 3-D have none.
+Tubulin
+
+dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged: 0 images
+
+**Legend: Tubulin: middle brightness of each image, compared within each condition**
+
+How to read this
+
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other.
+
+This assumes: most images of a repeat are good.
+
+For a figure legend
+
+Tubulin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+
+Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
 ## Is any image there twice? ➖ Partly checked
 
-Looked for and not found: the same file twice. Not looked for: the same pixels twice, and the same field twice. The reason: Z-stacks kept in 3-D have no such check.
+Looked for and not found: the same file twice, and the same field twice (11 of 12 images). Not checked in the others: another pixel size than the rest, or none known, so not compared with the rest (1 image). Of each Z-stack, the sum of its slices is used.
+
+This assumes: the bright spots of two different fields never lie in the same pattern.
+
+**Details**
+
+How the same field is looked for: images of one pixel size are compared by their bright spots, also moved, turned, or with only a part of the field in common. The share given for a pair is that of the larger image. Not found: a field imaged again mirrored or at another magnification, with its channels saved in another order, or with the channel that was compared exchanged for another; and most fields with less than about a third in common. A pair can also be missed when the image has few cells or spots. Images that were not compared with all the others are counted, with the reason. A repetitive staining or pattern (such as micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures.
 
 ## Are my Z-stacks complete? ⚠️ Please check
 
-1 of 8 slices repeat the one before (1 Z-stack). Not looked for: slices that are suddenly dark, and a sample that is cut at the top or the bottom of the stack. 12 Z-stacks, every slice read.
+3 things to check: 1 of 8 slices repeat the one before (1 Z-stack); the first or last slice still has much signal in 1 of 12 Z-stacks; the signal changes 2-fold or more with depth in 1 of 12 Z-stacks. 12 Z-stacks, every slice read.
+
+Tubulin through the slices1: drug/day3/stack_2.ome.tifthe other Z-stacks
+
+**Legend: Tubulin: signal of each slice**
+
+How to read this
+
+Each line is one Z-stack, from its first slice to its last. A sample that lies whole in the stack begins and ends low. Point at a line to see which Z-stack it is.
+
+For a figure legend
+
+Tubulin: signal of each slice. Each line is one Z-stack: the brightest pixels of each slice (99.8th percentile) above its middle pixel, the median of all time points. Orange, Z-stacks named by a check; grey, the others. n = 12 Z-stacks. No statistical test was performed.
 
 ### What to do
 
-- Open the Z-stack in the microscope's software or in Fiji and go through these slices: does the picture change?
+- 1 of 8 slices repeat the one before (1 Z-stack). Open the Z-stack in the microscope's software or in Fiji and go through these slices: does the picture change?
 
-- If the slices are copies, depth and volume there are not reliable. Export the images again from the original files, if you have them.
+- The first or last slice still has much signal in 1 of 12 Z-stacks. Look at the first and the last slice: do you see sharp structures there?
 
-This assumes: the number of slices in the files is that of the microscope.
+- The signal changes 2-fold or more with depth in 1 of 12 Z-stacks. Compare objects at the same depth only, or count and measure shapes instead of brightness.
+
+This assumes: the number of slices in the files is that of the microscope, and the whole sample was to be imaged.
 
 **Details**
 
@@ -352,9 +490,47 @@ This assumes: the number of slices in the files is that of the microscope.
 
 In 1 Z-stack, 1 of 8 slices have exactly the pixels of the slice before, all channels counted. Two slices differ at least by the noise of the camera, so one slice is a copy of the other: the focus may not have moved, a program wrote or filled in the slice twice, slices and time points were mixed up when the file was saved, or the file is one of a set and the others were not found. Images without noise, such as simulated or strongly processed ones, can also be alike.
 
+What to do next
+
+- If the slices are copies, depth and volume there are not reliable. Export the images again from the original files, if you have them.
+
 Z-stack | channel | slices like the one before | of | first
 
 DMSO/day2/stack_1.ome.tif | Tubulin | 1 | 8 | slices 5 and 6
+
+### The first or last slice still has much signal in 1 of 12 Z-stacks
+
+A sample that lies whole in the Z-stack is dim in the first and in the last slice. Here one of them has much of the signal of the brightest slice, so a part of the sample may lie outside. That is normal when you imaged a part of a thick sample on purpose.
+
+What to do next
+
+- If the sample is cut, do not compare volumes, heights or total signal: the missing part is not the same everywhere.
+
+- Next time, start above the sample and end below it.
+
+Z-stack | channel | first slice | last slice
+
+drug/day3/stack_2.ome.tif | Tubulin | 100 % | 1.2 %
+
+Signal of the first and the last slice in % of the brightest one, the median of all time points. Named from 50 %; this limit is provisional. Light from out of focus counts too, so a widefield Z-stack is named more easily, and so is an empty channel, whose noise is alike in all slices.
+
+### The signal changes 2-fold or more with depth in 1 of 12 Z-stacks
+
+From the first to the last slice the signal goes one way. Light is lost in thick samples, and bleaching during the Z-stack does the same. The sample can also really have more signal on one side.
+
+What to do next
+
+- Look at a side view of the Z-stack: do objects fade with depth, or are there fewer of them?
+
+- Next time, clear the sample, use a longer wavelength, or raise the light with depth.
+
+Z-stack | channel | first slices | last slices | change | with depth it gets
+
+drug/day3/stack_2.ome.tif | Tubulin | 1,436 | 20 | 72× | dimmer
+
+The middle value of the first 3 and of the last 3 slices. Named from 2-fold, when the signal goes the same way through the slices (rank correlation with depth of 0.85 or more). These limits are provisional. Which end is deep in the sample, the file does not say.
+
+Not found: a slice that is dark at two time points in a row, and in a Z-stack without time two dark slices in a row, the first and the last one.
 
 Neighbouring slices with exactly the same pixels: in 1 Z-stack. Empty slices, of one single value, are not counted, and neighbouring time points are not compared.
 
@@ -646,7 +822,7 @@ Each section marked “Not checked” or “Partly checked” says what could no
 
 Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Films: this run has none. Tissue: this run has no colour images.
 
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate and in which order the images were taken, a stage that drifts, how much of the range of the detector the signal uses, and signal lost with depth; blur in only part of an image (a gap between the cells gives the same values).
+No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate the images were taken, and how much of the range of the detector the signal uses; blur in only part of an image (a gap between the cells gives the same values); in which order the images were taken: the files hold no time.
 
 **Details**
 

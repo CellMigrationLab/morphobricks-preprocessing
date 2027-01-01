@@ -31,6 +31,11 @@ LABELS = {
     "clear_stain_limit": "Clear stain (separation)",
     "near_zero_limit": "Close to zero (grey levels)",
     "image_area_fold_limit": "Image area differs (fold)",
+    "dark_slice_limit": "Slice suddenly dark (share)",
+    "stack_end_limit": "Signal at a stack end (share)",
+    "depth_change_fold_limit": "Changes with depth (fold)",
+    "film_move_limit": "Film moves (share of side)",
+    "imaging_order_fold_limit": "Order of imaging (fold)",
 }
 """What each box is called."""
 

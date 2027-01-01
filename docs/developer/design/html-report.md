@@ -54,7 +54,7 @@ not checked?" are made from it, so nothing is listed twice.
 | 9 | Is the signal too bright or cut off? (`bright`) | | With a warning: the image cut off most, its cut pixels in orange |
 | 10 | Which images are unlike the others? (`unlike`) | | With a warning: the images beside a typical one |
 | 11 | Is any image there twice? (`twice`) | | With a warning: up to 5 pairs, side by side |
-| 12 | Does the brightness of my films stay the same? (`films`) | | With a warning: the brightness over time and three time points |
+| 12 | Are my films good from start to end? (`films`) | | With a warning: the brightness over time and three time points |
 | 13 | Are my Z-stacks complete? (`stacks`) | | none |
 | 14 | Do the masks belong to these images? (`masks`) | | The outlines on an image of each condition |
 | 15 | Are my objects outlined and whole? (`objects`) | | The outlines of each image, those named by a check in red |
@@ -143,6 +143,20 @@ size of the images (section 3b) when images differ.
   number, it says so, with the repeat they share: that points to something done to all of them (the microscope, or adding a drug). *Steady change*: the middle of the last three time points over that of the first three,
   2-fold (`film_change_fold_limit`) or more either way, with a rank correlation with time of 0.85 (`film_trend_limit`) or
   more. The size alone would name a recording that only goes up and down; the cause is never named.
+- **Movement and copies** (`report_page_moves`, `slices_and_time`): `image_moves` lays the 64 x 64 small
+  copy of each time point on that of the first one (of a Z-stack: of the sum of its slices). Named from 8 % of the
+  side (`film_move_limit`) in the channel that moves least: a sample that changes its shape can
+  come close to it. A time point under 0.5 alike to the last good one has no distance, and a film with more than half
+  of these is "not measured". A time point is a copy of an earlier one when its histograms (planes) or
+  the SHA-256 of all its slices (Z-stacks) are equal.
+- **The sum of the slices** (`stack_sum`): in a run of kept Z-stacks only, all with the same number of slices, light, brightness of the repeats and
+  conditions, images unlike the others and the same field twice are read from the sum of the slices, by the code and
+  the limits for plane images. Tried on made Z-stacks with and without faults and on real ones: the sums found every made
+  fault, and named fewer healthy images than the same check names when these are flat. Not used for the focus: blurs of 1.5 to 6 pixels were not found. Pixels at the highest value
+  are counted in the slices. A mixed run has no sums, as a sum cannot be compared with a plane.
+- **Order of imaging** (`report_page_order`): the brightest pixels of the last fifth of a repeat's images over the
+  first, 1.5-fold (`imaging_order_fold_limit`) with a rank correlation of 0.4, from 40 images: with 30 the
+  usual differences between wells name 5 % of ordinary repeats, with 40 3 %. It finds large changes only.
 - **A camera's limit** (`camera_limit`; same decision, provisional). A plane whose highest value is
   exactly 1,023, 4,095 or 16,383, with 5 (`LEAST_PIXELS`) pixels or more at it and more than 3 (`PILE`)
   times the mean number at each of the 16 (`BELOW`) values below, in an image without any higher value,
@@ -490,13 +504,18 @@ of plane images has none of it.
   leave out and are never green; so do the map of the images, the map of the repeats and the
   plot of *Conditions*.
 - **Pictures:** the run's own (`volume_pictures`: one plane, the nearest the middle with a mask,
-  and the maximum over Z, at t = 0, per channel) with their own labels; none is read for the page.
+  and the maximum over Z, at t = 0, per channel) with their own labels; none is read for this section.
   One Z-stack per condition first, then by path, all of a stack's pictures or none, within section
   7's limits (320 kB each; 2.4 MB with the page's other pictures). The room is shared: the more
   pictures, the smaller each (at least 20 kB, and 6 kB for the first stack of each condition),
   reduced again when over. A stack
   without pictures gives the reason. They are the first left out over the page limit.
-- **After the mask step** the pictures are taken from the page being replaced: they are in no
+- **Z-stacks a check names** (unlike the others, there twice, cut off) are shown in the section of that
+  check by the figure of plane images, each as its maximum projection at the time point the sum is of (cut
+  off: the one with most such pixels). These are read for the page (`report_page_whole`), slice by slice,
+  each Z-stack once for all its pictures, whole slices within the memory limit; one that cannot be read says why,
+  beside its name.
+- **After the mask step** the pictures of this section are taken from the page being replaced: they are in no
   other output file, and making them again would read every plane. Only a page naming the same
   manifest is used, and only a PNG with the SHA-256 that page lists. A picture drawn with a mask
   file since refused or changed is dropped, with the reason. Without such a page, the page says
@@ -515,6 +534,12 @@ of plane images has none of it.
   are 10 % (`cut_objects_limit`) of the objects of a condition or more. Stacks are often cut on
   purpose, so the text says so. The mask step's own records hold the counts
   (`ImageSums`, version 2: older ones are read again once); `mask_relationships.json` does not.
+- **The signal of each slice** (`report_page_slices`): `plane_series` takes at most 125,000 pixels of each slice
+  while the read check has it (99.8th percentile minus median, and the shares at the highest value and at 0).
+  *Suddenly dark*: under 0.4 (`dark_slice_limit`) of the lower of the two neighbours in time, or in depth without
+  time. Slices made 3 times dimmer are found in 85 to 100 %.
+  *Cut ends*: 0.5 (`stack_end_limit`) of the brightest slice. *Depth*: the rule of the films, along Z
+  (`depth_change_fold_limit`).
 
 ## 8. Visual kit, security and size
 

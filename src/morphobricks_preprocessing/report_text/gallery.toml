@@ -18,6 +18,7 @@ outlined = " {colour} lines, outlines of {mask}."
 tinted = " {colour}, area outside {mask}."
 masked_out = " · {colour}: left out by the mask"
 tints = ["Blue", "Green"]
+maximum = " Each picture is the maximum projection of a Z-stack: the brightest value through its slices."
 cut_at = " Red, pixels at the highest value ({value})."
 cut_at_zero = " Red, pixels at 0."
 n_films = " n = {n} {n:film/films}."

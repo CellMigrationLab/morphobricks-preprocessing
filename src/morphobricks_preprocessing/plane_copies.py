@@ -12,7 +12,7 @@ Nothing is judged and no exit code depends on it. Pure: arrays in, counts out.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -82,6 +82,23 @@ class PlaneCopies:
             if digest is not None and digest == self._found[c, t, z + 1]:
                 places.setdefault(c, []).append((t, z))
         return tuple(ChannelCopies(c, len(at), pairs[c], *at[0]) for c, at in places.items())
+
+    def repeated(self) -> list[list[int]]:
+        """Return each time point whose every slice is that of an earlier one: ``[t, earlier]``.
+
+        One in which every slice holds a single value is empty, and never counted.
+        """
+        times: dict[int, list[tuple]] = {}
+        for (c, t, z), digest in sorted(self._found.items(), key=lambda item: item[0]):
+            times.setdefault(t, []).append((c, z, digest))
+        return same_times({t: tuple(v) for t, v in times.items() if any(d for *_, d in v)})
+
+
+def same_times(keys: Mapping[int, object]) -> list[list[int]]:
+    """Return each time point with the key of an earlier one, as ``[t, the first such]``."""
+    first: dict[object, int] = {}
+    found = [[t, first.setdefault(key, t)] for t, key in sorted(keys.items())]
+    return [pair for pair in found if pair[0] != pair[1]]
 
 
 def copies_data(copies: Sequence[ChannelCopies]) -> list[list[int]]:

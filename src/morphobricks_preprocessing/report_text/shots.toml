@@ -5,3 +5,8 @@ at_zero = "{share} of the pixels at 0, in red"
 saturated = "saturated, in red: {share}"
 tissue = "tissue covers {share} of the image"
 doubt = "{channel} of {place}: {distance:.1f} times the usual spread away from itself"
+
+# The same for a Z-stack with slices cut off.
+[in_a_slice]
+high = "{share} of the pixels of one slice at the highest value, in red"
+zero = "{share} of the pixels of one slice at 0; a maximum projection does not show them"

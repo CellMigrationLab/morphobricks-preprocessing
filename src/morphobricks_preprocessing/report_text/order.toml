@@ -1,0 +1,27 @@
+# Brightness in the order the images were taken.
+
+ways = ["dimmer", "brighter"]
+axis = "{BRIGHTEST_AXIS}"
+aria = "Brightest pixels of each image in the order of imaging"
+columns = ["time", "image", "brightest pixels"]
+how = "Each point is one image, the first taken at the left. A cloud that climbs or falls follows the order."
+order_legend = """
+**{channel} of {repeat} in the order of imaging.** The brightest pixels (99.8th percentile) of each image.
+n = {n:,} images. No statistical test was performed."""
+
+[card]
+title = "The brightness follows the order of imaging: {channels}, in {repeats}"
+found = """
+The images taken last are brighter or dimmer than those taken first. The lamp or laser may have changed, the
+stain may fade, or the sample dried. If the conditions were imaged one after the other, it can also be the
+difference between them: the two cannot be told apart."""
+steps = [
+    "Look which conditions were imaged first and last: a difference between them can come from the order alone.",
+    "Compare the controls taken early with those taken late: they should be alike.",
+    "Next time, image the conditions in a mixed order, and let the lamp or laser warm up.",
+]
+columns = ["biological repeat", "channel", "images", "first fifth", "last fifth", "the last are"]
+note = """
+The middle value of the brightest pixels in the first and in the last fifth of the images. Named from
+{fold:g}-fold with a rank correlation of {trend:g} or more, in repeats of {fewest} images or more. These limits are provisional. The time is
+the one in the file; a program that saved the file again may have changed it."""

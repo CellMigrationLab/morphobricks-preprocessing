@@ -39,6 +39,7 @@ CAUSES = (
     ("mask_without_outline", "outlines_without_partner", "pairs"),
     ("mask_without_outline", "outline_number_unlike_others", "images"),
     ("dark_time_point", "time_points_without_outline", "pairs"),  # an image and a time point
+    ("dark_slice", "time_points_without_outline", "pairs"),
 )
 """The codes (``About.code``) of a cause and of its consequence; never in a circle."""
 

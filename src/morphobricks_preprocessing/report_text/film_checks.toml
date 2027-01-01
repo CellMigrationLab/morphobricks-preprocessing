@@ -1,6 +1,8 @@
 # The findings on films: dark time points, and signal that changes slowly.
 
 films = "films"
+moves_title = "Does the picture stay in place?"
+brightness_title = "Does the brightness stay the same?"
 all = "All"
 became = ["dimmer", "brighter"]
 every_film = "every film"
@@ -11,7 +13,7 @@ together = """
 done to all of them (the microscope, or adding a drug), not to one sample. """
 not_seen = """
 Not found by this check: two dark time points in a row, a dark first or last time point, a
-blurred one, time points that repeat earlier ones, and any in a film of fewer than {least_odd} time
+blurred one, and any in a film of fewer than {least_odd} time
 points. Play each film."""
 dark_title = """
 {points:,} {points:time point/time points} darker than the one before and after, in {where}"""

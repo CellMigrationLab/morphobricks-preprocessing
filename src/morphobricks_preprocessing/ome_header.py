@@ -7,6 +7,8 @@ Moved from ``metadata.py``; the names are read by :func:`.zarr_input.read_channe
 from __future__ import annotations
 
 import logging
+import re
+from datetime import datetime
 from xml.etree import ElementTree
 
 import tifffile
@@ -37,6 +39,24 @@ def ome_details(tif: tifffile.TiffFile) -> dict:
         "raw_channel_names": raw_channel_names(raw),
         "significant_bits": int(bits) if bits and bits.isdigit() else None,
     }
+
+
+def acquired(tif: tifffile.TiffFile) -> str | None:
+    """Return when the image was taken, as its header says it: ISO 8601, or None.
+
+    The ``AcquisitionDate`` of its first OME image, else the ``DateTime`` of its first page, which
+    a program that saves the file again may set to its own time.
+    """
+    page, found = tif.pages[0], None
+    if tif.is_ome:
+        found = re.search(r"<(?:\w+:)?AcquisitionDate>\s*([^<]+?)\s*<", tif.ome_metadata or "")
+    tag = getattr(page, "tags", {}).get("DateTime")
+    text = found[1] if found else str(tag.value) if tag else ""
+    text = re.sub(r"^(\d{4}):(\d\d):(\d\d)", r"\1-\2-\3", text)
+    try:
+        return datetime.fromisoformat(text).replace(tzinfo=None).isoformat()
+    except ValueError:
+        return None
 
 
 def _local_name(tag: str) -> str:

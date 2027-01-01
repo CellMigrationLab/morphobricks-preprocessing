@@ -29,6 +29,7 @@ from .report_page_design import named
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_model import LEFT_OUT, About, Action, PageInputs, Part
 from .report_page_size import size_cells
+from .report_page_slices import NOT_SEEN, slices_figure
 from .report_page_volume_pictures import ISLAND, picture_data
 
 say = texts("volumes")
@@ -75,7 +76,9 @@ def stacks_part(inputs: PageInputs, figures: object = None) -> Part:
     details += _pictures(inputs, stacks)
     data = json_island(picture_data(inputs.stacks, inputs.pictures))
     details += f'<script type="application/json" id="{ISLAND}">{data}</script>'
-    return Part(say("every_plane_read", n=len(stacks)), details=details)
+    figure, more = slices_figure(inputs)
+    more += note_html(NOT_SEEN) if more or figure else ""
+    return Part(say("every_plane_read", n=len(stacks)), figure, details=more + details)
 
 
 def _row(inputs: PageInputs, entry: FileEntry) -> tuple:

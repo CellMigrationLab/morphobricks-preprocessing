@@ -48,10 +48,13 @@ How a section says its answer, the first list, and what was not checked.
 - `nothing_first.2`: Apart from this, no check found anything to look at.
 - `only_checked`: This says nothing about what was not checked.
 - `all_done`: Every check of this page was made on every image. Each section says what its checks cannot see.
+- `most_unmade`: Most checks of single images were not made in this run.
 - `named_images.all`: Every image is named by a check of single images or masks ([images]).
 - `microscope.uneven_light`: clean the camera window and the objective if the shape is a spot or a ring, take an image without a sample with the same settings, and level the dish or slide.
 - `microscope.signal_cut_at_zero`: raise the offset of the detector until the empty background is above 0, and collect more light where the signal is weak.
 - `microscope.repeat_less_sharp`: check the focus before each repeat.
+- `microscope.dark_slice`: check the shutter, the lamp or laser, and that the Z drive had time to settle.
+- `microscope.film_moves`: let the stage and the dish settle before the film, and use a drift correction if there is one.
 
 ## common.toml
 
@@ -70,7 +73,6 @@ Words used in more than one part of the page: chips, tables, and small notes.
 - `single_repeat.1`: , biological repeat '[single]'
 - `points_summary`: The 3 [unit] are too many to draw one by one. For each repeat: a line from the lowest to the highest value, a bar for the middle half, a short line at the middle value; as points only what a check names.
 - `points_flagged_left_out`: 3 flagged [unit] are not drawn; the tables list them.
-- `no_rows`: No pooled values: the histogram table has no rows.
 - `partial`: No pooled values for this repeat: the channel is missing in some of its images. A later step asks whether to use only the images that have it.
 - `less_1`: less than 1 %
 - `shown_smaller`: shown smaller, at [width] × [height] pixels, to keep the page small
@@ -79,6 +81,8 @@ Words used in more than one part of the page: chips, tables, and small notes.
 - `chunks_note`: Programs usually leave out empty regions: a part that is not stored reads as one fixed value (in a mask, the background). An interrupted copy or download also loses parts: if the image was copied, compare its number of files and bytes with the original's.
 - `stacks_title`: Can every slice of the Z-stacks be read?
 - `how_to_read.2`: How to read this, and what it assumes
+- `stacks_unchecked`: Z-stacks kept in 3-D have no such check
+- `brightest_axis`: brightest pixels (grey levels)
 
 ## cores.toml
 
@@ -98,13 +102,17 @@ The card on the numbers of tissue cores.
 Why a question was not looked at in every image, after "Not checked: ".
 
 - `zarr`: (OME-Zarr: make it in another program, such as Fiji)
+- `but_sums`: , unless all images are Z-stacks with the same number of slices
+- `no_sum`: the slices of a Z-stack could not be added up, most often for want of memory
 - `few_units`: there are too few wells or dishes to compare
 - `light`: this run holds no check of the light
 - `no_highest`: the values of a channel have no fixed highest value (decimal numbers), or it has no pixels
 - `decimal`: decimal numbers have no highest value
 - `short_films`: a film needs [least_odd] time points or more with a known brightness
-- `slices`: this run did not record whether neighbouring slices are the same
+- `slices`: This run did not record its slices: run preprocessing again.
+- `stack_films`: films of Z-stacks are only checked for movement and dark slices
 - `mask_step`: run the mask step to check the mask files
+- `on_projection`: . For a fluorescent stain, run preprocessing on their maximum projection[zarr]; not for transmitted light
 - `no_count`: a mask file could not be counted
 - `tissue`: the share of tissue was not measured in every image
 - `only_one`: only one image: there is nothing to compare it with
@@ -126,6 +134,7 @@ Z-stacks: copied slices, and objects cut by the first or last slice.
 
 - `copies_not_known`: Whether neighbouring slices hold exactly the same pixels is not known: run preprocessing again to see it.
 - `no_z_stack`: no Z-stack
+- `time_point`: , time point [t]
 
 ## design.toml
 
@@ -205,6 +214,7 @@ The text "For a figure legend" under each plot, as a paper gives it: a title, th
 
 The findings on films: dark time points, and signal that changes slowly.
 
+- `brightness_title`: Does the brightness stay the same?
 - `together`: [of] are time point [label][where]. The same time point in several films points to something done to all of them (the microscope, or adding a drug), not to one sample.
 - `projections`: The images are Z projections, which hide slices lost at other time points: go through the slices of the original stacks before you use the rest of these films.
 - `from_limit`: A film is named from 3-fold.
@@ -220,9 +230,9 @@ The card with the pictures and graphs of the films.
 
 - `no_graph`: No brightness over time: not recorded.
 - `films_left_out`: 3 of 3 films are shown, from as many conditions and repeats as there is room for; the others are named below.
-- `stacks_not_shown`: Films of Z-stacks are not shown here, and their brightness over time was not checked.
+- `stacks_not_shown`: Films of Z-stacks are not shown here; their dark slices are in the section on Z-stacks.
 - `not_shown`: Not shown: 3 films
-- `only_stacks`: Films of Z-stacks are not shown here, and their brightness over time was not checked.
+- `only_stacks`: Films of Z-stacks are not shown here; their dark slices are in the section on Z-stacks.
 
 ## front.toml
 
@@ -255,6 +265,7 @@ The pictures: the words over and under each, and the text for their figure legen
 - `not_shown`: Not shown: [reason].
 - `tinted_outside`: tinted outside
 - `tints.1`: Blue
+- `maximum`: Each picture is the maximum projection of a Z-stack: the brightest value through its slices.
 - `cut_at_zero`: Red, pixels at 0.
 
 ## identity.toml
@@ -307,8 +318,10 @@ The section on uneven light and fixed shadows.
 The findings on signal cut off at 0, and what the checks of single images found in each image.
 
 - `blurred_repeat`: [names] look less sharp than the other repeats in [channels]
+- `z_stacks_in_3d`: Z-stacks kept in 3-D
 - `zeros_columns.3`: pixels at 0
 - `zeros_note`: Named from [zero_share] of the pixels. This limit is provisional. A film counts as one image.
+- `zeros_no_histograms`: not looked for: there are no histograms to read it from.
 - `zeros_look`: 3 images to look at.
 - `zeros_decimal`: Not looked for in [those].
 - `decimal`: decimal numbers
@@ -363,7 +376,7 @@ What each section on single images shows.
 - `of_projection`: The images are projections: this holds for the projection only. A mean or a sum hides pixels that were cut off in the Z-stack.
 - `both_ends`: Pixels are cut off at both ends: the contrast may have been stretched when the files were saved. Look for the original files.
 - `no_standard`: [where]: more than half of these images would be named, so what is usual there is not known and none is. The images of this condition and repeat differ much from each other: is that expected?
-- `twice_some`: [shown] of 3 pairs shown; all are in the Details.
+- `twice_some`: [shown] of 3 pairs shown; the names of the others
 - `one_channel`: Less sharp in one channel only
 
 ## imaging.toml
@@ -380,6 +393,7 @@ How each condition was imaged, and backgrounds that differ.
 - `one_stack`: is a Z-stack and was
 - `several_stacks`: are Z-stacks and were
 - `stacks_left_out`: [stacks] of 3 images [left] left out when brightness and background were compared.
+- `not_compared`: Brightness and background were not compared between the conditions: [these] Z-stacks.
 - `background`: Background of [channel] (darkest pixels): [shown]; its brightest pixels: [most]
 - `background_note`: Listed when every image of one condition has a brighter background than every image of another, and the middle image at least 3 times brighter. Not listed: a difference of 3 % or less of the bright range, or of a few grey levels. Conditions with fewer than 3 images are not compared.
 - `background_found`: The darkest pixels of an image are taken as its background. Where the sample fills the image, they are sample. In the middle images,
@@ -419,6 +433,7 @@ Uneven light and fixed shadows, for the page and for discovery_report.txt.
 - `report_html`: in report.html
 - `repeat_images`: the images of repeat [group]
 - `why.colour_images`: colour (RGB) images are not checked
+- `why.z_stacks`: images kept as Z-stacks are not checked
 - `why.small_images`: the images are under [min_side] pixels wide or high
 - `why.images_not_read`: images were taken over from an earlier run without reading them again. To check them, run again and recompute everything (command line: --mode full)
 - `why.same_scene`: every image is bright at the same place, so the light cannot be told from the sample. This happens with one position imaged many times, a reflection, or a sample always in the middle. A shadow may be there: look at a few images
@@ -497,8 +512,10 @@ The image measures (image_qc.csv), in the details of two sections.
 
 - `blocks`: Some planes were read in blocks; their measures are those of the whole plane.
 - `blank_recorded_reasons`: Blank, with the recorded reasons:
+- `no_measure`: No measure of single images was recorded: Z-stacks kept in 3-D have none.
 - `no_plane_value`: No plane has a value.
 - `qc_plot_squares`: Squares are planes read in blocks; their values are those of the whole plane.
+- `plane_place`: slice [z], time point [t]
 
 ## more.toml
 
@@ -517,6 +534,24 @@ What no check can tell, and the files, versions and settings of the run.
 - `settings_recorded`: Settings recorded
 - `output_files`: Output files
 
+## moves.toml
+
+Films that move, and time points that are there twice.
+
+- `unmade`: In 3 of 3 films the movement could not be measured: the time points look too different from each other, the image is smaller than 128 pixels, or this run did not read the whole film again.
+- `film_moves.title`: The picture moves in 3 of 3 films
+- `film_moves.found`: The whole picture lies elsewhere than at the first time point. The stage or the sample may have drifted. Cells that all go one way, or a sample that grows, look the same here.
+- `film_moves.steps.1`: Play the film: does everything move together, also what should stay still?
+- `film_moves.steps.2`: If it drifts, align the film before you measure speed or follow objects.
+- `film_moves.steps.3`: Look whether objects leave the image at one side.
+- `film_moves.columns.3`: largest distance
+- `film_moves.note`: Distance from the first time point in % of the side of the image, in the channel that moves least; of a Z-stack, the sum of its slices. Named from 3 %. This limit is provisional: a sample that changes its shape can come close to it without a drift. Movement up and down is not measured.
+- `time_point_twice.title`: 3 time points repeat an earlier one, in 3 films
+- `time_point_twice.found`: They hold exactly the same values as an earlier time point. Two images differ at least by the noise of the camera, so one is a copy of the other: the film was joined or saved wrongly, or a missing time point was filled in.
+- `time_point_twice.steps.1`: Open the film at these time points and look in the original file whether they differ.
+- `time_point_twice.steps.2`: If they are copies, leave them out: nothing moves there, so speeds are too low.
+- `time_point_twice.note`: All channels, and all slices of a Z-stack, are the same. Empty time points are not counted.
+
 ## objects.toml
 
 The number of outlines per image, and images with few of them.
@@ -532,6 +567,23 @@ The number of outlines per image, and images with few of them.
 - `few_sizes`: The images differ in size, and a smaller image can hold fewer [names].
 - `few_border`: Where the image border cuts most outlines, larger or stitched images would show more whole ones. A cut outline still gives brightness; its size and shape are those of a part only.
 - `how_counted_times`: In a film, each time point is counted; the middle value is used.
+
+## order.toml
+
+Brightness in the order the images were taken.
+
+- `aria`: Brightest pixels of each image in the order of imaging
+- `how`: Each point is one image, the first taken at the left. A cloud that climbs or falls follows the order.
+- `order_legend`: **[channel] of [repeat] in the order of imaging.** The brightest pixels (99.8th percentile) of each image. n = 3 images. No statistical test was performed.
+- `card.title`: The brightness follows the order of imaging: [channels], in [repeats]
+- `card.found`: The images taken last are brighter or dimmer than those taken first. The lamp or laser may have changed, the stain may fade, or the sample dried. If the conditions were imaged one after the other, it can also be the difference between them: the two cannot be told apart.
+- `card.steps.1`: Look which conditions were imaged first and last: a difference between them can come from the order alone.
+- `card.steps.2`: Compare the controls taken early with those taken late: they should be alike.
+- `card.steps.3`: Next time, image the conditions in a mixed order, and let the lamp or laser warm up.
+- `card.columns.4`: first fifth
+- `card.columns.5`: last fifth
+- `card.columns.6`: the last are
+- `card.note`: The middle value of the brightest pixels in the first and in the last fifth of the images. Named from 3-fold with a rank correlation of 3 or more, in repeats of [fewest] images or more. These limits are provisional. The time is the one in the file; a program that saved the file again may have changed it.
 
 ## outline_checks.toml
 
@@ -599,7 +651,7 @@ The frame of the page: title, the notes on size and the failure page.
 
 The figure "typical beside worst" of every check of single images.
 
-- `some_shown`: [shown] of 3 shown; all are in the Details.
+- `some_shown`: [shown] of 3 shown; the names of the others
 - `titles.tissue`: Images with much less tissue than the others
 - `typical.condition`: One of another repeat, to compare
 - `typical.other`: One of another condition, to compare
@@ -613,6 +665,7 @@ The notes on a picture that is missing or was reduced.
 - `changed`: changed since the run read it
 - `changed_while_read`: changed while it was read
 - `small_objects`: small objects can be missing in this reduced picture
+- `too_large`: its maximum projection needs about [needed] of memory, more than the memory limit
 - `over_size`: its picture is over the size limit
 - `not_readable`: not readable
 
@@ -678,12 +731,18 @@ The questions of the report page, by the key of report_page_sections.SECTIONS: t
 - `steps.checks.z`: a difference in Z step or number of slices
 - `steps.checks.t`: a difference in time step or number of time points
 - `alike.checks.focus`: a repeat less sharp than the others
+- `alike.checks.order`: a brightness that follows the order of imaging
 - `light.checks.shadows`: a fixed shadow
 - `unlike.checks.unlike`: an image unlike the others of its repeat
-- `films.gap`: Drift, focus and repeated time points were not looked for.
+- `films.gap`: Focus was not compared over time.
 - `films.checks.time`: a film with a dark time point or a steady change of brightness
-- `stacks.gap`: Signal lost with depth was not checked.
+- `films.checks.moves`: a picture that moves
+- `films.checks.twice`: a time point that repeats an earlier one
+- `stacks.gap`: Signal lost with depth is only seen when the sample fills the Z-stack.
 - `stacks.checks.copies`: a slice that copies the one before
+- `stacks.checks.dark`: a slice suddenly dark
+- `stacks.checks.ends`: much signal in the first or last slice
+- `stacks.checks.depth`: a signal that changes with depth
 - `files.title`: Which files, versions and settings were used?
 
 ## shots.toml
@@ -692,6 +751,8 @@ The score written under the picture of an image a check names.
 
 - `at_zero`: [share] of the pixels at 0, in red
 - `doubt`: [channel] of [place]: 3 times the usual spread away from itself
+- `in_a_slice.high`: [share] of the pixels of one slice at the highest value, in red
+- `in_a_slice.zero`: [share] of the pixels of one slice at 0; a maximum projection does not show them
 
 ## size.toml
 
@@ -725,6 +786,31 @@ The card on the size of the images and of their pixels.
 - `projection_named`: the names of 3 of 3 files say that they are projections; how they were made is not recorded
 - `size_not_recorded`: not recorded, or not a plane image
 
+## slices.toml
+
+The slices of the Z-stacks: suddenly dark, cut ends, signal with depth, cut-off pixels.
+
+- `all_at`: , all at time point [t]
+- `map`: Signal of each slice at each time point
+- `map_how`: Each square is one slice at one time point; its blue says how much signal it has (scale above). A framed square is a slice suddenly dark. A frame that fills a column is a whole time point that is dark.
+- `map_legend`: **Signal of each slice over time, [channel] of [name].** The brightest pixels of each slice (99.8th percentile) above its middle pixel. Shown is the Z-stack with most dark slices: 3 slices here. No statistical test was performed.
+- `square_dark`: [share] of its neighbours
+- `dark_slice.title`: 3 slices are suddenly dark[when], in 3 of 3 Z-stacks
+- `dark_slice.found`: These slices have far less signal than the same slice at the time points before and after, or, in a Z-stack without time, than the slices above and below. The light or the shutter may have failed, or the slice was not saved. It can also be real, such as cells that flash or a gap between two layers: look before you decide.
+- `dark_slice.steps.1`: Open the Z-stack at these slices: are they dark or empty, while those beside them are not?
+- `dark_slice.steps.2`: If they are faulty, leave these time points out of what you measure over time: volume, movement and brightness are wrong there. A maximum projection hides the fault.
+- `dark_slice.steps.3`: If many Z-stacks have dark slices at the same time point, something was done to all of them then.
+- `dark_slice.columns.5`: signal against its neighbours
+- `dark_slice.note`: Named under 3 % of the signal of both neighbours (the lower one); the first and the last time point have only one neighbour. This limit is provisional. Not found: a slice that is dark at two time points in a row, and in a Z-stack without time two dark slices in a row, the first and the last one.
+- `slice_cut_off.title`: Slices with pixels cut off at the highest value or at 0, in 3 of 3 Z-stacks
+- `slice_cut_off.found`: A pixel at the highest value was brighter than the file can say; one at 0 was darker. Both hold no measurement.
+- `slice_cut_off.steps.1`: Do not compare brightness in these slices.
+- `slice_cut_off.steps.2`: If many pixels are at 0, look whether a program took the background off: then the weak signal is gone too.
+- `slice_cut_off.steps.3`: Next time, use less light where pixels are at the highest value, and a higher detector offset where they are at 0.
+- `slice_cut_off.columns.5`: which slices
+- `slice_cut_off.columns.6`: most pixels in one slice
+- `slice_cut_off.note`: Named from 3 % of the pixels of a slice at the highest value, or 3 % at 0 with other dark pixels just above it. At most 125,000 pixels of each slice are counted, evenly spread.
+
 ## source.toml
 
 Why something the page would show is missing.
@@ -735,7 +821,6 @@ Why something the page would show is missing.
 - `no_such_mask`: no mask of the published description has this source type
 - `file_changed`: the file changed, or is missing, since the run recorded it
 - `check_of_earlier`: the check on record is of an earlier file or declaration
-- `no_pooled_because`: No pooled values: [reason]
 - `limits_not_recorded`: Not shown: the run manifest does not record the limits of the checks.
 - `other_versions`: Not shown: the run was made with [versions], so findings computed now would not be the run's. Run preprocessing again to see them.
 
@@ -785,10 +870,16 @@ The words in and under the plots: images, films, repeats and the map.
 - `square`: [what] [value]: 3× its condition's middle
 - `square_none`: no value: [what]
 - `square_few`: [what] [value]: too few grey levels to compare
-- `time_step`: (every [step])
-- `films_axis`: brightest pixels (grey levels)
-- `films_legend`: **[channel]: brightness of each film over time.** Each line is one film: the 99.8th percentile of all pixels of [channel] at each time point. Orange, films named by a check; grey, the others. n = 3 films[drawn]. No statistical test was performed.
 - `films_drawn`: ([shown] drawn)
+- `time_step`: (every [step])
+- `films.legend`: **[channel]: brightness of each film over time.** Each line is one film: the 99.8th percentile of all pixels of [channel] at each time point. Orange, films named by a check; grey, the others. n = 3 films[drawn]. No statistical test was performed.
+- `stacks.aria`: [channel]: signal of each slice of each Z-stack
+- `stacks.axis`: signal (grey levels)
+- `stacks.legend`: **[channel]: signal of each slice.** Each line is one Z-stack: the brightest pixels of each slice (99.8th percentile) above its middle pixel, the median of all time points. Orange, Z-stacks named by a check; grey, the others. n = 3 Z-stacks[drawn]. No statistical test was performed.
+- `moves.aria`: How far each film moves from its first time point
+- `moves.axis`: distance from the first time point (% of the image)
+- `moves.columns.3`: distance in % of the side of the image
+- `moves.legend`: **How far each film moves.** Each line is one film: the distance between each time point and the first one, in % of the side of the image, in the channel that moves least. Orange, films named by a check; grey, the others. n = 3 films[drawn]. No statistical test was performed.
 
 ## unread.toml
 

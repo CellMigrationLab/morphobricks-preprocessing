@@ -48,6 +48,8 @@ say = texts("steps")
 CODE = "different_z_steps"
 FIELD = "z_steps"
 """The key of the report's data; left out when no image has more than one plane along Z."""
+TIMES = "acquisition_times"
+"""The key of when each image was taken, where its header says it."""
 Z_STEP_TOLERANCE = 0.01
 """Two Z steps within this relative difference of the larger are the same."""
 EVEN_TOLERANCE = 0.05
@@ -173,8 +175,10 @@ def z_step_data(pre: Preflight, mappings: Mapping[str, AxisMapping]) -> dict | N
 
 
 def step_fields(pre: Preflight, mappings: Mapping[str, AxisMapping]) -> dict:
-    """Return the report's ``frame_intervals`` and ``z_steps``, each only when it has an image."""
+    """Return the report's ``frame_intervals``, ``z_steps`` and times, each only with an image."""
     found = {FRAME_FIELD: interval_data(pre, mappings), FIELD: z_step_data(pre, mappings)}
+    times = {f.relative_path: f.acquired for f in pre.metadata.files if f.acquired}
+    found[TIMES] = times or None  # by image, as the headers say it
     return {name: value for name, value in found.items() if value is not None}
 
 
@@ -238,6 +242,7 @@ __all__ = [
     "Z_STEP_TOLERANCE",
     "ImageZStep",
     "image_z_steps",
+    "TIMES",
     "step_fields",
     "step_text",
     "z_step_data",

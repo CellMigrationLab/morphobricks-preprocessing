@@ -50,8 +50,9 @@ logger = logging.getLogger(__name__)
 
 STAGING_FOLDER = ".staging"
 """The staging folder in the output folder (removed once a run publishes)."""
-STAGING_VERSION = "4"
-"""Version 4 added the bright spots to the small copies; version 3 stages the rows as Parquet
+STAGING_VERSION = "5"
+"""Version 5 added how far a film moves; version 4 added the bright spots to the small copies;
+version 3 stages the rows as Parquet
 (``<stem>.parquet``, schema version 6); version 2 added the image QC rows. A record of another
 version is discarded (rows read again)."""
 ROWS_SUFFIX = ".parquet"

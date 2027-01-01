@@ -23,6 +23,7 @@ from .report_page_design import planes_projected
 from .report_page_findings import StandOut, standing_out
 from .report_page_legends import span
 from .report_page_model import About, Action, PageInputs
+from .z_steps import TIMES
 
 say = texts("front")
 
@@ -152,6 +153,8 @@ def unseen(inputs: PageInputs) -> list[str]:
         found.append(say("blurred_times"))
     if is_projection(inputs):
         found.append(say("lost_slices"))
+    if not (inputs.run_report or {}).get(TIMES):
+        found.append(say("no_times"))
     if inputs.manifest.image_type == RGB:
         found.append(say("colour_zero"))
     return found

@@ -131,6 +131,11 @@ the settings file, or add `--image-fold-limit 3` to the `run` command.
 | `clear_stain_limit` | `0.65` | separation | The check for cells without an outline uses only images whose stain stands out from the background more than this (`otsu_separation` in `image_qc.csv`; noise alone gives 0.64); between 0 and 1. | report page, findings list |
 | `near_zero_limit` | `10.0` | grey levels | Two values both below this many grey levels are not compared: 3 against 0.5 is not a 6-fold difference; at least 0. | report page, findings list |
 | `image_area_fold_limit` | `1.25` | ratio | The images do not show the same area when the largest area is this many times the smallest; above 1. | report page, findings list |
+| `dark_slice_limit` | `0.4` | fraction | A slice of a Z-stack is suddenly dark when its signal is below this share of the same slice at the time points before and after it (without time: of the slices above and below); between 0 and 1. | report page, findings list |
+| `stack_end_limit` | `0.5` | fraction | A Z-stack may be cut when its first or last slice still has this share of the signal of its brightest slice; between 0 and 1. | report page, findings list |
+| `depth_change_fold_limit` | `2.0` | ratio | The signal changes with depth when the last slices of a Z-stack are this many times brighter or dimmer than the first, slice after slice in one direction; above 1. | report page, findings list |
+| `film_move_limit` | `0.08` | fraction | A film moves when its picture lies this far from the first time point, as a share of the side of the image; between 0 and 1 (0.08 is 8 %). | report page, findings list |
+| `imaging_order_fold_limit` | `1.5` | ratio | The brightness follows the order of imaging when the last fifth of the images of a repeat is this many times brighter or dimmer than the first fifth; above 1. Needs 40 images with a time in their files. | report page, findings list |
 
 Not settings: the limits of the light check (uneven light and fixed shadows) and of the check
 whether a mask fits its image, because they are used while the images are read, and those of the

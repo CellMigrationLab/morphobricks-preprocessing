@@ -40,8 +40,10 @@ import numpy as np
 
 from .axes import AxisMapping
 from .inspection_render import MAX_SIDE
+from .plane_blocks import Block
 from .plane_copies import ChannelCopies, PlaneCopies
 from .plane_errors import PlaneMemoryError, PlaneReadError
+from .plane_series import SliceSeries
 from .planes import (
     DEFAULT_MEMORY_LIMIT,
     Plane,
@@ -62,9 +64,11 @@ from .volume_pictures import (
 from .zarr_input import NgffError, ZarrUnavailableError, is_zarr_store, ngff_level
 from .zarr_missing import count_missing
 
-CHECK_VERSION = "volume-read-check-2"
+CHECK_VERSION = "volume-read-check-4"
 """The check's algorithm, recorded with its result so that a staged result is never reused by a
-different rule (A2). 2: with the neighbouring planes that are alike (:mod:`.plane_copies`)."""
+different rule (A2). 2: with the neighbouring planes that are alike (:mod:`.plane_copies`).
+3: with the values of each slice (:mod:`.plane_series`) and the time points that are there twice.
+4: with the sum of the slices, when asked for."""
 
 PLANE_UNREADABLE = "volume_plane_unreadable"
 PLANES_INCOMPLETE = "volume_planes_incomplete"
@@ -148,6 +152,9 @@ class VolumeCheck:
     pictures_left_out: str | None
     algorithm: str = CHECK_VERSION
     copies: tuple[ChannelCopies, ...] = ()
+    series: dict | None = None
+    sums: tuple[np.ndarray, ...] = ()
+    """The sum of the slices of each channel at the middle time point, when asked for."""
 
 
 def volume_sizes(layout: PlaneLayout, mapping: AxisMapping) -> tuple[int, int, int]:
@@ -230,6 +237,48 @@ class _Pictures:
         self.maxima[c].end_slice()
 
 
+class _Sums:
+    """The sum of the slices of each channel at one time point, the middle one."""
+
+    def __init__(self, layout: PlaneLayout, sizes: tuple[int, int, int]) -> None:
+        times, slices, channels = sizes
+        self.t, shape = times // 2, layout.plane_shape
+        self.of = [PlaneAccumulator(shape, layout.dtype, "sum", slices) for _ in range(channels)]
+
+    def add_block(self, block: Block, plane: Plane) -> None:
+        """Add a block of the slice being read."""
+        if (plane.t or 0) == self.t:
+            self.of[plane.c or 0].add_block(block.y, block.x, block.pixels)
+
+    def end_plane(self, plane: Plane) -> None:
+        """Count the slice whose blocks were added."""
+        if (plane.t or 0) == self.t:
+            self.of[plane.c or 0].end_slice()
+
+    def result(self) -> tuple[np.ndarray, ...]:
+        """Return the sums; none where one is not a number of its type."""
+        try:
+            return tuple(one.result() for one in self.of)
+        except ProjectionRefused:
+            return ()
+
+
+def _sums(
+    layout: PlaneLayout, sizes: tuple[int, int, int], plan: MemoryPlan, asked: bool
+) -> _Sums | None:
+    """Return the sums to fill; None unasked, over the memory limit or of a type not summed."""
+    if not asked:
+        return None
+    try:
+        sums = _Sums(layout, sizes)
+    except ProjectionRefused:
+        return None
+    held = sum(one.rule.working_nbytes(layout.plane_shape) for one in sums.of)
+    pictures = plan.pictures if plan.pictures_fit else 0
+    # Then measured in bands, well under the reading of two slices.
+    return sums if held + max(plan.reading + pictures, 2 * plan.reading) <= plan.limit else None
+
+
 def _coordinates(mapping: AxisMapping, layout: PlaneLayout, position: tuple[int, ...]) -> dict:
     """Return ``{"t", "z", "c"}`` of a position (None for an axis the image has not)."""
     skipped = {mapping.index_of("Y"), mapping.index_of("X")}
@@ -248,24 +297,29 @@ def _where(path: str | os.PathLike, coordinates: dict) -> str:
 
 
 def _read_all(
-    path: str | os.PathLike, mapping: AxisMapping, layout: PlaneLayout, pictures: _Pictures | None
-) -> tuple[int, tuple[ChannelCopies, ...]]:
+    path: str | os.PathLike,
+    mapping: AxisMapping,
+    layout: PlaneLayout,
+    pictures: _Pictures | None,
+    series: SliceSeries,
+    sums: _Sums | None,
+) -> tuple[int, PlaneCopies]:
     """Read every plane once, ticking off its coordinates; return how many, and the copies."""
     planes = iter_planes(path, mapping, memory_limit=layout.memory_limit, measure=False)
     with closing(planes):  # a failure closes the file at once (Windows handles)
         copies = PlaneCopies()
-        return _tick_off(path, mapping, layout, (pictures, copies), planes), copies.result()
+        return _tick_off(path, mapping, layout, (pictures, copies, series, sums), planes), copies
 
 
 def _tick_off(
     path: str | os.PathLike,
     mapping: AxisMapping,
     layout: PlaneLayout,
-    takers: tuple[_Pictures | None, PlaneCopies],
+    takers: tuple[_Pictures | None, PlaneCopies, SliceSeries, _Sums | None],
     planes: Iterator[Plane],
 ) -> int:
     """Take each plane of ``planes`` once, in the expected order; return how many."""
-    pictures, copies = takers
+    pictures, copies, series, sums = takers
     expected = expected_positions(layout, mapping)
     wanted, seen = set(expected), set()
     for position in expected:
@@ -273,7 +327,7 @@ def _tick_off(
         plane = blocks = None  # the plane before is let go first: the plan counts one (#798)
         try:
             plane = next(planes)
-            blocks = _seen_by(copies, plane.blocks())
+            blocks = _seen_by(copies, series, sums, plane)
             got = {"t": plane.t, "z": plane.z, "c": plane.c}
             key = _key(mapping, layout, got)
             if key in seen or key not in wanted:
@@ -286,6 +340,9 @@ def _tick_off(
                 for block in blocks:
                     del block
             copies.end_plane(plane.t, plane.z, plane.c)
+            series.end_plane(plane.t, plane.z, plane.c)
+            if sums is not None:
+                sums.end_plane(plane)
         except StopIteration:
             break
         except PlaneMemoryError as error:
@@ -311,10 +368,15 @@ def _tick_off(
     return len(seen)
 
 
-def _seen_by(copies: PlaneCopies, blocks: Iterator) -> Iterator:
-    """Yield a plane's blocks, each added to ``copies`` first."""
-    for block in blocks:
+def _seen_by(
+    copies: PlaneCopies, series: SliceSeries, sums: _Sums | None, plane: Plane
+) -> Iterator:
+    """Yield a plane's blocks, each added to ``copies``, ``series`` and ``sums`` first."""
+    for block in plane.blocks():
         copies.add_block(block.pixels)
+        series.add_block(block.y, block.x, block.pixels, plane.t, plane.c)
+        if sums is not None:
+            sums.add_block(block, plane)
         yield block
 
 
@@ -341,6 +403,8 @@ def check_volume(
     masks: Sequence[VolumeMask] = (),
     channel_names: Sequence[str] | None = None,
     pictures: bool = True,
+    bits: int | None = None,
+    summed: bool = False,
 ) -> VolumeCheck:
     """Read every plane of a volume once and make its orientation pictures from the same pass.
 
@@ -358,6 +422,10 @@ def check_volume(
         The channel IDs for the labels; ``c0``, ``c1``, ... by default.
     pictures
         False to read only.
+    bits
+        The bits of a pixel that carry data, when the header says so.
+    summed
+        True to add up the slices of the middle time point, where the memory limit allows it.
 
     Raises
     ------
@@ -388,10 +456,16 @@ def check_volume(
             kept = _Pictures(layout, choice)
         except ProjectionRefused as error:  # a pixel type no maximum is taken of
             left_out = f"The pictures were left out: {error}"
-    read, copies = _read_all(path, mapping, layout, kept)
+    sums = _sums(layout, sizes, plan, summed)
+    series = SliceSeries(sizes, layout.plane_shape, layout.dtype, bits)
+    read, copies = _read_all(path, mapping, layout, kept, series, sums)
     made = ()
     if kept is not None:
         names = channel_names or [f"c{c}" for c in range(layout.channel_count)]
         maxima = [m.result() for m in kept.maxima]
         made, left_out = render_pictures(choice, kept.shown, maxima, names, masks)
-    return VolumeCheck(str(path), sizes, read, chunks, plan, choice, made, left_out, copies=copies)
+    found = {**series.result(), "repeated": copies.repeated()}
+    checked = str(path), sizes, read, chunks, plan, choice, made, left_out
+    return VolumeCheck(
+        *checked, copies=copies.result(), series=found, sums=sums.result() if sums else ()
+    )

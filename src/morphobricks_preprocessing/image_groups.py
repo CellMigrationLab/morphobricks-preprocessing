@@ -41,6 +41,7 @@ from .manifest_volume import VOLUME
 from .report_page_findings import StandOut, standing_out
 from .report_page_front import in_named_series, series_of
 from .report_page_model import PageInputs
+from .stack_sum import summed
 
 UNLIKE, STANDS_OUT = "image_unlike_others", "image_stands_out"
 BRIGHTNESS = "brightness"
@@ -68,10 +69,13 @@ Values = Mapping[Group, Mapping[str, float]]
 """One measure: its value of each image, by group and path."""
 
 
-def single_images(files: Iterable[FileEntry], image_type: str) -> dict[str, str]:
+def single_images(
+    files: Iterable[FileEntry], image_type: str, sums: Collection[str] = ()
+) -> dict[str, str]:
     """Return why images are no single images of their own: stacks, films and colour, by path.
 
-    A film saved as one file for each time point counts as a film.
+    A film saved as one file for each time point counts as a film. ``sums`` are the Z-stacks
+    whose sum of slices stands for them (:mod:`.stack_sum`).
     """
     files = list(files)
     moving = {path for paths in series_of(f.relative_path for f in files) for path in paths}
@@ -79,7 +83,7 @@ def single_images(files: Iterable[FileEntry], image_type: str) -> dict[str, str]
     for f in files:
         if image_type == RGB:
             reasons[f.relative_path] = COLOUR
-        elif f.image_kind == VOLUME or f.z_count > 1:
+        elif f.z_count > 1 and f.relative_path not in sums:
             reasons[f.relative_path] = STACK
         elif f.t_count > 1 or f.relative_path in moving:
             reasons[f.relative_path] = FILM
@@ -274,7 +278,8 @@ def unlike_others(inputs: PageInputs) -> tuple[CheckResult, CheckResult]:
     if intensity is None:
         return unavailable(inputs, UNLIKE, STANDS_OUT)
     settings, moving = intensity.settings, in_named_series(inputs)
-    stacks = {f.relative_path: STACK for f in inputs.manifest.files if f.image_kind == VOLUME}
+    stacks = {f.relative_path for f in inputs.manifest.files if f.image_kind == VOLUME}
+    stacks = dict.fromkeys(stacks - summed(inputs.run_report), STACK)
     reasons = {**dict.fromkeys(moving, FILM), **stacks}
     flags, judged, valued, lonely = [], set(), set(), set()
     for question, measures in QUESTIONS.items():

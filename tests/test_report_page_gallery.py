@@ -175,19 +175,25 @@ def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_ch
     made = {s.key: Picture(s, png=b"x", low=1.0, high=9.0) for s in planned}
     said = [(flag, f"{flag.channel}: score") for flag in flags]
     figure, legend = pair_figure(
-        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "unlike", said
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=()), run_report={}),
+        "unlike",
+        said,
     )
     assert figure.count("<strong>A typical one") == 2
     assert "Pictures of one channel share one display range" in legend and "1 to 9," in legend
     made["unlike-1"] = replace(made["unlike-1"], low=2.0)  # a page of an earlier run: not one range
     _, other = pair_figure(
-        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "unlike", said
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=()), run_report={}),
+        "unlike",
+        said,
     )
     assert "share one display range" not in other and "has its own display range" in other
     for key in ("unlike-1", "unlike-typical-1", "unlike-3"):  # one range for each channel
         made[key] = replace(made[key], low=5.0)
     _, both = pair_figure(
-        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "unlike", said
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=()), run_report={}),
+        "unlike",
+        said,
     )
     assert "One display range for each channel (DNA, 1 to 9; ACTIN, 5 to 9)." in both
     assert "Pictures of one channel share one display range" in both
@@ -218,6 +224,7 @@ def test_each_named_image_stands_beside_a_typical_one_of_its_own_repeat():
     page = SimpleNamespace(
         pictures={k: Picture(s, png=b"x", low=1.0, high=9.0) for k, s in shots.items()},
         manifest=SimpleNamespace(files=files),
+        run_report={},
         condition=str,
         repeat=lambda _, folder: folder,
         place=lambda labels: labels,
