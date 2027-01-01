@@ -5,12 +5,15 @@ The bank is read through ``RunInputs``, which imports this package: it is import
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from ..validation import ValidationIssue
 from .preflight import Preflight
 from .result import RunResult
 from .state import RunOptions
+
+logger = logging.getLogger(__name__)
 
 
 def bank_refusals(
@@ -19,9 +22,11 @@ def bank_refusals(
     """Return why the image bank asked for cannot be written, from the headers and the disk."""
     if not options.image_bank:
         return []
-    from ..image_bank import bank_refusal, planned_bank
+    from ..image_bank import bank_refusal, bank_text, planned_bank
 
-    found = bank_refusal(*planned_bank(pre, image_type, output), output)
+    need = planned_bank(pre, image_type, output)
+    logger.info(bank_text(*need))
+    found = bank_refusal(*need, output)
     return [] if found is None else [found]
 
 

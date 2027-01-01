@@ -212,7 +212,8 @@ def test_a_bank_of_other_images_or_with_a_lost_file_is_refused(tmp_path):
         ImageBank.open(made.output)
 
 
-def test_the_bank_is_off_by_default_and_refused_before_reading(tmp_path, monkeypatch):
+def test_the_bank_is_off_by_default_and_refused_before_reading(tmp_path, monkeypatch, caplog):
+    caplog.set_level("INFO")
     made = experiment(tmp_path, "YX", (40, 50), np.uint8, {})
     assert not (made.output / BANK_FOLDER).exists() and not (made.output / BANK_RECORD).exists()
     monkeypatch.setattr(writer, "free_space", lambda path: 10)
@@ -220,6 +221,7 @@ def test_the_bank_is_off_by_default_and_refused_before_reading(tmp_path, monkeyp
     result = run_experiment(output_folder=made.output, mode=BANK)
     assert not result.written and not (made.output / BANK_FOLDER).exists()
     assert [i.code for i in result.issues] == ["image_bank_no_room"]
+    assert "a second copy of your images" in caplog.text
     monkeypatch.setattr(writer, "_zarr_major", lambda: 2)
     result = run_experiment(output_folder=made.output, mode=BANK)
     assert [i.code for i in result.issues] == ["image_bank_needs_zarr"]
