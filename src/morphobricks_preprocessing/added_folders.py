@@ -32,6 +32,7 @@ from .discovery import DiscoveryResult, LeafFolder
 from .draft import Draft, draft_from_discovery
 from .draft_answers import DraftAnswers, UnitAnswer
 from .fast_answers import fast_answers
+from .folder_order import labels_of
 from .published_answers import published_answers, reopen
 from .run.description_run import RunDescription
 
@@ -179,7 +180,7 @@ def plan_folders(
             example = min(there, default="control/day1")
             problems.append(f"--planned {folder}: write it like the folders there, {example}")
             continue
-        labels = (*parts, *["single"] * (3 - len(parts)))
+        labels = labels_of(parts, discovery.folder_order)
         planned.append(LeafFolder(folder, *labels, (f"{folder}/planned.tif",)))
     whole = replace(discovery, leaves=(*discovery.leaves, *planned))
     later = draft_from_discovery(

@@ -68,6 +68,7 @@ from ..description_transition import (
 from ..description_write import canonical_bytes
 from ..design import DESIGN_FILENAME
 from ..design_derive import derived_design_bytes
+from ..folder_order import ORDER_FILENAME, order_text
 from ..records_file import CODE as RECORDS_FILE_INVALID
 from ..records_file import RecordsIssue, check_records, encode_record
 from .description_records import (
@@ -333,7 +334,7 @@ def _compare(
     return old
 
 
-def publish_description(
+def publish_description(  # noqa: PLR0913
     output_folder: str | os.PathLike,
     candidate: Description,
     *,
@@ -343,6 +344,7 @@ def publish_description(
     recorded_on: str | None = None,
     switch_mode: bool = False,
     write_design: bool = False,
+    folder_order: str | None = None,
 ) -> Publication:
     """Publish ``candidate`` as ``morphobricks.toml``, or refuse and write nothing.
 
@@ -372,6 +374,9 @@ def publish_description(
         Also publish the derived ``experiment_design.csv`` (experiment-v1 section 11) with the
         description and records: all are written to temporary files before any is renamed into
         place (module docstring).
+    folder_order
+        The order of the folders you stated (:mod:`.folder_order`), kept beside the description;
+        None writes none.
 
     Returns
     -------
@@ -421,10 +426,11 @@ def publish_description(
             recorded_on=recorded_on,
             switch_mode=switch_mode,
             write_design=write_design,
+            folder_order=folder_order,
         )
 
 
-def publish_locked(
+def publish_locked(  # noqa: PLR0913
     folder: Path,
     candidate: Description,
     *,
@@ -434,6 +440,7 @@ def publish_locked(
     recorded_on: str | None = None,
     switch_mode: bool = False,
     write_design: bool = False,
+    folder_order: str | None = None,
 ) -> Publication:
     """Publish like :func:`publish_description` for a caller that already holds the lock.
 
@@ -468,6 +475,10 @@ def publish_locked(
     elif removals:
         raise ValueError("a removal needs a published file to remove from")
     files = [(path, data, published)]
+    if folder_order is not None:  # first: a description is never there without its order
+        order = folder / ORDER_FILENAME
+        new = order_text(folder_order).encode("utf-8")
+        files.insert(0, (order, new, order.read_bytes() if order.exists() else None))
     if records:  # a record the reader refuses, or a design the writer refuses: nothing written
         files.append(
             (folder / RECORDS_FILENAME, _candidate_records(folder, records), records_before)

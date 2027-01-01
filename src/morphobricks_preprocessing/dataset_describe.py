@@ -461,7 +461,12 @@ def _checked_fast(
     output = base.scan.output_folder
     output.mkdir(parents=True, exist_ok=True)
     publication = publish_description(
-        output, candidate, base_sha256=sha, recorded_on=publish, write_design=True
+        output,
+        candidate,
+        base_sha256=sha,
+        recorded_on=publish,
+        write_design=True,
+        folder_order=draft.folder_order,
     )
     return replace(found, publication=publication, run_axes=_run_axes(headers, axes))
 

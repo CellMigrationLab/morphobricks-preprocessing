@@ -18,6 +18,7 @@ from .calibration_io import CALIBRATION_FILENAME, CalibrationFormatError, read_c
 from .description_file import DESCRIPTION_FILENAME
 from .field_files import FieldRefused
 from .field_masks import FieldMasks, declared_masks
+from .folder_order import ORDER_FILENAME
 from .manifest import MANIFEST_FILENAME, RunManifest
 from .report_limits import ReportLimits
 from .run.description_run import RunDescription, load_description
@@ -31,6 +32,7 @@ SOURCE_FILES = (
     DESCRIPTION_FILENAME,
     CALIBRATION_FILENAME,
     _PLAN_FILENAME,
+    ORDER_FILENAME,
 )
 """The files of an experiment's run that say how a new image is registered."""
 

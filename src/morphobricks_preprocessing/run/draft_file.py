@@ -63,6 +63,7 @@ from ..draft_format import (
     answers_from_bytes,
     answers_to_bytes,
 )
+from ..folder_order import ORDER_FILENAME, order_text
 from ..repeat_review import REVIEW_UNCONFIRMED, unconfirmed
 from .description_file import Publication, PublicationRefused, check_base, publish_locked
 from .lock import output_lock
@@ -246,6 +247,8 @@ def save_draft(
         _require_base(folder, answers)  # never answers of another published file (#401)
         if keep_previous and current is not None:
             _keep_aside(folder, current)
+        if draft.folder_order is not None:  # the answers are keyed by the labels it gives
+            write_text_atomic(folder / ORDER_FILENAME, order_text(draft.folder_order))
         return write_text_atomic(folder / DRAFT_FILENAME, data.decode("utf-8"))
 
 
@@ -427,13 +430,14 @@ def answers_publication(
 
     The candidate (:func:`.draft_answers.description_from_draft`) and, for the one writer
     (:func:`.description_file.publish_description` / ``publish_locked``), the base it was
-    derived from, the recorded mode switch and the derived design. The notebook's
-    :func:`publish_draft` and Python's strict description publish through this.
+    derived from, the recorded mode switch, the derived design and the order of the folders.
+    The notebook's :func:`publish_draft` and Python's strict description publish through this.
     """
     candidate = description_from_draft(draft, answers, channel_counts=channel_counts)
     terms = {
         "base_sha256": answers.base_sha256,
         "switch_mode": answers.switch_mode,
         "write_design": True,
+        "folder_order": draft.folder_order,
     }
     return candidate, terms

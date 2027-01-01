@@ -180,7 +180,9 @@ def _refused(args: argparse.Namespace, scan: DatasetScan) -> bool:
 
 def describe_command(args: argparse.Namespace) -> int:
     """Print the draft (or the comparison with the published description); return the status."""
-    scan = scan_dataset(args.experiment, args.output, exclude=args.exclude)
+    scan = scan_dataset(
+        args.experiment, args.output, exclude=args.exclude, folder_order=args.folder_order
+    )
     if _refused(args, scan):
         return 1
     root, output = scan.experiment, scan.output_folder

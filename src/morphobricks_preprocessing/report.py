@@ -21,6 +21,7 @@ from .axes import AxisMapping, AxisReview, axis_length_ranges, axis_name
 from .dataset import BalanceTable
 from .discovery import DiscoveryResult
 from .discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
+from .folder_order import CONDITION_FIRST, FOLDER_ORDERS
 from .manifest_volume import AXIS_UNCALIBRATED
 from .recorded_sizes import RecordedSize
 from .run.preflight import Preflight
@@ -109,6 +110,7 @@ def label_tree(discovery: DiscoveryResult) -> str:
     which labels become ``single``.
     """
     lines = [f"{discovery.root.name}/"]
+    levels = FOLDER_ORDERS[discovery.folder_order or CONDITION_FIRST]
     printed: set[tuple[str, ...]] = set()
     for leaf in discovery.leaves:
         parts = () if leaf.relative_path == "." else tuple(leaf.relative_path.split("/"))
@@ -120,7 +122,7 @@ def label_tree(discovery: DiscoveryResult) -> str:
         if not parts:
             lines.append(f"    ({images} directly in the experiment folder; all labels: single)")
             continue
-        missing = [LEVEL_NAMES[level] for level in LEVELS[len(parts) :]]
+        missing = [LEVEL_NAMES[LEVELS[level]] for level in levels[len(parts) :]]
         note = f"{images}; {' and '.join(missing)}: single" if missing else images
         lines.append(f"{'    ' * len(parts)}{parts[-1]}/  ({note})")
     return "\n".join(lines)

@@ -20,6 +20,7 @@ from types import MappingProxyType
 from morphobricks_normalization.records import SINGLE
 
 from .discovery import ROOT, DiscoveryResult
+from .folder_order import REPEAT_FIRST
 from .validation import ValidationIssue, plural, told
 
 CONSISTENCY_CODES = (
@@ -201,7 +202,8 @@ def biological_repeats(
     found: dict[tuple[str, str], list] = {}
     for leaf in discovery.leaves:
         entry = found.setdefault(
-            (leaf.condition, leaf.biological_repeat), [_repeat_folder(leaf), 0, 0]
+            (leaf.condition, leaf.biological_repeat),
+            [_repeat_folder(leaf, discovery.folder_order), 0, 0],
         )
         included = sum(image not in excluded for image in leaf.images)
         entry[1] += included
@@ -329,11 +331,12 @@ def check_dataset(
     return DatasetReport(tuple(repeats), balance, tuple(issues))
 
 
-def _repeat_folder(leaf) -> str:  # noqa: ANN001
-    if leaf.condition == SINGLE:
+def _repeat_folder(leaf, order: str | None) -> str:  # noqa: ANN001
+    named = (leaf.biological_repeat, leaf.condition)
+    first, second = named if order == REPEAT_FIRST else named[::-1]
+    if first == SINGLE:
         return ROOT
-    parts = leaf.relative_path.split("/")
-    return "/".join(parts[: 1 if leaf.biological_repeat == SINGLE else 2])
+    return "/".join(leaf.relative_path.split("/")[: 1 if second == SINGLE else 2])
 
 
 def _unbalanced(images: int, median: float) -> bool:

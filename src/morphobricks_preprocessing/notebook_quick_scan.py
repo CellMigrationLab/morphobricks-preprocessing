@@ -32,6 +32,7 @@ import ipywidgets as widgets
 from . import notebook_style as ui
 from .discovery import DiscoveryResult, discover_experiment
 from .image_tree import entries_of
+from .notebook_folder_inputs import chosen_order
 from .notebook_progress import Wait
 from .notebook_render import blocked_line, issues_html
 from .run.recorded import normalise_relative_path
@@ -132,7 +133,7 @@ class _QuickScan:
         self.check_button.description, self.check_button.icon = self._check_label
         self.check_button.button_style = "success"
         self.check_button.tooltip = "Read every image header and check the experiment"
-        for box in (self.folder, self.output, self.masks_folder, self.exclude):
+        for box in (self.folder, self.output, self.masks_folder, self.exclude, self.folder_order):
             box.observe(lambda _: self._refresh_scan_gate(), names="value")
         self._refresh_scan_gate()
 
@@ -223,7 +224,9 @@ class _QuickScan:
         try:
             # The time goes on between folders, and while the one image is opened (bc F4).
             with self.log.attached(), wait.ticking(), self._ticking_scan():
-                found = discover_experiment(inputs[0], inputs[1], progress=listed)
+                found = discover_experiment(
+                    inputs[0], inputs[1], progress=listed, folder_order=chosen_order(self)
+                )
                 if generation != self._scan_generation or inputs != self._scan_inputs():
                     return self._scan_discarded()  # a late result is of other folders (B5)
                 self._scan, self._scanned = found, inputs
@@ -240,11 +243,12 @@ class _QuickScan:
         excluded = frozenset(normalise_relative_path(path) for path in self._excluded())
         self.scan_tree.value = conditions_html(found, excluded)
         errors = [issue for issue in found.issues if issue.is_error]
+        order = [issue for issue in found.issues if issue.code == "folder_order_unsure"]
         self.scan_status.value = ui.status(
             "error" if errors else "ok" if found.images else "warn",
             f"Found {scan_summary(found, excluded)} (listed in {wait.took()}). No image header "
             "was read yet: if this is your experiment, read the headers below.",
-        ) + (issues_html(errors) if errors else "")
+        ) + (issues_html([*errors, *order]) if errors or order else "")
         ui.set_visible(self.scan_box, bool(found.leaves))
         self._refresh_scan_gate()
         self._show_log()

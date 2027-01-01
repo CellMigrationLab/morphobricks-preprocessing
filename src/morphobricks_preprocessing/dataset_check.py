@@ -267,7 +267,8 @@ def check_folder(
         ``masks_folder``, ``mask_axes`` (no earlier run's input is taken over here:
         :func:`taken_over`), ``bind_headers`` (each header read between two fingerprints that
         must agree, so later pictures and the save are of the images as this check read them),
-        ``progress`` and ``recorded`` (an earlier check's headers, reused where unchanged).
+        ``progress``, ``recorded`` (an earlier check's headers, reused where unchanged) and
+        ``folder_order`` (before the experiment is described).
     """
     return FolderCheck(preflight(experiment, output_folder, **options))
 

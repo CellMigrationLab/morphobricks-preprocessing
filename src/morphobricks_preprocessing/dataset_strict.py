@@ -57,6 +57,7 @@ def _counts(scan: DatasetScan, draft: object, axes: object, missing: bool) -> tu
     # The notebook's folder check: each header bound to its file's fingerprint (audit batch 33)
     # and the whole-experiment comparisons made inside each unit (a described run).
     known = {"exclude": scan.excluded, "bind_headers": True, "recorded": scan._headers}
+    known["folder_order"] = scan.discovery.folder_order
     found = check_folder(scan.experiment, scan.output_folder, **known)
     pre = found.checked
     if axes is None:

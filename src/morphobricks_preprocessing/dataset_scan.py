@@ -187,6 +187,7 @@ def scan_dataset(
     output_folder: str | os.PathLike | None = None,
     *,
     exclude: tuple[str, ...] | list[str] = (),
+    folder_order: str | None = None,
 ) -> DatasetScan:
     """Scan an experiment folder for its description; nothing is written or confirmed.
 
@@ -199,6 +200,11 @@ def scan_dataset(
         :func:`.discovery.default_output_folder` (``<experiment>_MorphoBricks_Preprocessing``).
     exclude
         Images to leave out, relative to the experiment folder.
+    folder_order
+        What the first folders are: ``"condition_first"`` (condition / biological repeat /
+        technical repeat) or ``"repeat_first"`` (biological repeat / condition / technical
+        repeat). It is kept with the description, and every later step reads it there. None: as
+        kept there, else condition first.
 
     Returns
     -------
@@ -211,7 +217,7 @@ def scan_dataset(
     output = Path(output_folder).resolve() if output_folder else default_output_folder(root)
     listed = path_list("exclude", exclude)
     excluded = tuple(sorted({normalise_relative_path(path) for path in listed}))
-    discovery = discover_experiment(root, output)
+    discovery = discover_experiment(root, output, folder_order=folder_order)
     issues = [
         *discovery.issues,
         *non_nfc_folders_issue(discovery.leaves),

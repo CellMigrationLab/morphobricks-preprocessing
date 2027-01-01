@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 
 from .cli_consumer import add_consumer_options
+from .folder_order import FOLDER_ORDERS
 
 __all__ = ["add_describe_parser"]
 
@@ -62,6 +63,13 @@ true. Then check and run preprocessing.""",
         action="store_true",
         help="use separate channel descriptions for each acquisition; complete and publish "
         "them in the notebook. By default, one channel list is used for the whole experiment",
+    )
+    describe.add_argument(
+        "--folder-order",
+        choices=tuple(FOLDER_ORDERS),
+        help="what the first folders are. condition_first (the default): condition / biological "
+        "repeat / technical repeat; repeat_first: biological repeat / condition / technical "
+        "repeat. Kept with the description, so check and run read the folders the same way",
     )
     _add_fast_options(describe)
     describe.add_argument(

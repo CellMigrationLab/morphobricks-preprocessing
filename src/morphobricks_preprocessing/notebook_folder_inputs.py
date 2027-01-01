@@ -8,7 +8,11 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
+import ipywidgets as widgets
+
 from . import notebook_style as ui
+from .discovery import default_output_folder
+from .folder_order import CONDITION_FIRST, REPEAT_FIRST, read_order
 
 
 def expected_check_failure(exc: BaseException) -> bool:
@@ -42,7 +46,52 @@ def check_inputs(app: object) -> tuple:
         app._output_folder(),
         ui.clean_path(app.masks_folder.value),
         tuple(app._excluded()),
+        app.folder_order.value,
     )
+
+
+def build_folder_order(app: object) -> widgets.Dropdown:
+    """Return the choice of what the first folders are; a change makes the check stale."""
+    app.folder_order = widgets.Dropdown(
+        options=[
+            ("condition / biological repeat / technical repeat", CONDITION_FIRST),
+            ("biological repeat / condition / technical repeat", REPEAT_FIRST),
+        ],
+        description="Order of the folders:",
+        style={"description_width": "initial"},
+        layout=widgets.Layout(width="99%", max_width="560px"),
+    )
+
+    def changed(_: object) -> None:
+        if getattr(app, "preflight", None) is not None:
+            app._clear_checked(
+                ui.status("info", "The order of the folders changed.", [app._press_words()])
+            )
+
+    app.folder_order.observe(changed, names="value")
+    return app.folder_order
+
+
+def _recorded_order(app: object) -> str | None:
+    """Return the order kept in the output folder; None without one, or one to read."""
+    folder, output = ui.clean_path(app.folder.value), app._output_folder()
+    if not output and not (folder and has_default_output(folder)):
+        return None
+    try:
+        return read_order(output or default_output_folder(folder))
+    except ValueError:
+        return None  # the check says so
+
+
+def show_recorded_order(app: object) -> None:
+    """Show the order kept in the output folder just entered, if it holds one."""
+    app.folder_order.value = _recorded_order(app) or app.folder_order.value
+
+
+def chosen_order(app: object) -> str | None:
+    """Return the order to read the folders in; None when nothing was chosen or kept."""
+    order = app.folder_order.value
+    return None if order == (_recorded_order(app) or CONDITION_FIRST) else order
 
 
 def has_default_output(folder: str) -> bool:
@@ -77,6 +126,9 @@ def file_in_the_way(target: Path) -> Path | None:
 
 
 __all__ = [
+    "build_folder_order",
+    "chosen_order",
+    "show_recorded_order",
     "FoldersEditedError",
     "check_inputs",
     "expected_check_failure",
