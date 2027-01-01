@@ -101,19 +101,24 @@ def test_the_copy_has_the_axes_in_the_order_ome_zarr_requires(tmp_path):
     assert np.array_equal(copy.array[:], data["ctrl/rep1/a.tif"].transpose(2, 1, 0, 3, 4))
 
 
-def test_without_zarr_3_the_copies_are_refused_before_anything_is_written(tmp_path, monkeypatch):
+@pytest.mark.parametrize("missing", ["zarr 3", "the checksum of numcodecs"])
+def test_the_copies_are_refused_before_anything_is_written(tmp_path, monkeypatch, missing):
     root, dest = tmp_path / "exp", tmp_path / "copies"
     write_stacks(root, "CYX", (3, 16, 20))
-    monkeypatch.setattr(ome_zarr_copy, "_zarr_major", lambda: 2)
+    if missing == "zarr 3":
+        monkeypatch.setattr(ome_zarr_copy, "_zarr_major", lambda: 2)
+    else:  # zarr 2 upgraded to zarr 3, with the numcodecs it had
+        monkeypatch.delattr("numcodecs.CRC32C")
     result = convert_experiment(root, prefill_mapping("CYX"), dest, store="ome-zarr")
     assert [i.code for i in result.issues] == ["ome_zarr_copy_needs_zarr"] and not dest.exists()
+    assert "numcodecs>=" in result.issues[0].action
     assert convert_experiment(root, prefill_mapping("CYX"), dest).written  # as OME-TIFF
 
 
 @pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.float32, bool])
 def test_zarr_reads_the_array_exactly_whatever_its_size(tmp_path, dtype):
     """Several shards, chunks that do not divide the plane, blocks in any order."""
-    shape = (2, 4300, 300)
+    shape = (2, 4700, 300)
     data = np.random.default_rng(0).integers(0, 2 if dtype is bool else 250, shape).astype(dtype)
     writer = ome_zarr_copy._lay_out(tmp_path / "a", CopyLayout("CYX", shape), data.dtype, None)
     for c in (1, 0):
@@ -124,7 +129,7 @@ def test_zarr_reads_the_array_exactly_whatever_its_size(tmp_path, dtype):
     writer.close()
     array = zarr.open_group(tmp_path / "a", mode="r")["0"]
     assert array.dtype == dtype and np.array_equal(array[:], data)
-    assert array.chunks == (1, 253, 300) and array.metadata.dimension_names == ("c", "y", "x")
+    assert array.chunks == (1, 523, 300) and array.metadata.dimension_names == ("c", "y", "x")
     found = (p for p in (tmp_path / "a/0/c").rglob("*") if p.is_file())
     files = sorted(p.relative_to(tmp_path / "a/0").as_posix() for p in found)
     assert files == ["c/0/0/0", "c/0/1/0"]

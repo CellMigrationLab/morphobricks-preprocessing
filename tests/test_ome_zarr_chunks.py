@@ -3,7 +3,7 @@
 ``convert --store ome-zarr`` wrote each plane as one chunk, so a later brick's windowed route
 (``RunInputs.window_reader``) decoded the whole plane for every window and refused the first
 patch of a slide (``WindowMemoryError``) after ``check`` had passed. Copies are now written in
-compressed chunks of one plane by about 256 x 256 pixels, block by block; ``check`` warns about a
+compressed chunks of one plane by about 512 x 512 pixels, block by block; ``check`` warns about a
 store whose chunks no window reader can serve (``chunks_too_large_for_windows``), and the
 reader refuses it when opened, with the same advice. The TIFF slides are written lazily, tile
 by tile, and the large single-chunk stores hold metadata only.
@@ -97,7 +97,7 @@ def test_the_copy_is_one_file_of_small_compressed_chunks_one_plane_deep(converte
     dest, _ = converted
     array = zarr.open_group(dest / COPY, mode="r")["0"]
     assert array.shape == (C, Y, X)
-    assert array.chunks == (1, 250, 260) and array.shards == (C, 3000, 2600)
+    assert array.chunks == (1, 500, 520) and array.shards == (C, 3000, 2600)
     (file,) = (p for p in (dest / COPY / "0/c").rglob("*") if p.is_file())
     assert file.stat().st_size < 0.75 * C * PLANE
 
@@ -109,13 +109,13 @@ def test_the_copy_holds_every_pixel_and_was_never_held_whole(converted):
     data = zarr.open(str(dest / COPY / "0"), mode="r")
     for c in range(C):
         assert np.array_equal(data[c], pixels(c, 0, Y, 0, X))
-    assert peak < PLANE / 2  # written block by block: never one plane, let alone the image
+    assert peak < 0.6 * PLANE  # written block by block: never one plane, let alone the image
 
 
 def test_a_small_plane_is_one_chunk_no_larger_than_itself():
     assert chunk_grid((3, 4, 16, 20)) == ((1, 1, 16, 20), (3, 4, 1, 1))
-    assert chunk_grid((5, 1080, 1080)) == ((1, 270, 270), (5, 4, 4))  # never stored as 1280
-    assert chunk_grid((5000, 700)) == ((250, 234), (16, 3))  # more rows: a second file
+    assert chunk_grid((5, 1080, 1080)) == ((1, 540, 540), (5, 2, 2))  # never stored as 1024
+    assert chunk_grid((5000, 700)) == ((500, 700), (8, 1))  # more rows: a second file
 
 
 def test_a_window_of_the_copy_is_read_within_the_memory_limit(converted):

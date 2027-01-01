@@ -926,7 +926,8 @@ and refusals as the OME-TIFF copies. The notebook's **Also save a copy as OME-Za
   `--store ome-zarr` for slides.
 - Writing the copies needs the `zarr` extra with zarr 3; without it nothing is written
   (`ome_zarr_copy_needs_zarr`).
-- The copies are compressed without loss, about the size of compressed TIFF files. They are stored
+- The copies are compressed without loss, about the size of losslessly compressed TIFF files.
+  Images stored as JPEG, as most slides are, grow several times. The copies are stored
   in small chunks, so a later tool can read a large slide in windows, and an image of up to about
   4096 x 4096 pixels is one file of pixels.
 - The axes are in the order OME-Zarr requires: time, channel, then space. The copy of a `ZCYX`

@@ -7,7 +7,7 @@ work folder (``.partial``) and conversion record as the named-axis OME-TIFF copi
 writers in place of :mod:`.ome_tiff_copy`'s.
 
 The store is written directly: a Zarr version 3 group with one array ``0``, compressed without
-loss, in chunks of one plane by about 256 x 256 pixels that lie together in one file per image
+loss, in chunks of one plane by about 512 x 512 pixels that lie together in one file per image
 (:mod:`.zarr_chunks`), so the same copy is the same bytes. It is the only form that is written;
 OME-NGFF 0.4 is still read. Writing it needs the ``zarr`` extra with zarr 3, as reading it does
 (:func:`can_write`). Small chunks let a later brick read a window of a large image by decoding
@@ -41,6 +41,7 @@ from pathlib import Path
 import numpy as np
 
 from .axes import AxisMapping
+from .conversion_issues import INSTALL_ZARR
 from .copy_axes import CopyLayout
 from .image_names import position_id
 from .ome_tiff_copy import CopyWriteError
@@ -78,10 +79,15 @@ def zarr_copy_name(relative_path: str) -> str:
 
 
 def can_write() -> bool:
-    """Return True with zarr 3, which reads the copies and brings their compression."""
+    """Return True with zarr 3, which reads the copies, and a numcodecs that writes them.
+
+    An upgrade of zarr 2 to zarr 3 can leave a numcodecs without the checksum of a shard.
+    """
     try:
+        from numcodecs import CRC32C  # noqa: F401
+
         return _zarr_major() >= 3
-    except ZarrUnavailableError:
+    except (ImportError, ZarrUnavailableError):
         return False
 
 
@@ -242,7 +248,7 @@ def write_named_zarr(
         The pixel type the inspected header gives; a plane of another type is refused.
     memory_limit
         Working-memory limit per plane, which is only read (``measure=False``). Beside it, one
-        row of chunks (about 256 rows of the image) waits until it is complete.
+        row of chunks (about 512 rows of the image) waits until it is complete.
 
     Raises
     ------
@@ -312,6 +318,7 @@ def write_projected_zarr(
 
 
 __all__ = [
+    "INSTALL_ZARR",
     "NGFF_VERSION",
     "OMERO_COLOUR",
     "OME_TIFF",

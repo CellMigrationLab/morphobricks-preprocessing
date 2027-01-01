@@ -23,9 +23,10 @@ from pathlib import Path
 import numpy as np
 
 ZSTD_LEVEL = 3
-CHUNK_SIDE = 256
-"""About the side of a chunk along Y and X, one plane deep: windows are often one cell."""
-SHARD_CHUNKS = 16
+CHUNK_SIDE = 512
+"""About the side of a chunk along Y and X, one plane deep. Smaller ones make whole planes slow to
+read, larger ones do not make small windows faster (measured)."""
+SHARD_CHUNKS = 8
 """The most chunks of a shard along Y and along X."""
 _NOT_WRITTEN = 2**64 - 1
 

@@ -142,8 +142,8 @@ No bound is invented for an unmeasured codec. The OME-Zarr codecs the matrix mea
 recorded in `codec_bounds.ZARR_MEASURED`: Blosc with LZ4 (clevel 5, byte shuffle), the default
 compressor of zarr format 2 arrays (OME-NGFF 0.4) under zarr 2.18 and zarr 3, and bytes then
 Zstandard (level 0), the default of zarr format 3 arrays (OME-NGFF 0.5) under zarr 3; OME-Zarr
-reads are not refused by codec (an uncompressed OME-Zarr, as `convert` writes it, is not in the
-matrix either).
+reads are not refused by codec (Zstandard at level 3 in shards, as `convert` writes it, is not in
+the matrix).
 
 **Not covered:** memory a C library allocates outside Python's allocators (the matrix's codecs
 are tifffile's and the standard library's); the whole-plane reader (`planes.read_plane` of one

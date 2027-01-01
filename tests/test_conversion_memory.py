@@ -17,6 +17,7 @@ from morphobricks_preprocessing.copy_axes import copy_layout
 from morphobricks_preprocessing.metadata import inspect_image
 from morphobricks_preprocessing.ome_tiff_copy import write_named_copy
 from morphobricks_preprocessing.ome_zarr_copy import write_named_zarr
+from morphobricks_preprocessing.zarr_chunks import CHUNK_SIDE
 from tiff_tree import write_data
 
 SIDE = 1536
@@ -32,7 +33,7 @@ HOW = {
 WRITE = {"ome-zarr": write_named_zarr, "ome-tiff": write_named_copy}
 # An OME-Zarr chunk is compressed once its pixels have arrived: at most one row of chunks waits,
 # beside two chunks as one is compressed. Nothing waits for an OME-TIFF.
-WAITING = {"ome-zarr": SIDE * 256 + 2 * 256 * 256, "ome-tiff": 0}
+WAITING = {"ome-zarr": SIDE * CHUNK_SIDE + 2 * CHUNK_SIDE**2, "ome-tiff": 0}
 
 
 def peak(write, path, target, mapping, limit):
