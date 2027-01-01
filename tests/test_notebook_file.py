@@ -116,6 +116,8 @@ def test_notebook_uses_stable_page_api_not_a_new_app_method():
 # ``describe``), while the cell keeps the released call until the release PR moves RELEASE_REF and
 # the call together, adding the new pair here.
 RELEASE_CALLS = {
+    # v0.13.0a1
+    "f3c95badbf0f48073db8df458edb5ea3f890ac49": "PreprocessingNotebook()",
     # v0.12.1
     "406aacff3b275840ba39d8be81f88d1684e35918": "PreprocessingNotebook()",
     # v0.12.0
@@ -225,7 +227,7 @@ def test_remote_install_is_pinned_to_one_exact_commit():
     source = _source(INSTALL)
     tag = _setting("RELEASE_TAG")
     ref = _setting("RELEASE_REF")
-    assert re.fullmatch(r"v\d+\.\d+\.\d+(rc\d+)?", tag), tag
+    assert re.fullmatch(r"v\d+\.\d+\.\d+((a|rc)\d+)?", tag), tag
     assert re.fullmatch(r"[0-9a-f]{40}", ref), ref
     assert "@{RELEASE_REF}" in source
     assert _setting("current_version") == tag.removeprefix("v")
