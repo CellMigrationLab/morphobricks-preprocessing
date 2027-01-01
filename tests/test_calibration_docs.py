@@ -28,6 +28,7 @@ from doc_examples import (
 )
 from same_memory import same_memory  # noqa: F401 (autouse: every route the same memory)
 from test_python_api import _plain
+from zarr_tree import needs_zarr3
 
 PAGE = ADVANCED / "calibration-and-conversion.md"
 PYTHON = ADVANCED / "python.md"
@@ -122,6 +123,7 @@ def test_maximum_projections_from_python_and_the_cli(tmp_path, monkeypatch):
     assert_same({r: written(f / out, *roots[r], generated=True) for r, f in folders.items()})
 
 
+@needs_zarr3
 def test_rgb_ome_zarr_copies_from_python_and_the_cli(tmp_path, monkeypatch):
     pytest.importorskip("zarr")  # reading the copies needs the zarr extra
     for condition in ("ctrl", "treated"):

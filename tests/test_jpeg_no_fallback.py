@@ -75,6 +75,10 @@ def ljpeg_calls(monkeypatch):
 def test_the_crafted_piece_hides_a_larger_lossless_frame():
     # what liblj92 decodes is not the tile: the decoder the fix must not reach
     stream = ljpeg_bypass_piece(SIDE, TILE)
+    if jpeg_piece.imagecodecs_version(imagecodecs.__version__) >= (2027, 1):
+        with pytest.raises(imagecodecs.LjpegError, match="LJ92_ERROR_CORRUPT"):
+            imagecodecs.ljpeg_decode(stream)  # liblj92 refuses it itself since this version
+        return
     hidden = imagecodecs.ljpeg_decode(stream)
     assert hidden.shape == (SIDE, SIDE) and hidden.dtype == np.uint16
     assert hidden.size == 64 * TILE * TILE  # 64 times the pixels of the tile

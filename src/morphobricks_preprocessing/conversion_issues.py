@@ -17,6 +17,11 @@ if TYPE_CHECKING:
     from .lock_file import LockHolder
     from .run.lock import OutputLockedError
 
+INSTALL_ZARR = (
+    'pip install --upgrade "morphobricks-preprocessing[zarr]" "zarr>=3" "numcodecs>=0.16.6"'
+)
+"""Brings what writing OME-Zarr copies needs; an upgrade of zarr alone keeps an old numcodecs."""
+
 
 def overlap_issue(root: Path, dest: Path) -> ValidationIssue:
     """Refuse a copy tree that is the experiment folder, inside it, or holds it."""
@@ -237,8 +242,9 @@ def differs_issue(dest: Path, paths: list[str]) -> ValidationIssue:
         f"{plural(len(paths), 'image')} in {dest} differ from the copies this conversion "
         "would write: their source or roles changed, the copy was changed, the image is no "
         "longer in the experiment, or the copies were made by an earlier version of "
-        "preprocessing, which did not keep the name of a single channel (such a folder is used as "
-        "it is only when nothing else changed and no image was added). Nothing was overwritten.",
+        "preprocessing. Earlier copies without the name of their single channel are used as they "
+        "are only when nothing else changed and no image was added. Earlier OME-Zarr copies of "
+        "stacks with another order of axes cannot be completed here. Nothing was overwritten.",
         paths,
         "Results already made from these copies stay usable if the copies themselves were not "
         "changed. To convert again, convert into a new, empty folder, then describe the new "
@@ -335,6 +341,17 @@ def rgb_axes_issue(paths: list[str]) -> ValidationIssue:
         paths,
         "Give the stored order of these images with the colour samples as C: an RGB TIFF "
         "stores its colours last, so --axes YXC.",
+    )
+
+
+def zarr_needed_issue() -> ValidationIssue:
+    """Refuse OME-Zarr copies without zarr 3, which writing and reading them need."""
+    return error(
+        "ome_zarr_copy_needs_zarr",
+        "OME-Zarr copies need version 3 of the zarr package and a recent numcodecs. Nothing was "
+        "written.",
+        (),
+        f"Install them with Python 3.11 or later: {INSTALL_ZARR}.",
     )
 
 
