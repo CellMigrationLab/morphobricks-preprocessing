@@ -238,7 +238,7 @@ def order_hint(
     ]
 
 
-def missing_condition(leaves: Iterable) -> list[ValidationIssue]:
+def missing_condition(leaves: Iterable, order: str | None) -> list[ValidationIssue]:
     """Refuse repeats that hold images directly beside repeats that hold conditions.
 
     With the repeat first, the condition can be the level that is missing. It is then missing
@@ -246,7 +246,7 @@ def missing_condition(leaves: Iterable) -> list[ValidationIssue]:
     """
     leaves = list(leaves)
     lacking = [leaf.relative_path for leaf in leaves if leaf.condition == SINGLE]
-    if not lacking or len(lacking) == len(leaves):
+    if order != REPEAT_FIRST or not lacking or len(lacking) == len(leaves):
         return []
     return [
         error(

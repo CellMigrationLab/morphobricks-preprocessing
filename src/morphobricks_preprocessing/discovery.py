@@ -355,7 +355,7 @@ def discover_experiment(
     leaves = sorted(walker.leaves, key=lambda leaf: leaf.labels)
     folders = [() if f.relative_path == ROOT else f.relative_path.split("/") for f in leaves]
     hint = order_hint(folders, order, asked=folder_order is None and order is not None)
-    found = (*missing_condition(leaves), *hint)
+    found = (*missing_condition(leaves, order), *hint)
     issues = (*walker.finish(), *found, *walker.links.issues(), *mask_name_issues(leaves))
     return DiscoveryResult(root, tuple(leaves), issues, order)
 
