@@ -359,7 +359,8 @@ def test_a_copy_changed_after_the_conversion_stops_the_run_before_it_writes(tmp_
     exp, copies, out = swapped_experiment(tmp_path / "exp"), tmp_path / "copies", tmp_path / "o"
     assert convert_experiment(exp, SWAPPED, copies).written
     copy = copies / "drug" / "r1" / "a.tif"
-    os.utime(copy, ns=(copy.stat().st_atime_ns, copy.stat().st_mtime_ns + 10**9))
+    data = copy.read_bytes()
+    copy.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
     run = run_described(copies, AxisMapping("TYX", tuple("TYX")), output_folder=out)
     assert not run.written and run.read == ()
     found = {issue.code: issue for issue in run.issues}["copy_changed_after_conversion"]

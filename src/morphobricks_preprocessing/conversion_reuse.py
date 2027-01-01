@@ -21,7 +21,6 @@ from .content_hash import unchanged_content
 from .conversion_issues import differs_issue, not_empty_issue, other_experiment_issue
 from .conversion_record import ConversionRecord, CopyEntry
 from .conversion_write import WORK_FOLDER
-from .fingerprint import current_fingerprint
 from .links import is_link
 from .mounts import MountCheck
 from .planned_copy import PlannedCopy
@@ -103,11 +102,7 @@ def _before_single_names(version: str) -> bool:
 
 def _unchanged(old: CopyEntry, planned: CopyEntry, target: Path) -> bool:
     """Return True when a recorded copy has the plan and the content it was written with."""
-    return (
-        old.same_plan(planned)
-        and current_fingerprint(target) == old.copy
-        and unchanged_content(target, old.copy_sha256)
-    )
+    return old.same_plan(planned) and unchanged_content(target, old.copy_sha256)
 
 
 def unknown_content(dest: Path) -> list[str]:

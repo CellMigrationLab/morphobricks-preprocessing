@@ -92,6 +92,7 @@ from .run import (
     remove_stale_lock,
 )
 from .run.preflight import Preflight
+from .run.reuse import recorded_experiment_root
 
 __all__ = ["build_parser", "main", "parse_size"]
 
@@ -362,12 +363,15 @@ def _remove_stale_lock(args: argparse.Namespace) -> bool:
     else:
         print("Give the experiment folder or --output to say whose lock to remove.")
         return False
+    # A run also locks the image bank it copies masks into.
+    bank = getattr(args, "experiment", None) or recorded_experiment_root(output)[0]
     try:
-        holder = remove_stale_lock(output)
+        holders = [remove_stale_lock(folder) for folder in (output, bank) if folder]
     except OutputLockedError as exc:
         print(f"The lock was kept: {exc.holder.describe()} is still running on this computer.")
         return False
-    print("No lock to remove." if holder is None else f"Removed the lock of {holder.describe()}.")
+    removed = [f"Removed the lock of {holder.describe()}." for holder in holders if holder]
+    print("\n".join(removed) or "No lock to remove.")
     return True
 
 

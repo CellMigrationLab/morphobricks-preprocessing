@@ -934,8 +934,11 @@ and refusals as the OME-TIFF copies. The notebook's **Work on an image bank** an
 - The axes are in the order OME-Zarr requires: time, channel, then space. The copy of a `ZCYX`
   stack is `CZYX`; the commands that `convert` prints give the roles.
 - `convert` prints how much space the copies take at most, and how much is free.
+- The image bank is an experiment of its own: the commands that `convert` prints use its own output
+  folder, `my_experiment_image_bank_MorphoBricks_Preprocessing`.
 - A run on this folder with `--masks` first copies the masks into it, as label images of their images
-  (`bank_outlines_not_copied` and `bank_outlines_replaced` say what was not as usual).
+  (`bank_outlines_not_copied` and `bank_outlines_replaced` say what was not as usual). `run
+  --remove-stale-lock` also removes the lock that a stopped run left in this folder.
 - Copies written by an earlier version stay usable and are kept as they are. To have them in the
   new form, convert into a new folder.
 

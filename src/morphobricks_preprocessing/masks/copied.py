@@ -15,6 +15,9 @@ from ..manifest_versions import CONTENT_KEY
 from ..source_content import current_content
 from .model import FOLDER, OME_ZARR, MaskFile
 
+TRUE_FALSE = "true_false"
+"""The key, in the record of a copy, of a mask whose 1 and 0 are true and false."""
+
 
 def copied_from(label: Path) -> Mapping | None:
     """Return the record of the file a label image was copied from; None for any other."""
@@ -47,4 +50,4 @@ def counted_once(files: Iterable[MaskFile], folder: Path | None, root: Path) -> 
     return [f for f in files if f not in left]
 
 
-__all__ = ["copied_from", "counted_once"]
+__all__ = ["TRUE_FALSE", "copied_from", "counted_once"]

@@ -37,6 +37,7 @@ from ..ignored_masks import (
 )
 from ..mask_names import MASK_NAME_CODES, mask_name_issues
 from ..masks import MaskFile, MaskInventory, find_masks
+from ..masks.files import _folder_issues
 from ..metadata import (
     MetadataReport,
     TiffMetadata,
@@ -57,6 +58,7 @@ from ..validation import ValidationIssue, error, has_errors
 from ._damaged_step import without_damaged_headers
 from .exclusions import exclusion_issues
 from .newer_run import older_run_issues
+from .output_guard import recorded_masks_of
 from .recorded import normalise_relative_path
 
 logger = logging.getLogger(__name__)
@@ -496,6 +498,12 @@ def _masks(
         progress=progress,
         ignore=ignore,
     )
+    if masks.folder not in (None, recorded_masks_of(output)) and not masks.folder.exists():
+        # Only the folder of the earlier run may be gone, its masks being in the image bank.
+        gone = [i for i in masks.issues if i.code != "outlines_only_in_bank"]
+        if not has_errors(gone):
+            gone += _folder_issues(masks.folder, discovery.root, output)
+        masks = replace(masks, issues=tuple(gone))
     if masks_folder is None and not masks.files and not masks.issues:
         return None  # no masks folder and no label images: the run has no masks
     return masks

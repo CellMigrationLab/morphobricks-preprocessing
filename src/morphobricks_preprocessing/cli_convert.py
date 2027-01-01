@@ -260,7 +260,7 @@ def convert_command(args: argparse.Namespace) -> int:
             f"The masks folder {masks} was not given with --masks: it is the one the runs in "
             f"{output} recorded. If it has moved, give its current place with --masks.\n"
         )
-    if result.projection is not None:
+    if result.projection is not None or args.store == OME_ZARR:  # an experiment of its own
         output, given = default_output_folder(Path(args.to).resolve()), True
     after = _NextOptions(tuple(args.exclude), args.missing_as_singleton, order)
     print(conversion_text(result, output, given=given, store=args.store, after=after))
@@ -366,7 +366,8 @@ def conversion_text(
     result
         What :func:`.conversion.convert_experiment` returned.
     output
-        The output folder of the runs on the originals, named in the next commands.
+        The output folder named in the next commands: of the runs on the originals, or the
+        image bank's own.
     given
         False when ``output`` is the default one, not given with ``--output``: the text then
         says to give the folder of the runs on the originals if it is another one.
@@ -390,6 +391,14 @@ def conversion_text(
     # Cross-brick test F8: the next commands name the output folder of the user's runs,
     # given with --output; a default one may hold no run (the user then gives theirs).
     where = "" if given else f" (by default {output}; if your runs used another one, give it)"
+    following = (
+        "Next, describe and run the image bank as your experiment. Its results go into an output "
+        "folder of its own:"
+        if store == OME_ZARR
+        else f"Next, preprocess the copies with the output folder of your runs on the originals"
+        f"{where}. If it already holds a published description that matches these copies, "
+        "keep using it and skip describe. Otherwise describe the copied experiment first:"
+    )
     lines = [
         f"{'Image bank' if store == OME_ZARR else 'Named-axis copies'} in {dest}:",
         f"  written as {fmt} with your roles: {plural(len(result.converted), 'image')}",
@@ -397,9 +406,7 @@ def conversion_text(
         f"  already there and unchanged: {plural(len(result.reused), 'image')}",
         f"Conversion details saved to {dest / RECORD_FILENAME}.",
         "",
-        f"Next, preprocess the copies with the output folder of your runs on the originals"
-        f"{where}. If it already holds a published description that matches these copies, "
-        "keep using it and skip describe. Otherwise describe the copied experiment first:",
+        following,
     ]
     lines += _next_commands(result, output, after)
     return "\n".join(lines)

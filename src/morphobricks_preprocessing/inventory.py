@@ -43,8 +43,8 @@ def source_signature(path: str | os.PathLike) -> tuple[int, int, str | None]:
     -------
     tuple
         ``(size, mtime_ns, inventory)``: for a file its own size and time, and None; for
-        a folder the total size of its files, the newest time (the folder's own
-        included) and the SHA-256 of its inventory (one line per file: the path relative
+        a folder the total size of its files, the time of the newest one and the
+        SHA-256 of its inventory (one line per file: the path relative
         to the folder with ``/``, its size and its ``mtime_ns``, sorted by path).
 
     Raises
@@ -77,7 +77,7 @@ def store_files(path: Path) -> tuple[int, list[tuple[str, os.stat_result]]]:
     -------
     tuple
         ``(newest mtime_ns, files)``: the files as ``(path relative to the folder with
-        "/", stat)``, sorted by path; the newest time includes the folder's own.
+        "/", stat)``, sorted by path.
 
     Raises
     ------
@@ -85,7 +85,7 @@ def store_files(path: Path) -> tuple[int, list[tuple[str, os.stat_result]]]:
         As :func:`source_signature`.
     """
     found = []
-    newest = path.stat().st_mtime_ns
+    newest = 0
     seen: set[str] = set()
     # A link to a folder is followed, as the image's reader follows it: its files are part
     # of the image. A folder reached twice (a loop of links) is refused.

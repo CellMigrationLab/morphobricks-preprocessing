@@ -422,7 +422,7 @@ class ConversionInputs:
         if recorded["source"] != FOLDER:
             raise ValueError(
                 f"{mask_id!r} for {image} is a label image inside an OME-Zarr; the conversion "
-                "helpers convert masks in the masks folder only"
+                "helpers convert masks in the masks folder only. Image bank: use the originals"
             )
         if self.masks_root is None:  # a recorded masks-folder file always has one
             raise ValueError(f"{mask_id!r} for {image}: the run has no masks folder")

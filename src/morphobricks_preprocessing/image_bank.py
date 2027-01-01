@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import shutil
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -29,7 +28,7 @@ from .copy_axes import OME_UNITS, CopyLayout
 from .manifest_versions import CONTENT_KEY
 from .mask_scan_windows import WHOLE_PLANE, plan_file, windowed_masks
 from .masks import FOLDER, MaskFile, MaskInventory
-from .masks.copied import copied_from
+from .masks.copied import TRUE_FALSE, copied_from
 from .masks.read import open_mask
 from .metadata import TiffMetadata
 from .ome_zarr_copy import NGFF_VERSION, _lay_out, _node, can_write, ngff_order
@@ -54,7 +53,7 @@ def copy_outlines(
     images: Mapping[str, TiffMetadata],
     root: Path,
     memory_limit: int,
-    checking: Progress | None = None,
+    checking: Progress | None,
 ) -> list[ValidationIssue] | None:
     """Copy the masks of the masks folder into the image bank ``root``; return the warnings.
 
@@ -63,23 +62,26 @@ def copy_outlines(
     wanted = [m for m in masks.files if m.source == FOLDER and images[m.image].is_ome_zarr]
     if not wanted or not is_bank(root) or not can_write():
         return None
+    say = checking or (lambda *_: None)
     kept, replaced = {}, []
     try:
         with folder_lock(root):
             for done, mask in enumerate(wanted):
-                if checking is not None:
-                    checking(BANK, done, len(wanted), mask.path)
+                say(BANK, done, len(wanted), mask.path)
                 try:
                     earlier = _copy(mask, masks.folder, root, images[mask.image], memory_limit)
                 except (OSError, ValueError, PlaneReadError, MemoryError) as exc:
                     logger.debug("%s was not copied", mask.path, exc_info=True)
-                    kept[mask.path] = str(exc) or "not enough free memory"
+                    kept[mask.path] = _why(exc)
                 else:
                     replaced += [mask.path] if earlier else []
     except OutputLockedError as exc:
-        kept = {mask.path: str(exc) for mask in wanted}
-    if checking is not None:
-        checking(BANK, len(wanted), len(wanted), "")
+        advice = "If that run was stopped, give --remove-stale-lock to run, or call"
+        kept = {m.path: f'{exc}. {advice} remove_stale_lock("{root}").' for m in wanted}
+    except OSError as exc:  # a bank that cannot be written, or a full disk
+        logger.debug("%s cannot be written", root, exc_info=True)
+        kept = {mask.path: _why(exc) for mask in wanted}
+    say(BANK, len(wanted), len(wanted), "")
     found = []
     if kept:
         reason = next(iter(kept.values()))
@@ -87,6 +89,12 @@ def copy_outlines(
     if replaced:
         found.append(told("bank_outlines_replaced", replaced, n=len(replaced)))
     return found
+
+
+def _why(exc: Exception) -> str:
+    """Return in one sentence why a mask was not copied."""
+    said = getattr(exc, "strerror", None) or str(exc) or "not enough free memory"
+    return said.rstrip(".") + "."
 
 
 def _copy(mask: MaskFile, folder: Path, root: Path, image: TiffMetadata, limit: int) -> bool:
@@ -99,12 +107,7 @@ def _copy(mask: MaskFile, folder: Path, root: Path, image: TiffMetadata, limit: 
     earlier = target.exists()
     if earlier and copied_from(target) is None:
         raise ValueError("The image has outlines of this name that are not a copy.")
-    if not labels.is_dir():
-        kept = store.stat()
-        labels.mkdir()
-        # Adding outlines does not change the image, but its folder takes a new time, which its
-        # fingerprint counts: the conversion record and every earlier run would call it changed.
-        os.utime(store, ns=(kept.st_atime_ns, kept.st_mtime_ns))
+    labels.mkdir(exist_ok=True)
     shutil.rmtree(partial, ignore_errors=True)
     try:
         _write(mask, folder, root, image, partial, limit)
@@ -123,11 +126,16 @@ def _copy(mask: MaskFile, folder: Path, root: Path, image: TiffMetadata, limit: 
 def _write(
     mask: MaskFile, folder: Path, root: Path, image: TiffMetadata, target: Path, limit: int
 ) -> None:
-    """Write a mask with the values of its file, and the record of that file."""
+    """Write a mask with the values of its file, and the record of that file.
+
+    OME-NGFF label images hold integers only: true and false are written as 1 and 0, and the
+    record says to read them as true and false (:func:`.masks.header.open_labels`).
+    """
     axes, shape = ngff_order(mask.axes, mask.shape)
     sizes = {s.role: s for s in header_sizes(image.physical_sizes) if s.unit in OME_UNITS}
     layout = CopyLayout(axes, shape, tuple(s for role, s in sizes.items() if role in axes))
-    array = _lay_out(target, layout, np.dtype(mask.dtype), None)
+    true_false = mask.dtype == bool
+    array = _lay_out(target, layout, np.dtype(np.uint8 if true_false else mask.dtype), None)
     with _opened(mask, folder, root, limit) as bands:
         for position in np.ndindex(*shape[:-2]):
             at = {"Z": 0, "T": 0, **dict(zip(axes, position, strict=False))}
@@ -138,6 +146,7 @@ def _write(
                     y += len(pixels)
     array.close()
     made = {**mask.bound.to_data(), CONTENT_KEY: current_content(folder / mask.path)}
+    made |= {TRUE_FALSE: True} if true_false else {}
     attributes = _attributes(target)
     attributes["ome"]["image-label"] = {}
     _node(target, "group", attributes={**attributes, "morphobricks": {"mask": made}})

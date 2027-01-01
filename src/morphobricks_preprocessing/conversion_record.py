@@ -481,10 +481,10 @@ def review_conversion(
 def changed_copies(
     root: str | os.PathLike, record: ConversionRecord, paths: Iterable[str] | None = None
 ) -> list[str]:
-    """Return the copies changed or gone since they were written: fingerprint or SHA-256.
+    """Return the copies whose content changed or is gone since they were written, by SHA-256.
 
-    Each copy listed is read whole to compute its SHA-256 (unless its fingerprint already
-    differs), so the check costs one read of the copies.
+    The times of the files do not count: the folder may have been copied to another disk. Each
+    copy listed is read whole, so the check costs one read of the copies.
 
     Parameters
     ----------
@@ -505,11 +505,7 @@ def changed_copies(
     changed = []
     for rel in sorted(set(wanted)):
         entry, copy = record.entry(rel), Path(root) / rel
-        if (
-            entry is None
-            or current_fingerprint(copy) != entry.copy
-            or not unchanged_content(copy, entry.copy_sha256)
-        ):
+        if entry is None or not unchanged_content(copy, entry.copy_sha256):
             changed.append(rel)
     return changed
 

@@ -135,10 +135,14 @@ than uncompressed files, and several times larger than images saved as JPEG, as 
 largest size it can have is shown before it is written. Your original files are only read: you decide
 whether to keep them on this computer.
 
+**To move or share it.** Copy the whole folder, by any means. Run it in its new place with a new output
+folder. A run checks that no image in it changed.
+
 **If a mask changes.** The next run copies it again and says so. Earlier runs on the same image bank
-then have to be run again. You can move the masks folder away once its masks are in the image bank;
-the run uses the copies and says so. A mask that cannot be copied is used from the masks folder, with
-a warning.
+then have to be run again. You can move the masks folder away once its masks are in the image bank:
+leave out `--masks` then. A mask that cannot be copied is used from the masks folder, with a warning
+that says why, for example when the image bank is on a disk that is full or read-only. If a run was
+stopped while it copied masks, give `--remove-stale-lock` to the next `run`.
 
 **What it does not do.**
 
@@ -147,8 +151,8 @@ a warning.
   names, such as `Cells` and `Cells_v2`.
 - All runs on an image bank see all its outlines. A run described before a kind of mask was added asks
   what this mask is, or you leave it out with `declare-masks --ignore`.
-- `convert-mask` does not read masks in an image bank yet. Convert the masks before the first run on
-  the image bank.
+- `convert-mask` does not read masks in an image bank yet. Run your original images first and
+  check their masks (`masks`), use `convert-mask` with that run's output folder, then run the image bank with the same masks folder.
 - Images that were already OME-Zarr are copied as they are. Those of the older form 0.4 take no
   outlines: their masks are used from the masks folder, with a warning.
 - Some parts of other MorphoBricks tools do not read OME-Zarr images yet, for example some cell

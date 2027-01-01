@@ -134,9 +134,16 @@ def unrecorded_files(
         now = current_fingerprint(experiment_root / entry["relative_path"])
         if now == Fingerprint.recorded(entry):
             images.discard(entry["relative_path"])
-    recorded_masks = {m["path"] for m in (manifest.masks or {}).get("files", ())}
+    files = (manifest.masks or {}).get("files", ())
+    recorded_masks = {m["path"] for m in files}
+    from_files = {(m["image"], m["type"]) for m in files if m["source"] == FOLDER}
     ignored = ignored_types(manifest)  # skipped by the run as ignored_masks.toml lists them
-    labels = _label_files(experiment_root, recorded, ignored)
+    # A later run may have copied a file this run read into the image bank: no new mask.
+    labels = [
+        m
+        for m in _label_files(experiment_root, recorded, ignored)
+        if (m.image, m.mask_type) not in from_files or not copied_from(experiment_root / m.path)
+    ]
     found = _folder_files(masks_root, discovery, recorded, ignored, followed, labels)
     masks = {m.path for m in counted_once([*labels, *found], masks_root, experiment_root)}
     types = {str(t).casefold() for t in (manifest.masks or {}).get("types", ())}

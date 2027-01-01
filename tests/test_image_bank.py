@@ -1,6 +1,8 @@
 """The image bank is made before the run; the run puts the outlines in it and reads only it."""
 
+import errno
 import json
+import os
 import shutil
 
 import numpy as np
@@ -8,17 +10,20 @@ import pytest
 import tifffile
 
 from morphobricks_preprocessing import RunInputs, convert_experiment, image_bank, prefill_mapping
+from morphobricks_preprocessing.cli import main
+from morphobricks_preprocessing.discovery import default_output_folder
 from morphobricks_preprocessing.fingerprint import Fingerprint
 from morphobricks_preprocessing.masks import MaskFile
 from morphobricks_preprocessing.ome_zarr_copy import zarr_copy_name
 from morphobricks_preprocessing.run import run_experiment
+from morphobricks_preprocessing.run.lock import LOCK_FILENAME
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run_inputs_error import RunInputsError
 from morphobricks_preprocessing.segmentation_handoff import images_to_segment, write_mask
 from morphobricks_preprocessing.segmentation_record import write_record
 from morphobricks_preprocessing.testing import clean_description
 from morphobricks_preprocessing.testing_described import publish_and_run
-from morphobricks_preprocessing.zarr_input import ngff_label_names
+from morphobricks_preprocessing.zarr_input import ngff_label_names, open_ngff_labels
 from test_segmentation_record import batch
 from zarr_tree import needs_zarr3
 
@@ -117,6 +122,8 @@ def test_a_run_on_the_bank_gives_what_a_run_on_the_originals_gives(tmp_path, cas
             mask = banks.read_mask(b, name, 0, t)
             expected = originals.read_mask(a, name, 0, t)
             assert mask.dtype == expected.dtype and np.array_equal(mask, expected)
+            window = banks.read_mask_window(b, name, z=0, t=t, bounds=(5, 50, 10, 70))
+            assert window.dtype == expected.dtype and np.array_equal(window, expected[5:50, 10:70])
 
 
 def test_two_runs_share_a_bank_and_the_second_copies_nothing(tmp_path, monkeypatch):
@@ -280,3 +287,88 @@ def test_an_outline_without_its_file_and_a_folder_that_is_gone_are_said(tmp_path
     result = run_experiment(output_folder=output)
     assert result.written and codes(result.issues) == ["outlines_only_in_bank"]
     RunInputs.open(output)
+
+
+def test_a_run_that_read_the_files_opens_after_a_later_run_copied_them(tmp_path, monkeypatch):
+    _, masks, bank = banked(tmp_path)
+    with monkeypatch.context() as patched:
+        patched.setattr(image_bank, "can_write", lambda: False)
+        first = run_on(tmp_path / "1", bank, masks)
+    assert {m["source"] for m in manifest_masks(first)} == {"folder"}
+    run_on(tmp_path / "2", bank, masks)
+    assert {m["source"] for m in manifest_masks(first)} == {"folder"}  # it opens
+
+
+@pytest.mark.parametrize("code", [errno.EACCES, errno.ENOSPC])
+def test_a_bank_that_cannot_be_written_is_read_with_the_masks_of_the_folder(
+    tmp_path, monkeypatch, code
+):
+    _, masks, bank = banked(tmp_path)
+
+    def refused(_):
+        raise OSError(code, os.strerror(code), str(bank))
+
+    monkeypatch.setattr(image_bank, "folder_lock", refused)
+    output = run_on(tmp_path / "1", bank, masks)
+    assert {m["source"] for m in manifest_masks(output)} == {"folder"}
+    told = run_experiment(output_folder=output).issues[0]
+    assert told.code == "bank_outlines_not_copied" and f"{os.strerror(code)}." in told.message
+
+
+def test_a_bank_copied_without_its_times_is_used_and_a_changed_pixel_is_found(tmp_path):
+    exp, masks, bank = banked(tmp_path)
+    run_on(tmp_path / "1", bank, masks)
+    moved = tmp_path / "moved"
+    shutil.copytree(bank, moved, copy_function=shutil.copyfile)
+    for path in moved.rglob("*"):
+        os.utime(path, (1, 1))
+    output = run_on(tmp_path / "2", moved, masks)
+    assert len(manifest_masks(output)) == 8
+    again = convert_experiment(exp, prefill_mapping("CYX"), moved, store="ome-zarr")
+    assert len(again.reused) == len(IMAGES) and not again.issues
+    changed = next(p for p in (moved / zarr_copy_name(IMAGES[0]) / "0").rglob("*/0") if p.is_file())
+    data = bytearray(changed.read_bytes())
+    data[len(data) // 2] ^= 1
+    changed.write_bytes(data)
+    result = run_experiment(output_folder=output)
+    assert codes(result.issues) == ["copy_changed_after_conversion"]
+
+
+def test_the_lock_a_stopped_run_left_in_the_bank_is_said_and_removed(tmp_path, capsys):
+    _, masks, bank = banked(tmp_path)
+    lock = bank / LOCK_FILENAME
+    lock.write_text('{"host": "another", "pid": 1}')
+    output = run_on(tmp_path / "1", bank, masks)
+    told = run_experiment(output_folder=output).issues[0]
+    assert told.code == "bank_outlines_not_copied" and "--remove-stale-lock" in told.message
+    assert main(["run", "--output", str(output), "--remove-stale-lock"]) == 0
+    said = capsys.readouterr().out
+    assert "Removed the lock of process 1 on another" in said
+    assert "Copying 8 masks into the image bank" in said and not lock.exists()
+    assert {m["source"] for m in manifest_masks(output)} == {"ome-zarr"}
+
+
+def test_true_and_false_are_stored_as_ome_zarr_allows(tmp_path):
+    _, masks, bank = banked(tmp_path)
+    output = run_on(tmp_path / "1", bank, masks)
+    image = bank / zarr_copy_name(IMAGES[0])
+    assert open_ngff_labels(image, "tissue").array.dtype == np.uint8
+    banks = RunInputs.open(output)
+    assert banks.read_mask(banks.fovs()[0], "tissue", 0, 0).dtype == bool
+
+
+def test_a_masks_folder_that_is_not_there_is_an_error_unless_the_run_used_it(tmp_path):
+    _, masks, bank = banked(tmp_path)
+    output = run_on(tmp_path / "1", bank, masks)
+    result = run_experiment(output_folder=output, masks_folder=tmp_path / "maskz")
+    assert not result.written and "masks_folder_not_found" in codes(result.issues)
+
+
+def test_convert_names_the_output_folder_of_the_bank(tmp_path, capsys):
+    exp, _, _ = banked(tmp_path)
+    bank = tmp_path / "bank"
+    command = ["convert", str(exp), "--to", str(bank), "--axes", "CYX", "--store", "ome-zarr"]
+    assert main(command) == 0
+    said = capsys.readouterr().out
+    assert said.count(f"--output {default_output_folder(bank)}") == 3
+    assert str(default_output_folder(exp)) not in said
