@@ -18,6 +18,7 @@ from . import notebook_style as ui
 from .axes import AxisReview
 from .discovery import default_output_folder
 from .discovery_report import REPORT_TEXT_FILENAME
+from .image_bank import bank_text, planned_bank
 from .manifest import MANIFEST_FILENAME
 from .notebook_options import _PLAN_PATHS, IMAGE_TYPE_NAMES
 from .notebook_render import change_lines
@@ -54,6 +55,9 @@ class _RunPlan:
         blocks_line, over_card = self._memory_plan(review) if review is not None else ("", "")
         if blocks_line:
             lines.append(blocks_line)
+        if self.image_bank.value:
+            need = planned_bank(self.preflight, self.confirmed_image_type, output)
+            lines.append(html.escape(bank_text(*need)))
         lines.extend(self._plan_mode_lines(output))
         return "<ul>" + "".join(f"<li>{line}</li>" for line in lines) + "</ul>" + over_card
 

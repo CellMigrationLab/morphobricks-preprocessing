@@ -23,3 +23,7 @@ PICTURES = "pictures"
 OUTLINES = "outlines"
 """Before :data:`PICTURES`: each image whose masks are compared with its channels, for its report
 page (reported as :data:`CONTENTS` is)."""
+
+BANK = "bank"
+"""After the results are published, with the option ``image_bank``: each image written to the image
+bank (reported as :data:`CONTENTS` is)."""

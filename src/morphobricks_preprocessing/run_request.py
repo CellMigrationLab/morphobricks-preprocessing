@@ -18,8 +18,8 @@ earlier run's recorded value, then the default. A partial file changes only what
   given replaces only itself (:func:`.run.recorded.settings_over_recorded`); the rest is the
   run's own rule
   (:func:`.run.recorded.resolve_inputs`).
-- not taken over (each run's own choice): ``mode``, ``workers``, ``max_ram`` and
-  ``memory_limit``; not given, they are the defaults of ``defaults.toml``.
+- not taken over (each run's own choice): ``mode``, ``workers``, ``max_ram``, ``memory_limit``
+  and ``image_bank``; not given, they are the defaults of ``defaults.toml``.
 
 **Workers** (owner decision 11 of 7 December 2026): the default is Auto under half the memory
 available when the run starts, one image at a time when that cannot be read
@@ -269,6 +269,7 @@ def resolve_run_request(
         expected,
         plan.recorded_sha256,  # bound to the earlier run resolved against (br blocker 3)
         report_limits=limits or None,
+        image_bank=given.get("image_bank", defaults["image_bank"]),
     )
     applied = _recorded_applied(plan)
     _check_effective(given, defaults, plan, applied, (intensity, histogram))

@@ -501,3 +501,10 @@ action = ""
 [W_REFERENCE_UNPAIRED]
 message = "{key} and {value}, the condition it is compared against, have no biological repeat in common."
 action = ""
+
+[image_bank_not_written]
+message = """
+The image bank is not complete: {reason} The results of this run are written and can be used."""
+action = """
+Correct this and run again with the image bank: the images already copied are kept. Or go on \
+without it: only the programs that show or read images from the bank need it."""

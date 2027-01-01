@@ -382,18 +382,26 @@ class MaskInputs:
         )
 
     def _recorded_mask(
-        self, fov: Fov | str, mask_type: str, z: int | None, t: int | None
+        self,
+        fov: Fov | str,
+        mask_type: str,
+        z: int | None,
+        t: int | None,
+        *,
+        unchecked: bool = False,
     ) -> tuple[MaskFile, Path | None]:
         """Return a position's recorded mask of a type, checked, and the folder it is read from.
 
         The image must be unchanged and ``z``, ``t`` inside it; the mask must be checked by the
-        mask step (a described run), unchanged since the run, and stored with the axes and
+        mask step (a described run; ``unchecked``: not yet, for the image bank, which copies it
+        as stored), unchanged since the run, and stored with the axes and
         shape the run recorded. Only headers and fingerprints are read.
         """
         entry = self._checked(fov)
         _check_planes(entry.relative_path, self._fov(entry), z, t)
         recorded = self._mask_entry(entry.relative_path, mask_type)
-        self.require_checked(recorded, mask_type)  # A_MASK_UNCHECKED (a described run)
+        if not unchecked:
+            self.require_checked(recorded, mask_type)  # A_MASK_UNCHECKED (a described run)
         if not self._mask_unchanged(recorded):
             raise run_folder_stale([recorded["path"]], "fingerprint", at_read=True)
         mask = MaskFile(recorded["image"], recorded["type"], recorded["path"], recorded["source"])

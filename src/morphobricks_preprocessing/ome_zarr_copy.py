@@ -1,5 +1,7 @@
 """Write one image as an OME-Zarr copy (OME-NGFF 0.4), plane by plane (contract §17).
 
+The images of the image bank (:mod:`.image_bank`) are written here too, as OME-NGFF 0.5 in shards.
+
 Owner (11 November 2026): the notebook can also save the experiment as OME-Zarr, once the axes
 are confirmed, as a recorded conversion. A copy is written by
 :func:`.conversion.convert_experiment` with ``store="ome-zarr"``: the same plan, lock,
@@ -36,6 +38,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -50,7 +53,7 @@ from .planes import DEFAULT_MEMORY_LIMIT, iter_planes, read_plane
 from .planned_copy import PlannedCopy
 from .projection import PlaneAccumulator
 from .projection_record import ProjectionEntry, projection_description
-from .zarr_chunks import BIT_SHUFFLE, BLOSC, ArrayWriter, fitted
+from .zarr_chunks import BIT_SHUFFLE, BLOSC, SHARD_CHUNKS, ArrayWriter, fitted
 
 NOTEBOOK_FOLDER_NAME = "ome_zarr"
 """The folder of OME-Zarr copies the notebook writes in the output folder (*Images*: a copy as
@@ -71,6 +74,8 @@ CHUNK_SIDE = 1024
 1024 x 1024 is bioformats2raw's default and common practice for OME-NGFF 0.4 images: 1 MiB
 (``uint8``) to 8 MiB (``float64``) per chunk, so a window reader decodes a few MiB per chunk it
 touches, while a slide of 100,000 x 100,000 pixels has about 10,000 chunk files per plane."""
+BANK_CHUNK_SIDE = 256
+"""About the side of a chunk of the image bank, which is read in windows the size of a cell."""
 OMERO_COLOUR = "FFFFFF"
 """The ``color`` of every ``omero`` channel (required by OME-NGFF 0.4; display only)."""
 
@@ -241,10 +246,10 @@ def write_named_zarr(
     """
     dtype = np.dtype(dtype)
     array = _lay_out(Path(target), layout, dtype, layout.description)
-    _write_planes(array, source, layout, mapping, dtype, memory_limit)
+    write_planes(array, source, layout, mapping, dtype, memory_limit)
 
 
-def _write_planes(
+def write_planes(
     array: ArrayWriter,
     source: str | os.PathLike,
     layout: CopyLayout,
@@ -260,6 +265,78 @@ def _write_planes(
                 chunks.write(block.y, block.x, _little(block.pixels, dtype))
         del block, plane  # let go before the next one is read, as its plan counts
     array.close()
+
+
+def start_bank_image(target: Path, layout: CopyLayout, dtype: np.dtype) -> ArrayWriter:
+    """Write the metadata of an image of the image bank: OME-NGFF 0.5, one shard for the image.
+
+    Its ``labels`` follow with :func:`start_bank_labels`. The caller writes the group's own
+    metadata last (:func:`finish_bank_image`), so an image without it is not whole.
+    """
+    return _sharded(target / "0", layout, dtype)
+
+
+def start_bank_labels(target: Path, name: str, layout: CopyLayout, dtype: np.dtype) -> ArrayWriter:
+    """Write the metadata of a label image of an image of the bank; return its pixels' writer."""
+    group = target / "labels" / name
+    writer = _sharded(group / "0", layout, dtype)
+    _group(group, {**_ngff_05(layout, dtype), "image-label": {"source": {"image": "../../"}}})
+    return writer
+
+
+def finish_bank_image(
+    target: Path, layout: CopyLayout, dtype: np.dtype, labels: Sequence[str], record: dict
+) -> None:
+    """Write the metadata that make a bank's image whole; ``record`` says what it was made of."""
+    if labels:
+        _group(target / "labels", {"version": "0.5", "labels": list(labels)})
+    _group(target, _ngff_05(layout, dtype), morphobricks=record)
+
+
+def _ngff_05(layout: CopyLayout, dtype: np.dtype) -> dict:
+    """Return the ``ome`` attribute: the metadata of 0.4, with the version stated once."""
+    found = _metadata(layout, dtype, None)
+    del found["multiscales"][0]["version"]
+    return {"version": "0.5", **found}
+
+
+def _group(folder: Path, ome: dict, **others: dict) -> None:
+    attributes = {"ome": ome, **others}
+    _json(folder / "zarr.json", {"zarr_format": 3, "node_type": "group", "attributes": attributes})
+
+
+def _sharded(array: Path, layout: CopyLayout, dtype: np.dtype) -> ArrayWriter:
+    """Write the metadata of a Zarr 3 array whose chunks lie together in shards."""
+    *leading, rows, cols = layout.shape
+    chunks = chunk_shape(layout.shape, BANK_CHUNK_SIDE)
+    grid = [min(-(-n // side), SHARD_CHUNKS) for n, side in zip((rows, cols), chunks[-2:], strict=True)]
+    per_shard = (*leading, *grid)
+    little = {"name": "bytes", "configuration": {"endian": "little"}}
+    blosc = {"typesize": dtype.itemsize, "shuffle": "bitshuffle", **BLOSC}
+    sharding = {
+        "chunk_shape": list(chunks),
+        "codecs": [little, {"name": "blosc", "configuration": blosc}],
+        "index_codecs": [little, {"name": "crc32c"}],
+        "index_location": "end",
+    }
+    shard = [n * side for n, side in zip(per_shard, chunks, strict=True)]
+    array.mkdir(parents=True)
+    _json(
+        array / "zarr.json",
+        {
+            "zarr_format": 3,
+            "node_type": "array",
+            "shape": list(layout.shape),
+            "data_type": dtype.name,
+            "chunk_grid": {"name": "regular", "configuration": {"chunk_shape": shard}},
+            "chunk_key_encoding": {"name": "default", "configuration": {"separator": "/"}},
+            "fill_value": False if dtype.kind == "b" else 0,
+            "codecs": [{"name": "sharding_indexed", "configuration": sharding}],
+            "dimension_names": [role.lower() for role in layout.axes],
+            "attributes": {},
+        },
+    )
+    return ArrayWriter(array, layout.shape, chunks, _stored(dtype), per_shard)
 
 
 def write_projected_zarr(
@@ -319,6 +396,10 @@ __all__ = [
     "ZARR_COPY_SUFFIX",
     "as_zarr_copy",
     "chunk_shape",
+    "finish_bank_image",
+    "start_bank_image",
+    "start_bank_labels",
+    "write_planes",
     "write_named_zarr",
     "write_projected_zarr",
     "zarr_copy_name",

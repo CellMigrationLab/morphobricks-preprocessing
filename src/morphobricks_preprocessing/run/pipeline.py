@@ -49,6 +49,7 @@ from ..zarr_missing import left_out
 from ._changed_sources import changed_issue, changed_since
 from .arguments import check_arguments as _check_arguments
 from .arguments import masks_argument as _masks_argument
+from .bank_step import bank_refusals, bank_step
 from .consumer_step import consumer_recheck, with_consumer
 from .description_run import load_description, run_checks, unit_entries
 from .execution import execution_record, recorded_limits, write_execution
@@ -170,6 +171,7 @@ def run_experiment(  # noqa: PLR0913
         worker thread (issue #107, :mod:`.workers`); the outputs are the same with any value.
         Unset, the default: Auto under half the memory available when the run starts, one
         image at a time when that cannot be read (:func:`.workers.default_workers`).
+        Its ``image_bank``: also write a copy of the images for other programs, last of all.
         Its ``checking``: the progress of the run's own folder and header check, before any
         image is read (:attr:`.modes.RunMode.checking`). Its ``report_limits``: from which size
         the report page names something.
@@ -246,7 +248,8 @@ def run_experiment(  # noqa: PLR0913
     try:
         with output_lock(output):
             options = run_options(chosen, memory_limit, progress)
-            return _earlier_run_changed(output, options) or _locked_run(given, output, options)
+            result = _earlier_run_changed(output, options) or _locked_run(given, output, options)
+            return bank_step(result, options)
     except OutputLockedError as exc:
         return RunResult(output, False, (lock_issue(exc),), mode=mode)
     except NewerRunRefused as exc:  # Spec A14 under the lock: published since checked (ip-B1)
@@ -294,6 +297,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
     )
     base = _first_outcome(options.mode, usable(previous[0]), inputs.changes)
     checked.issues.extend(_not_expected(options, inputs, pre.header_fingerprints))  # bc B2
+    checked.issues.extend(bank_refusals(options, pre, inputs.image_type, output))
     if has_errors(checked.issues):
         return _stop(run, base, None)
     if inputs.verify_content and pre.masks is not None:

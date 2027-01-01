@@ -152,6 +152,9 @@ class RunMode:
         From which size the report page names something (:class:`..report_limits.ReportLimits`),
         recorded in ``run_execution.json``. They change no row. None (the default): as the
         earlier run recorded, else the defaults.
+    image_bank
+        True: once the results are published, write the image bank (:mod:`..image_bank`), a second
+        copy of the images with their outlines. Each run's own choice: not taken over.
     """
 
     name: str = RESTART
@@ -168,6 +171,7 @@ class RunMode:
     page: bool = field(default=True, compare=False)
     reads: ImageReads | None = field(default=None, compare=False)
     report_limits: ReportLimits | None = None
+    image_bank: bool = False
 
 
 def run_mode(mode: object) -> RunMode:
@@ -215,6 +219,8 @@ def run_mode(mode: object) -> RunMode:
         raise ValueError(f"consumer must be a ConsumerRequest or None; found {mode.consumer!r}")
     if mode.reads is not None and not isinstance(mode.reads, ImageReads):
         raise ValueError(f"reads must be ImageReads or None; found {mode.reads!r}")
+    if not isinstance(mode.image_bank, bool):
+        raise ValueError(f"image_bank must be True or False; found {mode.image_bank!r}")
     if mode.keep_z_stacks is not None and not isinstance(mode.keep_z_stacks, bool):
         raise ValueError(f"keep_z_stacks must be True, False or None; found {mode.keep_z_stacks!r}")
     return replace(mode, name=check_mode(mode.name))

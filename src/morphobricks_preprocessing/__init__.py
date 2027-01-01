@@ -220,6 +220,7 @@ from .run import (
     write_calibration,
 )
 from .run_folder_errors import RUN_FOLDER_CODES, RunFolderError
+from .image_bank_read import BankView, ImageBank, ImageBankError
 from .run_inputs import Fov, LazyImage, RunInputs, RunInputsError, UnrecordedFilesError
 from .run_inputs_consumer import (
     ConsumerDimensionsNotAllowedError,
@@ -372,6 +373,9 @@ __all__ = [
     "GroupFit",
     "GroupSummary",
     "IdentityError",
+    "BankView",
+    "ImageBank",
+    "ImageBankError",
     "ImageMetadata",
     "ImageTypeReview",
     "IntensityReport",

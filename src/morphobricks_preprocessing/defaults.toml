@@ -32,6 +32,11 @@ default = 1073741824
 unit = "bytes"
 help = "The most working memory one plane may use; a larger plane is read in blocks, with the same results."
 
+[common.image_bank]
+default = false
+unit = ""
+help = "Also write the image bank: a second copy of your images at full size (about 1.1 times their size on disk), with the outlines of the objects, for other programs to read. true or false."
+
 [common.bin_count]
 unit = "1"
 help = "Bins per plane, the same for every plane. Unset: one bin per value for 8- and 16-bit images, 65,536 for wider integers, 10,000 for floats (or the earlier run's)."

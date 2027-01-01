@@ -38,6 +38,7 @@ from .dataset_run import (
     resolve_axes,
 )
 from .discovery import default_output_folder
+from .image_bank import bank_text, planned_bank
 from .image_type import (
     DESCRIBED_TYPE,
     GIVEN_TYPE,
@@ -405,6 +406,8 @@ def print_pictures(phase: str, done: int, total: int, path: str) -> None:
     """
     if phase == "outlines" and path and done == 0:
         print(f"Comparing the masks with {plural(total, 'image')} for the report", flush=True)
+    if phase == "bank" and path:
+        print(f"Writing the image bank ({done + 1} of {total}) {path}", flush=True)
     if phase == "pictures" and path:
         print(f"Making the report's pictures ({done + 1} of {total})", flush=True)
 
@@ -509,6 +512,9 @@ def _print_inputs(args: argparse.Namespace, plan: PreprocessingPlan, request: Ru
     if plan.reread is not None and args.mode != FULL:
         print(f"{plan.reread}\n", flush=True)
     _print_cost(plan, request)
+    if request.mode.image_bank:
+        need = planned_bank(plan.preflight, plan.image_type_used, plan.output_folder)
+        print(f"{bank_text(*need)}\n", flush=True)
 
 
 def _print_cost(plan: PreprocessingPlan, request: RunRequest) -> None:

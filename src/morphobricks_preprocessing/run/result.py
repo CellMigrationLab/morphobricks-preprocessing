@@ -99,6 +99,8 @@ class RunResult:
         The chunks not stored of OME-Zarr images where the next pyramid level gives no sign of
         data: probably left out as empty (#739), a line of the summary and the report, never an
         issue.
+    image_bank
+        The folder of the image bank, when the run was asked for one and it is complete.
     """
 
     output_folder: Path
@@ -127,6 +129,7 @@ class RunResult:
     mask_missing_chunks: tuple[MissingChunks, ...] = ()
     image_chunks_left_out: tuple[MissingChunks, ...] = ()
     damaged: tuple[str, ...] = ()
+    image_bank: Path | None = None
 
     @property
     def ok(self) -> bool:

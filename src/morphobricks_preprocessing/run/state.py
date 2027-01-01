@@ -53,6 +53,8 @@ class RunOptions:
     """Whether the report page is made (:attr:`.modes.RunMode.page`)."""
     reads: ImageReads | None = None
     """What was already read of the image (:attr:`.modes.RunMode.reads`)."""
+    image_bank: bool = False
+    """Whether the image bank is written (:attr:`.modes.RunMode.image_bank`)."""
     _headers: Mapping[str, tuple[Fingerprint, TiffMetadata]] = field(default_factory=dict)
     """The headers this run already read, when it started again without the images it found
     damaged when it read them (:mod:`._damaged_step`)."""
@@ -90,6 +92,7 @@ def run_options(
         consumer=chosen.consumer,
         page=chosen.page,
         reads=chosen.reads,
+        image_bank=chosen.image_bank,
     )
 
 

@@ -165,6 +165,7 @@ class _RunStep(_RunAttempt, _RunSettingsFile):
                 self.verify_content,
                 ui.help_text(VERIFY_CONTENT_HELP),
                 *self._build_workers(),
+                *self._build_image_bank(),
                 *self._build_settings_file(),
             ],
         )

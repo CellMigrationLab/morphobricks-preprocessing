@@ -171,6 +171,13 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
         "half the memory available; 0: no cap). An image over a budget you give stops the "
         "run before any pixel is read. Not with a number of workers (drops the file's)",
     )
+    run.add_argument(
+        "--image-bank",
+        action=argparse.BooleanOptionalAction,
+        help="also write the image bank: a second copy of your images at full size, with the "
+        "outlines of the objects, for other programs to read. The space it takes is said before "
+        "it is written (default: no image bank)",
+    )
     checks = run.add_argument_group(
         "intensity checks", "limits of the warnings printed after the run; the defaults suit most"
     )
@@ -200,6 +207,7 @@ SETTING_OPTIONS = (
     ("workers", "workers"),
     ("max_ram", "max_ram"),
     ("memory_limit", "memory_limit"),
+    ("image_bank", "image_bank"),
     ("bins", "bin_count"),
     ("histogram_range", "histogram_range"),
     ("robust_quantiles", "robust_quantiles"),

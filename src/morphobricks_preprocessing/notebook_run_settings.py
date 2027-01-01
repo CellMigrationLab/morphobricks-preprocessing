@@ -35,7 +35,7 @@ from morphobricks_normalization.dtypes import MAX_BIN_COUNT
 
 from . import notebook_style as ui
 from .dataset_run import PreprocessingPlan
-from .notebook_options import WORKER_OPTIONS
+from .notebook_options import RUN_DEFAULTS, WORKER_OPTIONS
 from .run_request import (
     AUTO,
     HISTOGRAM_KEYS,
@@ -58,6 +58,12 @@ SETTINGS_FILE_HELP = (
     "file names; the others stay as shown (the earlier run's, or the defaults). <b>Save "
     "settings</b> never replaces an existing file."
 )
+IMAGE_BANK_HELP = (
+    "The whole images with the outlines of the objects in one place, so that other programs can show "
+    "and measure your cells without opening the originals. It takes about as much disk space as "
+    "your images; once ticked, <b>What will happen</b> says how much. Your images are not "
+    "changed. Tick it once your masks are registered."
+)
 _OFFERED_WORKERS = tuple(value for _, value in WORKER_OPTIONS)
 INTENT_KEYS = frozenset({"verify_content", *HISTOGRAM_KEYS, *INTENSITY_KEYS, *LIMIT_KEYS})
 """The keys of a loaded file kept as the user's intent as they are (``exclude`` is no key)."""
@@ -65,6 +71,17 @@ INTENT_KEYS = frozenset({"verify_content", *HISTOGRAM_KEYS, *INTENSITY_KEYS, *LI
 
 class _RunSettingsFile:
     """Step 7's *Load settings* and *Save settings*, and the run request of the widgets."""
+
+    def _build_image_bank(self) -> list[widgets.Widget]:
+        """Build the choice of the image bank, off unless the user ticks it; return the widgets."""
+        self.image_bank = widgets.Checkbox(
+            value=RUN_DEFAULTS["image_bank"],
+            description="Also write the image bank (a second copy of your images)",
+            indent=False,
+            layout=widgets.Layout(width="99%"),
+        )
+        self.image_bank.observe(lambda _: self._settings_edited(), names="value")
+        return [widgets.HTML("<b>Image bank</b>"), self.image_bank, ui.help_text(IMAGE_BANK_HELP)]
 
     def _build_settings_file(self) -> list[widgets.Widget]:
         """Build the settings file's path, its two buttons and their status; return them."""
@@ -112,6 +129,7 @@ class _RunSettingsFile:
             "mode": self.mode.value,
             "verify_content": self.verify_content.value,
             "memory_limit": self._memory_limit(),
+            "image_bank": self.image_bank.value,
             "bin_count": self.bins.value,
             **{key: getattr(histogram, key) for key in HISTOGRAM_KEYS},
             **{key: getattr(intensity, key) for key in INTENSITY_KEYS},
@@ -287,6 +305,8 @@ class _RunSettingsFile:
             self.mode.value = given["mode"]
         if "verify_content" in given:
             self.verify_content.value = given["verify_content"]
+        if "image_bank" in given:
+            self.image_bank.value = given["image_bank"]
         if "memory_limit" in given:
             self.memory_gib.value = given["memory_limit"] / 2**30  # exact (see _workers_given)
         if "bin_count" in given:

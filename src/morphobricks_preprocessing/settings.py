@@ -160,6 +160,7 @@ def run_arguments(settings: Mapping) -> dict[str, Any]:
         workers=workers,
         max_ram=max_ram,
         report_limits=ReportLimits(**{key: params[key] for key in LIMIT_KEYS}),
+        image_bank=params["image_bank"],
     )
     return {
         "mode": run_mode(mode),
