@@ -9,4 +9,5 @@
 - The page says where the brightness is a sum of slices and that the objects of a film are added up
   over its time points. Lengths are in µm, an axis without a name is shown as `?`, and the
   codes of warnings are out of the explanations.
+- Every graph of values starts at 0, the measures such as the Otsu threshold too (not a log scale).
 - A check that found nothing always reads **Nothing found** (before, sometimes "Nothing to check").

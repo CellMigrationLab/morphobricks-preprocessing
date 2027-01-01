@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from morphobricks_preprocessing.axis_check import axis_check_issues
+from morphobricks_preprocessing.report_kit_script import PLOTLY_SCRIPT
 from morphobricks_preprocessing.report_page_sections import HOME
 from report_page_rules import _plain, check_page, sections
 
@@ -154,3 +155,7 @@ def test_axes_without_a_name_are_written_as_a_question_mark():
     found = {"axes_not_named": [(meta, Fake(roles_string="ZYX"))]}
     (issue,) = axis_check_issues(found)
     assert "header ?YX, confirmed ZYX" in issue.message
+
+
+def test_every_graph_of_values_starts_at_0():
+    assert re.findall(r"rangemode: [^}]*", PLOTLY_SCRIPT) == ["rangemode: 'tozero' "]

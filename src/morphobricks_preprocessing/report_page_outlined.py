@@ -86,7 +86,7 @@ def _strip(inputs: PageInputs, figures: Figures, counts: Counts, index: int) -> 
         )
     ]
     title = say("strip", name=counts.name)
-    drawn, total, left_out = figures.add(f"outlines-{index}", title, clusters, zero=True)
+    drawn, total, left_out = figures.add(f"outlines-{index}", title, clusters)
     any_flagged = any(p.flagged for c in clusters for p in c.points)
     how = say("strip_how") + (say("strip_few") if any_flagged else "")
     value = ("image", say("strip_value", name=counts.name))

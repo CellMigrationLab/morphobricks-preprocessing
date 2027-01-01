@@ -183,7 +183,7 @@ def _repeat_figure(
         )
         for b in boxes
     ]
-    drawn, total, left_out = figures.add(figure_id, f"{name}{only}, {channel}", clusters, zero=True)
+    drawn, total, left_out = figures.add(figure_id, f"{name}{only}, {channel}", clusters)
     flagged = any(p.flagged for k in clusters for p in k.points)
     how = say("image_plot") + (say("plot_flagged") if flagged else "")
     how += (say("plot_marked") if named else "") + drawn_note(drawn, total, left_out, "images")
