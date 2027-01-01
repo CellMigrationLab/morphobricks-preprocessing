@@ -1,6 +1,7 @@
 """The limits of the checks of single images, and of uneven light with few images.
 
-Read by :mod:`.report_page_image_checks`, :mod:`.zero_cut` and :mod:`.illumination`.
+Read by :mod:`.report_page_image_checks`, :mod:`.image_focus`, :mod:`.zero_cut` and
+:mod:`.illumination`.
 
 All provisional (owner decision of 24 December 2026): chosen on the few sets at hand, with few
 real faults in them. They decide only which image the page asks to look at: no table, warning
@@ -14,6 +15,22 @@ ZERO_SHARE = 0.01
 ZERO_FILLED = 0.01
 """The zeros of a plane were filled in when the next value it holds has fewer pixels than this
 share of them: a signal cut off at 0 also has many pixels just above it, a mask or a border not."""
+
+LEAST_STRUCTURE = 0.2
+"""An image is compared in sharpness when its neighbour correlation falls by at least this from 1 to
+16 pixels. Below, it shows almost nothing but noise or one even slope."""
+LESS_SHARP_SHARE = 0.6
+"""An image is less sharp under this share of the usual sharpness. On made-up copies no dimmer,
+brighter or noisier image is named, and most of those blurred by 2 pixels or more are. Of 108 real
+images blurred by 4 pixels, 96 % are under it in two channels or more (38 % at 0.5), and no ordinary
+one of 1,240 of the same kind is."""
+
+REPEAT_LESS_SHARP_SHARE = 0.5
+"""A repeat is less sharp under this share of the usual repeat; an ordinary JUMP one had 0.6."""
+
+FEWEST_ALONE = 10
+"""Images from which a group is judged by its own spread where no other group of the run can lend
+its own. With 5 images half of the ordinary ones would stand out: their spread is badly known."""
 
 # The three limits below are not in the recorded settings of the light check: changing one needs a
 # new `illumination.VERSION`, or an earlier run's values would be kept as if nothing had changed.

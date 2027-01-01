@@ -9,6 +9,7 @@ from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.summaries import image_summaries
 
 from morphobricks_preprocessing.intensity import (
+    GLASS_CODES,
     INTENSITY_CODES,
     NOTE_CODES,
     IntensityReport,
@@ -87,9 +88,14 @@ def test_the_checks_are_the_normalization_bricks(table):
     summaries = image_summaries(table)
     assert report.summaries == tuple(summaries)
     assert report.issues == tuple(intensity_checks(summaries))
-    # Every channel has finite pixels, so the fifth code (normalization #57) is absent; two are
+    # Every channel has finite pixels, so the code of normalization #57 is absent; the others are
     # this brick's own (test_signal_checks.py).
-    other = {"channel_without_finite_pixels", "saturated_signal", "tissue_mostly_lost"}
+    other = {
+        "channel_without_finite_pixels",
+        "saturated_signal",
+        "tissue_mostly_lost",
+        *GLASS_CODES,
+    }
     assert set(codes(report.warnings)) == set(INTENSITY_CODES) - other
     # Normalization 0.11.0's info notes, checks that could not be made, are not warnings:
     # solo has one biological repeat, and C1 is the same in every image (zero spread).

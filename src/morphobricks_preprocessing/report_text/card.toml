@@ -1,0 +1,71 @@
+# How a section says its answer, the first list, and what was not checked.
+
+clear = "{nothing_in} {what}"
+clear_all = "{clear} ({total:,} of {total:,} {unit})."
+clear_part = "{clear} ({done:,} of {total:,} {unit}). Not checked in the others: {why}."
+clear_where = "{clear} ({where}). Not checked in the others: {why}."
+none = "Not checked: {why}."
+nothing_but = "{clear}. Not looked for: {left}. The reason: {why}."
+nothing_more = "{clear}, but not every check could be made: {why}."
+not_every = "Not every check could be made: {why}."
+no_check_beside = "The main check of this question could not be made: {why}."
+rest = "Only {done:,} of {total:,} {unit} were checked: {why}."
+several = "{n} things to check: {titles}."
+what_to_do = "What to do"
+details = "Details"
+more_steps = "What to do next"
+more_findings = "{n} more in the Details."
+notes = "Also noted"
+may_come_from = "This may come from another finding. Look there first:"
+cause = "{title} ({names})"
+to_check = "{n} {n:thing/things} to check{n:/, the most serious first}."
+nothing_first = ["No check found anything to look at.", "Apart from this, no check found anything to look at."]
+only_checked = "This says nothing about what was not checked."
+compare = """
+Before you compare conditions: {each} can look like a difference between conditions, or hide one."""
+compare_all = "{n:this/each of these}"
+compare_some = "{n:,} of these"
+images = "{n:,} {n:image/images}"
+nothing_in = "Looked for and not found:"
+not_in = "Not checked, or only in part:"
+more_lines = "{n} more in the Details."
+table_columns = ["", "what was found", "section", "images", "can look like a difference between conditions"]
+yes_no = ["no", "yes"]
+notes_too = "The findings marked “note” are facts to know, not faults."
+note = "note"
+may_be_from = "may come from {n:number/numbers} {numbers}"
+whole_too = "The findings on whole repeats, conditions or the experiment concern more images."
+note_first = "First:"
+microscope_title = "At the microscope:"
+in_sections = "Each section marked “Not checked” or “Partly checked” says what could not be checked, and why."
+all_done = "Every check of this page was made on every image. Each section says what its checks cannot see."
+never_title = "{NO_CHECK}"
+never = """
+debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure
+and laser or lamp power, where on the plate and in which order the images were taken, a stage that drifts,
+how much of the range of the detector the signal uses, and signal lost with depth{unseen}."""
+absent = "Not in this run"
+limits = "What no check can tell"
+partly = "{done:,} of {total:,} {unit} checked: {why}."
+
+most_unmade = "Most checks of single images were not made in this run."
+
+[named_images]
+none = "No single image is named by a check ({images})."
+some = "{n:,} of {images} {n:is/are} named by a check of single images or masks."
+all = "Every image is named by a check of single images or masks ({images})."
+
+# One line under "What to do", where the cause can be at the microscope; by the code of the finding.
+[microscope]
+uneven_light = """
+clean the camera window and the objective if the shape is a spot or a ring, take an image without a
+sample with the same settings, and level the dish or slide."""
+image_less_sharp = "check the autofocus and its offset, and take the image again."
+saturated_signal = "{LESS_LIGHT}"
+cut_at_camera_limit = "{LESS_LIGHT}"
+signal_cut_at_zero = """
+raise the offset of the detector until the empty background is above 0, and collect more light where the
+signal is weak."""
+repeat_intensity_shift = "use the same exposure, light and gain for all repeats, and stain them alike."
+repeat_less_sharp = "check the focus before each repeat."
+dark_time_point = "check the shutter, the lamp or laser, and the focus."

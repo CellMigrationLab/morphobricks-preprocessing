@@ -18,14 +18,12 @@ import numpy as np
 import pytest
 
 from described_tree import run_described
-from morphobricks_preprocessing import report_page_more as more
 from morphobricks_preprocessing import report_page_pictures as pictures
 from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.inspection_display import box_grid, read_labels, read_labels_on
-from morphobricks_preprocessing.report_page import _checked_card
-from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_design import repeats_question
+from morphobricks_preprocessing.report_page_card import answer_text
+from morphobricks_preprocessing.report_page_design import names_card, repeats_question
 from morphobricks_preprocessing.report_page_findings import standing_out
 from morphobricks_preprocessing.report_page_front import in_named_series
 from morphobricks_preprocessing.report_page_mask_shots import (
@@ -35,7 +33,7 @@ from morphobricks_preprocessing.report_page_mask_shots import (
     PICTURES,
     mask_shots,
 )
-from morphobricks_preprocessing.report_page_masks import astray_card, mask_cards
+from morphobricks_preprocessing.report_page_masks import astray_card, masks_part, state_cards
 from morphobricks_preprocessing.report_page_model import CHECKED, NOT_CHECKED, Picture, Shot
 from morphobricks_preprocessing.report_page_saturation import (
     GLASS,
@@ -45,10 +43,9 @@ from morphobricks_preprocessing.report_page_saturation import (
 )
 from morphobricks_preprocessing.report_page_shots import plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.report_page_summary import experiment_card, names_card
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run.modes import RunMode
-from report_page_fixtures import intensity, with_findings
+from report_page_fixtures import intensity, render_page, row_of, section_of, with_findings
 from volume_tree import CALIBRATED, write_ome
 
 SQUARE = {k: v for k, v in CALIBRATED.items() if "Z" not in k}
@@ -118,13 +115,11 @@ def test_nuclei_are_drawn_on_the_channel_they_follow_without_its_name(inputs):
 def test_the_wrong_mask_file_is_named_and_shown_first(run, inputs):
     assert [i.path for i in inputs.follows.astray()] == [WRONG]
     for page in run[1:]:  # after the run, and after the mask step
-        assert f"<h2>{OBSERVED}</h2>" in page
-        assert "Look here first" in page and "It is not a warning of the run" in page
-    shown = text(run[2])
-    first = shown.index("Before you analyse:")
-    assert shown.index(OBSERVED, first) < shown.index("Do the masks follow", first)
+        assert OBSERVED in page[page.index('id="first"') : page.index('id="read"')]
+        assert OBSERVED in page[page.index('id="masks"') : page.index('id="objects"')]
+        assert "It is not a warning of the run" in page
     assert mask_shots(inputs, set())[0].shot.path == WRONG
-    (card,) = astray_card(inputs, [])
+    (card,) = astray_card(inputs)
     assert re.search(
         rf"{WRONG}: Nuclei\. In \w+ the average brightness \(of a reduced picture\) is \d+ inside",
         card.body,
@@ -142,49 +137,36 @@ def test_the_observation_is_no_finding_of_the_run(run):
 def test_masks_that_all_fit_give_no_observation(inputs):
     fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
     fine = replace(inputs, follows=replace(inputs.follows, found=fits))
-    assert not any("may not match" in card.title for card in mask_cards(fine, set()))
+    assert not any("may not match" in card.title for card in state_cards(fine))
 
 
 def test_the_wrong_mask_card_says_no_more_than_was_measured(inputs):
-    (card,) = astray_card(inputs, [])
+    (card,) = astray_card(inputs)
     assert "no channel is clearly brighter or dimmer" in card.found
     assert "the stain is weak or absent, such as in a negative control or a knock-out" in card.found
     assert "needs most masks of a kind to be right" in card.body
     assert not any("other masks" in step for step in card.steps)  # this run has one mask
-    assert "do not match" not in card.title + card.found + text(experiment_card(inputs))
-    said = more._checked_headline(4, 4, 0, 0, 1)
-    assert "in 1 image the outlines may not match" in said and "was not checked" not in said
+    assert "do not match" not in card.title + card.found
 
 
-def test_an_image_in_doubt_keeps_the_row_that_says_fit_was_not_checked(inputs):
-    files = tuple(replace(f, state="checked") for f in inputs.masks.files)
-    page = replace(inputs, masks=replace(inputs.masks, files=files))
-    section = more.masks_section(page)
-    assert section.chips == ("check", "format")
-    row = _checked_card(page, [section], [])  # the other masks were not checked for their fit
-    assert "Not checked, or only in part" in row and "Fit not checked" in row
-    assert "in 1 image the outlines may not match" in row
-    fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
-    fine = replace(page, follows=replace(inputs.follows, found=fits))
-    assert more.masks_section(fine).chips == ("format",)
-
-
-def test_partly_checked_masks_keep_both_statements(inputs):
+def test_partly_checked_masks_say_so_beside_the_finding(inputs):
     files = tuple(
         replace(f, state=CHECKED if i else NOT_CHECKED) for i, f in enumerate(inputs.masks.files)
     )
     page = replace(inputs, masks=replace(inputs.masks, files=files))
-    section = more.masks_section(page)
-    assert section.chips == ("check", "partial")
-    row = _checked_card(page, [section], [])
-    assert "1 not checked yet" in row and "in 1 image the outlines may not match" in row
+    row = row_of(page, "masks")
+    assert row.mark == "check" and "3 of 4 mask files" in answer_text(row)
+    fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
+    fine = replace(page, follows=replace(inputs.follows, found=fits))
+    assert row_of(fine, "masks").mark == "partial"
+    assert "run the mask step" in section_of(fine, "masks")
 
 
 def test_with_two_images_the_card_speaks_of_the_other_one(inputs):
-    (card,) = astray_card(inputs, [])
+    (card,) = astray_card(inputs)
     assert "In at least half of the other images one is." in card.found
     two = tuple(i for i in inputs.follows.found if i.path in (WRONG, PATHS[0]))
-    (card,) = astray_card(replace(inputs, follows=replace(inputs.follows, found=two)), [])
+    (card,) = astray_card(replace(inputs, follows=replace(inputs.follows, found=two)))
     assert "In the other image one is." in card.found
 
 
@@ -192,8 +174,8 @@ def test_the_other_masks_of_a_named_image_are_to_be_checked_too(inputs):
     files = tuple(replace(f, mask_id="Cells") for f in inputs.masks.files)
     declared = (*inputs.masks.declared, ("Cells", "Cells", "instances"))
     masks = replace(inputs.masks, declared=declared, files=(*inputs.masks.files, *files))
-    (card,) = astray_card(replace(inputs, masks=masks), [])
-    assert "Doubt also Cells there" in card.found
+    (card,) = astray_card(replace(inputs, masks=masks))
+    assert "Look also at Cells there" in card.found
     assert card.title.startswith("The outlines of Cells, Nuclei may not match")
 
 
@@ -264,8 +246,8 @@ def test_a_run_compares_few_images_and_the_mask_step_all(run, inputs):
     some = pictures.read_follows(inputs, folder / "exp", step.masks, images=2)
     assert (some.images, some.compared, len(some.found)) == (4, 2, 2)
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(inputs, set())}
-    cards = mask_cards(replace(inputs, follows=some, pictures=shown), set())
-    assert "2 of 4 images were compared with their outlines" in cards[-1].body
+    details = masks_part(replace(inputs, follows=some, pictures=shown)).details
+    assert "2 of 4 images were compared with their outlines" in details
 
 
 def many(inputs, conditions, each):
@@ -313,7 +295,7 @@ def test_each_condition_has_several_images_within_the_limit(inputs):
 
 def test_every_condition_has_its_mask_picture_before_the_pictures_that_can_go(inputs):
     page = many(inputs, 9, 3)
-    keys = [s.key for s in plan(page)]
+    keys = [s.key for s in plan(page) if s.key.startswith("mask-")]
     first = {m.condition for m in mask_shots(page, set()) if m.shot.key in keys[:9]}
     assert len(first) == 9  # the page leaves out pictures from the end
 
@@ -324,9 +306,9 @@ def test_the_pictures_planned_are_those_the_card_shows_also_beside_small_differe
     page = replace(page, findings=replace(page.findings, smaller=(typical,)))
     planned = [s for s in plan(page) if s.key.startswith("mask-")]
     shown = {s.key: Picture(s, png=s.path.encode()) for s in planned}
-    (card,) = [a for a in actions(replace(page, pictures=shown), ()) if a.kind == "look"]
+    drawn = section_of(replace(page, pictures=shown), "masks")
     for s in planned:
-        assert b64encode(s.path.encode()).decode() in card.body
+        assert b64encode(s.path.encode()).decode() in drawn
     # A key is one mask on one image, whatever other images were chosen.
     owners = {}
     for m in mask_shots(page, set()) + mask_shots(page, {typical}):
@@ -369,66 +351,63 @@ def test_a_dark_time_point_of_a_film_in_files_leaves_no_picture_out(inputs):
     planned = [s for s in plan(page) if s.key.startswith("mask-")]
     assert planned and dark not in {s.path for s in planned}
     shown = {s.key: Picture(s, png=s.path.encode()) for s in planned}
-    (card,) = [a for a in actions(replace(page, pictures=shown), ()) if a.kind == "look"]
-    assert card.body.count("<figure") == len(planned)
+    part = masks_part(replace(page, pictures=shown))
+    assert (part.figure + part.details).count("<figure") == len(planned)
 
 
 def test_a_condition_without_its_picture_is_named(inputs):
     page = many(inputs, 3, 1)
     shots = mask_shots(page, set())
     pictures = {m.shot.key: Picture(m.shot, png=b"x") for m in shots}
-    all_shown = mask_cards(replace(page, pictures=pictures), set())[-1].body
+    all_shown = masks_part(replace(page, pictures=pictures)).details
     assert "Not shown:" not in all_shown and "conditions with masks are shown" not in all_shown
     for m in shots:
         if m.condition == "c01":
             pictures[m.shot.key] = Picture(m.shot, reason="no room")
-    body = mask_cards(replace(page, pictures=pictures), set())[-1].body
+    body = masks_part(replace(page, pictures=pictures)).details
     assert "2 of 3 conditions with masks are shown" in body and "without one: c01." in body
 
 
 # The first card -----------------------------------------------------------------------------------
 
 
-def test_the_first_card_has_a_row_for_each_condition(run, inputs):
-    card = experiment_card(inputs)
-    assert "Every image has 128 × 128 pixels (height × width)" in card
+def test_the_first_section_has_a_row_for_each_condition(run, inputs):
+    shown = section_of(inputs, "imaged")
     ids = inputs.manifest.files[0].channel_ids
-    assert f"in the order of the file (as Fiji shows them): 1 {ids[0]}, 2 {ids[1]}" in card
-    rows = re.findall(r"<tr>(.*?)</tr>", card.split("<tbody>")[1])
+    assert ", ".join(ids) in text(shown)
+    rows = re.findall(r"<tr>(.*?)</tr>", shown.split("<tbody>")[1].split("</tbody>")[0])
+    cells = [re.findall(r"<td[^>]*>(.*?)</td>", r) for r in rows]
+    assert [(c[0], c[-1]) for c in cells] == [("ctrl", "2"), ("drug", "2")]
+    assert "128 × 128 pixels (height × width)" in text(section_of(inputs, "read"))
+    outlines = section_of(inputs, "objects")
     unchecked = "missing outlines not checked: Nuclei"
-    assert [re.findall(r"<td[^>]*>(.*?)</td>", r) for r in rows] == [
-        ["ctrl", "2", "2", "12", "0", unchecked],
-        [
-            "drug",
-            "2",
-            "2",
-            "12",
-            "0",
-            f"the outlines of Nuclei may be wrong in 1 image; {unchecked}",
-        ],
-    ]
-    alone = "no image flagged (too few images to compare them with each other)"
-    assert "1 image whose outlines may not match; " in card and alone in card
-    assert "the order can differ" in card and "alphabetical" not in card
-    assert text(run[2]).index("What is in this experiment?") < text(run[2]).index(
-        "What was checked"
-    )
-    assert "Run the mask step to see the number of outlines per image" in run[1]
+    wrong = f"the outlines of Nuclei may be wrong in 1 image; {unchecked}"
+    of = {
+        c[0]: (c[1], c[-1])
+        for c in (
+            re.findall(r"<td[^>]*>(.*?)</td>", r) for r in re.findall(r"<tr>.*?</tr>", outlines)
+        )
+        if c and c[-1].endswith(unchecked)
+    }
+    assert of == {"ctrl": ("12", unchecked), "drug": ("12", wrong)}
+    assert "run the mask step" in run[1]
 
 
 def test_a_run_without_masks_and_one_of_one_image_say_so(inputs):
-    assert "No mask is recorded" not in experiment_card(inputs)
-    none = replace(inputs.masks, files=(), relationships=None)
+    none = replace(inputs.masks, files=(), relationships=None, declared=())
     one = replace(inputs.manifest, files=inputs.manifest.files[:1])
-    shown = experiment_card(replace(inputs, masks=none, manifest=one))
-    assert (
-        "No mask is recorded in this run." in shown and "1 image. The image has 128 × 128" in shown
-    )
+    page = replace(inputs, masks=none, manifest=one, follows=type(inputs.follows)())
+    assert row_of(page, "masks") is None
+    assert "Masks: this run has none." in render_page(page, ())
+    assert "The image has 128 × 128" in text(section_of(page, "read"))
 
 
 def test_what_is_never_checked_is_said_in_the_open(run):
     shown = text(run[2])
-    assert "Not judged in any image: focus, debris, bleed-through" in shown and "stitching" in shown
+    never = shown.split("No check looks for:")[-1]
+    assert (
+        "debris" in never and "leaking into another channel" in never and "stitched images" in never
+    )
     assert "Your images were not changed." in shown
 
 
@@ -440,17 +419,17 @@ def test_conditions_that_differ_never_share_one_number(inputs):
         for o, n in zip(sorted(report.objects, key=lambda o: o.image), counts, strict=True)
     )
     masks = replace(inputs.masks, relationships=replace(report, objects=objects))
-    card = experiment_card(replace(inputs, masks=masks))
+    card = section_of(replace(inputs, masks=masks), "objects")
     assert "4 (3 to 5)" in card and "50 (40 to 60)" in card
 
 
 def test_a_z_stack_has_the_objects_of_the_whole_stack(inputs):
     report = inputs.masks.relationships
-    objects = tuple(replace(o, planes=None, volume=(7,)) for o in report.objects)
+    objects = tuple(replace(o, planes=None, volume=(7,), ends=((0, 0, 0),)) for o in report.objects)
     masks = replace(inputs.masks, relationships=replace(report, objects=objects))
-    card = experiment_card(replace(inputs, masks=masks))
+    card = section_of(replace(inputs, masks=masks), "objects")
     assert "Nuclei per image" in card and re.search(r"<td[^>]*>7</td>", card)
-    assert "number of different labels in the whole Z-stack" in card
+    assert "number of different labels in the whole stack" in card
 
 
 def test_undescribed_repeats_are_asked_for_and_not_counted(inputs):
@@ -460,7 +439,7 @@ def test_undescribed_repeats_are_asked_for_and_not_counted(inputs):
     )
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
     assert "separate patients, animals or cultures?" in repeats_question(page)
-    assert "not described" in experiment_card(page)
+    assert "separate patients, animals or cultures?" in section_of(page, "imaged")
     assert repeats_question(inputs) == ""
 
 
@@ -488,8 +467,8 @@ def _with_ids(inputs, *ids):
 
 def test_the_channels_of_colour_images_are_not_numbered(inputs):
     manifest = replace(_with_ids(inputs, "R", "G", "B"), image_type="rgb")
-    card = text(experiment_card(replace(inputs, manifest=manifest)))
-    assert "Colour images, with the channels R, G, B." in card and "Fiji" not in card
+    shown = text(section_of(replace(inputs, manifest=manifest), "imaged"))
+    assert "colour" in shown.lower() and "R, G, B" not in shown
 
 
 # Saturation, ratios and the scale bar -------------------------------------------------------------
@@ -505,7 +484,7 @@ def test_the_saturated_share_of_an_image_under_the_limit_is_shown(inputs):
     assert "0.04 %" in shown and "The other 1 of 2 image channels have none" in shown
     none = saturation_html(with_findings(inputs, found))
     line = saturation_line(with_findings(inputs, found))
-    assert line.startswith("No saturated pixels found. Highest value: ch1 119, ch2 819 of")
+    assert line.startswith("No pixel is at the highest value. Highest value: ch1 119, ch2 819 of")
     for said in (none, shown):  # a camera's limit is looked for, others are not seen
         assert "12-bit camera at 4,095" in said and "no saturation" not in said
         assert "piled up at 1,023, 4,095 and 16,383, and" in said
@@ -558,6 +537,21 @@ def test_masks_without_any_outline_are_said(inputs):
         ),
     )
     empty = replace(inputs, masks=replace(inputs.masks, relationships=none))
-    titles = [card.title for card in mask_cards(empty, set())]
+    titles = [card.title for card in state_cards(empty)]
     assert "No outline in any image: Nuclei" in titles
-    assert not any("No outline" in card.title for card in mask_cards(inputs, set()))
+    assert not any("No outline" in card.title for card in state_cards(inputs))
+
+
+def test_a_mask_without_outline_in_one_image_is_a_warning_with_the_image(inputs):
+    counts = inputs.masks.relationships
+    first, *others = counts.objects
+    planes = tuple(replace(p, objects=0, cut=0) for p in first.planes[:1]) + first.planes[1:]
+    one = replace(counts, objects=(replace(first, planes=planes), *others))
+    (empty,) = [
+        card
+        for card in state_cards(replace(inputs, masks=replace(inputs.masks, relationships=one)))
+        if card.about.code == "mask_without_outline"
+    ]
+    assert empty.title.startswith("No outline in 1 image (")
+    assert len(empty.about.images) == 1 and len(empty.about.masks) == 1
+    assert empty.about.images[0] in empty.body and "really empty" in empty.steps[0]

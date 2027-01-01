@@ -1,12 +1,10 @@
 """What the report page says first about the experiment (design ``html-report.md`` section 3a).
 
-Plain sentences from the recorded design, for "What was checked?" and the sections on the files and
-the conditions: how many biological repeats there are (the declared repeat groups, never the
-folders), whether the design can show that a difference between conditions is reproducible (from
-:data:`MIN_REPRODUCIBLE` biological repeats per condition on; with fewer, comparing is an
-exploration), a missing pixel size, a Z
-projection, and which of the run's warnings are only notes. Pure: counts of what the manifest,
-the description and the run's report record; no image is judged and no condition compared.
+Plain sentences from the recorded design, for the sections on what was imaged and on the files: how
+many biological repeats there are (the declared repeat groups, never the folders), the repeats a
+condition lacks, a control that may not be marked, and which of the run's warnings are only notes.
+Pure: counts of what the manifest, the description and the run's report record; no image is judged
+and no condition compared.
 """
 
 from __future__ import annotations
@@ -17,12 +15,11 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from ._report_text import texts
 from .description_rules import SINGLE
+from .image_type import RGB
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc, folded, note_html
-from .report_page_data import unsized
-from .report_page_front import over_time
-from .report_page_model import Action, PageInputs, scrub
+from .report_page_model import ALL_IMAGES, NO_REPEATS, About, Action, PageInputs, scrub
 from .validation import plural
 
 say = texts("design")
@@ -38,13 +35,16 @@ CONTROL_WORD = re.compile(
 """A whole word that makes a condition's name look like the control (:func:`control_card`).
 
 Also siCtrl or DMSO1; not WT1, which is a gene."""
-NAMED_AT_MOST = 6
+_NUMBERED = re.compile(r"(?:ch|c|channel)?[ _-]?\d+", re.IGNORECASE)
+"""A channel ID that says only which channel it is, not what it shows."""
+NAMED_AT_MOST, CONDITIONS_AT_MOST = 6, 3
 """Conditions named in one sentence at most."""
+NAMED_FILES = 6
+"""Files named in one recorded message at most."""
 LISTED = 10
 """Messages of one card shown before the rest is folded."""
 MAX_LISTED = 2000
 """Messages of one card at most."""
-NOT_COMPUTED = say("not_computed")
 
 
 def repeats_by_condition(inputs: PageInputs) -> dict[str, set[str]]:
@@ -59,12 +59,6 @@ def repeats_by_condition(inputs: PageInputs) -> dict[str, set[str]]:
             return {}
         found[key[0]].add(ids[key])
     return dict(sorted(found.items()))
-
-
-def repeat_count(inputs: PageInputs) -> int | None:
-    """Return how many biological repeats the run has; None when none are declared."""
-    found = repeats_by_condition(inputs)
-    return len(set().union(*found.values())) if found else None
 
 
 NOT_DESCRIBED = say("not_described")
@@ -113,6 +107,8 @@ def undescribed_repeats(inputs: PageInputs) -> bool:
     return bool(files) and all(f.labels[1] == SINGLE for f in files)
 
 
+_PROJECTED = re.compile(r"(?i)z[-_ ]?proj|projection|(?<![a-z])max(?![a-z])")
+"""Said in the name of a projection, as Fiji (``MAX_``) and others write it."""
 NO_CONDITION = say("no_condition")
 MIN_REPRODUCIBLE = 3
 """Biological repeats per condition from which a difference can be said to be reproducible, or
@@ -124,6 +120,14 @@ def condition_text(inputs: PageInputs, condition: str) -> str:
     return NO_CONDITION if condition == SINGLE else inputs.condition(condition)
 
 
+def sample_text(inputs: PageInputs, path: str) -> str:
+    """Return the condition and the biological repeat of an image, as far as they are described."""
+    labels = next((f.labels for f in inputs.manifest.files if f.relative_path == path), None)
+    if labels is None:
+        return ""
+    return ", ".join(p for p in inputs.place(labels)[:2] if p not in (ALL_IMAGES, NO_REPEATS))
+
+
 def repeats_question(inputs: PageInputs) -> str:
     """Return the question to ask when the repeats were not described; empty otherwise."""
     most = Counter(f.labels[0] for f in inputs.manifest.files).most_common(1)
@@ -132,100 +136,27 @@ def repeats_question(inputs: PageInputs) -> str:
     return say("nobody_described")
 
 
-def short_comparison(inputs: PageInputs) -> str:
-    """Return in a few words what the design allows (:func:`comparison_text` says it whole)."""
-    found = repeats_by_condition(inputs)
-    if not found:
-        return say("biological_repeats_not_known")
-    if len(found) == 1:
-        text = say("one_condition_no_conditions")
-    elif undescribed_repeats(inputs):
-        text = say("short_not_described")
-    elif not (few := [c for c, repeats in found.items() if len(repeats) < MIN_REPRODUCIBLE]):
-        text = say("enough_to_check")
-    else:
-        counts = {len(found[c]) for c in few}
-        many = say("one_biological_repeat") if counts == {1} else (
-            say("fewer_biological_repeats", min_reproducible=MIN_REPRODUCIBLE)
-        )  # fmt: skip
-        each = say("condition") if len(few) == len(found) else say("some_conditions")
-        text = f"{say('short')}, {each} {many}"
-    return text
-
-
 def channel_orders(inputs: PageInputs) -> list[tuple[str, ...]]:
     """Return the distinct lists of channels, each in the order of the file."""
     return sorted({tuple(f.channel_ids) for f in inputs.manifest.files})
+
+
+def several_channels(inputs: PageInputs) -> bool:
+    """Return whether two channels could be mistaken for each other; never in a colour image."""
+    return inputs.manifest.image_type != RGB and any(len(c) > 1 for c in channel_orders(inputs))
 
 
 def left_out_note(inputs: PageInputs) -> str:
     """Return what the pages' statistics leave out: the run's Z-stacks; empty without one."""
     files = inputs.manifest.files
     stacks = sum(f.image_kind == VOLUME for f in files)
-    if not stacks:
-        return ""
-    if stacks == len(files):
-        return say("only_stacks")
-    return say("planes_only", stacks=stacks)
+    some = say("planes_only", stacks=stacks)
+    return _part_of(stacks, len(files), some, say("only_stacks"))
 
 
-TIME_POINTS = say("time_points")
-"""Said wherever images can be compared and some are time points."""
-
-
-def object_names(inputs: PageInputs) -> str:
-    """Return what the masks outline, by the names given to them (``Cells, Nuclei``)."""
-    outlined = [mask for mask, _, kind in inputs.masks.declared if kind != "binary"]
-    return named(outlined) if outlined else say("objects")
-
-
-def comparison_text(inputs: PageInputs) -> str:
-    """Return what the design allows to be said about a difference between conditions.
-
-    Only the number of biological repeats is read. Cells and images can always be compared, as an
-    exploration; that a difference is reproducible can be shown only when every condition has
-    :data:`MIN_REPRODUCIBLE` or more. Whether the conditions differ is never said.
-    """
-    found, together = repeats_by_condition(inputs), TIME_POINTS if over_time(inputs) else ""
-    objects = object_names(inputs)
-    if not found:
-        if len({f.labels[0] for f in inputs.manifest.files}) < 2:
-            return f"{say('one', objects=objects)} {together}".rstrip()
-        return (say("unknown_recorded", objects=objects, together=together)).rstrip()
-    if len(found) == 1:
-        return " ".join(
-            [say("one", objects=objects), *filter(None, [together]), *channel_gaps(inputs, found)]
-        )
-    single = [inputs.condition(c) for c, repeats in found.items() if len(repeats) == 1]
-    few = any(len(repeats) < MIN_REPRODUCIBLE for repeats in found.values())
-    if undescribed_repeats(inputs):
-        see = say("see_question_top") if repeats_question(inputs) else ""
-        text = say("unknown_not_described", objects=objects, see=see)
-    elif len(single) == len(found):
-        text = say("one_repeat_each", objects=objects)
-    elif single:
-        text = say(
-            "one_repeat_some",
-            min_reproducible=MIN_REPRODUCIBLE,
-            objects=objects,
-            single=named(single),
-            n=len(single),
-        )
-    elif few:
-        text = say(
-            "design",
-            min_reproducible=MIN_REPRODUCIBLE,
-            objects=objects,
-            design_text=design_text(inputs),
-        )
-    else:
-        text = say("enough_yes", objects=objects, design_text=design_text(inputs))
-    return " ".join([text, *filter(None, [together]), *channel_gaps(inputs, found)])
-
-
-def channel_gaps(inputs: PageInputs, found: Mapping[str, set[str]]) -> list[str]:
-    """Return one sentence per channel imaged in fewer repeats than its condition has."""
-    return [text for _, text, _ in gaps_by_channel(inputs, found)]
+def _part_of(part: int, total: int, some: str, every: str) -> str:
+    """Return what is said when ``part`` of the images are concerned; nothing when none is."""
+    return "" if not part else every if part == total else some
 
 
 def gaps_by_channel(
@@ -248,7 +179,9 @@ def gaps_by_channel(
         lacking = tuple(c for c, (n, total) in counts.items() if n < total)
         if absent:
             those = "that" if len(absent) == 1 else "those"
-            text = say("channel_missing", channel=channel, absent=named(absent), those=those)
+            text = say(
+                "channel_missing", channel=channel, absent=in_conditions(absent), those=those
+            )
             lines.append((channel, text, lacking))
         if fewer:
             lines.append((channel, _fewer_repeats(channel, fewer, len(found)), lacking))
@@ -262,11 +195,11 @@ def _fewer_repeats(channel: str, fewer: Mapping[str, tuple[int, int]], condition
         text = say("channel_some_repeats", channel=channel, n=n, total=total)
     else:
         where = [f"{condition} ({n} of {total})" for condition, (n, total) in fewer.items()]
-        text = say("channel_not_every_repeat", channel=channel, where=named(where))
+        text = say("channel_not_every_repeat", channel=channel, where=in_conditions(where))
     least = min(n for n, _ in fewer.values())
     if least < MIN_REPRODUCIBLE:
         few = (
-            say("one_repeat")
+            say("a_repeat")
             if least == 1
             else say("fewer_biological_repeats", min_reproducible=MIN_REPRODUCIBLE)
         )
@@ -274,11 +207,22 @@ def _fewer_repeats(channel: str, fewer: Mapping[str, tuple[int, int]], condition
     return text
 
 
-def named(names: Sequence[str]) -> str:
-    """Return the names as a list, at most :data:`NAMED_AT_MOST` of them."""
-    shown = ", ".join(names[:NAMED_AT_MOST])
-    left = len(names) - NAMED_AT_MOST
+def named(names: Sequence[str], most: int = NAMED_AT_MOST) -> str:
+    """Return the names as a list, at most ``most`` of them."""
+    shown = ", ".join(names[:most])
+    left = len(names) - most
     return say("more", shown=shown, left=left) if left > 0 else shown
+
+
+def in_conditions(names: Sequence[str]) -> str:
+    """Return conditions as a list for a title or an answer: their names can be long."""
+    return named(names, CONDITIONS_AT_MOST)
+
+
+def short_names(inputs: PageInputs, paths: Iterable[str]) -> list[str]:
+    """Return the file name of each image, with its folders where the run holds the name twice."""
+    count = Counter(f.relative_path.rsplit("/", 1)[-1] for f in inputs.manifest.files)
+    return [p if count[name := p.rsplit("/", 1)[-1]] > 1 else name for p in paths]
 
 
 def _like_a_control(names: Sequence[str]) -> list[str]:
@@ -296,7 +240,7 @@ def _like_a_control(names: Sequence[str]) -> list[str]:
 
 
 def control_card(inputs: PageInputs) -> list[Action]:
-    """Return the question whether a condition named like a control is the control.
+    """Return the note asking whether a condition named like a control is the control.
 
     Only when the description marks none. Without such a name nothing is asked: the description
     does not record that there is no control, so the page cannot tell it from a missing answer.
@@ -308,20 +252,53 @@ def control_card(inputs: PageInputs) -> list[Action]:
     if not names:
         return []
     which = " or ".join(names) if len(names) < 3 else say("one_of", names=named(names))
+    return [Action(**say("control", which=which), about=About("no_control_marked"), compare=False)]
+
+
+ONE_REPEAT = "one_repeat_per_condition"
+
+
+def one_repeat_card(inputs: PageInputs) -> list[Action]:
+    """Return the note that conditions have one biological repeat or one image; none without any."""
+    images = Counter(f.labels[0] for f in inputs.manifest.files)
+    repeats = {c: len({f.labels[1] for f in inputs.manifest.files if f.labels[0] == c})
+               for c in images}  # fmt: skip
+    few = sorted(c for c, n in repeats.items() if n < 2)
+    if not few:
+        return []
+    title = say("no_repeats") if undescribed_repeats(inputs) else say("one_repeat")
+    if sum(images.values()) == len(images):
+        title = say("one_image")
+    title = title[len(images) > 1]
+    if len(few) < len(images):
+        title = say("some_repeats", names=in_conditions([condition_text(inputs, c) for c in few]))
+    about = About(ONE_REPEAT, conditions=tuple(few))
+    return [Action(**say("few_repeats", title=title), about=about, compare=False)]
+
+
+def names_card(inputs: PageInputs) -> list[Action]:
+    """Return the card asking what the channels show; none when a name says it."""
+    declared = {} if inputs.description is None else inputs.description.channels
+    ids = list(dict.fromkeys(c for order in channel_orders(inputs) for c in order))
+    unnamed = [
+        c
+        for c in ids
+        if _NUMBERED.fullmatch(c) and not (c in declared and declared[c].display_name)
+    ]
+    if not unnamed:
+        return []
     return [
         Action(
-            "check", **say("control", which=which), body="", sections=("conditions",), compare=False
+            **say(
+                "name_channels",
+                unnamed=named(unnamed),
+                n=len(unnamed),
+                labels=", ".join(unnamed),
+            ),
+            about=About("channels_without_name", channels=tuple(unnamed)),
+            compare=False,
         )
     ]
-
-
-def pixel_size_text(inputs: PageInputs) -> str:
-    """Return what a missing pixel size means and how to give it; empty when none is unknown."""
-    files = inputs.manifest.files
-    missing = unsized(files)
-    if not missing:
-        return ""
-    return say("pixel_size_missing", missing=missing, n=len(files))
 
 
 def projection_text(inputs: PageInputs) -> str:
@@ -330,7 +307,7 @@ def projection_text(inputs: PageInputs) -> str:
     if not record:
         return ""
     method = {"max": "maximum"}.get(record["method"], record["method"])
-    counts = _planes_projected(record)
+    counts = planes_projected(inputs)
     planes = sorted({n for n in counts if n > 1})
     if not planes:
         return say("projection_one_plane")
@@ -342,18 +319,22 @@ def projection_text(inputs: PageInputs) -> str:
 
 def projection_headline(inputs: PageInputs) -> str:
     """Return the projection in one sentence for a headline, with a leading space, or nothing."""
-    counts = _planes_projected(inputs.manifest.projection or {"images": []})
+    counts = planes_projected(inputs)
     projected = sum(n > 1 for n in counts)
-    if not projected:
-        return ""
-    if projected == len(counts):
-        return say("are_projections")
-    return say("some_projections", projected=projected, n=len(counts))
+    some = say("some_projections", projected=projected, n=len(counts))
+    return _part_of(projected, len(counts), some, say("are_projections"))
 
 
-def _planes_projected(record: Mapping) -> list[int]:
-    """Return how many planes each image of the projection record was made from."""
-    return [image["z_range"][1] - image["z_range"][0] for image in record["images"]]
+def named_projections(inputs: PageInputs) -> list[str]:
+    """Return the images whose file name says that they are projections along Z."""
+    paths = [f.relative_path for f in inputs.manifest.files]
+    return [path for path in paths if _PROJECTED.search(path.rsplit("/", 1)[-1])]
+
+
+def planes_projected(inputs: PageInputs) -> list[int]:
+    """Return how many planes each image was made from; empty when none is a projection."""
+    images = (inputs.manifest.projection or {}).get("images", ())
+    return [image["z_range"][1] - image["z_range"][0] for image in images]
 
 
 def sort_issues(issues: Sequence[Mapping]) -> tuple[list[Mapping], list[Mapping]]:
@@ -371,15 +352,52 @@ PAIR = say("pair")
 """When to pair folders: said of that warning, in its card and in the table of the warnings."""
 
 
-def pairing_advice(issues: Iterable[Mapping]) -> list[Mapping]:
-    """Return recorded ``issues``, the one on repeats that lack a condition with :data:`PAIR`."""
-    advice = say("no_action")
-    return [{**i, "action": advice} if i.get("code") == UNPAIRED else i for i in issues]
+def _brief(message: str) -> str:
+    """Return a recorded message with 4 digits at most, and the first of a long list of files.
+
+    The whole message is in ``discovery_report.json``.
+    """
+
+    def digits(found: re.Match) -> str:
+        value = float(found[0])
+        return f"{value:.4g}" if value < 1000 else f"{value:.0f}"
+
+    message = re.sub(r"(?<![\w./-])\d+\.\d{5,}(?![\w/-]|\.\w)", digits, message)
+    parts = message.split("; ")
+    if len(parts) <= NAMED_FILES + 2:
+        return message
+    last = re.search(r"\).*$", parts[-1], re.DOTALL)
+    more = say("more_files", n=len(parts) - NAMED_FILES)
+    return "; ".join(parts[:NAMED_FILES]) + more + (last[0] if last else "")
+
+
+_ABOUT = re.compile(
+    r"Condition '([^']*)', (?:biological repeat '([^']*)', )?channel (.*)", re.DOTALL
+)
+_COUNTED = re.compile(r"whether \d+ of its \d+ images (?:are|is an) outliers? ")
+
+
+def by_reason(inputs: PageInputs, messages: Sequence[str]) -> list[str]:
+    """Return recorded messages with one line for each reason, and where it holds at its end."""
+    places: dict[str, dict[str, list[str]]] = {}
+    for message in messages:
+        found = _ABOUT.fullmatch(message)
+        condition, repeat, said = found.groups() if found else ("", "", message)
+        said = _COUNTED.sub(say("whether_outliers"), said)
+        repeats = places.setdefault(said, {}).setdefault(inputs.condition(condition), [])
+        repeats += [inputs.repeat(condition, repeat)] if repeat else []
+    return [
+        said
+        if list(of) == [inputs.condition("")]
+        else say("where_so", said=said, where=named([*(f"{c} ({', '.join(r)})" if r else c
+                                                       for c, r in of.items())]))
+        for said, of in places.items()
+    ]  # fmt: skip
 
 
 def messages_html(messages: Sequence[str], roots: Sequence[str]) -> str:
     """Return messages as a list, those past :data:`LISTED` folded."""
-    items = [f"<li>{esc(scrub(m, roots))}</li>" for m in messages]
+    items = [f"<li>{esc(_brief(scrub(m, roots)))}</li>" for m in messages]
     body = f"<ul>{''.join(items[:LISTED])}</ul>"
     if len(items) > LISTED:
         rest = items[LISTED:MAX_LISTED]
@@ -394,25 +412,24 @@ __all__ = [
     "MIN_REPRODUCIBLE",
     "NOTE_CODES",
     "NAMED_AT_MOST",
-    "channel_gaps",
+    "by_reason",
     "channel_orders",
-    "comparison_text",
+    "ONE_REPEAT",
     "control_card",
     "design_text",
     "messages_html",
+    "in_conditions",
     "named",
-    "object_names",
-    "pixel_size_text",
+    "names_card",
     "projection_headline",
     "projection_text",
-    "repeat_count",
     "gaps_by_channel",
-    "pairing_advice",
     "repeats_question",
     "undescribed_repeats",
-    "short_comparison",
     "shown_repeats",
     "repeats_by_condition",
+    "sample_text",
+    "several_channels",
     "sort_issues",
     "technical_repeats",
 ]

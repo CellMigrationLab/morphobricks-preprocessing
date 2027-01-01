@@ -1,0 +1,185 @@
+# The checks of single images (image_checks.py): what each finding says, and why an image was not checked.
+
+about_masks = ["outline_number_unlike_others", "cut_outlines_unlike_others"]
+counted_twice = """
+The same objects are then counted twice. In two conditions or repeats, one of the two is in the wrong
+place."""
+which_name = """
+Find out which of the two names is right, and whether another image was lost during copying."""
+extra_copy = """
+Put the missing image back, or leave the extra copy out. Then run preprocessing again."""
+not_checked_line = "{why} ({n:,} {n:image/images})"
+leave_out = """
+To leave it out, list it under “Exclude images” in the notebook, or add --exclude IMAGE on the command
+line, then run preprocessing again."""
+spots_meet = "{matched} of {shared} bright spots meet; about {share:.0%} of the field is in both"
+turned_by = "; turned by {turn:.0f} degrees"
+channels_differ = "; alike in {alike}, not in {differ} (another stain, or an empty channel?)"
+
+# Beside the result of a check, also when it named nothing.
+[beside]
+same_field_twice = """
+How the same field is looked for: images of one pixel size are compared by their bright spots, also moved,
+turned, or with only a part of the field in common. The share given for a pair is that of the larger image.
+Not found: a field imaged again mirrored or at another magnification, with its channels saved in another
+order, or with the channel that was compared exchanged for another; and most fields with less than about
+a third in common. A pair can also be missed when the image has few cells or spots. Images that were not
+compared with all the others are counted, with the reason. A repetitive staining or pattern (such as
+micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures."""
+image_channels_exchanged = """
+This check compares only the brightness of the channels. It misses most exchanges between two stains
+of similar brightness, so look at a few images of each repeat yourself."""
+image_less_sharp = """
+An image is named below {sharp:.0f} % of the usual sharpness. With several channels, two of them or more must
+be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details."""
+less_sharp_in_one_channel = """
+These images are less sharp than the others in one channel only. Few cells or bright debris often
+give this. Look at the channel named, at full size: is the stain blurred?"""
+image_unlike_others = """
+More or fewer cells in the image can give this, and so can a fault."""
+
+[reasons]
+z_stacks = "{STACKS_UNCHECKED}"
+films = "films have no such check"
+colour_images = "{COLOUR_UNCHECKED}"
+few_images = "too few images in each biological repeat to compare one with the others"
+few_images_alone = """
+under 10 images of one repeat and channel, and no other repeat to learn the usual spread from, so what
+stands out there is no finding"""
+few_repeats = "no other repeat of the condition to compare with"
+small_repeats = "too few images in each repeat to judge the focus of a whole repeat"
+no_standard = """
+more than half of the images of their condition and repeat differ from the rest, so it is not known which
+are the usual ones"""
+few_outlines = "too few outlines to give a share"
+no_value = "no value to compare"
+not_available = "the measures were not recorded"
+one_channel = "only one channel"
+no_content = "the run did not record what the file holds"
+images_not_read = """
+read in an earlier run and not again in this one, so not compared with the new images"""
+other_pixel_size = "another pixel size than the rest, or none known, so not compared with the rest"
+other_image_size = """
+too small, too large or too few bright spots to compare with the images of another size"""
+few_spots = """
+too few bright spots in the channel compared, so only a field at about the same place would be
+found"""
+spots_in_place = """
+bright spots at the very same place as in another image, and too little else to tell one field from
+bright pixels of the camera"""
+small_images = "images under 128 pixels wide or high"
+nearly_empty = """
+almost no signal, or too few things in the image to tell one field from another"""
+
+[questions]
+brightness = "brightness"
+evenness = "unevenness"
+amount = "amount of stain"
+contrast = "contrast"
+texture = "texture"
+
+[how]
+same_image_twice = "the same file"
+same_field_twice = "the same field"
+same_values = "the same number of pixels of each brightness; the pixels were not compared"
+same = "the same pixels"
+turned_90 = "the same pixels, turned by 90 degrees"
+turned_180 = "the same pixels, turned by 180 degrees"
+turned_270 = "the same pixels, turned by 270 degrees"
+mirrored = "the same pixels, mirrored"
+mirrored_90 = "the same pixels, mirrored and turned by 90 degrees"
+mirrored_180 = "the same pixels, mirrored and turned by 180 degrees"
+mirrored_270 = "the same pixels, mirrored and turned by 270 degrees"
+
+[findings.same_image_twice]
+title = "{pairs:,} {pairs:pair/pairs} of images {pairs:is/are} the same file"
+found = """
+The two files of a pair hold exactly the same data. {COUNTED_TWICE}"""
+steps = [
+    "{WHICH_NAME}",
+    "{EXTRA_COPY}",
+]
+
+[findings.same_pixels_twice]
+title = "{pairs:,} {pairs:pair/pairs} of images {pairs:holds/hold} the same pixels"
+found = """
+The files differ, but the images are the same: saved again, turned or mirrored. {COUNTED_TWICE}"""
+steps = [
+    "{WHICH_NAME}",
+    "{EXTRA_COPY}",
+]
+
+[findings.same_field_twice]
+title = "{pairs:,} {pairs:pair/pairs} of images may show the same field"
+found = """
+The two images of a pair look alike, also when one is moved, turned or dimmer. Two images of one field,
+or of a part of it, show the same cells, which are then counted twice."""
+steps = [
+    "Look at the two images side by side: are they the same cells? If you took overlapping images on purpose (a mosaic), there is nothing to do.",
+    "In one repeat, keep one of the two images: you decide which.",
+    "In two conditions or repeats, find out which place is right.",
+]
+
+[findings.image_less_sharp]
+title = "{n:,} {n:image looks/images look} less sharp than the others"
+found = """
+Less than {limit:.0%} of the fine detail of the typical image of the same condition, repeat and
+channel. A blurred image gives this. Few cells or bright debris can give the same."""
+steps = [
+    "Look at the image at full size: is it blurred?",
+    "If it is blurred, decide whether you can use it for what you want to measure. If it is sharp, keep it.",
+    "{LEAVE_OUT}",
+]
+
+[findings.repeat_less_sharp]
+title = "A biological repeat looks less sharp than the others"
+found = """
+Its middle image has less than {limit:.0%} of the fine detail of the other repeats of the condition,
+in one channel or more. Another focus, objective or cell density can give this."""
+steps = [
+    "Compare an image of this repeat with one of another repeat, at full size.",
+    "If the repeat is blurred, do not measure fine structures in it.",
+]
+
+[findings.image_unlike_others]
+title = "{n:,} {n:image is/images are} unlike the others of {n:its/their} repeat"
+found = """
+Much brighter or dimmer than the other images of the same condition, repeat and channel, or more than
+{limit:g} times the usual spread away from them in three questions or more: brightness, unevenness,
+amount of stain, contrast, texture."""
+steps = [
+    "Look at the image at full size: debris, a bubble, a hole, another focus, or another part of the sample?",
+    "If the image is faulty, leave it out and note why. If the cells differ, keep it.",
+    "{LEAVE_OUT}",
+]
+
+[findings.image_channels_exchanged]
+title = "Two channels look exchanged in {n:,} {n:image/images}"
+found = """
+Each of the two channels looks like the other one does in the other images of the same condition and
+repeat."""
+steps = [
+    "Compare the channels of this image with those of another image of its repeat.",
+    "If they are exchanged, correct the order of the channels, then run preprocessing again.",
+]
+
+[findings.outline_number_unlike_others]
+title = "{n:,} {n:image has/images have} an unusual number of outlines"
+found = """
+More than {limit:g} times the usual spread above or below the other images of the same condition and repeat. More or
+fewer cells give this, and so do outlines that are missing, split or joined."""
+steps = [
+    "Look at the image with its outlines: does each cell have one?",
+    "If outlines are missing or wrong, correct the mask and run preprocessing again. If not, keep it.",
+]
+
+[findings.cut_outlines_unlike_others]
+title = "{n:,} {n:image has/images have} an unusual share of cut outlines"
+found = """
+The share of outlines cut by the border of the image is more than {limit:g} times the usual spread above or below
+that of the other images of the same condition and repeat. Larger outlines, or a mask that does not
+fit its image, can give this."""
+steps = [
+    "Look at the image with its outlines: do they follow the cells up to the border?",
+    "If they do not, correct the mask, then run preprocessing again.",
+]

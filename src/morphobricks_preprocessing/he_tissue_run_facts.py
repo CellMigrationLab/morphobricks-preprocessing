@@ -15,7 +15,6 @@ from .manifest_volume import UNKNOWN
 from .plane_channels import xyc_plane_memory
 from .planes import PlaneReadError
 from .run_inputs_error import RunInputsError
-from .run_inputs_window import _mapping
 
 if TYPE_CHECKING:
     from .recorded_sizes import RecordedSize
@@ -44,7 +43,7 @@ def whole_plane_plan(run: RunInputs, image: str, *, inspection: bool = False) ->
     entry = run._entry(image)
     computed = whole_plane_estimate(run.plane_shape(image), inspection=inspection)
     try:
-        read = xyc_plane_memory(run.experiment_root / entry.relative_path, _mapping(entry))
+        read = xyc_plane_memory(run.experiment_root / entry.relative_path, entry.mapping)
     except PlaneReadError:
         return computed
     return max(computed, read)

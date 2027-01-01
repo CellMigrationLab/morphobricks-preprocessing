@@ -26,7 +26,7 @@ from statistics import median
 from ._report_text import texts
 from .manifest_files import FileEntry
 from .outline_checks import DEPTH, FEW, Counts, whole_outlines
-from .report_kit import esc, note_html, table_html
+from .report_kit import esc, table_html
 from .report_page_design import MIN_REPRODUCIBLE, named
 from .report_page_mask_shots import CONDITIONS
 from .report_page_model import About, Action, PageInputs
@@ -185,9 +185,9 @@ def objects_card(inputs: PageInputs) -> list[Action]:
             conditions=tuple(c for m in missing for c in m.conditions),
             pairs=tuple((m.mask, c) for m in missing for c in m.conditions),
         )
-        return [Action("check", title, text, steps, body, ("masks",), about=about)]
+        return [Action(title, text, steps, about, body)]
     about = About("few_whole_outlines", tuple({path for c in found for path in c.few}))
-    return [Action("know", *few[:2], few_steps, few[2], ("masks",), about=about)] if found else []
+    return [Action(*few[:2], few_steps, about, few[2])] if found else []
 
 
 def _where(inputs: PageInputs, found: list[Counts]) -> str:
@@ -251,7 +251,7 @@ def _steps(found: list[Counts]) -> tuple[str, ...]:
 
 
 def _table(inputs: PageInputs, found: list[Counts]) -> str:
-    """Return the images with few whole outlines and their counts, then how they are counted."""
+    """Return the images with few whole outlines and their counts."""
     few = {path for c in found for path in c.few}
     files = [f for f in inputs.manifest.files if f.relative_path in few]
     files.sort(
@@ -266,7 +266,7 @@ def _table(inputs: PageInputs, found: list[Counts]) -> str:
         numeric=range(3, len(headers)),
         fold=say("all_n_images", n=len(files)) if len(files) > OPEN_ROWS else "",
     )
-    return table + note_html(_how_counted(found))
+    return table
 
 
 def _row(inputs: PageInputs, entry: FileEntry, found: list[Counts]) -> list[str]:
@@ -280,14 +280,9 @@ def _row(inputs: PageInputs, entry: FileEntry, found: list[Counts]) -> list[str]
 
 
 def how_counted(inputs: PageInputs) -> str:
-    """Return how the objects of the run's masks are counted; empty when none are."""
+    """Return what counts as an outline: the border, the pieces, the time points; "" without any."""
     counted = object_counts(inputs)[0]
-    return _how_counted(counted) if counted else ""
-
-
-def _how_counted(counted: list[Counts]) -> str:
-    """Say what counts: the border, the pieces, the very small ones, the time points."""
-    text = say("how_counted")
+    text = say("how_counted") if counted else ""
     if any(c.in_time for c in counted):
         text += say("how_counted_times")
     return text

@@ -1,90 +1,121 @@
-# All the details: "What was read from the files?", "Are the stains in the right order?", "Biological repeats" and
-# "Which images need a look?".
+# The questions of the report page, by the key of report_page_sections.SECTIONS: the title, what the
+# answer assumes (by check where they differ), what each check looks for (`checks`: only those that were made
+# are named), and what the question asks beyond that (`gap`), and what section 17 says when the run holds nothing the question is about.
 
-more = "; and {n} more"
-warning_columns = ["code", "channel", "named", "message and what to do"]
-recomputed = """
-Recomputed when this page was written, from the recorded histogram table with the run's recorded
-settings and the same package versions as the run."""
-technical_repeats_all_conditions = "technical repeats, all conditions"
-time_points_x_slices = "time points x slices, all images"
-pixel_sizes = "Pixel sizes"
-data_intro = """
-What the run recorded about the images: the design, the sizes, the calibration and the channels, and
-the warnings the run gave. Check that the counts are the experiment you described; a missing or
-extra image changes every later comparison."""
-data_assumes = """
-the folders say what was done, and the image files hold the right sizes: the design is read from the
-first, the calibration from the second or from you."""
-data_title = "What was read from the files?"
-pixel_size_missing = " Pixel size missing for {missing:,} {missing:image/images}."
-runs_warnings = "The run's warnings"
-shown_below = """
-{n:,} {n:warning/warnings} of single images or channels {n:is/are} listed further down, under
-“{IDENTITY_TITLE}” or “{IMAGES_TITLE}”."""
-runs_own_warnings_not = "{found}the run's own warnings are not available.{after}"
-none_besides_notes_below = "None besides the notes below."
-run_recorded_none = "The run recorded none."
-notes_title = "How some files were read. Usually nothing has to be done."
-files_left_out = "Files left out"
-damaged_images_left_out = "Damaged images, left out"
-damaged_note = """
-These images are missing from every result. They are never counted as fields without objects."""
-recorded = " and {n:,} {n:note/notes} recorded"
-besides_small_differences = ", besides small differences in {n:,} {n:image/images}."
-warning_card_own = " What to do is in the cards at the top."
-every_biological_repeat_number = "Every biological repeat has the number of images the description declares."
-not_declared_number_images = "Not the declared number of images"
-count_columns = ["condition", "biological repeat", "declared", "recorded"]
-message_columns = ["severity", "code", "named", "message and what to do"]
-channels_acquisition = "Channels by acquisition"
-identity_intro = """
-Channel identity: whether each channel of each well or dish (one technical repeat) looks like the
-same channel elsewhere, from its typical brightness pattern. This is consistency, not proof of what
-was imaged: a swap made the same way in every well or dish is not seen. If a channel is flagged,
-open its images and check the acquisition."""
-identity_assumes = "most wells or dishes are right."
-not_compared = "Not compared ({n})"
-not_compared_columns = ["condition", "biological repeat", "technical repeat", "channel", "why"]
-repeats_intro = """
-The biological repeats of each condition compared with each other: the brightest divided by the
-dimmest. A difference is something to inspect: this does not say which repeat is unusual, nor why.
-Conditions are never compared with each other here."""
-repeats_title = "How do the biological repeats compare, in numbers?"
-differences_flagged = "differences flagged"
-repeats_how = """
-Each repeat's value is the mean of its images' values, for the middle brightness and for the
-brightest pixels (for a stain that covers less than half of an image). {intensity} Flagged from
-{limit}-fold (the limit set; default {default:g})."""
-see_question = " See the question at the top."
-not_compared_nobody_described = "Not compared: nobody described the repeats.{see}"
-not_compared_one_biological = "Not compared, with one biological repeat: {names}."
-between_repeats_flagged = "{n:,} {n:difference/differences} between repeats flagged"
-no_difference_flagged_among = "no difference flagged among the conditions compared"
-short_nobody_described = "not compared: nobody described the biological repeats"
-not_compared_condition_one = "not compared: each condition has one biological repeat"
-not_assessed_no_ratio = "not assessed: no ratio could be computed"
-every_condition_compared = "; in every condition compared: "
-image_plot_title = "{channel}: {name} of each image"
-image_plot = "Each point is one image, over all its planes, by condition and, where described, biological repeat."
-plot_flagged = " Red circles: images flagged in this channel, in this or another measure."
-plot_marked = """
- ⚠: the dimmest and the brightest repeat of a condition where their difference is flagged."""
-images_intro = """
-Images far from the other images of their condition and biological repeat, saturated images, images
-without intensity spread, and channels without finite pixels. A flag is a reason to open the image,
-not to exclude it: a rare phenotype can look like an outlier."""
-images_assumes = "most images of a repeat are good."
-groups_condition_repeat_channel = "groups (condition, repeat, channel)"
-fewer_images_not_compared = "with fewer than {min_images} images (not compared)"
-time_points_unlike_others = "time points unlike the others"
-small_difference_not_listed = "with a small difference, not listed"
-notes_checks_could_not = "notes (checks that could not be made)"
-images_each_on_its_own = """
-images not compared with each other (no group has {min_images} images or more); each was checked
-on its own"""
-no_image_flagged_among = "no image flagged among the comparisons made"
-unlike_rest_repeat = "; {n:,} {n:time point/time points} unlike the rest of the repeat"
-chunks_no_warning = """
-{CHUNKS_NOTE} These are not warnings: the next pyramid level gives no sign of data there. Chunks the
-next level stores data for have the warning missing_zarr_chunks."""
+[groups]
+top = ""
+experiment = "Experiment and imaging units"
+images = "Problems with individual images"
+masks = "Masks"
+end = "End"
+
+[imaged]
+title = "What did I image?"
+assumes = "the folder names say what was done: conditions and repeats are read from them."
+
+[first]
+title = "What should I look at first?"
+
+[read]
+title = "Were all my images read, with the right size?"
+assumes = "the pixel size in the files, or the one you gave, is that of the microscope."
+checks = { files = "an image file that cannot be read", size = "a difference in image size or pixel size" }
+
+[channels]
+title = "Are the channels tagged correctly?"
+gap = "One stain leaking into another channel was not looked for."
+assumes.wells = """
+most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen."""
+absent = "Channels: the images have only one, or are colour images, so none can be exchanged."
+checks = { images = "exchanged channels", wells = "a channel unlike itself in other wells or dishes" }
+
+[steps]
+title = "Are the Z step and time step the same in all imaging units?"
+assumes = "the steps written in the files are those of the microscope."
+absent = "Z step and time step: no file of this run holds several slices or time points."
+checks = { z = "a difference in Z step or number of slices", t = "a difference in time step or number of time points" }
+
+[alike]
+title = "Are my repeats and conditions imaged alike?"
+gap = """
+The settings of the microscope were not read, and no difference between conditions is judged here."""
+assumes = """
+all repeats were imaged with the same settings, which this page cannot see: equal brightness does not
+prove it. Only then does a difference come from the staining or the biology."""
+checks = { brightness = "a large difference in brightness between the repeats of a condition", focus = "a repeat less sharp than the others" }
+
+[light]
+title = "Is the light even across the image?"
+gap = "A tilted sample can look the same as uneven light."
+assumes = """
+the sample lies at another place in each image, so that what stays at one place is the light."""
+checks = { corners = "dark corners", shadows = "a fixed shadow" }
+
+[focus]
+title = "Is every image in focus?"
+gap = "Blur in a part of an image was not looked for."
+assumes = """
+most images of a repeat are sharp: each is compared with them only. A blur of about 1 pixel, or one
+that all images share, is mostly missed."""
+checks = { blur = "an image less sharp than the others" }
+
+[bright]
+title = "Is the signal too bright or cut off?"
+gap = "Whether the signal is too weak was not checked."
+assumes = "a signal is cut off only at 0 and at the highest value the files or the camera can hold."
+checks = { high = "an image with too many saturated pixels", zero = "a weak signal cut off at 0" }
+
+[unlike]
+title = "Which images are unlike the others?"
+assumes = """
+most images of a repeat are good. An image is only compared with the others of its condition and
+repeat."""
+checks = { unlike = "an image unlike the others of its repeat" }
+
+[twice]
+title = "Is any image there twice?"
+assumes = { field = "the bright spots of two different fields never lie in the same pattern." }
+checks = { file = "the same file twice", pixels = "the same pixels twice", field = "the same field twice" }
+
+[films]
+title = "Does the brightness of my films stay the same?"
+gap = "Drift, focus and repeated time points were not looked for."
+assumes = "the light and the exposure stayed the same through each film."
+absent = "Films: this run has none."
+checks = { time = "a film with a dark time point or a steady change of brightness" }
+
+[stacks]
+title = "Are my Z-stacks complete?"
+gap = "Signal lost with depth was not checked."
+assumes = "the number of slices in the files is that of the microscope."
+absent = "Z-stacks: this run keeps none in 3-D."
+checks = { copies = "a slice that copies the one before" }
+
+[masks]
+title = "Do the masks belong to these images?"
+gap = "Look at the outlines yourself: no check says that they are right."
+assumes = """
+each mask has the name of its own image, and most masks of a type are right: only then can the page
+point out a wrong one."""
+absent = "Masks: this run has none."
+checks = { files = "a mask file that does not fit its image", follow = "outlines that follow no channel" }
+
+[objects]
+title = "Are my objects outlined and whole?"
+gap = "Merged, split and missing objects were not looked for."
+assumes = "each outline is one object, and every object has one."
+absent = "Outlines of objects: this run has no mask of objects."
+checks = { empty = "an image without outlines", missing = "a condition with missing outlines", partner = "objects without a partner", number = "an unusual number of outlines" }
+
+[tissue]
+title = "Was the tissue found well?"
+gap = "Whether the edge of the tissue is right was not checked."
+assumes = "the glass is brighter than the tissue, and the images of a repeat hold about as much tissue."
+absent = "Tissue: this run has no colour images."
+checks = { share = "an image with much less tissue than the others", glass = "an image that is nearly all tissue or shows no clear glass" }
+
+[unchecked]
+title = "What was not checked?"
+
+[files]
+title = "Which files, versions and settings were used?"

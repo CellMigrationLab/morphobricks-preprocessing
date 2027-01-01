@@ -5,8 +5,8 @@ Moved from ``run.py`` (PP-3).
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +20,7 @@ from ..axes import (
 )
 from ..histogram_pools import compact
 from ..illumination import TileMeans, one_image
+from ..image_points import spots
 from ..image_qc import ImageQc, PlaneQc
 from ..image_qc_table import QcRow
 from ..manifest import (
@@ -31,6 +32,7 @@ from ..planes import (
     Plane,
     iter_xyc_planes,
 )
+from ..small_copy import SmallCopy
 from ..validation import ValidationIssue, error, told, warning
 
 
@@ -84,15 +86,18 @@ def _read_file(
     settings: RunSettings,
     position: str,
     channels: tuple[str, ...],
-) -> tuple[list[PlaneRecord], list[NarrowRange], list[QcRow], dict[str, np.ndarray | None]]:
+    spotted: Mapping[str, int] | None = None,
+) -> tuple[list[PlaneRecord], list[NarrowRange], list[QcRow], dict[str, SmallCopy]]:
     """Histogram every XYC plane of ``path``, recording the rows under the source ``rel``.
 
     One row per plane holds the histograms of all its channels (schema version 5), named by
     ``channels``, the canonical IDs of its unit's confirmed list (entry ``i`` is source
     channel ``C<i>``), binned with the run's histogram range. Also returns the channel planes
     whose range check found the central range too narrow, by channel ID, and the image QC
-    row of every channel plane, measured in the same pass (contract §19), and each channel's
-    reduced image for the light check (:mod:`..illumination`; the median of its frames).
+    row of every channel plane, measured in the same pass (contract §19), and the small copy
+    of each channel (:mod:`..small_copy`; the median of its frames), with its bright spots for the
+    channels ``spotted``, which are given for an image of one plane only, each with how many pixels
+    along a side make one of the reduced image.
 
     A channel that cannot be measured fails the image (Spec ADR 0003 HV3); the other planes
     are measured still, so that :class:`ChannelReadError` names every failed one.
@@ -111,7 +116,7 @@ def _read_file(
             try:
                 channel_plane = plane.channel(c)
                 in_blocks.append(channel_plane.in_blocks)
-                measured.append(_measure(channel_plane, settings))
+                measured.append(_measure(channel_plane, settings, (spotted or {}).get(channels[c])))
             except PlaneReadError as exc:
                 # Measure on, so that the error names every failed plane (HV3); none of
                 # this image's rows is used.
@@ -139,24 +144,32 @@ def _read_file(
             QcRow.of(record, channel, blocks, found)
             for channel, blocks, (_, _, found, _) in zip(channels, in_blocks, measured, strict=True)
         )
-        for channel, (*_, tiles) in zip(channels, measured, strict=True):
-            light[channel].append(tiles)
+        for channel, (*_, copy) in zip(channels, measured, strict=True):
+            light[channel].append(copy)
     if failed:
         raise ChannelReadError(tuple(failed))
-    return records, narrow, qc, {channel: one_image(found) for channel, found in light.items()}
+    return records, narrow, qc, {channel: _one_copy(found) for channel, found in light.items()}
+
+
+def _one_copy(frames: list[SmallCopy]) -> SmallCopy:
+    """Return the small copy of a channel, over the frames of the image."""
+    return replace(frames[0], tiles=one_image([frame.tiles for frame in frames]))
 
 
 def _measure(
-    plane: Plane, settings: RunSettings
-) -> tuple[PlaneHistogram, RangeCheck | None, ImageQc, np.ndarray | None]:
-    """Return a channel plane's histogram, range check, QC metrics and tile means, in one read.
+    plane: Plane, settings: RunSettings, by: int | None = None
+) -> tuple[PlaneHistogram, RangeCheck | None, ImageQc, SmallCopy]:
+    """Return a channel plane's histogram, range check, QC metrics and small copy, in one read.
 
-    The QC sums and the tile means are taken from the blocks of the histogram's first pass
-    over the plane, so no pixel is read again for them (contract §19).
+    Its bright spots are looked for in the plane reduced by ``by``, if any. The QC sums and
+    the small copy are taken from the blocks of the histogram's first pass over the plane, so no
+    pixel is read again for them (contract §19).
     """
     transposed = plane.reader is not None and plane.reader.transposed
     qc = PlaneQc(plane.shape, plane.dtype, transposed)
     tiles = TileMeans(plane.shape, plane.dtype)
+    grid = tuple(max(1, side // (by or 1)) for side in plane.shape)
+    reduced = TileMeans(plane.shape, plane.dtype, grid) if by else None
     passes = []
 
     def blocks() -> Iterator[np.ndarray]:
@@ -167,12 +180,15 @@ def _measure(
             if tap:
                 qc.add(block.y, block.x, block.pixels)
                 tiles.add(block.y, block.x, block.pixels)
+                if reduced is not None:
+                    reduced.add(block.y, block.x, block.pixels)
             yield block.pixels
 
     histogram, check = histogram_with_range_check(
         blocks, plane.dtype, settings.bin_count, settings=settings.histogram
     )
-    return histogram, check, qc.finish(histogram), tiles.finish()
+    copy = SmallCopy(tiles.finish(), spots(None if reduced is None else reduced.means()), by or 1)
+    return histogram, check, qc.finish(histogram), copy
 
 
 def _bin_count(dtype, bin_count: int | None) -> tuple[int | None, list[ValidationIssue]]:  # noqa: ANN001

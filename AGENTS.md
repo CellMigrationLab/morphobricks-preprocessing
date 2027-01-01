@@ -143,11 +143,14 @@ python -I tools/gates/documentation.py --audit
 - A text that two parts need, and every section title that another text names, is in
   `common.toml`; every part finds it there. A test refuses the same words in two files.
 - To find a sentence, search the TOML files for a few of its words, then `src/` for its key.
-- Read the words in context in `report_text/examples/*.md`, three whole pages as text. Never edit
-  them: `python tools/report_examples.py` writes them again after a change (`--html DIR` writes the
-  pages, to look at).
-- `python tools/text_outside_bank.py report_` lists sentences still in Python; a test lets none be
-  added. The tool is shared, vendored from the Spec: its table in `pyproject.toml` says what it reads.
+- Read the words in context in `report_text/examples/*.md`, six whole pages as text;
+  `other_texts.md` there holds the texts that no page shows, filled, by part. Never edit them:
+  `python tools/report_examples.py` writes them again after a change (`--html DIR` writes the pages,
+  to look at).
+- Two tests keep the words in the bank. `python tools/text_outside_bank.py` lists the sentences
+  still in Python and lets none be added; the tool is shared, vendored from the Spec, and its table in
+  `pyproject.toml` says what it reads. `tests/test_report_examples.py` refuses any words of an
+  example page that a module writes itself; only why a file cannot be read is still an error's text.
 - Style: say what is shown, how to read it and what it assumes; do not interpret one experiment,
   and warn instead of deciding for the user. Every section is a question, a short answer, the
   figure or table, then the fold "How to read this, and what it assumes" (`Section`, `Overview`).

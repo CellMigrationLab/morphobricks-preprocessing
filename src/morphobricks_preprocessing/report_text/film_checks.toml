@@ -1,5 +1,8 @@
-# The cards on films: dark time points, and signal that changes slowly.
+# The findings on films: dark time points, and signal that changes slowly.
 
+films = "films"
+all = "All"
+became = ["dimmer", "brighter"]
 every_film = "every film"
 in_repeats = ", in {part} of {word} repeat {shown}"
 count_of = "{count} of the {n}"
@@ -8,13 +11,8 @@ together = """
 done to all of them (the microscope, or adding a drug), not to one sample. """
 not_seen = """
 Not found by this check: two dark time points in a row, a dark first or last time point, a
-blurred one, and any in a film of fewer than {least_odd} time points. Play each film."""
-films_clear = """
-No dark time point and no steady change of brightness found. {n} of {every:,} {every:film/films}
-{n:is/are} long enough to tell"""
-films_not_judged = """
-Not checked for dark time points: no film has {least_odd} time points or more with a known
-brightness"""
+blurred one, time points that repeat earlier ones, and any in a film of fewer than {least_odd} time
+points. Play each film."""
 dark_title = """
 {points:,} {points:time point/time points} darker than the one before and after, in {where}"""
 look_at_others = "Look at the other time points too: this check sees only the brightest pixels of each."
@@ -35,7 +33,6 @@ Open the film at this time point and at the ones before and after it: is it empt
 slices only, or shifted?"""
 dark_faulty = "If it is faulty, you can leave this time point out of what you measure over time."
 dark_keep = "If the image is good, keep it."
-dark_link = "Go to the pictures of these films"
 dark_note = """
 Named when the brightest pixels are below {percent:g} % of both neighbours and the drop is at
 least {dark_time_point_steps:g} times the usual step of the film. These limits are provisional.
@@ -51,11 +48,23 @@ the camera's offset and the background included. Named from {film_change_fold_li
 when the brightness goes the same way through the film (rank correlation with time of
 {film_trend_limit:g} or more). These limits are provisional."""
 
+largest_change = """
+The largest change: the brightest pixels of {channel} {way} {fold} in {name}, from {first} at time point
+{start} to {last} at time point {end}."""
+from_limit = " A film is named from {fold:g}-fold."
+not_steady = " It is not one steady change, so it is a note and no warning: look at the curve."
+ways = ["fall", "rise"]
+others = "Not so in {names}: look at {n:this film/these films} too."
+
+[varies]
+title = "The brightness of a film changes {fold:g}-fold or more, but not steadily"
+found = "{text} It can be the biology, the light or a dye: only you can tell."
+steps = ["Look at the curve: at which time point does it change, and was something done then?"]
+
 [dark]
 found = """
 {together}The light, the shutter or the focus may have failed there, or the sample was moved. It
 can also be real: look before you decide."""
-short = "{points:,} {points:time point/time points} darker than the ones before and after"
 
 [change_card]
 found = "{slow_change} The images cannot say which it is."
@@ -71,4 +80,3 @@ If a film gets dimmer, think of bleaching first: do the films of the other condi
 same light, fade too? Next time use less light, a shorter exposure or fewer time points.""",
     "If a dye was still entering, let it settle before the first image next time.",
 ]
-short = "{n} of {every:,} {every:film/films} steadily {way} over time"

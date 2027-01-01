@@ -77,12 +77,10 @@ def core_cards(inputs: PageInputs) -> list[Action]:
         limits = " or ".join(f"{v:g}" for v in sorted({li["smallest_area_mm2"] for li in lines}))
         cards.append(
             Action(
-                "check",
                 **say("cores", total=total, n=len(counts), mask_id=mask_id, limits=limits),
-                body=gallery(items, "large")
-                + pictures_legend(say("cores_legend", mask_id=mask_id), items)
-                + table_html(say("cores_columns"), rows, numeric=(2, 3)),
-                sections=("masks",),
+                figure=gallery(items, "large")
+                + pictures_legend(say("cores_legend", mask_id=mask_id), items),
+                body=table_html(say("cores_columns"), rows, numeric=(2, 3)),
                 about=About(
                     "numbered_cores", images=tuple(i for i, *_ in counts), masks=(mask_id,)
                 ),

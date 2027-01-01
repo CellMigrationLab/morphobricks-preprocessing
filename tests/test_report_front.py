@@ -4,17 +4,19 @@ from __future__ import annotations
 
 from types import SimpleNamespace as Fake
 
+from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
 from morphobricks_preprocessing.report_limits import ReportLimits
-from morphobricks_preprocessing.report_page_actions import _unpaired, todo_card
+from morphobricks_preprocessing.report_page_actions import _unpaired
 from morphobricks_preprocessing.report_page_front import (
     in_named_series,
     named_series,
-    quality_gap,
     series_facts,
+    split_files,
 )
 from morphobricks_preprocessing.report_page_imaging import (
     background_card,
+    background_text,
     imaging_table,
     setting_facts,
 )
@@ -76,7 +78,7 @@ def test_a_background_that_differs_between_conditions_is_imaged_differently():
         levels = _levels(
             dict(zip("ab", low, strict=True)), dict(zip("ab", high, strict=True)), step, dtype
         )
-        return " ".join(setting_facts(_inputs(files, intensity=levels, **limits)))
+        return background_text(_inputs(files, intensity=levels, **limits))
 
     found = said((100, 300), (1000, 40000))
     assert found.startswith("The background differs between conditions, because of the imaging or")
@@ -103,7 +105,6 @@ def test_a_background_the_existing_limit_names_has_a_card_with_advice():
         return background_card(_inputs(files, intensity=levels, **limits))
 
     (found,) = card((100, 300))
-    assert found.kind == "check"
     assert found.title == "The background of DNA differs between conditions"
     assert "DNA: 102 in a, 302 in b." in found.found
     assert "exposure" in found.steps[0] and "is not comparable" in found.steps[1]
@@ -117,39 +118,38 @@ def test_a_background_the_existing_limit_names_has_a_card_with_advice():
     assert card((100, 300), background_fold_limit=3) == []
 
 
+TOGETHER = texts("front")("together")
+
+
 def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():
     names = ["a/E1_t001.tif", "a/E1_t051.tif", "a/E1_t101.tif", "a/E2_t1.tif", "a/E2_t2.tif"]
     others = ["a/BR00121438_D07_f01.tif", "a/E1_first.tif", "b/E1_t001.tif"]
     inputs = _inputs([_file(p) for p in names + others])
     assert named_series(inputs) == [names[:3]]
     assert in_named_series(inputs) == set(names[:3])
-    assert series_facts(inputs) == ["By their names, 3 images are time points of 1 film."]
+    assert [a.title for a in split_files(inputs)] == [
+        "3 images look like time points of 1 film, not like separate images"
+    ]
+    assert series_facts(inputs) == [TOGETHER]
 
 
 def test_slices_saved_one_per_file_are_said_to_be_counted_as_images():
     names = [f"{c}/f1_z{z:02d}.tif" for c in "ab" for z in range(4)]
     others = ["a/f2_z1.tif", "a/f2_z2.tif", "a/plate_z.tif"]
-    (said,) = series_facts(_inputs([_file(p) for p in names + others]))
-    assert said.startswith(
-        "By their names, 8 images look like slices of 2 Z-stacks. Each counts as an"
-    )
+    (said,) = split_files(_inputs([_file(p) for p in names + others]))
+    assert said.title == "8 images look like slices of 2 Z-stacks"
+    assert "Each counts as an image of its own" in said.found
     assert named_series(_inputs([_file(p) for p in names])) == []  # not a film
 
 
-def test_movies_and_stacks_are_said_and_are_never_an_all_clear():
+def test_movies_and_stacks_are_said():
     movie = _inputs([_file("a/m.tif", z=5, t=7)])
     assert series_facts(movie)[0] == "The image is a film: 7 time points."
     assert "The image is a Z-stack: 5 slices." in series_facts(movie)
-    assert "judged as a whole" in quality_gap(movie)
-    stacks = _inputs([_file("a/s.tif", z=5, kind="volume")])
-    assert quality_gap(stacks).startswith("Image quality not checked: these are Z-stacks")
-    assert quality_gap(_inputs([_file("a/p.tif")])) == ""
-    assert "not available" in quality_gap(_inputs([_file("a/p.tif")], intensity=None))
-    projected = _inputs([_file("a/p.tif")], projection={"images": [{"z_range": [0, 5]}]})
-    assert "a slice lost in a stack does not show" in quality_gap(projected)
-    card = todo_card([], gap=quality_gap(stacks))
-    assert "Not checked" in card and "No check flagged" not in card
-    assert "No check flagged anything to look at" in todo_card([])
+    assert series_facts(movie)[-1] == TOGETHER
+    assert series_facts(_inputs([_file("a/s.tif", z=5, kind="volume")])) == [
+        "The image is a Z-stack: 5 slices."
+    ]
 
 
 def test_a_setting_counts_only_when_two_conditions_share_no_value():
@@ -185,15 +185,18 @@ def test_an_unpaired_design_is_not_called_incomplete():
     files = [_labelled("a", "e1"), _labelled("b", "e2")]
     names = {("a", "e1"): "e1", ("b", "e2"): "e2"}
     inputs = Fake(manifest=Fake(files=files), description=object(), repeat_names=names)
-    kind, title, _ = _unpaired(inputs)
-    assert (kind, title) == ("know", "Each biological repeat is in one condition only")
+    code, title, _ = _unpaired(inputs)
+    assert (code, title) == (
+        "repeats_in_one_condition",
+        "Each biological repeat is in one condition only",
+    )
     assert "same animal" in _unpaired(inputs)[2] and "same repeat has" not in _unpaired(inputs)[2]
     more = Fake(
         manifest=Fake(files=[*files, _labelled("b", "e1")]),
         description=object(),
         repeat_names={**names, ("b", "e1"): "e1"},
     )
-    assert _unpaired(more)[0] == "check"
+    assert _unpaired(more)[0] == "repeat_missing_conditions"
 
 
 def _labelled(condition, repeat):

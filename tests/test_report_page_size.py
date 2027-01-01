@@ -21,10 +21,11 @@ from morphobricks_preprocessing.recorded_sizes import RecordedSize
 from morphobricks_preprocessing.report_limits import ReportLimits
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_data import pixels_line
-from morphobricks_preprocessing.report_page_sections import data_section
+from morphobricks_preprocessing.report_page_sections import is_note
 from morphobricks_preprocessing.report_page_size import settled_codes, size_card, told_codes
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
+from report_page_fixtures import row_of, section_of
 
 CODES = ("different_sizes", "different_pixel_sizes", "missing_pixel_size")
 PER_PIXEL = (
@@ -86,14 +87,14 @@ def test_images_of_one_size_have_no_card(inputs):
 
 def test_the_users_limit_decides_from_which_area_the_card_says_please_check(inputs):
     page = sized(inputs, (64, 64, 0.5), (64, 72, 0.5))  # 1.125 times the area
-    assert only(page).kind == "know" and "from 1.25 times the smallest" in only(page).body
+    assert is_note(only(page)) and "from 1.25 times the smallest" in only(page).body
     lower = only(replace(page, limits=ReportLimits(image_area_fold_limit=1.1)))
-    assert lower.kind == "check" and "from 1.1 times the smallest area" in lower.body
+    assert not is_note(lower) and "from 1.1 times the smallest area" in lower.body
 
 
 def test_another_magnification_is_the_same_pixels_and_another_area(inputs):
     found = only(sized(inputs, (2048, 2048, 0.1), (2048, 2048, 0.2)))
-    assert found.kind == "check"
+    assert not is_note(found)
     assert found.title == (
         "Same number of pixels, but not the same area: 205 × 205 to 410 × 410 µm"
     )
@@ -109,7 +110,7 @@ def test_another_magnification_is_the_same_pixels_and_another_area(inputs):
 
 def test_the_same_area_with_other_pixels_is_a_note(inputs):
     found = only(sized(inputs, (1024, 1024, 0.2), (2048, 2048, 0.1)))
-    assert found.kind == "know"
+    assert is_note(found)
     assert found.title == "The images show about the same area, with different numbers of pixels"
     assert "are 1024 to 2048 pixels high and 1024 to 2048 pixels wide" in found.found
     assert "every image shows about the same area (41,943 µm²)" in found.found
@@ -120,7 +121,7 @@ def test_the_same_area_with_other_pixels_is_a_note(inputs):
 
 def test_a_larger_image_with_the_same_pixel_is_another_area(inputs):
     found = only(sized(inputs, (200, 200, 0.5), (400, 400, 0.5)))
-    assert found.kind == "check"
+    assert not is_note(found)
     assert found.title == "The images may not show the same area: 100 × 100 to 200 × 200 µm"
     assert "but the recorded size of a pixel is the same in all of them (0.5 µm)" in found.found
     assert "does not cover the same number of pixels" not in found.found
@@ -131,16 +132,16 @@ def test_a_larger_image_with_the_same_pixel_is_another_area(inputs):
 
 
 @pytest.mark.parametrize(
-    ("width", "kind", "title"),
+    ("width", "note", "title"),
     [
-        (125, "check", "The images may not show the same area"),
-        (124, "know", "The images may show slightly different areas"),
-        (101, "know", "The images show about the same area, but differ in height or width"),
+        (125, False, "The images may not show the same area"),
+        (124, True, "The images may show slightly different areas"),
+        (101, True, "The images show about the same area, but differ in height or width"),
     ],
 )
-def test_the_limit_is_on_the_area(inputs, width, kind, title):
+def test_the_limit_is_on_the_area(inputs, width, note, title):
     found = only(sized(inputs, (100, 100, 0.3), (100, width, 0.3)))
-    assert (found.kind, found.title.split(":")[0]) == (kind, title)
+    assert (is_note(found), found.title.split(":")[0]) == (note, title)
 
 
 def test_other_pixels_with_another_pixel_size_show_another_area(inputs):
@@ -161,7 +162,7 @@ def test_a_slightly_larger_image_with_the_same_pixel_asks_for_binning_too(inputs
 )
 def test_the_limit_is_never_printed_for_a_value_under_it(inputs, width, said):
     found = only(sized(inputs, (100, 10000, 0.3), (100, width, 0.3)))
-    assert (found.kind == "check") is (width == 12500)
+    assert is_note(found) is not (width == 12500)
     assert f"shows {said} the area" in found.found
     missing = only(sized(inputs, (100, 10000, None), (100, width, None)))
     assert f"the largest has {said} as many pixels" in missing.found
@@ -169,8 +170,8 @@ def test_the_limit_is_never_printed_for_a_value_under_it(inputs, width, said):
 
 def test_turned_images_show_the_same_area(inputs):
     found = only(sized(inputs, (100, 200, 0.5), (200, 100, 0.5)))
-    assert (found.kind, found.title) == (
-        "know",
+    assert (is_note(found), found.title) == (
+        True,
         "The images show about the same area, but differ in height or width",
     )
     assert "are 100 to 200 pixels high and 100 to 200 pixels wide" in found.found
@@ -190,7 +191,7 @@ def test_height_and_width_follow_the_roles(inputs):
 
 def test_without_any_pixel_size_the_one_card_speaks_of_pixels(inputs):
     found = only(sized(inputs, (100, 100, None), (300, 300, None)))
-    assert found.kind == "check"
+    assert not is_note(found)
     assert found.title == f"{GIVE}2 of 2 images have none, and the images differ in size"
     assert "100 to 300 pixels high and 100 to 300 pixels wide: the largest has 9 times as " in (
         found.found
@@ -253,9 +254,9 @@ def test_a_size_along_one_axis_only_is_no_pixel_size(inputs):
 def test_a_warning_has_its_general_card_unless_this_card_tells_it(inputs, images, told):
     found = sized(inputs, *images)
     assert told_codes(found) == told
-    shown = " ".join(a.body for a in actions(found, ()))
+    shown = " ".join(a.body for a in actions(found))
     for code in (*CODES, NO_SIZE):
-        assert (f"In the tables: {code}." in shown) is (code not in told)
+        assert (f"Recorded {code}." in shown) is (code not in told)
 
 
 def test_an_older_manifest_or_a_volume_keeps_the_general_cards(inputs):
@@ -266,9 +267,9 @@ def test_an_older_manifest_or_a_volume_keeps_the_general_cards(inputs):
         assert told_codes(today) == {NO_SIZE}
         assert [a.title for a in size_card(today)] == [f"{GIVE}1 of 3 images has none"]
         assert size_card(today)[0].body == ""
-        shown = " ".join(a.body for a in actions(today, ()))
-        assert all(f"In the tables: {code}." in shown for code in CODES)
-        assert f"In the tables: {NO_SIZE}" not in shown
+        shown = " ".join(a.body for a in actions(today))
+        assert all(f"Recorded {code}." in shown for code in CODES)
+        assert f"Recorded {NO_SIZE}" not in shown
 
 
 def test_a_size_that_gives_no_area_keeps_the_general_cards(inputs):
@@ -285,21 +286,22 @@ def test_images_stated_in_pixels_are_one_line_and_no_card(inputs):
     assert size_card(found) == []
     assert told_codes(found) == {NO_SIZE}
     assert pixels_line(found.manifest.files) == line
-    section = data_section(found)
-    assert line in section.body
-    assert "missing" not in section.headline and "The pixel size is missing" not in section.body
-    assert not any(NO_SIZE in a.body or a.title.startswith(GIVE) for a in actions(found, ()))
+    section = section_of(found, "read")
+    assert line in section and "The pixel size is missing" not in section
+    assert [a.title for _, a in row_of(found, "read").warned][
+        0
+    ] == "The images have different sizes"
+    assert not any(NO_SIZE in a.body or a.title.startswith(GIVE) for a in actions(found))
 
 
 def test_the_statement_leaves_the_warnings_that_say_something_else(inputs):
     """Other sizes stay a warning of their own; the one the user settled is a note."""
     found = sized(inputs, (64, 64, "pixels"), (32, 32, "pixels"), (64, 64, 0.5))
     assert size_card(found) == []
-    shown = " ".join(a.body for a in actions(found, ()))
-    assert "In the tables: different_sizes." in shown
-    assert "In the tables: missing_pixel_size." in shown and NO_SIZE not in shown
-    headline = data_section(found).headline
-    assert "3 warnings and 1 note recorded" in headline
+    shown = " ".join(a.body for a in actions(found))
+    assert "Recorded different_sizes." in shown
+    assert "Recorded missing_pixel_size." in shown and NO_SIZE not in shown
+    assert len(row_of(found, "read").warned) == 3
 
 
 def test_an_image_without_any_statement_is_still_asked_for(inputs):
@@ -330,15 +332,6 @@ def test_many_sizes_are_folded_smallest_first_and_names_are_escaped(inputs):
     assert "<details>" not in few
 
 
-def test_the_data_section_explains_a_note(inputs):
-    explains = "What the warnings about the images&#x27; size mean: see the card"
-    note = sized(inputs, (64, 64, 0.5), (32, 32, 1.0))
-    body = data_section(note).body
-    assert explains in body
-    assert explains not in data_section(replace(note, run_report=None)).body
-    assert explains not in data_section(sized(inputs, (64, 64, 0.5), (32, 32, 0.5))).body
-
-
 def run_of(folder, *images):
     """Run square images of ``(side, pixel size in µm or None)`` and return the result, the page."""
     for k, (n, size) in enumerate(images):
@@ -357,27 +350,26 @@ def test_a_run_with_mixed_images_has_one_card_for_its_two_warnings(tmp_path):
     """From the files to the page: the run records both warnings, the page tells them once."""
     codes, page = run_of(tmp_path, (64, 0.5), (64, 1.0), (32, 1.0))
     assert {"different_sizes", "different_pixel_sizes"} <= codes
-    assert page.count("<h2>The images do not show the same area: 32 × 32 to 64 × 64 µm</h2>") == 1
+    assert page.count(">The images do not show the same area: 32 × 32 to 64 × 64 µm</h3>") == 1
     assert "of this kind (" not in page
-    assert "different_pixel_sizes" in page  # still in the table of the run's warnings
 
 
 def test_a_run_with_a_missing_pixel_size_has_one_card_for_its_four_warnings(tmp_path):
     codes, page = run_of(tmp_path, (64, 0.5), (64, 1.0), (32, None))
     assert {*CODES, NO_SIZE} <= codes
-    assert page.count(f"<h2>{GIVE}1 of 3 images has none, and the images differ in size</h2>") == 1
-    assert page.count('<section class="card action"') == 2  # and the channels' names
+    assert page.count(f">{GIVE}1 of 3 images has none, and the images differ in size</h3>") == 1
+    assert "2 things to check, the most serious first" in page  # and the channels' names
 
 
 def test_a_run_stated_in_pixels_says_so_in_one_line(tmp_path):
-    """From ``calibrate --pixels`` to the page: no card, the line at the top and in the data."""
+    """From ``calibrate --pixels`` to the page: no warning, one line."""
     run_of(tmp_path, (64, None), (64, None))
     folder, output = str(tmp_path / "images"), str(tmp_path / "out")
     assert main(["calibrate", folder, "--output", output, "--pixels", ".", "XY"]) == 0
     assert main(["run", folder, "--output", output]) == 0
     page = (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
     assert "Give the pixel size" not in page and "pixel size is not known" not in page
-    assert page.count(f"2 of 2 images are {PIXELS_LINE}") == 2
+    assert page.count(f"2 of 2 images are {PIXELS_LINE}") == 1
 
 
 BOTH = ("ctrl/rep0/a.ome.tif", "ctrl/rep1/a.ome.tif")

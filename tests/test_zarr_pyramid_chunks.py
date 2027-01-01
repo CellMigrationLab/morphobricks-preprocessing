@@ -107,11 +107,9 @@ def test_chunks_lost_and_left_out_are_told_apart_by_the_next_level(tmp_path, for
     assert found.left_out == MissingChunks("p.ome.zarr", empty, total, 0)
     (issue,) = chunk_warnings([found])
     are = "is" if lost == 1 else "are"
-    assert f"{lost} of {total} chunks {are} not stored" in issue.message
-    assert "where the next pyramid level stores data" in issue.message
-    assert "Writers usually leave out empty regions, also next to data, but these may be" in (
-        issue.message
-    )
+    assert f"{lost} of {total} parts {are} not stored" in issue.message
+    assert "where the smaller copy of the image in the same file holds data" in issue.message
+    assert "These parts may be lost: an interrupted copy or download" in (issue.message)
     assert "likely" not in issue.message
 
 
@@ -138,8 +136,8 @@ def test_without_a_next_level_every_chunk_not_stored_is_warned_about(tmp_path):
     (found,) = image_chunks(tmp_path, {"p.ome.zarr": None})
     assert found.lost is None and found.left_out is None
     (issue,) = chunk_warnings([found])
-    assert "4 of 16 chunks are not stored (25%)" in issue.message
-    assert "Writers usually leave out empty regions" in issue.message
+    assert "4 of 16 parts are not stored (25%)" in issue.message
+    assert "Usually these are empty regions" in issue.message
 
 
 def test_a_run_warns_about_lost_chunks_and_reports_those_left_out(tmp_path):
@@ -150,7 +148,7 @@ def test_a_run_warns_about_lost_chunks_and_reports_those_left_out(tmp_path):
     result = run_described(root, prefill_mapping("CYX"), output_folder=out)
     assert result.written
     (issue,) = [i for i in result.issues if i.code == CODE]
-    assert issue.paths == ("ctrl/rep1/a.ome.zarr",) and "1 of 16 chunks" in issue.message
+    assert issue.paths == ("ctrl/rep1/a.ome.zarr",) and "1 of 16 parts" in issue.message
     line = (
         "ctrl/rep1/a.ome.zarr: 4 of 16 chunks are not stored, read as 0; the next pyramid level "
         "gives no sign of data there, so they were probably left out as empty"
@@ -163,7 +161,7 @@ def test_a_run_warns_about_lost_chunks_and_reports_those_left_out(tmp_path):
     }
     assert f"  {line}" in (out / "discovery_report.txt").read_text(encoding="utf-8")
     page = (out / "report.html").read_text(encoding="utf-8")
-    assert "OME-Zarr chunks not stored" in page and line in page
+    assert "Parts of OME-Zarr images that are not stored" in page and line in page
 
 
 def _corner(size, empty):
@@ -185,7 +183,7 @@ def test_empty_chunks_next_to_data_may_be_lost_as_written(tmp_path, form):
     assert (found.count.missing, found.lost, found.count.total) == (9, 5, 64)
     assert found.left_out == MissingChunks("p.ome.zarr", 4, 64, 0)
     (issue,) = chunk_warnings([found])
-    assert "5 of 64 chunks are not stored" in issue.message and "may be lost" in issue.message
+    assert "5 of 64 parts are not stored" in issue.message and "may be lost" in issue.message
 
 
 @pytest.mark.skipif(zarr_major() < 3, reason="sharding needs zarr 3")
@@ -219,7 +217,7 @@ def test_levels_that_cannot_be_compared_keep_every_chunk_in_the_warning(tmp_path
     assert (found.count.missing, found.lost, found.left_out) == (4, None, None)
     assert "Cannot compare p.ome.zarr with its next pyramid level" in caplog.text
     (issue,) = chunk_warnings([found])
-    assert "4 of 16 chunks are not stored (25%)" in issue.message
+    assert "4 of 16 parts are not stored (25%)" in issue.message
 
 
 @pytest.mark.parametrize("lost", [None, 4])

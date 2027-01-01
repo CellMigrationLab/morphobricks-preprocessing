@@ -78,8 +78,8 @@ def pixel_size_issues(
     # The z-step only matters for images with more than one depth slice. Whether the steps differ
     # is told by condition once the axes are known (different_z_steps, :mod:`.z_steps`, #750).
     axes = (
-        _Axis("pixel size (x by y)", tuple(f.relative_path for f in files), ("X", "Y")),
-        _Axis("z-step", tuple(f.relative_path for f in files if f.length("Z") > 1), ("Z",)),
+        _Axis(say("sizes_xy"), tuple(f.relative_path for f in files), ("X", "Y")),
+        _Axis(say("sizes_z"), tuple(f.relative_path for f in files if f.length("Z") > 1), ("Z",)),
     )
     return [
         *_different_issue(axes[:1], by_role),

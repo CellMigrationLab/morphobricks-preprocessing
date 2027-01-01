@@ -70,7 +70,7 @@ SCRIPT = r"""
         buttons[next].focus();
       });
     });
-    show(0);
+    show(buttons.findIndex(function (b) { return b.getAttribute('aria-selected') === 'true'; }));
   });
   // Many entries: the search box filters the list, the one picked is shown.
   document.querySelectorAll('.picker').forEach(function (picker) {
@@ -97,6 +97,23 @@ SCRIPT = r"""
   // Folded sections: their figures are drawn when opened; a link to one opens it.
   document.querySelectorAll('details').forEach(function (fold) {
     fold.addEventListener('toggle', function () { if (fold.open) window.mbShown(fold); });
+  });
+  // A plot or table wider than the page says so, and long file names break after / _ and -.
+  var wide = document.querySelectorAll('.plot, .pl-room, .table-wrap');
+  wide.forEach(function (box) {
+    var line = document.createElement('p');
+    line.className = 'note aside'; line.hidden = true;
+    line.textContent = 'Scroll sideways to see the rest →';
+    box.before(line);
+    new ResizeObserver(function () {
+      line.hidden = box.scrollWidth <= box.clientWidth + 2;
+    }).observe(box);
+  });
+  document.querySelectorAll('td.long').forEach(function (cell) {
+    if (cell.children.length) return;
+    var parts = cell.textContent.split(/(?<=[/_-])/);
+    cell.textContent = '';
+    parts.forEach(function (part) { cell.append(part, document.createElement('wbr')); });
   });
   // Printing: every folded part is opened, and closed again afterwards.
   var closed = [];
@@ -155,7 +172,9 @@ SCRIPT = r"""
     frame.className = node.tagName === 'IMG' ? 'frame' : 'frame wide';
     frame.innerHTML = '';
     frame.appendChild(copy);
-    var text = node.getAttribute('alt') || '';
+    var text = node.getAttribute('alt') || '', figure = node.closest('figure');
+    var more = figure && figure.querySelector('.more');
+    if (more) text += more.textContent;
     if (text) {
       var caption = document.createElement('p');
       caption.className = 'cap'; caption.textContent = text;
@@ -212,7 +231,8 @@ PLOTLY_SCRIPT = r"""
   }
   function base(t) {
     return { font: { family: FONT, size: 14, color: t.text }, paper_bgcolor: 'rgba(0,0,0,0)',
-      modebar: { orientation: 'v', bgcolor: 'rgba(0,0,0,0)' },
+      modebar: { orientation: 'v', bgcolor: 'rgba(0,0,0,0)', color: t.muted,
+        activecolor: t.text },
       plot_bgcolor: 'rgba(0,0,0,0)', hoverlabel: { font: { family: FONT, size: 13 } } };
   }
   var config = { responsive: true, displaylogo: false,
@@ -240,7 +260,7 @@ PLOTLY_SCRIPT = r"""
         legendgroup: String(Math.min(c.condition, 12)),
         line: { color: k.colour, width: 1.6, dash: c.dash ? 'dash' : 'solid', shape: 'hv' },
         hovertemplate: '<b>' + escape(k.name) + '</b> · ' + escape(c.name) +
-          (c.dash ? ' (the dimmest or the brightest repeat)' : '') +
+          (c.dash ? ' (a repeat named as different)' : '') +
           '<br>%{x}: %{y:.3f}<extra></extra>' };
     });
     // One solid line for each colour in the key, whatever is dashed.
@@ -258,6 +278,12 @@ PLOTLY_SCRIPT = r"""
     });
     return { data: traces, layout: layout, config: config };
   }
+  // How wide a plot must be for its names: under this it is scrolled sideways.
+  function least(spec) {
+    if (spec.kind === 'curves') return 0;
+    var xs = spec.clusters.map(function (k) { return k.x; });
+    return 110 + 18 * (Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1.4);
+  }
   function figure(block, width) {
     var spec = byId[block.dataset.spec];
     if (spec.kind === 'curves') return curves(spec);
@@ -272,42 +298,82 @@ PLOTLY_SCRIPT = r"""
         symbol.push(p.block[i] ? 'square' : 'circle');
       });
       traces.push({ type: 'scatter', mode: 'markers', x: x, y: y, text: text, name: c.name,
-        marker: { color: c.colour, size: 7, opacity: 0.6, symbol: symbol },
+        cliponaxis: false, marker: { color: c.colour, size: 7, opacity: 0.6, symbol: symbol },
         hovertemplate: '<b>' + escape(c.name) + '</b> · %{text}<br>' + escape(spec.ylabel) +
           ' %{y}<extra></extra>' });
     });
+    // Too many points: for each repeat its range, its middle half and its middle value.
+    [[0, 4, 1.5, 0], [1, 3, 9, 0], [2, 2, 2.5, 0.3]].forEach(function (part) {
+      spec.conditions.forEach(function (c, ci) {
+        var x = [], y = [], text = [];
+        spec.clusters.forEach(function (k) {
+          var s = k.summary || [];
+          if (k.condition !== ci || !s.length) return;
+          var said = escape(k.repeat) + '<br>lowest ' + s[0] + ', middle half ' + s[1] + ' to ' +
+            s[3] + ', middle ' + s[2] + ', highest ' + s[4];
+          x.push(k.x - part[3], k.x + part[3], null);
+          y.push(s[part[0]], s[part[1]], null); text.push(said, said, '');
+        });
+        if (x.length) traces.push({ type: 'scatter', mode: 'lines', x: x, y: y, text: text,
+          name: c.name, cliponaxis: false, opacity: part[2] === 9 ? 0.45 : 1,
+          line: { color: part[3] ? t.text : c.colour, width: part[2] },
+          hovertemplate: '<b>' + escape(c.name) + '</b> · %{text}<extra></extra>' });
+      });
+    });
     if (flagged.x.length) {
       traces.push({ type: 'scatter', mode: 'markers', x: flagged.x, y: flagged.y,
-        text: flagged.text, name: 'flagged', marker: { symbol: 'circle-open',
+        text: flagged.text, name: 'flagged', cliponaxis: false, marker: { symbol: 'circle-open',
           color: t.problem, size: 13, line: { width: 2.5, color: t.problem } },
         hovertemplate: '%{text}<extra>flagged</extra>' });
     }
     var xs = spec.clusters.map(function (k) { return k.x; });
+    // A log axis: 1, 2 and 5 of each power, written in full (Plotly alone writes 9 8 7 ...).
+    var ticks = [];
+    var ys = spec.clusters.reduce(function (all, k) { return all.concat(k.summary || []); }, p.y);
+    if (spec.log && ys.length) {
+      var low = Math.min.apply(null, ys), high = Math.max.apply(null, ys);
+      [[1, 2, 5], [1, 2, 3, 4, 5, 6, 7, 8, 9]].forEach(function (digits) {
+        if (ticks.length > 2) return;  // every digit only where 1, 2 and 5 are too few
+        ticks = [];
+        for (var e = Math.floor(Math.log10(low)); e <= Math.log10(high); e++) {
+          digits.forEach(function (d) { ticks.push(Number(d + 'e' + e)); });
+        }
+        ticks = ticks.filter(function (v) { return v >= low / 1.1 && v <= high * 1.1; });
+      });
+      if (ticks.length < 2) ticks = low === high ? [low] : [low, high];
+    }
     // The names of the repeats: slanted where they do not fit side by side, and long ones cut.
     var names = spec.clusters.map(function (k) {
       var name = k.repeat.length > 28 ? k.repeat.slice(0, 27) + '…' : k.repeat;
       return name + (k.marked ? ' ⚠' : '');
     });
-    var longest = Math.max.apply(null, names.map(function (n) { return n.length; }));
+    var longest = Math.max.apply(null, names.map(function (n) { return n.length; })) +
+      (spec.clusters.some(function (k) { return k.marked; }) ? 1 : 0);
     var room = (width - 110) /
       (Math.max.apply(null, xs) - Math.min.apply(null, xs) + 1.4);
-    var slant = longest * 7 + 6 > room;
+    var slant = longest * 7 + 6 > room ? (room < 30 ? -90 : -40) : 0, up = slant === -90;
+    var above = up ? 30 + 7 * longest : slant ? 30 + 4.7 * longest : 40;
+    var widest = Math.max.apply(null, spec.conditions.map(function (c) { return c.name.length; }));
+    var each = (width - 110) / spec.conditions.length;
+    var tilt = widest * 8 > each ? (each < 44 ? -90 : -30) : 0;
     var layout = merge(base(t), {
-      height: 360,
-      margin: { l: 70, r: slant ? Math.max(40, 5 * longest) : 40,
-        t: slant ? 30 + 4.7 * longest : 40, b: 50 },
+      height: 320 + above,
+      margin: { l: 70, r: slant && !up ? 34 + 5.4 * longest : 40, t: above, b: 50 },
       hovermode: 'closest', showlegend: false, dragmode: 'zoom',
       xaxis: { tickvals: spec.conditions.map(function (c) { return c.centre; }),
         ticktext: spec.conditions.map(function (c) { return escape(c.name); }),
-        tickangle: spec.conditions.length > 5 ? -30 : 0, showgrid: false, zeroline: false,
+        tickangle: tilt, showgrid: false, zeroline: false,
         automargin: true,
         range: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7] },
-      yaxis: { title: { text: escape(spec.ylabel) }, separatethousands: true,
-        exponentformat: spec.log ? 'power' : 'none', gridcolor: t.grid, zeroline: false,
+      yaxis: { title: { text: escape(spec.ylabel), standoff: 8 }, separatethousands: true,
+        automargin: true,
+        tickvals: ticks.length ? ticks : undefined,
+        ticktext: ticks.length ? ticks.map(String) : undefined,
+        exponentformat: 'none', gridcolor: t.grid, zeroline: false,
         type: spec.log ? 'log' : 'linear', rangemode: spec.zero ? 'tozero' : 'normal' },
       annotations: spec.clusters.map(function (k, i) {
         return { x: k.x, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false,
-          xanchor: slant ? 'left' : 'center', textangle: slant ? -40 : 0, text: escape(names[i]),
+          xanchor: slant && !up ? 'left' : 'center', textangle: slant, text: escape(names[i]),
           font: { size: 12, color: k.marked ? t.caution : t.muted } };
       })
     });
@@ -316,17 +382,20 @@ PLOTLY_SCRIPT = r"""
   function draw(block) {
     var plot = block.querySelector('.pl-plot');
     if (!plot || !byId[block.dataset.spec]) return;
+    plot.style.minWidth = least(byId[block.dataset.spec]) + 'px';
     Plotly.react(plot, figure(block, plot.clientWidth));
     drawn[block.dataset.spec] = block;
   }
   window.mbDraw = function (block, place) {
+    place.style.minWidth = least(byId[block.dataset.spec]) + 'px';
     var made = figure(block, place.clientWidth);
     made.layout.height = Math.round(innerHeight * 0.8);
     Plotly.newPlot(place, made);
   };
-  // The plot as a file (SVG text, or a PNG's address), on white.
+  // The plot as a file (SVG text, or a PNG's address, 3 dots for each pixel), on white.
   window.mbPlot = function (block, format) {
-    var made = figure(block, 900), size = { width: 900, height: made.layout.height };
+    var wide = Math.max(900, Math.ceil(least(byId[block.dataset.spec])));
+    var made = figure(block, wide), size = { width: wide, height: made.layout.height };
     made.layout.paper_bgcolor = '#ffffff';
     return Plotly.toImage(made, merge({ format: format, scale: 3 }, size)).then(function (url) {
       return format === 'svg' ? decodeURIComponent(url.split(',').slice(1).join(',')) : url;
@@ -335,6 +404,12 @@ PLOTLY_SCRIPT = r"""
   // The values a plot draws, as rows of text.
   window.mbData = function (block) {
     var spec = byId[block.dataset.spec], p = spec.points;
+    if (spec.clusters && spec.clusters.some(function (k) { return k.summary; })) {
+      return [['condition', 'biological repeat', 'lowest', 'lower quarter', 'middle',
+        'upper quarter', 'highest']].concat(spec.clusters.map(function (k) {
+        return [spec.conditions[k.condition].name, k.repeat].concat((k.summary || []).map(String));
+      }));
+    }
     if (spec.kind === 'curves') {
       return spec.curves.reduce(function (rows, c) {
         return rows.concat(c.x.map(function (x, i) {
@@ -350,7 +425,7 @@ PLOTLY_SCRIPT = r"""
     }
     return [['condition'].concat(row('biological repeat', 'name',
       p.flag.length ? 'warnings' : 'plane', spec.ylabel,
-      'image flagged', 'dimmest or brightest repeat of a flagged difference'))].concat(
+      'image flagged', 'repeat named as different'))].concat(
       p.cluster.map(function (k, i) {
         var at = spec.clusters[k], name = data.names[p.name[i]];
         return [spec.conditions[at.condition].name].concat(row(

@@ -7,6 +7,7 @@ as "not looked at". Pure: the shares are normalization's (:class:`ImageSummary`)
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from statistics import median
 
 import numpy as np
@@ -16,10 +17,12 @@ from ._report_text import texts
 from .camera_limit import BELOW, LEAST_PIXELS, PILE
 from .image_type import RGB
 from .intensity import SATURATED_SIGNAL
+from .manifest_files import FileEntry
 from .report_kit import list_html, note_html, table_html
-from .report_page_design import named
+from .report_page_design import named, short_names
 from .report_page_model import About, Action, PageInputs
 from .signal_checks import FIELD, recorded_tissue
+from .size_checks import role_size
 from .validation import plural
 
 say = texts("saturation")
@@ -31,6 +34,8 @@ SHOWN = 500
 
 
 GLASS = say("glass")
+WHITE = 200
+"""Level of the empty glass (of 255) from which it is called white."""
 
 
 def _shares(inputs: PageInputs) -> tuple[list[tuple[float, str, str]], int]:
@@ -95,15 +100,29 @@ def _piled(inputs: PageInputs) -> str:
     )
 
 
-def glass_line(inputs: PageInputs) -> str:
-    """Return the recorded level of the empty glass of a bright-field run; else empty."""
-    if inputs.manifest.image_type != RGB:
-        return ""
+def _glass(inputs: PageInputs) -> dict[str, Mapping[str, float]]:
+    """Return the recorded level of the empty glass, by image and colour, where it was found."""
     images = {f.relative_path: f.channel_ids for f in inputs.manifest.files}
     known = recorded_tissue((inputs.run_report or {}).get(FIELD), images)
-    levels = {p: t.glass for p, t in known.items() if t.glass_found is True}
-    if not levels:
+    return {p: t.glass for p, t in known.items() if t.glass_found is True}
+
+
+def grey_glass(inputs: PageInputs) -> str:
+    """Return that the empty glass is not white, for the section on tissue; else empty."""
+    usual = [
+        median(values)
+        for values in zip(*(g.values() for g in _glass(inputs).values()), strict=True)
+    ]
+    if not usual or min(usual) >= WHITE:
         return ""
+    return say("glass_grey", low=min(usual), high=max(usual))
+
+
+def glass_line(inputs: PageInputs) -> str:
+    """Return the recorded level of the empty glass of a bright-field run; else empty."""
+    if inputs.manifest.image_type != RGB or not (levels := _glass(inputs)):
+        return ""
+    images = inputs.manifest.files
     ids = [c for c in ("R", "G", "B") if all(c in g for g in levels.values())]
     middle = ", ".join(f"{c} {median(g[c] for g in levels.values()):.0f}" for c in ids)
     text = say("glass_level", middle=middle)
@@ -121,32 +140,38 @@ def saturation_line(inputs: PageInputs) -> str:
     found, unknown = _shares(inputs)
     if not found or inputs.manifest.image_type == RGB:  # the glass: nothing about the stain
         return ""
-    share, path, channel = found[0]
-    if share == 0:
+    if found[0][0] == 0:
         if piled := _piled(inputs):
             return piled
-        text = say("none")
+        text = say("none") if unknown == 0 else ""
         if unknown:
-            text += say("none_where", n=len(found), total=len(found) + unknown)
-        return f"{text}. {highest_line(inputs)}".rstrip()
-    most = percent(share) if share < 1e-5 else say("most", share=percent(share))
-    times = next((f.t_count for f in inputs.manifest.files if f.relative_path == path), 1)
+            text = say("none_where", n=len(found), total=len(found) + unknown)
+        return f"{text} {highest_line(inputs)}".strip()
+    signal = [(s, *key) for key, (_, s) in _of_signal(inputs).items() if s]
+    share, path, channel = max(signal) if signal else found[0]
+    whole = next(s for s, *key in found if key == [path, channel])
+    entry = next(f for f in inputs.manifest.files if f.relative_path == path)
     text = say(
         "most_saturated",
-        most=most,
-        rsplit=path.rsplit("/", 1)[-1],
+        most=percent(share),
+        of=say("of_what")[bool(signal)],
+        image=short_names(inputs, [path])[0],
         channel=channel,
-        all_times=say("times_together", times=times) if times > 1 else "",
+        n=_pixels(entry, whole),
+        all_times=say("times_together", times=entry.t_count) if entry.t_count > 1 else "",
     )
-    signal = [(s, key) for key, (_, s) in _of_signal(inputs).items() if s is not None]
-    piled = f" {_piled(inputs)}".rstrip()
-    if not signal:
-        return f"{text}.{piled}"
-    most, (image, name) = max(signal, key=lambda found: (found[0], found[1]))
-    if (image, name) == (path, channel):
-        return say("of_its_signal", text=text, most=percent(most), piled=piled)
-    where = f"{image.rsplit('/', 1)[-1]}, {name}"
-    return say("of_signal_elsewhere", text=text, most=percent(most), where=where, piled=piled)
+    text += say(
+        "limits",
+        signal=percent(inputs.limits.saturated_signal_limit),
+        image=percent(inputs.findings.intensity.settings.saturation_limit),
+    )
+    return f"{text} {_piled(inputs)}".rstrip()
+
+
+def _pixels(entry: FileEntry, share: float) -> int:
+    """Return how many pixels of one channel ``share`` is, over all slices and time points."""
+    height, width = role_size(entry.shape, entry.roles)
+    return round(share * height * width * entry.z_count * entry.t_count)
 
 
 def saturation_html(inputs: PageInputs) -> str:
@@ -201,40 +226,54 @@ def _highest_table(inputs: PageInputs) -> str:
     return table_html(say("highest_columns"), rows, numeric=(1, 3))
 
 
-def saturation_card(inputs: PageInputs) -> list[Action]:
-    """Return one card for the images either saturation check names; none without any."""
+def saturated(inputs: PageInputs) -> list[tuple[float, str, str, float, float | None]]:
+    """Return the image channels either saturation check names, the largest share first.
+
+    Each as ``(share judged, image, channel, share of the image, share of its signal)``.
+    """
     intensity = inputs.findings.intensity
     codes = {SATURATED_IMAGE, SATURATED_SIGNAL}
     warnings = () if intensity is None else intensity.warnings
     named = {(path, i.channel) for i in warnings if i.code in codes for path in i.items}
-    if not named:
-        return []
     signal, lines = _of_signal(inputs), []
     for share, path, channel in _shares(inputs)[0]:
         if (path, channel) in named:
             of_signal = signal.get((path, channel), (0.0, None))[1]
             lines.append((share if of_signal is None else of_signal, path, channel, share,
                           of_signal))  # fmt: skip
-    lines.sort(key=lambda line: (-line[0], line[1], line[2]))
-    items = [
-        f"{path}, {channel}: "
-        + ("" if of_signal is None else say("of_signal", of_signal=percent(of_signal)))
-        + say("whole_image", share=percent(share))
-        for _, path, channel, share, of_signal in lines[:LISTED]
-    ]
+    return sorted(lines, key=lambda line: (-line[0], line[1], line[2]))
+
+
+def share_text(share: float, of_signal: float | None, short: bool = False) -> str:
+    """Return how much of an image is saturated, in words; ``short``: of its signal only."""
+    if of_signal is None:
+        return say("whole_image", share=percent(share))
+    signal = say("of_signal", of_signal=percent(of_signal))
+    return signal if short else f"{signal}, {say('whole_image', share=percent(share))}"
+
+
+def saturation_card(inputs: PageInputs) -> list[Action]:
+    """Return one finding for the images either saturation check names; none without any."""
+    lines = saturated(inputs)
+    if not lines:
+        return []
+    items = [f"{path}, {channel}: {share_text(*of)}" for _, path, channel, *of in lines[:LISTED]]
     more = len(lines) - LISTED
     items += [say("more_in_table", more=more)] if more > 0 else []
-    images = plural(len({path for path, _ in named}), "image")
+    paths, entries = (
+        {line[1] for line in lines},
+        {f.relative_path: f for f in inputs.manifest.files},
+    )
+    images = plural(len(paths), "image")
+    pixels = sum(_pixels(entries[path], share) for _, path, _, share, _ in lines if path in entries)
     return [
         Action(
-            "check",
-            **say("card", images=images),
+            **say("card", images=images, n=pixels),
             body=list_html(items),
-            sections=("images",),
             about=About(
                 SATURATED_SIGNAL,
-                images=tuple(path for path, _ in named),
-                channels=tuple(channel for _, channel in named if channel),
+                images=tuple(line[1] for line in lines),
+                channels=tuple(line[2] for line in lines),
             ),
         )
     ]
@@ -254,13 +293,11 @@ def camera_card(inputs: PageInputs) -> list[Action]:
     items += [say("more", more=more)] if more > 0 else []
     return [
         Action(
-            "check",
             **say("camera", named=named, images=images),
             body=list_html(
                 items,
                 note=say("camera_note_limits", least_pixels=LEAST_PIXELS, pile=PILE, below=BELOW),
             ),
-            sections=("images",),
             about=About(
                 "cut_at_camera_limit",
                 images=tuple(f.path for f in found),
@@ -281,8 +318,11 @@ def _signal_cells(found: tuple[float, float | None] | None) -> tuple[str, str]:
 __all__ = [
     "camera_card",
     "glass_line",
+    "grey_glass",
     "highest_line",
+    "saturated",
     "saturation_card",
     "saturation_html",
     "saturation_line",
+    "share_text",
 ]

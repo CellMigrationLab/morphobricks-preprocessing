@@ -21,7 +21,7 @@ from morphobricks_preprocessing.manifest import read_manifest
 from morphobricks_preprocessing.mask_text import mask_report_summary, mask_type_rows
 from morphobricks_preprocessing.preview_render import png_bytes, png_pixels
 from morphobricks_preprocessing.recorded_sizes import STATED, RecordedSize
-from morphobricks_preprocessing.report_page_gallery import picture_html
+from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
 from morphobricks_preprocessing.report_page_model import (
     RUN,
     Findings,
@@ -30,7 +30,6 @@ from morphobricks_preprocessing.report_page_model import (
     PageInputs,
 )
 from morphobricks_preprocessing.report_page_pictures import MAX_PNG, MAX_TOTAL_PNG
-from morphobricks_preprocessing.report_page_sections import Section
 from morphobricks_preprocessing.run import report_step
 from morphobricks_preprocessing.run.mask_step import describe_masks, prepare_mask_step
 from morphobricks_preprocessing.run.modes import RunMode
@@ -42,6 +41,7 @@ SQUARE = {**CALIBRATED, "PhysicalSizeY": CALIBRATED["PhysicalSizeX"]}
 NO_Z = {k: v for k, v in SQUARE.items() if "Z" not in k}
 PER_PLANE = texts("mask_text")("per_plane")
 IMAGE = "data:image/png;base64,"
+NO_CHECK = "Z-stacks kept in 3-D have no such check"
 
 
 def stack(shape, seed=0):
@@ -68,9 +68,9 @@ def page_of(tmp_path, images, axes="ZYX", *, masks=None, sizes=SQUARE, consumer=
 
 
 def section(page, key):
-    """Return the visible text of one folded section."""
+    """Return the visible text of one section."""
     start = page.index(f'id="{key}"')
-    end = page.find('<details class="card fold"', start)
+    end = page.find('<section class="card"', start)
     return text(page[start:end])
 
 
@@ -94,34 +94,28 @@ def test_the_page_says_the_planes_the_z_step_and_what_was_not_computed(two_stack
     told = section(page, "stacks")
     assert f"{A} 32 × 32 0.1 µm 5 0.7 micrometer image file 1 1 5 2 shown" in told
     assert f"{B} 32 × 32 0.1 µm 7 0.7 micrometer image file 1 1 7 2 shown" in told
-    assert report_page_volumes.NOT_COMPUTED in told
     assert "Every image has 32 × 32 pixels (height × width). One pixel is 0.1 µm" in text(page)
     assert "The slices are 0.7 µm apart." in text(page)
-    assert "slices read, all channels: 12" in told and "all of them could be read" in told
+    assert "2 Z-stacks, every slice read." in told and "all of them could be read" in told
     assert "No next tool was named" in told
 
 
-def test_a_section_made_from_the_tables_never_says_no_warnings(two_stacks):
+def test_a_check_that_no_stack_had_is_never_said_to_be_fine(two_stacks):
     _, page = two_stacks
-    for key in ("repeats", "images", "qc", "identity"):
-        assert "Not checked" in section(page, key)
-        assert report_page_volumes.NOT_COMPUTED in section(page, key)
-    assert "No warnings" not in section(page, "images")
-    assert "not compared" not in section(page, "repeats")
-    assert report_page_volumes.NOT_COMPUTED in section(page, "conditions")
+    for key in ("alike", "light", "bright", "unlike"):
+        assert NO_CHECK in section(page, key)
+        assert "Nothing to check" not in section(page, key)
     assert "has no rows" not in text(page)
-    assert "plane_histograms.parquet" not in section(page, "provenance")
+    assert "plane_histograms.parquet" not in section(page, "files")
 
 
 def test_both_pictures_are_shown_with_their_labels_and_nearest_masked_plane(two_stacks):
     _, page = two_stacks
-    shown = text(page[page.index('id="stack-pictures"') : page.index('id="details"')])
-    assert page.count(IMAGE) == 4 and shown.count("grey range ") == 4
+    shown = section(page, "stacks")
+    assert page.count(IMAGE) == 6 and shown.count("grey range ") == 4
     assert "Slice 4 of 5, channel ch1: the slice nearest the middle (slice 3)" in shown
     assert shown.count("not a result, not used by any step") == 2
     assert "Masks are drawn in colour on the slice, not on the maximum projection" in shown
-    assert "Do the masks follow the Z-stacks?" in text(page)
-    assert "What does each condition look like?" not in text(page)
 
 
 def test_the_page_holds_no_folder_and_no_internal_code(two_stacks):
@@ -138,8 +132,8 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
     images = re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", page)
     assert re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", after) == images
     ranges = re.findall(r"grey range [^·]+", text(page))
-    assert len(ranges) == 4 and re.findall(r"grey range [^·]+", text(after)) == ranges
-    assert "2 of 2 mask files can be opened" in text(after)
+    assert len(ranges) == 6 and re.findall(r"grey range [^·]+", text(after)) == ranges
+    assert "(2 of 2 mask files)" in text(after)
     (out / "report.html").unlink()
     check_masks(out)
     after = (out / "report.html").read_text(encoding="utf-8")
@@ -150,10 +144,9 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
 def test_a_z_step_that_is_not_known_is_asked_for_in_plain_words(tmp_path):
     _, page = page_of(tmp_path, {A: stack((3, 16, 16)), B: stack((3, 16, 16))}, sizes=NO_Z)
     told = text(page)
-    assert "Before you analyse: 3 things to look at" in told  # and the channel's name, the control
+    assert "2 things to check, the most serious first" in told  # and the channel's name
     assert "Give the Z step: 2 of 2 Z-stacks have none" in told
     assert f"{A} 16 × 16 0.1 µm 3 not known - 1 1 3" in section(page, "stacks")
-    assert "Z step missing for 2 Z-stacks" in told
 
 
 def test_a_z_step_missing_for_some_stacks_has_one_card(tmp_path):
@@ -166,7 +159,7 @@ def test_a_z_step_missing_for_some_stacks_has_one_card(tmp_path):
     page = (out / "report.html").read_text(encoding="utf-8")
     told = text(page)
     assert "Give the Z step: 1 of 2 Z-stacks has none" in told, codes
-    assert "Before you analyse: 3 things to look at" in told  # and the channel's name, the control
+    assert "2 things to check, the most serious first" in told  # and the channel's name
 
 
 def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
@@ -174,13 +167,12 @@ def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
     for repeat in (1, 2):
         images[f"ctrl/rep{repeat}/p.ome.tif"] = repeat * 10 + stack((1, 64, 64), repeat)
     _, page = page_of(tmp_path, images)
-    start = page.index('id="repeat-map"')
-    assert "1 Z-stack not included" in text(page[start : page.index("</section>", start)])
+    assert "1 Z-stack not included" in section(page, "alike")
+    assert "(2 of 3 images)" in section(page, "light") or NO_CHECK in section(page, "alike")
 
 
 def test_every_channel_of_a_stack_is_counted(tmp_path):
     _, page = page_of(tmp_path, {A: stack((2, 3, 16, 16))}, "CZYX")
-    assert "slices read, all channels: 6" in section(page, "stacks")
     assert f"{A} 16 × 16 0.1 µm 3 0.7 micrometer image file 1 2 6 4 shown" in section(
         page, "stacks"
     )
@@ -191,17 +183,12 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
     _, page = page_of(tmp_path, images)
     told = text(page)
     assert "This run holds both Z-stacks and plane images" in told
-    assert "plane images: 1" in section(page, "stacks")
-    for key in ("repeats", "images", "qc", "identity"):
-        assert "Plane images only; 1 Z-stack not included." in section(page, key)
-        assert "No warnings" not in section(page, key)
-    left_out = "1 Z-stack not included"
-    assert left_out in section(page, "conditions")
-    assert "Which plane images are unlike the others?" in told
-    start = page.index('id="image-map"')
-    assert left_out in text(page[start : page.index("</section>", start)])
-    fields = page[page.index('id="fields"') : page.index('id="details"')]
-    assert fields.count(IMAGE) == 1 and "c.ome.tif" in fields  # the stack has its own pictures
+    for key in ("alike", "light", "bright", "unlike"):
+        assert NO_CHECK in section(page, key) and "Nothing to check" not in section(page, key)
+    assert "1 of 2 images" in section(page, "bright")
+    assert "1 Z-stack not included" in section(page, "alike")
+    top = page[page.index('id="imaged"') : page.index('id="first"')]
+    assert top.count(IMAGE) == 1 and "c.ome.tif" in top  # the stack has its own pictures
 
 
 def test_a_time_lapse_of_stacks_counts_every_plane(tmp_path):
@@ -344,7 +331,7 @@ def test_a_picture_with_a_refused_mask_is_not_kept_and_a_foreign_page_is_not_use
     data = report_page_volumes.json_island(pictures.picture_data(made.stacks, made.pictures))
     page = f'<meta name="{pictures.MANIFEST_META}" content="{"a" * 64}">'
     page += f'<script type="application/json" id="{pictures.ISLAND}">{data}</script>'
-    page += "".join(picture_html(p, "x") for p in made.pictures.values())
+    page += "".join(picture_html(Shown(p, "x")) for p in made.pictures.values())
     kept = pictures.kept_pictures(asked, page)
     assert kept.stacks == made.stacks
     assert page.count("grey range 3 to 50,730") == 2
@@ -364,14 +351,6 @@ def test_a_picture_with_a_refused_mask_is_not_kept_and_a_foreign_page_is_not_use
     assert plane.png is None and plane.reason == pictures.MASK_CHANGED and maximum.png
     other = pictures.kept_pictures(replace(asked, manifest_sha256="b" * 64), page)
     assert other.stacks.note == pictures.GONE and not other.pictures
-
-
-def test_a_section_without_a_warning_is_not_green_when_stacks_are_left_out():
-    plane = entry("p.tif")
-    plane.image_kind = "plane"
-    green = Section("qc", "Image QC", ("ok",), "No warnings", "", "", "")
-    (told,) = report_page_volumes.without_statistics(inputs_of([entry("a.tif"), plane]), [green])
-    assert told.chips == ("partial",)
 
 
 def test_a_z_step_you_stated_is_told_from_the_files_own():
@@ -398,7 +377,10 @@ def test_a_run_of_planes_has_nothing_about_stacks(tmp_path, monkeypatch):
     assert run_described(root, AxisMapping("YX", "YX"), output_folder=out).written
     page = (out / "report.html").read_text(encoding="utf-8")
     assert "stack-picture-data" not in page and 'id="stacks"' not in page
-    assert "Z-stack" not in text(page)
+    told = text(page)
+    assert told.count("Z-stack") == told.count(
+        "Z-stacks: this run keeps none in 3-D."
+    ) + told.count("this run has no Z-stacks and no films.")
     ((inputs, _),) = kept
     assert inputs.stacks == type(inputs.stacks)()
 
@@ -430,12 +412,12 @@ def test_every_number_of_objects_in_a_z_stack_says_it_is_counted_by_plane(tmp_pa
     kinds = mask_type_rows(report)
     assert kinds[0][3:5] == ["Objects", "Counted once per slice"]
     assert [r[3:5] for r in kinds[1:]] == [["1", "3"], ["1", "5"]]
+    check_masks(out)
     page = (out / "report.html").read_text(encoding="utf-8")
-    shown = section(page, "masks")
+    shown = section(page, "objects")
     assert "Z-stacks (Nuclei, Regions): Objects is the number of different labels" in shown
     assert PER_PLANE in shown and "Nuclei: 1 objects" not in shown
-    top = text(page[page.index('id="experiment"') : page.index('id="todo"')])
-    assert "Nuclei per image" in top and "number of different labels in the whole Z-stack" in top
+    assert "Nuclei per image" in shown and "number of different labels in the whole stack" in shown
 
 
 def test_masks_of_planes_do_not_mention_z_stacks(tmp_path):
@@ -462,11 +444,11 @@ def test_a_z_step_stated_in_pixels_is_one_line(tmp_path, statements, said, asked
     _, before = page_of(tmp_path, images, sizes=NO_Z)
     assert ASK_STEP in before
     page = stated(tmp_path, statements)
-    assert page.count(said) == 2  # at the top and in The data
+    assert page.count(said) == 1
     assert (ASK_STEP in page) is asked
     told = section(page, "stacks")
     assert f"{A} 32 × 32" in told and "in pixels stated by you" in told
-    assert ("A Z step that is not known" in told) is asked
+    assert (ASK_STEP in section(page, "steps")) is asked
     if not asked:
         assert "The Z step is not known" not in text(page)
         assert "pixel size is not known" not in text(page)

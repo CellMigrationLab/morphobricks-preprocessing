@@ -29,7 +29,7 @@ from .mask_follow import FOLLOWS, WITHIN
 from .outline_checks import AlonePair, alone_pairs, alone_share
 from .report_kit import folded, list_html, note_html, table_html
 from .report_limits import ReportLimits
-from .report_page_design import condition_text, named
+from .report_page_design import condition_text, in_conditions, named
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_mask_shots import COLOURS, drawn_mask, in_doubt, mask_channel, mask_files
 from .report_page_model import About, Action, PageInputs, Shot
@@ -42,11 +42,6 @@ LARGE_PLANE = 8192 * 8192
 """Pixels of a plane from which on only its middle is read for the picture of a card."""
 WORST = 10
 """Images named in the table of outlines without a partner at most."""
-
-
-def doubtful_images(inputs: PageInputs) -> set[str]:
-    """Return the images of which a mask matches no channel (:mod:`.mask_follow`)."""
-    return {i.path for i in inputs.follows.astray()}
 
 
 # Cells that may have no outline ---------------------------------------------------------------
@@ -164,8 +159,11 @@ def uncovered_line(inputs: PageInputs, masks: Iterable[str]) -> str:
     )
 
 
-def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
-    """Return in which conditions missing outlines were not looked for, and why; else empty."""
+def not_compared(inputs: PageInputs, masks: Iterable[str], whole: bool = True) -> str:
+    """Return in which conditions missing outlines were not looked for, and why; else empty.
+
+    Without ``whole``, for the short answer: three conditions at most, without their numbers.
+    """
     groups: dict[tuple[str, ...], list[Missing]] = {}
     if len({f.labels[0] for f in inputs.manifest.files}) > 1:
         for m in outlined(inputs, masks):
@@ -174,12 +172,20 @@ def not_compared(inputs: PageInputs, masks: Iterable[str]) -> str:
     if not groups:
         return ""
     least = inputs.findings.intensity.settings.min_images
+    every = {f.labels[0] for f in inputs.manifest.files}
     where = "; ".join(
         f"{named([m.mask for m in those])} in "
-        + named([f"{inputs.condition(c)} ({_usable(those, c)})" for c in conditions])
+        + (
+            say("every_condition")
+            if every <= set(conditions)
+            else ", ".join(f"{inputs.condition(c)} ({_usable(those, c)})" for c in conditions)
+            if whole
+            else in_conditions([inputs.condition(c) for c in conditions])
+        )
         for conditions, those in groups.items()
     )
-    return say("not_checked_why", where=where, least=least)
+    said = say("not_checked_why", where=where, least=least)
+    return f"{said} {say('can_be_used')}" if whole else said
 
 
 def _usable(those: Sequence[Missing], condition: str) -> str:
@@ -257,7 +263,7 @@ def missing_table(inputs: PageInputs, found: Sequence[Missing]) -> str:
             say(
                 "table_note",
                 limits=limit_text(inputs.limits),
-                unused=say("not_used", clear_stain_limit=inputs.limits.clear_stain_limit) + never,
+                unused=say("not_used") + never,
             )
         )
     )
@@ -277,7 +283,7 @@ def missing_steps(inputs: PageInputs, found: Sequence[Missing]) -> tuple[str, ..
 
 
 def _named_conditions(inputs: PageInputs, found: Sequence[Missing]) -> str:
-    return named([inputs.condition(c) for c in _conditions(found)])
+    return in_conditions([inputs.condition(c) for c in _conditions(found)])
 
 
 def _conditions(found: Sequence[Missing]) -> list[str]:
@@ -341,7 +347,6 @@ def _alone(
         title = f"{outer} without {inner}"
         table = gallery(items, "large") + pictures_legend(title, items) + table
     return Action(
-        "check",
         **say(
             "alone",
             outer=outer,
@@ -353,7 +358,6 @@ def _alone(
         ),
         body=f"<h3>{say('alone_images')}</h3>{table}"
         + note_html(say("alone_note", percent=100 * inputs.limits.unmatched_outlines_limit)),
-        sections=("masks",),
         about=About(
             "outlines_without_partner",
             images=tuple(p.image for p in pair.worst[:WORST]),
@@ -416,10 +420,8 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
         body = folded(say("all_films", n=len(lines)), body)
     return [
         Action(
-            "check",
             **say("empty", titles="; ".join(titles)),
             body=body,
-            sections=("masks",),
             about=About(
                 "time_points_without_outline",
                 tuple(dict.fromkeys(path for path, _ in times)),
@@ -430,7 +432,7 @@ def empty_times_card(inputs: PageInputs) -> list[Action]:
     ]
 
 
-# The table of the first card ------------------------------------------------------------------
+# What each condition's outlines need -----------------------------------------------------------
 
 
 def row_marks(inputs: PageInputs, masks: Iterable[str]) -> dict[str, str]:
@@ -487,7 +489,6 @@ __all__ = [
     "Missing",
     "alone_card",
     "alone_shots",
-    "doubtful_images",
     "empty_times_card",
     "missing_outlines",
     "missing_steps",

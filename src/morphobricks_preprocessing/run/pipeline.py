@@ -100,6 +100,7 @@ from .steps import (
     outcome_of,
     unreadable_issue,
 )
+from .twice_step import earlier_stain
 from .workers import OVER_DEFAULT_CAP, Workers, default_cap_serial_issue
 
 logger = logging.getLogger(__name__)
@@ -309,7 +310,7 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         histogram=inputs.histogram_settings,
         verify_content=inputs.verify_content,
     )
-    reporting = options.reporting
+    reporting = replace(options.reporting, earlier_stain=earlier_stain(run.earlier))
     rows = compute_rows(
         pre, checked, settings, output, previous, options.mode, reporting, options.workers
     )

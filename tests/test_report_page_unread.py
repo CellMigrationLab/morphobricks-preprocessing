@@ -7,6 +7,7 @@ from dataclasses import replace
 import pytest
 
 from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_sections import is_note
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_unread import unread_card
 from morphobricks_preprocessing.testing import make_clean_run
@@ -27,13 +28,13 @@ def left_out(inputs, *paths):
 def test_a_slide_scan_that_is_not_read_is_named_as_missing(inputs):
     page = left_out(inputs, "a/slide.NDPI", "README.md")
     (found,) = unread_card(page)
-    assert found.kind == "check"
+    assert not is_note(found)
     assert found.title == (
         "1 image or slide file could not be read and is missing from this run (.ndpi)"
     )
     assert "a/slide.NDPI" in found.body and "README" not in found.body
     assert "1 other file left out is no image." in found.found
-    titles = [a.title for a in actions(page, ())]
+    titles = [a.title for a in actions(page)]
     assert found.title in titles
     assert "Files that are not images were left out" not in titles  # said once, on one card
 
@@ -41,6 +42,6 @@ def test_a_slide_scan_that_is_not_read_is_named_as_missing(inputs):
 def test_files_that_are_no_images_stay_a_note(inputs):
     page = left_out(inputs, "README.md", "make.py")
     assert unread_card(page) == []
-    (note,) = [a for a in actions(page, ()) if a.title.startswith("Files that are not images")]
-    assert note.kind == "know"
+    (note,) = [a for a in actions(page) if a.title.startswith("Files that are not images")]
+    assert is_note(note)
     assert unread_card(replace(inputs, run_report=None)) == []

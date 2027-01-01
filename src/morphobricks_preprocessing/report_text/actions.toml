@@ -1,77 +1,49 @@
-# "Before you analyse": the cards of things to look at.
+# The findings: what was found, and what to do.
 
 more_cells = """
  The middle brightness is that of whole images, so a repeat with more stained material per image
 is brighter even when all is stained the same."""
+damaged = "{n:,} damaged {n:image/images} left out: {names}"
 one_thin = "1 image with much less tissue than the others"
-many_saturated = "many of their brightest pixels are saturated"
-image_saturated = "this image is saturated"
+change = ["dimmer", "brighter"]
 shift_found = """
-{repeat} is the dimmest repeat in each of the {count} conditions compared. The brightest repeat
-is {size} brighter ({statistic}).{intensity}"""
+{channel}: {repeat} is {size} times {change} than the middle of the other repeats
+({statistic}), in each of the {count} conditions compared. Largest in {condition}: {value}
+against {others}. """
+shift_cause = "The numbers do not say why it differs."
 shift_identity = """
- {n:,} {n:warning/warnings} of the channel-identity check {n:concerns/concern} the same channel
-and repeat."""
-shift_two_repeats = " With two repeats, nothing says which of them is the unusual one."
+{n:,} {n:warning/warnings} of the check of the channels {n:is/are} about this channel too. """
 shift_steps = [
     """
-Look up how {channel} was stained and imaged in each repeat: staining batch, exposure, laser or lamp
-power.""",
+Look up how {channels} {n:was/were} stained and imaged in {repeat} and in the others: staining batch,
+exposure, laser or lamp power.""",
     """
-If that differed, compare the conditions within each repeat, then see whether the difference is the
-same in every repeat.""",
+Compare the conditions within each repeat, so that this difference is not taken for one between
+conditions.""",
     """
-If it did not differ, the samples themselves may differ. Keep the images and note the difference.""",
+If neither the staining nor the imaging differed, the samples may. Keep the images and note the
+difference.""",
 ]
 each_repeat = "each repeat"
 some_repeats = "{n} of its {total} repeats"
 shift_pictures = """
-For each repeat shown: the image nearest its middle value. All have one grey range, so their
-brightness can be compared."""
-shift_every_condition = "{channel}: {repeat} is the dimmest repeat in every condition"
-shift_title = "{repeat} is the dimmest repeat in {channel}"
+For each repeat shown: the image nearest its middle value."""
+shift_every_condition = """
+{repeat} is {change} than the other repeats in {channels}, in every condition{n:/ compared}"""
+unbalanced = "Unequal numbers of images: {low:,} to {high:,} for each {of}, fewest in {names}"
+unbalanced_most = "Unequal numbers of images: {low:,} to {high:,} for each {of}, most in {names}"
+unbalanced_of = ["biological repeat", "condition"]
+only_channel_title = "{n:One well or dish/{n:,} wells or dishes} {n:looks/look} different from the others"
 repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
 repeats_found = """
 {n:,} {n:difference/differences} of {limit}-fold or more between the repeats of the same
 condition.{intensity}"""
-the_others = " the others"
-image = "this image"
-limit = "{fold:g}-fold or more"
-limit_hidden = ", or {hidden:g}-fold or more where a value is the highest the files can hold"
-images_found = """
-{n} of {summaries:,} {summaries:image/images} {n:is/are} far from the others of the same repeat
-({least}, and outside the usual spread of these)."""
-images_unsure = "In {unsure} of them this"
-images_unsure_end = " {where} is not certain: a value is the highest the files can hold."
-images_no_ratio = " {without} {without:has/have} no ratio: a value is 0 or below."
-images_more_cells = """
- The middle brightness is that of the whole image: an image with more stained material is
-brighter even when all is stained the same."""
-images_by_chance = "{found} Some images can stand out by chance when nothing is wrong."
-images_columns = ["", "image", "channels", "differs most in", "of the others"]
-images_pair_range = """
- In each pair: left, the image that stands out; right, a typical one, with the same display range.
-{pairs}."""
-images_pair_one = "Pair {i}: {what}, {low} to {high}"
-images_pair_title = "Images that stand out, each beside a typical one"
-images_pair = "The two images of a pair have one grey range. {measures}"
-images_all = "All {n} images, the strongest first"
-images_title_some = "Look at {shown} images first, of {n} that stand out"
-images_stand_out = "Look at {n:,} {n:image/images} that {shown:stands/stand} out"
-images_compare = "Compare the pairs below"
-images_open = "Open these images and a few others of their repeat (no picture could be shown)"
-images_steps = [
-    """
-{look}: out of focus, debris, an empty field, another exposure, or only more or less stained
-material?""",
-    """
-If an image is faulty, you can leave it out and run preprocessing again. In the notebook: list it
-under “Exclude images” on the first page. On the command line: whoever runs the program adds
---exclude IMAGE to the describe, check and run commands.""",
-    "If the difference is real, for example little stained material, keep the image.",
-]
-swapped_title = "Channels may be swapped"
-unlike_title = "A channel does not look like itself"
+exchanged_pair = "{a} and {b} look exchanged"
+exchanged_like = "{a} looks like {b}"
+exchanged_one_of = "Two of {channels} look exchanged"
+in_wells = "{said} in {n:,} of {total:,} wells or dishes"
+unlike_title = "{channels} {n:looks unlike itself/look unlike themselves}"
+mostly = ", {all:all/most} in {repeat}"
 missing_channel = "{channels} {n:is/are} not in every repeat"
 missing_channel_steps = [
     "If it was imaged there, check that the files were exported with all channels.",
@@ -82,50 +54,51 @@ one_condition_each = "Each biological repeat is in one condition only"
 one_condition_each_note = "Nothing is missing when each animal, embryo or patient belongs to one group. "
 not_in_every_condition = "Some biological repeats are not in every condition"
 not_in_every_condition_note = "No action is needed if a repeat was not made for a condition. "
-colour = "in colour"
-tissue_share = """
-The share of tissue is measured on the image itself, not on a tissue mask, so the two can
-differ."""
 of_this_kind = "{said} of this kind."
-read_messages = "Read the messages below, and what each asks for."
-in_tables = "In the tables: {code}."
-open_section = "Open “{title}” under All the details."
-section_title = "{title}: something to check"
-what_do = "What to do"
-nothing_else = "Nothing else was flagged by"
-nothing_flagged = "No check flagged anything to look at."
-few_checks = " the few checks that were made."
-see_below = "See below what was checked, and what could not be."
-may_come_from = """
-<strong>This may come from another card,</strong> at least for what is in brackets. Look there first:"""
-from = "may come from {cards}"
-before_comparing = """
-Before you compare conditions, look at {those}: {n:it/each} can look like a difference between
-conditions, or hide one."""
-title = "Before you analyse: {count} to look at{apart}"
+read_messages = "Each message in the Details says what to do about it."
+
+beside_swap = """
+The other {n:well/wells} of this repeat {n:was/were} probably imaged the same way: look at them before you
+correct anything ({places})."""
 
 [repeats]
-title = "Repeats {shifts}differ in {more}"
+title = "Repeats {shifts}differ in {more}, up to {most}-fold ({where})"
 steps = [
     """
-See the map of repeats below: which channel, which condition? The dimmest and the brightest repeat of
-each are named under All the details, in the numbers of the repeats.""",
+See the map of the repeats: which channel, which condition? The repeats are named in the Details.""",
     """
 Look at the images of those repeats: less in the image, a different focus or a different staining?""",
-    "If a repeat is faulty, you can leave it out. Repeats also differ when nothing is wrong.",
+    """
+If all images of a repeat are faulty, you can leave the repeat out. Repeats also differ when nothing is
+wrong.""",
 ]
-short = "repeats {shifts}differ in {more}"
 
-[identity]
+[only_channel]
 found = """
-In {n:,} {n:well or dish/wells or dishes}, a channel looks different from the same channel in
-the others."""
+In {n:,} {n:well or dish/wells or dishes}, the brightness and contrast differ from those of the others. The
+experiment is compared as a whole, so the condition itself can give this."""
+steps = ["See how bright the images of each condition are, in the Details of this section."]
+
+[exchanged]
+found = """
+In {n:,} {n:well or dish/wells or dishes}, a channel looks more like another channel than like
+itself elsewhere. A nearly empty image can give this too."""
 steps = [
     "Open an image of each well or dish listed: does each channel show its stain?",
     """
 If two channels are exchanged, correct the channel names in the description and run
 preprocessing again.""",
     """
-If they are right, look up whether the stain or the exposure differed there, or whether the
+If they are right, look up whether the stain or the exposure differed there.""",
+]
+
+[unlike]
+found = """
+In {n:,} {n:well or dish/wells or dishes}, a channel looks different from the same channel in
+the others."""
+steps = [
+    "Open an image of each well or dish listed: does the channel show its stain?",
+    """
+If it does, look up whether the stain or the exposure differed there, or whether the
 condition itself changes the stain.""",
 ]

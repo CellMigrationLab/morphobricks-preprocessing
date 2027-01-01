@@ -1,13 +1,17 @@
-# The card and the section on uneven light and fixed shadows.
+# The section on uneven light and fixed shadows.
 
+darkest = "The darkest corner has {share} of the brightness of the centre ({channel}, {where})."
+deepest = "The strongest shadow is {share} darker than its surroundings ({channel}, {where})."
+few_images = """
+ With under 30 images in a repeat, only a corner more than {percent:.0f} % darker than the centre is
+named."""
 uneven_light_fixed_shadows = "Uneven light and fixed shadows"
-question = "Is the light even across the image?"
-intro = """
+how = """
 The usual brightness at each place of the image, over all the images of one biological repeat
-and channel. The sample differs from image to image; dirt and uneven light stay. An observation:
-no image is corrected or left out."""
-assumes = """
-the sample lies at another place in each image, so that what stays at one place is the light."""
+and channel. The sample differs from image to image; dirt and uneven light stay. Small spots are most often
+the sample: look at the corners and at large areas. The
+number in each corner is its brightness as a share of the centre; orange: darker than the limit of the check. No image is
+corrected or left out."""
 no_room = "The picture was left out to keep the page within its size limit."
 uneven_light = ["uneven light", "a fixed shadow"]
 in_repeats = "in repeat {groups}"
@@ -17,12 +21,6 @@ shadow = """
 One or more areas are always darker {repeats}: up to {percent:.0f} % darker than their
 surroundings ({channel}). """
 title = "{capitalize}: the sample looks dimmer at some places of the image"
-of_the_pattern = " of the pattern (link below)"
-link = "Go to the pictures and the values"
-short = "{what}, which can change the intensities you measure"
-partly_assessed = "Assessed in {done} of {n} channels only, counted per repeat. "
-see_card = "{part}{upper}{short}: see the card on it."
-what_to_do = "What to do is in the card on it, among the first of this page."
 columns = [
     "repeat",
     "channel",
@@ -33,7 +31,8 @@ columns = [
 ]
 figure_legend = """
 **Usual brightness at each place of the image.** In order: {each}. Median over the images, each
-divided by its own median; black, {low:g} and white, {high:g} times the centre."""
+divided by its own median; black, {low:g} and white, {high:g} times the centre. Numbers, brightness of each corner as a
+share of the centre."""
 of_all_images = "all images"
 picture = """
 {upper}{where}, {channel}: usual brightness at each place. Black is {low:g} and white

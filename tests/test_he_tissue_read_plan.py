@@ -21,7 +21,6 @@ from morphobricks_preprocessing.he_tissue_tiled import (  # noqa: E402
     TiledMemoryRefused,
     WholePlaneMemoryRefused,
 )
-from morphobricks_preprocessing.run_inputs_window import _mapping  # noqa: E402
 
 READ_PLANE = RunInputs.read_plane
 BUDGET = 1 << 20  # over the mask's arrays (0.8 MB), under what the read needs
@@ -30,7 +29,7 @@ BUDGET = 1 << 20  # over the mask's arrays (0.8 MB), under what the read needs
 def _run(tmp_path, monkeypatch):
     run = rgb_run(tmp_path, {"a.tif": pink((80, 90))})
     entry = run.manifest.file(IMAGE)
-    mapping = _mapping(entry)
+    mapping = entry.mapping
     path = run.experiment_root / IMAGE
     needed = plane_channels.xyc_plane_memory(path, mapping)
     arrays = 80 * 90 * B_WHOLE

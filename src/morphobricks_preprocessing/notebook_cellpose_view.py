@@ -16,7 +16,6 @@ import html
 from collections.abc import Callable
 from pathlib import Path
 
-from .axes import AxisMapping
 from .fingerprint import Fingerprint
 from .image_tree import ImageEntry
 from .metadata import inspect_image
@@ -55,7 +54,7 @@ def run_source(inputs: Callable[[], RunInputs | None]) -> Callable[[str], ViewSo
         labels = () if colour else tuple(html.escape(c) for c in entry.channel_ids)
         return ViewSource(
             path,
-            AxisMapping(entry.axes, tuple(entry.roles), entry.singleton_roles),
+            entry.mapping,
             tuple(header.shape),
             note=NOTE,
             expected=Fingerprint.recorded(entry),

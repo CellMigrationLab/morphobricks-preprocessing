@@ -239,7 +239,7 @@ def _relationship_line(pair: PairRelation) -> str:
     if e["outside_parents"]:
         extra.append(f"{e['outside_parents']} outside every {pair.parent}")
     if e["split_between_parents"]:
-        extra.append(f"{e['split_between_parents']} split between {pair.parent}")
+        extra.append(f"{e['split_between_parents']} less than half inside any one {pair.parent}")
     if e["ambiguous_parent"]:
         extra.append(
             f"{e['ambiguous_parent']} equally in two or more {pair.parent} (no parent given)"

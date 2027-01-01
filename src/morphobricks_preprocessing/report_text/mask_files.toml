@@ -1,0 +1,49 @@
+# The mask files and their relationships, in the details of the sections on masks and objects.
+
+files_mask_step_refused = """
+Files the mask step refused are not recorded anywhere: run the mask step again to see its
+refusals on this page."""
+mask_representation_json_sha = "mask_representation.json, SHA-256 {record}."
+validation_record = """
+Validation record used: {used} A mask file is checked again against its recorded fingerprint
+when this page is written, a label stored inside an OME-Zarr image with its own fingerprint."""
+mask_columns = ["mask", "source type", "representation", "images with a file"]
+some_images_no_file = """
+Some images have no file of a declared mask: a later analysis that needs that mask cannot use
+those images."""
+suggested_relationships = "Suggested relationships"
+relationships_intro = """
+Computed by the mask step from the mask files the run recorded: the same paths, types, images
+and axes, with the fingerprints bound when their headers were read. Written to
+mask_relationships.json, SHA-256 {sha256}."""
+suggestions_overlap_evidence_not = "Suggestions from overlap evidence, not established biological relationships."
+no_inside = "{parent} with no {child} inside: {none:,} of {parents:,} ({share}){per_plane}"
+cross_border_counted_none = "; {child} that cross the border of {parent}, counted in none: {across:,}"
+outside_every = "{child} outside every {parent}: {n:,} of {of:,} ({share})"
+partner_title = "Objects without a partner"
+partner_note = """
+Some can be real; many can mean that one of the two segmentations missed objects or found false
+ones. Open a few images with their masks."""
+mask_types_suggested_kinds = "Mask types (suggested kinds)"
+relationships_found = "Relationships found"
+none_no_mask_type = "None: no mask type is inside or grouped by another."
+two_segmentations_same_objects = "Two segmentations of the same objects"
+none_declared = "The experiment description declares no mask."
+objects_given_no_parent = "Objects given no parent (a tie)"
+hierarchy_direct_parents_only = "Hierarchy (direct parents only)"
+
+[circle]
+title = "{names} each lie inside one another"
+found = "This cannot be: an object cannot hold the one that holds it."
+steps = [
+    "Open a mask of each kind: is it in the folder with its own name?",
+    "Put each file in the right folder, then run preprocessing and the mask step again.",
+]
+
+[one_number]
+title = "All outlines of {names} have the same number"
+found = "Each image has several separate outlines, which count as one object."
+steps = [
+    "If each outline is an object, give each its own number.",
+    "If they mark an area, describe the experiment again and say that it is an area.",
+]

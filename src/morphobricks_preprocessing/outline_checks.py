@@ -61,8 +61,8 @@ class Counts:
 
     @property
     def few(self) -> list[str]:
-        """The images with few whole objects; none when that is usual for this mask."""
-        if self.typical < FEW:
+        """The images with few whole objects; none when that is usual, or no plane was counted."""
+        if not self.whole or self.typical < FEW:
             return []
         return [path for path, n in self.whole.items() if n < FEW]
 

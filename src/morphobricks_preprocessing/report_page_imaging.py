@@ -9,18 +9,22 @@ comes from the microscope or from the condition is not said. Pure: everything co
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from statistics import median
 
 from morphobricks_normalization.summaries import ImageSummary
 
 from ._report_text import texts
+from .description_rules import SINGLE
+from .frame_intervals import interval_rows
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .physical_sizes import pixel_size_groups
 from .report_kit import note_html, table_html
-from .report_page_design import named
+from .report_page_design import in_conditions, named
 from .report_page_findings import near_zero, recorded_value
 from .report_page_marks import number
 from .report_page_model import About, Action, PageInputs
@@ -88,6 +92,50 @@ def in_text(setting: str) -> str:
     return setting if setting.startswith("Z ") else setting.lower()
 
 
+def _steps_of(inputs: PageInputs, code: str) -> dict[str, object] | None:
+    """Return what a warning on steps or counts compares, by image; None for other codes."""
+    files = inputs.manifest.files
+    if code == "different_plane_counts":
+        return {f.relative_path: (f.z_count, f.t_count) for f in files}
+    if code == "different_z_steps":
+        return dict(_sizes(files, "Z"))
+    if code == "different_frame_intervals":
+        return {path: step for path, _, step, _ in interval_rows(inputs.run_report or {})}
+    return None
+
+
+def differs_within_only(inputs: PageInputs, code: str) -> bool:
+    """Return whether every condition has the same steps or counts, in the same shares.
+
+    Such a warning is about the repeats: it cannot look like a difference between conditions.
+    """
+    values = _steps_of(inputs, code)
+    if values is None or len(set(values.values())) < 2:
+        return False
+    shares = []
+    for files in _by_condition(inputs).values():
+        count = Counter(values.get(f.relative_path) for f in files)
+        shares.append({value: Fraction(n, len(files)) for value, n in count.items()})
+    return all(share == shares[0] for share in shares)
+
+
+def counts_title(inputs: PageInputs) -> str:
+    """Return which numbers of slices and time points the images have; empty when all alike."""
+    files, said = inputs.manifest.files, []
+    if len(times := sorted({f.t_count for f in files})) > 1:
+        said.append(say("lengths_differ", numbers=_numbers(times)))
+    if len(slices := sorted({f.z_count for f in files})) > 1:
+        said.append(say("slices_differ", numbers=_numbers(slices)))
+    return "; ".join(said)
+
+
+def _numbers(values: Sequence[int]) -> str:
+    """Return a few numbers by name, or the lowest and the highest of many."""
+    if len(values) > 3:
+        return say("from_to", low=values[0], high=values[-1])
+    return say("or").join(f"{v:,}" for v in values)
+
+
 def settings_apart(inputs: PageInputs) -> dict[str, str]:
     """Return the settings with no value in common between two conditions, and their values.
 
@@ -113,24 +161,26 @@ def settings_apart(inputs: PageInputs) -> dict[str, str]:
                 continue
         if any(not a & b for i, a in enumerate(sets) for b in sets[i + 1 :]):
             each = [f"{inputs.condition(c)} {_few(v)}" for c, v in values.items()]
-            found[name] = named(each)
+            found[name] = in_conditions(each)
     return found
 
 
 def setting_facts(inputs: PageInputs) -> list[str]:
-    """Return what differs between the conditions, and what was not compared (:func:`unmeasured`).
+    """Return the settings that differ between conditions, and what was not compared.
 
-    The settings (:func:`settings_apart`) and the background, which is named by the same rule and
-    a size (:func:`backgrounds`).
+    See :func:`settings_apart` and :func:`unmeasured`; the backgrounds: :func:`background_text`.
     """
     settings = [f"{name}: {values}" for name, values in settings_apart(inputs).items()]
-    dark = [b.text(inputs) for b in backgrounds(inputs)]
     found = []
     if settings:
         found.append(say("settings_differ", settings="; ".join(settings)))
-    if dark:
-        found.append(say("background_differs_between_conditions", dark="; ".join(dark)))
     return found + ([unmeasured(inputs)] if unmeasured(inputs) else [])
+
+
+def background_text(inputs: PageInputs) -> str:
+    """Return the backgrounds that differ between conditions, with their values; or ""."""
+    dark = "; ".join(b.text(inputs) for b in backgrounds(inputs))
+    return say("background_differs_between_conditions", dark=dark) if dark else ""
 
 
 def planes_compared(inputs: PageInputs) -> bool:
@@ -251,13 +301,11 @@ def background_card(inputs: PageInputs) -> list[Action]:
     )
     return [
         Action(
-            "check",
             **say("background_card", channel=named([b.channel for b in found])),
             found=say("background_found") + " ".join(said) + say("background_why"),
             body=(f"<h3>{say('pictures_title')}</h3>")
             + table_html(headers, rows, numeric=(2, 3, 4))
             + note_html(note),
-            sections=("conditions",),
             about=About(
                 "background_differs",
                 channels=tuple(b.channel for b in found),
@@ -305,19 +353,21 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
 
 
 def condition_names(inputs: PageInputs) -> dict[str, str]:
-    """Return each condition's folder with its described name when that differs."""
+    """Return each condition's folder, with its described name when that differs."""
     if inputs.description is None:
         return {}
     found = {}
     for key, condition in inputs.description.conditions.items():
         name, folder = condition.display_name or key, condition.source_folder
-        found[folder] = folder if name == folder else f"{name} (folder {folder})"
+        if folder != SINGLE:
+            found[folder] = folder if name == folder else f"{name} (folder {folder})"
     return found
 
 
 __all__ = [
     "Background",
     "background_card",
+    "background_text",
     "backgrounds",
     "condition_names",
     "imaging_table",

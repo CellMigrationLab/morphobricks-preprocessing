@@ -1,8 +1,9 @@
-"""The findings to solve first, as data: ``report_findings.json`` beside ``report.html``.
+"""Every finding of the report page, as data: ``report_findings.json`` beside ``report.html``.
 
-The report page says which of its cards to solve before conditions are compared (the end of the
-list "Before you analyse"). Each of them is one :class:`ReportFinding`, made here from the page's
-own cards (:func:`is_to_solve`, which the page asks too), and the findings are written
+A warning of the report page that can look like a difference between conditions, or hide one, is to
+be solved before they are compared (:attr:`.report_page_model.Action.compare`); the page's other
+warnings and its notes are listed apart. Each of them is one :class:`ReportFinding`, made here from
+the page's own findings, so the file holds what the page shows, and they are written
 beside the page (:mod:`.run.report_step`), with the page's own texts on what was not checked, so
 that an empty list is not read as "nothing is wrong". There is no second list of rules: no check,
 limit or sentence is here. A later brick reads the file through ``RunInputs.report_findings``
@@ -18,9 +19,7 @@ from dataclasses import asdict, dataclass
 from .report_page_model import About, Action, PageInputs
 
 FINDINGS_FILENAME = "report_findings.json"
-FINDINGS_VERSION = "1"
-TO_CHECK = ("problem", "observe", "check")
-"""The kinds of card to solve before conditions are compared."""
+FINDINGS_VERSION = "2"
 
 
 class FindingsFormatError(ValueError):
@@ -29,7 +28,7 @@ class FindingsFormatError(ValueError):
 
 @dataclass(frozen=True)
 class ReportFinding:
-    """One finding to solve before conditions are compared, as the report page names it.
+    """One finding, as the report page names it.
 
     Attributes
     ----------
@@ -70,19 +69,18 @@ class ReportFindings:
         found nothing: read ``not_checked`` too.
     not_checked
         The page's own texts on what was not checked or looked at; empty when it has none.
+    others
+        The page's other findings, in its order: those that cannot look like a difference between
+        conditions, and its notes. With ``findings``, all the page shows.
     """
 
     findings: tuple[ReportFinding, ...]
     not_checked: tuple[str, ...]
-
-
-def is_to_solve(action: Action) -> bool:
-    """Return whether a card is one to solve before conditions are compared."""
-    return action.kind in TO_CHECK and action.compare
+    others: tuple[ReportFinding, ...] = ()
 
 
 def findings_of(inputs: PageInputs, cards: Iterable[Action]) -> tuple[ReportFinding, ...]:
-    """Return the findings of the ``cards`` to solve first, in the page's order."""
+    """Return the page's findings as data, in the page's order."""
     return tuple(
         ReportFinding(
             code=card.about.code,
@@ -93,7 +91,6 @@ def findings_of(inputs: PageInputs, cards: Iterable[Action]) -> tuple[ReportFind
             images=tuple(sorted(set(card.about.images))),
         )
         for card in cards
-        if is_to_solve(card)
     )
 
 
@@ -148,14 +145,16 @@ def parse_findings(data: bytes) -> tuple[str, ReportFindings]:
             f"it is of version {version!r}, and this version of preprocessing reads "
             f"{FINDINGS_VERSION!r}"
         )
-    if record.keys() != {"findings_version", "manifest_sha256", "findings", "not_checked"}:
+    lists = ("findings", "not_checked", "others")
+    if record.keys() != {"findings_version", "manifest_sha256", *lists}:
         raise FindingsFormatError("its keys are not those of a findings record")
-    sha256, findings, unread = (record[k] for k in ("manifest_sha256", "findings", "not_checked"))
-    if not (isinstance(sha256, str) and isinstance(findings, list) and isinstance(unread, list)):
+    sha256, (findings, unread, others) = record["manifest_sha256"], (record[k] for k in lists)
+    if not (isinstance(sha256, str) and all(isinstance(record[k], list) for k in lists)):
         raise FindingsFormatError("a value is not of the type a findings record holds")
     if not all(isinstance(text, str) for text in unread):
         raise FindingsFormatError("what was not checked holds a value that is not text")
-    return sha256, ReportFindings(tuple(_parsed(finding) for finding in findings), tuple(unread))
+    first, rest = (tuple(_parsed(finding) for finding in found) for found in (findings, others))
+    return sha256, ReportFindings(first, tuple(unread), rest)
 
 
 def _parsed(finding: object) -> ReportFinding:
@@ -186,6 +185,5 @@ __all__ = [
     "ReportFindings",
     "findings_json",
     "findings_of",
-    "is_to_solve",
     "parse_findings",
 ]

@@ -3,8 +3,7 @@
 Adapted from MorphoCoverage ``8019a9ca3560b205012bf63bd69a80ba2e32f32d`` (MIT,
 CellMigrationLab), with its markup and class names, so the two reports look and behave alike:
 
-- ``chip`` and ``help_icon``: ``_html_render.chip`` and ``_html_cards.help_icon`` (a coloured
-  chip with an icon and a word, never colour alone; a "?" that explains a title);
+- ``chip``: ``_html_render.chip`` (a coloured chip with an icon and a word, never colour alone);
 - ``tabs_html``: ``_html_tabs.tabs_html`` and its searchable picker above ``TABS_AT_MOST``
   entries; every panel is in the page, the script hides the others (readable without
   JavaScript);
@@ -20,7 +19,10 @@ from __future__ import annotations
 
 import html
 import json
-from collections.abc import Sequence
+import re
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from ._report_text import texts
 from .report_kit_save import SAVE_SCRIPT
@@ -33,15 +35,11 @@ say = texts("common")
 # markers (``_style.Status``).
 CHIPS = {
     "ok": ("ok", "✅", say("no_warnings")),
+    "look": ("na", "", say("nothing_found")),
     "check": ("caution", "⚠️", say("please_check")),
     "problem": ("problem", "❌", "Problem"),
-    "format": ("na", "➖", say("fit_not_checked")),
     "partial": ("na", "➖", say("partly_checked")),
     "none": ("na", "➖", say("not_checked")),
-    "na": ("na", "➖", say("not_applicable")),
-    "look": ("na", "👁️", "Look"),
-    "observe": ("caution", "👁️", say("look_here_first")),
-    "know": ("na", "ℹ️", say("know")),
 }
 TABS_AT_MOST = 12
 """More entries than this: a list to search and pick from instead of tabs (MorphoCoverage's)."""
@@ -53,8 +51,19 @@ LONG_TEXT = 24
 """Letters from which a cell needs a wide column."""
 MAX_ROWS = 2000
 """The most rows a table of the page holds; a note says how many more are recorded elsewhere."""
+_ROWS = ContextVar("rows", default=MAX_ROWS)
 MANIFEST_META = "morphobricks-run-manifest-sha256"
 """The name of the ``<meta>`` element naming the SHA-256 of the run manifest the page describes."""
+
+
+@contextmanager
+def shorter_tables(rows: int) -> Iterator[None]:
+    """Give every table made inside at most ``rows`` rows: for a page that would be too large."""
+    before = _ROWS.set(rows)
+    try:
+        yield
+    finally:
+        _ROWS.reset(before)
 
 
 def esc(text: object) -> str:
@@ -67,12 +76,17 @@ def note_html(text: str) -> str:
     return f'<p class="note">{esc(text)}</p>'
 
 
+def marked(text: str) -> str:
+    """Return a text for the page: escaped, a command between backticks in a box of its own."""
+    return re.sub(r"`([^`]+)`", r'<code class="line">\1</code>', esc(text))
+
+
 def list_html(lines: Sequence[str], title: str = "", note: str = "", level: int = 3) -> str:
     """Return ``lines`` as a list under ``title``, then ``note``; empty without a line."""
     if not lines:
         return ""
     head = f"<h{level}>{esc(title)}</h{level}>" if title else ""
-    items = "".join(f"<li>{esc(line)}</li>" for line in lines)
+    items = "".join(f"<li>{marked(line)}</li>" for line in lines)
     return f"{head}<ul>{items}</ul>" + (note_html(note) if note else "")
 
 
@@ -99,24 +113,6 @@ def _assumes(text: str) -> str:
     return f"<p><strong>{say('this_assumes')}</strong> {esc(text)}</p>" if text else ""
 
 
-def answer_html(text: str) -> str:
-    """Return the short answer a card starts with, as a sentence; empty without a text."""
-    if not text:
-        return ""
-    end = "" if text.endswith((".", "?")) else "."
-    return f'<p class="answer">{esc(text[0].upper() + text[1:] + end)}</p>'
-
-
-def reading_html(how: str, assumes: str = "", more: str = "") -> str:
-    """Return the fold at the end of a card: how to read it, and what its answer assumes.
-
-    ``more`` is markup with the rest of the explanation. Empty without any of them.
-    """
-    said = (note_html(how) if how else "") + more + _assumes(assumes)
-    title = say("how_to_read")[bool(assumes)]
-    return folded(title, said) if said else ""
-
-
 def folded(summary: str, markup: str) -> str:
     """Return ``markup`` folded under the line ``summary``."""
     return f"<details><summary>{esc(summary)}</summary>{markup}</details>"
@@ -126,15 +122,6 @@ def chip(kind: str) -> str:
     """Return the chip of one of :data:`CHIPS`: its marker and word."""
     style, marker, word = CHIPS[kind]
     return f'<span class="chip {style}"><span aria-hidden="true">{marker}</span> {word}</span>'
-
-
-def help_icon(text: str) -> str:
-    """Return a "?" beside a title that shows ``text`` on hover, focus or a tap."""
-    words = esc(text)
-    return (
-        f'<span class="help" tabindex="0" role="note" aria-label="{words}" '
-        f'data-help="{words}">?</span>'
-    )
 
 
 def json_island(data: object) -> str:
@@ -147,17 +134,23 @@ def json_island(data: object) -> str:
     return text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
-def tabs_html(name: str, items: Sequence[tuple[str, str]], label: str) -> str:
+def tabs_html(
+    name: str, items: Sequence[tuple[str, str]], label: str, warned: Sequence[str] = ()
+) -> str:
     """Return tabs called ``name`` (an id prefix) from ``(title, markup)`` items.
 
     Above :data:`TABS_AT_MOST` items, a list to search and pick from. ``label`` names the
-    list for a screen reader.
+    list for a screen reader. ``warned`` are the titles with a warning, the first one open.
     """
+    titles = [text for text, _ in items]
+    first = next((titles.index(text) for text in warned if text in titles), 0)
+    marked = [f"{text} ⚠" if text in warned else text for text in titles]
+    items = [(text, markup) for text, (_, markup) in zip(marked, items, strict=True)]
     if len(items) > TABS_AT_MOST:
-        return _picker(name, items, label)
+        return _picker(name, items, label, first)
     buttons = "".join(
         f'<button type="button" role="tab" id="{name}-tab-{i}" aria-controls="{name}-panel-{i}" '
-        f'aria-selected="{str(i == 0).lower()}" tabindex="{0 if i == 0 else -1}">'
+        f'aria-selected="{str(i == first).lower()}" tabindex="{0 if i == first else -1}">'
         f"{esc(text)}</button>"
         for i, (text, _) in enumerate(items)
     )
@@ -172,10 +165,10 @@ def tabs_html(name: str, items: Sequence[tuple[str, str]], label: str) -> str:
     )
 
 
-def _picker(name: str, items: Sequence[tuple[str, str]], label: str) -> str:
+def _picker(name: str, items: Sequence[tuple[str, str]], label: str, first: int) -> str:
     """Return many items as a search box filtering a list, the picked item's panel shown."""
     options = "".join(
-        f'<option value="{i}"{" selected" if i == 0 else ""}>{esc(text)}</option>'
+        f'<option value="{i}"{" selected" if i == first else ""}>{esc(text)}</option>'
         for i, (text, _) in enumerate(items)
     )
     panels = "".join(
@@ -202,6 +195,7 @@ def table_html(
     where: str = "",
     fold: str = "",
     key: str = "",
+    whole: bool = False,
 ) -> str:
     """Return a sortable table; past :data:`LONG_TABLE` rows, it is folded.
 
@@ -211,11 +205,12 @@ def table_html(
     ``rows`` hold plain values (escaped here). ``numeric`` are the columns aligned as numbers.
     ``total`` is the count of rows before a cap: when larger than ``len(rows)``, a note says
     how many are not shown and ``where`` they are recorded. Every table holds at most
-    :data:`MAX_ROWS` rows, whatever the caller gives. ``key`` is its id, for a figure whose values
-    it holds.
+    :data:`MAX_ROWS` rows (:func:`shorter_tables`: fewer), whatever the caller gives. ``key`` is its
+    id, for a figure whose values it holds. ``whole`` is for the images a check names: such a
+    table is not made shorter.
     """
     total = len(rows) if total is None else max(total, len(rows))
-    rows = list(rows[:MAX_ROWS])
+    rows = list(rows[: MAX_ROWS if whole else _ROWS.get()])
     where = where or say("output_folders_files")
     long = {i for row in rows for i, v in enumerate(row) if len(str(v)) > LONG_TEXT}
     kinds = [
@@ -246,35 +241,16 @@ def table_html(
     return table
 
 
-def card(key: str, title: str, chips: Sequence[str], intro: str, body: str) -> str:
-    """Return one section's card: its title, chips and "?" help, then ``body`` (markup)."""
+def card(key: str, title: str, chips: Sequence[str], body: str) -> str:
+    """Return a card: its title and chips, then ``body`` (markup)."""
     marks = " ".join(chip(kind) for kind in chips)
-    return (
-        f'<section class="card" id="{esc(key)}"><h2>{esc(title)} {marks} {help_icon(intro)}'
-        f"</h2>{body}</section>"
-    )
-
-
-def row_html(target: str, kind: str, markup: str) -> str:
-    """Return one row of a list: a link to ``target``, or plain when that is not on the page."""
-    if not target:
-        return f'<div class="{kind}">{markup}</div>'
-    return f'<a class="{kind}" href="#{esc(target)}">{markup}</a>'
-
-
-def fold(key: str, title: str, chips: Sequence[str], body: str) -> str:
-    """Return one section folded under its title: opened by a click, or by a link to it."""
-    marks = " ".join(chip(kind) for kind in chips)
-    return (
-        f'<details class="card fold" id="{esc(key)}"><summary><h2>{esc(title)}</h2> {marks}'
-        f"</summary>{body}</details>"
-    )
+    return f'<section class="card" id="{esc(key)}"><h2>{esc(title)} {marks}</h2>{body}</section>'
 
 
 def page_html(
     title: str,
     header: tuple[str, str],
-    nav: Sequence[tuple[str, str]],
+    nav: Sequence[tuple[str, str, str]],
     cards: Sequence[str],
     figures: tuple[str, str],
     manifest_sha256: str | None = None,
@@ -288,8 +264,10 @@ def page_html(
     """
     subtitle, meta = header
     links = "".join(
-        f'<a href="#{esc(anchor)}"><span class="icon"></span><span>{esc(text)}</span></a>'
-        for anchor, text in nav
+        f'<a href="#{esc(anchor)}"><span class="icon">{icon}</span><span>{esc(text)}</span></a>'
+        if anchor
+        else f'<p class="group">{esc(text)}</p>'
+        for anchor, icon, text in nav
     )
     island, plotly = figures
     scripts = f"<script>{SCRIPT}</script>"
@@ -344,8 +322,6 @@ def mark_pending(page: str) -> str:
 
 __all__ = [
     "MANIFEST_META",
-    "answer_html",
-    "reading_html",
     "PENDING_MARK",
     "mark_pending",
     "CHIPS",
@@ -354,13 +330,11 @@ __all__ = [
     "card",
     "chip",
     "esc",
-    "fold",
     "folded",
-    "row_html",
-    "help_icon",
     "json_island",
     "legend_html",
     "list_html",
+    "marked",
     "page_html",
     "table_html",
     "tabs_html",

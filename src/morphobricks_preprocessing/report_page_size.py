@@ -33,7 +33,7 @@ from .manifest_volume import AXIS_UNCALIBRATED, VOLUME
 from .physical_sizes import same_pixel_size
 from .report_kit import note_html, table_html
 from .report_page_data import calibrated, stated_in_pixels, step_in_pixels, unsized
-from .report_page_design import channel_orders, named, projection_text
+from .report_page_design import channel_orders, named, named_projections, projection_text
 from .report_page_model import About, Action, PageInputs
 from .size_checks import role_size
 
@@ -137,6 +137,10 @@ def _measured(files: Sequence[FileEntry], stacks: bool = False) -> _Sizes | None
     return _Sizes(tuple(images), tuple(i for i in images if i.size is not None))
 
 
+SMALL_DIFFERENCE = "small_size_difference"
+"""The code of images that show about the same area with other pixels: a note."""
+
+
 def settled_codes(inputs: PageInputs) -> set[str]:
     """Return the warning that only says what the user stated: sizes or Z steps in pixels.
 
@@ -184,36 +188,20 @@ def size_card(inputs: PageInputs) -> list[Action]:
     larger = sizes.ratio >= limit
     return [
         Action(
-            "check" if larger else "know",
             _title(sizes, larger),
             _found(sizes, larger, limit),
             _steps(sizes, larger),
-            _table(inputs, sizes) + note_html(say("please_check_from", limit=limit)),
-            ("data",),
-            about=About("different_pixel_sizes" if sizes.size_differs else "different_sizes"),
+            body=_table(inputs, sizes) + note_html(say("please_check_from", limit=limit)),
+            compare=larger,
+            about=About(
+                SMALL_DIFFERENCE
+                if not larger
+                else "different_pixel_sizes"
+                if sizes.size_differs
+                else "different_sizes"
+            ),
         )
     ]
-
-
-def size_gap(inputs: PageInputs) -> str:
-    """Return what stays unknown when the card on a missing size is not one to solve first.
-
-    That is when no image has a pixel size and all have the same number of pixels. Empty
-    otherwise, and for a single image.
-    """
-    if len(inputs.manifest.files) > 1:
-        for card in size_card(inputs):
-            if not card.compare:
-                return f"{card.title}. {say('magnification')}"
-    return ""
-
-
-def size_note(inputs: PageInputs) -> str:
-    """Return where the size warnings are explained, when the card is a note."""
-    for card in size_card(inputs):
-        if card.kind == "know":
-            return say("see_card", title=card.title)
-    return ""
 
 
 def size_text(inputs: PageInputs) -> str:
@@ -231,7 +219,7 @@ def size_text(inputs: PageInputs) -> str:
         return say("area_differs", text=text)
     one = sizes.known[0]
     return say(
-        "one_pixel", text=text, size=_pixel(one.size), sizes=_each(sizes), field=_by(one.field)
+        "one_pixel", text=text, size=_pixel(one.size), sizes=_each(sizes), field=_field(one.field)
     )
 
 
@@ -251,7 +239,7 @@ def _stacks_text(files: Sequence[FileEntry]) -> str:
         text += say("area_differs_stacks")
     else:
         text += say(
-            "one_pixel_after", size=_pixel(one.size), sizes=_each(sizes), field=_by(one.field)
+            "one_pixel_after", size=_pixel(one.size), sizes=_each(sizes), field=_field(one.field)
         )
     steps = [z_micrometres(f) for f in files]
     known = [step for step in steps if step is not None]
@@ -292,7 +280,10 @@ def _title(sizes: _Sizes, larger: bool) -> str:
             if sizes.size_differs
             else say("title_may_differ")  # or a binned image's size is wrong
         )
-        return say("extent", what=what, low=_by(low.field), high=_by(high.field))
+        first, last = _field(low.field), _field(high.field)
+        if first[-3:] == last[-3:]:  # the unit, once
+            first = first[:-3]
+        return say("extent", what=what, low=first, high=last)
     if sizes.ratio > SAME_AREA:
         show = "show" if sizes.size_differs else say("may_show")
         return say("title_slightly", show=show)
@@ -360,7 +351,8 @@ def _steps(sizes: _Sizes, larger: bool) -> tuple[str, ...]:
 
 def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> Action:
     """Return the card asking for the pixel size, with what is known of the images' sizes."""
-    title = say("missing_title", missing=missing, n=len(inputs.manifest.files))
+    every = len(inputs.manifest.files)
+    title = say("missing_title", missing=missing, n=every) if every > 1 else say("missing_only")
     found = say("missing_found")
     steps = say("missing_steps")
     lacking = tuple(f.relative_path for f in inputs.manifest.files if unsized([f]))
@@ -370,9 +362,7 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
         if len(inputs.manifest.files) > 1:
             found += f" {say('magnification')}"
         about = About("missing_pixel_size", paths=lacking)  # no list of them on this card
-        return Action(
-            "check", title, found, steps, sections=("data",), compare=not same, about=about
-        )
+        return Action(title, found, steps, about, compare=not same)
     if sizes.pixels_differ:
         title += say("missing_and_differ")
         low, high = _ends(sizes.images, "count")
@@ -400,7 +390,7 @@ def _give_pixel_size(inputs: PageInputs, missing: int, sizes: _Sizes | None) -> 
     found += f" {unknown}"
     steps += (say("until_then", may=may),)
     about = About("missing_pixel_size", images=lacking)
-    return Action("check", title, found, steps, _table(inputs, sizes), ("data",), about=about)
+    return Action(title, found, steps, about, _table(inputs, sizes))
 
 
 # Words and the table -------------------------------------------------------------------------
@@ -439,6 +429,13 @@ def _times(ratio: float, limit: float) -> str:
         ratio = min(ratio, limit - 0.01)
     digits = 3 if ratio < max(2, limit) else 2
     return f"{ratio:,.0f}" if ratio >= 100 else f"{ratio:.{digits}g}"
+
+
+def _field(pair: tuple[float, float]) -> str:
+    """Return height × width in µm, or in mm from 10,000 µm, with the unit."""
+    if max(pair) < 10_000:
+        return f"{_by(pair)} µm"
+    return " × ".join(f"{n / 1000:.1f}" for n in pair) + " mm"
 
 
 def _by(pair: tuple[float, float]) -> str:
@@ -493,13 +490,15 @@ def _image_type(inputs: PageInputs) -> str:
 def data_facts(inputs: PageInputs) -> list[tuple[str, str]]:
     """Return the rows of what the run recorded about its images as a whole."""
     m = inputs.manifest
-    files = m.files
+    files, by_name = m.files, named_projections(inputs)
     return [
         (say("pixel_type"), m.dtype or "mixed"),
         (say("image_type"), _image_type(inputs)),
         (
             say("z_projection"),
-            projection_text(inputs) or say("projection_not_known"),
+            projection_text(inputs)
+            or (say("projection_named", n=len(by_name), total=len(files)) if by_name else "")
+            or say("projection_not_known"),
         ),
         (say("stored_axes"), ", ".join(sorted({f.axes for f in files}))),
         (
@@ -524,9 +523,7 @@ __all__ = [
     "pixel_micrometres",
     "settled_codes",
     "size_card",
-    "size_gap",
     "size_cells",
-    "size_note",
     "size_text",
     "told_codes",
     "z_micrometres",

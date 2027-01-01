@@ -1,0 +1,300 @@
+"""How much of the run each question of the report page was looked at (the mark of a section).
+
+One function for each section of :data:`.report_page_sections.SECTIONS`, from what the checks
+recorded; ``total`` 0 says that the run holds nothing the question is about, so that the section is
+not on the page. A check that gives a :class:`.image_checks_model.CheckResult` needs none of its
+own: :func:`coverage_of`. Pure.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Iterable
+from dataclasses import replace
+
+from morphobricks_normalization.issues import (
+    SATURATION_NOT_ASSESSABLE,
+)
+
+from ._report_text import texts
+from .illumination import ASSESSED
+from .illumination import FIELD as LIGHT
+from .illumination import MIN_IMAGES as SHADOW_IMAGES
+from .illumination_text import WHY
+from .image_checks import image_checks, not_checked_texts
+from .image_checks_model import CheckResult
+from .image_type import RGB
+from .manifest_volume import VOLUME
+from .report_page_design import (
+    gaps_by_channel,
+    named,
+    repeats_by_condition,
+    several_channels,
+)
+from .report_page_film_checks import LEAST_ODD, judged_films
+from .report_page_films import films
+from .report_page_findings import unjudged
+from .report_page_illumination import is_in
+from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, REFUSED, Coverage, PageInputs
+from .report_page_objects import NOT_YET, OTHER_MASKS, object_counts, stack_counts
+from .report_page_outlines import not_compared, outlined
+from .report_page_repeats import coverage as repeats_compared
+from .signal_checks import FIELD as SIGNAL
+
+say = texts("coverage")
+
+
+def coverage_of(result: CheckResult) -> Coverage:
+    """Return the coverage of a check of single images."""
+    return Coverage(result.checked, result.total, not_checked_texts(result))
+
+
+def _made(**counts: object) -> tuple[str, ...]:
+    """Return the names of the checks that looked at something: those not 0 and not empty."""
+    return tuple(name for name, count in counts.items() if count)
+
+
+def _all_of(*checks: Coverage) -> Coverage:
+    """Return the coverage of several checks of one question: what every one of them looked at."""
+    done = min(c.done for c in checks)
+    why: list[str] = []
+    for reason in sorted((r for c in checks for r in c.why), key=len, reverse=True):
+        if not any(said.startswith(reason) for said in why):  # else the same, said with more words
+            why.append(reason)
+    partly = not done and any(c.done for c in checks)
+    return replace(checks[0], done=done, why=tuple(why), partly=partly)
+
+
+def _paths(inputs: PageInputs, stacks: bool = False) -> set[str]:
+    """Return the plane images, or the Z-stacks."""
+    return {f.relative_path for f in inputs.manifest.files if (f.image_kind == VOLUME) == stacks}
+
+
+def _planes(
+    inputs: PageInputs,
+    done: Collection[str],
+    why: Iterable[str] = (),
+    colour: bool = True,
+    projected: bool = True,
+) -> Coverage:
+    """Return how many images were looked at, of all; ``why`` where plane images were not.
+
+    Z-stacks kept in 3-D never are, nor colour images without ``colour``;
+    ``projected``: the check holds for a maximum projection of them.
+    """
+    planes, total = _paths(inputs), len(inputs.manifest.files)
+    reasons = []
+    if not colour and inputs.manifest.image_type == RGB:
+        return Coverage(0, total, (say("colour_unchecked"),), off=True)
+    if planes - set(done):
+        reasons = list(why)
+    if len(planes) < total:
+        zarr = any(p.endswith(".zarr") for p in _paths(inputs, stacks=True))
+        advice = say("on_projection", zarr=say("zarr") if zarr else "") if projected else ""
+        reasons.append(say("stacks_unchecked") + advice)
+    return Coverage(len(planes & set(done)), total, tuple(reasons))
+
+
+def read(inputs: PageInputs) -> Coverage:
+    """Count the files of every image: their size, their units and what the folder check said."""
+    total = len(inputs.manifest.files)
+    if inputs.run_report is None:
+        return Coverage(0, total, (inputs.run_report_note,))
+    return Coverage(total, total, parts=_made(files=True, size=total > 1))
+
+
+def channels(inputs: PageInputs) -> Coverage:
+    """Count the channels of each well or dish, compared with the same channel in the others.
+
+    One channel, or a colour image, has none that could be exchanged.
+    """
+    if not several_channels(inputs):
+        return Coverage(0, 0)
+    identity = inputs.findings.identity
+    if identity is None:
+        return _planes(inputs, (), [inputs.findings.reason])
+    left = {n.unit for n in identity.not_checked}
+    seen = {s.unit for s in identity.signatures} - left if identity.compared else set()
+    done = [f.relative_path for f in inputs.manifest.files if f.labels in seen]
+    why = list(dict.fromkeys(n.reason for n in identity.not_checked)) or [say("few_units")]
+    units, images = _planes(inputs, done, why), coverage_of(image_checks(inputs).channels)
+    gaps = tuple(text for _, text, _ in gaps_by_channel(inputs, repeats_by_condition(inputs)))
+    unknown = unjudged(inputs)
+    gaps += tuple(say("unjudged", channel=c, n=n, total=of) for c, (n, of) in unknown.items())
+    compared = {s.channel for s in identity.signatures} - unknown.keys()
+    parts = _made(wells=units.done and compared, images=images.done)
+    return replace(_all_of(units, images), parts=parts, unmade=gaps)
+
+
+def steps(inputs: PageInputs) -> Coverage:
+    """Count the Z step and the time step of the Z-stacks, the films and the projections."""
+    deep = [f for f in inputs.manifest.files if f.z_count > 1 or f.t_count > 1]
+    if inputs.run_report is None:
+        return Coverage(0, len(deep), (inputs.run_report_note,))
+    if deep and len(inputs.manifest.files) == 1:
+        return Coverage(0, 1, (say("only_one"),))
+    parts = _made(z=any(f.z_count > 1 for f in deep), t=any(f.t_count > 1 for f in deep))
+    return Coverage(len(deep), len(deep), parts=parts)
+
+
+def alike(inputs: PageInputs) -> Coverage:
+    """Count the repeats of each condition, compared with each other."""
+    intensity = inputs.findings.intensity
+    if intensity is None:
+        return _planes(inputs, (), [inputs.findings.reason])
+    compared = repeats_compared(intensity)[0]
+    done = [s.source_relative_path for s in intensity.summaries if s.condition in compared]
+    focus = image_checks(inputs).repeats_less_sharp
+    found = _planes(inputs, done, [say("one_repeat")])
+    if not found.done:
+        return found
+    left = () if focus.checked >= found.done else (say("focus_part", n=focus.checked),)
+    left = left if focus.checked else (say("focus_none", why="; ".join(not_checked_texts(focus))),)
+    if inputs.manifest.image_type == RGB:
+        left = ()
+    return replace(found, parts=_made(brightness=1, focus=focus.checked), unmade=left)
+
+
+def light(inputs: PageInputs) -> Coverage:
+    """Count the light, measured over the images of a repeat, in every channel."""
+    found = (inputs.run_report or {}).get(LIGHT)
+    if found is None:
+        return _planes(inputs, (), [say("light")], colour=False, projected=False)
+    left = [e for e in found["groups"] if e["status"] != ASSESSED]
+    done = [
+        f.relative_path for f in inputs.manifest.files if not any(is_in(inputs, f, e) for e in left)
+    ]
+    why = [text for reason, text in WHY.items() if any(e.get("reason") == reason for e in left)]
+    seen = _planes(inputs, done, why, colour=False, projected=False)
+    judged = [e for e in found["groups"] if e["status"] == ASSESSED]
+    if seen.off or not judged:
+        return seen
+    shadows = [e.get("shadow") is not None for e in judged]
+    parts = _made(corners=1, shadows=any(shadows))
+    unmade = () if all(shadows) else (say("shadows", n=1 + any(shadows), least=SHADOW_IMAGES),)
+    without = {e["channel"] for e in left}
+    whole = sorted({e["channel"] for e in judged} - without)
+    if not seen.done and whole:  # one stain could not be judged in any image, the others could
+        why = [f"{named(sorted(without))}, {text}" for text in seen.why]
+        seen = replace(seen, partly=True, where=named(whole), why=tuple(why))
+    return replace(seen, parts=parts, unmade=unmade)
+
+
+def focus(inputs: PageInputs) -> Coverage:
+    """Count the sharpness of each image, compared with the others of its repeat."""
+    found = coverage_of(image_checks(inputs).less_sharp)
+    return replace(found, off=inputs.manifest.image_type == RGB)
+
+
+def bright(inputs: PageInputs) -> Coverage:
+    """Count the pixels at the highest value and at 0."""
+    intensity = inputs.findings.intensity
+    if intensity is None:
+        return _planes(inputs, (), [inputs.findings.reason])
+    left = {p for i in intensity.notes if i.code == SATURATION_NOT_ASSESSABLE for p in i.items}
+    whole = inputs.manifest.dtype.startswith(("uint", "int"))
+    done = {s.source_relative_path for s in intensity.summaries} - left if whole else ()
+    found = _planes(inputs, done, [say("no_highest") if whole else say("decimal")])
+    return replace(found, parts=("high",)) if inputs.manifest.image_type == RGB else found
+
+
+def unlike(inputs: PageInputs) -> Coverage:
+    """Count each image, compared with the others of its repeat."""
+    return coverage_of(image_checks(inputs).unlike)
+
+
+def twice(inputs: PageInputs) -> Coverage:
+    """Count each image, compared with every other: as a file, by its pixels and by its field."""
+    checks, total = image_checks(inputs), len(inputs.manifest.files)
+    if total < 2:
+        return Coverage(0, total, (say("only_one"),))
+    found = _all_of(*map(coverage_of, (checks.same_file, checks.same_pixels, checks.same_field)))
+    counts = checks.same_file.checked, checks.same_pixels.checked, checks.same_field.checked
+    return replace(
+        found, parts=_made(**dict(zip(("file", "pixels", "field"), counts, strict=True)))
+    )
+
+
+def of_films(inputs: PageInputs) -> Coverage:
+    """Count the brightness of each film over time."""
+    files = inputs.manifest.files
+    every, done = len(films(files)), len(judged_films(inputs))
+    deep = sum(f.image_kind == VOLUME and f.t_count > 1 for f in files)
+    why = [say("short_films", least_odd=LEAST_ODD)] if done < every else []
+    why += [say("stacks_unchecked")] if deep else []
+    return Coverage(done, every + deep, tuple(why), "film")
+
+
+def stacks(inputs: PageInputs) -> Coverage:
+    """Count the slices of each Z-stack, compared with the next one."""
+    every = len(_paths(inputs, stacks=True))
+    if inputs.stacks.copies is None:
+        return Coverage(0, every, (say("slices"),), "Z-stack")
+    return Coverage(every, every, (), "Z-stack", unmade=(say("slices_unseen"),))
+
+
+def masks(inputs: PageInputs) -> Coverage:
+    """Count the mask files: opened by the mask step, of the type declared."""
+    files = inputs.masks.files
+    done = sum(f.state in (CHECKED, REFUSED) for f in files)
+    left = {f.state for f in files} & {NOT_CHECKED, NO_LONGER}
+    why = (say("mask_step"),) if left else ()
+    parts = _made(files=done, follow=inputs.follows.compared)
+    return Coverage(done, len(files), why, "mask file", parts=parts)
+
+
+def objects(inputs: PageInputs) -> Coverage:
+    """Count the objects of each image that has a mask of objects."""
+    if not any(kind != "binary" for *_, kind in inputs.masks.declared):
+        return Coverage(0, 0)
+    names = {mask for mask, _, kind in inputs.masks.declared if kind != "binary"}
+    masked = {f.image for f in inputs.masks.files if f.mask_id in names}
+    counts = [*object_counts(inputs)[0], *stack_counts(inputs)]
+    if inputs.masks.relationships is None or not counts:
+        ran = inputs.masks.written_by_mask_step
+        return Coverage(0, len(masked), (OTHER_MASKS if ran else NOT_YET,))
+    done, names = masked.intersection(*(c.objects for c in counts)), [c.name for c in counts]
+    why = [say("no_count")] if done < masked else []
+    seen, unmade = [m for m in outlined(inputs, names) if m.covers and m.ratios], []
+    if left := not_compared(
+        inputs, names, whole=False
+    ):  # missing outlines, not looked for everywhere
+        unmade.append(f"{left[0].upper()}{left[1:].rstrip('.')}.")
+    number, pairs = image_checks(inputs).outline_number, inputs.masks.relationships.relationships
+    if number.checked < len(done):
+        why_not = "; ".join(not_checked_texts(number))
+        some = say("numbers", n=number.checked, total=len(masked), why=why_not)
+        unmade.append(some if number.checked else say("no_numbers", why=why_not))
+    parts = _made(empty=len(done), missing=len(seen), partner=len(pairs), number=number.checked)
+    return Coverage(len(done), len(masked), tuple(why), parts=parts, unmade=tuple(unmade))
+
+
+def tissue(inputs: PageInputs) -> Coverage:
+    """Count the share of tissue of each colour image, or the cores of a tissue array."""
+    if inputs.manifest.image_type != RGB:
+        return Coverage(0, 0)
+    found = ((inputs.run_report or {}).get(SIGNAL) or {}).get("tissue") or {"images": ()}
+    done, total = len(found["images"]), len(inputs.manifest.files)
+    parts, why = _made(share=done > 1, glass=done), [say("tissue")] if done < total else []
+    why += [say("only_one")] if total < 2 else []
+    return Coverage(done, total, tuple(why), partly=done > 0 and total < 2, parts=parts)
+
+
+COVERED = {
+    "read": read,
+    "channels": channels,
+    "steps": steps,
+    "alike": alike,
+    "light": light,
+    "focus": focus,
+    "bright": bright,
+    "unlike": unlike,
+    "twice": twice,
+    "films": of_films,
+    "stacks": stacks,
+    "masks": masks,
+    "objects": objects,
+    "tissue": tissue,
+}
+"""How much of the run was looked at, by the ``key`` of the section."""
+
+__all__ = ["COVERED"]

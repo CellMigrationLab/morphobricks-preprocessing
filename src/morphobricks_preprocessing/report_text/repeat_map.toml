@@ -1,0 +1,45 @@
+# The map of the biological repeats against each other.
+
+title = "Each biological repeat against the others of its condition"
+condition = "condition"
+repeat = "biological repeat"
+measure = "measure"
+mean = "mean of its images"
+ratio = "divided by the mean of the other repeats"
+value = "mean of its images {mean}, {ratio:.2f}× the other repeats"
+more = "The first {most} of {total:,} repeats. All are in the data of this figure."
+how = """
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its
+condition. 1× is alike; the colours are explained above the map. Bold: named by a
+check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare.
+Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of
+stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest
+repeat divided by the dimmest, so they are larger than the numbers here."""
+
+square = "{place} ({ratio})"
+
+# Why a large difference in a column is not named by a check.
+key = """
+compared with the other repeats: <i class="swatch q0"></i>alike"""
+key_end = "{end:.1f}× or more, up or down"
+tiny = "under 0.01×"
+
+[unnamed]
+focus = """
+Below 1× is less sharp, above 1× is sharper: other structures, or noise. Only a repeat with less than {limit:.0%} of
+the usual sharpness is named."""
+focus_few = """
+Below 1× is less sharp: are the images blurred? Above 1× is sharper: other structures, or noise. Not judged: in this
+condition a repeat has too few images with a value ({least} are needed in each)."""
+brightness = "Not named: the repeat furthest from the others is, or both ends when none stands apart."
+brightest = "Not named: the repeat furthest from the others is, or both ends when none stands apart."
+other = "Not judged: this column has no limit and is shown to compare."
+
+[columns]
+brightness = "middle brightness"
+brightest = "brightest pixels"
+background = "background"
+focus = "focus"
+evenness = "unevenness"
+amount = "amount of stain"
+texture = "texture"

@@ -141,6 +141,8 @@ def test_numpy_real_scalars_are_compared_as_pixel_sizes():
 
 # m5: partial and non-square calibrations are named ---------------------------------------------
 
+NO_LENGTHS = "(perimeter, longest diameter) cannot be measured in such an image"
+
 
 def test_partial_and_non_square_pixel_sizes_are_named(tmp_path):
     root = tmp_path / "exp"
@@ -151,10 +153,11 @@ def test_partial_and_non_square_pixel_sizes_are_named(tmp_path):
     partial = issue(report.issues, "partial_pixel_size")
     assert partial.paths == ("c/x_only.ome.tif",)
     assert "X 0.5 micrometres, Y unknown" in partial.message
-    assert "refuse" in partial.message
+    assert "Lengths cannot be measured in such an image until both sizes" in partial.message
+    assert "nothing is guessed" in partial.message
     wide = issue(report.issues, "non_square_pixels")
     assert wide.paths == ("c/wide.ome.tif",) and "0.51" in wide.message
-    assert "more than 0.1 %" in wide.message and "refuse" in wide.message
+    assert "more than 0.1 %" in wide.message and NO_LENGTHS in wide.message
     assert "near_square_pixels" not in codes(report.issues)
 
 
@@ -166,9 +169,10 @@ def test_near_square_pixel_sizes_get_a_note_not_the_refusal(tmp_path):
     report = inspect_images(root, ["c/near.ome.tif", "c/far.ome.tif"])
     near = issue(report.issues, "near_square_pixels")
     assert near.paths == ("c/near.ome.tif",) and "0.5004" in near.message
-    assert "never at their mean" in near.message and "refuse" not in near.message
+    assert "both exact sizes, never with their mean" in near.message
+    assert "cannot be measured" not in near.message
     far = issue(report.issues, "non_square_pixels")
-    assert far.paths == ("c/far.ome.tif",) and "refuse" in far.message
+    assert far.paths == ("c/far.ome.tif",) and NO_LENGTHS in far.message
 
 
 def test_boundary_between_tolerance_of_mean_and_of_max_is_square(tmp_path):

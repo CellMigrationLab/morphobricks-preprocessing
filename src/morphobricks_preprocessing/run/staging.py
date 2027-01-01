@@ -11,7 +11,7 @@ staging measurement on JUMP Target2 and a 2,000-file tree), and its image QC row
 bins and histogram settings, and in a ``verify_content`` run the content SHA-256), the
 pixel type, the table's schema version, the versions of the two packages that compute
 rows and the version of the QC metrics, the planes whose range check failed, the image's
-reduced channels for the light check (:mod:`..illumination`), and the SHA-256
+small copies of its channels (:mod:`..small_copy`), and the SHA-256
 of the two rows files (integrity of the staged files). The record is written last, so a
 staged entry without one is incomplete and never used.
 
@@ -33,17 +33,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-import numpy as np
 from morphobricks_normalization.parquet_io import read_plane_histograms, write_plane_histograms
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.table_format import SCHEMA_VERSION, PlaneHistogramsError
 
 from .._io import write_text_atomic
 from ..fingerprint import RowKey
-from ..illumination import packed, unpacked
 from ..image_qc import QC_VERSION
 from ..image_qc_table import QcRow, read_image_qc, write_image_qc
 from ..manifest import NarrowRange, file_sha256
+from ..small_copy import SmallCopy, packed, unpacked
 from ..versions import row_versions
 from .reuse import compact_row
 
@@ -51,9 +50,10 @@ logger = logging.getLogger(__name__)
 
 STAGING_FOLDER = ".staging"
 """The staging folder in the output folder (removed once a run publishes)."""
-STAGING_VERSION = "3"
-"""Version 3 stages the rows as Parquet (``<stem>.parquet``, schema version 6); version 2 added
-the image QC rows. A record of another version is discarded (rows read again)."""
+STAGING_VERSION = "4"
+"""Version 4 added the bright spots to the small copies; version 3 stages the rows as Parquet
+(``<stem>.parquet``, schema version 6); version 2 added the image QC rows. A record of another
+version is discarded (rows read again)."""
 ROWS_SUFFIX = ".parquet"
 """The suffix of a staged rows file."""
 QC_SUFFIX = ".qc.csv"
@@ -79,7 +79,7 @@ class StagedFile:
     qc
         Its image QC rows (contract §19).
     light
-        Its reduced channels for the light check (:func:`..illumination.packed`).
+        The small copies of its channels (:func:`..small_copy.packed`).
     """
 
     relative_path: str
@@ -87,7 +87,7 @@ class StagedFile:
     records: tuple[PlaneRecord, ...]
     narrow: tuple[NarrowRange, ...]
     qc: tuple[QcRow, ...] = ()
-    light: Mapping[str, np.ndarray | None] = field(default_factory=dict)
+    light: Mapping[str, SmallCopy] = field(default_factory=dict)
 
 
 def staging_key(key: RowKey, dtype: str) -> dict:
@@ -127,7 +127,7 @@ def stage_file(
     records: Sequence[PlaneRecord],
     narrow: Sequence[NarrowRange],
     qc: Sequence[QcRow],
-    light: Mapping[str, np.ndarray | None],
+    light: Mapping[str, SmallCopy],
 ) -> None:
     """Stage one file's rows: its rows files first, then the record naming them.
 
@@ -138,7 +138,7 @@ def stage_file(
     key
         :func:`staging_key` of the file as it was read.
     records, narrow, qc, light
-        Its rows, its narrow-range checks, its image QC rows and its reduced channels.
+        Its rows, its narrow-range checks, its image QC rows and its small copies.
     """
     folder = output / STAGING_FOLDER
     folder.mkdir(exist_ok=True)
@@ -252,7 +252,7 @@ def _read_staged(path: Path) -> StagedFile:
     narrow = tuple(NarrowRange.from_dict(e) for e in data["narrow_histogram_ranges"])
     light = unpacked(data["light"])
     if set(light) != {channel for _, channel in keys}:
-        raise ValueError("its reduced channels are not its rows'")
+        raise ValueError("its small copies are not its rows'")
     return StagedFile(relative, dict(data["key"]), records, narrow, qc, light)
 
 

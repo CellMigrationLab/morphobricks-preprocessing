@@ -45,7 +45,7 @@ from .masks.labels import check_labels
 from .masks.window import open_mask_windows
 from .planes import plane_layout, read_plane
 from .preview_render import png_bytes
-from .report_page_mask_shots import edge_window, follow_shots, number_places
+from .report_page_mask_shots import edge_window, follow_shots, middle, number_places, object_window
 from .report_page_model import LEFT_OUT, DrawnMask, PageInputs, Picture, Shot, scrub
 from .report_page_size import pixel_micrometres
 from .source_content import current_content
@@ -57,7 +57,7 @@ say = texts("pictures")
 if TYPE_CHECKING:
     from .run.mask_records import MaskRecords
 
-MAX_READS = 160
+MAX_READS = 240
 """Reads at most: channel planes, masks, and each content check of an image."""
 FOLLOW_IMAGES = 2000
 """Images whose masks are compared with their channels at most; more: an even sample."""
@@ -78,13 +78,15 @@ CENTRE_LEAST = 320
 """Source pixels on each side of that middle at least, when the plane has them."""
 MAX_PNG = 320_000
 """Bytes of one picture's PNG at most."""
-MAX_TOTAL_PNG = 2_400_000
-"""Bytes of all the pictures' PNGs at most (the notebook embeds pages of at most 5 MB)."""
+MAX_TOTAL_PNG = 8_000_000
+"""Bytes of all the pictures' PNGs at most: over its own limit, the page stores them smaller
+(:mod:`.report_page_room`)."""
 OUTLINES = ((255, 210, 60), (90, 220, 255), (255, 140, 255), (0, 170, 60))
 """The outline colours (:data:`.report_page_mask_shots.COLOURS`): green for a colour image."""
 OUTSIDE = ((10, 60, 110), (0, 95, 20))
-"""Laid over what is outside a region (a binary mask): blue on grey, green on a colour image,
-whose stains are often blue."""
+"""Laid over what is outside a region (a binary mask): blue on grey, green on a colour image."""
+CUT = (128, 20, 0)
+"""Laid over the pixels that are cut off (:attr:`.report_page_model.Shot.cut`): orange."""
 LEVELS = 31
 """Grey levels: the most with which the ten audit runs keep every picture at its size."""
 SAMPLED = 8
@@ -99,9 +101,7 @@ class _Refused(ValueError):
     """Why one picture is not shown, in words for the page."""
 
 
-def _mapping(entry: FileEntry) -> AxisMapping:
-    """Return the image's roles as the run recorded them."""
-    return AxisMapping(entry.axes, tuple(entry.roles or ()), entry.singleton_roles)
+SEARCHED = 8  # an object is looked for in the middle of a plane, this many times the part shown
 
 
 def _close(shot: Shot) -> bool:
@@ -146,8 +146,7 @@ def _part(shot: Shot, height: int, width: int) -> Bounds:
         high, wide = min(height, shot.within), min(width, shot.within)
     else:
         return 0, height, 0, width
-    y, x = (height - high) // 2, (width - wide) // 2
-    return y, y + high, x, x + wide
+    return middle(height, width, high, wide)
 
 
 class _Reader:
@@ -184,7 +183,7 @@ class _Reader:
         entry = self.entries[shot.path]
         path, recorded = self.root / entry.relative_path, Fingerprint.recorded(entry)
         self._same(entry, path, recorded, say("changed"))
-        mapping = _mapping(entry)
+        mapping = entry.mapping
         layout = plane_layout(path, mapping)
         depth = mapping.index_of("Z")
         z = None if depth is None else layout.shape[depth] // 2
@@ -193,10 +192,12 @@ class _Reader:
         ids = list(entry.channel_ids)
         wanted = [ids.index(c) for c in shot.channels]
         box, part = _part(shot, height, width), ""
-        if _close(shot):
-            whole = (0, height, 0, width)
+        if shot.centre and shot.masks:
+            near = SEARCHED * (box[1] - box[0]) if not _close(shot) else max(height, width)
+            whole = middle(height, width, min(height, near), min(width, near))
             plane = _Place(wanted, z, t, whole, box_grid(whole, shot.side))
-            box, part = self._edge(shot, plane, box)
+            if _close(shot) or box != whole:  # a picture of the whole image needs no search
+                box, part = self._edge(shot, plane, box)
         sides = (shot.side,) if sparse is None else (shot.side, sparse)
         grids = [box_grid(box, side, least) for side in sides]
         place = _Place(wanted, z, t, box, grids[0])
@@ -213,14 +214,16 @@ class _Reader:
         return _Read(channels, labels, ", ".join(where), across)
 
     def _edge(self, shot: Shot, plane: _Place, box: Bounds) -> tuple[Bounds, str]:
-        """Return a part of ``box``'s size at an edge of the shot's region, and what it shows."""
+        """Return a part of ``box``'s size at an edge of the shot's region, or on an object."""
         (labels,) = self._labels(shot, shot.masks[0].path, plane, [plane.grid])
         size, factor = (box[1] - box[0], box[3] - box[2]), plane.grid.factor
-        found = edge_window(labels != 0, tuple(-(-n // factor) for n in size))
+        window = tuple(-(-n // factor) for n in size)
+        found = edge_window(labels != 0, window) if _close(shot) else object_window(labels, window)
         if found is None:
-            return box, say("middle")
-        y, x = (min(i * factor, side - n)
-                for i, side, n in zip(found[:2], plane.box[1::2], size, strict=True))  # fmt: skip
+            return box, say("middle") if _close(shot) else ""
+        y0, y1, x0, x1 = plane.box
+        y, x = (min(start + i * factor, end - n) for i, start, end, n in
+                zip(found[:2], (y0, x0), (y1, x1), size, strict=True))  # fmt: skip
         return (y, y + size[0], x, x + size[1]), say("at_an_edge") if found[2] else ""
 
     def _rows(self, place: _Place, itemsize: int) -> int:
@@ -358,10 +361,13 @@ def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Pic
     marks = [
         Mark(found, _colour(m), m.region) for m, found in zip(shot.masks, read.labels, strict=True)
     ]
+    if shot.cut is not None:
+        values = read.channels[0].reduced.values
+        marks.append(Mark(values > 0 if shot.cut == 0 else values < shot.cut, CUT, True))
     faint = any(c.faint(limits) for c in read.channels)
     # A faint picture has few greys, all dark: every one is kept, in as few bytes.
     made = draw(read.channels, limits, marks=marks, levels=256 if faint else LEVELS)
-    sampled = marks and read.channels[0].reduced.grid.factor >= SAMPLED
+    sampled = shot.masks and read.channels[0].reduced.grid.factor >= SAMPLED
     notes = made.note, faint and say("dim"), sampled and say("small_objects")
     note = "; ".join(filter(None, notes))
     low, high = made.limits or (None, None)
@@ -554,7 +560,7 @@ def read_pictures(
     for done, shot in enumerate(shots):
         told(done, len(shots), shot.path)
         reads = len(shot.channels) + len(shot.masks)
-        cost = reads + _close(shot) + (2 if reader.verify else 0)
+        cost = reads + bool(shot.centre and shot.masks) + (2 if reader.verify else 0)
         if spent + cost > MAX_READS:
             pictures[shot.key] = Picture(shot, reason=LEFT_OUT)
             continue
@@ -572,12 +578,9 @@ def read_pictures(
     for shot in shots:
         if shot.key not in read:
             continue
-        together = [
-            c
-            for s in shots
-            if shot.group and s.group == shot.group and s.key in read
-            for c in read[s.key].channels
-        ]
+        group = [s for s in shots if shot.group and s.group == shot.group and s.key in read]
+        leads = [s for s in group if s.lead] or group
+        together = [c for s in leads for c in read[s.key].channels]
         try:
             made = _fitted(
                 again, shot, read[shot.key], shared_limits(together), MAX_TOTAL_PNG - total

@@ -1,51 +1,62 @@
 """Which pictures the report page shows, and why (design ``html-report.md`` section 7).
 
-:func:`plan` is deterministic and pure. The images a card names come first, so that they are the
-last left out: those that stand out most, each beside a typical one of its repeat; those with much
-less tissue than the others, likewise; those a mask does not match. Then one picture of the masks
-per condition (:mod:`.report_page_mask_shots`); for each shared difference between repeats, the
-same condition in every repeat; three time points of a few films (:mod:`.report_page_films`); one
-image in each of its channels; more pictures of the masks, or without masks one image per
-condition. :mod:`.report_page_pictures` reads them, in this order, within the page's limits.
+:func:`plan` is deterministic and pure. The images a check names come first, so that they are the
+last left out, each check's worst beside a typical one (:mod:`.report_page_pair`); then those a mask
+does not match, one image in each of its channels, one picture of the masks per condition
+(:mod:`.report_page_mask_shots`); for each shared difference between repeats, the same condition in
+every repeat; three time points of a few films (:mod:`.report_page_films`); more pictures of the
+masks, or without masks one image per condition. :mod:`.report_page_pictures` reads them, in this
+order, within the page's limits.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from dataclasses import replace
 from statistics import median
 
+import numpy as np
+from morphobricks_normalization.summaries import ImageSummary
+
 from ._report_text import texts
+from .image_checks import image_checks, set_apart
+from .image_checks_model import CheckResult, Flag
+from .image_focus import least_sharp
+from .image_groups import UNLIKE
+from .image_groups import typical_of as middle_of
 from .image_qc_table import IDENTITY
 from .image_type import RGB
 from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_page_cores import core_shots
+from .report_page_design import several_channels
 from .report_page_film_checks import dark_points
 from .report_page_films import SIDE, film_key, shown_films
 from .report_page_findings import (
     SharedShift,
-    StandOut,
+    beside_swaps,
     recorded_value,
     same_repeat,
-    set_apart,
-    shared_shifts,
-    standing_out,
 )
-from .report_page_front import in_named_series, listed_time_points
+from .report_page_front import listed_time_points
+from .report_page_image_checks import scores, zero_images
 from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
-from .report_page_model import PageInputs, Shot
+from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Shot
+from .report_page_objects import percent_text
+from .report_page_one_image import own_shifts, unexplained
 from .report_page_outlines import alone_shots
+from .report_page_pair import pair_shots
+from .report_page_repeats import HIGH, MEDIAN
+from .report_page_room import by_turn
+from .report_page_saturation import saturated, share_text
 from .signal_checks import FIELD
 
-say = texts("common")
+say = texts("shots")
 
 SHIFTS = 3
 """Shared differences shown with pictures at most."""
 REPEATS = 4
 """Repeats shown for one shared difference at most."""
-PAIRS = 6
-"""Images that stand out shown at most, each beside a typical one."""
 CHANNELS = 8
 """Channels of one image shown at most."""
 CHANNEL_SIDE = 360
@@ -57,16 +68,10 @@ def shown_condition(shift: SharedShift) -> str:
     return max(shift.comparisons, key=lambda c: (c.fold or 0.0, c.condition)).condition
 
 
-def _middle(members: Sequence[tuple[str, float]]) -> str:
-    """Return the path whose value is nearest the median of all (ties to the first path)."""
-    centre = median(v for _, v in members)
-    return min(members, key=lambda m: (abs(m[1] - centre), m[0]))[0]
-
-
 def shift_shots(
     inputs: PageInputs, intensity: IntensityReport, shift: SharedShift, index: int
 ) -> list[tuple[str, Shot]]:
-    """Return ``(repeat ID, shot)`` of one shared difference, the dimmest repeat always in."""
+    """Return ``(repeat ID, shot)`` of one shared difference, always with the one apart."""
     condition = shown_condition(shift)
     members: dict[str, list[tuple[str, float]]] = {}
     for s in intensity.summaries:
@@ -75,55 +80,174 @@ def shift_shots(
             members.setdefault(s.biological_repeat, []).append((s.source_relative_path, value))
     folders = sorted(members, key=lambda r: inputs.repeat_order(condition, r))
     if len(folders) > REPEATS:
-        lowest = next(c.lowest for c in shift.comparisons if c.condition == condition)
-        folders = [f for f in folders if f == lowest or f in folders[: REPEATS - 1]][:REPEATS]
+        one = next(f for f in folders if inputs.repeat(condition, f) == shift.repeat)
+        folders = [f for f in folders if f == one or f in folders[: REPEATS - 1]][:REPEATS]
     return [
         (
             inputs.repeat(condition, folder),
             Shot(
-                f"shift-{index}-{i}", _middle(members[folder]), (shift.channel,), f"shift-{index}"
+                f"shift-{index}-{i}",
+                middle_of(dict(members[folder])),
+                (shift.channel,),
+                f"shift-{index}",
             ),
         )
         for i, folder in enumerate(folders)
     ]
 
 
-def pair_shots(
-    intensity: IntensityReport, found: StandOut, named: set[str], index: int
-) -> tuple[Shot, Shot | None]:
-    """Return an image that stands out and a typical one of its repeat (None without any)."""
-    group = f"image-{index}"
-    this = Shot(f"{group}-this", found.path, (found.channel,), group)
-    others = [
-        (s.source_relative_path, value)
-        for s in same_repeat(intensity, found.summary)
-        if (value := recorded_value(s, found.channel, found.statistic)) is not None
-    ]
-    others = [o for o in others if o[0] not in named] or others
-    if not others:
-        return this, None
-    return this, Shot(f"{group}-typical", _middle(others), (found.channel,), group)
+def typical_of(
+    intensity: IntensityReport, summary: ImageSummary, channel: str, statistic: str, named: set[str]
+) -> str | None:
+    """Return the image of the same repeat with the middle value; never one of ``named``.
 
-
-def tissue_shots(inputs: PageInputs, intensity: IntensityReport) -> list[tuple[str, Shot]]:
-    """Return ``(what, shot)`` of the images with much less tissue, each before a typical one.
-
-    The typical one has the middle share of tissue of its repeat's other images, as recorded in
-    the run's report; only the image itself when that report is gone.
+    Without one, of the other repeats of the condition.
     """
-    lost = [p for i in intensity.warnings if i.code == TISSUE_MOSTLY_LOST for p in i.items]
-    tissue = ((inputs.run_report or {}).get(FIELD) or {}).get("tissue") or {"images": ()}
-    share = {i["image"]: i["tissue_fraction"] for i in tissue["images"]}
-    summaries, found = {s.source_relative_path: s for s in intensity.summaries}, []
-    for index, path in enumerate(lost[:PAIRS]):
-        channels = tuple(c for f in inputs.manifest.files if f.relative_path == path
-                         for c in f.channel_ids)  # fmt: skip
-        others = [s.source_relative_path for s in same_repeat(intensity, summaries[path])]
-        others = [(p, share[p]) for p in others if p in share and p not in lost]
-        found.append((say("this_image"), Shot(f"tissue-{index}-this", path, channels)))
+    elsewhere = [
+        s
+        for s in intensity.summaries
+        if s.condition == summary.condition and s.biological_repeat != summary.biological_repeat
+    ]
+    for group in (same_repeat(intensity, summary), elsewhere):
+        others = [
+            (s.source_relative_path, value)
+            for s in group
+            if (value := recorded_value(s, channel, statistic)) is not None
+            and s.source_relative_path not in named
+        ]
         if others:
-            shot = Shot(f"tissue-{index}-typical", _middle(others), channels)
-            found.append((say("typical_one"), shot))
+            return middle_of(dict(others))
+    return None
+
+
+def check_flags(inputs: PageInputs, result: CheckResult) -> list[tuple[Flag, str]]:
+    """Return what a check of single images names, each with a typical image and its score."""
+    intensity, named, found = inputs.findings.intensity, set_apart(inputs), []
+    known = {s.source_relative_path: s for s in (intensity.summaries if intensity else ())}
+    for flag, score in zip(result.flags, scores(inputs, result), strict=True):
+        path, of = flag.images[0], HIGH if flag.measure == HIGH else MEDIAN
+        if path in known and (flag.typical is None or flag.typical in named):
+            typical = typical_of(intensity, known[path], flag.channel, of, named)
+            flag = replace(flag, typical=typical)
+        found.append((flag, score if result.code == UNLIKE else f"{flag.channel}: {score}"))
+    return found
+
+
+def sharp_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
+    """Return the images less sharp than the others, each once, else the least sharp of all."""
+    result, once = image_checks(inputs).less_sharp, {}
+    if not result.flags:
+        result = replace(result, flags=tuple(least_sharp(inputs)))
+    for flag, score in check_flags(inputs, result):
+        once.setdefault(flag.images[0], (flag, score))
+    return list(once.values())
+
+
+def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]:
+    """Return the images whose signal is cut off, with their score, and at which value.
+
+    Of the first kind found: saturated in the file, at the limit of a camera, or at 0.
+    """
+    intensity, value = inputs.findings.intensity, None
+    if lines := saturated(inputs):
+        value = float(np.iinfo(inputs.manifest.dtype).max)
+        found = [
+            (path, channel, say("saturated", share=share_text(*of, short=True)))
+            for _, path, channel, *of in lines
+        ]
+    elif limits := inputs.groups.limits:
+        value = float(limits[0].limit)
+        found = [(f.path, f.channel, say("at_limit", n=f.pixels, limit=f.limit)) for f in limits
+                 if f.limit == value]  # fmt: skip
+    elif zeros := zero_images(inputs):
+        value = 0.0
+        found = [(z.path, z.channel, say("at_zero", share=percent_text(z.share))) for z in zeros]
+    else:
+        return [], None
+    known = {s.source_relative_path: s for s in (intensity.summaries if intensity else ())}
+    named = {path for path, *_ in found} | set_apart(inputs)
+    if len({path for path, *_ in found}) == len(inputs.manifest.files):  # one shows them all
+        found = found[:1]
+    return [
+        (Flag((path,), channel, typical=typical_of(intensity, known[path], channel, HIGH, named)
+              if path in known else None), said)
+        for path, channel, said in found
+    ], value  # fmt: skip
+
+
+def tissue_shares(inputs: PageInputs) -> list[tuple[str, float]]:
+    """Return the share of tissue of each colour image, from the run's own report."""
+    tissue = ((inputs.run_report or {}).get(FIELD) or {}).get("tissue") or {"images": ()}
+    return [(i["image"], i["tissue_fraction"]) for i in tissue["images"]]
+
+
+def tissue_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
+    """Return the images with least tissue, with a typical one of their repeat and their score.
+
+    Those the check names, else the one with least. From the shares of the run's own report.
+    """
+    intensity = inputs.findings.intensity
+    share = dict(tissue_shares(inputs))
+    warnings = () if intensity is None else intensity.warnings
+    lost = [p for i in warnings if i.code == TISSUE_MOSTLY_LOST for p in i.items]
+    known = {s.source_relative_path: s for s in (intensity.summaries if intensity else ())}
+    found = []
+    for path in lost or sorted(share, key=lambda p: (share[p], p))[:1]:
+        others = same_repeat(intensity, known[path]) if path in known else ()
+        others = [s.source_relative_path for s in others if s.source_relative_path not in lost]
+        others = [(p, share[p]) for p in others if p in share]
+        said = say("tissue", share=percent_text(share[path])) if path in share else ""
+        flag = Flag((path,), typical=middle_of(dict(others)) if others else None)
+        found.append((flag, said))
+    return found
+
+
+def doubt_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
+    """Return an image of each well or dish whose channel is in doubt, beside one of another."""
+    if not several_channels(inputs):
+        return []
+    findings, images, named = unexplained(inputs), {}, set_apart(inputs)
+    for f in sorted(inputs.manifest.files, key=lambda f: f.relative_path in named):
+        if f.image_kind != VOLUME:
+            images.setdefault(f.labels, f)
+    doubted, found = {f.unit for f in findings} | beside_swaps(inputs), []
+    for f in sorted(findings, key=lambda f: -f.distance):
+        near = sorted(images.items(), key=lambda item: (item[0][0] != f.unit[0], item[0]))
+        others = [e.relative_path for unit, e in near  # one of the same condition first
+                  if unit not in doubted and f.channel in e.channel_ids]  # fmt: skip
+        flag = Flag(
+            (images[f.unit].relative_path,), f.channel, f.distance, next(iter(others), None)
+        )
+        place = ", ".join(n for n in inputs.place(f.unit) if n not in (ALL_IMAGES, NO_REPEATS))
+        found.append((flag, say("doubt", channel=f.channel, place=place, distance=f.distance)))
+    return found
+
+
+COPIES = 5
+"""Pairs of images that are there twice shown at most."""
+
+
+def twice_shots(inputs: PageInputs) -> list[tuple[Flag, str, tuple[Shot, Shot]]]:
+    """Return the first pairs of images that are there twice, how they were found, and pictures.
+
+    Those across conditions first, then across repeats; none of Z-stacks.
+    """
+    entries, checks, every = (
+        {e.relative_path: e for e in inputs.manifest.files},
+        image_checks(inputs),
+        [],
+    )
+    for result in (checks.same_file, checks.same_pixels, checks.same_field):
+        every += zip(result.flags, scores(inputs, result), strict=True)
+    every = [(f, s) for f, s in every if all(entries[p].image_kind != VOLUME for p in f.images)]
+    found = []
+    for i, (flag, score) in enumerate(sorted(every, key=lambda item: item[0].pair.rank)[:COPIES]):
+        channels = _field_channel(inputs, entries[flag.images[0]])
+        first, second = (
+            Shot(f"twice-{i}-{j}", path, channels, f"twice-{i}", side=CHANNEL_SIDE)
+            for j, path in enumerate(flag.images)
+        )
+        found.append((flag, score, (first, second)))
     return found
 
 
@@ -163,21 +287,39 @@ def field_shots(inputs: PageInputs, named: set[str]) -> list[tuple[str, Shot]]:
 
 
 def channel_shots(inputs: PageInputs, named: set[str]) -> list[Shot]:
-    """Return one image in each of its channels, in the order of the file.
+    """Return one image in all its channels together, then in each, in the order of the file.
 
-    None for a colour image or one channel: the page's other pictures show those.
+    One picture for a colour image or one channel.
     """
     examples = _examples(inputs, named)
-    if inputs.manifest.image_type == RGB or not examples:
+    if not examples:
         return []
     # The first condition's example, or the one with the most channels when they differ.
     entry = max((e for _, e in examples), key=lambda e: len(e.channel_ids))
-    if len(entry.channel_ids) < 2:
-        return []
+    ids = tuple(entry.channel_ids)
+    if inputs.manifest.image_type == RGB or len(ids) < 2:
+        return [Shot("example", entry.relative_path, _field_channel(inputs, entry))]
+    together = [Shot("example", entry.relative_path, ids[:3], side=CHANNEL_SIDE)]
+    return together * (len(ids) > 2) + _in_each(entry, "channel")
+
+
+def _in_each(entry: FileEntry, key: str) -> list[Shot]:
+    """Return one image in each of its channels."""
     return [
-        Shot(f"channel-{i}", entry.relative_path, (c,), side=CHANNEL_SIDE)
+        Shot(f"{key}-{i}", entry.relative_path, (c,), side=CHANNEL_SIDE)
         for i, c in enumerate(entry.channel_ids[:CHANNELS])
     ]
+
+
+def second_shots(inputs: PageInputs, named: set[str]) -> list[Shot]:
+    """Return another image in each of its channels, of the last condition; none in colour."""
+    examples = _examples(inputs, named)
+    if inputs.manifest.image_type == RGB or not examples or len(examples[-1][1].channel_ids) < 2:
+        return []
+    last = examples[-1][0]
+    mine = [f for f in inputs.manifest.files if f.labels[0] == last and f.image_kind != VOLUME]
+    return _in_each(max(mine, key=lambda f: (f.relative_path not in named, f.relative_path)),
+                    "second")  # fmt: skip
 
 
 def film_shots(inputs: PageInputs) -> list[Shot]:
@@ -194,43 +336,55 @@ def film_shots(inputs: PageInputs) -> list[Shot]:
     return found
 
 
+def flags_of(inputs: PageInputs) -> dict[str, tuple[list[tuple[Flag, str]], float | None]]:
+    """Return the images each check names, by the name of its figure (:mod:`.report_page_pair`)."""
+    checks = image_checks(inputs)
+    return {
+        "tissue": (tissue_flags(inputs), None),
+        "doubt": (doubt_flags(inputs) + check_flags(inputs, checks.channels), None),
+        "focus": (sharp_flags(inputs), None),
+        "unlike": (check_flags(inputs, checks.unlike), None),
+        "bright": cut_flags(inputs),
+    }
+
+
 def plan(inputs: PageInputs) -> list[Shot]:
-    """Return every picture the page wants, the most useful first."""
+    """Return every picture the page wants, the most useful first, each figure in turn."""
     intensity = inputs.findings.intensity
     flagged: list[Shot] = []
+    for key, (flags, cut) in flags_of(inputs).items():
+        flagged += pair_shots(inputs, key, [flag for flag, _ in flags], cut)
+    flagged += [shot for *_, pair in twice_shots(inputs) for shot in pair]
     shifts: list[Shot] = []
     named = set_apart(inputs)
     if intensity is not None:
-        for index, shift in enumerate(shared_shifts(inputs, intensity)[:SHIFTS]):
+        for index, shift in enumerate(own_shifts(inputs)[:SHIFTS]):
             shifts += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
-        found = standing_out(intensity)
-        moving = in_named_series(inputs)  # time points: no pair of pictures is shown for them
-        for index, item in enumerate([f for f in found if f.path not in moving][:PAIRS]):
-            flagged += [s for s in pair_shots(intensity, item, named, index) if s is not None]
-        flagged += [shot for _, shot in tissue_shots(inputs, intensity)]
     masks = mask_shots(inputs, named)
     flagged += [m.shot for m in masks if m.why in IN_DOUBT]
     first: dict[str, Shot] = {}  # one picture per condition, before what shows a difference
     for m in masks:
         if m.why not in IN_DOUBT:
             first.setdefault(m.condition, m.shot)
-    leading = list(first.values())
+    leading = [*channel_shots(inputs, named), *first.values()]
     examples = [m.shot for m in masks if m.why not in IN_DOUBT and m.shot not in leading]
     if not masks:
         examples = [shot for _, shot in field_shots(inputs, named)]
-    others = [*alone_shots(inputs), *shifts, *film_shots(inputs), *channel_shots(inputs, named)]
-    return [*flagged, *leading, *core_shots(inputs), *others, *examples]
+    others = [*alone_shots(inputs), *shifts, *film_shots(inputs), *second_shots(inputs, named)]
+    return by_turn([*flagged, *leading, *core_shots(inputs), *others, *examples])
 
 
 __all__ = [
-    "PAIRS",
     "SHIFTS",
     "channel_shots",
+    "twice_shots",
     "field_shots",
     "film_shots",
-    "pair_shots",
+    "flags_of",
     "plan",
+    "second_shots",
     "shift_shots",
     "shown_condition",
-    "tissue_shots",
+    "tissue_flags",
+    "tissue_shares",
 ]

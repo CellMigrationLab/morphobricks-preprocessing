@@ -11,12 +11,11 @@ from morphobricks_preprocessing.report_page_findings import standing_out
 from morphobricks_preprocessing.report_page_listed import (
     listed,
     listed_findings,
-    listed_issues,
     smaller_text,
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import intensity, render_page
+from report_page_fixtures import intensity, render_page, row_of
 
 SAME = [(1000 + i, 5000 + i) for i in range(12)]
 
@@ -69,13 +68,6 @@ def test_other_checks_are_kept_whatever_their_size():
     other = replace(found.issues[0], code="saturated_image")
     shown, smaller = listed(replace(found, issues=(*found.issues, other)))
     assert smaller == ("A/day1/12.tif",) and [i.code for i in shown.warnings] == ["saturated_image"]
-    rows = [
-        {"code": "image_intensity_outlier", "paths": ["A/day1/12.tif"]},
-        {"code": "image_intensity_outlier", "paths": ["A/day1/13.tif"]},
-        {"code": "saturated_image", "paths": ["A/day1/12.tif"]},
-        {"code": "image_intensity_outlier"},
-    ]
-    assert listed_issues(rows, smaller) == rows[1:]
 
 
 @pytest.fixture(scope="module")
@@ -98,9 +90,7 @@ def test_the_page_says_how_many_are_not_listed_and_where_they_are(inputs):
     page = render_page(given, ())
     line = "1 image differs less than 2-fold from the others of the same repeat"
     assert line in page and "discovery_report.txt" in page
-    assert "no image flagged" in page and "stands out" not in page
-    assert "Each warning is in a card above" not in page
-    assert "no warning recorded, besides small differences in 1 image." in page
+    assert "unlike the others of" not in page and not row_of(given, "unlike").warned
     assert "robust deviations from 1" not in page  # its message is in the text file only
 
 

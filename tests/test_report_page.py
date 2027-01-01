@@ -27,6 +27,7 @@ from morphobricks_preprocessing.notebook_report_link import report_link_html
 from morphobricks_preprocessing.report_page import MAX_PAGE_BYTES, failure_page
 from morphobricks_preprocessing.report_page_model import CHECKED, NO_LONGER, RECOMPUTED, scrub
 from morphobricks_preprocessing.report_page_qc import QC_METRICS, metric_info
+from morphobricks_preprocessing.report_page_sections import SECTIONS
 from morphobricks_preprocessing.report_page_source import (
     RUN_NOTE,
     ReportSourceError,
@@ -39,19 +40,6 @@ from report_page_fixtures import render_page
 
 ASSETS = Path(report_kit.__file__).parent / "report_assets"
 BUNDLE_SHA256 = "79542150855a52c567260e3137095dbe2b744e6d702a5cabe67da246942fba7a"
-SECTIONS = (
-    "todo",
-    "checked",
-    "data",
-    "identity",
-    "repeats",
-    "images",
-    "qc",
-    "masks",
-    "conditions",
-    "limits",
-    "provenance",
-)
 
 
 @pytest.fixture(scope="module")
@@ -86,7 +74,8 @@ def test_a_run_writes_every_section_and_names_its_manifest(run):
     page = _page(run.output)
     digest = hashlib.sha256((run.output / "run_manifest.json").read_bytes()).hexdigest()
     assert f'<meta name="{report_kit.MANIFEST_META}" content="{digest}">' in page
-    for key in SECTIONS:
+    given = {"steps", "films", "stacks", "tissue"}  # single planes in grey
+    for key in {s.key for s in SECTIONS} - given:
         assert f'id="{key}"' in page, key
     assert "The full report is not available" not in page
     assert len(page.encode("utf-8")) <= MAX_PAGE_BYTES
@@ -192,7 +181,7 @@ def test_the_mask_step_writes_the_page_again(tmp_path):
     describe_masks(step)
     page = _page(clean.output)
     assert "written by the mask step" in page
-    assert "4 of 4 mask files can be opened and match their declared type" in page
+    assert "(4 of 4 mask files)" in page
     relationships = clean.output / "mask_relationships.json"
     digest = hashlib.sha256(relationships.read_bytes()).hexdigest()
     assert f"Written to mask_relationships.json, SHA-256 {digest}" in page
@@ -330,16 +319,17 @@ def test_the_point_budgets_are_never_exceeded():
 
     figures = Figures([], 10_000, [])
     drawn, total, _ = figures.add("a", "y", clusters(100, flagged_every=7))
-    assert total == 12_000 and drawn == MAX_POINTS
+    assert total == 12_000 and drawn <= MAX_POINTS
     flags = figures.specs[0]["points"]["flag"]
     assert sum(flags) == sum(1 for i in range(100) if i % 7 == 0) * 120  # every flagged kept
-    drawn, total, _ = figures.add("b", "y", clusters(100))
-    assert drawn == 4000 and figures.budget == 2000
-    drawn, total, _ = figures.add("c", "y", clusters(100))
-    assert drawn == 2000 and figures.budget == 0
-    drawn, total, _ = figures.add("d", "y", clusters(5))
-    assert drawn == 0 and total == 600
-    assert sum(len(s["points"]["x"]) for s in figures.specs) == 10_000
+    spec = figures.specs[0]
+    assert drawn == sum(flags) == len(flags)  # only what a check names, over a summary
+    assert [k["summary"] for k in spec["clusters"]] == [[0, 24.75, 49.5, 74.25, 99]] * 120
+    drawn, total, left_out = figures.add("b", "y", clusters(100))
+    assert (drawn, left_out) == (0, 0) and all(k["summary"] for k in figures.specs[1]["clusters"])
+    drawn, total, _ = figures.add("c", "y", clusters(5))
+    assert drawn == total == 600 and "summary" not in figures.specs[2]["clusters"][0]
+    assert sum(len(s["points"]["x"]) for s in figures.specs) <= 10_000
 
 
 def test_flagged_points_past_the_budget_are_counted_as_left_out():
@@ -349,7 +339,7 @@ def test_flagged_points_past_the_budget_are_counted_as_left_out():
     figures = Figures([], 20, [])
     drawn, total, left_out = figures.add("a", "y", many)
     assert (drawn, total, left_out) == (20, 50, 30)
-    assert "30 flagged images not drawn" in drawn_note(drawn, total, left_out, "images")
+    assert "30 flagged images are not drawn" in drawn_note(drawn, total, left_out, "images")
 
 
 def test_a_page_too_large_for_the_notebook_is_named_by_its_path(tmp_path, monkeypatch):

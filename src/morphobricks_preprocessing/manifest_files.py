@@ -151,6 +151,11 @@ class FileEntry:
         """The rows the image has in the histogram table (``plane_count`` until it is complete)."""
         return self.plane_count if self.statistics_rows is None else self.statistics_rows
 
+    @property
+    def mapping(self) -> AxisMapping:
+        """The roles of the image's axes as the run recorded them."""
+        return AxisMapping(self.axes, tuple(self.roles or ()), self.singleton_roles)
+
     def sizes_by_role(self) -> dict[str, RecordedSize]:
         """Return the sizes as the manifest records them (VC4)."""
         return size_view(self.pixel_sizes, self.image_kind == VOLUME)

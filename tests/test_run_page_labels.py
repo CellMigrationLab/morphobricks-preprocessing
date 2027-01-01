@@ -9,14 +9,13 @@ page's figures.
 import html
 import json
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from channel_images import write_masks
 from morphobricks_preprocessing.notebook_values import natural_key
-from morphobricks_preprocessing.run_labels import (
-    RunLabels,
-)
+from morphobricks_preprocessing.report_page_model import PageInputs
 from morphobricks_preprocessing.validation import warning
 from test_notebook_check_save import TAGS, add_folder, answer_all, opened
 from test_notebook_ui import bright_tree, confirmed
@@ -198,10 +197,16 @@ def test_a_mask_without_an_answer_says_so_and_a_different_id_is_kept(tmp_path, m
     assert "<td>tissue</td><td>not described yet</td>" in shown
 
 
+def _order(names):
+    """The page's sort key of ``(condition, folder)`` where the repeats have these IDs."""
+    page = SimpleNamespace(repeat=lambda *place: names[place])
+    return lambda place: PageInputs.repeat_order(page, *place)
+
+
 def test_replicate_ids_are_shown_in_natural_order_rep2_before_rep10():
     # Display convention (PR 17b): numbers in an ID are compared as numbers; the folder breaks
     # a tie. Nothing is renamed or stored in this order.
-    labels = RunLabels(
+    order = _order(
         {
             ("drug", "b"): "rep10",
             ("drug", "a"): "rep2",
@@ -209,9 +214,7 @@ def test_replicate_ids_are_shown_in_natural_order_rep2_before_rep10():
             ("ctrl", "x"): "rep1",
         },
     )
-    found = sorted(
-        [("drug", "b"), ("drug", "c"), ("ctrl", "x"), ("drug", "a")], key=lambda k: labels.order(*k)
-    )
+    found = sorted([("drug", "b"), ("drug", "c"), ("ctrl", "x"), ("drug", "a")], key=order)
     assert found == [("ctrl", "x"), ("drug", "a"), ("drug", "c"), ("drug", "b")]
     assert sorted(["rep10", "rep2", "rep1", "rep02"], key=natural_key) == [
         "rep1",
@@ -233,8 +236,8 @@ def test_natural_order_compares_a_bare_name_with_a_numbered_one_and_mixed_ids():
     first = sorted(mixed, key=natural_key)
     assert first == sorted(reversed(mixed), key=natural_key)  # deterministic, any input order
     assert first == ["2rep", "rep", "rep02", "rep2", "rep2b", "rep10", "repA"]
-    labels = RunLabels(repeats={("ctrl", "a"): "rep", ("ctrl", "b"): "rep2"})
-    assert sorted([("ctrl", "b"), ("ctrl", "a")], key=lambda k: labels.order(*k)) == [
+    order = _order({("ctrl", "a"): "rep", ("ctrl", "b"): "rep2"})
+    assert sorted([("ctrl", "b"), ("ctrl", "a")], key=order) == [
         ("ctrl", "a"),
         ("ctrl", "b"),
     ]

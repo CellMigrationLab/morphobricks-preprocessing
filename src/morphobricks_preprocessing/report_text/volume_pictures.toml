@@ -1,14 +1,34 @@
 # The notes on the pictures of Z-stacks.
 
-over_limits = "not shown: over the page's limits for pictures"
 gone = """
 The pictures of the Z-stacks were made during the run, and the page that held them is not in the
 output folder any more. Run preprocessing again to see them."""
 mask_changed = "it was drawn with a mask file that was refused, or changed since the run"
 one_plane = "One slice"
 maximum_projection = "Maximum projection"
+
+# Under the pictures. A picture of one file of a recording is shown without its time point.
+masks = "Masks: {masks}."
+too_many_masks = "Outlines left out: {n} masks, more than the {colours} outline colours."
+for_orientation = "For orientation only."
+maximum = """
+Maximum over Z of {slices} slices{AT_FIRST_TIME_POINT}, channel {channel}. For orientation only: not \
+a result, not used by any step."""
+failed = "The pictures could not be made: {error}"
 first_time_point = ", first time point"
 at_first_time_point = " at the first time point"
 not_shown = "not shown"
 others_read = "{present:,} of {expected:,}; the {left:,} others read as {fill}"
 not_kept = "it was not kept"
+
+[shown_slice]
+middle = "Slice {slice} of {slices}{FIRST_TIME_POINT}, channel {channel}: the middle slice."
+nearest = """
+Slice {slice} of {slices}{FIRST_TIME_POINT}, channel {channel}: the slice nearest the middle (slice \
+{middle}) with a mask."""
+
+# Why the picture has no outlines.
+[about_masks]
+no_mask = "No mask was given for this stack."
+empty_masks = "No labelled pixels{AT_FIRST_TIME_POINT}."
+mask_unreadable = "A mask could not be read ({detail}); outlines left out."

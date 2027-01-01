@@ -23,7 +23,7 @@ from morphobricks_preprocessing.channel_identity_model import (
     Unit,
 )
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
-from morphobricks_preprocessing.image_type import RGB
+from morphobricks_preprocessing.image_checks import beside_text, image_checks
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_findings import (
@@ -37,12 +37,10 @@ from morphobricks_preprocessing.report_page_model import (
     PageInputs,
     Picture,
 )
+from morphobricks_preprocessing.report_page_pair import pair_shots
 from morphobricks_preprocessing.report_page_repeats import HIGH
-from morphobricks_preprocessing.report_page_sections import Section
-from morphobricks_preprocessing.report_page_shots import (
-    pair_shots,
-    shift_shots,
-)
+from morphobricks_preprocessing.report_page_sections import HOME, SECTIONS, in_order, is_note
+from morphobricks_preprocessing.report_page_shots import check_flags, shift_shots
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import DIM_DAY, ODD, SPREAD, card, intensity, render_page, with_findings
@@ -60,8 +58,8 @@ def inputs(run):
     return replace(found, description=None)  # repeats are then shown by their folder
 
 
-def titles(inputs, sections=()):
-    return [a.title for a in actions(inputs, sections)]
+def titles(inputs):
+    return [a.title for a in actions(inputs)]
 
 
 def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
@@ -72,22 +70,20 @@ def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     other = replace(same, unit=Unit("A", "day1", "single"))
     report = ChannelIdentityReport(findings=(same, other))
     found = with_findings(inputs, intensity(DIM_DAY), report)
-    shown = card(found, "DNA: day2 is the dimmest repeat in every condition")
+    shown = card(found, "day2 is dimmer than the other repeats in DNA, in every condition")
+    assert "2.8 times dimmer than the middle of the other repeats" in shown.found
+    assert ": day2 (300) against 850" in shown.found
     assert "each of the 2 conditions compared" in shown.found
-    assert "2.67 to" not in shown.found and "3-fold brighter" in shown.found
-    assert "1 warning of the channel-identity check concerns the same" in shown.found
-    assert shown.sections == ("repeats", "identity")
-    left = card(found, "A channel does not look like itself: DNA")  # day1's is not explained
-    assert left.found.startswith("In 1 well or dish,")
-    assert sum(t.startswith("DNA:") for t in titles(found)) == 1
+    assert "2 warnings of the check of the channels are about this channel too." in shown.found
+    assert HOME[shown.about.code].key == "alike"
+    assert not any(t.startswith("A channel looks different") for t in titles(found))
+    assert sum("DNA" in t for t in titles(found)) == 1
 
 
 def test_no_card_names_a_cause_or_an_unusual_repeat(inputs):
     two = {c: {"day1": [(100, 900)], "day2": [(100, 300)]} for c in "AB"}
-    shown = card(with_findings(inputs, intensity(two)), "DNA:")
-    assert "With two repeats, nothing says which of them is the unusual one." in shown.found
-    assert shown.steps[1].startswith("If that differed")
-    assert shown.steps[2].startswith("If it did not differ")
+    shown = card(with_findings(inputs, intensity(two)), "Repeats differ in DNA, up to 3-fold")
+    assert "day" not in shown.title + shown.found  # of two, neither is the one that stands apart
     text = " ".join((shown.title, *shown.steps)).lower()
     assert "unusual" not in text and "because" not in text and "failed" not in text
 
@@ -95,14 +91,14 @@ def test_no_card_names_a_cause_or_an_unusual_repeat(inputs):
 def test_a_condition_that_was_not_compared_is_not_claimed(inputs):
     values = {**DIM_DAY, "C": {"day1": [(100, 900)]}}
     found = with_findings(inputs, intensity(values))
-    assert card(found, "DNA:").title.endswith("in every condition compared")
+    assert card(found, "day2").title.endswith("in DNA, in every condition compared")
     (shift,) = shared_shifts(found, found.findings.intensity)
     shots = shift_shots(found, found.findings.intensity, shift, 0)
     shown = replace(found, pictures={s.key: Picture(s, png=b"x") for _, s in shots})
-    assert card(shown, "DNA:").title.endswith("in every condition compared")
-    two = {c: {r: DIM_DAY["A"][r] for r in ("day1", "day2")} for c in "ABCD"}
-    shown = replace(with_findings(inputs, intensity(two)), pictures=shown.pictures)
-    assert card(shown, "DNA:").title.endswith("in every condition")
+    assert card(shown, "day2").title.endswith("in DNA, in every condition compared")
+    four = {c: DIM_DAY["A"] for c in "ABCD"}
+    shown = replace(with_findings(inputs, intensity(four)), pictures=shown.pictures)
+    assert card(shown, "day2").title.endswith("in DNA, in every condition")
 
 
 def test_a_difference_not_found_everywhere_is_its_own_card(inputs):
@@ -110,7 +106,39 @@ def test_a_difference_not_found_everywhere_is_its_own_card(inputs):
     found = with_findings(inputs, intensity(values))
     assert shared_shifts(found, found.findings.intensity) == []
     shown = card(found, "Repeats differ in DNA")
-    assert "DNA, brightest pixels: 3-fold in A, B" in shown.body
+    assert "DNA, brightest pixels: 3-fold in A (day2 dimmer), B (day2 dimmer)" in shown.body
+
+
+@pytest.mark.parametrize(
+    ("days", "said"),
+    [
+        ((570, 610, 1200), "day3 is brighter than the other repeats in DNA, in every condition"),
+        ((1200, 1100, 400), "day3 is dimmer than the other repeats in DNA, in every condition"),
+        ((600, 1200), "Repeats differ in DNA, up to 2-fold (A, B)"),
+    ],
+)
+def test_the_repeat_named_is_the_one_far_from_the_others(inputs, days, said):
+    """Two alike and one twice as bright: the bright one, never the lowest."""
+    values = {c: {f"day{i}": [(100, v)] for i, v in enumerate(days, 1)} for c in "AB"}
+    found = with_findings(inputs, intensity(values))
+    assert [t for t in titles(found) if "DNA" in t] == [said]
+
+
+def test_conditions_that_disagree_name_no_repeat(inputs):
+    a, b = {"day1": 500, "day2": 510, "day3": 1200}, {"day1": 1200, "day2": 510, "day3": 500}
+    values = {c: {d: [(100, v)] for d, v in of.items()} for c, of in (("A", a), ("B", b))}
+    found = with_findings(inputs, intensity(values))
+    (title,) = [t for t in titles(found) if "DNA" in t]
+    assert title.startswith("Repeats differ in DNA") and "day" not in title
+
+
+def test_one_repeat_that_stands_apart_in_two_channels_is_one_finding(inputs):
+    values = {c: {"d1": [(100, 570)], "d2": [(100, 610)], "d3": [(100, 1200)]} for c in "AB"}
+    found = with_findings(inputs, intensity(values, ("DNA", "ER")))
+    told = [a for a in actions(found) if a.about.code == "repeat_intensity_shift"]
+    assert [a.title for a in told] == [
+        "d3 is brighter than the other repeats in DNA, ER, in every condition"
+    ]
 
 
 def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
@@ -121,28 +149,28 @@ def test_the_images_furthest_from_their_repeat_come_first_dim_or_bright(inputs):
     assert ranked[1].ratio < 1 and ranked[1].statistic == "median"
     flagged = {p for i in found.warnings if i.code == "image_intensity_outlier" for p in i.items}
     assert {r.path for r in ranked} == flagged  # the check decides who is named, nothing else
-    shown = card(with_findings(inputs, found), "Look at 3 images that stand out")
-    assert "3 of 13 images are far from the others of the same repeat" in shown.found
-    assert "(2-fold or more, and outside the usual spread of these" in shown.found
-    assert shown.found.endswith("Some images can stand out by chance when nothing is wrong.")
+    shown = card(with_findings(inputs, found), "3 images are unlike")
+    assert shown.about.images == tuple(r.path for r in ranked)
+    assert "so can a fault" in beside_text(image_checks(with_findings(inputs, found)).unlike)
+    assert '<td class="long">DNA brightest pixels 18×; stands out in brightness</td>' in shown.body
 
 
 @pytest.mark.parametrize(
     ("others", "value", "said"),
     [
-        ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31× the others (many of"),
-        ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2× the others (this image is"),
-        ([64000, 64100, 64200, 64300, 65535], 20000, "><DNA brightest pixels: 0.31× the others</p"),
+        ([64000, 64500, 65000, 65535, 65535, 65535], 20000, "at most 0.31×"),
+        ([20000, 20100, 20200, 20300, 20400], 65535, "at least 3.2×"),
+        ([64000, 64100, 64200, 64300, 65535], 20000, " 0.31×; stands"),
     ],
 )
 def test_a_ratio_to_saturated_images_is_only_a_limit(inputs, others, value, said):
     found = intensity({"A": {"day1": [(100, v) for v in (*others, value)]}})
     (item,) = [i for i in standing_out(found) if i.value == value]
-    shown = page_actions._pairs_html(inputs, found, [item])
-    assert said in shown.replace("<br>", "><")
-    colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
-    shown = page_actions._pairs_html(colour, found, [item])
-    assert "saturated" not in shown  # the highest value is usually the white glass there
+    n = len(standing_out(found))
+    found_title = f"{n} image{' is' if n == 1 else 's are'} unlike"
+    body = card(with_findings(inputs, found), found_title).body
+    row = next(line for line in body.split("</tr>") if item.path in line)
+    assert said in row and "At least, at most" in body  # in this image or another
 
 
 @pytest.mark.parametrize(
@@ -158,36 +186,31 @@ def test_a_saturated_value_leaves_open_whether_a_difference_is_twofold(ratio, bo
     assert item.large is said
 
 
-def test_the_card_does_not_deny_what_a_saturated_value_hides(inputs):
-    others = [(100, v) for v in (34000, 34100, 34200, 34300, 34400)]
-    found = with_findings(inputs, intensity({"A": {"day1": [*others, (100, 65535)]}}))
-    text = card(found, "Look at 1 image that stands out").found
-    assert "This is not certain: a value is the highest the files can hold." in text
-    assert "(2-fold or more, or 1.5-fold or more where a value is the highest the files can" in text
-
-
 def test_a_single_image_that_stands_out_has_no_list_of_one(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
-    body = card(with_findings(inputs, found), "Look at 1 image that stands out").body
-    assert "strongest first</summary>" not in body and "18× the others" in body
-    assert "<strong>A/day1/10.tif</strong>" in body  # the path --exclude needs
+    body = card(with_findings(inputs, found), "1 image is unlike").body
+    assert body.count("<tr>") == 2 and " 18×; stands" in body
+    assert ">A/day1/10.tif<" in body  # the path --exclude needs
 
 
 def test_a_typical_image_is_never_one_that_is_named(inputs):
     found = intensity(ODD)
-    ranked = standing_out(found)
-    named = {r.path for r in ranked}
-    for index, item in enumerate(ranked):
-        this, typical = pair_shots(found, item, named, index)
-        assert this.path == item.path and typical.path not in named
-        assert this.group == typical.group and this.channels == typical.channels
+    named = {r.path for r in standing_out(found)}
+    page = with_findings(inputs, found)
+    flags = [flag for flag, _ in check_flags(page, image_checks(page).unlike)]
+    assert [flag.images[0] for flag in flags] == [r.path for r in standing_out(found)]
+    assert named.isdisjoint(flag.typical for flag in flags)
+    this, typical, *others = pair_shots(inputs, "unlike", flags)
+    assert (this.path, typical.path) == (flags[0].images[0], flags[0].typical)
+    assert {(s.group, s.channels) for s in (this, typical, *others)} == {("unlike-DNA-0", ("DNA",))}
+    assert [s.path for s in others] == [flag.images[0] for flag in flags[1:]]
 
 
 def test_an_image_without_a_positive_value_is_shown_first_without_a_ratio(inputs):
     found = intensity({"A": {"day1": [*SPREAD, (0, 0)]}})
     first = standing_out(found)[0]
     assert first.path.endswith("10.tif") and first.ratio is None
-    body = card(with_findings(inputs, found), "Look at 1 image that stands out").body
+    body = card(with_findings(inputs, found), "1 image is unlike").body
     assert "no ratio" in body and "inf" not in body.lower().replace("information", "")
 
 
@@ -202,8 +225,9 @@ def test_every_recorded_warning_is_in_the_list(inputs):
         {"code": "broken", "severity": "error", "message": "bad", "action": ""},
         {"code": "just_a_note", "severity": "info", "message": "fine", "action": ""},
     ]
-    found = actions(replace(inputs, run_report={"issues": issues}), ())
-    assert found[0].kind == "problem" and found[0].title == "Broken"  # a problem comes first
+    found = in_order(actions(replace(inputs, run_report={"issues": issues})))
+    assert found[0].error and found[0].title == "Broken"  # an error comes first
+    assert not is_note(found[0])
     new = next(a for a in found if a.title == "Some new code")
     assert new.steps == ("Do X.",) and "&lt;b&gt;new&lt;/b&gt;" in new.body
     assert not any("note" in a.title for a in found)
@@ -240,9 +264,10 @@ def test_a_missing_pixel_size_and_a_saturated_image_have_their_cards(inputs):
     flat = intensity({"A": {"day1": [(1, 1), (5, 500)]}})  # 1 is also the lowest percentile
     full = [replace(s, saturated_fraction=(0.4,)) for s in flat.summaries]
     report = summaries_report(full, IntensityCheckSettings())
-    shown = " ".join(a.found for a in actions(with_findings(inputs, report), ()))
+    shown = " ".join(a.found for a in actions(with_findings(inputs, report)))
     assert "true brightness is lost" in shown
-    assert "Saturated signal in 2 images" in titles(with_findings(inputs, report))
+    (named,) = [t for t in titles(with_findings(inputs, report)) if t.startswith("Saturated")]
+    assert named.startswith("Saturated signal in 2 images (") and "pixels)" in named
     assert "no_intensity_spread" not in shown  # a code is no word of a card
 
 
@@ -254,25 +279,24 @@ def test_a_possible_swap_is_never_explained_by_a_dim_repeat(inputs):
     )  # fmt: skip
     report = ChannelIdentityReport(findings=(swap,))
     found = with_findings(inputs, intensity(DIM_DAY), report)
-    assert "channel-identity" not in card(found, "DNA:").found
-    assert card(found, "Channels may be swapped: DNA")
+    assert "check of the channels" not in card(found, "day2").found
+    assert card(found, "DNA looks like ER in 1 of ")
 
 
 def test_repeats_are_counted_and_matched_by_their_declared_name(inputs, monkeypatch):
-    values = {"A": {"a1": [(100, 900)], "a2": [(100, 300)]},
-              "B": {"b1": [(100, 900)], "b2": [(100, 300)]}}  # fmt: skip
-    names = {"a1": "Day1", "b1": "Day1", "a2": "Day2", "b2": "Day2"}
+    values = {"A": {"a1": [(100, 900)], "a2": [(100, 300)], "a3": [(100, 800)]},
+              "B": {"b1": [(100, 900)], "b2": [(100, 300)], "b3": [(100, 800)]}}  # fmt: skip
+    names = {f"{c}{i}": f"Day{i}" for c in "ab" for i in (1, 2, 3)}
     monkeypatch.setattr(PageInputs, "repeat", lambda self, condition, folder: names[folder])
     same = ChannelFinding(
         code="channel_unlike_others", unit=Unit("B", "b2", "single"), channel="DNA",
         distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0),
     )  # fmt: skip
     report = ChannelIdentityReport(findings=(same,))
-    shown = card(with_findings(inputs, intensity(values), report), "DNA: Day2 is the dimmest")
-    assert "With two repeats, nothing says" in shown.found
-    assert "1 warning of the channel-identity check" in shown.found
+    shown = card(with_findings(inputs, intensity(values), report), "Day2 is dimmer")
+    assert "1 warning of the check of the channels" in shown.found
     marks = re.findall(r'<circle class="(\w+)"[^>]*data-tip="[^"|]*\|\w, (\w+)\|', shown.body)
-    assert sorted(set(marks)) == [("calm", "Day1"), ("hot", "Day2")]
+    assert sorted(set(marks)) == [("calm", "Day1"), ("calm", "Day3"), ("hot", "Day2")]
 
 
 def test_only_a_measurement_the_check_named_is_shown(inputs):
@@ -281,8 +305,8 @@ def test_only_a_measurement_the_check_named_is_shown(inputs):
     first, second = standing_out(found)
     assert (first.path[-6:], first.statistic, round(first.ratio)) == ("10.tif", "p_high", 17)
     assert (second.path[-6:], second.statistic) == ("11.tif", "p_high")
-    shown = card(with_findings(inputs, found), "Look at 2 images")
-    assert "no ratio" not in shown.body and "17× the others" in shown.body
+    shown = card(with_findings(inputs, found), "2 images are unlike")
+    assert "no ratio" not in shown.body and " 17×; stands" in shown.body
 
 
 def test_the_start_of_the_outlier_warning_says_its_measurement():
@@ -294,7 +318,7 @@ def test_the_start_of_the_outlier_warning_says_its_measurement():
     assert findings._named_in(both) == {path: {"DNA": {"median", "p_high"}}}
 
 
-def test_more_repeats_than_shown_are_said_and_the_dimmest_is_always_there(inputs):
+def test_more_repeats_than_shown_are_said_and_the_one_apart_is_always_there(inputs):
     repeats = {f"day{i}": [(100, 900 - i)] for i in range(1, 6)} | {"day6": [(100, 300)]}
     values = {"A": repeats, "B": repeats}
     found = with_findings(inputs, intensity(values))
@@ -302,7 +326,7 @@ def test_more_repeats_than_shown_are_said_and_the_dimmest_is_always_there(inputs
     shots = shift_shots(found, found.findings.intensity, shift, 0)
     assert [r for r, _ in shots] == ["day1", "day2", "day3", "day6"]
     shown = {s.key: Picture(s, png=b"x") for _, s in shots}
-    assert "in 4 of its 6 repeats" in card(replace(found, pictures=shown), "DNA:").body
+    assert "in 4 of its 6 repeats" in card(replace(found, pictures=shown), "day6").body
 
 
 def test_ratios_are_written_without_powers_of_ten():
@@ -322,8 +346,6 @@ def test_an_empty_channel_among_others_outranks_any_ratio(inputs):
     (one,) = standing_out(found)
     assert (one.statistic, one.ratio, one.change) == ("median", None, float("inf"))
     assert replace(one, reference=0.0).change == 0.0
-    drawn = svg.ranked_bars(inputs, found, [one], 1)
-    assert "1 image without a ratio" in drawn and "are cut at" not in drawn
 
 
 def test_a_path_is_said_only_when_the_message_names_it_whole():
@@ -352,7 +374,7 @@ def test_the_map_frames_an_image_only_in_the_channel_it_is_flagged_in(inputs):
     found = replace(found, issues=tuple(i for i in found.issues if i.channel == "DNA"))
     drawn = svg.image_map(inputs, found, {}, None, {"A/day1/10.tif"})
     assert "flagged in DNA: 1 image<" in drawn
-    assert "flagged in RNA: 0 images of the 1 in the table at the top<" in drawn
+    assert "flagged in RNA: 0 images of the 1 flagged<" in drawn
     assert len(re.findall(r'<rect class="d\d named"', drawn)) == 1
 
 
@@ -380,7 +402,7 @@ def test_a_page_over_its_size_keeps_the_list_without_dead_links(inputs, monkeypa
     assert 'id="figure-data"' in figures
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1000)
     tiny = render_page(found, ())
-    assert "DNA: day2 is the dimmest repeat in every condition" in tiny
+    assert "day2 is dimmer than the other repeats in DNA, in every condition" in tiny
     ids = set(re.findall(r'id="([^"]+)"', tiny))
     assert set(re.findall(r'href="#([^"]+)"', tiny)) <= ids
 
@@ -390,24 +412,16 @@ def test_every_link_of_the_page_has_its_place(run):
     assert set(re.findall(r'href="#([^"]+)"', page)) <= set(re.findall(r'id="([^"]+)"', page))
 
 
-def test_a_section_with_a_finding_no_card_answers_for_gets_one(inputs):
-    section = Section("other", "Another check", ("check",), "2 things found", "", "", "")
-    found = actions(inputs, [section])
-    assert any(a.title == "Another check: something to check" for a in found)
-    quiet = Section("other", "Another check", ("partial",), "not all", "", "", "")
-    assert not any("Another check" in a.title for a in actions(inputs, [quiet]))
-
-
-def test_the_page_lists_each_action_with_its_card_and_folds_the_sections(inputs):
+def test_the_page_lists_each_finding_with_its_place_and_has_its_sections_in_order(inputs):
     page = render_page(with_findings(inputs, intensity(DIM_DAY)), ())
-    wanted = re.findall(r'class="todo-row" href="#(action-\d+)"', page)
-    cards = re.findall(r'<section class="card action" id="(action-\d+)"', page)
-    assert wanted == cards == ["action-1", "action-2"]  # the dim repeat, the channels' names
-    assert "Before you analyse: 2 things to look at" in page
-    assert page.index('id="todo"') < page.index('id="checked"') < page.index('id="action-1"')
-    assert page.index(f'id="{cards[-1]}"') < page.index('id="details"') < page.index('id="data"')
-    for key in ("data", "identity", "repeats", "images", "qc", "masks", "conditions"):
-        assert f'<details class="card fold" id="{key}">' in page
+    first = page[page.index('id="first"') : page.index('id="read"')]
+    wanted = re.findall(r'<li><a href="#(finding-\d+)"', first)
+    assert wanted == ["finding-1", "finding-2"]  # the channels' names, the dim repeat
+    assert "2 things to check, the most serious first." in first
+    assert all(page.count(f'id="{place}"') == 1 for place in wanted)
+    shown = re.findall(r'<section class="card" id="(\w+)"', page)
+    assert shown == [s.key for s in SECTIONS if s.key in shown] and len(shown) >= 11
+    assert re.findall(r'<a href="#(\w+)"><span class="icon">', page) == shown  # the side menu
     assert render_page(with_findings(inputs, intensity(DIM_DAY)), ()) == page
 
 

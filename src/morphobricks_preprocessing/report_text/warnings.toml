@@ -19,14 +19,16 @@ were acquired. If your list is wrong, use the right order: {CORRECT_CHANNELS}"""
 not_an_image = """
 {n:,} {n:excluded path does/excluded paths do} not match any analysed image of the experiment."""
 chunks_not_stored = """
-The OME-Zarr image {path}: {n:,} of {total:,} {total:chunk/chunks} {n:is/are} not stored ({share})"""
+The OME-Zarr image {path}: {n:,} of {total:,} {total:part/parts} {n:is/are} not stored ({share})"""
 chunks_read_as = """
-zarr reads them as {value}, and the run counts those pixels so in the histograms and the image QC."""
+they read as {value}, and the run counts those pixels so in the histograms and in image_qc.csv."""
 
 # Parts of a warning that is not always the same.
 unsure_glass = """
  Its bare glass is not clear, so pale tissue may have been counted as glass: the image shows \
 whether this is true."""
+sizes_xy = "pixel size (x by y)"
+sizes_z = "z-step"
 sizes_drift = """
  Where the sizes change by small steps, each image has the size of another one, so no image \
 stands out and none is listed for that size."""
@@ -85,16 +87,16 @@ No action needed if this is expected. Otherwise add the missing images or remove
 
 [missing_zarr_chunks]
 message = """
-{CHUNKS_NOT_STORED}; {CHUNKS_READ_AS} Writers usually leave out empty regions; an interrupted copy or download also loses \
-chunks, and the files do not tell which."""
+{CHUNKS_NOT_STORED}; {CHUNKS_READ_AS} Usually these are empty regions; an interrupted copy or \
+download gives the same, and the files do not tell which."""
 action = """
 Nothing to do if its writer left out empty regions (most writers do). If the image was copied or \
 downloaded, {COMPARE_FILES}"""
 
 [missing_zarr_chunks_with_data]
 message = """
-{CHUNKS_NOT_STORED} where the next pyramid level stores data; {CHUNKS_READ_AS} Writers usually leave out empty \
-regions, also next to data, but these may be lost: an interrupted copy or download loses chunks."""
+{CHUNKS_NOT_STORED} where the smaller copy of the image in the same file holds data; {CHUNKS_READ_AS} These parts may \
+be lost: an interrupted copy or download gives this."""
 action = "If the image was copied or downloaded, {COMPARE_FILES}"
 
 [different_sizes]
@@ -107,8 +109,8 @@ check that these images were acquired with the same camera settings."""
 
 [different_plane_counts]
 message = """
-The images have different numbers of planes ({described}). Every plane is still analysed, but \
-images with more planes weigh more in pooled statistics."""
+The films or Z-stacks differ in length ({described}). Every slice and time point is still \
+analysed, but longer ones weigh more in the values of a whole repeat."""
 action = """
 No action needed if this is expected, for example time series of different lengths. Otherwise \
 check that these images were acquired with the same time points."""
@@ -128,8 +130,8 @@ The time between frames differs {between}: {parts} (times within {tolerance:.0%}
 count as the same). Anything measured per frame, such as a speed or a rate, then means something \
 different in these images."""
 action = """
-No action needed if the images were acquired at different rates on purpose: speeds and other \
-rates in time units can still be compared. Otherwise check the acquisition settings or the \
+No action needed if the images were acquired at different rates on purpose. With a longer interval \
+fast events are missed and speeds look lower, so compare films of the same interval. Otherwise check the acquisition settings or the \
 metadata of these images."""
 
 [different_z_steps]
@@ -207,9 +209,9 @@ and the method in the manifest."""
 
 [RUN_FOLDER_VERSION]
 message = """
-RUN_FOLDER_VERSION: {manifest} was written by another preprocessing (run manifest version \
-{found}; this one reads {reads}). The axes, excluded images, masks folder and settings of that \
-run are not taken over: an image it left out is analysed unless you exclude it again."""
+This output folder holds a run of another version of the program ({manifest}, version {found}; \
+this one reads {reads}). Its axes, excluded images, masks folder and settings are not used: an \
+image it left out is analysed unless you exclude it again."""
 action = "{give_again}"
 
 [mask_status_not_recorded]
@@ -226,7 +228,7 @@ masks, run preprocessing with this masks folder, then the mask step."""
 message = """
 Some masks keep all their depth slices or time points together, so opening one of them needs more \
 than {limit} of memory. This step could read them with the higher memory limit you gave, but the \
-next steps and the other bricks will refuse them, whatever the limit."""
+next steps will refuse them, whatever the limit."""
 action = "{fixes}. Then run preprocessing and this step again."
 
 [mask_in_inspection_folder]
@@ -291,10 +293,9 @@ action = "{order} If your list is right, nothing needs to be done."
 
 [chunks_too_large_for_windows]
 message = """
-{n:,} {n:OME-Zarr image/OME-Zarr images} cannot be read in windows within the memory limit of \
-{limit}: the chunks are so large that even a window of one pixel needs up to {largest} (a chunk \
-is decoded whole). Preprocessing reads them, but a later brick that reads windows (a patch-window \
-route) will refuse them."""
+{n:,} {n:OME-Zarr image/OME-Zarr images} cannot be read in parts within the memory limit of \
+{limit}: they are stored in pieces so large that reading one pixel needs up to {largest}. \
+Preprocessing reads them, but a later step that reads images in parts will refuse them."""
 action = "{fix}"
 
 [non_finite_pixels]
@@ -353,9 +354,8 @@ coordinateTransformations), or state {n:its/their} pixel sizes in calibration.cs
 
 [partial_pixel_size]
 message = """
-{n:,} {n:image has/images have} a pixel size along only one of X and Y ({listed}). Bricks that \
-measure lengths will refuse such an image: a partial calibration is never completed or \
-approximated."""
+{n:,} {n:image has/images have} a pixel size along only one of X and Y ({listed}). Lengths \
+cannot be measured in such an image until both sizes are given: nothing is guessed."""
 action = """
 State both sizes in calibration.csv (the 'calibrate' command), or state both as pixels to measure \
 in pixels."""
@@ -363,8 +363,8 @@ in pixels."""
 [non_square_pixels]
 message = """
 {n:,} {n:image has/images have} pixels that are not square: the Y and X sizes differ by more than \
-0.1 % of the larger ({listed}). Bricks that measure lengths (perimeter, Feret diameter, axis \
-lengths) will refuse such an image; nothing is approximated."""
+0.1 % of the larger ({listed}). Lengths (perimeter, longest diameter) cannot be measured in \
+such an image; nothing is approximated."""
 action = """
 If the pixels are square, state both sizes, equal, in calibration.csv (the 'calibrate' command). \
 No action needed if no lengths are measured."""
@@ -372,7 +372,7 @@ No action needed if no lengths are measured."""
 [near_square_pixels]
 message = """
 {n:,} {n:image has/images have} Y and X sizes that differ by 0.1 % or less ({listed}). They are \
-square (0.1 % of the larger size): bricks measure at both exact sizes, never at their mean."""
+square (0.1 % of the larger size): lengths are measured with both exact sizes, never with their mean."""
 action = "No action needed."
 
 [different_pixel_sizes]
@@ -451,15 +451,36 @@ Open the image: was the tissue torn off, folded or out of the field? If so, you 
 image out, or say that only what is left was measured. If the sample is small, or this field has \
 little tissue, it is as good as the others."""
 
+[nearly_all_tissue]
+message = """
+Image {image}: {share:.3g} % of it is taken as tissue. That is right only if it shows almost no empty \
+glass. A white border, strong glare or uneven light can make the glass count as tissue."""
+action = "Open the image: is it tissue nearly everywhere? If not, look at its tissue mask before you use it."
+
+[no_glass_found]
+message = """
+Image {image}: no clear area of empty glass was found, so its palest tissue may be left out as if it \
+were glass."""
+action = """
+Look at the tissue mask of this image: is pale tissue missing? Next time, image an area that includes \
+some empty glass."""
+
+[glass_not_sure]
+message = """
+Image {image}: much of it is pure white, and a darker, even area was taken as the empty glass. That is \
+right if the white is filling or a border. If the white is the glass, pale tissue is missing."""
+action = """
+Look at the tissue mask of this image: is pale tissue missing? If so, draw the mask yourself or use \
+your own."""
+
 [partial_channel_coverage]
 message = """
 Some biological repeats have a channel in only some of their wells or dishes (partial presence). \
 Their images are measured as acquired: the missing channel is blank in the histogram table, never \
 zero."""
 action = """
-No action needed for this run. Later analyses that pool such a channel over a whole repeat refuse \
-it (A_SCOPE_INCOMPLETE) unless you choose to use only the wells or dishes that have it; that \
-choice is recorded."""
+No action needed for this run. A later step that needs a value of the whole repeat asks \
+whether to use only the wells or dishes that have the channel; that choice is recorded."""
 
 [channel_missing_from_repeats]
 message = """
@@ -474,9 +495,9 @@ message = "The label {key} is declared, but no folder's channels use it."
 action = ""
 
 [W_REPEAT_MISSING_CONDITIONS]
-message = "Replicate {key} has no folder of {value}."
+message = "Biological repeat {key} has no folder of {value}."
 action = ""
 
 [W_REFERENCE_UNPAIRED]
-message = "{key} and {value}, the condition it is compared against, share no replicate."
+message = "{key} and {value}, the condition it is compared against, have no biological repeat in common."
 action = ""

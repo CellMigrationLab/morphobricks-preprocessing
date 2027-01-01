@@ -85,7 +85,7 @@ def test_a_damaged_image_is_left_out_and_named_everywhere(tmp_path, experiment, 
     report = json.loads((out / "discovery_report.json").read_text(encoding="utf-8"))
     assert report["damaged_images"] == [entry] and report["excluded"] == []
     page = (out / "report.html").read_text(encoding="utf-8")
-    assert "Damaged images, left out" in page and BAD in page
+    assert "left out" in page and BAD in page
     # A later brick opens the run; the image is missing by name, not an empty field.
     inputs = RunInputs.open(out)
     assert BAD not in [f.relative_path for f in inputs.manifest.files]

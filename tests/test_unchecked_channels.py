@@ -141,4 +141,4 @@ def test_the_notebook_shows_it_with_the_other_intensity_warnings(tmp_path):
     # The warning is on the run's report page, which the notebook links under the result.
     assert nb.report_link.widget.outputs
     page = (nb.result.output_folder / "report.html").read_text(encoding="utf-8")
-    assert CODE in page and "ctrl/rep1/img_1.tif" in page
+    assert "ctrl/rep1/img_1.tif" in page.partition('id="unlike"')[2]

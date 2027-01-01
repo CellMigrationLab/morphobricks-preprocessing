@@ -4,6 +4,7 @@ an_image = "image or slide file"
 others_left_out = " {others:,} {others:other file/other files} left out {others:is/are} no image."
 files_do_not_name = "The files do not name their axes"
 images_different_sizes = "The images have different sizes"
+time_step_differs = "The time between time points differs"
 distance_between_slices_z = "The distance between slices (Z step) differs"
 extra_files_masks_folder = "Extra files in the masks folder were left out"
 folders_without_images_left = "Folders without images were left out"
@@ -20,4 +21,3 @@ If it belongs to the experiment, convert it to OME-TIFF or OME-Zarr, with the pi
 run preprocessing again.""",
     "If it does not, for example a picture for a talk, nothing needs to be done.",
 ]
-short = "{count} not read"

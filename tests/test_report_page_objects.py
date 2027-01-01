@@ -13,15 +13,16 @@ import pytest
 
 from morphobricks_preprocessing import run_experiment
 from morphobricks_preprocessing.mask_scan import MaskReport
-from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_mask_shots import mask_shots
 from morphobricks_preprocessing.report_page_masks import mask_facts
 from morphobricks_preprocessing.report_page_model import CHECKED, MaskFileState, Picture
-from morphobricks_preprocessing.report_page_more import masks_section
 from morphobricks_preprocessing.report_page_objects import how_counted, objects_card, objects_lines
+from morphobricks_preprocessing.report_page_plots import Figures
+from morphobricks_preprocessing.report_page_sections import HOME, is_note
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
+from report_page_fixtures import row_of, section_of
 
 SPECKS = (
     "Every one counts, however small: specks left by the segmentation count too, so an image "
@@ -65,10 +66,15 @@ def counted(inputs, masks, *, images=None, kinds=None, shapes=None):
             objects.append(ImageObjects(file.relative_path, f"{name}_folder", planes))
     declared = tuple((m, f"{m}_folder", (kinds or {}).get(m, "instances")) for m in masks)
     report = MaskReport(images=total, objects=tuple(objects))
+    states = tuple(
+        MaskFileState(m, f"{m}/{f.relative_path}", f.relative_path, CHECKED)
+        for m in masks
+        for f in files
+    )
     return replace(
         inputs,
         manifest=replace(inputs.manifest, files=tuple(files)),
-        masks=replace(inputs.masks, declared=declared, relationships=report),
+        masks=replace(inputs.masks, declared=declared, files=states, relationships=report),
     )
 
 
@@ -82,8 +88,9 @@ def text(card):
 
 
 def test_the_card_names_the_images_with_few_whole_objects(inputs):
-    card = only(counted(inputs, {"worms": [(12, 3), (9, 5), 10, 30, 0]}))
-    assert (card.kind, card.sections) == ("know", ("masks",))
+    page = counted(inputs, {"worms": [(12, 3), (9, 5), 10, 30, 0]})
+    card = only(page)
+    assert is_note(card) and HOME[card.about.code].key == "objects"
     assert card.title == "Few whole outlines: worms in 2 of 5 images"
     assert card.found == (
         "Whole outlines in the middle image: worms: ctrl 9, drug 20. The images in the table have "
@@ -107,9 +114,9 @@ def test_the_card_names_the_images_with_few_whole_objects(inputs):
     assert len(rows) == 2
     assert "004.tif" in rows[0] and '<td class="num">0</td><td class="num">0</td>' in rows[0]
     assert "001.tif" in rows[1] and '<td class="num">9</td><td class="num">14</td>' in rows[1]
-    assert "An outline that touches the image border is cut, not whole" in card.body
-    assert "One in several pieces is one outline." in card.body
-    assert SPECKS in card.body
+    assert "An outline that touches the image border is cut, not whole" in how_counted(page)
+    assert "One in several pieces is one outline." in how_counted(page)
+    assert SPECKS in how_counted(page)
     assert "time" not in text(card)
     for word in ("object", "quality", "statistic"):
         assert word not in text(card).lower()
@@ -180,7 +187,7 @@ def test_masks_without_separate_objects_are_not_checked(inputs):
         "deep: outlines not counted, the masks have depth slices",
     ]
     assert how_counted(page) == ""
-    body = masks_section(page).body
+    body = section_of(page, "objects")
     assert "<li>deep: outlines not counted, the masks have depth slices</li>" in body
     assert "How outlines are counted" not in body
 
@@ -197,7 +204,7 @@ def test_a_time_lapse_counts_each_time_point_and_uses_the_middle_one(inputs):
     card = only(page)
     assert card.title == "Few whole outlines: worms in 1 of 3 images"
     assert '<td class="num">4</td><td class="num">6</td>' in card.body
-    assert "each time point is counted; the middle value is used" in card.body
+    assert "each time point is counted; the middle value is used" in how_counted(page)
     assert "each time point is counted" in how_counted(page)
 
 
@@ -254,8 +261,8 @@ def test_before_the_mask_step_the_page_says_not_counted_yet(inputs):
         masks = replace(page.masks, relationships=None, written_by_mask_step=by_mask_step)
         before = replace(page, masks=masks)
         assert objects_card(before) == [] and objects_lines(before) == []
-        heading = '<h3>Outlines per image</h3><p class="note">'
-        assert f"{heading}{said}</p>" in masks_section(before).body
+        assert row_of(before, "objects").mark == "none"
+        assert said.rstrip(".") in section_of(before, "objects")
 
 
 @pytest.mark.parametrize("mode", ["restart", "full"])
@@ -274,7 +281,7 @@ def test_a_mask_that_was_not_read_is_said(inputs):
     page = counted(inputs, {"worms": [12, 12, 3], "gone": [None] * 3})
     assert objects_lines(page)[1] == "gone: outlines not counted, no mask of it was read"
     undeclared = replace(page, masks=replace(page.masks, declared=()))
-    assert "the experiment description declares no mask" in masks_section(undeclared).body
+    assert "The experiment description declares no mask." in section_of(undeclared, "masks")
 
 
 def placed(page, conditions):
@@ -329,7 +336,7 @@ def test_the_label_hint_is_for_one_object_whole_or_cut(inputs):
     assert hint in lines[0] and hint not in lines[1]
 
 
-def test_the_card_is_on_the_page_before_the_outlines(inputs):
+def test_few_outlines_are_a_note_of_the_section_on_the_objects(inputs):
     page = counted(inputs, {"worms": [12, 12, 3]})
     files = tuple(
         MaskFileState("worms", f"{k}.tif", f.relative_path, CHECKED)
@@ -337,11 +344,14 @@ def test_the_card_is_on_the_page_before_the_outlines(inputs):
     )
     page = replace(page, masks=replace(page.masks, files=files))
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(page, set())}
-    titles = [a.title for a in actions(replace(page, pictures=shown), [])]
-    card = titles.index("Few whole outlines: worms in 1 of 3 images")
-    assert titles[card + 1] == "Do the masks follow the image?"
+    page = replace(page, pictures=shown)
+    (noted,) = [a.title for _, a in row_of(page, "objects").noted]
+    assert noted == "Few whole outlines: worms in 1 of 3 images"
+    figures = Figures([], 10_000, [])
+    assert "Red circles" not in row_of(page, "objects", figures).part.figure
+    assert "few or no whole outlines" in str(figures.specs)  # said at its point
 
 
 def test_the_mask_step_writes_the_line_on_the_page(run):
     page = (run.output / "report.html").read_text(encoding="utf-8")
-    assert "<h3>Outlines per image</h3><ul><li>Cells: whole outlines in the middle image: 2" in page
+    assert "<li>Cells: whole outlines in the middle image: 2" in page

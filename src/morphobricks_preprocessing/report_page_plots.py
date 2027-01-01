@@ -9,11 +9,10 @@ biological repeat, as MorphoCoverage's feature figures group their observations.
 - **Colours:** MorphoCoverage's condition palette (``_palette.COLOURS``, ``8019a9c``): up to 12
   conditions each its own colour, in their sorted order; past 12, the others grey.
 - **Budget:** at most :data:`MAX_POINTS` points per figure (MorphoCoverage's), and the page's
-  figures share :data:`PAGE_POINTS`; neither is ever exceeded. Past the budget the points named
-  by a warning are kept first (in cluster order, while they fit), then the other points share
-  what is left in proportion to each cluster's size (largest remainders, so a small cluster may
-  draw none), chosen evenly along the cluster; the figure says how many it draws and how many
-  flagged points it had to leave out.
+  figures share :data:`PAGE_POINTS`; neither is ever exceeded. A figure over it draws no point for
+  each value but a summary of each cluster (:func:`summary`: lowest, quarters, middle, highest),
+  with the points named by a warning over it (in cluster order, while they fit). So a frame is
+  never empty, and nothing is left out without a word.
 - **Determinism:** no randomness; a point's horizontal place in its cluster is set by its rank;
   values are written with 6 significant digits.
 """
@@ -128,6 +127,12 @@ def allocate(usable: Sequence[Sequence[Point]], cap: int) -> tuple[list[list[Poi
     return drawn, left_out
 
 
+def summary(points: Sequence[Point]) -> list[float]:
+    """Return the lowest value, the lower quarter, the middle, the upper quarter and the highest."""
+    values = [p.value for p in points]
+    return [_number(v) for v in np.percentile(values, (0, 25, 50, 75, 100))] if values else []
+
+
 def strip_figure(
     figure_id: str,
     ylabel: str,
@@ -141,12 +146,15 @@ def strip_figure(
     ``clusters`` are drawn in the given order, grouped by condition. ``cap`` is the budget of
     points of this figure (at most :data:`MAX_POINTS`). Non-finite values are never drawn
     (a blank value is counted by the caller, never drawn as 0); a log figure leaves out
-    values that are not positive, and its caller says so. ``zero`` starts the axis at 0.
+    values that are not positive, and its caller says so. ``zero`` starts the axis at 0. With more
+    points than ``cap``, each cluster is its :func:`summary` and only flagged points are drawn.
     """
     usable = [_usable(k, log) for k in clusters]
     total = sum(len(points) for points in usable)
     cap = max(0, min(cap, MAX_POINTS))
-    chosen, left_out = allocate(usable, cap)
+    many = total > cap
+    named = [[p for p in points if p.flagged] for points in usable] if many else usable
+    chosen, left_out = allocate(named, cap)
     conditions = list(dict.fromkeys(k.condition for k in clusters))
     colours = condition_colours(conditions)
     spec: dict = {"id": figure_id, "ylabel": ylabel, "log": log, "zero": zero}
@@ -166,6 +174,7 @@ def strip_figure(
                 "repeat": found.repeat,
                 "marked": found.marked,
             }
+            | ({"summary": summary(usable[index])} if many else {})
         )
         for rank, point in enumerate(drawn):
             offset = 0.0 if len(drawn) == 1 else SPREAD * ((rank + 0.5) / len(drawn) - 0.5)
@@ -199,8 +208,8 @@ def curves_figure(
 ) -> tuple[dict, int, int]:
     """Return a curves figure's specification, the points it draws and the curves it draws.
 
-    ``curves`` are ``(condition, label, x, y, marked)``; marked curves (the dimmest and the
-    brightest repeats) are kept first past the budget, then the others in their order. Each
+    ``curves`` are ``(condition, label, x, y, marked)``; marked curves (the repeats
+    named as different) are kept first past the budget, then the others in their order. Each
     curve is thinned evenly so that the figure draws at most ``cap`` points (and
     :data:`MAX_POINTS`), at least :data:`CURVE_LEAST` per curve drawn.
     """
@@ -254,6 +263,8 @@ class Figures:
     names: list[str]
     budget: int
     specs: list[dict]
+    most: int = MAX_POINTS
+    """The points of one strip figure at most; one with more is a summary of each cluster."""
 
     def __post_init__(self) -> None:
         self._index = {name: i for i, name in enumerate(self.names)}
@@ -278,7 +289,8 @@ class Figures:
         Returns ``(drawn, total, flagged left out)``; the budget never goes below 0, so the
         page's figures together never draw more than its budget.
         """
-        spec, drawn, total = strip_figure(figure_id, ylabel, clusters, self.budget, log, zero)
+        cap = min(self.budget, self.most)
+        spec, drawn, total = strip_figure(figure_id, ylabel, clusters, cap, log, zero)
         self.budget = max(0, self.budget - drawn)
         self.specs.append(spec)
         return drawn, total, spec["flagged_left_out"]
@@ -297,20 +309,19 @@ class Figures:
 
 
 def drawn_note(drawn: int, total: int, left_out: int, unit: str) -> str:
-    """Return a figure caption's note of the points it leaves out (empty when none)."""
+    """Return how to read a figure that is a summary of too many points (empty for the others)."""
     if drawn >= total:
         return ""
-    note = say("points_drawn", drawn=drawn, total=total, unit=unit)
-    note += say("points_flagged_left_out", left_out=left_out, unit=unit) if left_out else "."
-    return note
+    note = say("points_summary", total=total, unit=unit)
+    return note + (say("points_flagged_left_out", n=left_out, unit=unit) if left_out else "")
 
 
 def figure_block(figure_id: str, legend: str) -> str:
     """Return the markup a figure is drawn into; ``legend`` is :func:`.legend_html`'s."""
     return (
         f'<div class="feature figure-block" data-spec="{esc(figure_id)}">'
-        f'<div class="pl-plot"><p class="needs-js">{say("needs_javascript")}'
-        f'</p></div>{legend}<p class="tools"></p></div>'
+        f'<div class="pl-room"><div class="pl-plot"><p class="needs-js">{say("needs_javascript")}'
+        f'</p></div></div>{legend}<p class="tools"></p></div>'
     )
 
 

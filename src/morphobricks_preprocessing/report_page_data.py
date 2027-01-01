@@ -26,15 +26,18 @@ from .z_steps import EVEN_TOLERANCE, Z_STEP_TOLERANCE, z_step_lines, z_step_rows
 
 say = texts("data")
 
+MICROMETRES = ("um", "µm", "μm", "micron", "microns", "micrometer", "micrometre", "micrometers")
+"""How files write micrometres."""
 MAX_ROWS = 500
 """Rows of the channels table at most; the manifest records them all."""
 
 
 def _size(entry: FileEntry, role: str) -> tuple[str, str]:
-    """Return a role's recorded pixel size and its source, or ``("not recorded", "")``."""
+    """Return a role's recorded pixel size, 4 digits, and its source; ``("not recorded", "")``."""
     for size in entry.pixel_sizes:
         if size.role == role and size.value is not None:
-            return f"{size.value:g} {size.unit or ''}".strip(), size.source or ""
+            unit = "µm" if (size.unit or "").lower() in MICROMETRES else size.unit or ""
+            return f"{size.value:.4g} {unit}".strip(), size.source or ""
     return say("not_recorded"), ""
 
 

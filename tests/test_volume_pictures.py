@@ -67,8 +67,8 @@ def test_an_unreadable_mask_shows_the_middle_and_says_why():
 
 def test_labels_name_the_coordinates_and_say_orientation_only():
     assert vp.plane_label(vp.choose_plane(5), "dapi") == (
-        "Slice 3 of 5, first time point, channel dapi: the middle slice. No mask registered. "
-        "For orientation only."
+        "Slice 3 of 5, first time point, channel dapi: the middle slice. No mask was given for "
+        "this stack. For orientation only."
     )
     empty = vp.choose_plane(5, [_mask("cells", set())])
     assert "Masks: cells. No labelled pixels at the first time point." in vp.plane_label(

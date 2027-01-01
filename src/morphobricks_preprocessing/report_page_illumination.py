@@ -1,10 +1,8 @@
 """The report page's part on uneven light and fixed shadows (:mod:`.illumination`).
 
-:func:`illumination_overview` is one card with, per biological repeat that has a finding, the
-observation and the picture of the pattern; then what was assessed, in a table.
-:func:`light_card` puts a finding among the first things to look at, :func:`light_text` and
-:func:`light_short` say it in "What was checked" and in the line of the first card. All read the
-run's own report only, so the page the mask step writes again shows the same. Pure.
+:func:`light_card` is the finding, and :func:`light_part` the section: the picture of the pattern of
+each repeat that has a finding, then what was assessed, in a table. Both read the run's own report
+only, so the page the mask step writes again shows the same. Pure.
 """
 
 from __future__ import annotations
@@ -14,13 +12,12 @@ from dataclasses import replace
 
 from ._report_text import texts
 from .description_rules import SINGLE
-from .illumination import ASSESSED, COLOUR, FIELD, flagged
-from .illumination import VOLUME as Z_STACKS
+from .illumination import ASSESSED, CORNER_LIMIT, FIELD, flagged, strength
 from .illumination_text import (
     EVERY,
     LIMITS,
     MEANING,
-    NOT_IN_RUN,
+    corner_values,
     dark_corners,
     few_images,
     in_repeats,
@@ -30,11 +27,13 @@ from .illumination_text import (
     weak_limits,
     what_to_do,
 )
+from .image_check_limits import LIGHT_CORNER
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_kit import esc, legend_html, note_html, table_html
 from .report_page_design import named
-from .report_page_model import About, Action, Overview, PageInputs
+from .report_page_model import About, Action, PageInputs, Part
+from .report_page_objects import percent_text
 from .size_checks import role_size
 from .validation import plural
 
@@ -142,11 +141,9 @@ def light_card(inputs: PageInputs) -> list[Action]:
         text = " ".join([text, *few_images(light)])
     return [
         Action(
-            "check",
             say("title", capitalize=what.capitalize()),
             text,
-            what_to_do(say("of_the_pattern"), light),
-            (f'<p><a href="#{KEY}">{say("link")}</a></p>'),
+            what_to_do("", light),
             about=_about(inputs, [*uneven, *shadows]),
         )
     ]
@@ -159,13 +156,13 @@ def _about(inputs: PageInputs, entries: Sequence[Mapping]) -> About:
     repeat and size that have the channel, Z-stacks kept in 3-D apart (never assessed).
     """
     conditions = [
-        f.labels[0] for f in inputs.manifest.files if any(_is_in(inputs, f, e) for e in entries)
+        f.labels[0] for f in inputs.manifest.files if any(is_in(inputs, f, e) for e in entries)
     ]
     channels = tuple(entry["channel"] for entry in entries)
     return About("uneven_light", channels=channels, conditions=tuple(conditions))
 
 
-def _is_in(inputs: PageInputs, file: FileEntry, entry: Mapping) -> bool:
+def is_in(inputs: PageInputs, file: FileEntry, entry: Mapping) -> bool:
     """Return whether an image is one of those a group of the check was measured on."""
     known = file.shape is not None and file.roles is not None
     return (
@@ -176,90 +173,65 @@ def _is_in(inputs: PageInputs, file: FileEntry, entry: Mapping) -> bool:
     )
 
 
-def light_short(inputs: PageInputs) -> str:
-    """Return the finding in a few words, for one line; empty without one."""
-    light = _light(inputs)
-    what = "" if light is None else _what(light, counted=True)
-    return say("short", what=what) if what else ""
+def light_part(inputs: PageInputs, figures: object = None) -> Part:
+    """Return the strongest finding, or the darkest corner, with its number; then every value.
 
-
-def light_text(inputs: PageInputs) -> str:
-    """Return what was found or not in the light, and how much of the run was assessed."""
+    The strongest is the darkest, shadow or corner; the number is that of the picture shown.
+    """
     light = _light(inputs)
     if light is None:
-        return NOT_IN_RUN
-    entries = light["groups"]
-    done = sum(entry["status"] == ASSESSED for entry in entries)
-    if not done:
-        return " ".join(not_assessed(light)) or NOT_IN_RUN
-    part = "" if done == len(entries) else (
-        say("partly_assessed", done=done, n=len(entries))
-    )  # fmt: skip
-    if not (short := light_short(inputs)):
-        return " ".join([part + nothing(light), *few_images(light)])
-    return say("see_card", part=part, upper=short[0].upper(), short=short[1:])
+        return Part()
+    drawn = [e for e in light["groups"] if e.get("picture")]
+    assessed = [e for e in light["groups"] if e.get("darkest_corner")]
+    worst = max(drawn or assessed, key=strength, default=None)
+    if worst is None:
+        return Part(details=_body(light, drawn))
+    where, channel = in_repeats([worst["repeat_group"]]), worst["channel"]
+    if strength(worst)[-1]:
+        share = percent_text(worst["shadow_depth"])
+        answer = say("deepest", share=share, where=where, channel=channel)
+    else:
+        share = percent_text(worst["darkest_corner"])
+        answer = say("darkest", share=share, where=where, channel=channel)
+    if few_images(light):
+        answer += say("few_images", percent=100 * (1 - LIGHT_CORNER))
+    figure = legend = ""
+    if drawn:
+        figure = _picture(worst)
+        legend = _legend([worst], say("how"))
+    return Part(answer, figure, legend, _body(light, drawn))
 
 
-def light_gap(inputs: PageInputs) -> str:
-    """Return the page's lines on light not assessed, or only in part; empty when all was.
-
-    Z-stacks kept in 3-D and colour images are left to
-    :func:`.report_page_front.not_looked_at`, which names them with the other checks.
-    """
-    if (light := _light(inputs)) is None:
-        return f"{TITLE}: {NOT_IN_RUN}"
-    rest = [e for e in light["groups"] if e.get("reason") not in (COLOUR, Z_STACKS)]
-    lines = [*few_images({"groups": rest}), *not_assessed({"groups": rest})]
-    return f"{TITLE}: {' '.join(lines)}" if lines else ""
-
-
-def illumination_overview(inputs: PageInputs) -> Overview:
-    """Return the card on the light: what was found, its pictures, and how to read them."""
-    light = _light(inputs)
-    answer, title = light_text(inputs), say("question")
-    if light is None or not any("shadow" in entry for entry in light["groups"]):
-        body = "" if light is None else _body(light)
-        return Overview(KEY, title, answer, body)  # nothing assessed: nothing to explain
-    how = " ".join(
-        [say("intro"), *(MEANING if any(map(flagged, light["groups"])) else ()), *LIMITS]
-    )
-    if has_light_pictures(inputs):
-        return Overview(KEY, title, answer, _body(light, _legend(light, how)))
-    return Overview(KEY, title, answer, _body(light), how, say("assumes"))
-
-
-def _legend(light: Mapping, how: str) -> str:
+def _legend(drawn: Sequence[Mapping], how: str) -> str:
     """Return the legend of the pictures of the light: how to read them, and what each shows."""
-    drawn = [entry for entry in light["groups"] if entry.get("picture")]
     each = [
         f"{in_repeats([e['repeat_group']])}, {e['channel']} ({plural(e['images_used'], 'image')})"
         for e in drawn
     ]
     picture = drawn[0]["picture"]
     figure = say("figure_legend", each="; ".join(each), low=picture["low"], high=picture["high"])
-    return legend_html(how, figure, say("assumes"))
+    return legend_html(how, figure)
 
 
-def _body(light: Mapping, legend: str = "") -> str:
-    """Return the observations with their pictures, what was not assessed, and the values."""
+def _body(light: Mapping, drawn: Sequence[Mapping]) -> str:
+    """Return the observations, every other picture, what was not assessed, and the values."""
     found = observations(light)
-    body = ""
+    assessed = any(entry["status"] == ASSESSED for entry in light["groups"])
+    body = note_html(nothing(light)) if assessed and not found else ""
     for told in found:
-        body += f"<div><h3>{esc(told.title)}</h3>"
-        if told.picture is not None:
-            body += _picture(told.picture, told.group, told.picture_channel)
-        elif told.picture_channel:
-            body += note_html(NO_ROOM)
-        body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences) + "</div>"
-    body = (f'<div class="pairs">{body}</div>' if found else "") + legend
-    body += note_html(say("what_to_do")) if found else ""
-    rows = [_row(entry) for entry in light["groups"] if "shadow" in entry]
-    if rows:  # else the answer says why nothing was assessed
-        few = few_images(light) if found else ()  # without a finding, the answer says it
-        notes = (*few, *weak_limits(light), *not_assessed(light))
-        body += "".join(note_html(line) for line in notes)
-        heads = say("columns")  # fmt: skip
-        body += table_html(heads, rows, numeric=(2, 3, 4, 5), where="discovery_report.json")
+        body += f"<h3>{esc(told.title)}</h3>"
+        body += "".join(f"<p>{esc(sentence)}</p>" for sentence in told.sentences)
+        body += note_html(NO_ROOM) if told.picture is None and told.picture_channel else ""
+    if len(drawn) > 1:
+        pictures = (_picture(entry) for entry in drawn)
+        body += f'<div class="pairs">{"".join(pictures)}</div>' + _legend(drawn, say("how"))
+    notes = (*few_images(light), *weak_limits(light), *not_assessed(light))
+    body += "".join(note_html(line) for line in notes)
+    if rows := [_row(entry) for entry in light["groups"] if "shadow" in entry]:
+        body += "".join(note_html(line) for line in LIMITS)
+        body += table_html(
+            say("columns"), rows, numeric=(2, 3, 4, 5), where="discovery_report.json"
+        )
     return body
 
 
@@ -273,21 +245,26 @@ def _row(entry: Mapping) -> tuple[object, ...]:
     return (group, entry["channel"], entry["images_used"], corner, *shadow)
 
 
-def _picture(picture: Mapping, group: str, channel: str) -> str:
-    """Return the pattern's picture with what black and white stand for."""
-    where = in_repeats([group])
+def _picture(entry: Mapping) -> str:
+    """Return the pattern's picture, its corners marked, with what black and white stand for."""
+    picture, where = entry["picture"], in_repeats([entry["repeat_group"]])
     caption = say(
         "picture",
         upper=where[0].upper(),
         where=where[1:],
-        channel=channel,
+        channel=entry["channel"],
         low=picture["low"],
         high=picture["high"],
     )
+    limit = LIGHT_CORNER if entry["shadow"] is None else CORNER_LIMIT  # that of the check
+    corners = "".join(
+        f'<span class="number corner {name}{" low" * (value < limit)}">{100 * value:.0f} %</span>'
+        for name, value in corner_values(entry).items()
+    )
     return (
-        f'<figure class="shown"><img src="data:image/png;base64,{esc(picture["png"])}" '
-        f'alt="{esc(caption)}" style="width:320px;height:auto" loading="lazy">'
-        f"<figcaption>{esc(caption)}</figcaption></figure>"
+        '<figure class="shown"><span class="view light">'
+        f'<img src="data:image/png;base64,{esc(picture["png"])}" alt="{esc(caption)}">'
+        f"{corners}</span><figcaption>{esc(caption)}</figcaption></figure>"
     )
 
 
@@ -295,10 +272,8 @@ __all__ = [
     "KEY",
     "TITLE",
     "has_light_pictures",
-    "illumination_overview",
+    "is_in",
     "light_card",
-    "light_gap",
-    "light_short",
-    "light_text",
+    "light_part",
     "without_light_pictures",
 ]

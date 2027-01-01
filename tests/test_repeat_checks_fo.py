@@ -16,20 +16,18 @@ from morphobricks_normalization.summaries import ImageSummary
 
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.notebook_plots import IntensityPanel
-from morphobricks_preprocessing.report_page_plots import Figures
+
+# F1 ---------------------------------------------------------------------------------------
+from morphobricks_preprocessing.report_page_card import answer_text
 from morphobricks_preprocessing.report_page_repeats import (
     comparisons_table,
     coverage,
     fold_text,
-    found_everywhere,
     limit_text,
-    shared_differences,
 )
-from morphobricks_preprocessing.report_page_sections import repeats_section
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.testing import make_clean_run
-
-# F1 ---------------------------------------------------------------------------------------
+from report_page_fixtures import row_of
 
 
 @pytest.mark.parametrize("fold", [1.05, 2.7, 150.0])
@@ -128,7 +126,12 @@ def report(values, limit=1.5):
 
 def section(inputs, values):
     found = replace(inputs, findings=replace(inputs.findings, intensity=report(values)))
-    return repeats_section(found, Figures([], 10_000, []))
+    first, files = inputs.manifest.files[0], []
+    for s in found.findings.intensity.summaries:
+        labels = (s.condition, s.biological_repeat, "single")
+        files.append(replace(first, relative_path=s.source_relative_path, labels=labels))
+    found = replace(found, manifest=replace(inputs.manifest, files=tuple(files)))
+    return row_of(found, "alike")
 
 
 @pytest.mark.parametrize(
@@ -145,9 +148,9 @@ def test_a_condition_without_a_ratio_is_not_called_compared(inputs, repeats):
     compared, missing = coverage(found)
     assert compared == set() and {(c, ch) for c, ch, _, _ in missing} == {("A", "DNA")}
     shown = section(inputs, {"A": repeats})
-    assert shown.chips == ("none",), shown.chips  # never green
-    assert "Not assessed" in shown.body
-    assert shown.headline == "not assessed: no ratio could be computed"
+    assert shown.mark == "none", shown.mark  # never green
+    assert "Not assessed" in shown.part.details
+    assert "with a signal to compare them" in answer_text(shown)
 
 
 def test_mixed_coverage_is_partial_and_scoped(inputs):
@@ -160,14 +163,8 @@ def test_mixed_coverage_is_partial_and_scoped(inputs):
     compared, missing = coverage(found)
     assert compared == {"A", "B"} and {c for c, *_ in missing} == {"C"}
     shown = section(inputs, values)
-    assert "partial" in shown.chips
-    (line,) = [
-        x for x in shared_differences(inputs, found) if x.startswith("DNA, middle brightness")
-    ]
-    assert "in 2 of 2 conditions compared" in line and "not assessed in 1 condition" in line
-    everywhere = found_everywhere(inputs, found)
-    assert everywhere and all("not assessed in 1" in e for e in everywhere)
-    assert "Not assessed" in shown.body and ">C<" in shown.body
+    assert shown.coverage.done < shown.coverage.total
+    assert "Not assessed" in shown.part.details and ">C<" in shown.part.details
     assert comparisons_table(inputs, found).count("<tr>") == 1 + 4  # ratios only
 
 

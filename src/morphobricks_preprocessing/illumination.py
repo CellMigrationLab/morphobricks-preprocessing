@@ -33,6 +33,7 @@ import hashlib
 import zlib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from operator import itemgetter
 
 import numpy as np
 from scipy import ndimage
@@ -94,18 +95,22 @@ class TileMeans:
 
     Whole-number pixels are summed exactly, so the blocks do not change the result. ``finish``
     gives None for a plane too small, with a pixel that is not finite, or whose median tile is
-    not positive (nothing to divide by).
+    not positive (nothing to divide by). ``grid`` is the number of rows and columns of tiles.
     """
 
-    def __init__(self, shape: tuple[int, int], dtype: np.dtype) -> None:
-        self.edges = tuple((np.arange(GRID + 1) * int(side)) // GRID for side in shape)
+    def __init__(
+        self, shape: tuple[int, int], dtype: np.dtype, grid: tuple[int, int] = (GRID, GRID)
+    ) -> None:
+        self.edges = tuple(
+            (np.arange(n + 1) * int(side)) // n for n, side in zip(grid, shape, strict=True)
+        )
         self.used = min(shape) >= MIN_SIDE
         dtype = np.dtype(dtype)
         self.kind = np.float64 if dtype.kind == "f" else np.int64
         # A tile's column of 8- or 16-bit pixels fits uint32, the fastest to add up.
-        small = dtype.kind == "u" and dtype.itemsize <= 2 and max(shape) // GRID < 2**16
+        small = dtype.kind == "u" and dtype.itemsize <= 2 and max(shape) // min(grid) < 2**16
         self.column = np.uint32 if small else self.kind
-        self.sums = np.zeros((GRID, GRID), self.kind)
+        self.sums = np.zeros(grid, self.kind)
 
     def add(self, y: int, x: int, pixels: np.ndarray) -> None:
         """Add one block whose first pixel is at plane row ``y`` and column ``x``."""
@@ -132,13 +137,18 @@ class TileMeans:
             for i in range(first, last)
         ]
 
-    def finish(self) -> np.ndarray | None:
-        """Return the tile means over their median, as float16 (0.1 % steps), or None."""
+    def means(self) -> np.ndarray | None:
+        """Return the tile means as they are, or None as :meth:`finish` (any median will do)."""
         if not self.used:
             return None
         means = self.sums / np.outer(*(np.diff(edges) for edges in self.edges))
-        middle = float(np.median(means))
-        if not np.isfinite(means).all() or middle <= 0:
+        return means if np.isfinite(means).all() else None
+
+    def finish(self) -> np.ndarray | None:
+        """Return the tile means over their median, as float16 (0.1 % steps), or None."""
+        means = self.means()
+        middle = 0.0 if means is None else float(np.median(means))
+        if middle <= 0:
             return None
         return np.clip(means / middle, 0, 6e4).astype(np.float16)
 
@@ -149,25 +159,6 @@ def one_image(frames: Sequence[np.ndarray | None]) -> np.ndarray | None:
     if not found:
         return None
     return found[0] if len(found) == 1 else np.median(np.stack(found), axis=0).astype(np.float16)
-
-
-def packed(light: Mapping[str, np.ndarray | None]) -> dict[str, str | None]:
-    """Return an image's reduced channels as JSON data (:func:`unpacked` reads them back)."""
-    return {
-        channel: None if grid is None else base64.b64encode(grid.astype("<f2").tobytes()).decode()
-        for channel, grid in light.items()
-    }
-
-
-def unpacked(data: Mapping[str, str | None]) -> dict[str, np.ndarray | None]:
-    """Return the reduced channels :func:`packed` gave; ValueError for anything else."""
-    found: dict[str, np.ndarray | None] = {}
-    for channel, text in data.items():
-        raw = None if text is None else base64.b64decode(text, validate=True)
-        found[channel] = (
-            None if raw is None else np.frombuffer(raw, "<f2").reshape(GRID, GRID).astype("f2")
-        )
-    return found
 
 
 @dataclass(frozen=True)
@@ -195,7 +186,7 @@ def _basis() -> np.ndarray:
 _BASIS = _basis()
 
 
-def _spread(values: np.ndarray) -> float:
+def usual_spread(values: np.ndarray) -> float:
     """Return the usual spread of ``values``: the interquartile range as a normal curve's SD."""
     low, high = np.quantile(values, [0.25, 0.75])
     return float(high - low) / 1.349
@@ -210,7 +201,7 @@ def _split(pattern: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         solved = np.linalg.solve(basis.T @ basis, basis.T @ flat[kept])
         rest = flat - _BASIS @ solved
         inside = rest[kept]
-        spread = max(_spread(inside), 0.004)
+        spread = max(usual_spread(inside), 0.004)
         now = (rest > -2.5 * spread) & (rest < 4 * spread)
         if np.array_equal(now, kept) or np.count_nonzero(now) < flat.size // 4:
             break
@@ -255,7 +246,7 @@ def measure(grids: np.ndarray) -> tuple[dict, np.ndarray | None]:
         return {"status": NOT_ASSESSED, "reason": NO_LIGHT}, None
     found = [_split(part) for part in parts]
     local = np.stack([rest for _, rest in found])
-    apart = _spread(local[1] - local[2]) / 2
+    apart = usual_spread(local[1] - local[2]) / 2
     edge = max(-float(np.log(1 - SHADOW_DEPTH)), NOISE_FACTOR * apart)
     dark, bright = _largest((local < -edge).all(axis=0)), _largest((local > edge).all(axis=0))
     if bright.mean() > FIXED_BRIGHT_AREA:
@@ -330,7 +321,7 @@ def illumination_data(
             key = (image.group, image.size, channel, image.volume)
             groups.setdefault(key, []).append(image)
     kept = _entries(earlier)
-    entries, patterns = [], {}
+    entries, patterns, calm = [], {}, []
     for (group, size, channel, volume), members in groups.items():
         entry = {
             "repeat_group": group,
@@ -359,11 +350,27 @@ def illumination_data(
         entries.append({**entry, **values})
         if flagged(values):
             patterns[_key(entry)] = pattern
+        elif values["status"] == ASSESSED:
+            calm.append((values["darkest_corner"], _key(entry), pattern))
+    if not patterns and not any("picture" in entry for entry in entries):
+        # Nothing found: the darkest corner is shown all the same.
+        patterns = {key: pattern for _, key, pattern in sorted(calm, key=itemgetter(0))[:1]}
     return {
         "version": VERSION,
         "settings": settings(),
         "groups": _with_pictures(entries, patterns),
     }
+
+
+def strength(entry: Mapping) -> tuple[bool, float, bool]:
+    """Return the order of an assessed group: flagged, how much darker (0 to 1), and by a shadow.
+
+    A shadow is compared with its surroundings, a corner with the centre. Only what is flagged
+    counts; with nothing flagged, the darkest corner.
+    """
+    shadow = entry["shadow_depth"] if entry["shadow"] else 0.0
+    corner = 1 - entry["darkest_corner"] if entry["uneven"] or not shadow else 0.0
+    return flagged(entry), max(shadow, corner), shadow > corner
 
 
 def _with_pictures(entries: list[dict], patterns: Mapping[tuple, np.ndarray]) -> list[dict]:
@@ -372,7 +379,7 @@ def _with_pictures(entries: list[dict], patterns: Mapping[tuple, np.ndarray]) ->
     for entry in entries:
         if (key := _key(entry)) in patterns:
             where = (entry["repeat_group"], *entry["size"])
-            rank = (entry["shadow_depth"] or 0.0, 1 - entry["darkest_corner"])
+            rank = (*strength(entry), 1 - entry["darkest_corner"])
             if where not in best or rank > best[where][0]:
                 best[where] = (rank, key)
     shown = {key for _, key in best.values()}
@@ -421,7 +428,6 @@ __all__ = [
     "illumination_data",
     "measure",
     "one_image",
-    "packed",
     "picture_corners",
-    "unpacked",
+    "strength",
 ]

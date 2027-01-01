@@ -6,6 +6,10 @@ z_step = "Z step"
 time_points = "Time points"
 # How much an image holds: a setting only where the images of a condition share it.
 extents = ["Image size", "Slices", "Time points"]
+lengths_differ = "Films of different length: {numbers} time points"
+slices_differ = "Z-stacks of different depth: {numbers} slices"
+from_to = "{low:,} to {high:,}"
+or = " or "
 different_values = "{n} different values"
 settings_differ = """
 These settings differ between conditions. This can look like an effect of the condition: {settings}."""

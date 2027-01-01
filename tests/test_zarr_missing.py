@@ -85,7 +85,7 @@ def test_an_array_without_a_fill_value_says_its_values_are_undefined():
     from morphobricks_preprocessing.zarr_missing import ImageChunks, _image_warning
 
     said = _image_warning(ImageChunks("a.zarr", ChunkCount(1, 4, None))).message
-    assert "1 of 4 chunks is not stored (25%); zarr reads them as undefined values" in said
+    assert "1 of 4 parts is not stored (25%); they read as undefined values" in said
     assert "None" not in said
     assert "undefined values" in MissingChunks("m", 1, 4, None).text()
 
@@ -140,10 +140,8 @@ def test_an_image_with_missing_chunks_warns_and_is_read_as_the_fill_value(tmp_pa
     result = _run(root, out / "lost")
     (issue,) = [i for i in result.issues if i.code == CODE]
     assert not issue.is_error and issue.paths == ("ctrl/rep1/a.ome.zarr",)
-    assert (
-        "a.ome.zarr: 2 of 32 chunks are not stored (6.25%); zarr reads them as 0" in issue.message
-    )
-    assert "Writers usually leave out empty regions" in issue.message
+    assert "a.ome.zarr: 2 of 32 parts are not stored (6.25%); they read as 0" in issue.message
+    assert "Usually these are empty regions" in issue.message
     assert tuple(i for i in result.issues if i.code != CODE) == kept.issues
     pd.testing.assert_frame_equal(pd.read_parquet(out / "lost/plane_histograms.parquet"), table)
     report = json.loads((out / "lost/discovery_report.json").read_text(encoding="utf-8"))
@@ -157,7 +155,7 @@ def test_check_warns_about_an_image_with_missing_chunks(tmp_path, capsys):
     capsys.readouterr()
     assert main(["check", str(root), "--output", str(out)]) == 0  # a warning, not an error
     said = " ".join(capsys.readouterr().out.split())
-    assert "The OME-Zarr image ctrl/rep1/b.ome.zarr: 1 of 32 chunks is not stored" in said
+    assert "The OME-Zarr image ctrl/rep1/b.ome.zarr: 1 of 32 parts is not stored" in said
 
 
 def test_a_mask_with_missing_chunks_gets_a_report_line_not_a_warning(tmp_path):
@@ -177,7 +175,7 @@ def test_a_mask_with_missing_chunks_gets_a_report_line_not_a_warning(tmp_path):
     assert f"  {line}" in (out / "lost/discovery_report.txt").read_text(encoding="utf-8")
     assert "leave out empty regions" in run_summary(result)
     page = (out / "lost/report.html").read_text(encoding="utf-8")
-    assert "OME-Zarr chunks not stored" in page and line in page
+    assert "Parts of OME-Zarr images that are not stored" in page and line in page
 
 
 def test_complete_stores_add_nothing(tmp_path):
@@ -187,5 +185,7 @@ def test_complete_stores_add_nothing(tmp_path):
     assert CODE not in {i.code for i in result.issues}
     report = json.loads((out / "discovery_report.json").read_text(encoding="utf-8"))
     assert "missing_chunks" not in report["masks"]
-    assert "OME-Zarr chunks not stored" not in (out / "report.html").read_text(encoding="utf-8")
+    assert "Parts of OME-Zarr images that are not stored" not in (out / "report.html").read_text(
+        encoding="utf-8"
+    )
     assert "OME-Zarr mask" not in run_summary(result)

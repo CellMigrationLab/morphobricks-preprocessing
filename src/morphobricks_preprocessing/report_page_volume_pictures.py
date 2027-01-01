@@ -36,6 +36,7 @@ from .plane_copies import copies_data, copies_of
 from .preview_render import png_bytes, png_pixels
 from .report_kit import MANIFEST_META
 from .report_page_model import (
+    LEFT_OUT,
     REFUSED,
     DrawnMask,
     PageInputs,
@@ -54,7 +55,6 @@ LEAST_PNG = 20_000
 """Bytes one picture keeps when room is shared by every Z-stack: smaller, it shows little."""
 LEAST_FIRST_PNG = 6_000
 """The same for one Z-stack of each condition, so that no condition goes without for its size."""
-LEFT_OUT = say("over_limits")
 GONE = say("gone")
 MASK_CHANGED = say("mask_changed")
 TITLES = {"plane": say("one_plane"), "maximum": say("maximum_projection")}
@@ -305,7 +305,7 @@ def _read_page(page: str | None, sha256: str) -> tuple[list, tuple, dict]:
 def _pngs(page: str) -> dict[str, bytes]:
     """Return every picture inside a page by its SHA-256."""
     found = {}
-    for text in re.findall(r'src="data:image/png;base64,([A-Za-z0-9+/=]+)"', page):
+    for text in re.findall(r'src="data:image/(?:png|webp);base64,([A-Za-z0-9+/=]+)"', page):
         try:
             png = base64.b64decode(text, validate=True)
         except (binascii.Error, ValueError):

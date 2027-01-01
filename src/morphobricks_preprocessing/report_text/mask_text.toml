@@ -24,15 +24,15 @@ relationship_columns = [
     "Objects inside",
     "Other mask's objects with 0/1/2/3+",
     "Outside the other mask",
-    "Split between two of its objects",
+    "Less than half inside any one of its objects",
     "Equally in two or more of its objects (no parent)",
 ]
 no_parent = """
 {child} in {parent}: {n:,} of {of:,} {child} {of:label/labels} overlap two or more {parent} \
 labels equally; no parent was assigned"""
 cycle = """
-Warning (mask_hierarchy_cycle): the direct parents of {names} form a cycle ({links}), so no \
-parent-child hierarchy can be inferred for them; they are shown together below. Check these masks."""
+Warning (mask_hierarchy_cycle): {names} each lie inside one another ({links}), which cannot be: \
+check that the right files are in each mask folder. They are shown together below."""
 thresholds = "Thresholds: {thresholds}"
 defaults = "the defaults."
 others_default = "{changed}; the others the defaults."

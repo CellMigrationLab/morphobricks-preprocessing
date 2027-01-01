@@ -1,13 +1,13 @@
-# The card "Do the masks follow the image?" and the cards on masks to correct.
+# The section on the masks, and the findings on masks to correct.
 
 follows_least = "the image these outlines follow least"
 no_channel_clearly_differs = "no channel clearly differs inside these outlines"
-doubt_another_mask_image = "in doubt: another mask of this image does not match it"
+doubt_another_mask_image = "look: another mask of this image does not match it"
 astray_line = """
 {path}: {mask}. In {channel} the average brightness (of a reduced picture) is {inside} inside the outlines and
 {outside} outside. In the other {n}: {others_inside} inside and {others_outside} outside."""
 these_images = "in {count} of these images"
-astray_doubt = " Doubt also {sorted} {where}: no clear match with their channel either."
+astray_doubt = " Look also at {sorted} {where}: they do not clearly match their channel either."
 colour = ", in colour"
 other_image = "the other image"
 half_of_the_others = "at least half of the other images"
@@ -45,32 +45,31 @@ conditions_left_out = """
  {n} of {masked} conditions with masks are shown, for want of room or because no picture could
 be made; without one: {without}."""
 look_objects = """
-Look for outlines of {objects} that are merged, split, missing or drawn on the background."""
-masks_drawn = "{mask} on the images"
-astray_title = "Outlines that may not match the image: {masks}"
-look_how = """
+Look for {objects} that are merged, split, missing or outlined on the background. If another channel
+shows their border better, judge them there."""
+above = "Its pictures are above, at the start of this section."
+drawn_on = """
+Drawn here: {each}. The description does not say from which channel {n:this mask was/these masks were} made, so the
+channel in which they stand out most is shown."""
+drawn_on_one = "{mask} on {channel}"
+lines_title = "Outlines of {masks} {where}"
+tint_title = "What {masks} leaves out {where}"
+where.doubt = "on the images a check names, then on one image of each condition"
+where.each = "on one image of each condition"
+where.one = "on one image"
+see_missing = "Missing outlines: see the next section."
+look_how = ["The tint is what the mask file leaves out.", """
 The lines are the outlines of the mask file, drawn on the channel named above the pictures. An
-outline that follows its object lies on its edge."""
-look_how_region = """
-What the mask leaves out is tinted. The edge of the tint should follow the edge of the region."""
-look_assumes = "most masks of a type are right: only then can the page point out a wrong one."
+outline that follows its object lies on its edge."""]
+crowded_line = "{path}: {mask} cover {covered:.0%} of the image"
 look_regions = "Look for tissue that is left out, and for background that is taken in."
 look_cores = """
 In {cores}, look for dirt with a number, two cores with one number, and one core with two
 numbers."""
-counts_title = "Outlines compared with outlines"
-counts_note = """
-Only outlines are counted here. {missed} is in none of these counts: look for it in the
-pictures."""
-astray_elsewhere = "Images whose outlines may not match are in the card on them. "
-objects_shown_middle_image = "Objects are shown on the middle of the image, regions on the whole image."
+objects_shown_middle_image = "Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image."
 compared = " {compared:,} of {images:,} images were compared with their outlines"
 compared_all = "; the mask step compares them all."
 picture_range = "{legend} Each picture has its own display range."
-compare_conditions = """
-Compare the conditions: an error in one condition only looks like an effect of that condition.
-{CORRECT_FIRST}"""
-correct_first = "If you find errors, correct the masks: they change every measurement."
 
 [empty]
 title = "No outline in any image: {empty}"
@@ -80,6 +79,15 @@ steps = [
     """
 If the segmentation or the export failed, make the masks again, then run preprocessing and the
 mask step again.""",
+]
+
+[empty_images]
+title = "No outline in {n:,} {n:image/images} ({masks}){names}"
+found = "Other images have outlines in this mask."
+steps = [
+    "Is the image really empty? Open it with its mask.",
+    "If it holds objects, segment it again, then run preprocessing and the mask step again.",
+    "If it is empty, keep the mask.",
 ]
 
 [astray]
@@ -92,10 +100,10 @@ shifted or turned; or most objects may have no outline.{other_masks}"""
 steps = [
     """
 Open the image with its mask: do the outlines lie on the objects, and do most have one? An image
-without signal, or a copy of another image (see the other cards), comes first: then the mask can be
+without signal, or a copy of another image (see the other findings), comes first: then the mask can be
 right.""",
     """
-If not, find the right mask file or segment the image again, then run preprocessing and the mask
+If the outlines do not fit, find the right mask file or segment the image again, then run preprocessing and the mask
 step again. Measurements made with a wrong mask are wrong.""",
     """
 If they lie on the objects but many objects have none, correct the segmentation before you count or
@@ -103,10 +111,12 @@ measure.""",
     "If the outlines are right, for example where the stain is absent or failed, keep the mask.",
 ]
 
-[look]
-title = "Do the masks follow the image?"
+[crowded]
+title = "Outlines cover almost the whole of {n:,} {n:image/images}"
 found = """
-Whether a mask file can be used is checked; whether its outlines fit the image is for you to see."""
+No channel is clearly brighter or dimmer inside the outlines than outside. With so little of the image
+outside, this says nothing about the mask."""
+steps = ["Look at the image with its outlines: do they follow the cells?"]
 
 [mask_refused]
 title = "{n:,} {n:mask file/mask files} refused"

@@ -1,60 +1,60 @@
-# The first card: what the images are (films, Z-stacks) and what was not looked at.
+# Films and Z-stacks, also by the names of the files.
 
 keep = "Do not leave a time point out only because it is listed: a sample changes with time."
-look = "Look at it beside the time points before and after it. {KEEP}"
 some_images = "{n} of the {files} images {n:is/are each}"
 the_image_is = "The image is"
 every_image_is = "Every image is"
 films = "{films} a film: {t_count} time points."
-interval_not_known = "The time between time points is not recorded"
-in_some_films = " in {lacking} of {n} films"
-no_speed = ": without it, no speed can be given."
 stacks = "{stacks} a Z-stack: {z_count} slices."
-series_by_name = """
-By their names, {n:,} {n:image/images} are time points of {films:,} {films:film/films}."""
+together = """
+The time points of one film belong together: they are neither repeats nor separate images, so count
+the film once."""
+blur_in_part = "blur in only part of an image (a gap between the cells gives the same values)"
+blurred_times = "blurred or shifted time points: play the films"
+lost_slices = "slices lost in the stacks before they were projected: go through the slices of some stacks"
+colour_zero = "signal cut off at 0 in colour images"
 slices_by_name = """
 By their names, {n:,} {n:image/images} look like slices of {apart:,} {apart:Z-stack/Z-stacks}.
 Each counts as an image of its own: to keep a stack together, save it as one file."""
 times_the_others = "{bound} {ratio:.2g}x the others"
-see_films_card = "Look at the brightness of each film over time, in the card on films"
-no_room = " (no room there for {unseen}: play these yourself)"
+see_films = "Look at the brightness of each film over time, in the section on films"
+no_room = " (not shown there: {unseen}; open these films yourself)"
 one_unlike = """
 . One time point unlike those before and after it can be a fault; a slow change can be the
 sample, the dye or bleaching."""
 time_points_all = "The {n:,} {n:time point/time points}"
-stack_checks = "brightness, saturation, uneven light, dark or empty slices"
-and_time_points = " and time points"
-project = "Make a maximum projection"
-project_zarr = " (OME-Zarr: in another program, such as Fiji)"
-project_then = """
-, run preprocessing on it and read that page first. Then go through the slices of the Z-stacks:
-a projection can hide a lost one."""
-z_stacks = " in the Z-stacks"
-brightness_saturation = "brightness and saturation"
-colour_checks = "uneven light and signal cut off at 0, in colour images"
-few_images = "fewer than {min_images} images"
-between_images = "differences between images where a repeat has {few}"
-blurred_times = "blurred or shifted time points"
-lost_slices = "slices lost in the stacks before they were projected"
-outlines_fit = "whether the outlines fit the images"
-not_looked = "Not looked at: {gap}."
-why_stacks = "these are Z-stacks kept in 3-D"
-and_films = " and films"
-quality_not_checked = "Image quality not checked: {why}, so {files} were not checked. {project}"
-no_measures = "the measures of brightness or of image quality are not available"
-stacks_not_checked = "{files} were not checked in {stacks:,} {stacks:Z-stack/Z-stacks}"
-films_as_a_whole = """
-each film was judged as a whole, and over time only its brightness was checked: a blurred or shifted
-time point is not seen"""
-projections = """
-the images are Z projections: a slice lost in a stack does not show, so go through the slices of
-some stacks"""
-quality_partly_checked = "Image quality not fully checked: {parts}."
-
 [time_points]
 title = """
-{n:,} {n:time point/time points} {n:differs/differ} in brightness from the rest of the repeat"""
+{n:,} {n:time point/time points} {n:differs/differ} in brightness from the other time points"""
 found = """
 {n} of {total:,} {total:image/images}. By their names these images are time points of films. A
 sample changes with time (cells divide, tissue grows), so they are not listed as images that may be
 faulty."""
+
+[one_file_per_time_point]
+title = "{n:,} images look like time points of {apart:,} {apart:film/films}, not like separate images"
+found = """
+Their names differ only in a running number after t, time or frame. Each counts as an image of its own, so the numbers of images
+on this page are higher than the number of films or fields."""
+steps = [
+    "To keep a film together, save it as one file with a time axis, then run preprocessing again.",
+    "If they are different fields, nothing needs to change.",
+]
+
+[one_file_per_slice]
+title = "{n:,} images look like slices of {apart:,} {apart:Z-stack/Z-stacks}"
+found = """
+Their names differ only in the slice. Each counts as an image of its own, so the numbers of images on
+this page are higher than the number of Z-stacks."""
+steps = [
+    "To keep a Z-stack together, save it as one file with a Z axis, then run preprocessing again.",
+    "If they are different fields, nothing needs to change.",
+]
+
+[no_interval]
+title = "The time between time points is not recorded in {n:the film/any of the films}"
+found = "Without it, no speed or rate can be given in units of time."
+steps = [
+    "Find it in the microscope's settings, and check that it was the same in every film.",
+    "Export the films again with their metadata (OME TimeIncrement or ImageJ finterval), then run preprocessing again.",
+]

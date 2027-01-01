@@ -29,7 +29,6 @@ say = texts("light")
 WHY = say("why", light_fewest=LIGHT_FEWEST, min_side=MIN_SIDE)
 """Why a group is not assessed, by reason."""
 
-NOT_IN_RUN = say("not_in_run")
 NOTHING = say("nothing", percent=100 * (1 - CORNER_LIMIT))
 NOTHING_SOME = say("nothing_some")
 """The same where some repeats have too few images for all of it (:data:`FEW_IMAGES`)."""
@@ -105,6 +104,13 @@ def dark_corners(entry: Mapping) -> str:
     return say("named_corners", dark=" and ".join(sorted(dark)))
 
 
+def corner_values(entry: Mapping) -> dict[str, float]:
+    """Return each corner over the centre, the darkest as recorded; empty without a picture."""
+    if corners := picture_corners(entry):
+        corners[min(corners, key=corners.get)] = entry["darkest_corner"]
+    return corners
+
+
 def _percent(share: float) -> str:
     return f"{100 * share:.1f} %" if share < 0.1 else f"{100 * share:.0f} %"
 
@@ -159,8 +165,7 @@ def _observation(group: str, entries: Sequence[Mapping], repeat: str) -> Observa
         span = f"{min(dark):.2f}" + (f" to {max(dark):.2f}" if max(dark) > min(dark) else "")
         text = say("uneven_found", entry=_names([entry["channel"] for entry in uneven]), span=span)
         for entry in uneven:
-            if corners := picture_corners(entry):
-                corners[min(corners, key=corners.get)] = entry["darkest_corner"]  # as recorded
+            if corners := corner_values(entry):
                 each = _names([f"{name} {value:.2f}" for name, value in corners.items()])
                 text += f" In {entry['channel']}: {each}."
         sentences.append(text)
@@ -229,10 +234,10 @@ __all__ = [
     "LIMITS",
     "MEANING",
     "NOTHING",
-    "NOT_IN_RUN",
     "Observation",
     "what_to_do",
     "WHY",
+    "corner_values",
     "dark_corners",
     "few_images",
     "in_repeats",

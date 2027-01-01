@@ -1,15 +1,9 @@
-# The section, the pictures and the cards of images kept as Z-stacks.
+# The section, the pictures and the findings of images kept as Z-stacks.
 
-look = "Do the masks follow the Z-stacks?"
 stated_you = "stated by you"
 image_file = "image file"
 pixels = ["in pixels", "stated by you"]
 not_known = ["not known", "-"]
-planes_read = [
-    "slices read, all channels",
-    "{planes:,}",
-]
-plane_images = "plane images"
 every_plane = """
 Every slice of every Z-stack was opened in this run, in every channel and at every time point, and
 all of them could be read. This says that the files open, not that the Z-stacks are complete or
@@ -31,15 +25,7 @@ parts_columns = ["Z-stack", "stored parts"]
 parts_note = """
 A part that is not stored reads as one fixed value. Writers usually leave out empty regions this
 way, but a part lost in a copy looks the same."""
-z_step_note = """
-A Z step that is not known is never guessed: without it, depths and volumes can be given in slices
-only, not in micrometres."""
-every_plane_read = "{n:,} {n:Z-stack/Z-stacks}, every slice read; {lower}"
-z_step_missing = " Z step missing for {n:,} {n:Z-stack/Z-stacks}."
-intro = """
-The images kept as Z-stacks (3-D): their slices, the distance between slices, and the check that
-every slice can be read. Check that the number of slices and the Z step are those you acquired."""
-assumes = "the number of slices and the Z step in the files are those of the microscope."
+every_plane_read = "{n:,} {n:Z-stack/Z-stacks}, every slice read."
 not_shown = "not shown"
 next_tool_not_named = """
 No next tool was named for this run, so whether it takes Z-stacks was not checked. Few
@@ -50,20 +36,15 @@ included."""
 more_z_stacks = "{n} more Z-stacks"
 without_pictures = """
 {without:,} {without:Z-stack/Z-stacks} of {n} without pictures here; the reason is in the table
-“{STACKS_TITLE}”, in All the details."""
+“{STACKS_TITLE}”, in the Details."""
 first_time_point = ", at its first time point"
 pictures_how = """
 To recognise each Z-stack{first}. The maximum projection is the brightest value through all slices.
 For orientation only: nothing was measured on the pictures, and each has its own display range."""
-pictures_answer = "{n:,} {n:Z-stack is/Z-stacks are} shown by one slice and the maximum projection"
 pictures_masks = " Masks are drawn in colour on the slice, not on the maximum projection."
 pictures_legend = "Z-stacks, each by one slice and its maximum projection along Z"
 pictures_title = "What do the Z-stacks look like?"
 both_kinds = "This run holds both Z-stacks and plane images"
-masks_link = "Go to the pictures of the Z-stacks"
-stacks_not_computed = "not computed for Z-stacks"
-not_included = "{stacks:,} {stacks:Z-stack/Z-stacks} not included"
-plane_images_only = "{headline} (plane images only; {left})"
 
 [give_z_step]
 title = "Give the Z step: {n} of {total:,} {total:Z-stack/Z-stacks} {n:has/have} none"
@@ -77,13 +58,3 @@ steps = [
     "{RUN_AGAIN}",
 ]
 
-[masks]
-found = """
-The format of the mask files can be checked; whether they fit the images cannot, so look at them.
-Each picture shows one slice only."""
-steps = [
-    "Look for objects that are merged, split, missed or drawn on the background.",
-    """
-Open a few Z-stacks with their masks in an image viewer and go through the slices: one slice does
-not show an error in the others.""",
-]

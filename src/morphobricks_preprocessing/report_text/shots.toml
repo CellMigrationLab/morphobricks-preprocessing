@@ -1,0 +1,7 @@
+# The score written under the picture of an image a check names.
+
+at_limit = "{n:,} {n:pixel/pixels} at {limit:,}, in red"
+at_zero = "{share} of the pixels at 0, in red"
+saturated = "saturated, in red: {share}"
+tissue = "tissue covers {share} of the image"
+doubt = "{channel} of {place}: {distance:.1f} times the usual spread away from itself"

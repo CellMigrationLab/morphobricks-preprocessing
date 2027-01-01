@@ -281,6 +281,9 @@ class ChannelIdentityReport:
         channel (:func:`.channel_identity.channel_offsets`).
     settings
         The limits used.
+    distances
+        ``(unit, channel, distance)`` of each unit channel compared: how far it is from the same
+        channel of the other units, in robust spreads (a finding from ``outlier_limit`` on).
     """
 
     signatures: tuple[ChannelSignature, ...] = ()
@@ -291,6 +294,7 @@ class ChannelIdentityReport:
     pixel_types: tuple[tuple[str, int], ...] = ()
     offsets: tuple[tuple[str, str, float], ...] = ()
     settings: ChannelIdentitySettings = field(default_factory=ChannelIdentitySettings)
+    distances: tuple[tuple[Unit, str, float], ...] = ()
 
     @property
     def units(self) -> tuple[Unit, ...]:

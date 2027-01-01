@@ -16,7 +16,7 @@ from .planes import DEFAULT_MEMORY_LIMIT, plane_layout
 from .run_inputs_checks import recorded_extent
 from .run_inputs_error import RunInputsError
 from .run_inputs_image import LazyImage
-from .run_inputs_window import _check_planes, _coordinate, _mapping
+from .run_inputs_window import _check_planes, _coordinate
 
 if TYPE_CHECKING:
     from .run_inputs import Fov
@@ -57,7 +57,7 @@ class PlaneInputs:
         z, t = (_coordinate(v, k, "read_plane(fov, z, t)") for k, v in (("z", z), ("t", t)))
         entry = self._checked(fov)
         _check_planes(entry.relative_path, self._fov(entry), z, t)
-        mapping = _mapping(entry)
+        mapping = entry.mapping
         path = self.experiment_root / entry.relative_path
         coordinates = {}
         for role, index in (("Z", z), ("T", t)):
@@ -98,7 +98,7 @@ class PlaneInputs:
                 f"{entry.relative_path} is a Z-stack ({found.z_count} Z planes). To read it whole, "
                 "say so: read_image(fov, volume=True). To read one plane: read_plane(fov, z=...)."
             )
-        mapping = _mapping(entry)  # the size and type are in the header: no pixel is read (#383)
+        mapping = entry.mapping  # the size and type are in the header: no pixel is read (#383)
         layout = plane_layout(self.experiment_root / entry.relative_path, mapping, measure=False)
         channels = found.c_count if mapping.index_of("C") is not None else 1
         shape = (found.t_count, found.z_count, channels, *layout.plane_shape)

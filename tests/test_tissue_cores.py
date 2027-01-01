@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -12,8 +11,6 @@ import tifffile
 from scipy import ndimage
 
 import morphobricks_preprocessing.mask_scan_windows as bands
-import morphobricks_preprocessing.report_page as report_page
-import morphobricks_preprocessing.report_page_masks as report_page_masks
 import morphobricks_preprocessing.tissue_cores as tissue_cores
 from conversion_tree import independent_digest, lines, run_with, tree
 from morphobricks_preprocessing import MaskRequest, Request, RunInputs, __version__
@@ -23,8 +20,6 @@ from morphobricks_preprocessing.dataset_mask_convert import convert_masks
 from morphobricks_preprocessing.mask_binding import MaskChangedError
 from morphobricks_preprocessing.mask_lineage import read_lineage
 from morphobricks_preprocessing.recorded_sizes import RecordedSize
-from morphobricks_preprocessing.report_page_masks import mask_cards
-from morphobricks_preprocessing.report_page_summary import experiment_card
 
 SIDE = 64
 PIXEL = 50.0  # µm: a piece of 20 pixels is 0.05 mm²
@@ -222,9 +217,7 @@ def test_the_command_writes_the_same_mask_and_asks_to_check_the_number(
     assert tree(masks) == before
 
 
-def test_the_report_shows_the_numbers_and_asks_to_check_them(tmp_path, calibrated, monkeypatch):
-    first_card = Mock(wraps=experiment_card)
-    monkeypatch.setattr(report_page, "experiment_card", first_card)
+def test_the_report_shows_the_numbers_and_asks_to_check_them(tmp_path, calibrated):
     run, image, masks = run_with(tmp_path / "first", sheet())
     number(run, image)
     declared = (("Cores", "Cores", "instances"),)
@@ -234,19 +227,11 @@ def test_the_report_shows_the_numbers_and_asks_to_check_them(tmp_path, calibrate
     np.testing.assert_array_equal(objects, expected(sheet()))
     page = (again.output_folder / "report.html").read_text(encoding="utf-8")
     assert "Please check the number of cores: 5 in 1 image" in page
-    card = page[page.index("Please check the number of cores") :]
+    card = page[page.index('id="tissue"') :]
     picture = card[: card.index("</figure>")]
     assert "In Cores, look for dirt with a number, two cores with one number" in page
     assert "Look for tissue that is left out" in page
-    assert "An object without an outline is not counted." in page  # it holds nuclei too
-    inputs = first_card.call_args.args[0]
-    alone = tuple(m for m in inputs.masks.declared if m[0] != "Nuclei")
-    inputs = dataclasses.replace(inputs, masks=dataclasses.replace(inputs.masks, declared=alone))
-    monkeypatch.setattr(report_page_masks, "mask_content_lines", lambda masks: ["a comparison"])
-    shown = experiment_card(inputs) + "".join(card.body for card in mask_cards(inputs, set()))
-    assert "A core without a number is not counted." in shown
-    assert "A core without a number is in none of these counts" in shown
-    assert "A cell without" not in shown
+    assert "each outline is one object, and every object has one" in page
     assert [f">{n}</span>" in picture for n in (1, 2, 3, 4, 5, 6)] == [True] * 5 + [False]
 
 

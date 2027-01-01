@@ -24,28 +24,28 @@ from morphobricks_preprocessing.illumination_text import (
     EVERY_REPEAT,
     FEW_IMAGES,
     LIMITS,
-    NOT_IN_RUN,
     NOTHING,
     NOTHING_SOME,
     ONE_REPEAT,
     WHY,
+    corner_values,
     light_lines,
     observations,
 )
 from morphobricks_preprocessing.image_check_limits import LIGHT_FEWEST
 from morphobricks_preprocessing.preview_render import png_pixels
 from morphobricks_preprocessing.report_kit import esc
-from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_illumination import (
     NO_ROOM,
-    illumination_overview,
+    _picture,
     light_card,
-    light_text,
+    light_part,
 )
+from morphobricks_preprocessing.report_page_sections import is_note
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import resume
 from morphobricks_preprocessing.run.modes import RunMode
-from report_page_fixtures import render_page
+from report_page_fixtures import render_page, row_of, section_of
 from tiff_tree import write_data
 
 SIDE = 192
@@ -120,12 +120,30 @@ def test_the_known_light_is_found_and_nothing_else(pattern, uneven, shadow, coun
         return
     assert found["status"] == light.ASSESSED and found["images_used"] == 40
     assert (found["uneven"], found["shadow"]) == (uneven, shadow)
-    assert ("picture" in found) == (uneven or shadow)
+    assert "picture" in found  # shown also when nothing is found
     if uneven:  # the corner tiles hold 0.53 to 0.6 of the light; the camera offset hides a little
         assert 0.5 < found["darkest_corner"] < 0.7
     if shadow:
         assert 0.25 < found["shadow_depth"] < 0.47  # the darkest place, noise included
         assert 0.012 < found["shadow_area"] < 0.035
+
+
+def test_only_the_darkest_corner_is_shown_when_nothing_is_found():
+    slight = 1 - 0.05 * (X**2 + Y**2)
+    images = [*group(FLAT, repeat="r1"), *group(slight, repeat="r2")]
+    even, darker = illumination_data(images)["groups"]
+    assert not (light.flagged(even) or light.flagged(darker))
+    assert "picture" not in even and "picture" in darker
+
+
+def test_each_corner_of_the_picture_says_its_brightness_with_the_darkest_as_recorded():
+    found = only(group(VIGNETTE))
+    corners = corner_values(found)
+    assert set(corners) == {"top left", "top right", "bottom left", "bottom right"}
+    assert min(corners.values()) == found["darkest_corner"] and corner_values({}) == {}
+    shown = _picture({**found, "repeat_group": "r1", "channel": "DNA"})
+    assert shown.count('class="number corner') == 4 == shown.count(" low")
+    assert f">{100 * found['darkest_corner']:.0f} %<" in shown
 
 
 def test_the_picture_shows_the_shadow_where_it_is():
@@ -149,7 +167,7 @@ def test_with_ten_to_29_images_only_uneven_light_is_judged(images):
         found = only(group(pattern, images=images))
         assert (found["status"], found["uneven"]) == (light.ASSESSED, uneven)
         assert found["shadow"] is found["shadow_area"] is found["shadow_depth"] is None
-        assert ("picture" in found) == uneven
+        assert "picture" in found
 
 
 def test_corners_between_the_two_limits_are_named_only_from_30_images():
@@ -173,7 +191,7 @@ def test_a_group_of_few_images_is_worded_without_a_word_on_shadows_found_or_not(
     for pattern in (FLAT, VIGNETTE):
         data = illumination_data([*group(pattern, images=12), *many])
         page = SimpleNamespace(run_report={FIELD: data}, manifest=SimpleNamespace(files=()))
-        shown, lines = illumination_overview(page).card, "\n".join(light_lines({FIELD: data}))
+        shown, lines = light_part(page).details, "\n".join(light_lines({FIELD: data}))
         assert esc(FEW_IMAGES) in shown and FEW_IMAGES in lines
         assert "not judged" in shown and NOTHING not in lines and esc(NOTHING) not in shown
         assert (NOTHING_SOME in lines) == (pattern is FLAT)
@@ -317,7 +335,7 @@ def with_page(out, root):
 
 def card(out, root):
     inputs = recorded_page_inputs(out, root, ((), (None, "")))
-    return illumination_overview(inputs).card
+    return section_of(inputs, "light")
 
 
 @pytest.fixture(scope="module")
@@ -359,11 +377,12 @@ def test_the_page_holds_the_card_and_leaves_its_picture_out_last(ran, monkeypatc
     root, out, _ = ran
     page = (out / "report.html").read_text(encoding="utf-8")
     assert page.count('id="light"') == 1
-    assert page.index('id="light"') < page.index('id="details"')
+    assert page.index('id="alike"') < page.index('id="light"') < page.index('id="focus"')
     inputs = recorded_page_inputs(out, root, ((), (None, "")))
     full = render_page(inputs, ())
     assert not any(p.png for p in inputs.pictures.values()) and 'alt="Repeat r1' in full
-    monkeypatch.setattr(report_page, "NOTEBOOK_BYTES", len(full.encode()) - 1)
+    monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", len(full.encode()) - 1)
+    monkeypatch.setattr(report_page, "PICTURE_ROOM", 0)  # else its text is made shorter first
     small = render_page(inputs, ())
     assert 'alt="Repeat r1' not in small and NO_ROOM in small
     assert len(small.encode()) < len(full.encode())
@@ -386,7 +405,7 @@ def test_a_report_of_an_older_version_opens_and_says_not_assessed(tmp_path):
     (out / REPORT_FILENAME).write_text(json.dumps(data), encoding="utf-8")
     RunInputs.open(out)
     check_masks(out)
-    assert NOT_IN_RUN in card(out, root)
+    assert "this run holds no check of the light" in card(out, root)
     again = run_described(root, output_folder=out)  # nothing read, nothing to take over
     assert again.written and again.read == ()
     (entry,) = report(out)[FIELD]["groups"]
@@ -441,18 +460,14 @@ def test_the_finding_is_a_card_near_the_top_and_in_both_summaries(ran, monkeypat
     inputs = with_page(out, root)
     page = render_page(inputs, ())
     title = "A fixed shadow: the sample looks dimmer at some places of the image"
-    todo = page[page.index('id="todo"') : page.index('id="checked"')]
-    assert title in todo
-    checked = page[page.index('id="checked"') : page.index('id="action-1"')]
-    assert "A fixed shadow in 1 repeat, which can change the intensities you measure" in checked
-    line = page[page.index("What was found:") : page.index('id="todo"')]
-    assert "a fixed shadow in 1 repeat" in line
+    assert title in page[page.index('id="first"') : page.index('id="read"')]
+    assert title in section_of(inputs, "light").partition("<details")[0]
     (found,) = light_card(inputs)
-    assert found.kind == "check" and "repeat r1" in found.found
+    assert not is_note(found) and "repeat r1" in found.found
     assert "If this is the light, what lies at a dark place looks dimmer than it is" in found.found
     assert "If it is the sample, the pattern is real." in found.found
     assert "flat-field" in " ".join(found.steps)
-    assert next(a for a in actions(inputs, ()) if a.kind == "check") == found
+    assert found in [a for _, a in row_of(inputs, "light").warned]
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1000)
     tiny = render_page(inputs, ())
     ids = set(re.findall(r'id="([^"]+)"', tiny))
@@ -479,10 +494,9 @@ def test_a_stopped_report_with_the_key_is_refused_as_without_it(ran, tmp_path):
 def test_nothing_found_is_said_only_for_what_was_assessed():
     clean = SimpleNamespace(run_report={FIELD: illumination_data(group(FLAT))})
     few = SimpleNamespace(run_report={FIELD: illumination_data(group(FLAT, images=5))})
-    assert esc(NOTHING) in illumination_overview(clean).card
-    assert esc(LIMITS[0]) in illumination_overview(clean).card
+    assert esc(NOTHING) in light_part(clean).details
+    assert esc(LIMITS[0]) in light_part(clean).details
     assert set(WHY) == light.REASONS
-    assert esc(NOTHING) not in illumination_overview(few).card
-    assert "fewer than 10 images" in illumination_overview(few).card
+    assert esc(NOTHING) not in light_part(few).details
+    assert "fewer than 10 images" in light_part(few).details
     assert light_card(clean) == light_card(few) == []
-    assert light_text(clean) == NOTHING and "fewer than 10 images" in light_text(few)

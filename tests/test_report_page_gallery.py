@@ -2,10 +2,13 @@
 
 import re
 from dataclasses import replace
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from morphobricks_preprocessing import report_page_legends as legends
+from morphobricks_preprocessing.image_checks_model import Flag
 from morphobricks_preprocessing.report_kit_style import CSS
 from morphobricks_preprocessing.report_page_gallery import (
     Shown,
@@ -14,7 +17,9 @@ from morphobricks_preprocessing.report_page_gallery import (
     pictures_legend,
 )
 from morphobricks_preprocessing.report_page_marks import csv_text
+from morphobricks_preprocessing.report_page_mask_shots import object_window
 from morphobricks_preprocessing.report_page_model import NO_REPEATS, DrawnMask, Picture, Shot
+from morphobricks_preprocessing.report_page_pair import pair_figure, pair_shots
 
 
 @pytest.mark.parametrize(
@@ -23,34 +28,35 @@ from morphobricks_preprocessing.report_page_model import NO_REPEATS, DrawnMask, 
 )
 def test_the_scale_bar_has_the_length_it_says(across, said, width):
     shot = Shot("k", "a.tif", ("c",))
-    shown = picture_html(Picture(shot, png=b"x", across=across), "a")
+    shown = picture_html(Shown(Picture(shot, png=b"x", across=across), "a"))
     assert f'style="width:{width}">{said}<' in shown
-    without = picture_html(Picture(shot, png=b"x"), "a")
+    without = picture_html(Shown(Picture(shot, png=b"x"), "a"))
     assert 'class="scale"' not in without and "no scale bar: pixel size not known" in without
     assert "no scale bar" not in shown
 
 
 def test_a_picture_names_its_channels_and_its_grey_range():
     one = Picture(Shot("k", "a.tif", ("D<NA",)), png=b"x", low=12.0, high=3400.5)
-    shown = picture_html(one, "a")
-    assert '<span class="channel" title="D&lt;NA">D&lt;NA</span>' in shown
+    shown = picture_html(Shown(one, "a"))
+    assert '<span class="channel">D&lt;NA</span>' in shown
     assert "grey range 12 to 3,400" in shown
-    wide = picture_html(replace(one, low=6621.0, high=50730.0), "a")
+    wide = picture_html(Shown(replace(one, low=6621.0, high=50730.0), "a"))
     assert "grey range 6,621 to 50,730" in wide  # the page's own number(), no exponent
-    colour = picture_html(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a")
+    colour = picture_html(Shown(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a"))
     assert "red: DNA · green: ACTIN · blue: ER" in colour and "grey range" not in colour
-    slide = picture_html(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a")
-    assert '">colour image</span>' in slide and "each colour stretched for display" in slide
-    absent = picture_html(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a")
+    slide = picture_html(Shown(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a"))
+    assert '<span class="channel">colour image</span>' in slide
+    assert "each colour stretched for display" in slide
+    absent = picture_html(Shown(Picture(Shot("k", "a.tif", ("DNA",)), reason="gone"), "a"))
     assert 'class="channel"' not in absent and "no scale bar" not in absent
 
 
-def test_a_long_channel_name_takes_one_line_on_a_dark_band():
+def test_a_long_channel_name_is_shown_whole_on_a_dark_band():
     name = "a" * 73
-    shown = picture_html(Picture(Shot("k", "a.tif", (name,)), png=b"x"), "a")
-    assert f'<span class="channel" title="{name}">{name}</span>' in shown  # whole on hover
+    shown = picture_html(Shown(Picture(Shot("k", "a.tif", (name,)), png=b"x"), "a"))
+    assert f'<span class="channel">{name}</span>' in shown
     (rule,) = re.findall(r"\n\.channel \{([^}]*)\}", CSS)
-    for part in ("white-space: nowrap", "text-overflow: ellipsis", "background: rgba(0, 0, 0,"):
+    for part in ("overflow-wrap: anywhere", "max-width: 100%", "background: rgba(0, 0, 0,"):
         assert part in rule
 
 
@@ -62,11 +68,12 @@ def _shown(title, channel="DNA", low=1.0, across=100.0, masks=(), hot=False):
 def test_the_legend_of_pictures_names_only_what_is_drawn():
     pair = [_shown("ctrl", hot=True), _shown("drug")]
     said = pictures_legend("Two images", pair, "Look.", "all is well.")
-    assert "Look. Orange frame: an image that the card is about." in said
+    assert "Look. Pictures of one channel share one display range" in said
+    assert "compared. Orange frame: an image that a check names." in said
     assert "In order: ctrl, drug. Channel: DNA. Display range 1 to 900" in said
     assert "the same for all images. Scale bar, 20 µm." in said and "outlines" not in said
     other = pictures_legend("Two images", [_shown("ctrl"), _shown("drug", low=5.0, across=None)])
-    assert "Orange frame" not in other
+    assert "Orange frame" not in other and "Each picture has its own display range" in other
     assert (
         "Each image has its own display range (1 to 900; 5 to 900). Scale bar, 20 µm; none where"
         in other
@@ -146,3 +153,76 @@ def test_every_legend_of_a_plot_says_that_no_test_was_made():
     assert "Red circles" in drawn[0] and "Red circles" not in legends.points("T", {("A", "r"): 1})
     assert "three images or more" in drawn[1] and "n = 2 to 3 biological repeats" in drawn[3]
     assert "biological repeats were not described" in drawn[6]
+
+
+def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_channel():
+    one, two = "DNA", "ACTIN"
+    flags = [Flag((f"{i}.tif",), c, typical="a.tif") for i, c in enumerate((one, two, one, two))]
+    planned = pair_shots(None, "unlike", flags)
+    assert [s.key for s in planned] == [
+        "unlike-0",
+        "unlike-typical",
+        "unlike-1",
+        "unlike-typical-1",
+        "unlike-2",
+        "unlike-3",
+    ]
+    assert [s.key for s in planned if s.lead] == ["unlike-typical", "unlike-typical-1"]
+    assert {(s.group, s.channels) for s in planned} == {
+        ("unlike-DNA-0", (one,)),
+        ("unlike-ACTIN-1", (two,)),
+    }
+    made = {s.key: Picture(s, png=b"x", low=1.0, high=9.0) for s in planned}
+    said = [(flag, f"{flag.channel}: score") for flag in flags]
+    figure, legend = pair_figure(
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "unlike", said
+    )
+    assert figure.count("<strong>A typical one") == 2
+    assert "Pictures of one channel share one display range" in legend and "1 to 9," in legend
+    made["unlike-1"] = replace(made["unlike-1"], low=2.0)  # a page of an earlier run: not one range
+    _, other = pair_figure(
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "unlike", said
+    )
+    assert "share one display range" not in other and "has its own display range" in other
+    for key in ("unlike-1", "unlike-typical-1", "unlike-3"):  # one range for each channel
+        made[key] = replace(made[key], low=5.0)
+    _, both = pair_figure(
+        SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=())), "unlike", said
+    )
+    assert "One display range for each channel (DNA, 1 to 9; ACTIN, 5 to 9)." in both
+    assert "Pictures of one channel share one display range" in both
+
+
+def test_the_picture_of_outlines_moves_to_a_whole_object():
+    labels = np.zeros((100, 100), int)
+    labels[80:90, 5:15] = 1  # none in the middle: the nearest one, inside the image
+    assert object_window(labels, (40, 40)) == (60, 0, False)
+    labels[45:55, 45:55] = 2
+    assert object_window(labels, (40, 40)) is None  # the middle holds a whole one
+    labels[45:55, 45:55] = 0
+    labels[:, 48:52] = 3  # only crosses the middle
+    assert object_window(labels, (40, 40)) is not None
+    assert object_window(np.zeros((9, 9), int), (4, 4)) is None
+
+
+def test_each_named_image_stands_beside_a_typical_one_of_its_own_repeat():
+    """One channel, two repeats: caption, file and repeat agree."""
+    flags = [Flag((f"A/{r}/bad.tif",), "DNA", typical=f"A/{r}/good_{r}.tif") for r in ("r1", "r2")]
+    shots = {s.key: s for s in pair_shots(None, "unlike", flags)}
+    assert [s.path for k, s in shots.items() if "typical" in k] == [f.typical for f in flags]
+    files = [
+        SimpleNamespace(relative_path=p, labels=("A", p.split("/")[1], "single"))
+        for f in flags
+        for p in (f.images[0], f.typical)
+    ]
+    page = SimpleNamespace(
+        pictures={k: Picture(s, png=b"x", low=1.0, high=9.0) for k, s in shots.items()},
+        manifest=SimpleNamespace(files=files),
+        condition=str,
+        repeat=lambda _, folder: folder,
+        place=lambda labels: labels,
+    )
+    figure, _ = pair_figure(page, "unlike", [(flag, "") for flag in flags])
+    captions = [c for c in re.findall("<figcaption>(.*?)</figcaption>", figure) if "typical" in c]
+    assert [("good_r1.tif" in c, "A, r1" in c) for c in captions] == [(True, True), (False, False)]
+    assert "good_r2.tif" in captions[1] and "A, r2" in captions[1]

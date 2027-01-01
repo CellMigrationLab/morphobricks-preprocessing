@@ -36,10 +36,18 @@ from morphobricks_normalization.issues import (
 from morphobricks_normalization.summaries import ImageSummary
 
 from ._report_text import texts
+from .he_tissue_glass import NEARLY_ALL, UNSURE
 from .he_tissue_share import GLASS_FROM, RULE, TissueShare
 from .image_qc_table import QcRow
 from .image_type import RGB
-from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, IntensityReport
+from .intensity import (
+    GLASS_UNSURE,
+    NEARLY_ALL_TISSUE,
+    NO_GLASS,
+    SATURATED_SIGNAL,
+    TISSUE_MOSTLY_LOST,
+    IntensityReport,
+)
 from .report_limits import ReportLimits
 from .validation import told
 
@@ -203,7 +211,8 @@ def with_signal(report: IntensityReport, data: Mapping | None) -> IntensityRepor
         if i.code in _COMPARED
     ]
     lost = _lost(summaries, images, report.settings.min_images, data["tissue"]["limit"])
-    return replace(report, summaries=summaries, issues=(*compared, *lost, *kept), tissue=True)
+    issues = *compared, *lost, *_glass_issues(images), *kept
+    return replace(report, summaries=summaries, issues=issues, tissue=True)
 
 
 def _stained(summary: ImageSummary, found: Mapping) -> ImageSummary:
@@ -266,6 +275,22 @@ def _lost(
                     "unsure": "" if images[path]["glass_found"] is True else say("unsure_glass"),
                 }
                 issues.append(_issue(TISSUE_MOSTLY_LOST, path, **values))
+    return issues
+
+
+def _glass_issues(images: Mapping[str, Mapping]) -> list[Issue]:
+    """Return a warning per image whose glass, and so its tissue, may be wrong.
+
+    From the recorded values, by the limits of the tissue mask (:mod:`.he_tissue_glass`).
+    """
+    issues = []
+    for path, found in images.items():
+        if found["tissue_fraction"] >= NEARLY_ALL:
+            issues.append(_issue(NEARLY_ALL_TISSUE, path, share=100 * found["tissue_fraction"]))
+        if found["glass_found"] is False:
+            issues.append(_issue(NO_GLASS, path))
+        if found["glass_found"] == UNSURE:
+            issues.append(_issue(GLASS_UNSURE, path))
     return issues
 
 

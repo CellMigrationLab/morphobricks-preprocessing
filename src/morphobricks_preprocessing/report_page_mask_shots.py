@@ -289,6 +289,34 @@ def edge_window(inside: np.ndarray, size: tuple[int, int]) -> tuple[int, int, bo
     return int(row), int(column), bool(0 < full[row, column] < high * wide)
 
 
+def middle(height: int, width: int, high: int, wide: int) -> tuple[int, int, int, int]:
+    """Return the bounds ``(y0, y1, x0, x1)`` of ``high`` × ``wide`` pixels in the middle."""
+    y, x = (height - high) // 2, (width - wide) // 2
+    return y, y + high, x, x + wide
+
+
+def object_window(labels: np.ndarray, size: tuple[int, int]) -> tuple[int, int, bool] | None:
+    """Return the ``(row, column, False)`` of a window of ``size`` around one whole object.
+
+    None when the window in the middle of the plane holds a whole one already, or there is none.
+    The object is the one nearest to the middle.
+    """
+    high, wide = (min(n, of) for n, of in zip(size, labels.shape, strict=True))
+    top, left = ((of - n) // 2 for n, of in zip((high, wide), labels.shape, strict=True))
+    seen = labels[top : top + high, left : left + wide]
+    cut = np.concatenate((seen[0], seen[-1], seen[:, 0], seen[:, -1]))
+    if np.setdiff1d(seen, np.append(cut, 0)).size or not labels.any():
+        return None
+    rows, columns = np.nonzero(labels)
+    numbers, counts = np.unique(labels[rows, columns], return_counts=True)
+    order = np.searchsorted(numbers, labels[rows, columns])
+    y, x = (np.bincount(order, at) / counts for at in (rows, columns))
+    near = np.argmin((y - labels.shape[0] / 2) ** 2 + (x - labels.shape[1] / 2) ** 2)
+    row = min(max(0, round(y[near] - high / 2)), labels.shape[0] - high)
+    column = min(max(0, round(x[near] - wide / 2)), labels.shape[1] - wide)
+    return int(row), int(column), False
+
+
 __all__ = [
     "COLOURS",
     "CONTRAST",
@@ -307,4 +335,6 @@ __all__ = [
     "mask_channel",
     "mask_files",
     "mask_shots",
+    "middle",
+    "object_window",
 ]

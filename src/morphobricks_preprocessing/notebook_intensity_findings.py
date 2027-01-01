@@ -8,7 +8,7 @@ The titles and labels of each check are ``notebook_plots``'s.
 from __future__ import annotations
 
 import html
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 from morphobricks_normalization.issues import Issue
 
@@ -16,13 +16,10 @@ from . import notebook_style as ui
 from .notebook_options import _CHECK_LABELS
 
 
-def issues_table_html(issues: Sequence[Issue], channel_name: Callable[[str], str] = str) -> str:
+def issues_table_html(issues: Sequence[Issue]) -> str:
     """Return a table, one row per issue: check, channel, images or repeats, what was found."""
     rows = [["Check", "Channel", "Image or biological repeat", "What was found"]]
-    rows += [
-        [_CHECK_LABELS[i.code], channel_name(i.channel), ", ".join(i.items), i.message]
-        for i in issues
-    ]
+    rows += [[_CHECK_LABELS[i.code], str(i.channel), ", ".join(i.items), i.message] for i in issues]
     return ui.table(rows)
 
 

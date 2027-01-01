@@ -18,24 +18,10 @@ images_aria = "{channel} {measure} of every image, by condition and repeat"
 time_point = "time point {time}"
 over_time = "<strong>{channel} over time</strong>"
 brightness_time_point = "{channel}: brightness at each time point"
-middle_other_images = "the middle of the other images"
-shown_below = "shown below"
-others = "the others"
-bars = """
-Each bar is one image, the strongest
-first: how many times brighter or dimmer it is, in the channel where it differs most. Point at a bar
-to see which."""
-bars_axis = "times brighter or dimmer than the images it is compared with"
-bars_cut = " The tallest bars are cut at {fold:.2g}×."
-no_ratio_images = """
- {without:,} {without:image/images} without a ratio: a value is 0 or below, or both are close to
-zero."""
-bars_left_out = " The first {n} of {total} images."
-bars_aria = "How far each image is from the others of its repeat"
 or_brightest = " or the brightest pixels, whichever differs more"
 folds = """
 Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle
-brightness{measured}. The darker the blue, the larger the difference. Bold: flagged, from
+brightness{measured}. The stronger the colour, the larger the difference. Bold: flagged, from
 {limit}-fold.{blank}{intensity}"""
 folds_blank = " –: not compared; point at the square to see why."
 whichever = "{median} or {high}, whichever differs more"
@@ -47,7 +33,7 @@ map_too_large = "Not drawn: over {max_squares:,} squares. The values are in plan
 brighter_middle_image_condition = """
 brighter than the middle image of its condition (ends: {end:.1f}× or more)"""
 map_whole = ", and {n:,} {n:image/images} as a whole"
-map_table = " of the {n} in the table at the top"
+map_table = " of the {n} flagged"
 flagged_check = "flagged by a check"
 map_aria = "{channel}: every image against its condition"
 map_title = "{channel}: {measure} of each image, compared within each condition"
@@ -55,7 +41,6 @@ per_block = " {counts} {counts:image/images} in each block of squares."
 map_no_colour = """
  No colour for {plain:,} {plain:image/images}: under {near_zero_limit:g} grey levels, like the
 middle of the condition, a ratio says nothing."""
-map_scroll = " Scroll the map sideways to see all of it."
 map_how = """
 Each square is one image{beside}; its colour is its ratio to the middle image of its condition. Grey:
 about the same.{one}{blank}{framed}{own}{each}"""
@@ -79,3 +64,16 @@ map_blank = " Empty with a dashed line: no ratio."
 square = "{what} {value}: {fold:.2f}× its condition's middle"
 square_none = "no value: {what}"
 square_few = "{what} {value}: too few grey levels to compare"
+films_named = "named by a check"
+films_others = "the other films"
+time_step = " (every {step})"
+films_aria = "{channel}: brightness of each film over time"
+films_axis = "brightest pixels (grey levels)"
+films_how = """
+Each line is one film: the brightest pixels (the 99.8th percentile) at each time point. Point at a line
+to see which film it is."""
+films_legend = """
+**{channel}: brightness of each film over time.** Each line is one film: the 99.8th percentile of all pixels
+of {channel} at each time point. Orange, films named by a check; grey, the others. n = {n} {n:film/films}{drawn}.
+No statistical test was performed."""
+films_drawn = " ({shown} drawn)"

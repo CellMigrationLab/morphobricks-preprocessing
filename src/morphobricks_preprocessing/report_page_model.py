@@ -35,7 +35,6 @@ from .mask_follow import Follows
 from .mask_scan import MaskReport
 from .notebook_values import natural_key
 from .plane_copies import ChannelCopies
-from .report_kit import answer_html, esc, reading_html
 from .report_limits import ReportLimits
 from .zero_cut import ZeroCut
 
@@ -144,11 +143,14 @@ class Shot:
     """One picture the page wants (:mod:`.report_page_shots` plans them, purely).
 
     ``channels`` is one channel ID, or the three of a colour image. The pictures of one
-    ``group`` share their grey range. ``centre`` shows the middle of the plane instead of all
-    of it. ``t`` is the time point shown, counted from 0 (0 in an image without any).
+    ``group`` share their grey range: that of the ones that ``lead``, or of all of them.
+    ``centre`` shows the middle of the plane instead of all of it. ``t`` is the time point
+    shown, counted from 0 (0 in an image without any).
     ``side`` is the picture's long side at most, ``within`` (0: no limit) the source
     pixels read on each side of the middle of the plane at most. ``numbered`` writes the
-    numbers of its first mask's objects on it (tissue cores).
+    numbers of its first mask's objects on it (tissue cores). ``cut`` colours what is at this
+    value or above, or, when it is 0, at 0 or below (pixels cut off). The pictures of one ``unit``
+    (its ``group`` when empty) stay on the page or leave it together.
     """
 
     key: str
@@ -161,6 +163,9 @@ class Shot:
     within: int = 0
     t: int = 0
     numbered: bool = False
+    cut: float | None = None
+    lead: bool = False
+    unit: str = ""
 
 
 @dataclass(frozen=True)
@@ -220,9 +225,9 @@ class StackPictures:
 
 @dataclass(frozen=True)
 class About:
-    """What a card's finding is, as data (:mod:`.report_findings`); folders and paths as recorded.
+    """What a finding is, as data (:mod:`.report_findings`); folders and paths as recorded.
 
-    ``code`` is its stable short code and ``images`` the images the card names. ``conditions`` are
+    ``code`` is its stable short code and ``images`` the images it names. ``conditions`` are
     the condition folders it concerns; None: those of ``images`` and of ``paths``, other files or
     images it is about without naming them as such; the whole run when there is none of these.
     ``pairs`` are for :mod:`.report_page_causes`, where one name is not enough: an image and its
@@ -240,50 +245,64 @@ class About:
 
 @dataclass(frozen=True)
 class Action:
-    """One thing to look at: ``kind`` is a :data:`.report_kit.CHIPS` kind.
+    """One finding: ``found`` says what was found, ``steps`` what to do, in order (plain text).
 
-    ``found`` says what was found, ``steps`` what to do, in order (plain text), ``body`` is
-    markup (plots, pictures, lists) and ``sections`` the page's sections it answers for.
-    ``short`` is the finding in a few words, for the one line of the first card; ``compare`` is
-    False for what cannot look like a difference between conditions. ``about`` says as data what
-    the finding is; every card to solve before conditions are compared has it. ``causes`` are the
-    cards it may come from (:mod:`.report_page_causes`): the place of each in the page's list, from
-    1, and the images or masks that both name.
+    ``figure`` is markup for the page itself, ``body`` markup for its details (plots, lists,
+    tables). ``about`` says as data what the finding is: its code gives the section it is shown in
+    and whether it is a warning or a note (:data:`.report_page_sections.SECTIONS`); an ``error`` is
+    never a note. ``compare`` is False for what cannot look like a difference between conditions.
+    ``causes`` are the findings it may come from (:mod:`.report_page_causes`): the number of each
+    in the page's list, from 1, and the images or masks that both name.
     """
 
-    kind: str
     title: str
     found: str
     steps: tuple[str, ...]
+    about: About
     body: str = ""
-    sections: tuple[str, ...] = ()
-    short: str = ""
+    figure: str = ""
     compare: bool = True
-    about: About | None = None
+    error: bool = False
     causes: tuple[tuple[int, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
-class Overview:
-    """One card with figures: its ``title`` is a question and ``answer`` the short answer.
+class Coverage:
+    """How much a question was looked at: ``done`` of ``total`` ``unit``s, and ``why`` not all.
 
-    ``body`` is markup; ``how`` and ``assumes`` are folded below it.
+    With a ``total`` of 0 the run holds nothing the question is about. ``partly``: of several
+    checks, one could look at more than ``done``, which is what all of them looked at. ``off``: no
+    image of this kind is ever checked for it, so the page has one line on it and no section.
+
+    ``parts`` are the checks of the section that were made, by their key in ``sections.toml``: only
+    these are named; None is all of them. ``unmade`` says what could not be looked for at all, or
+    not everywhere: then there is no tick. ``where`` ends what is said of a check made in part.
     """
 
-    key: str
-    title: str
-    answer: str
-    body: str
-    how: str = ""
-    assumes: str = ""
+    done: int
+    total: int
+    why: tuple[str, ...] = ()
+    unit: str = "image"
+    partly: bool = False
+    off: bool = False
+    parts: tuple[str, ...] | None = None
+    unmade: tuple[str, ...] = ()
+    where: str = ""
 
-    @property
-    def card(self) -> str:
-        """The question, the answer, the figures, then how to read them (markup)."""
-        return (
-            f'<section class="card overview" id="{self.key}"><h2>{esc(self.title)}</h2>'
-            f"{answer_html(self.answer)}{self.body}{reading_html(self.how, self.assumes)}</section>"
-        )
+
+@dataclass(frozen=True)
+class Part:
+    """What one section shows besides its findings: ``answer`` in words, the rest as markup.
+
+    ``figure`` is on the page with its ``legend``, ``details`` are folded. ``clear`` replaces the
+    sentence that nothing was found, where that alone would mislead.
+    """
+
+    answer: str = ""
+    figure: str = ""
+    legend: str = ""
+    details: str = ""
+    clear: str = ""
 
 
 @dataclass(frozen=True)
@@ -380,6 +399,11 @@ class PageInputs:
     stacks: StackPictures = field(default_factory=StackPictures)
     follows: Follows = field(default_factory=Follows)
     limits: ReportLimits = field(default_factory=ReportLimits)
+
+    @cached_property
+    def kept(self) -> dict[str, object]:
+        """What is worked out once for a page and asked for by several sections, by name."""
+        return {}
 
     @cached_property
     def repeat_names(self) -> dict[tuple[str, str], str]:
@@ -509,12 +533,14 @@ __all__ = [
     "UNAVAILABLE",
     "About",
     "Action",
+    "Coverage",
     "Curve",
     "DrawnMask",
     "Findings",
     "MaskFileState",
     "MaskPage",
     "PageInputs",
+    "Part",
     "Picture",
     "RepeatGroups",
     "Shot",

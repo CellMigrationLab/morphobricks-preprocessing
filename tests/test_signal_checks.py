@@ -20,6 +20,7 @@ from morphobricks_preprocessing.image_qc import histogram_metrics
 from morphobricks_preprocessing.image_qc_table import QcRow
 from morphobricks_preprocessing.intensity import (
     CHECK_TITLES,
+    GLASS_CODES,
     IMAGE_CODES,
     INTENSITY_CODES,
     check_intensities,
@@ -309,6 +310,28 @@ def test_the_recorded_values_give_the_findings_again_and_another_version_none():
     assert replace(with_signal(plain, read), tissue=False) != plain
 
 
+@pytest.mark.parametrize(
+    ("share", "glass", "codes"),
+    [
+        (0.95, True, ["nearly_all_tissue"]),
+        (0.94, True, []),
+        (0.5, False, ["no_glass_found"]),
+        (0.5, "unsure", ["glass_not_sure"]),
+        (1.0, False, ["nearly_all_tissue", "no_glass_found"]),
+    ],
+)
+def test_a_doubtful_glass_is_a_warning_from_the_recorded_values(share, glass, codes):
+    images = cores([0.6, 0.6])
+    records = [record(p, planes[0], RGB_IDS) for p, planes in images.items()]
+    plain = check_intensities(records)
+    data = signal_data(plain.summaries, qc_rows(records), shares(images), colour=True,
+                       limits=ReportLimits())  # fmt: skip
+    data["tissue"]["images"][1].update(tissue_fraction=share, glass_found=glass)
+    found = [i for i in with_signal(plain, data).issues if i.code in GLASS_CODES]
+    assert [i.code for i in found] == codes
+    assert all(i.items == ("core1.tif",) and i.action for i in found)
+
+
 def test_every_code_has_a_title_and_marks_its_image():
     assert set(INTENSITY_CODES) <= set(CHECK_TITLES)
     assert {"saturated_signal", "tissue_mostly_lost"} <= set(IMAGE_CODES)
@@ -396,7 +419,7 @@ def test_the_page_of_colour_images_says_the_glass_is_no_finding(tmp_path):
     page = (result.output_folder / "report.html").read_text("utf-8")
     assert "Saturated signal in" not in page and "Do not compare how bright" not in page
     assert "the share of the stain itself" not in page
-    assert "bare, white glass" in page and "no image flagged" in page
+    assert "bare, white glass" in page and "(6 of 6 images)" in page
 
 
 @pytest.mark.parametrize("dtype", [np.uint8, np.uint16])

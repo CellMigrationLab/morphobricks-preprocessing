@@ -12,6 +12,7 @@ no cause is stated.
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from statistics import median
@@ -25,8 +26,8 @@ from ._report_text import texts
 from .channel_identity_model import ChannelFinding
 from .intensity import IntensityReport
 from .report_limits import ReportLimits
-from .report_page_model import About, PageInputs
-from .report_page_repeats import HIGH, MEDIAN, by_measurement, dimmest_repeat, percentile_name
+from .report_page_model import NO_REPEATS, About, PageInputs
+from .report_page_repeats import HIGH, MEDIAN, always_apart, by_measurement, percentile_name
 
 say = texts("common")
 
@@ -58,9 +59,10 @@ def near_zero(limits: ReportLimits, summary: ImageSummary, *values: float) -> bo
 class SharedShift:
     """One channel whose repeats differ the same way in every condition compared.
 
-    ``repeat`` is the dimmest repeat's declared ID; ``statistic`` the measurement it differs
-    most in and ``comparisons`` its comparisons, one per condition; ``statistics`` every
-    measurement in which the same is found.
+    ``repeat`` is the declared ID of the repeat that stands apart, ``brighter`` or dimmer than the
+    others; ``statistic`` is the measurement it differs most in and
+    ``comparisons`` its comparisons, one per condition; ``statistics`` every measurement in which
+    the same is found.
     """
 
     channel: str
@@ -68,6 +70,7 @@ class SharedShift:
     statistic: str
     comparisons: tuple[RepeatComparison, ...]
     statistics: tuple[str, ...]
+    brighter: bool = False
 
     def ends(self) -> tuple[RepeatComparison, RepeatComparison]:
         """Return the comparisons with the smallest and the largest ratio."""
@@ -76,20 +79,24 @@ class SharedShift:
 
 
 def shared_shifts(inputs: PageInputs, intensity: IntensityReport) -> list[SharedShift]:
-    """Return the differences named in every condition compared, with the same dimmest repeat.
+    """Return the differences named in every condition compared, the same repeat apart in each.
 
-    Two or more conditions must have been compared; the largest difference first.
+    By :func:`.report_page_repeats.apart`. Two or more conditions must have been compared; the
+    largest difference first.
     """
-    found: dict[tuple[str, str], dict[str, list[RepeatComparison]]] = {}
+    found: dict[tuple[str, tuple[str, bool]], dict[str, list[RepeatComparison]]] = {}
+    limit = intensity.settings.repeat_fold_limit
     for (channel, statistic), compared in by_measurement(intensity).items():
-        repeat = dimmest_repeat(inputs, compared)
-        if len(compared) > 1 and repeat and all(map(intensity.is_named, compared)):
-            found.setdefault((channel, repeat), {})[statistic] = compared
+        one = always_apart(inputs, compared, limit)
+        if len(compared) > 1 and one and all(map(intensity.is_named, compared)):
+            found.setdefault((channel, one), {})[statistic] = compared
     shifts = []
-    for (channel, repeat), measured in found.items():
+    for (channel, (repeat, brighter)), measured in found.items():
         most = max(sorted(measured), key=lambda s: median(c.fold or 0.0 for c in measured[s]))
         shifts.append(
-            SharedShift(channel, repeat, most, tuple(measured[most]), tuple(sorted(measured)))
+            SharedShift(
+                channel, repeat, most, tuple(measured[most]), tuple(sorted(measured)), brighter
+            )
         )
     return sorted(shifts, key=lambda s: (-(s.ends()[1].fold or 0.0), s.channel))
 
@@ -97,13 +104,24 @@ def shared_shifts(inputs: PageInputs, intensity: IntensityReport) -> list[Shared
 def other_differences(
     intensity: IntensityReport, shifts: Sequence[SharedShift]
 ) -> list[RepeatComparison]:
-    """Return the named differences between repeats that no shared shift covers."""
+    """Return the named differences between repeats that no shared shift covers.
+
+    A shared shift covers its channel in both measures where the same repeat stands apart the
+    same way: one finding, not two.
+    """
     covered = {(s.channel, statistic) for s in shifts for statistic in s.statistics}
-    return [
-        c
-        for c in intensity.comparisons
-        if intensity.is_named(c) and (c.channel, c.statistic) not in covered
-    ]
+    known = {
+        (c.channel, c.condition, c.highest if s.brighter else c.lowest, s.brighter)
+        for s in shifts
+        for c in s.comparisons
+    }
+
+    def told(c: RepeatComparison) -> bool:
+        where = c.channel, c.condition
+        ends = {(*where, c.lowest, False), (*where, c.highest, True)}
+        return (c.channel, c.statistic) in covered or bool(ends & known)
+
+    return [c for c in intensity.comparisons if intensity.is_named(c) and not told(c)]
 
 
 AT_MOST, AT_LEAST = say("bounds")
@@ -202,13 +220,12 @@ def _named_in(intensity: IntensityReport) -> dict[str, dict[str, set[str]]]:
 
 
 def _others_middle(
-    intensity: IntensityReport, summary: ImageSummary, channel: str, statistic: str
+    others: Sequence[ImageSummary], channel: str, statistic: str
 ) -> tuple[float | None, bool]:
-    """Return the median of the other images' values in the same repeat; None without any.
+    """Return the median of the ``others``' values, images of the same repeat; None without any.
 
     With True when it is a lowest estimate: it would be higher without the saturated values.
     """
-    others = same_repeat(intensity, summary)
     pairs = [(s, v) for s in others if (v := recorded_value(s, channel, statistic)) is not None]
     if not pairs:
         return None, False
@@ -220,6 +237,12 @@ def _full(summary: ImageSummary, value: float) -> bool:
     """Return True for the highest value the image's pixel type holds: the true one is unknown."""
     dtype = np.dtype(summary.dtype)
     return dtype.kind in "iu" and value >= np.iinfo(dtype).max
+
+
+def warned_channels(inputs: PageInputs, intensity: IntensityReport) -> list[str]:
+    """Return the channels in which a check names a repeat, the most important first."""
+    first = [shift.channel for shift in shared_shifts(inputs, intensity)]
+    return first + [c for c in intensity.channel_ids if intensity.shifted_repeats(c)]
 
 
 def flagged_measures(intensity: IntensityReport, shifts: Sequence[SharedShift]) -> dict[str, str]:
@@ -257,11 +280,12 @@ def standing_out(intensity: IntensityReport) -> list[StandOut]:
     found = []
     for path, named in _named_in(intensity).items():
         summary, channels = by_path[path], tuple(sorted(named))
+        others = same_repeat(intensity, summary)
         measured = []
         for channel in channels:
             for statistic in sorted(named[channel]):
                 value = recorded_value(summary, channel, statistic)
-                middle, low = _others_middle(intensity, summary, channel, statistic)
+                middle, low = _others_middle(others, channel, statistic)
                 if value is not None and middle is not None:
                     full = _full(summary, value)
                     bound = "" if full == low else AT_LEAST if full else AT_MOST
@@ -282,34 +306,66 @@ def standing_out(intensity: IntensityReport) -> list[StandOut]:
     return sorted(found, key=lambda m: (-m.change, m.path))
 
 
-def set_apart(inputs: PageInputs) -> set[str]:
-    """Return the images that differ from their repeat, listed or not: no example is one of them.
-
-    The one home of this set: the pictures are planned with it, and the cards find them with it.
-    """
-    intensity = inputs.findings.intensity
-    found = set() if intensity is None else {i.path for i in standing_out(intensity)}
-    return found | set(inputs.findings.smaller)
-
-
 def repeats_about(found: Iterable[RepeatComparison]) -> About:
     """Return differences between repeats as data."""
     channels, conditions = zip(*((c.channel, c.condition) for c in found), strict=True)
     return About(REPEAT_INTENSITY_SHIFT, channels=channels, conditions=conditions)
 
 
-def explained_by(
-    finding: ChannelFinding, shifts: Sequence[SharedShift], inputs: PageInputs
-) -> bool:
-    """Return True when a channel only looks unlike itself where a shared shift says why.
+def explained_by(finding: ChannelFinding, differences: Iterable[RepeatComparison]) -> bool:
+    """Return True when a channel only looks unlike itself where its whole repeat differs.
 
-    It is of the shift's channel and repeat. A possible swap is never explained by a shift.
+    It is then of the dimmest or the brightest repeat of one of these ``differences``: the page
+    cannot say which of the two is the unusual one. A possible swap is never explained by one.
     """
-    condition, folder = finding.unit[0], finding.unit[1]
+    condition, repeat = finding.unit[0], finding.unit[1]
     return finding.code == UNLIKE_OTHERS and any(
-        finding.channel == s.channel and inputs.repeat(condition, folder) == s.repeat
-        for s in shifts
+        (finding.channel, condition) == (c.channel, c.condition) and repeat in (c.lowest, c.highest)
+        for c in differences
     )
+
+
+def _exchanged(inputs: PageInputs) -> set[tuple]:
+    """Return the wells or dishes in which channels look exchanged."""
+    identity = inputs.findings.identity
+    return {f.unit for f in (identity.findings if identity else ()) if f.code != UNLIKE_OTHERS}
+
+
+def exchanged_repeats(inputs: PageInputs) -> set[str]:
+    """Return the repeats in which channels look exchanged in half of the wells or dishes or more.
+
+    Fewer say nothing of the whole repeat: one nearly empty well can look like it.
+    """
+    swapped = Counter(inputs.place(unit)[1] for unit in _exchanged(inputs))
+    every = Counter(inputs.place(unit)[1] for unit in {f.labels for f in inputs.manifest.files})
+    return {repeat for repeat, n in swapped.items() if 2 * n >= every[repeat]}
+
+
+def beside_swaps(inputs: PageInputs) -> set[tuple]:
+    """Return the other wells or dishes of :func:`exchanged_repeats`.
+
+    They were probably imaged the same way, in every condition: not named, and not as expected.
+    """
+    repeats = exchanged_repeats(inputs) - {NO_REPEATS}
+    units = {f.labels for f in inputs.manifest.files}
+    return {u for u in units if inputs.place(u)[1] in repeats} - _exchanged(inputs)
+
+
+def unjudged(inputs: PageInputs) -> dict[str, tuple[int, int]]:
+    """Return the channels whose usual look is not known: how many wells differ, of how many.
+
+    The check takes most wells or dishes to be right. Where more than half of them look unlike the
+    others in a channel, there is no standard to judge that channel with.
+    """
+    identity = inputs.findings.identity
+    if identity is None:
+        return {}
+    left = {(n.unit, n.channel) for n in identity.not_checked}
+    units = {(s.unit, s.channel) for s in identity.signatures} - left
+    seen = Counter(channel for _, channel in units)
+    found = {(f.unit, f.channel) for f in identity.findings if f.code == UNLIKE_OTHERS}
+    odd = Counter(channel for _, channel in found)
+    return {c: (n, seen[c]) for c, n in sorted(odd.items()) if 2 * n > seen[c]}
 
 
 __all__ = [
@@ -318,6 +374,8 @@ __all__ = [
     "SharedShift",
     "StandOut",
     "UNLIKE_OTHERS",
+    "beside_swaps",
+    "exchanged_repeats",
     "explained_by",
     "flagged_measures",
     "near_zero",
@@ -325,8 +383,8 @@ __all__ = [
     "recorded_value",
     "repeats_about",
     "same_repeat",
-    "set_apart",
     "shared_shifts",
+    "unjudged",
     "standing_out",
     "unbound_fold",
 ]

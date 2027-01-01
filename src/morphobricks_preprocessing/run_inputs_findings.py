@@ -116,8 +116,9 @@ class FindingInputs:
     def report_findings(self) -> ReportFindings:
         """Return what the report page asks to solve first, and what it says was not checked.
 
-        Two parts: ``findings``, in the page's order, and ``not_checked``, the page's texts. No
-        finding means only that the checks that were made found nothing to solve first.
+        Three parts: ``findings``, in the page's order, ``not_checked``, the page's texts, and
+        ``others``, the page's findings that cannot look like a difference between conditions, and
+        its notes. No finding means only that the checks that were made found nothing.
 
         Raises
         ------

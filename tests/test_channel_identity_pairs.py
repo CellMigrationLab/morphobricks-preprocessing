@@ -58,8 +58,8 @@ def test_the_strongest_mutual_pair_is_chosen_not_the_first_name():
     messages = sorted(issue.message for issue in report.validation_issues())
     assert len(messages) == 2
     assert "channel A does not look like A" in messages[0] and "but like B" in messages[0]
-    assert "channels B and Cy look swapped" in messages[1]
-    assert "A and B look swapped" not in " ".join(messages)
+    assert "channels B and Cy look exchanged" in messages[1]
+    assert "A and B look exchanged" not in " ".join(messages)
 
 
 @pytest.mark.parametrize("names", sorted(itertools.permutations(("A", "B", "Cy"))))
@@ -75,9 +75,9 @@ def test_the_chosen_pair_does_not_depend_on_channel_names(names):
             bright: (POSSIBLE_CHANNEL_SWAP, faint, True),
             faint: (POSSIBLE_CHANNEL_SWAP, bright, True),
         }
-        swaps = [i.message for i in report.validation_issues() if "look swapped" in i.message]
+        swaps = [i.message for i in report.validation_issues() if "look exchanged" in i.message]
         pair = " and ".join(sorted((bright, faint)))
-        assert len(swaps) == 1 and f"channels {pair} look swapped" in swaps[0]
+        assert len(swaps) == 1 and f"channels {pair} look exchanged" in swaps[0]
 
 
 def test_tied_mutual_pairs_are_one_ambiguous_finding():
@@ -93,9 +93,9 @@ def test_tied_mutual_pairs_are_one_ambiguous_finding():
     (issue,) = report.validation_issues()
     assert issue.code == AMBIGUOUS_CHANNEL_SWAP and not issue.is_error
     assert issue.paths == ("ctrl/rep1/t0",)
-    assert "channels A, B and Cy look swapped in more than one way" in issue.message
-    assert "its B looks like A or Cy" in issue.message and "no pair is named" in issue.message
-    assert "every channel named" in issue.action and "names no pair" in issue.action
+    assert "channels A, B and Cy look exchanged in more than one way" in issue.message
+    assert "its B looks like A or Cy" in issue.message and "so none is named" in issue.message
+    assert "every channel listed" in issue.action and "names no pair" in issue.action
     assert check_channel_identity(summaries[::-1]).findings == report.findings
     text = channel_identity_text(report)
     assert f"in more than one way ({AMBIGUOUS_CHANNEL_SWAP}, 1):" in text
@@ -148,8 +148,8 @@ def test_a_near_tie_just_outside_the_tolerance_is_a_clean_swap(monkeypatch):
         "bright": (POSSIBLE_CHANNEL_SWAP, "faint", True),
         "faint": (POSSIBLE_CHANNEL_SWAP, "bright", True),
     }
-    swaps = [i.message for i in report.validation_issues() if "look swapped" in i.message]
-    assert len(swaps) == 1 and "channels bright and faint look swapped" in swaps[0]
+    swaps = [i.message for i in report.validation_issues() if "look exchanged" in i.message]
+    assert len(swaps) == 1 and "channels bright and faint look exchanged" in swaps[0]
 
 
 CLEAN_TIE_BREAK = {
@@ -189,7 +189,7 @@ def test_the_recorded_pair_tolerance_decides_a_near_tie(monkeypatch, factor, tol
         c: AMBIGUOUS_CHANNEL_SWAP for c in ROLE_REF
     }
     (issue,) = report.validation_issues()
-    assert f"within {tolerance:g} robust deviations of each other" in issue.message
+    assert f"(within {tolerance:g} times the usual spread), so none is named" in issue.message
 
 
 def units_off(shown_by_unit, ref, conditions=("ctrl", "treated"), per_condition=6):
@@ -218,8 +218,8 @@ def test_two_independent_swaps_are_two_warnings():
     }
     messages = sorted(i.message for i in report.validation_issues())
     assert len(messages) == 2
-    assert "channels A and B look swapped" in messages[0]
-    assert "channels Cy and D look swapped" in messages[1]
+    assert "channels A and B look exchanged" in messages[0]
+    assert "channels Cy and D look exchanged" in messages[1]
 
 
 def test_an_ambiguous_group_does_not_hold_back_a_clean_swap_of_other_channels():
@@ -236,8 +236,8 @@ def test_an_ambiguous_group_does_not_hold_back_a_clean_swap_of_other_channels():
     }
     messages = sorted(i.message for i in report.validation_issues())
     assert len(messages) == 2
-    assert "channels A, B and Cy look swapped in more than one way" in messages[0]
-    assert "channels D and E look swapped" in messages[1]
+    assert "channels A, B and Cy look exchanged in more than one way" in messages[0]
+    assert "channels D and E look exchanged" in messages[1]
 
 
 def test_a_three_cycle_is_three_plain_look_alikes():
@@ -253,7 +253,7 @@ def test_a_three_cycle_is_three_plain_look_alikes():
     }
     messages = [i.message for i in report.validation_issues()]
     assert len(messages) == 3
-    assert not any("look swapped" in m for m in messages)
+    assert not any("look exchanged" in m for m in messages)
     assert all("does not look like" in m for m in messages)
 
 
@@ -316,8 +316,8 @@ def test_the_ambiguous_message_says_what_the_tolerance_measures_and_why_no_pair(
     )
     (issue,) = report.validation_issues()
     assert (
-        f"within {PAIR_TOLERANCE:g} robust deviations of each other in the larger of their two "
-        "cross distances, so no pair is named." in issue.message
+        "Several exchanges fit about equally well "
+        f"(within {PAIR_TOLERANCE:g} times the usual spread), so none is named." in issue.message
     )
     assert (
         "A and Cy look alike in the other wells or dishes, which is why no pair can be chosen"

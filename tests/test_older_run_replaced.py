@@ -20,7 +20,8 @@ from morphobricks_preprocessing.testing import make_clean_run
 from test_notebook_check_save import answer_all, exp, opened, saved_nb  # noqa: F401
 
 CODE = "RUN_FOLDER_VERSION"
-NOT_TAKEN = "The axes, excluded images, masks folder and settings of that run are not taken over"
+SAID = "holds a run of another version of the program"
+NOT_TAKEN = "Its axes, excluded images, masks folder and settings are not used"
 
 
 @pytest.fixture(params=["5", "6", "7"])
@@ -55,16 +56,16 @@ def test_run_warns_on_the_screen_and_in_the_report(old, capsys):
     version = json.loads((old.output / MANIFEST_FILENAME).read_text("utf-8"))["manifest_version"]
     assert main(["run", str(old.experiment), "--output", str(old.output)]) == 0
     said = _said(capsys)
-    assert CODE in said and f"run manifest version {version}" in said and NOT_TAKEN in said
+    assert SAID in said and f"version {version}" in said and NOT_TAKEN in said
     report = json.loads((old.output / REPORT_FILENAME).read_text(encoding="utf-8"))
     [issue] = [i for i in report["issues"] if i["code"] == CODE]
     assert issue["severity"] == "warning" and NOT_TAKEN in issue["message"]
     assert "Give everything else again" in issue["action"]
     page = (old.output / "report.html").read_text(encoding="utf-8")
-    assert "are not taken over" in page
+    assert "masks folder and settings are not used" in " ".join(page.split())
     capsys.readouterr()
     assert main(["run", str(old.experiment), "--output", str(old.output)]) == 0
-    assert CODE not in _said(capsys)  # the folder now holds a current run
+    assert SAID not in _said(capsys)  # the folder now holds a current run
 
 
 @pytest.mark.parametrize("command", ["check", "masks", "declare-masks"])
@@ -76,7 +77,7 @@ def test_the_other_commands_warn_too(old, capsys, command):
     }[command]
     main([command, *given, "--output", str(old.output)])
     said = _said(capsys)
-    assert CODE in said and NOT_TAKEN in said
+    assert SAID in said and NOT_TAKEN in said
 
 
 def test_the_mask_step_prints_no_traceback(old):
@@ -87,7 +88,7 @@ def test_the_mask_step_prints_no_traceback(old):
         [sys.executable, "-m", module, "masks", *given], capture_output=True, text=True, check=False
     )
     said = " ".join((done.stdout + done.stderr).split())
-    assert CODE in said and NOT_TAKEN in said
+    assert SAID in said and NOT_TAKEN in said
     assert "Traceback" not in said and "could not be written again" not in said
     assert "can now be used" not in said and "Run preprocessing again before you use" in said
 

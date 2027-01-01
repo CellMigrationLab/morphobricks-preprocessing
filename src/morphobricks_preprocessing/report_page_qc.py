@@ -17,8 +17,6 @@ from .image_qc import METRICS, TILE_GRID
 
 say = texts("qc")
 
-STRIP = "strip"
-"""Presentation: one point per channel plane, grouped by condition and biological repeat."""
 BLANK_TEXT = say("blank")
 """How a blank value is shown: counted with its recorded reasons, never plotted as 0."""
 
@@ -39,8 +37,6 @@ class MetricInfo:
         Its unit or range.
     limits
         What it does not measure, and what changes it besides the image's look.
-    presentation
-        How it is drawn (:data:`STRIP`).
     log_scale
         True to draw it on a log axis (positive ratios spanning orders of magnitude).
     """
@@ -50,7 +46,6 @@ class MetricInfo:
     definition: str
     value_range: str
     limits: str
-    presentation: str = STRIP
     log_scale: bool = False
 
     @property
@@ -67,6 +62,14 @@ LOG_SCALE = (
     "local_focus_p10",
 )
 """The measures drawn on a log axis."""
+
+
+SHARPNESS = tuple(
+    metric
+    for metric in METRICS
+    if metric in (*LOG_SCALE, "tile_mean_cv") or metric.startswith("correlation_")
+)
+"""The measures shown in the section on focus."""
 
 
 def _info(metric: str) -> MetricInfo:
@@ -91,4 +94,4 @@ def metric_info(metric: str) -> MetricInfo:
     return MetricInfo(metric, metric, **say("no_entry"))
 
 
-__all__ = ["BLANK_TEXT", "QC_METRICS", "STRIP", "MetricInfo", "metric_info"]
+__all__ = ["BLANK_TEXT", "QC_METRICS", "SHARPNESS", "MetricInfo", "metric_info"]
