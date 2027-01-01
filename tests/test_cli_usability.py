@@ -21,6 +21,7 @@ from morphobricks_preprocessing.description import description_from_bytes
 from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
 from morphobricks_preprocessing.mask_declare import declared_types
 from morphobricks_preprocessing.run.description_run import load_description
+from zarr_tree import needs_zarr3
 
 DAY = "2026-12-03"
 YES = ["--accept-ids", "--comparable", "--confirmed-on", DAY]
@@ -526,6 +527,7 @@ def test_describe_refuses_fast_options_that_would_change_a_published_description
 # --- 5. and 6. RGB as OME-Zarr: convert --store ome-zarr, then the suggestion ---------------
 
 
+@needs_zarr3
 def test_convert_store_ome_zarr_writes_every_image_as_ome_zarr(tmp_path, capsys):
     pytest.importorskip("zarr")
     src, copies = tmp_path / "src", tmp_path / "copies"

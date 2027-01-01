@@ -214,7 +214,7 @@ def convert_experiment(
         says how every copy was made (record version 4). Masks are never projected.
         Excluded images are still copied byte for byte. None converts as before.
     store
-        ``"ome-zarr"`` writes every image that is read as an OME-Zarr copy (OME-NGFF 0.4,
+        ``"ome-zarr"`` writes every image that is read as an OME-Zarr copy (OME-NGFF 0.5,
         :mod:`.ome_zarr_copy`) named ``<position>.ome.zarr``, with or without a projection;
         the record keeps each source's own path. Default ``"ome-tiff"``: as before.
 

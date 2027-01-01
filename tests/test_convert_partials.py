@@ -37,6 +37,7 @@ from morphobricks_preprocessing.conversion_record import RECORD_FILENAME
 from test_convert_links import _tree
 from test_convert_run import SWAPPED, codes, swapped_experiment
 from test_links import _can_link
+from zarr_tree import needs_zarr3
 
 WORK = ".mbconv"
 
@@ -71,6 +72,7 @@ def _digests(folder):
 # Issue #448: a .partial the conversion did not write is never removed --------------------
 
 
+@needs_zarr3
 @pytest.mark.parametrize(("store", "copy"), STORES)
 def test_a_partial_folder_of_someone_else_is_refused_and_kept_byte_for_byte(tmp_path, store, copy):
     _store(store)
@@ -85,6 +87,7 @@ def test_a_partial_folder_of_someone_else_is_refused_and_kept_byte_for_byte(tmp_
     assert _tree(copies) == before
 
 
+@needs_zarr3
 @pytest.mark.parametrize(("store", "copy"), STORES)
 def test_a_partial_file_of_someone_else_is_refused_and_kept_byte_for_byte(tmp_path, store, copy):
     # Before #448 such a file was taken for the leftover of an interrupted conversion.
@@ -130,6 +133,7 @@ def test_a_work_folder_without_its_owner_file_is_refused_and_kept(tmp_path, reco
     assert _tree(copies) == before
 
 
+@needs_zarr3
 @pytest.mark.parametrize(("store", "copy"), STORES)
 def test_the_work_folder_of_a_killed_conversion_is_removed_and_the_copies_match(
     tmp_path, monkeypatch, store, copy
@@ -358,6 +362,7 @@ def test_the_copies_are_written_in_the_short_work_folder(tmp_path, monkeypatch):
     assert seen == [".mbconv/files/ctrl/r1/a.tif"]
 
 
+@needs_zarr3
 @pytest.mark.parametrize(("store", "copy"), STORES)
 def test_a_copy_path_too_long_for_windows_is_refused_when_planned(
     tmp_path, monkeypatch, store, copy

@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import html
 import traceback
-from importlib.util import find_spec
 from pathlib import Path
 
 import ipywidgets as widgets
@@ -28,7 +27,7 @@ from .conversion import ConversionResult, convert_experiment
 from .notebook_calibration import CALIBRATION_ISSUE_CODES
 from .notebook_progress import Wait
 from .notebook_render import blocked_line, issues_brief_html
-from .ome_zarr_copy import NOTEBOOK_FOLDER_NAME, OME_TIFF, OME_ZARR
+from .ome_zarr_copy import INSTALL_ZARR, NOTEBOOK_FOLDER_NAME, OME_TIFF, OME_ZARR, can_write
 from .size_checks import Z_STACK_CODE
 
 OPTION_LABEL = "Also save a copy as OME-Zarr (in the output folder)"
@@ -37,7 +36,7 @@ OPTION_HELP = (
     "writes the copy with its conversion record, and the later steps use it. Your images are "
     "only read."
 )
-NO_ZARR = 'the zarr package is not installed: pip install "morphobricks-preprocessing[zarr]"'
+NO_ZARR = "version 3 of the zarr package, or a recent numcodecs, is not installed: " + INSTALL_ZARR
 WRITE_LABEL = " Write the OME-Zarr copy and continue with it"
 FOLDER_NAME = NOTEBOOK_FOLDER_NAME
 
@@ -47,7 +46,7 @@ class _ZarrCopyCard:
 
     def _build_zarr_copy(self) -> None:
         """Build the option (unticked) and the card (hidden until the option is ticked)."""
-        readable = find_spec("zarr") is not None
+        readable = can_write()
         self.zarr_option = widgets.Checkbox(
             value=False,
             description=OPTION_LABEL,

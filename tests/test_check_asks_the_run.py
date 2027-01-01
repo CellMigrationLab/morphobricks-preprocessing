@@ -16,7 +16,7 @@ from morphobricks_preprocessing.projection import Projection
 from shell_split import split_command
 from tiff_tree import write_data
 from volume_tree import write_ome
-from zarr_tree import write_ngff
+from zarr_tree import needs_zarr3, write_ngff
 
 STATED = ["--image-type", "channels", "--accept-ids", "--comparable"]
 PUBLISH = [*STATED, "--confirmed-on", "2026-12-01", "--publish"]
@@ -162,6 +162,7 @@ MADE = [
 ]
 
 
+@needs_zarr3
 @pytest.mark.parametrize(
     ("images", "sizes", "roles", "options"), [m[1:] for m in MADE], ids=[m[0] for m in MADE]
 )
@@ -199,6 +200,7 @@ def test_convert_gives_the_run_that_keeps_z_stacks_and_leaves_the_choice(tmp_pat
     assert main(check) == 0 and main(run) == 0 and main(kept) == 0
 
 
+@needs_zarr3
 @pytest.mark.parametrize("axes", ["ZYX", "ZCYX", "CZYX"])
 @pytest.mark.parametrize("store", ["ome-tiff", "ome-zarr"])
 def test_a_projection_keeps_the_name_of_its_one_channel(tmp_path, axes, store):

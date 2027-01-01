@@ -19,6 +19,7 @@ import morphobricks_preprocessing.mounts as mounts_module
 from morphobricks_preprocessing import convert_experiment
 from test_convert_run import SWAPPED, codes, swapped_experiment
 from test_links import _can_link
+from zarr_tree import needs_zarr3
 
 LINKED = "copy_folder_has_links"
 
@@ -213,6 +214,7 @@ def test_a_mount_at_or_above_the_copy_tree_is_allowed(tmp_path, monkeypatch):
     assert result.written and not [i for i in result.issues if i.is_error]
 
 
+@needs_zarr3
 def test_a_link_inside_an_ome_zarr_copy_is_refused(linkable):
     # Issue #467 (4): an OME-Zarr copy is a folder; the walk goes into it.
     pytest.importorskip("zarr")

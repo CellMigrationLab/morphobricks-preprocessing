@@ -19,6 +19,7 @@ from morphobricks_preprocessing.run.lock import holder_running
 from test_convert_links import _tree
 from test_convert_partials import KIND, STORES, WORK, _holder, _leftover, _store
 from test_convert_run import SWAPPED, codes, swapped_experiment
+from zarr_tree import needs_zarr3
 
 
 def test_a_holder_counts_as_gone_on_windows_and_on_another_computer(monkeypatch):
@@ -39,6 +40,7 @@ def _deepest(folder):
     return max(folders), max(files)
 
 
+@needs_zarr3
 @pytest.mark.parametrize(("store", "copy"), STORES)
 def test_a_copy_folder_path_too_long_for_windows_is_refused_when_planned(
     tmp_path, monkeypatch, store, copy
@@ -111,6 +113,7 @@ def test_without_winreg_long_paths_count_as_disabled(monkeypatch):
     assert plan_module._long_paths_enabled() is False
 
 
+@needs_zarr3
 def test_the_preview_counts_ome_zarr_paths_as_the_conversion_does(tmp_path, monkeypatch):
     # (3) The OME-TIFF copies fit Windows' limits, the OME-Zarr copies do not: the preview
     # plans the store it is given, so it refuses what the conversion refuses.
@@ -133,6 +136,7 @@ def test_the_preview_counts_ome_zarr_paths_as_the_conversion_does(tmp_path, monk
     assert "ctrl/r1/a.ome.zarr" in preview.issues[0].paths
 
 
+@needs_zarr3
 def test_the_preview_plans_the_store_and_the_projection(tmp_path):
     # (3) The preview names what the conversion writes: OME-Zarr copies, projections.
     _store("ome-zarr")

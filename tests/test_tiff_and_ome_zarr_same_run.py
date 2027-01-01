@@ -1,7 +1,7 @@
 """One experiment as TIFF and as OME-Zarr gives the same run (owner, 24 December 2026).
 
 Each case writes a small TIFF experiment with instance masks and makes two stores of every image:
-the brick's own copy (``convert --store ome-zarr``, OME-NGFF 0.4) used with the same TIFF masks, and
+the brick's own copy (``convert --store ome-zarr``) used with the same TIFF masks, and
 an OME-NGFF 0.5 image in small chunks, its masks as label images inside it. All go through the run
 and the mask step; the image quality table, the plane histograms, the design table and the mask
 counts must be equal to the last digit. The image file names, which a store changes, are the only
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import numpy as np
 import pytest
 
-pytest.importorskip("zarr")
+pytest.importorskip("zarr", minversion="3")
 
 from morphobricks_preprocessing import plane_layout  # noqa: E402
 from morphobricks_preprocessing.axes import AxisMapping, prefill_mapping  # noqa: E402
@@ -125,6 +125,8 @@ def results(tmp_path, kind, case, limit):
     answers = ("--accept-ids", "--comparable", "--confirmed-on", "2026-12-24", "--publish")
     image_type = ("--image-type", "rgb" if case.rgb else "channels")
     axes = "CYX" if case.rgb and kind != "tiff" else case.axes
+    if kind == "copy":  # the copy has the order OME-Zarr requires
+        axes = "".join(a for a in "TCZYX" if a in axes)
     names = "R,G,B" if case.rgb else ",".join(("DNA", "Actin", "Mito")[:channels])
     command(
         *("describe", root, "--output", out, "--axes", axes, "--channels", names),

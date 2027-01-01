@@ -7,7 +7,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from morphobricks_preprocessing.ome_zarr_copy import can_write
+
 AXIS_TYPES = {"t": "time", "c": "channel", "z": "space", "y": "space", "x": "space"}
+
+needs_zarr3 = pytest.mark.skipif(not can_write(), reason="OME-Zarr copies are written with zarr 3")
 
 
 def zarr_major() -> int:

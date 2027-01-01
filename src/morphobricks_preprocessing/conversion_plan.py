@@ -42,6 +42,7 @@ from .conversion_issues import (
     pixel_type_issue,
     rgb_axes_issue,
     svs_ome_tiff_issue,
+    zarr_needed_issue,
 )
 from .conversion_record import CONVERTED, COPIED, PROJECTED, RECORD_FILENAME, CopyEntry
 from .conversion_write import WORK_FOLDER, partial_path
@@ -51,7 +52,7 @@ from .folder_order import CONDITION_FIRST
 from .links import relative_inside
 from .metadata import TiffMetadata
 from .ome_tiff_copy import copy_nbytes
-from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES, as_zarr_copy
+from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES, as_zarr_copy, can_write
 from .over_limit_advice import with_advice
 from .planes import DEFAULT_MEMORY_LIMIT, check_planes
 from .planned_copy import PlannedCopy
@@ -63,6 +64,7 @@ from .run.preflight import Preflight, preflight
 from .size_checks import Z_STACK_CODE
 from .svs_slide import is_svs_name
 from .validation import ValidationIssue, has_errors
+from .zarr_chunks import last_shard
 
 _NOT_IN_OME = frozenset({"int64", "uint64"})
 """Pixel types the brick reads that OME-TIFF cannot hold: they are never changed to fit."""
@@ -148,6 +150,8 @@ def _plan(
     """Plan each image's copy: :func:`plan_conversion` but the length of the copies' paths."""
     projection = how.get("projection")
     as_zarr = how.get("store", OME_TIFF) == OME_ZARR
+    if as_zarr and not can_write():
+        return (), [zarr_needed_issue()]
     pre = preflight(  # copies keep their folders whatever the order: it is not asked about
         root, destination, exclude=exclude, bind_headers=True, folder_order=CONDITION_FIRST
     )
@@ -256,7 +260,7 @@ def long_path_issue(
     Each copy is written in the work folder (:func:`.conversion_write.partial_path`), whose
     path is longer than its place in the copy tree; its deepest file must fit
     :data:`WINDOWS_MAX_PATH` and its deepest folder :data:`WINDOWS_MAX_FOLDER`. An OME-Zarr
-    copy's deepest file is a plane's chunk (``0/<index>/.../0/0``), and a folder copied byte
+    copy's deepest file is a shard of its pixels (``0/c/0/.../0/0``), and a folder copied byte
     for byte is read for its deepest file and folder.
     """
     work = dest / WORK_FOLDER
@@ -280,9 +284,9 @@ def _longest(root: Path, work: Path, item: PlannedCopy) -> tuple[int, int]:
     path = partial_path(work, item)
     length = len(str(path))
     if item.layout is not None and item.store == OME_ZARR:
-        chunk = ["0", *(str(size - 1) for size in item.layout.shape[:-2]), "0", "0"]
-        file = max(len(os.sep.join(chunk)), len(os.sep.join(["0", ".zarray"]))) + 1
-        return length + file, length + len(os.sep.join(chunk[:-1])) + 1
+        shard = os.sep.join(("0", *last_shard(item.layout.shape)))
+        file = max(len(shard), len(os.sep.join(("0", "zarr.json")))) + 1
+        return length + file, length + len(os.path.dirname(shard)) + 1
     source = root / item.source_path
     if item.layout is not None or not source.is_dir():
         return length, len(str(path.parent))

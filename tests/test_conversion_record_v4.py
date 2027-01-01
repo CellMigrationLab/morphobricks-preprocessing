@@ -26,6 +26,7 @@ from morphobricks_preprocessing.conversion_record import (
 )
 from morphobricks_preprocessing.projection import Projection
 from morphobricks_preprocessing.run import preflight
+from zarr_tree import needs_zarr3
 
 FIX = "convert the originals again into a new folder"
 FOLDERS = ("ctrl/rep1", "drug/rep1")
@@ -65,6 +66,7 @@ def conversion_codes(dest, tmp_path):
     return [issue.code for issue in review.issues]
 
 
+@needs_zarr3
 @pytest.mark.parametrize("projection", [None, Projection("max")], ids=["converted", "projected"])
 def test_a_version_4_record_with_ome_zarr_copies_round_trips(tmp_path, projection):
     dest = zarr_copies(tmp_path, projection)
@@ -81,6 +83,7 @@ def test_a_version_4_record_with_ome_zarr_copies_round_trips(tmp_path, projectio
     assert conversion_codes(dest, tmp_path) == []
 
 
+@needs_zarr3
 def test_a_version_3_record_is_refused_naming_the_fix(tmp_path):
     dest = zarr_copies(tmp_path)
     rewrite(dest, lambda d: d.update(record_version="3"))
@@ -98,6 +101,7 @@ def test_a_version_3_record_is_refused_naming_the_fix(tmp_path):
     assert "version 3" in again.issues[0].message
 
 
+@needs_zarr3
 def test_an_ome_zarr_copy_without_its_source_path_is_refused_not_warned_missing(tmp_path):
     # What v0.5.1 made of a version 3 record of #287: the key ignored, so the source was looked
     # for at the copy's path and every source was reported missing.
@@ -113,6 +117,7 @@ def test_an_ome_zarr_copy_without_its_source_path_is_refused_not_warned_missing(
     assert conversion_codes(dest, tmp_path) == ["conversion_record_unreadable"]
 
 
+@needs_zarr3
 @pytest.mark.parametrize("value", [None, "", "ctrl/rep1/a.ome.zarr", 7])
 def test_an_ome_zarr_copy_needs_its_source_path_as_text(tmp_path, value):
     dest = zarr_copies(tmp_path)
@@ -150,6 +155,7 @@ def test_the_notebook_does_not_offer_version_3_projections(tmp_path):
     assert earlier_projections(root, output) == []
 
 
+@needs_zarr3
 @pytest.mark.parametrize("store", ["ome-tiff", "ome-zarr"])
 def test_a_projected_entry_names_one_source(tmp_path, store):
     # The source path is written twice on a projected copy (the entry's and its projection's);
