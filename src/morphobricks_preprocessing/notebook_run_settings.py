@@ -59,10 +59,10 @@ SETTINGS_FILE_HELP = (
     "settings</b> never replaces an existing file."
 )
 IMAGE_BANK_HELP = (
-    "The whole images with the outlines of the objects in one place, so that other programs can show "
-    "and measure your cells without opening the originals. It takes about as much disk space as "
-    "your images; once ticked, <b>What will happen</b> says how much. Your images are not "
-    "changed. Tick it once your masks are registered."
+    "The whole images with the outlines of the objects in one place, so that other programs "
+    "can show and measure your cells without opening the originals. It takes about as much disk "
+    "space as your images; once ticked, <b>What will happen</b> says how much. Your images are "
+    "not changed. Tick it once your masks are registered."
 )
 _OFFERED_WORKERS = tuple(value for _, value in WORKER_OPTIONS)
 INTENT_KEYS = frozenset({"verify_content", *HISTOGRAM_KEYS, *INTENSITY_KEYS, *LIMIT_KEYS})

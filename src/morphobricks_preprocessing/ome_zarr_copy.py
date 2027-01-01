@@ -165,7 +165,7 @@ def _json(path: Path, data: dict) -> None:
 
 
 def chunk_shape(shape: tuple[int, ...], side: int = CHUNK_SIDE) -> tuple[int, ...]:
-    """Return the chunks of a copy of ``shape``: 1 along each leading axis, about ``side`` in Y, X."""
+    """Return the chunks of a copy: 1 along each leading axis, about ``side`` in Y and X."""
     return (*([1] * (len(shape) - 2)), *(fitted(length, side) for length in shape[-2:]))
 
 
@@ -309,7 +309,9 @@ def _sharded(array: Path, layout: CopyLayout, dtype: np.dtype) -> ArrayWriter:
     """Write the metadata of a Zarr 3 array whose chunks lie together in shards."""
     *leading, rows, cols = layout.shape
     chunks = chunk_shape(layout.shape, BANK_CHUNK_SIDE)
-    grid = [min(-(-n // side), SHARD_CHUNKS) for n, side in zip((rows, cols), chunks[-2:], strict=True)]
+    grid = [
+        min(-(-n // side), SHARD_CHUNKS) for n, side in zip((rows, cols), chunks[-2:], strict=True)
+    ]
     per_shard = (*leading, *grid)
     little = {"name": "bytes", "configuration": {"endian": "little"}}
     blosc = {"typesize": dtype.itemsize, "shuffle": "bitshuffle", **BLOSC}

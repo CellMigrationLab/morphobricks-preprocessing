@@ -267,10 +267,8 @@ def run_summary(result: RunResult) -> str:
         f"Run manifest: {result.manifest_path}",
         f"Report page: {result.output_folder / REPORT_HTML_FILENAME}",
     ]
-    if result.image_bank is not None:
-        lines.append(f"Image bank: {result.image_bank}")
-    if result.image_type is not None:
-        lines.append(f"Image type: {result.image_type}")
+    told = (("Image bank", result.image_bank), ("Image type", result.image_type))
+    lines.extend(f"{label}: {value}" for label, value in told if value is not None)
     if result.rebuild_reason:
         lines.append(rebuild_line(result))
     for label, files in (

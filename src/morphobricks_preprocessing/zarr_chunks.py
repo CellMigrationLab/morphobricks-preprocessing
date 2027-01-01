@@ -8,10 +8,10 @@ The one pixel writer of :mod:`.ome_zarr_copy`, for its two forms:
   is still one file. A plane over :data:`SHARD_CHUNKS` chunks high or wide has several shards.
 
 The compression is lossless: Blosc's zstd after a bit shuffle, which the microscopy images measured
-took 0.94 times the size of their LZW TIFF files. The chunks fit the image (:func:`fitted`), so an image
-of 1080 pixels is not stored as 2048. A chunk is compressed once all its pixels have arrived; the
-same copy is the same bytes. A chunk of zeros is written like any other, so a file that is missing
-is a file that was lost.
+took 0.94 times the size of their LZW TIFF files. The chunks fit the image (:func:`fitted`), so an
+image of 1080 pixels is not stored as 2048. A chunk is compressed once all its pixels have arrived;
+the same copy is the same bytes. A chunk of zeros is written like any other, so a file that is
+missing is a file that was lost.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .zarr_input import ZARR_NEEDED, ZarrUnavailableError
+from .zarr_input import _zarr
 
 BLOSC = {"cname": "zstd", "clevel": 3, "blocksize": 0}
 """The Blosc options that Zarr 2 and Zarr 3 name alike; the shuffle is a bit shuffle."""
@@ -42,10 +42,9 @@ def fitted(length: int, side: int) -> int:
 
 def encoder() -> object:
     """Return the compressor, whose ``encode`` takes an array; needs the ``zarr`` extra."""
-    try:
-        from numcodecs import Blosc
-    except ImportError as exc:
-        raise ZarrUnavailableError(ZARR_NEEDED) from exc
+    _zarr()  # refuses without the extra, which brings numcodecs
+    from numcodecs import Blosc
+
     return Blosc(shuffle=BIT_SHUFFLE, **BLOSC)
 
 

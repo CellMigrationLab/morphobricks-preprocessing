@@ -59,6 +59,7 @@ programs repeat), or *execution* (how the run works; the results are the same).
 | `workers` | `"auto"` | images | Images read at once, each in its own thread. `auto` uses as many as the processors and `max_ram` allow. Without a `max_ram` you give (or `0`), it reads small images one at a time, because several at once are slower: those of fewer than 4 million pixel values (all planes and channels; three channels of 1024 × 1024 are 3.1 million). A whole number of at least 1 fixes it. Lower it on a shared machine. | execution |
 | `max_ram` | unset: half the memory available when the run starts | bytes | With `workers = "auto"`, the memory the run may use; `0` means no cap. Unset, the run reads one image at a time when the available memory cannot be read or cannot hold the largest image (`default_cap_read_serially`); a cap you give refuses such an image instead (`image_over_max_ram`). | execution |
 | `memory_limit` | `1073741824` (1 GiB) | bytes | The most working memory one plane, so one worker, may use; a larger plane is read in blocks with the same results. Lower it on a machine with little memory. It does not limit the whole process ([below](#what-the-memory-limit-covers)). | execution |
+| `image_bank` | `false` | | `true` also writes the [image bank](outputs-and-quality-control.md#the-image-bank): a second copy of your images at full size with the outlines of the objects, for other programs to read. It takes about as much disk space as your images; the run says how much before it starts, and stops when there is too little room. | the folder `image_bank` only |
 
 #### What the memory limit covers
 
@@ -196,7 +197,7 @@ are loaded, updated or saved, naming it.
    `verify_content`;
 3. otherwise the default.
 
-The execution settings `mode`, `workers`, `max_ram` and `memory_limit` do not inherit.
+The execution settings `mode`, `workers`, `max_ram`, `memory_limit` and `image_bank` do not inherit.
 Supply them for each run if you do not want their defaults.
 
 **Partial files** override only the settings they name. Unnamed inheritable settings retain

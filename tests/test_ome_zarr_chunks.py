@@ -1,12 +1,12 @@
 """OME-Zarr copies in spatial chunks, readable in windows (v0.10.1).
 
 ``convert --store ome-zarr`` wrote each plane as one chunk, so a later brick's windowed route
-(``RunInputs.window_reader``) decoded the whole plane for every window and refused the first
-patch of a slide (``WindowMemoryError``) after ``check`` had passed. Copies are now written in
-compressed chunks of one plane by about 1024 x 1024 pixels that fit the image, block by block; ``check`` warns about a
-store whose chunks no window reader can serve (``chunks_too_large_for_windows``), and the
-reader refuses it when opened, with the same advice. The TIFF slides are written lazily, tile
-by tile, and the large single-chunk stores hold metadata only.
+(``RunInputs.window_reader``) decoded the whole plane for every window and refused the first patch
+of a slide (``WindowMemoryError``) after ``check`` had passed. Copies are now written in compressed
+chunks of one plane by about 1024 x 1024 pixels that fit the image, block by block; ``check`` warns
+about a store whose chunks no window reader can serve (``chunks_too_large_for_windows``), and the
+reader refuses it when opened, with the same advice. The TIFF slides are written lazily, tile by
+tile, and the large single-chunk stores hold metadata only.
 """
 
 from __future__ import annotations

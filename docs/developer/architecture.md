@@ -294,6 +294,9 @@ next first finishes a committed publication or discards an uncommitted one
 (`finish_publication`). `RunInputs` reads each file by the SHA-256 the manifest names, so it never
 sees two generations mixed.
 
+- **Image bank.** `run/bank_step.py` refuses the option before reading and calls `image_bank` last.
+  `image_bank` writes through `ome_zarr_copy` and `zarr_chunks`, the one OME-Zarr writer (shared with
+  `convert`); `image_bank_record` holds its files; `image_bank_read` is the public reader (contract §25).
 - **Lock.** `run/lock.py` (on `lock_file`) creates `.morphobricks-preprocessing.lock` with
   `O_EXCL`, naming its holder; a second writer is refused at once, and a stale lock is removed
   only after the user confirms it.

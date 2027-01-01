@@ -8,9 +8,10 @@ import numpy as np
 import pytest
 import tifffile
 
-from morphobricks_preprocessing import ImageBank, ImageBankError, RunInputs, prefill_mapping
+from morphobricks_preprocessing import ImageBank, RunInputs, prefill_mapping
 from morphobricks_preprocessing import image_bank as writer
 from morphobricks_preprocessing.description import Channel, Member, Unit
+from morphobricks_preprocessing.image_bank_read import ImageBankError
 from morphobricks_preprocessing.image_bank_record import BANK_FOLDER, BANK_RECORD, expected_bytes
 from morphobricks_preprocessing.masks.binary import label_binary
 from morphobricks_preprocessing.object_places import object_places
@@ -280,7 +281,9 @@ def test_colour_stacks_and_ome_zarr_go_through_the_same_way(tmp_path, stored):
     output.mkdir()
     (output / "morphobricks.toml").write_bytes(description_of(described)[1])
     mode = RunMode(image_bank=True, keep_z_stacks=True if stored == "Z-stack" else None)
-    result = run_experiment(tmp_path / "exp", prefill_mapping(axes), output_folder=output, mode=mode)
+    result = run_experiment(
+        tmp_path / "exp", prefill_mapping(axes), output_folder=output, mode=mode
+    )
     assert result.image_bank is not None, result.issues
     inputs, bank = RunInputs.open(output), ImageBank.open(output)
     for fov in inputs.fovs():

@@ -43,6 +43,7 @@ require a new preprocessing run. See
 | `report.html` | The report page: what the run recorded and checked, for people to read in a browser ([below](#the-report-page)). | No |
 | `report_findings.json` | Every finding of the report page as data, for later tools: what to solve before conditions are compared, the others, and what was not checked. | Yes |
 | `run_execution.json` | How the images were read (images at once, memory cap), and the limits of the report page. | No |
+| `image_bank.json`, `image_bank/` | Only when you ask for it: the [image bank](#the-image-bank), a copy of your images with their outlines. | Programs that show or read single objects |
 | `calibration.csv`, `ignored_masks.toml` | Your calibration statements and skipped mask types, if any. | Through the manifest |
 
 Names such as `01` are text. Excel and a plain `pandas.read_csv` turn them into 1: read these columns
@@ -50,6 +51,27 @@ as text, e.g. `dtype={"condition": str, "biological_repeat": str, "technical_rep
 
 Each file is described in [every output file in detail](#every-output-file-in-detail); the
 formats are in the [contract](contract.md).
+
+## The image bank
+
+The image bank is a second copy of your images, with the outlines of the objects, in one place and
+one format. Other programs can then show or measure any object without the original files. It is
+off unless you ask for it (`image_bank = true`, `--image-bank`, or the box in the notebook). Ask for
+it once your masks are registered.
+
+- **What is in it.** Each whole image with its raw pixel values, every channel, slice and time
+  point, and its masks: one OME-Zarr image (version 0.5) per image, in the same folders as your
+  experiment. Any program that reads OME-Zarr 0.5 opens them. `objects.parquet` says where each
+  object is.
+- **Space.** About as much as compressed originals. Slides and photographs stored as JPEG grow
+  several times, because the copy loses nothing. The run says the size first, and stops before it
+  reads anything when the disk has too little room.
+- **Your images are only read.** They are never changed or moved.
+- **An interrupted run** leaves no `image_bank.json`, so no program takes the bank for a whole one. Run again
+  with the same option: the images already copied are kept.
+- **After a change of images or masks**, run again with the option. Until then the bank is refused.
+
+It needs zarr 3 (`pip install "morphobricks-preprocessing[zarr]"` on Python 3.11 or later). How to read it: [Python](python.md#reading-the-image-bank).
 
 ## The report page
 

@@ -171,13 +171,7 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
         "half the memory available; 0: no cap). An image over a budget you give stops the "
         "run before any pixel is read. Not with a number of workers (drops the file's)",
     )
-    run.add_argument(
-        "--image-bank",
-        action=argparse.BooleanOptionalAction,
-        help="also write the image bank: a second copy of your images at full size, with the "
-        "outlines of the objects, for other programs to read. The space it takes is said before "
-        "it is written (default: no image bank)",
-    )
+    _add_image_bank(run)
     checks = run.add_argument_group(
         "intensity checks", "limits of the warnings printed after the run; the defaults suit most"
     )
@@ -185,6 +179,17 @@ def add_run_settings(run: argparse.ArgumentParser) -> None:
         checks.add_argument(
             "--" + name.replace("_", "-"), dest=name, type=kind, metavar=metavar, help=text
         )
+
+
+def _add_image_bank(run: argparse.ArgumentParser) -> None:
+    """Add the choice of the image bank (:mod:`.image_bank`), off unless given."""
+    run.add_argument(
+        "--image-bank",
+        action=argparse.BooleanOptionalAction,
+        help="also write the image bank: a second copy of your images at full size, with the "
+        "outlines of the objects, for other programs to read. The space it takes is said before "
+        "it is written (default: no image bank)",
+    )
 
 
 def add_report_limits(run: argparse.ArgumentParser) -> None:

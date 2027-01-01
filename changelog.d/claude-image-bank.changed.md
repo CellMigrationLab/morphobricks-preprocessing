@@ -1,0 +1,1 @@
+- OME-Zarr copies (`convert --store ome-zarr`) are now compressed without loss, in blocks that fit the image: the copies are about the size of compressed originals instead of several times larger. The pixel values are the same.

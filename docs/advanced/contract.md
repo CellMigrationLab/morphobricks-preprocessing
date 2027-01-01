@@ -269,7 +269,7 @@ folder), inside `convert`'s folder of copies, as a folder or in a folder that do
 and as or inside a file or folder the brick writes or keeps in the output folder
 (`plane_histograms.parquet`, an earlier run's `plane_histograms.csv`, `run_manifest.json`,
 `image_qc.csv`, the report files,
-`run_execution.json`, `check_headers.json`, `experiment_design.csv`, `calibration.csv`,
+`run_execution.json`, `image_bank.json`, `image_bank`, `check_headers.json`, `experiment_design.csv`, `calibration.csv`,
 `mask_relationships.json`, `mask_representation.json`, `ignored_masks.toml`, the description
 `morphobricks.toml`, `morphobricks.draft.json`, `morphobricks.records.jsonl`,
 `morphobricks_entry.json`, the lock, `.morphobricks-conversion.json`, the publication and
@@ -3083,6 +3083,24 @@ none of its pictures there is *pending* (a stopped process): it is ignored, and 
 removes its entries. One process at a time writes a folder. `put_image` reads the folder first,
 unless a batch gives what it holds (`held`, the value the call before returned, while
 `HeldFolder.unchanged` says that nobody wrote its `inspection.json` since; §15.3).
+
+## 25. The image bank (`image_bank.json`, version 1)
+
+Optional (`RunMode(image_bank=True)`, settings key `image_bank`, `--image-bank`; default off; each
+run's own choice, never recorded). Written by `image_bank.write_bank` under the run's lock, after the
+results are published.
+
+| Item | Rule |
+|---|---|
+| Images | `image_bank/<image path without its suffix>.ome.zarr`, one OME-NGFF 0.5 image per image of the run. Axes: the run's roles, Y and X last. Pixels: bit for bit those of `RunInputs.read_plane`. One file (shard) per image up to 4096 pixels a side; chunks of one plane by about 256 x 256 pixels; Blosc zstd, no loss |
+| Masks | `labels/<mask type>`: the recorded mask as stored; a true/false mask as 0 and 1. An image without a mask has none |
+| `objects.parquet` | One row per object and plane: `condition`, `biological_repeat`, `technical_repeat`, `position_id`, `source_relative_path`, `mask_type`, `t`, `z`, `label`, `center_y`, `center_x` (mean pixel position), `y0`, `y1`, `x0`, `x1` (half-open box). In pixels. `label` is the number `read_objects` gives: a `binary` mask is numbered by connected region |
+| `image_bank.json` | Written last. Names the folder, the run's `manifest_sha256` and, per image, its identity, channels, masks and the fingerprints of the files copied. Absent: no complete bank |
+| Interrupted | An image is written as `*.ome.zarr.partial` and renamed when whole. The next run with the option keeps whole, unchanged images |
+| Stale | `ImageBank.open` refuses a bank whose images or masks are not those of the run now published |
+| Space | `image_bank_no_room` (error, before any pixel is read) when the disk has less than the estimate |
+| Failure | The results stay published; the warning `image_bank_not_written` says why |
+| Reading | `ImageBank.open(output).read(image, channels, window= or object=, margin=, t=, z=)` returns `pixels`, `outlines`, `bounds`. A lost file is an `ImageBankError`, never zeros |
 
 ## Where each guarantee is enforced
 

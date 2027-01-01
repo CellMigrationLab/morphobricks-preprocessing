@@ -414,6 +414,9 @@ continues.
 | `unsupported_layout` | Error | The image cannot be read one plane at a time. Check the axis roles or export again. |
 | `unreadable_planes` | Error | Pixel data cannot be read in any image, or the computer is the cause (memory, disk, permission); a damaged image among good ones is `damaged_images_left_out`. The message names each plane that failed (its T, Z and C index and the channel ID) and why, at most 20 per image followed by "and N more"; the run report lists every one (`unreadable_planes`; in the notebook's run report, under *Unreadable planes*, one folded list per image); no `plane_histograms.parquet` is written. Export again, or exclude the image. |
 | `image_over_max_ram` | Error | `--workers auto --max-ram`: an image needs more working memory to read than the budget leaves (estimated from its header). Nothing was read. Raise `--max-ram`, or lower `--memory-limit` so its planes are read in smaller blocks. |
+| `image_bank_no_room` | Error | The disk of the output folder has too little room for the image bank. Nothing was read. Free some space, choose another output folder, or run without the image bank. |
+| `image_bank_needs_zarr` | Error | The image bank needs version 3 of the `zarr` package. Install it, or run without the image bank. |
+| `image_bank_not_written` | Warning | The results are written, but the image bank is not complete; the message says why. Run again with the option: the images already copied are kept. |
 | `invalid_bin_count` | Error | Bin count outside the allowed range. Use the default or a value in range. |
 | `experiment_not_recorded` | Error | `run` was given no experiment folder, and the output folder holds no v0.4.0 run that records one (or no output folder was given). Give the experiment folder. |
 | `axes_not_confirmed` | Error | No axis roles were given and the output folder holds no earlier run that records them. Confirm the roles (`--axes`). |

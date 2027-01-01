@@ -95,7 +95,9 @@ class ImageBank:
             raise ImageBankError(f"{output} has no complete image bank. {AGAIN}")
         manifest, _ = _manifest(output)
         masks = check_description(output, manifest).masks.values()
-        if record["images"] != bank_items(manifest, {m.source_type: m.representation for m in masks}):
+        if record["images"] != bank_items(
+            manifest, {m.source_type: m.representation for m in masks}
+        ):
             raise ImageBankError(
                 f"The image bank of {output} was written from other images or masks than those of "
                 f"its run ({BANK_RECORD}). {AGAIN}"

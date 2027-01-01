@@ -1,0 +1,1 @@
+- Optional image bank (`image_bank = true`, `--image-bank`, a box in the notebook; off by default): a second copy of your whole images with the outlines of the objects, so that other programs can show or read any object without the originals. The run says the disk space first. `ImageBank.open(folder).read(image, channels, object=("cells", 12))` reads it.

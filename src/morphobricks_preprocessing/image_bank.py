@@ -53,7 +53,7 @@ from .run.result import RunResult
 from .run_inputs import RunInputs
 from .run_inputs_error import RunInputsError
 from .validation import ValidationIssue, error, told
-from .zarr_input import ZARR_NEEDED, ZarrUnavailableError, _zarr_major
+from .zarr_input import ZarrUnavailableError, _zarr_major
 
 logger = logging.getLogger(__name__)
 _PARTIAL = ".partial"
@@ -84,7 +84,10 @@ def bank_refusal(need: int, free: int | None, output: Path) -> ValidationIssue |
         if _zarr_major() < 3:
             raise ZarrUnavailableError("The image bank needs version 3 of the zarr package.")
     except ZarrUnavailableError as exc:
-        action = f"{ZARR_NEEDED}. Or run without the image bank."
+        action = (
+            "Install zarr 3 (Python 3.11 or later): pip install --upgrade "
+            '"morphobricks-preprocessing[zarr]". Or run without the image bank.'
+        )
         return error("image_bank_needs_zarr", str(exc), (), action)
     room = None if free is None else free + _bytes(None, output / BANK_FOLDER)
     if room is None or room >= need:

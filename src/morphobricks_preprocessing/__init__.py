@@ -94,6 +94,7 @@ from .example import write_example
 from .fit_errors import FIT_CODES, FitError
 from .fov_identity import CANONICAL_ID_COLUMNS, canonical_ids
 from .he_tissue_array import TissueMaskArray, TissueMaskArrayRecord, he_tissue_mask_array
+from .image_bank_read import ImageBank
 from .image_names import position_id
 from .image_qc import histogram_metrics
 from .image_type import (
@@ -220,13 +221,7 @@ from .run import (
     write_calibration,
 )
 from .run_folder_errors import RUN_FOLDER_CODES, RunFolderError
-from .image_bank_read import BankView, ImageBank, ImageBankError
 from .run_inputs import Fov, LazyImage, RunInputs, RunInputsError, UnrecordedFilesError
-from .run_inputs_consumer import (
-    ConsumerDimensionsNotAllowedError,
-    capabilities_for,
-    missing_pixel_size_message,
-)
 from .run_inputs_error import (
     ChannelNotFoundError,
     DescriptionRequiredError,
@@ -293,6 +288,9 @@ from .cross_brick_names import (
     write_entry_record, EntryRecordError, MASK_DAMAGED, image_at_fault, refusal_text,
     definition_sha256, workers_within_memory, parse_findings, pass_findings_on, defaults_text,
     settings_used_text,
+)  # fmt: skip
+from .run_inputs_consumer import (
+    ConsumerDimensionsNotAllowedError, capabilities_for, missing_pixel_size_message,
 )  # fmt: skip
 from .segmentation_names import (
     SegmentationBatch, SegmentationError, SegmentationPlan, SegmentationRecord, SegmentedImage,
@@ -373,9 +371,7 @@ __all__ = [
     "GroupFit",
     "GroupSummary",
     "IdentityError",
-    "BankView",
     "ImageBank",
-    "ImageBankError",
     "ImageMetadata",
     "ImageTypeReview",
     "IntensityReport",

@@ -280,6 +280,27 @@ After images or masks are added, register the change (a new folder needs a new d
 as above) and run again before a later tool opens the folder. Run settings for a rerun are on
 the [settings page](settings.md).
 
+### Reading the image bank
+
+A run made with `RunMode(image_bank=True)` also holds its images and outlines in one place
+([what it is](outputs-and-quality-control.md#the-image-bank)):
+
+```python
+from morphobricks_preprocessing import ImageBank
+
+bank = ImageBank.open("output")
+view = bank.read("ctrl/rep1/a.tif", ["DNA"], window=(0, 256, 0, 256))
+view.pixels  # (1, 256, 256), the raw values
+view.outlines["cells"]  # (256, 256), the object numbers, 0 outside
+one = bank.read("ctrl/rep1/a.tif", ["DNA"], object=("cells", 12), margin=10)
+one.bounds  # (y0, y1, x0, x1): where it was cut
+bank.objects  # a pyarrow table: where every object is
+```
+
+Name an image by its path in the experiment or by its `(condition, biological_repeat,
+technical_repeat, position_id)`. A bank that is incomplete, damaged or of an earlier state of the
+run is refused (`ImageBankError`).
+
 ## Registering one image while others are still being acquired
 
 **Experimental:** this function may change in a later release. Do not base a final analysis on its
