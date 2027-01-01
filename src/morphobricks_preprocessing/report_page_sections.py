@@ -190,6 +190,7 @@ SECTIONS = (
             *("mask_to_check_again", "mask_changed", "mask_without_outline", "mask_missing"),
             *("mask_without_image", "mask_without_image_stores", "mask_outside_type_folder"),
             *("mask_in_inspection_folder", "mask_folder_in_experiment"),
+            *("bank_outlines_not_copied", "bank_outlines_replaced", "outlines_only_in_bank"),
             "mask_status_not_recorded",
         ),
         notes=(
