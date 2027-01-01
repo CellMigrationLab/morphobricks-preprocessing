@@ -6,7 +6,7 @@ other = "Number {i}"
 how = """
 {beside}Each image has the display range of the one it is compared with, so a much brighter image can have
 white areas: they are above that range, not always saturated. Enlarge a picture to read more. {how}"""
-some_shown = "{shown} of {total:,} shown; all are in the Details."
+some_shown = "{shown} of {total:,} shown; the names of the others"
 
 # The title in the text for a figure legend, by the name of the figure.
 [titles]

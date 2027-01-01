@@ -29,6 +29,7 @@ from .report_page_findings import near_zero, recorded_value
 from .report_page_marks import number
 from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import HIGH, LOW, MEDIAN, TISSUE_ONLY, pixels_of
+from .stack_sum import summed
 
 say = texts("imaging")
 
@@ -184,15 +185,22 @@ def background_text(inputs: PageInputs) -> str:
 
 
 def planes_compared(inputs: PageInputs) -> bool:
-    """Return True when the brightness of plane images of two conditions or more was read."""
-    planes = {f.labels[0] for f in inputs.manifest.files if f.image_kind != VOLUME}
+    """Return True when the brightness of two conditions or more was read: planes, or sums."""
+    left = _unread(inputs)
+    planes = {f.labels[0] for f in inputs.manifest.files if f.relative_path not in left}
     return inputs.findings.intensity is not None and len(planes) > 1
+
+
+def _unread(inputs: PageInputs) -> set[str]:
+    """Return the kept Z-stacks whose slices were not added up."""
+    stacks = {f.relative_path for f in inputs.manifest.files if f.image_kind == VOLUME}
+    return stacks - summed(inputs.run_report)
 
 
 def unmeasured(inputs: PageInputs) -> str:
     """Return that kept Z-stacks were not compared, or left out where plane images were."""
     files = inputs.manifest.files
-    stacks = sum(f.image_kind == VOLUME for f in files)
+    stacks = len(_unread(inputs))
     if not stacks or len({f.labels[0] for f in files}) < 2:
         return ""
     if planes_compared(inputs):

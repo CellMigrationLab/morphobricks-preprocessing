@@ -38,9 +38,14 @@ def zeros(histogram: PlaneHistogram) -> tuple[int, bool]:
     """Return the pixels of a plane at exactly 0, its lowest value, and whether filled in."""
     if histogram.pixel_min != 0 or not histogram.is_exact:
         return 0, False
-    held = np.flatnonzero(histogram.counts)  # is_exact: one value in each bin
-    here = int(histogram.counts[held[0]])
-    above = int(histogram.counts[held[1]]) if held.size > 1 else 0
+    return lowest_pixels(histogram.counts)  # is_exact: one value in each bin
+
+
+def lowest_pixels(counts: np.ndarray) -> tuple[int, bool]:
+    """Return the pixels at the lowest value counted, and whether nearly none is just above it."""
+    held = np.flatnonzero(counts)
+    here = int(counts[held[0]])
+    above = int(counts[held[1]]) if held.size > 1 else 0
     return here, above < ZERO_FILLED * here
 
 
@@ -69,4 +74,4 @@ class ZeroCuts:
         return tuple(cuts)
 
 
-__all__ = ["ZeroCut", "ZeroCuts", "zeros"]
+__all__ = ["ZeroCut", "ZeroCuts", "lowest_pixels", "zeros"]

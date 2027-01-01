@@ -16,6 +16,7 @@ from itertools import zip_longest
 
 from ..image_points import reductions, spots, worth
 from ..manifest import FileEntry
+from ..manifest_volume import VOLUME
 from ..physical_sizes import pixel_size_groups
 from ..small_copy import SmallCopy
 
@@ -29,8 +30,9 @@ class SpotStain:
     The choice depends on the list of images alone, not on how many are read at once or which were
     staged: an image read before it was made has spots in every channel, and :meth:`only` drops
     those of the others. ``order`` is the order to read the images in, the sample first. Only images
-    of one plane are searched. ``earlier`` is the channel of the run from which images are taken
-    over: the new ones are searched in it too, where they have it, and no sample is needed.
+    of one plane are searched, and the sums of Z-stacks (:mod:`..stack_sum`). ``earlier`` is the
+    channel of the run from which images are taken over: the new ones are searched in it too,
+    where they have it, and no sample is needed.
     """
 
     def __init__(
@@ -39,7 +41,7 @@ class SpotStain:
         to_read: Sequence[str],
         earlier: str | None = None,
     ) -> None:
-        planes = [path for path in to_read if entries[path].plane_count == 1]
+        planes = [path for path in to_read if _one_plane(entries[path])]
         self.channels = {path: entries[path].channel_ids for path in planes}
         self.number = Counter(name for names in self.channels.values() for name in names)
         self.chosen = earlier if earlier in self.number else None
@@ -72,6 +74,11 @@ class SpotStain:
         wanted = self.wanted(path)
         none = spots(None)
         return {n: c if n in wanted else replace(c, spots=none) for n, c in copies.items()}
+
+
+def _one_plane(entry: FileEntry) -> bool:
+    """Return whether an image is one plane, or a Z-stack whose slices are added to one."""
+    return entry.plane_count == 1 or entry.image_kind == VOLUME and entry.t_count == 1
 
 
 def image_size(entry: FileEntry) -> tuple[int, int]:

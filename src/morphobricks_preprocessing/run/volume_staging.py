@@ -11,7 +11,7 @@ rows' staging never reads them), one record per volume written last:
   algorithm :data:`..volume_check.CHECK_VERSION`, the memory limit (pictures that do not fit it are
   left out), and the fingerprint of every mask the plane choice read;
 - what the check found (sizes, planes read, chunk inventory, the plane shown and why, the
-  neighbouring planes that are alike);
+  neighbouring planes that are alike, the values of each slice);
 - each picture's PNG file and its SHA-256.
 
 A record is reused only by a resumed run whose key for the volume is the same **and** whose file
@@ -34,6 +34,7 @@ from .._brick_settings import write_atomic
 from .._io import write_text_atomic
 from ..manifest import file_sha256
 from ..plane_copies import copies_data
+from ..small_copy import SmallCopy, unpacked
 from ..volume_check import CHECK_VERSION, VolumeCheck
 from .staging import STAGING_FOLDER, _stem
 
@@ -41,8 +42,8 @@ logger = logging.getLogger(__name__)
 
 VOLUMES_FOLDER = "volumes"
 """The volumes' staging folder, inside :data:`.staging.STAGING_FOLDER`."""
-VOLUME_STAGING_VERSION = "2"
-"""2: with the grey range of each picture (``limits``)."""
+VOLUME_STAGING_VERSION = "3"
+"""2: with the grey range of each picture (``limits``); 3: with what the sum of the slices says."""
 
 
 @dataclass(frozen=True)
@@ -69,19 +70,28 @@ class StagedVolume:
     pictures: tuple[StagedPicture, ...]
     pictures_left_out: str | None
 
+    @property
+    def light(self) -> dict[str, SmallCopy]:
+        """The small copies of the sum of its slices, as those of a plane image; none without."""
+        return unpacked((self.evidence.get("sum") or {}).get("light", {}))
 
-def volume_key(row_key: dict, masks: list[list[str]], memory_limit: int) -> dict:
+
+def volume_key(
+    row_key: dict, masks: list[list[str]], memory_limit: int, summed: bool = False
+) -> dict:
     """Return everything a volume's staged check depends on, as JSON data.
 
     ``row_key`` is the file's :func:`.staging.staging_key`; ``masks`` one ``[type, path,
     fingerprint]`` per mask the plane choice read, sorted; ``memory_limit`` the run's, which
-    decides whether the pictures are made.
+    decides whether the pictures are made; ``summed`` whether its slices are added up, which depends
+    on the other images of the run (:func:`..stack_sum.sums_compare`).
     """
     data = {
         "row_key": row_key,
         "volume_check": CHECK_VERSION,
         "masks": sorted(masks),
         "memory_limit": memory_limit,
+        "summed": summed,
     }
     return json.loads(json.dumps(data, sort_keys=True))
 
@@ -97,17 +107,21 @@ def evidence(check: VolumeCheck) -> dict:
         "choice": choice,
         "algorithm": check.algorithm,
         "copies": copies_data(check.copies),
+        "series": check.series,
     }
     return json.loads(json.dumps(data, sort_keys=True))
 
 
-def from_check(relative_path: str, key: dict, check: VolumeCheck) -> StagedVolume:
-    """Return the staged form of a check just made."""
+def from_check(
+    relative_path: str, key: dict, check: VolumeCheck, summed: dict | None = None
+) -> StagedVolume:
+    """Return the staged form of a check just made; ``summed``: what its sum says, as JSON data."""
     pictures = tuple(
         StagedPicture(p.kind, p.channel, p.label, p.thumbnail.png, _limits(p.thumbnail.limits))
         for p in check.pictures
     )
-    return StagedVolume(relative_path, key, evidence(check), pictures, check.pictures_left_out)
+    found = {**evidence(check), "sum": json.loads(json.dumps(summed))}
+    return StagedVolume(relative_path, key, found, pictures, check.pictures_left_out)
 
 
 def _limits(limits: Sequence[float] | None) -> tuple[float, float] | None:

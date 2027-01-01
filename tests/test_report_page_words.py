@@ -95,10 +95,13 @@ def test_some_stacks_among_planes_are_said_to_be_unchecked(inputs):
     assert why(page)["bright"][1].startswith("Z-stacks kept in 3-D have no such check")
 
 
+NO_TIMES = "in which order the images were taken: the files hold no time"
+
+
 def test_films_projections_and_colour_images_say_what_they_leave_out(inputs):
     assert "only part of an image" in unseen(inputs)[0]
     assert "too few images in each biological repeat" in why(inputs)["unlike"][1]
-    assert unseen(inputs)[1:] == ["blurred or shifted time points: play the films"]
+    assert unseen(inputs)[1:] == ["blurred time points: play the films", NO_TIMES]
     assert "slices lost in the stacks" in unseen(projected(inputs))[2]
     colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
     assert "signal cut off at 0" in unseen(colour)[-1]

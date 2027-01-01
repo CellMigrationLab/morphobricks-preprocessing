@@ -29,6 +29,7 @@ from .image_twice import (
 )
 from .report_page_findings import StandOut, standing_out
 from .report_page_model import About, Action, PageInputs
+from .stack_sum import summed
 
 say = texts("image_findings")
 NO_CONTENT = "no_content"
@@ -97,7 +98,8 @@ def twice_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
         recorded = {"pairs": [], "not_compared": dict.fromkeys(files, UNAVAILABLE)}
     if len(files) < 2:  # nothing to compare with, whether or not the run looked
         recorded = {"pairs": [], "not_compared": {}}
-    apart = single_images(files.values(), inputs.manifest.image_type)
+    apart = single_images(files.values(), inputs.manifest.image_type, summed(inputs.run_report))
+    pictures = single_images(files.values(), inputs.manifest.image_type)  # no sum: other pixels
     found: dict[str, list[Flag]] = {SAME_PIXELS: [], SAME_FIELD: []}
     for p in recorded["pairs"]:
         code = SAME_FIELD if p["found"] == SAME_FIELD else SAME_PIXELS
@@ -108,7 +110,7 @@ def twice_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
     pixels = {path: reason for path, reason in why.items() if reason == UNAVAILABLE}
     return (
         result_of(SAME_FILE, files, unknown, _ranked(copies)),
-        result_of(SAME_PIXELS, files, {**pixels, **apart}, _ranked(found[SAME_PIXELS])),
+        result_of(SAME_PIXELS, files, {**pixels, **pictures}, _ranked(found[SAME_PIXELS])),
         result_of(SAME_FIELD, files, {**why, **apart}, _ranked(found[SAME_FIELD]), ALIKE),
     )
 

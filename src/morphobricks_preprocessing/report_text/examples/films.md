@@ -114,9 +114,9 @@ what was found | section | images | can look like a difference between condition
 
 1 | The time between time points is not recorded in any of the films | Are the Z step and time step the same in all imaging units? | - | no
 
-2 | 1 time point darker than the one before and after, in 1 film | Does the brightness of my films stay the same? | 1 | yes
+2 | 1 time point darker than the one before and after, in 1 film | Are my films good from start to end? | 1 | yes
 
-3 | 1 of 6 films gets steadily dimmer, 2-fold or more | Does the brightness of my films stay the same? | 1 | yes
+3 | 1 of 6 films gets steadily dimmer, 2-fold or more | Are my films good from start to end? | 1 | yes
 
 4 | No control is marked. Is DMSO the control? (note) | What did I image? | - | no
 
@@ -928,7 +928,7 @@ Data of all the measures (CSV)
 
 Looked for and not found: the same file twice. Not looked for: the same pixels twice, and the same field twice. The reason: films have no such check.
 
-## Does the brightness of my films stay the same? ⚠️ Please check
+## Are my films good from start to end? ⚠️ Please check
 
 2 things to check: 1 time point darker than the one before and after, in 1 film; 1 of 6 films gets steadily dimmer, 2-fold or more. The largest change: the brightest pixels of Tubulin rise 7× in DMSO/day2/film.ome.tif, from 276 at time point 7 to 1,920 at time point 12.
 
@@ -952,7 +952,7 @@ Tubulin: brightness of each film over time. Each line is one film: the 99.8th pe
 
 At the microscope: check the shutter, the lamp or laser, and the focus.
 
-This assumes: the light and the exposure stayed the same through each film.
+This assumes: the light and the exposure stayed the same through each film, and what moves together is the picture and not the biology.
 
 **Details**
 
@@ -972,7 +972,7 @@ film | channel | time point | brightest pixels | before | after | of its darker 
 
 DMSO/day2/film.ome.tif | Tubulin | 7 | 276 | 1,809 | 1,720 | 16 %
 
-Named when the brightest pixels are below 85 % of both neighbours and the drop is at least 5 times the usual step of the film. These limits are provisional. Not found by this check: two dark time points in a row, a dark first or last time point, a blurred one, time points that repeat earlier ones, and any in a film of fewer than 9 time points. Play each film.
+Named when the brightest pixels are below 85 % of both neighbours and the drop is at least 5 times the usual step of the film. These limits are provisional. Not found by this check: two dark time points in a row, a dark first or last time point, a blurred one, and any in a film of fewer than 9 time points. Play each film.
 
 ### 1 of 6 films gets steadily dimmer, 2-fold or more
 
@@ -992,7 +992,21 @@ drug/day3/film.ome.tif | Tubulin | 1,763 | 830 | dimmer | 2.1×
 
 The middle value of the brightest pixels in the first 3 and the last 3 time points, the camera's offset and the background included. Named from 2-fold, when the brightness goes the same way through the film (rank correlation with time of 0.85 or more). These limits are provisional.
 
-Each film is shown by its first, middle and last time point, with one grey range. Look for a time point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures are small and show three time points only, and only the brightness was checked over time: play each film from start to end. Films with a dark time point come first, and are shown by it and its neighbours.
+### Does the picture stay in place?
+
+How far the picture moves
+
+**Legend: How far each film moves**
+
+How to read this
+
+Each line is one film. A line that climbs is a picture that slides away; a line that jumps, one that was pushed. Point at a line to see which film it is.
+
+For a figure legend
+
+How far each film moves. Each line is one film: the distance between each time point and the first one, in % of the side of the image, in the channel that moves least. Orange, films named by a check; grey, the others. n = 6 films. No statistical test was performed.
+
+Each film is shown by its first, middle and last time point, with one grey range. Look for a time point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures are small and show three time points only, and only brightness and movement were checked over time: play each film from start to end. Films with a dark time point come first, and are shown by it and its neighbours.
 
 ### DMSO/day2/film.ome.tif
 
@@ -1234,7 +1248,7 @@ For a figure legend
 
 Tubulin over time in drug/day3/film.ome.tif. Orange, 99.8th percentile of all pixels; grey, median of all pixels; of the whole image at each time point. n = 1 film, 12 time points. No statistical test was performed.
 
-Not found by this check: two dark time points in a row, a dark first or last time point, a blurred one, time points that repeat earlier ones, and any in a film of fewer than 9 time points. Play each film.
+Not found by this check: two dark time points in a row, a dark first or last time point, a blurred one, and any in a film of fewer than 9 time points. Play each film.
 
 ## What was not checked?
 
@@ -1242,7 +1256,7 @@ Each section marked “Not checked” or “Partly checked” says what could no
 
 Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Z-stacks: this run keeps none in 3-D. Masks: this run has none. Outlines of objects: this run has no mask of objects. Tissue: this run has no colour images.
 
-No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate and in which order the images were taken, a stage that drifts, how much of the range of the detector the signal uses, and signal lost with depth; blur in only part of an image (a gap between the cells gives the same values); blurred or shifted time points: play the films.
+No check looks for: debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure and laser or lamp power, where on the plate the images were taken, and how much of the range of the detector the signal uses; blur in only part of an image (a gap between the cells gives the same values); blurred time points: play the films; in which order the images were taken: the files hold no time.
 
 **Details**
 

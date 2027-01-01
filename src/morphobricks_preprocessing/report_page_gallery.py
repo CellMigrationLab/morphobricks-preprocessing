@@ -144,6 +144,11 @@ def gallery(items: Sequence[Shown], kind: str = "") -> str:
     return body + folded(say("more_left_out", n=len(absent)), list_html(names))
 
 
+def names_more(text: str, names: Sequence[str]) -> str:
+    """Return the names of what a check names beyond the pictures, folded under ``text``."""
+    return folded(text, list_html(list(names))) if names else ""
+
+
 def _outlines(pictures: Sequence[Picture]) -> str:
     """Return the sentences on the masks drawn, each with its colour."""
     said = ""
@@ -154,6 +159,7 @@ def _outlines(pictures: Sequence[Picture]) -> str:
             said += say("tinted", colour=tint, mask=mask)
         else:
             said += say("outlined", colour=COLOURS[colour].capitalize(), mask=mask)
+    said += say("maximum") if any(p.shot.maximum for p in pictures) else ""
     for cut in dict.fromkeys(p.shot.cut for p in pictures if p.shot.cut is not None):
         said += say("cut_at", value=number(cut)) if cut else say("cut_at_zero")
     return said
@@ -243,4 +249,4 @@ def _titled(items: Sequence[Shown]) -> list[tuple[str, str]]:
     return [(i.title, i.picture.shot.channels[0]) for i in items if i.picture is not None]
 
 
-__all__ = ["Shown", "gallery", "picture_html", "pictures_legend"]
+__all__ = ["Shown", "gallery", "names_more", "picture_html", "pictures_legend"]

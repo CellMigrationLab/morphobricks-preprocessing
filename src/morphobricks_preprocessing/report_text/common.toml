@@ -31,7 +31,7 @@ highest value, a bar for the middle half, a short line at the middle value; as p
 names."""
 points_flagged_left_out = " {n:,} flagged {unit} are not drawn; the tables list them."
 needs_javascript = "This figure needs JavaScript; its numbers are in the table below it."
-no_rows = "No pooled values: the histogram table has no rows."
+no_rows = "No pooled values: Z-stacks are not in the histogram table."
 partial = """
 No pooled values for this repeat: the channel is missing in some of its images. A later step asks whether to
 use only the images that have it."""
@@ -80,3 +80,4 @@ colour_unchecked = "colour images have no such check"
 less_light = """
 lower the exposure, the laser power or the detector gain until the cells are below the highest value. Single
 bright specks at it do not matter."""
+brightest_axis = "brightest pixels (grey levels)"

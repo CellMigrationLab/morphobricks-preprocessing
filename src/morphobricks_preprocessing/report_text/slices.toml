@@ -1,0 +1,93 @@
+# The slices of the Z-stacks: suddenly dark, cut ends, signal with depth, cut-off pixels.
+
+all_at = ", all at time point {t}"
+several = "{first} to {last}"
+count_of = "{n:,} of {total:,}"
+ways = ["dimmer", "brighter"]
+high = "highest value"
+zero = "0"
+key_low = "no signal"
+key_high = "brightest slice"
+not_seen = """
+Not found: a slice that is dark at two time points in a row, and in a Z-stack without time two dark slices in a row, the first
+and the last one."""
+map = "Signal of each slice at each time point"
+map_axis = "slice"
+map_columns = ["time point", "slice", "signal"]
+map_how = """
+Each square is one slice at one time point; its blue says how much signal it has (scale above). A framed square is a slice
+suddenly dark. A frame that fills a column is a whole time point that is dark."""
+map_legend = """
+**Signal of each slice over time, {channel} of {name}.** The brightest pixels of each slice (99.8th
+percentile) above its middle pixel. Shown is the Z-stack with most dark slices: {n:,} {n:slice/slices} here. No
+statistical test was performed."""
+map_time = "time point {t}"
+square_at = "time point {t}, slice {z}"
+square = "signal {value}"
+square_dark = "{share} of its neighbours"
+
+[dark_slice]
+title = "{slices:,} {slices:slice is/slices are} suddenly dark{when}, in {n:,} of {total:,} {total:Z-stack/Z-stacks}"
+found = """
+These slices have far less signal than the same slice at the time points before and after, or, in a Z-stack
+without time, than the slices above and below. The light or the shutter may have failed, or the slice was
+not saved. It can also be real, such as cells that flash or a gap between two layers: look before you decide."""
+steps = [
+    "Open the Z-stack at these slices: are they dark or empty, while those beside them are not?",
+    """
+If they are faulty, leave these time points out of what you measure over time: volume, movement and brightness
+are wrong there. A maximum projection hides the fault.""",
+    "If many Z-stacks have dark slices at the same time point, something was done to all of them then.",
+]
+columns = ["Z-stack", "channel", "time point", "slices", "signal against its neighbours"]
+note = """
+Named under {limit:g} % of the signal of both neighbours (the lower one); the first and the last time point
+have only one neighbour. This limit is provisional. {NOT_SEEN}"""
+
+[stack_cut_at_end]
+title = "The first or last slice still has much signal in {n:,} of {total:,} {total:Z-stack/Z-stacks}"
+found = """
+A sample that lies whole in the Z-stack is dim in the first and in the last slice. Here one of them
+has much of the signal of the brightest slice, so a part of the sample may lie outside. That is normal when you
+imaged a part of a thick sample on purpose."""
+steps = [
+    "Look at the first and the last slice: do you see sharp structures there?",
+    "If the sample is cut, do not compare volumes, heights or total signal: the missing part is not the same everywhere.",
+    "Next time, start above the sample and end below it.",
+]
+columns = ["Z-stack", "channel", "first slice", "last slice"]
+note = """
+Signal of the first and the last slice in % of the brightest one, the median of all time points. Named from
+{limit:g} %; this limit is provisional. Light from out of focus counts too, so a widefield Z-stack is
+named more easily, and so is an empty channel, whose noise is alike in all slices."""
+
+[signal_changes_with_depth]
+title = "The signal changes {fold:g}-fold or more with depth in {n:,} of {total:,} {total:Z-stack/Z-stacks}"
+found = """
+From the first to the last slice the signal goes one way. Light is lost in thick samples, and bleaching
+during the Z-stack does the same. The sample can also really have more signal on one side."""
+steps = [
+    "Compare objects at the same depth only, or count and measure shapes instead of brightness.",
+    "Look at a side view of the Z-stack: do objects fade with depth, or are there fewer of them?",
+    "Next time, clear the sample, use a longer wavelength, or raise the light with depth.",
+]
+columns = ["Z-stack", "channel", "first slices", "last slices", "change", "with depth it gets"]
+note = """
+The middle value of the first {ends} and of the last {ends} slices. Named from {fold:g}-fold, when the signal goes
+the same way through the slices (rank correlation with depth of {trend:g} or more). These limits are
+provisional. Which end is deep in the sample, the file does not say."""
+
+[slice_cut_off]
+title = "Slices with pixels cut off at the highest value or at 0, in {n:,} of {total:,} {total:Z-stack/Z-stacks}"
+found = """
+A pixel at the highest value was brighter than the file can say; one at 0 was darker. Both hold no
+measurement."""
+steps = [
+    "Do not compare brightness in these slices.",
+    "If many pixels are at 0, look whether a program took the background off: then the weak signal is gone too.",
+    "Next time, use less light where pixels are at the highest value, and a higher detector offset where they are at 0.",
+]
+columns = ["Z-stack", "channel", "cut off at", "slices", "which slices", "most pixels in one slice"]
+note = """
+Named from {high:g} % of the pixels of a slice at the highest value, or {zero:g} % at 0 with other dark
+pixels just above it. At most 125,000 pixels of each slice are counted, evenly spread."""

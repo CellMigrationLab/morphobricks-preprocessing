@@ -16,6 +16,7 @@ from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run.modes import RunMode
 from morphobricks_preprocessing.run_folder_errors import RunFolderError
 from morphobricks_preprocessing.run_inputs_error import RunInputsError
+from morphobricks_preprocessing.stack_sum import summed
 from tiff_tree import write_data
 from volume_tree import write_ome
 
@@ -106,7 +107,8 @@ def test_an_earlier_runs_table_not_removed_yet_is_not_read(tmp_path):
     assert len(RunInputs.open(out).fovs()) == 2
 
 
-def test_the_report_page_of_such_a_run_has_no_qc_rows_and_is_not_an_error(tmp_path):
+def test_the_report_page_of_such_a_run_has_the_measures_of_the_sums_only(tmp_path):
     out, _ = _run(tmp_path)
     page = recorded_page_inputs(out, tmp_path / "exp", ((), (None, "no mask")))
-    assert page.qc_rows == () and len(page.manifest.files) == 2
+    assert len(page.manifest.files) == 2  # no table: one row for each sum of slices
+    assert {row.relative_path for row in page.qc_rows} == summed(page.run_report)

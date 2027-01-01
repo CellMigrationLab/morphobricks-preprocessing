@@ -146,6 +146,31 @@ default = 1.25
 unit = "1"
 help = "Report page: The images do not show the same area when the largest area is this many times the smallest; above 1."
 
+[common.dark_slice_limit]
+default = 0.4
+unit = "1"
+help = "Report page: A slice of a Z-stack is suddenly dark when its signal is below this share of the same slice at the time points before and after it (without time: of the slices above and below); between 0 and 1."
+
+[common.stack_end_limit]
+default = 0.5
+unit = "1"
+help = "Report page: A Z-stack may be cut when its first or last slice still has this share of the signal of its brightest slice; between 0 and 1."
+
+[common.depth_change_fold_limit]
+default = 2.0
+unit = "1"
+help = "Report page: The signal changes with depth when the last slices of a Z-stack are this many times brighter or dimmer than the first, slice after slice in one direction; above 1."
+
+[common.film_move_limit]
+default = 0.08
+unit = "1"
+help = "Report page: A film moves when its picture lies this far from the first time point, as a share of the side of the image; between 0 and 1 (0.08 is 8 %)."
+
+[common.imaging_order_fold_limit]
+default = 1.5
+unit = "1"
+help = "Report page: The brightness follows the order of imaging when the last fifth of the images of a repeat is this many times brighter or dimmer than the first fifth; above 1. Needs 40 images with a time in their files."
+
 [cellpose.model]
 default = "cpsam_v2"
 unit = ""

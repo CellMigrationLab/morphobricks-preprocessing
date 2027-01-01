@@ -14,13 +14,13 @@ no_graph = "No brightness over time: not recorded."
 intro = """
 Each film is shown by its first, middle and last time point, with one grey range. Look for a time
 point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures
-are small and show three time points only, and only the brightness was checked over time: play each
+are small and show three time points only, and only brightness and movement were checked over time: play each
 film from start to end."""
 dark_first = " Films with a dark time point come first, and are shown by it and its neighbours."
 films_left_out = """
  {n} of {every:,} {every:film/films} are shown, from as many conditions and repeats as there is
 room for; the others are named below."""
-stacks_not_shown = " Films of Z-stacks are not shown here, and their brightness over time was not checked."
+stacks_not_shown = " Films of Z-stacks are not shown here; their dark slices are in the section on Z-stacks."
 not_shown = "Not shown: {n:,} {n:film/films}"
 pictures_legend = "Time points of one film: {name}"
 graphs = """
@@ -28,4 +28,4 @@ Each point is one time point: all pixels of the image, background included. {SLO
 A sudden change can be a fault. Bright objects that cover less than 0.2 % of the image do not show in
 it."""
 point = "time point {label}"
-only_stacks = "Films of Z-stacks are not shown here, and their brightness over time was not checked."
+only_stacks = "Films of Z-stacks are not shown here; their dark slices are in the section on Z-stacks."

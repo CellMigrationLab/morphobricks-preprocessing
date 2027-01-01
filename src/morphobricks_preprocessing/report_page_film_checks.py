@@ -34,6 +34,7 @@ from .report_page_findings import near_zero, recorded_value, unbound_fold
 from .report_page_front import is_projection, listed_time_points
 from .report_page_marks import number
 from .report_page_model import About, Action, PageInputs, Part
+from .report_page_moves import moves_card, moves_figure
 from .report_page_repeats import HIGH
 from .report_page_svg import films_graph, times
 from .validation import plural
@@ -48,6 +49,8 @@ FEW_OTHERS = 3
 """Films without a finding named at most, where most of them have one."""
 ENDS = 3
 """Time points at each end whose middle value is compared; a film needs twice as many."""
+WORTH_SAYING = 1.1
+"""The largest change of brightness is said from this fold on: under it nothing changes."""
 
 
 @dataclass(frozen=True)
@@ -346,10 +349,21 @@ def films_part(inputs: PageInputs, figures: object = None) -> Part:
             if channel == shown
         ]
         figure = films_graph(shown, lines, _step(inputs, [film for film, *_ in every]))
-    details = films_details(inputs, dark_points(inputs)) + note_html(NOT_SEEN)
+    slides = bool(moves_card(inputs))
+    graphs = {say("brightness_title"): figure, say("moves_title"): moves_figure(inputs)}
+    drawn = [(title, graph) for title, graph in graphs.items() if graph]
+    if slides:  # what a check names is seen first
+        drawn.reverse()
+    seen = 2 if slides and flagged else 1
+    titled = [f"<h3>{title}</h3>{graph}" for title, graph in drawn]
+    figure = "".join([graph for _, graph in drawn[:1]] + titled[1:seen])
+    details = "".join(titled[seen:]) + films_details(inputs, dark_points(inputs))
+    details += note_html(NOT_SEEN)
     most, largest = _largest(inputs)
     limit = inputs.limits.film_change_fold_limit
-    if largest and not flagged:
+    if most < WORTH_SAYING:
+        largest = ""
+    elif not flagged:
         largest += say("from_limit", fold=limit) if most < limit else say("not_steady")
     return Part(f"{largest} {_apart(inputs)}".strip(), figure, details=details)
 

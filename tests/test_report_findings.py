@@ -199,8 +199,8 @@ def test_an_empty_record_is_read_as_empty():
     assert record.parse_findings(text.encode()) == ("a" * 64, empty)
 
 
-def test_kept_stacks_without_a_finding_are_recorded_as_not_checked(tmp_path):
-    """One condition is all saturated, but no check reads the brightness of a kept Z-stack."""
+def test_kept_stacks_are_judged_on_their_sums_and_what_cannot_be_is_recorded(tmp_path):
+    """One condition is all saturated, the other noise; two small images allow few checks."""
     root, out = tmp_path / "exp", tmp_path / "out"
     square = {**CALIBRATED, "PhysicalSizeY": CALIBRATED["PhysicalSizeX"]}
     rng = np.random.default_rng(0)
@@ -212,14 +212,21 @@ def test_kept_stacks_without_a_finding_are_recorded_as_not_checked(tmp_path):
     mode = RunMode("restart", workers=1, keep_z_stacks=True)
     assert run_described(root, AxisMapping("ZYX", "ZYX"), output_folder=out, mode=mode).written
     found = mp.RunInputs.open(out).report_findings()
-    assert found.findings == ()
-    asked = ("Is the light even", "Is the signal too bright", "Which images are unlike the others?")
-    for question in asked:
+    named = {f.code: f.conditions for f in found.findings}
+    assert named == {
+        "slice_cut_off": ("b",), "no_intensity_spread": ("b",), "stack_cut_at_end": ("a",)
+    }  # fmt: skip
+    asked = {
+        "Is the light even": "under 128 pixels",
+        "Is every image in focus": "hide a blur in their sum",
+        "Which images are unlike the others?": "too few images",
+    }
+    for question, why in asked.items():
         (said,) = [text for text in found.not_checked if text.startswith(question)]
-        assert "Z-stacks kept in 3-D have no such check" in said
+        assert why in said
     page = unescape((out / "report.html").read_text(encoding="utf-8"))
     assert "Not checked, or only in part:" in page
-    for key in ("light", "bright", "unlike"):
+    for key in ("light", "focus"):
         section = page[page.index(f'id="{key}"') :]
         assert section[: section.index("</h2>")].endswith("Not checked</span>")
 
@@ -258,7 +265,7 @@ def test_uneven_light_names_the_conditions_of_its_channel_and_size():
     def image(condition, channels, side=64, kind="planes"):
         return SimpleNamespace(
             labels=(condition, "r1", "t"), channel_ids=channels, image_kind=kind,
-            shape=(len(channels), side, side), roles="CYX",
+            shape=(len(channels), side, side), roles="CYX", relative_path=condition,
         )  # fmt: skip
 
     files = [
@@ -267,7 +274,7 @@ def test_uneven_light_names_the_conditions_of_its_channel_and_size():
         image("c", ("DNA", "Actin"), 32),
         image("d", ("Actin",), kind=VOLUME),
     ]
-    inputs = SimpleNamespace(manifest=SimpleNamespace(files=files), repeat_names={})
+    inputs = SimpleNamespace(manifest=SimpleNamespace(files=files), repeat_names={}, run_report={})
 
     def conditions(channel, side=64, repeat="r1"):
         entry = {"repeat_group": repeat, "size": [side, side], "channel": channel}

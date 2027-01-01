@@ -35,6 +35,7 @@ from .report_page_design import named
 from .report_page_model import About, Action, PageInputs, Part
 from .report_page_objects import percent_text
 from .size_checks import role_size
+from .stack_sum import summed
 from .validation import plural
 
 say = texts("illumination")
@@ -166,7 +167,7 @@ def is_in(inputs: PageInputs, file: FileEntry, entry: Mapping) -> bool:
     """Return whether an image is one of those a group of the check was measured on."""
     known = file.shape is not None and file.roles is not None
     return (
-        file.image_kind != VOLUME
+        (file.image_kind != VOLUME or file.relative_path in summed(inputs.run_report))
         and inputs.repeat_names.get(file.labels[:2], file.labels[1]) == entry["repeat_group"]
         and entry["channel"] in file.channel_ids
         and (not known or role_size(file.shape, file.roles) == tuple(entry["size"]))

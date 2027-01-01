@@ -17,7 +17,7 @@ map_assumes = "most images of a repeat are good."
 twice = "{n:Two images/Pairs of images} that may show the same field, side by side"
 twice_compared = ", compared in {channels}"
 one_well = "{n} of the {total} images are in one well or dish: {place}."
-twice_some = "{shown} of {total:,} pairs shown; all are in the Details."
+twice_some = "{shown} of {total:,} pairs shown; the names of the others"
 twice_how = """
 The two pictures of a row are a pair. The first line says where each is from; the first picture also
 says how the two are alike."""

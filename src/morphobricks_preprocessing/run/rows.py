@@ -5,7 +5,8 @@ Moved from ``run.py`` (PP-3).
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+import logging
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from ..axes import (
 )
 from ..histogram_pools import compact
 from ..illumination import TileMeans, one_image
+from ..image_moves import moves
 from ..image_points import spots
 from ..image_qc import ImageQc, PlaneQc
 from ..image_qc_table import QcRow
@@ -27,13 +29,18 @@ from ..manifest import (
     NarrowRange,
     RunSettings,
 )
+from ..plane_blocks import Block, BlockReader
 from ..plane_errors import PlaneReadError, image_at_fault
 from ..planes import (
     Plane,
+    XycPlane,
     iter_xyc_planes,
 )
-from ..small_copy import SmallCopy
+from ..small_copy import SmallCopy, packed
+from ..stack_sum import sum_data
 from ..validation import ValidationIssue, error, told, warning
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -102,15 +109,31 @@ def _read_file(
     A channel that cannot be measured fails the image (Spec ADR 0003 HV3); the other planes
     are measured still, so that :class:`ChannelReadError` names every failed one.
     """
-    records, narrow, failed, qc = [], [], [], []
-    light: dict[str, list] = {channel: [] for channel in channels}
-    for plane in iter_xyc_planes(
+    planes = iter_xyc_planes(
         path,
         mapping,
         memory_limit=settings.memory_limit,
         bin_count=settings.bin_count,
         histogram_settings=settings.histogram,
-    ):
+    )
+    return measured_planes(planes, (path, rel, labels, position), channels, settings, spotted)
+
+
+def measured_planes(
+    planes: Iterable[XycPlane],
+    image: tuple[Path, str, tuple[str, str, str], str],
+    channels: tuple[str, ...],
+    settings: RunSettings,
+    spotted: Mapping[str, int] | None = None,
+) -> tuple[list[PlaneRecord], list[NarrowRange], list[QcRow], dict[str, SmallCopy]]:
+    """Measure the planes of an ``image`` (its file, path, labels and position): :func:`_read_file`.
+
+    A plane image's own, or the sum of the slices of a Z-stack (:mod:`..stack_sum`).
+    """
+    path, rel, labels, position = image
+    records, narrow, failed, qc = [], [], [], []
+    light: dict[str, list] = {channel: [] for channel in channels}
+    for plane in planes:
         measured, in_blocks = [], []
         for c in range(plane.channel_count):
             try:
@@ -151,9 +174,44 @@ def _read_file(
     return records, narrow, qc, {channel: _one_copy(found) for channel, found in light.items()}
 
 
+BAND = 256
+"""The rows of a sum measured at once: the numbers are the same, in less memory."""
+
+
+def _in_bands(pixels: np.ndarray, c: int) -> Plane:
+    """Return a plane held in memory that is given in bands of rows."""
+
+    def read() -> Iterator[Block]:
+        for y in range(0, len(pixels), BAND):
+            yield Block(y, 0, pixels[y : y + BAND])
+
+    return Plane(None, c, None, None, reader=BlockReader(pixels.shape, pixels.dtype, read))
+
+
+def measured_sum(
+    sums: Sequence[np.ndarray],
+    image: tuple[Path, str, tuple[str, str, str], str],
+    channels: tuple[str, ...],
+    settings: RunSettings,
+    spotted: Mapping[str, int],
+) -> dict | None:
+    """Return what the sum of a Z-stack's slices says (:mod:`..stack_sum`); None without one."""
+    if not sums:
+        return None
+    settings = replace(settings, bin_count=default_bin_count(sums[0].dtype))
+    plane = XycPlane(None, None, len(sums), lambda c: _in_bands(sums[c], c))
+    try:
+        rows, _, qc, light = measured_planes([plane], image, channels, settings, spotted)
+    except PlaneReadError:  # the page says that this Z-stack was not compared
+        logger.warning("Cannot measure the sum of the slices of %s", image[1], exc_info=True)
+        return None
+    return {**sum_data(rows, qc), "light": packed(light)}
+
+
 def _one_copy(frames: list[SmallCopy]) -> SmallCopy:
     """Return the small copy of a channel, over the frames of the image."""
-    return replace(frames[0], tiles=one_image([frame.tiles for frame in frames]))
+    tiles = [frame.tiles for frame in frames]
+    return replace(frames[0], tiles=one_image(tiles), moved=moves(tiles) if tiles[1:] else ())
 
 
 def _measure(

@@ -19,6 +19,7 @@ import math
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from statistics import fmean, median
+from typing import Literal
 
 from morphobricks_normalization.repeat_comparison import RepeatComparison
 
@@ -271,14 +272,22 @@ NUMBERED = 3
 
 
 def films_graph(
-    channel: str, films: Sequence[tuple[str, Sequence[int], Sequence[float], bool]], step: str = ""
+    channel: str,
+    films: Sequence[tuple[str, Sequence[int], Sequence[float], bool]],
+    step: str = "",
+    what: Literal["films", "stacks", "moves"] = "films",
 ) -> str:
     """Return the brightest pixels of ``channel`` over time, one line per film, from 0.
+
+    ``what`` names the words of the plot, for other lines from 0: ``stacks`` (the signal of each
+    slice) or ``moves`` (how far each time point lies from the first).
 
     ``films`` are ``(name, time points, values, named by a check)``; those named are drawn last,
     with a number at their end when they are few. ``step`` is the time between two time points.
     """
     shown = sorted(films, key=lambda f: f[3], reverse=True)[:MOST_LINES]
+    some = "" if len(shown) == len(films) else say("films_drawn", shown=len(shown))
+    told = say(what, channel=channel, n=len(films), drawn=some, measure=measure_name("p_high"))
     top = max(0.0, *(v for _, _, values, _ in shown for v in values)) or 1.0
     first = min(times[0] for _, times, *_ in shown)
     last = max(times[-1] for _, times, *_ in shown)
@@ -297,23 +306,19 @@ def films_graph(
         )
         if name in few:
             body.append(text_mark(across[-1] + 5, up[-1] + 4, str(few.index(name) + 1), "start"))
-    body.append(text_mark(left, 140, say("time_point", time=first), "start", "soft"))
-    ends = say("time_point", time=last) + (say("time_step", step=step) if step else "")
+    body.append(text_mark(left, 140, f"{told['point']} {first}", "start", "soft"))
+    ends = f"{told['point']} {last}" + (say("time_step", step=step) if step else "")
     body.append(text_mark(left + width, 140, ends, "end", "soft"))
-    key = say("over_time", channel=esc(channel))
+    key = f"<strong>{esc(told['key'])}</strong>"
     if any(named for *_, named in shown):
-        hot = "; ".join(f"{i}: {name}" for i, name in enumerate(few, 1)) or say("films_named")
-        key = key_html(hot, say("films_others"), key)
+        hot = "; ".join(f"{i}: {name}" for i, name in enumerate(few, 1)) or told["named"]
+        key = key_html(hot, told["others"], key)
     else:
         key = f'<p class="plot-key">{key}</p>'
-    plot = svg_html(
-        left + width + 18, 146, body, say("films_aria", channel=channel), say("films_axis")
-    )
+    plot = svg_html(left + width + 18, 146, body, told["aria"], told["axis"])
     rows = [(n, t, v) for n, times, values, _ in films for t, v in zip(times, values, strict=True)]
-    some = "" if len(shown) == len(films) else say("films_drawn", shown=len(shown))
-    figure = say("films_legend", channel=channel, n=len(films), drawn=some)
-    data = csv_text([("film", "time point", measure_name("p_high")), *rows])
-    return figure_html(key + plot, legend_html(say("films_how"), figure), data=data)
+    legend = legend_html(told["how"], told["legend"])
+    return figure_html(key + plot, legend, data=csv_text([told["columns"], *rows]))
 
 
 def fold_map(

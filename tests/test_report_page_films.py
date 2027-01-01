@@ -99,7 +99,7 @@ def test_the_card_judges_nothing_and_says_what_to_look_for(inputs):
     assert [a.title for a in actions(inputs)] == before
     shown = films_details(inputs)
     assert "dark, blurred, shifted or empty" in shown
-    assert "only the brightness was checked over time" in shown
+    assert "only brightness and movement were checked over time" in shown
     assert f"time point {TIMES}" in shown
     page = render_page(inputs, ())
     assert 'id="films"' in page and 'href="#films"' in page

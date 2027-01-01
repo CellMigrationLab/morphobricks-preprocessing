@@ -102,9 +102,10 @@ def test_the_page_says_the_planes_the_z_step_and_what_was_not_computed(two_stack
 
 def test_a_check_that_no_stack_had_is_never_said_to_be_fine(two_stacks):
     _, page = two_stacks
-    for key in ("alike", "light", "bright", "unlike"):
-        assert NO_CHECK in section(page, key)
+    for key in ("alike", "light", "unlike"):
+        assert "Not checked" in section(page, key)
         assert "Nothing to check" not in section(page, key)
+    assert "hide a blur in their sum" in section(page, "focus")
     assert "has no rows" not in text(page)
     assert "plane_histograms.parquet" not in section(page, "files")
 
@@ -144,7 +145,9 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
 def test_a_z_step_that_is_not_known_is_asked_for_in_plain_words(tmp_path):
     _, page = page_of(tmp_path, {A: stack((3, 16, 16)), B: stack((3, 16, 16))}, sizes=NO_Z)
     told = text(page)
-    assert "2 things to check, the most serious first" in told  # and the channel's name
+    assert (
+        "3 things to check, the most serious first" in told
+    )  # and the channel's name, and noise is bright at the ends
     assert "Give the Z step: 2 of 2 Z-stacks have none" in told
     assert f"{A} 16 × 16 0.1 µm 3 not known - 1 1 3" in section(page, "stacks")
 
@@ -159,7 +162,9 @@ def test_a_z_step_missing_for_some_stacks_has_one_card(tmp_path):
     page = (out / "report.html").read_text(encoding="utf-8")
     told = text(page)
     assert "Give the Z step: 1 of 2 Z-stacks has none" in told, codes
-    assert "2 things to check, the most serious first" in told  # and the channel's name
+    assert (
+        "3 things to check, the most serious first" in told
+    )  # and the channel's name, and noise is bright at the ends
 
 
 def test_the_repeat_map_says_the_stacks_it_leaves_out(tmp_path):
@@ -183,9 +188,9 @@ def test_planes_and_stacks_in_one_run_are_told_apart(tmp_path):
     _, page = page_of(tmp_path, images)
     told = text(page)
     assert "This run holds both Z-stacks and plane images" in told
-    for key in ("alike", "light", "bright", "unlike"):
+    for key in ("alike", "light", "unlike"):
         assert NO_CHECK in section(page, key) and "Nothing to check" not in section(page, key)
-    assert "1 of 2 images" in section(page, "bright")
+    assert "(2 of 2 images)" in section(page, "bright")  # the slices are counted
     assert "1 Z-stack not included" in section(page, "alike")
     top = page[page.index('id="imaged"') : page.index('id="first"')]
     assert top.count(IMAGE) == 1 and "c.ome.tif" in top  # the stack has its own pictures

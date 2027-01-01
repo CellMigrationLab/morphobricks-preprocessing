@@ -61,15 +61,17 @@ def _volume_mask(pre: Preflight, mask: MaskFile, memory_limit: int) -> VolumeMas
 
 
 def read_volume(
-    pre: Preflight, rel: str, mapping: AxisMapping, entry: FileEntry, memory_limit: int
+    pre: Preflight, rel: str, mapping: AxisMapping, entry: FileEntry, how: tuple[int, bool]
 ) -> tuple[VolumeCheck | None, str | None, bool]:
-    """Check one volume; return ``(check, None, False)`` or ``(None, failure text, damaged)``.
+    """Check one volume with ``how`` (the memory limit, whether to add up its slices).
+
+    Returns ``(check, None, False)`` or ``(None, failure text, damaged)``.
 
     The failure names the file, ``t``, ``z`` and channel, with the code of
     :class:`..volume_check.VolumeCheckError`. ``damaged``: whether it is the image's fault
     (:func:`..plane_errors.image_at_fault`).
     """
-    root = pre.discovery.root
+    root, (memory_limit, summed) = pre.discovery.root, how
     masks = [_volume_mask(pre, mask, memory_limit) for mask in _depth_masks(pre, rel)]
     try:
         check = check_volume(
@@ -78,6 +80,8 @@ def read_volume(
             memory_limit=memory_limit,
             masks=masks,
             channel_names=entry.channel_ids or None,
+            bits=entry.significant_bits,
+            summed=summed,
         )
     except VolumeCheckError as exc:
         message = str(exc).replace(str(root / rel), rel)

@@ -64,16 +64,54 @@ map_blank = " Empty with a dashed line: no ratio."
 square = "{what} {value}: {fold:.2f}× its condition's middle"
 square_none = "no value: {what}"
 square_few = "{what} {value}: too few grey levels to compare"
-films_named = "named by a check"
-films_others = "the other films"
+films_drawn = " ({shown} drawn)"
 time_step = " (every {step})"
-films_aria = "{channel}: brightness of each film over time"
-films_axis = "brightest pixels (grey levels)"
-films_how = """
+
+# The lines of `films_graph`: films over time, Z-stacks over depth, and films that move.
+[films]
+point = "time point"
+key = "{channel} over time"
+named = "named by a check"
+others = "the other films"
+aria = "{channel}: brightness of each film over time"
+axis = "{BRIGHTEST_AXIS}"
+columns = ["film", "time point", "{measure}"]
+how = """
 Each line is one film: the brightest pixels (the 99.8th percentile) at each time point. Point at a line
 to see which film it is."""
-films_legend = """
+legend = """
 **{channel}: brightness of each film over time.** Each line is one film: the 99.8th percentile of all pixels
 of {channel} at each time point. Orange, films named by a check; grey, the others. n = {n} {n:film/films}{drawn}.
 No statistical test was performed."""
-films_drawn = " ({shown} drawn)"
+
+[stacks]
+point = "slice"
+key = "{channel} through the slices"
+named = "named by a check"
+others = "the other Z-stacks"
+aria = "{channel}: signal of each slice of each Z-stack"
+axis = "signal (grey levels)"
+columns = ["Z-stack", "slice", "signal"]
+how = """
+Each line is one Z-stack, from its first slice to its last. A sample that lies whole in the stack begins and
+ends low. Point at a line to see which Z-stack it is."""
+legend = """
+**{channel}: signal of each slice.** Each line is one Z-stack: the brightest pixels of each slice (99.8th
+percentile) above its middle pixel, the median of all time points. Orange, Z-stacks named by a check; grey,
+the others. n = {n} {n:Z-stack/Z-stacks}{drawn}. No statistical test was performed."""
+
+[moves]
+point = "time point"
+key = "How far the picture moves"
+named = "named by a check"
+others = "the other films"
+aria = "How far each film moves from its first time point"
+axis = "distance from the first time point (% of the image)"
+columns = ["film", "time point", "distance in % of the side of the image"]
+how = """
+Each line is one film. A line that climbs is a picture that slides away; a line that jumps, one that was
+pushed. Point at a line to see which film it is."""
+legend = """
+**How far each film moves.** Each line is one film: the distance between each time point and the first one,
+in % of the side of the image, in the channel that moves least. Orange, films named by a check; grey, the others.
+n = {n} {n:film/films}{drawn}. No statistical test was performed."""

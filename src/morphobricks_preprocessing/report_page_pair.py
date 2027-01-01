@@ -14,9 +14,8 @@ from dataclasses import replace
 from ._report_text import texts
 from .image_checks import questions_text
 from .image_checks_model import Flag
-from .report_kit import note_html
 from .report_page_design import sample_text, short_names
-from .report_page_gallery import Shown, gallery, pictures_legend
+from .report_page_gallery import Shown, gallery, names_more, pictures_legend
 from .report_page_model import PageInputs, Shot
 
 say = texts("pair")
@@ -108,8 +107,8 @@ def pair_figure(
 ) -> tuple[str, str]:
     """Return the figure of :func:`pair_shots` and its legend; both empty without a picture.
 
-    ``found`` are the flags, each with its score in words; ``how`` ends the text on how to read
-    the figure. ``calm`` is the title of its first image when no check names it.
+    ``found`` are the flags, each with its score in words; ``how`` ends the text on how to read the
+    figure. ``calm`` is the title of its first image when no check names it.
     """
     if not found:
         return "", ""
@@ -126,7 +125,8 @@ def pair_figure(
             row.append(Shown(picture, title, place, said=said))
     figure = gallery(pair, "two") + gallery(others, "small")
     if len(found) > MORE + 1:
-        figure += note_html(say("some_shown", shown=MORE + 1, total=len(found)))
+        rest = [", ".join(flag.images) + f": {score}" for flag, score in found[MORE + 1 :]]
+        figure += names_more(say("some_shown", shown=MORE + 1, total=len(found)), rest)
     beside = say("beside")[_nearness(inputs, found[0][0])] if len(pair) > 1 else ""
     title = calm or say("titles")[key]
     legend = pictures_legend(title, [*pair, *others], say("how", beside=beside, how=how).strip())

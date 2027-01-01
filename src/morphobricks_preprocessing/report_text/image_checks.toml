@@ -6,6 +6,9 @@ zeros_columns = ["image", "channel", "pixels at 0"]
 zeros_note = """
 Named from {zero_share} of the pixels. This limit is provisional. A film counts as one image."""
 zeros_colour = "not looked for in colour images."
+zeros_in_slices = """
+counted in each slice of the Z-stacks. A camera of 10, 12 or 14 bits stops below the highest value of a 16-bit file:
+unless the file says so, its cut-off pixels are not found in Z-stacks."""
 zeros_no_histograms = "not looked for: there are no histograms to read it from."
 zeros_look = "{n:,} {n:image/images} to look at."
 zeros_filled = """

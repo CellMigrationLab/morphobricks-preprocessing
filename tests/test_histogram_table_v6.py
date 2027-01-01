@@ -61,7 +61,7 @@ def test_a_resumed_run_writes_the_same_table_and_content_digest(tmp_path, experi
         records = read_plane_histogram_table(path).records
         assert len({r.source_relative_path for r in records}) == 1
     for record in staged.glob("*.json"):
-        assert json.loads(record.read_text(encoding="utf-8"))["staging_version"] == "4"
+        assert json.loads(record.read_text(encoding="utf-8"))["staging_version"] == STAGING_VERSION
     mode = RunMode("restart", workers=workers)
     result = run_described(root, TYX, output_folder=out, mode=mode)
     assert result.written and result.resumed == tuple(IMAGES[:3])
@@ -70,7 +70,7 @@ def test_a_resumed_run_writes_the_same_table_and_content_digest(tmp_path, experi
 
 
 @pytest.mark.skipif(os.name != "posix", reason="SIGKILL is POSIX only")
-@pytest.mark.parametrize("version", ["2", "3"])
+@pytest.mark.parametrize("version", ["2", "3", "4"])
 def test_staged_rows_of_an_older_staging_version_are_discarded(tmp_path, experiment, version):
     root, out = experiment
     killed_run(tmp_path, root, out, kill_at=3)
@@ -82,7 +82,7 @@ def test_staged_rows_of_an_older_staging_version_are_discarded(tmp_path, experim
         if version == "2":  # its rows were CSV
             shutil.move(record.with_suffix(".parquet"), record.with_suffix(".csv"))
     result = run_described(root, TYX, output_folder=out)
-    assert STAGING_VERSION == "4"
+    assert STAGING_VERSION == "5"
     assert result.written and result.resumed == () and result.read == tuple(IMAGES)
     reasons = report(out)["staged_discarded"]
     assert len(reasons) == 2

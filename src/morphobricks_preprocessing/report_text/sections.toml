@@ -42,7 +42,7 @@ The settings of the microscope were not read, and no difference between conditio
 assumes = """
 all repeats were imaged with the same settings, which this page cannot see: equal brightness does not
 prove it. Only then does a difference come from the staining or the biology."""
-checks = { brightness = "a large difference in brightness between the repeats of a condition", focus = "a repeat less sharp than the others" }
+checks = { brightness = "a large difference in brightness between the repeats of a condition", focus = "a repeat less sharp than the others", order = "a brightness that follows the order of imaging" }
 
 [light]
 title = "Is the light even across the image?"
@@ -78,18 +78,18 @@ assumes = { field = "the bright spots of two different fields never lie in the s
 checks = { file = "the same file twice", pixels = "the same pixels twice", field = "the same field twice" }
 
 [films]
-title = "Does the brightness of my films stay the same?"
-gap = "Drift, focus and repeated time points were not looked for."
-assumes = "the light and the exposure stayed the same through each film."
+title = "Are my films good from start to end?"
+gap = "Focus was not compared over time."
+assumes = "the light and the exposure stayed the same through each film, and what moves together is the picture and not the biology."
 absent = "Films: this run has none."
-checks = { time = "a film with a dark time point or a steady change of brightness" }
+checks = { time = "a film with a dark time point or a steady change of brightness", moves = "a picture that moves", twice = "a time point that repeats an earlier one" }
 
 [stacks]
 title = "Are my Z-stacks complete?"
-gap = "Signal lost with depth was not checked."
-assumes = "the number of slices in the files is that of the microscope."
+gap = "Signal lost with depth is only seen when the sample fills the Z-stack."
+assumes = "the number of slices in the files is that of the microscope, and the whole sample was to be imaged."
 absent = "Z-stacks: this run keeps none in 3-D."
-checks = { copies = "a slice that copies the one before" }
+checks = { copies = "a slice that copies the one before", dark = "a slice suddenly dark", ends = "much signal in the first or last slice", depth = "a signal that changes with depth" }
 
 [masks]
 title = "Do the masks belong to these images?"

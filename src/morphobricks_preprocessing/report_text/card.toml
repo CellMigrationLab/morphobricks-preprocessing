@@ -42,8 +42,8 @@ all_done = "Every check of this page was made on every image. Each section says 
 never_title = "{NO_CHECK}"
 never = """
 debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure
-and laser or lamp power, where on the plate and in which order the images were taken, a stage that drifts,
-how much of the range of the detector the signal uses, and signal lost with depth{unseen}."""
+and laser or lamp power, where on the plate the images were taken, and how much of the range of the detector the
+signal uses{unseen}."""
 absent = "Not in this run"
 limits = "What no check can tell"
 partly = "{done:,} of {total:,} {unit} checked: {why}."
@@ -69,3 +69,5 @@ signal is weak."""
 repeat_intensity_shift = "use the same exposure, light and gain for all repeats, and stain them alike."
 repeat_less_sharp = "check the focus before each repeat."
 dark_time_point = "check the shutter, the lamp or laser, and the focus."
+dark_slice = "check the shutter, the lamp or laser, and that the Z drive had time to settle."
+film_moves = "let the stage and the dish settle before the film, and use a drift correction if there is one."

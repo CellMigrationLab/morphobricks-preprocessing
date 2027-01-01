@@ -377,3 +377,34 @@ def test_a_z_stack_with_its_pictures_is_resumed_at_another_memory_limit(tmp_path
     reads.clear()
     assert _run(tmp_path, memory_limit=2**29).written
     assert {name for name, *_ in reads} == {"b.ome.tif"}  # a resumed, b read
+
+
+def test_a_z_stack_is_read_again_when_its_sum_is_now_compared_or_no_longer(tmp_path, reads, gate):
+    root = tmp_path / "exp"
+    _write(root)
+    original = _interrupt_at(gate, "b.ome.tif")
+    with pytest.raises(_Stop):
+        _run(tmp_path)
+    assert _staged_record(tmp_path / "out", A)["evidence"]["sum"]
+    _write(root, (B,), z=4)  # another depth: no sum is compared in this run
+    gate.setattr(resume, "_read_volume_between", original)
+    reads.clear()
+    result = _run(tmp_path)
+    assert result.written and {name for name, *_ in reads} == {"a.ome.tif", "b.ome.tif"}
+    report = json.loads((tmp_path / "out/discovery_report.json").read_text(encoding="utf-8"))
+    assert "stack_sums" not in report
+
+
+def test_a_sum_left_out_for_memory_is_made_on_a_restart_with_a_higher_limit(tmp_path, gate):
+    _write(tmp_path / "exp")
+    original, left_out = _interrupt_at(gate, "b.ome.tif"), volume_check._sums
+    gate.setattr(volume_check, "_sums", lambda *_: None)  # as when it does not fit
+    with pytest.raises(_Stop):
+        _run(tmp_path, memory_limit=2**28)
+    record = _staged_record(tmp_path / "out", A)
+    assert record["pictures_left_out"] is None and record["evidence"]["sum"] is None
+    gate.setattr(volume_check, "_sums", left_out)
+    gate.setattr(resume, "_read_volume_between", original)
+    assert _run(tmp_path, memory_limit=2**29).written
+    report = json.loads((tmp_path / "out/discovery_report.json").read_text(encoding="utf-8"))
+    assert sorted(report["stack_sums"]) == [A, B]

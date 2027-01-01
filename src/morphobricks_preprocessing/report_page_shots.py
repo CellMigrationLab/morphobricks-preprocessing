@@ -11,6 +11,7 @@ order, within the page's limits.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from statistics import median
 
@@ -49,7 +50,9 @@ from .report_page_pair import pair_shots
 from .report_page_repeats import HIGH, MEDIAN
 from .report_page_room import by_turn
 from .report_page_saturation import saturated, share_text
+from .report_page_slices import OverLimit, over_limit
 from .signal_checks import FIELD
+from .stack_sum import summed
 
 say = texts("shots")
 
@@ -135,6 +138,8 @@ def check_flags(inputs: PageInputs, result: CheckResult) -> list[tuple[Flag, str
 
 def sharp_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
     """Return the images less sharp than the others, each once, else the least sharp of all."""
+    if summed(inputs.run_report):  # a sum hides a blur
+        return []
     result, once = image_checks(inputs).less_sharp, {}
     if not result.flags:
         result = replace(result, flags=tuple(least_sharp(inputs)))
@@ -146,7 +151,8 @@ def sharp_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
 def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]:
     """Return the images whose signal is cut off, with their score, and at which value.
 
-    Of the first kind found: saturated in the file, at the limit of a camera, or at 0.
+    Of the first kind found: saturated in the file, at the limit of a camera, or at 0; in slices of
+    Z-stacks, at the highest value or at 0 (which a maximum projection does not show: no value).
     """
     intensity, value = inputs.findings.intensity, None
     if lines := saturated(inputs):
@@ -162,6 +168,8 @@ def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]
     elif zeros := zero_images(inputs):
         value = 0.0
         found = [(z.path, z.channel, say("at_zero", share=percent_text(z.share))) for z in zeros]
+    elif cut := over_limit(inputs):
+        found, value = _cut_slices(inputs, cut)
     else:
         return [], None
     known = {s.source_relative_path: s for s in (intensity.summaries if intensity else ())}
@@ -173,6 +181,38 @@ def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]
               if path in known else None), said)
         for path, channel, said in found
     ], value  # fmt: skip
+
+
+def _cut_slices(
+    inputs: PageInputs, cut: Sequence[OverLimit]
+) -> tuple[list[tuple[str, str, str]], float | None]:
+    """Return the Z-stacks with slices cut off, of the first kind found, and at which value."""
+    kind = min(c.kind for c in cut)  # "high" before "zero"
+    mine = sorted((c for c in cut if c.kind == kind), key=lambda c: -c.most)
+    found = [
+        (c.slices.path, c.slices.channel, say("in_a_slice", share=percent_text(c.most))[kind])
+        for c in mine
+    ]
+    entry = next(f for f in inputs.manifest.files if f.relative_path == mine[0].slices.path)
+    bits = entry.significant_bits or 8 * np.dtype(inputs.manifest.dtype).itemsize
+    return found, float(2**bits - 1) if kind == "high" else None
+
+
+def _of_stacks(inputs: PageInputs, shots: Sequence[Shot]) -> list[Shot]:
+    """Return the shots, those of a Z-stack as its maximum projection.
+
+    At the middle time point, the one its sum is of; one cut off, where most pixels are.
+    """
+    stacks = {f.relative_path: f for f in inputs.manifest.files if f.image_kind == VOLUME}
+    worst = {(c.slices.path, c.slices.channel): c.t for c in over_limit(inputs) if c.kind == "high"}
+    found = []
+    for shot in shots:
+        if entry := stacks.get(shot.path):
+            middle, key = entry.t_count // 2, (shot.path, shot.channels[0])
+            t = worst.get(key, middle) if shot.cut is not None else middle
+            shot = replace(shot, maximum=True, t=t)
+        found.append(shot)
+    return found
 
 
 def tissue_shares(inputs: PageInputs) -> list[tuple[str, float]]:
@@ -227,21 +267,25 @@ COPIES = 5
 """Pairs of images that are there twice shown at most."""
 
 
+def twice_flags(inputs: PageInputs) -> list[Flag]:
+    """Return every pair of images that are there twice, in the order they are shown."""
+    checks = image_checks(inputs)
+    every = (*checks.same_file.flags, *checks.same_pixels.flags, *checks.same_field.flags)
+    return sorted(every, key=lambda flag: flag.pair.rank)
+
+
 def twice_shots(inputs: PageInputs) -> list[tuple[Flag, str, tuple[Shot, Shot]]]:
     """Return the first pairs of images that are there twice, how they were found, and pictures.
 
-    Those across conditions first, then across repeats; none of Z-stacks.
+    Those across conditions first, then across repeats.
     """
-    entries, checks, every = (
-        {e.relative_path: e for e in inputs.manifest.files},
-        image_checks(inputs),
-        [],
-    )
+    entries, checks = {e.relative_path: e for e in inputs.manifest.files}, image_checks(inputs)
+    said = {}
     for result in (checks.same_file, checks.same_pixels, checks.same_field):
-        every += zip(result.flags, scores(inputs, result), strict=True)
-    every = [(f, s) for f, s in every if all(entries[p].image_kind != VOLUME for p in f.images)]
+        said.update(zip(map(id, result.flags), scores(inputs, result), strict=True))
     found = []
-    for i, (flag, score) in enumerate(sorted(every, key=lambda item: item[0].pair.rank)[:COPIES]):
+    for i, flag in enumerate(twice_flags(inputs)[:COPIES]):
+        score = said[id(flag)]
         channels = _field_channel(inputs, entries[flag.images[0]])
         first, second = (
             Shot(f"twice-{i}-{j}", path, channels, f"twice-{i}", side=CHANNEL_SIDE)
@@ -371,12 +415,17 @@ def plan(inputs: PageInputs) -> list[Shot]:
     if not masks:
         examples = [shot for _, shot in field_shots(inputs, named)]
     others = [*alone_shots(inputs), *shifts, *film_shots(inputs), *second_shots(inputs, named)]
-    return by_turn([*flagged, *leading, *core_shots(inputs), *others, *examples])
+    stacks = summed(inputs.run_report)  # else shown in their own section only
+    others = [s for s in others if s.path not in stacks]
+    return by_turn(
+        [*_of_stacks(inputs, flagged), *leading, *core_shots(inputs), *others, *examples]
+    )
 
 
 __all__ = [
     "SHIFTS",
     "channel_shots",
+    "twice_flags",
     "twice_shots",
     "field_shots",
     "film_shots",

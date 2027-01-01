@@ -74,6 +74,18 @@ class ReportLimits:
         Grey levels: two values below this give no ratio (3 against 0.5 is not "6x").
     image_area_fold_limit
         The largest image area over the smallest (owner decision D53).
+    dark_slice_limit
+        A slice has less than this share of its neighbours' signal.
+        Of slices made 3 times dimmer or more, 85 to 100 % are found.
+    stack_end_limit
+        The share of the brightest slice's signal that the first or last slice still has.
+    depth_change_fold_limit
+        The last slices over the first, with ``film_trend_limit``.
+    film_move_limit
+        How far a film moves, over the side of its image. A sample that changes its shape
+        moves too.
+    imaging_order_fold_limit
+        The last fifth of a repeat's images over the first, in the order of imaging.
 
     Raises
     ------
@@ -96,6 +108,11 @@ class ReportLimits:
     clear_stain_limit: float = _limit(0.65, SHARE)
     near_zero_limit: float = _limit(10.0, COUNT)
     image_area_fold_limit: float = _limit(1.25, FOLD)
+    dark_slice_limit: float = _limit(0.4, SHARE)
+    stack_end_limit: float = _limit(0.5, SHARE)
+    depth_change_fold_limit: float = _limit(2.0, FOLD)
+    film_move_limit: float = _limit(0.08, SHARE)
+    imaging_order_fold_limit: float = _limit(1.5, FOLD)
 
     def __post_init__(self) -> None:
         for f in fields(self):
