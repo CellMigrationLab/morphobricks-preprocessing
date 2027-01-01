@@ -362,13 +362,24 @@ def illumination_data(
     }
 
 
+def strength(entry: Mapping) -> tuple[bool, float, bool]:
+    """Return the order of an assessed group: flagged, how much darker (0 to 1), and by a shadow.
+
+    A shadow is compared with its surroundings, a corner with the centre. Only what is flagged
+    counts; with nothing flagged, the darkest corner.
+    """
+    shadow = entry["shadow_depth"] if entry["shadow"] else 0.0
+    corner = 1 - entry["darkest_corner"] if entry["uneven"] or not shadow else 0.0
+    return flagged(entry), max(shadow, corner), shadow > corner
+
+
 def _with_pictures(entries: list[dict], patterns: Mapping[tuple, np.ndarray]) -> list[dict]:
     """Give each repeat and image size one picture: of its most strongly marked channel."""
     best: dict[tuple, tuple] = {}
     for entry in entries:
         if (key := _key(entry)) in patterns:
             where = (entry["repeat_group"], *entry["size"])
-            rank = (entry["shadow_depth"] or 0.0, 1 - entry["darkest_corner"])
+            rank = (*strength(entry), 1 - entry["darkest_corner"])
             if where not in best or rank > best[where][0]:
                 best[where] = (rank, key)
     shown = {key for _, key in best.values()}
@@ -418,4 +429,5 @@ __all__ = [
     "measure",
     "one_image",
     "picture_corners",
+    "strength",
 ]

@@ -119,7 +119,12 @@ def test_the_number_on_uneven_light_is_that_of_the_picture_shown(inputs):
         report = {**inputs.run_report, "illumination": light}
         return light_part(replace(inputs, run_report=report))
 
-    part = shown(dark, small, deep)  # the deepest shadow before the darkest corner
+    part = shown(lit("r5", "ER", 0.6, shadow=False), small, deep)  # a corner under its limit
+    assert "30 % darker than its surroundings (ACTIN, repeat r2)" in part.answer
+    part = shown(lit("r5", "ER", 0.6, shadow=False, uneven=True), small, deep)  # darker still
+    assert "60 % of the brightness of the centre (ER, repeat r5)" in part.answer
+    assert "r5, ER" in part.figure and "r2" not in part.figure
+    part = shown(dark, small, deep)
     assert "30 % darker than its surroundings (ACTIN, repeat r2)" in part.answer
     assert "r2, ACTIN" in part.figure and "r1" not in part.figure
     part = shown(dark, lit("r4", "ER", 0.8, shadow=False))

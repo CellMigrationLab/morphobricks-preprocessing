@@ -58,8 +58,8 @@ SAME_FILE, SAME_PIXELS = "same_image_twice", "same_pixels_twice"
 SAME_VALUES, SAME_FIELD = "same_values", "same_field_twice"
 """How a pair was found. ``same_values``: the histograms are equal, the pixels were not compared."""
 ALIKE = 0.5
-"""Two images are named from this likeness on (0 to 1). Different fields of three real sets reached
-0.26 at most, the same field moved by a tenth of the image 0.67 at least."""
+"""Two images are named from this likeness on (0 to 1): well above that of different fields, and
+under that of one field moved by a tenth of the image."""
 SHIFT = 8
 FEWEST_FLAT = 10
 SMOOTH = 8.0

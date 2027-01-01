@@ -12,7 +12,7 @@ from dataclasses import replace
 
 from ._report_text import texts
 from .description_rules import SINGLE
-from .illumination import ASSESSED, CORNER_LIMIT, FIELD, flagged
+from .illumination import ASSESSED, CORNER_LIMIT, FIELD, flagged, strength
 from .illumination_text import (
     EVERY,
     LIMITS,
@@ -176,20 +176,18 @@ def is_in(inputs: PageInputs, file: FileEntry, entry: Mapping) -> bool:
 def light_part(inputs: PageInputs, figures: object = None) -> Part:
     """Return the strongest finding, or the darkest corner, with its number; then every value.
 
-    A shadow goes before a dark corner; the number is that of the picture shown.
+    The strongest is the darkest, shadow or corner; the number is that of the picture shown.
     """
     light = _light(inputs)
     if light is None:
         return Part()
     drawn = [e for e in light["groups"] if e.get("picture")]
-    shadows = [e for e in drawn if e.get("shadow")]
     assessed = [e for e in light["groups"] if e.get("darkest_corner")]
-    worst = min(drawn or assessed, key=lambda e: e["darkest_corner"], default=None)
-    worst = max(shadows, key=lambda e: e["shadow_depth"], default=worst)
+    worst = max(drawn or assessed, key=strength, default=None)
     if worst is None:
         return Part(details=_body(light, drawn))
     where, channel = in_repeats([worst["repeat_group"]]), worst["channel"]
-    if shadows:
+    if strength(worst)[-1]:
         share = percent_text(worst["shadow_depth"])
         answer = say("deepest", share=share, where=where, channel=channel)
     else:

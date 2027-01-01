@@ -24,7 +24,7 @@
 - Outlines that cover almost the whole image are a note, no longer a warning that the mask may not match.
 - A channel that was not compared is never "as expected", and one that differs in a whole repeat is
   explained by that repeat also when it is the brightest one.
-- The section on light shows and names the strongest shadow, or else the darkest corner.
+- The section on light shows and names the darkest finding, a shadow or a corner.
 - Two images that share only a part of a field have the edge of the other drawn on them.
 - Red circles mark only the images that a check names. Saved files each have a name of their own.
 - Every tick says what was looked for and not found, in how many images, and what was not looked for. Each such
