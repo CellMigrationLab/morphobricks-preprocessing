@@ -336,14 +336,15 @@ def _compare(
     return old
 
 
-class WrittenWithIt(TypedDict, total=False):
-    """The files written in the same publication as the description, or not at all."""
+class PublicationTerms(TypedDict, total=False):
+    """A change of mode, and the files written in the same publication or not at all."""
 
+    switch_mode: bool
     write_design: bool
     folder_order: str | None
 
 
-def written_with(draft: Draft) -> WrittenWithIt:
+def written_with(draft: Draft) -> PublicationTerms:
     """Return what a draft's description is published with: the design and the folders' order."""
     return {"write_design": True, "folder_order": draft.folder_order}
 
@@ -356,8 +357,7 @@ def publish_description(
     confirmations: tuple[Reconfirmation, ...] = (),
     removals: tuple[Removal, ...] = (),
     recorded_on: str | None = None,
-    switch_mode: bool = False,
-    **with_it: Unpack[WrittenWithIt],
+    **terms: Unpack[PublicationTerms],
 ) -> Publication:
     """Publish ``candidate`` as ``morphobricks.toml``, or refuse and write nothing.
 
@@ -437,8 +437,7 @@ def publish_description(
             confirmations=confirmations,
             removals=removals,
             recorded_on=recorded_on,
-            switch_mode=switch_mode,
-            **with_it,
+            **terms,
         )
 
 
@@ -450,8 +449,7 @@ def publish_locked(
     confirmations: tuple[Reconfirmation, ...] = (),
     removals: tuple[Removal, ...] = (),
     recorded_on: str | None = None,
-    switch_mode: bool = False,
-    **with_it: Unpack[WrittenWithIt],
+    **terms: Unpack[PublicationTerms],
 ) -> Publication:
     """Publish like :func:`publish_description` for a caller that already holds the lock.
 
@@ -463,7 +461,7 @@ def publish_locked(
     the lock). Any other caller checks for one first, as :func:`publish_description` does.
     """
     path = folder / DESCRIPTION_FILENAME
-    write_design, folder_order = with_it.get("write_design"), with_it.get("folder_order")
+    write_design, folder_order = terms.get("write_design"), terms.get("folder_order")
     try:
         published = read_file_bytes(path)
         read_records(folder)  # a symbolic or torn records file refuses before anything
@@ -475,7 +473,7 @@ def publish_locked(
     data = canonical_bytes(candidate)
     description_from_bytes(data)  # the exact bytes to be written pass the strict reader
     old = _compare(published, candidate, confirmations)
-    check_mode_switch(old, candidate, switch_mode)
+    check_mode_switch(old, candidate, terms.get("switch_mode", False))
     new_sha = sha256_hex(data)
     records = tuple(_record(c, base, new_sha) for c in sorted(confirmations, key=_order))
     if old is not None:

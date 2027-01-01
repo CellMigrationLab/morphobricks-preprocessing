@@ -11,8 +11,7 @@ from pathlib import Path
 import ipywidgets as widgets
 
 from . import notebook_style as ui
-from .discovery import default_output_folder
-from .folder_order import CONDITION_FIRST, REPEAT_FIRST, read_order
+from .dataset_scan import CONDITION_FIRST, REPEAT_FIRST, recorded_order
 
 
 def expected_check_failure(exc: BaseException) -> bool:
@@ -78,7 +77,7 @@ def _recorded_order(app: object) -> str | None:
     if not output and not (folder and has_default_output(folder)):
         return None
     try:
-        return read_order(output or default_output_folder(folder))
+        return recorded_order(folder, output or None)
     except ValueError:
         return None  # the check says so
 

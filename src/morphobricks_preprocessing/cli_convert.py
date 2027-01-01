@@ -35,8 +35,8 @@ from .cli_next_steps import NO_AXES, SINGLE_PLANES, SPLIT
 from .cli_run import mapping_option, parse_size, print_progress
 from .conversion import ConversionResult, convert_experiment
 from .conversion_record import RECORD_FILENAME
+from .dataset_scan import CONDITION_FIRST, recorded_order
 from .discovery import default_output_folder
-from .folder_order import CONDITION_FIRST, read_order
 from .ome_zarr_copy import OME_TIFF, OME_ZARR, STORES
 from .planes import DEFAULT_MEMORY_LIMIT
 from .printed_commands import axes_option, by_hand_lines, option_text, quote_word
@@ -237,7 +237,7 @@ def convert_command(args: argparse.Namespace) -> int:
     if mapping is None or mapping is False:
         return 1
     output, given, masks = originals_scope(args)
-    order = read_order(output)
+    order = recorded_order(args.experiment, output)
     result = convert_experiment(
         args.experiment,
         mapping,

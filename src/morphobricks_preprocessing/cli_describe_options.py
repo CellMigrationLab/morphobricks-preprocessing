@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 
 from .cli_consumer import add_consumer_options
-from .folder_order import FOLDER_ORDERS
+from .dataset_scan import FOLDER_ORDERS
 
 __all__ = ["add_describe_parser"]
 

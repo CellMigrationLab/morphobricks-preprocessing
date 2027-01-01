@@ -32,6 +32,7 @@ from .discovery import DiscoveryResult, default_output_folder, discover_experime
 from .draft import Draft, DraftError, OpenQuestion, draft_from_discovery
 from .draft_answers import DraftAnswers
 from .fingerprint import Fingerprint
+from .folder_order import CONDITION_FIRST, FOLDER_ORDERS, REPEAT_FIRST, read_order
 from .metadata import TiffMetadata, inspect_images
 from .name_issues import non_nfc_folders_issue
 from .published_answers import ReopenedAnswers, published_answers, reopen, retired_ids
@@ -246,4 +247,34 @@ def scan_dataset(
     return DatasetScan(root, output, excluded, discovery, tuple(issues), draft, found, rec)
 
 
-__all__ = ["id_list", "path_list", "require_bool", "DatasetScan", "scan_dataset"]
+def recorded_order(
+    experiment: str | os.PathLike, output_folder: str | os.PathLike | None = None
+) -> str | None:
+    """Return the order of the folders kept in the output folder; None when none was stated.
+
+    Parameters
+    ----------
+    experiment
+        The experiment folder; its default output folder is used when none is given.
+    output_folder
+        The output folder.
+
+    Raises
+    ------
+    ValueError
+        When the file that keeps it cannot be read.
+    """
+    return read_order(output_folder or default_output_folder(Path(experiment).resolve()))
+
+
+__all__ = [
+    "CONDITION_FIRST",
+    "FOLDER_ORDERS",
+    "REPEAT_FIRST",
+    "DatasetScan",
+    "id_list",
+    "path_list",
+    "recorded_order",
+    "require_bool",
+    "scan_dataset",
+]

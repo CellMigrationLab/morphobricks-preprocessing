@@ -60,7 +60,7 @@ from .dataset_describe import (
     tagged_headers,
 )
 from .dataset_describe import describe_fast as describe_fast_dataset
-from .dataset_scan import DatasetScan, scan_dataset
+from .dataset_scan import REPEAT_FIRST, DatasetScan, scan_dataset
 from .describe_ids import apply_ids
 from .describe_questions import fast_question_lines, proposal, question_blockers, question_lines
 from .description import DescriptionError
@@ -75,7 +75,6 @@ from .description_reconcile import (
 )
 from .draft import Draft, draft_from_discovery
 from .draft_answers import valid_day
-from .folder_order import REPEAT_FIRST
 from .report import format_issues
 from .run.description_file import PublicationRefused
 from .validation import has_errors, plural
