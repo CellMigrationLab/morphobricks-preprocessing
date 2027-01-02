@@ -110,15 +110,15 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - Not assessed:
 
-- Are the channels tagged correctly? a channel unlike itself without looking like another (few images to compare with, or a condition in one repeat only).
+- Are the channels tagged correctly? – a channel unlike itself without looking like another (few images to compare with, or a condition in one repeat only).
 
-- Are the repeats of each condition alike? this question (a condition needs two biological repeats with a signal to compare them).
+- Are the repeats of each condition alike? – a condition needs two biological repeats with a signal to compare them.
 
-- Is the light even across the image? fixed shadows (that needs 30 images in a repeat).
+- Is the light even across the image? – fixed shadows (that needs 30 images in a repeat).
 
-- Is every image in focus? 1 of 16 images (no value to compare (1 image)).
+- Is every image in focus? – 1 of 16 images (no value to compare (1 image)).
 
-- Is any image there twice? 3 of 16 images (almost no signal, or too few things in the image to tell one field from another (1 image); another pixel size than the rest, or none known, so not compared with the rest (2 images)).
+- Is any image there twice? – 3 of 16 images (almost no signal, or too few things in the image to tell one field from another (1 image); another pixel size than the rest, or none known, so not compared with the rest (2 images)).
 
 **Details**
 
@@ -270,7 +270,7 @@ drug | day1 | not described | DNA, Actin | none | 8
 
 - Each biological repeat is compared with the other repeats of the same condition.
 
-- Not assessed: this question (a condition needs two biological repeats with a signal to compare them).
+- Not assessed: a condition needs two biological repeats with a signal to compare them.
 
 **Details**
 
@@ -354,7 +354,7 @@ The focus of the repeats was not judged everywhere: no other repeat of the condi
 
 - Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (16 of 16 images).
 
-- The largest difference in intensity is 3× (DNA, brightest pixels: DMSO ÷ drug in day1). It is shown, not judged.
+- The largest difference in intensity is 3.0-fold higher (DNA, brightest pixels: DMSO ÷ drug in day1). It is shown, not judged.
 
 - Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 

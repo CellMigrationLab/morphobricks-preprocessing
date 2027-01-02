@@ -76,11 +76,11 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - Not assessed:
 
-- Are the repeats of each condition alike? B in healthy, tumour (no image of the condition has pixels in the channel); G in healthy, tumour (no image of the condition has pixels in the channel); R in healthy, tumour (no image of the condition has pixels in the channel).
+- Are the repeats of each condition alike? – B in healthy, tumour (no image of the condition has pixels in the channel); G in healthy, tumour (no image of the condition has pixels in the channel); R in healthy, tumour (no image of the condition has pixels in the channel).
 
-- Which images are unlike the others? this question (too few images in each biological repeat to compare one with the others).
+- Which images are unlike the others? – too few images in each biological repeat to compare one with the others.
 
-- Is any image there twice? the same pixels twice, and the same field twice (colour images have no such check).
+- Is any image there twice? – the same pixels twice, and the same field twice (colour images have no such check).
 
 **Details**
 
@@ -376,7 +376,7 @@ tumour | R | median intensity | 1 | patient1 (221) | patient1 (221) | no
 
 - Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (12 of 12 images).
 
-- The largest difference in intensity is 1× (G, median intensity: healthy ÷ tumour in patient3). It is shown, not judged.
+- The largest difference in intensity is under 1.05-fold (G, median intensity: healthy ÷ tumour in patient3). It is shown, not judged.
 
 - Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
@@ -546,7 +546,7 @@ The share of all pixels of the image that are at the highest value the files can
 
 ## Which images are unlike the others? ➖ Not checked
 
-- Not assessed: this question (too few images in each biological repeat to compare one with the others).
+- Not assessed: too few images in each biological repeat to compare one with the others.
 
 **Details**
 
@@ -810,7 +810,7 @@ The share of tissue is measured on the image itself, not on a tissue mask, so th
 
 ## What was not checked?
 
-- Is the light even across the image? Is every image in focus? Not assessed: this question (colour images have no such check).
+- Is the light even across the image? Is every image in focus? Not assessed: colour images have no such check.
 
 - Not in this run: Channels: the images have only one, or are colour images, so none can be exchanged. Z step and time step: no file of this run holds several slices or time points. Films: this run has none. Z-stacks: this run keeps none in 3-D. Outlines of objects: this run has no mask of objects. Masks that fit together: this run has no images with two masks.
 

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
+from morphobricks_preprocessing import report_page_card
 from morphobricks_preprocessing.channel_identity_model import (
     ChannelFinding,
     ChannelIdentityReport,
@@ -236,3 +238,10 @@ def test_the_same_reason_is_written_once_with_its_conditions(inputs):
         "So in A (r1), B (r2).",
         "Another note.",
     ]
+
+
+def test_a_reason_that_starts_with_a_channel_keeps_its_name(monkeypatch):
+    monkeypatch.setattr(report_page_card, "left_over", lambda _: "mCherry in drug (a mean is 0)")
+    monkeypatch.setattr(report_page_card, "_link", lambda *_: "Is it?")
+    said = report_page_card._not_assessed([SimpleNamespace(shown=True)], linked=True)
+    assert "<li>Is it? – mCherry in drug (a mean is 0).</li>" in said

@@ -116,15 +116,15 @@ Representative image of each condition. The Tubulin channel is displayed. Images
 
 - Not assessed:
 
-- Are the repeats of each condition alike? the focus of the repeats (films have no such check).
+- Are the repeats of each condition alike? – the focus of the repeats (films have no such check).
 
-- Is the light even across the image? this question (fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light).
+- Is the light even across the image? – fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
-- Is every image in focus? this question (films have no such check).
+- Is every image in focus? – films have no such check.
 
-- Which images are unlike the others? this question (too few images in each biological repeat to compare one with the others).
+- Which images are unlike the others? – too few images in each biological repeat to compare one with the others.
 
-- Is any image there twice? the same pixels twice, and the same field twice (films have no such check).
+- Is any image there twice? – the same pixels twice, and the same field twice (films have no such check).
 
 **Details**
 
@@ -346,7 +346,7 @@ drug | Tubulin | median intensity | 1 | day1 (202) | day1 (202) | no
 
 - Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (6 of 6 images).
 
-- The largest difference in intensity is 1× (Tubulin, brightest pixels: DMSO ÷ drug in day1). It is shown, not judged.
+- The largest difference in intensity is under 1.05-fold (Tubulin, brightest pixels: DMSO ÷ drug in day1). It is shown, not judged.
 
 - Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
@@ -402,7 +402,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Not checked
 
-- Not assessed: this question (fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light).
+- Not assessed: fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
 **Details**
 
@@ -410,7 +410,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is every image in focus? ➖ Not checked
 
-- Not assessed: this question (films have no such check).
+- Not assessed: films have no such check.
 
 **Details**
 
@@ -516,7 +516,7 @@ The share of all pixels of the image that are at the highest value the files can
 
 ## Which images are unlike the others? ➖ Not checked
 
-- Not assessed: this question (too few images in each biological repeat to compare one with the others).
+- Not assessed: too few images in each biological repeat to compare one with the others.
 
 **Details**
 

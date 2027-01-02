@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
 import pytest
@@ -9,6 +10,7 @@ import pytest
 from morphobricks_preprocessing.image_groups import most_unusual, unlike_judged
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.image_unlike import MEASURES, Unlike
+from morphobricks_preprocessing.report_kit_script import PLOTLY_SCRIPT as SCRIPT
 from morphobricks_preprocessing.report_page_decided import Decided, decided_plot
 from morphobricks_preprocessing.report_page_images import bright_part, twice_part, unlike_part
 from morphobricks_preprocessing.report_page_number_map import Square, number_map
@@ -117,6 +119,22 @@ def test_the_range_each_channel_uses_is_shown(inputs):
 def test_a_number_map_says_what_it_has_no_value_of():
     drawn = number_map(["a", "b"], ["one"], {(0, 0): Square("42 %", "q5", "tip", True)}, "map")
     assert "42 %" in drawn and "–" in drawn and "named" in drawn
+
+
+@pytest.mark.parametrize("name", ["DNA", "AGP", "EMBRYO_WM", "2021_07_26"])
+def test_a_map_has_room_for_the_names_of_its_rows(name):
+    drawn = number_map([name], ["one"], {}, "map")
+    end = next(float(x) for x, a in re.findall(r'<text x="([\d.]+)"[^>]*text-anchor="(\w+)"', drawn)
+               if a == "end")  # fmt: skip
+    assert end >= 9.5 * sum(c.isupper() for c in name) + 7.5 * sum(c.isdigit() for c in name)
+
+
+def test_the_saved_values_name_their_columns(inputs):
+    made, one = figures(), paths(inputs)[0]
+    decided_plot(inputs, made, "focus", {one: Decided(1.0, "C0")}, 2.0)
+    decided_plot(inputs, made, "focus", {one: Decided(1.0, said="few")}, 2.0)
+    assert [spec.get("noted") for spec in made.specs] == [None, "note"]
+    assert "spec.noted || 'channel'" in SCRIPT and "'warnings'" not in SCRIPT
 
 
 def closest(inputs):

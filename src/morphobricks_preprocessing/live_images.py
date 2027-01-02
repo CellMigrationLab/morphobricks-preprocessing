@@ -28,7 +28,7 @@ from .dataset_field import FIELD_FILENAME, OUTPUT, RegisteredField
 from .field_files import FieldRefused
 from .field_source import FieldSource
 from .histogram_parts import PartsUnusable, record_parts
-from .image_qc_record import IMAGE_QC_FILENAME
+from .image_qc_record import IMAGE_QC_FILENAME, same_metrics
 from .image_qc_table import QcRow, read_image_qc
 from .image_type import RGB
 from .live_checks import LiveChecks, LiveLimits, LiveMessage, SeenImage
@@ -62,6 +62,13 @@ def _summaries(table: Path) -> list[ImageSummary]:
         return list(iter_image_summaries(parts))
     except (PartsUnusable, ValueError):  # the whole read says what is wrong with it, if anything
         return image_summaries(read_plane_histograms(table))
+
+
+def _measured_otherwise(recorded: RunManifest) -> str | None:
+    """Say that a run's measures of its images are not those of this version; None when they are."""
+    if recorded.image_qc is None or same_metrics(recorded.image_qc):
+        return None
+    return "the quality measures are of another version of preprocessing"
 
 
 def _seen(output: Path, recorded: RunManifest) -> dict[str, SeenImage]:
@@ -168,7 +175,8 @@ class LiveImages:
             source.limits or ReportLimits(),
             tuple((m, declared[m].source_type, declared[m].representation) for m in self._masks),
         )
-        self._first, other = {}, recompute_reason(recorded.versions)
+        self._first = {}
+        other = recompute_reason(recorded.versions) or _measured_otherwise(recorded)
         if other is None:
             self._first = _seen(source.output, recorded)
             self._measured |= {e.relative_path: (e.size, e.mtime_ns) for e in recorded.files
@@ -240,7 +248,9 @@ class LiveImages:
         """Read one small run; its image takes the place of an earlier one of the same path."""
         image, output = record["image"], folder / OUTPUT
         recorded, missing = read_previous(output)
-        if recorded is None:
+        if recorded is not None:
+            missing = _measured_otherwise(recorded)
+        if recorded is None or missing:
             raise FieldRefused(
                 "field_record_not_readable",
                 f"The small run in {output} cannot be read: {missing}.",

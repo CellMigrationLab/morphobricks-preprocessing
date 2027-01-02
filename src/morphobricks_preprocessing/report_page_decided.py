@@ -79,6 +79,8 @@ def decided_plot(
     figure_id, kind = f"decided-{key}", kind_of(inputs)
     line = None if limit is None else (limit, words["line"])
     drawn, total, left_out = figures.add(figure_id, words["axis"], clusters, log, line, middles)
+    if any(v.said for v in values.values()):
+        figures.specs[-1]["noted"] = "note"  # the column of the saved values; else the channel
     sizes = cluster_sizes(clusters, log)
     seen = {"named": named, "middles": middles, "log": log}
     marks = [mark for mark, some in seen.items() if some]

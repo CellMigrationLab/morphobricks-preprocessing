@@ -141,8 +141,6 @@ def light_card(inputs: PageInputs) -> list[Action]:
             channel=worst["channel"],
         )
     text += MEANING[0]
-    if any(entry["shadow"] is None for entry in uneven):
-        text = " ".join([text, *few_images(light)])
     return [
         Action(
             say("title", capitalize=what.capitalize()),

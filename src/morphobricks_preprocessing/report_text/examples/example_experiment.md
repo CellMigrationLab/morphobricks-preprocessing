@@ -116,15 +116,15 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - Not assessed:
 
-- Are the channels tagged correctly? a channel unlike itself without looking like another (few images to compare with, or a condition in one repeat only).
+- Are the channels tagged correctly? – a channel unlike itself without looking like another (few images to compare with, or a condition in one repeat only).
 
-- Are the repeats of each condition alike? the focus of the repeats (too few images in each repeat to judge the focus of a whole repeat).
+- Are the repeats of each condition alike? – the focus of the repeats (too few images in each repeat to judge the focus of a whole repeat).
 
-- Is the light even across the image? this question (fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light).
+- Is the light even across the image? – fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
-- Is every image in focus? Which images are unlike the others? this question (too few images in each biological repeat to compare one with the others).
+- Is every image in focus? Which images are unlike the others? – too few images in each biological repeat to compare one with the others.
 
-- Does every object have an outline? missing outlines in Cells in DMSO (fewer than 5 images can be used there); an unusual number of outlines (too few images in each biological repeat to compare one with the others).
+- Does every object have an outline? – missing outlines in Cells in DMSO (fewer than 5 images can be used there); an unusual number of outlines (too few images in each biological repeat to compare one with the others).
 
 **Details**
 
@@ -618,7 +618,7 @@ DMSO | DNA | brightest pixels | 1.1 | repeat_03 (22,134) | repeat_02 (24,354) | 
 
 - Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (12 of 12 images).
 
-- The largest difference in intensity is 0.51× (Mito, brightest pixels: DMSO ÷ FK-866 in repeat_02). It is shown, not judged.
+- The largest difference in intensity is 1.9-fold lower (Mito, brightest pixels: DMSO ÷ FK-866 in repeat_02). It is shown, not judged.
 
 - Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
@@ -738,7 +738,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is the light even across the image? ➖ Not checked
 
-- Not assessed: this question (fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light).
+- Not assessed: fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
 **Details**
 
@@ -746,7 +746,7 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 ## Is every image in focus? ➖ Not checked
 
-- Not assessed: this question (too few images in each biological repeat to compare one with the others).
+- Not assessed: too few images in each biological repeat to compare one with the others.
 
 **Details**
 
@@ -928,7 +928,7 @@ The share of all pixels of the image that are at the highest value the files can
 
 ## Which images are unlike the others? ➖ Not checked
 
-- Not assessed: this question (too few images in each biological repeat to compare one with the others).
+- Not assessed: too few images in each biological repeat to compare one with the others.
 
 **Details**
 

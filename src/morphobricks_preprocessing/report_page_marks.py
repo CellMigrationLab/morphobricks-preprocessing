@@ -64,6 +64,13 @@ def saved_html(name: str, data: str) -> str:
     return f'<p class="tools saved" data-csv="{esc(data)}">{esc(name)}: </p>'
 
 
+def text_width(text: str) -> float:
+    """Return about how wide ``text`` is drawn, rather too much than too little."""
+    return sum(
+        12.5 if c in "MWmw" else 10.0 if c.isupper() else 8.3 if c.isdigit() else 7.2 for c in text
+    )
+
+
 def text_mark(x: float, y: float, text: str, anchor: str = "middle", kind: str = "") -> str:
     """Return a text at a place of the plot."""
     style = f' class="{kind}"' if kind else ""
@@ -117,6 +124,7 @@ __all__ = [
     "shortened",
     "svg_html",
     "text_mark",
+    "text_width",
     "ticks",
     "tip_attribute",
 ]

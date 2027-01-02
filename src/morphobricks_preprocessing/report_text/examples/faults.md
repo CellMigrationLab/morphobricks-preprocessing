@@ -122,9 +122,9 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - Not assessed:
 
-- Is the light even across the image? fixed shadows (that needs 30 images in a repeat).
+- Is the light even across the image? – fixed shadows (that needs 30 images in a repeat).
 
-- Is any image there twice? 12 of 35 images (too few bright spots in the channel compared, so only a field at about the same place would be found (1 image); another pixel size than the rest, or none known, so not compared with the rest (11 images)).
+- Is any image there twice? – 12 of 35 images (too few bright spots in the channel compared, so only a field at about the same place would be found (1 image); another pixel size than the rest, or none known, so not compared with the rest (11 images)).
 
 **Details**
 
@@ -614,7 +614,7 @@ DMSO | Tubulin | brightest pixels | 1.02 | day1 (772) | day3 (784) | no
 
 - Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (35 of 35 images).
 
-- The largest difference in intensity is 0.11× (Actin, median intensity: DMSO ÷ drug in day2). It is shown, not judged.
+- The largest difference in intensity is 9.5-fold lower (Actin, median intensity: DMSO ÷ drug in day2). It is shown, not judged.
 
 - Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 

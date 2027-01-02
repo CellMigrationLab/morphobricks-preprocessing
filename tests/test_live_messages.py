@@ -295,6 +295,17 @@ def test_the_start_says_what_cannot_be_compared(work, monkeypatch):
     assert _codes(_open(work).at_start) == {"first_images_not_compared"}
 
 
+def test_measures_of_an_earlier_version_are_said_and_not_read(work, monkeypatch):
+    _add(work, _name("plain"))
+    _register(_open(work), work, "plain")
+    monkeypatch.setattr(live_images, "same_metrics", lambda _: False)
+    with pytest.raises(FieldRefused, match="another version of preprocessing"):
+        _open(work)
+    shutil.rmtree(work / "fields")
+    (said,) = _open(work).at_start
+    assert "Preprocess the first images again" in said.text
+
+
 def test_a_new_condition_has_nothing_to_compare_with(given, tmp_path):
     """The first image of a planned folder; the start says that no pixel size is known."""
     root, out, command = given

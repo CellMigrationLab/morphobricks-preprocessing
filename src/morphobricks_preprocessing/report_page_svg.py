@@ -33,6 +33,7 @@ from .report_page_marks import (
     shortened,
     svg_html,
     text_mark,
+    text_width,
     ticks,
     tip_attribute,
 )
@@ -228,7 +229,7 @@ def fold_map(
     names, body = shortened(list(called.values())), []
     wanted = _LETTER * max(map(len, names.values())) + 8
     cell = max(58.0, wanted, min(110.0, (WIDTH - 110) / len(conditions)))
-    left = 16 + 7.5 * max(len(c) for c in intensity.channel_ids)
+    left = 16 + max(map(text_width, intensity.channel_ids))
     for i, condition in enumerate(conditions):
         body.append(text_mark(left + (i + 0.5) * cell, 14, names[called[condition]]))
     for j, channel in enumerate(intensity.channel_ids):
