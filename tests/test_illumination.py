@@ -202,12 +202,13 @@ def test_a_group_of_few_images_is_worded_without_a_word_on_shadows_found_or_not(
         data = illumination_data([*group(pattern, images=12), *many])
         page = page_of(data)
         shown, lines = light_part(page).details, "\n".join(light_lines({FIELD: data}))
-        assert esc(FEW_IMAGES) in shown and FEW_IMAGES in lines
+        assert shown.count(esc(FEW_IMAGES)) == 1 and FEW_IMAGES in lines
         assert "not judged" in shown and NOTHING not in lines and esc(NOTHING) not in shown
         assert (NOTHING_SOME in lines) == (pattern is FLAT)
     page.manifest.files = ()
     (action,) = light_card(page)
-    assert FEW_IMAGES in action.found and "always darker" not in action.found
+    assert FEW_IMAGES not in action.found  # once, in the details above
+    assert "always darker" not in action.found
 
 
 def test_a_time_lapse_is_one_image_so_its_still_cells_are_no_shadow():
