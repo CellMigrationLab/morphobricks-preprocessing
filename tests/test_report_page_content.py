@@ -27,6 +27,7 @@ from morphobricks_preprocessing.report_page_groups import CURVE_POINTS, repeat_g
 from morphobricks_preprocessing.report_page_plots import CURVE_LEAST, MAX_POINTS, curves_figure
 from morphobricks_preprocessing.run_inputs import RunInputs
 from morphobricks_preprocessing.testing import make_clean_run
+from report_page_fixtures import figure_rows
 
 
 @pytest.fixture(scope="module")
@@ -83,11 +84,8 @@ def test_the_repeats_and_conditions_have_their_pooled_figures(run):
     figures = {f["id"]: f for f in _figures(page)}
     curves = [f for f in figures.values() if f.get("kind") == "curves"]
     assert curves and all(c["curves"] for c in curves)
-    overview = [f for i, f in figures.items() if i.startswith("conditions-")]
-    assert overview
-    for figure in overview:
-        # One point per biological repeat: make_clean_run has one repeat per condition.
-        assert len(figure["points"]["x"]) == len(figure["conditions"])
+    pooled = [rows for rows in figure_rows(page) if "pooled median" in rows[0]]
+    assert len(pooled) == len(curves) and all(len(rows) == 2 for rows in pooled)
 
 
 def test_a_channel_in_only_some_planes_of_a_repeat_is_not_pooled(run):

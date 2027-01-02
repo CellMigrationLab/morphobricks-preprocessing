@@ -280,7 +280,7 @@ Each square is one repeat: the mean of its images divided by the mean of the oth
 
 For a figure legend
 
-Differences between the biological repeats of each condition in the Tubulin channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Differences between the biological repeats of each condition in the Tubulin channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 This assumes: all repeats were imaged with the same settings, which this page cannot see: equal intensity does not prove it. Only then does a difference come from the staining or the biology.
 
@@ -296,7 +296,7 @@ One plot for each measure of the map. Each point is one image, by condition and 
 
 For a figure legend
 
-Measures of the Tubulin channel in each biological repeat. Each dot represents one film (n = 1 film per repeat, three biological repeats). (A) middle intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: day1, day2, day3). The black lines indicate the mean of each repeat.
+Measures of the Tubulin channel in each biological repeat. Each dot represents one film (n = 1 film per repeat, three biological repeats). (A) median intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: day1, day2, day3). The black lines indicate the mean of each repeat.
 
 **All pixels of each repeat together**
 
@@ -328,7 +328,7 @@ For a figure legend
 
 Distribution of the pixel intensities of the Tubulin channel. Each line represents one biological repeat: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions (three biological repeats per condition). At most 128 intensities are drawn for each line.
 
-Each repeat's value is the mean of its images' values, for the middle intensity and for the brightest pixels (for a stain that covers less than half of an image). Middle intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
+Each repeat's value is the mean of its images' values, for the median intensity and for the brightest pixels (for a stain that covers less than half of an image). Median intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
 The focus of the repeats was not judged everywhere: films have no such check.
 
@@ -340,7 +340,7 @@ The focus of the repeats was not judged everywhere: films have no such check.
 
 How to read this
 
-Each square is one condition and channel: the repeat with the highest intensity divided by the one with the lowest, in the middle intensity or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. No statistical test was performed.
+Each square is one condition and channel: the repeat with the highest intensity divided by the one with the lowest, in the median intensity or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. No statistical test was performed.
 
 For a figure legend
 
@@ -354,33 +354,33 @@ DMSO | Tubulin | brightest pixels | 1.1 | day2 (1,907) | day1 (2,093) | no
 
 drug | Tubulin | brightest pixels | 1.09 | day2 (1,907) | day1 (2,083) | no
 
-DMSO | Tubulin | middle intensity | 1 | day1 (202) | day1 (202) | no
+DMSO | Tubulin | median intensity | 1 | day1 (202) | day1 (202) | no
 
-drug | Tubulin | middle intensity | 1 | day1 (202) | day1 (202) | no
+drug | Tubulin | median intensity | 1 | day1 (202) | day1 (202) | no
 
 ## Do the conditions differ within a repeat? To know
 
-- Each condition is compared with the other conditions of the same biological repeat.
+- DMSO is divided by drug in each biological repeat.
 
 - Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (6 of 6 images).
 
-- The largest difference in intensity is 1× (Tubulin, brightest pixels: DMSO in day1). It is shown, not judged.
+- The largest difference in intensity is 1× (Tubulin, brightest pixels: DMSO ÷ drug in day1). It is shown, not judged.
 
 - Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
 Tubulin
 
-compared with the other conditions of the repeat: alike 2.6× or more, up or down
+DMSO ÷ drug: alike 2.6× or more, up or down
 
-**Legend: Differences between the conditions within each biological repeat in the Tubulin channel**
+**Legend: Difference between DMSO and drug within each biological repeat in the Tubulin channel**
 
 How to read this
 
-Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+Each square is one repeat: the mean of the images of DMSO divided by the mean of the images of drug in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-Differences between the conditions within each biological repeat in the Tubulin channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Difference between DMSO and drug within each biological repeat in the Tubulin channel. For each measure, the mean of the images of DMSO was divided by the mean of the images of drug in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 This assumes: the conditions of a repeat were stained and imaged alike, which this page cannot see. Only then does a difference between them come from the condition.
 
@@ -388,29 +388,27 @@ This assumes: the conditions of a repeat were stained and imaged alike, which th
 
 ### How each condition was imaged, and its intensity
 
-condition | Tubulin: middle intensity | Tubulin: brightest pixels
+condition | Tubulin: median intensity | Tubulin: brightest pixels
 
 DMSO | 202 | 2,001
 
 drug | 202 | 2,002
 
-The intensity is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+The intensity is the median of the images of the condition. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
 **Dig into the numbers: the intensity of each repeat, by condition**
 
 Tubulin
 
-This figure needs JavaScript; its numbers are in the table below it.
-
 **Legend: Intensity of the Tubulin channel in each condition**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat (left to right: day1, day2, day3). A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
 
 For a figure legend
 
-Intensity of the Tubulin channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (three biological repeats per condition).
+Intensity of the Tubulin channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (three biological repeats per condition). Biological repeats are displayed next to each other (left to right: day1, day2, day3).
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -792,19 +790,19 @@ Tubulin | 2,120 | DMSO/day1/film.ome.tif | 1
 
 Tubulin
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
+dimmer brighter than the median of its condition (ends: 2.4× or more)
 
-**Legend: Tubulin: middle intensity of each image, compared within each condition**
+**Legend: Tubulin: median intensity of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 1 image in each block of squares. Conditions are not compared with each other. No statistical test was performed.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the median of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 1 image in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-Tubulin: middle intensity of each image, compared within each condition. Each square represents one film, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the films of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 1 film per repeat, three biological repeats).
+Tubulin: median intensity of each image, compared within each condition. Each square represents one film, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the films of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 1 film per repeat, three biological repeats).
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
@@ -1030,7 +1028,7 @@ film | channel | first time points | last time points | change | how much
 
 drug/day3/film.ome.tif | Tubulin | 1,763 | 830 | dimmer | 2.1×
 
-The middle value of the brightest pixels in the first 3 and the last 3 time points, the camera's offset and the background included. Named from 2-fold, when the brightness goes the same way through the film (rank correlation with time of 0.85 or more). These limits are provisional.
+The median of the brightest pixels in the first 3 and the last 3 time points, the camera's offset and the background included. Named from 2-fold, when the brightness goes the same way through the film (rank correlation with time of 0.85 or more). These limits are provisional.
 
 ### Does the picture stay in place?
 
@@ -1076,7 +1074,7 @@ Time points of one film: DMSO, day2, DMSO/day2/film.ome.tif. The Tubulin channel
 
 Tubulin, brightest pixels: 1,874 at time point 1 and 1,920 at time point 12 (1.02×). Lowest 276 (time point 7), highest 1,920 (time point 12).
 
-Tubulin over timebrightest pixelsmiddle intensity
+Tubulin over timebrightest pixelsmedian intensity
 
 **Legend: Tubulin intensity over time in DMSO/day2/film.ome.tif**
 
@@ -1116,7 +1114,7 @@ Time points of one film: DMSO, day1, DMSO/day1/film.ome.tif. The Tubulin channel
 
 Tubulin, brightest pixels: 1,864 at time point 1 and 1,871 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,107 (time point 4).
 
-Tubulin over timebrightest pixelsmiddle intensity
+Tubulin over timebrightest pixelsmedian intensity
 
 **Legend: Tubulin intensity over time in DMSO/day1/film.ome.tif**
 
@@ -1156,7 +1154,7 @@ Time points of one film: drug, day1, drug/day1/film.ome.tif. The Tubulin channel
 
 Tubulin, brightest pixels: 1,865 at time point 1 and 1,872 at time point 12 (1.00×). Lowest 1,813 (time point 11), highest 2,106 (time point 4).
 
-Tubulin over timebrightest pixelsmiddle intensity
+Tubulin over timebrightest pixelsmedian intensity
 
 **Legend: Tubulin intensity over time in drug/day1/film.ome.tif**
 
@@ -1196,7 +1194,7 @@ Time points of one film: drug, day2, drug/day2/film.ome.tif. The Tubulin channel
 
 Tubulin, brightest pixels: 1,874 at time point 1 and 1,922 at time point 12 (1.03×). Lowest 1,720 (time point 8), highest 1,922 (time point 12).
 
-Tubulin over timebrightest pixelsmiddle intensity
+Tubulin over timebrightest pixelsmedian intensity
 
 **Legend: Tubulin intensity over time in drug/day2/film.ome.tif**
 
@@ -1236,7 +1234,7 @@ Time points of one film: DMSO, day3, DMSO/day3/film.ome.tif. The Tubulin channel
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 1,795 at time point 12 (0.89×). Lowest 1,761 (time point 6), highest 2,015 (time point 1).
 
-Tubulin over timebrightest pixelsmiddle intensity
+Tubulin over timebrightest pixelsmedian intensity
 
 **Legend: Tubulin intensity over time in DMSO/day3/film.ome.tif**
 
@@ -1276,7 +1274,7 @@ Time points of one film: drug, day3, drug/day3/film.ome.tif. The Tubulin channel
 
 Tubulin, brightest pixels: 2,015 at time point 1 and 685 at time point 12 (0.34×). Lowest 685 (time point 12), highest 2,015 (time point 1).
 
-Tubulin over timebrightest pixelsmiddle intensity
+Tubulin over timebrightest pixelsmedian intensity
 
 **Legend: Tubulin intensity over time in drug/day3/film.ome.tif**
 

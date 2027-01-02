@@ -323,7 +323,7 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
     headers = ["condition", *(in_text(n) for n, _ in shown)]
     sums = say("sum_of_slices") if summed(inputs.run_report) else ""
     for channel in channels:
-        middle = pixels_of(say("middle_intensity"), intensity, TISSUE_ONLY)
+        middle = pixels_of(say("median_intensity"), intensity, TISSUE_ONLY)
         headers += list(say("intensity_columns", channel=channel, middle=middle, sums=sums))
     if len(headers) == 1:
         return ""

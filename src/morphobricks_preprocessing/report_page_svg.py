@@ -114,7 +114,7 @@ def time_graph(
     high: Sequence[float | None],
     legend: str = "",
 ) -> str:
-    """Return a channel's middle intensity and brightest pixels at each time point of a film.
+    """Return a channel's median intensity and brightest pixels at each time point of a film.
 
     A time point without a value leaves a gap. The scale starts at 0, or below it with values
     below 0, so that a small change does not look large.

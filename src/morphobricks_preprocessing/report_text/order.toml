@@ -22,6 +22,6 @@ steps = [
 ]
 columns = ["biological repeat", "channel", "images", "first fifth", "last fifth", "the last are"]
 note = """
-The middle value of the brightest pixels in the first and in the last fifth of the images. Named from
+The median of the brightest pixels in the first and in the last fifth of the images. Named from
 {fold:g}-fold with a rank correlation of {trend:g} or more, in repeats of {fewest} images or more. These limits are provisional. The time is
 the one in the file; a program that saved the file again may have changed it."""

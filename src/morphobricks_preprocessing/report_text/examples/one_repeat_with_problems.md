@@ -294,7 +294,7 @@ One plot for each measure of the map. Each point is one image, by condition and 
 
 For a figure legend
 
-Measures of the DNA channel in each biological repeat. Each dot represents one field of view (n = 8 fields of view per repeat, one biological repeat). (A) middle intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other. The black lines indicate the mean of each repeat. Fields of view with a dark outline were flagged by a check of the intensity.
+Measures of the DNA channel in each biological repeat. Each dot represents one field of view (n = 8 fields of view per repeat, one biological repeat). (A) median intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other. The black lines indicate the mean of each repeat. Fields of view with a dark outline were flagged by a check of the intensity.
 
 **All pixels of each repeat together**
 
@@ -328,7 +328,7 @@ One plot for each measure of the map. Each point is one image, by condition and 
 
 For a figure legend
 
-Measures of the Actin channel in each biological repeat. Each dot represents one field of view (n = 8 fields of view per repeat, one biological repeat). (A) middle intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other. The black lines indicate the mean of each repeat. Fields of view with a dark outline were flagged by a check of the intensity.
+Measures of the Actin channel in each biological repeat. Each dot represents one field of view (n = 8 fields of view per repeat, one biological repeat). (A) median intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other. The black lines indicate the mean of each repeat. Fields of view with a dark outline were flagged by a check of the intensity.
 
 **All pixels of each repeat together**
 
@@ -352,7 +352,7 @@ For a figure legend
 
 Distribution of the pixel intensities of the Actin channel. Each line represents one biological repeat: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions (one biological repeat per condition). At most 128 intensities are drawn for each line.
 
-Each repeat's value is the mean of its images' values, for the middle intensity and for the brightest pixels (for a stain that covers less than half of an image). Middle intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
+Each repeat's value is the mean of its images' values, for the median intensity and for the brightest pixels (for a stain that covers less than half of an image). Median intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
 Not compared, with one biological repeat: DMSO, drug.
 
@@ -360,41 +360,41 @@ The focus of the repeats was not judged everywhere: no other repeat of the condi
 
 ## Do the conditions differ within a repeat? To know
 
-- Each condition is compared with the other conditions of the same biological repeat.
+- DMSO is divided by drug in each biological repeat.
 
 - Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (16 of 16 images).
 
-- The largest difference in intensity is 3× (DNA, brightest pixels: DMSO in day1). It is shown, not judged.
+- The largest difference in intensity is 3× (DNA, brightest pixels: DMSO ÷ drug in day1). It is shown, not judged.
 
 - Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
 DNA
 
-compared with the other conditions of the repeat: alike 2.6× or more, up or down
+DMSO ÷ drug: alike 2.6× or more, up or down
 
-**Legend: Differences between the conditions within each biological repeat in the DNA channel**
+**Legend: Difference between DMSO and drug within each biological repeat in the DNA channel**
 
 How to read this
 
-Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+Each square is one repeat: the mean of the images of DMSO divided by the mean of the images of drug in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-Differences between the conditions within each biological repeat in the DNA channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (one biological repeat per condition). Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Difference between DMSO and drug within each biological repeat in the DNA channel. For each measure, the mean of the images of DMSO was divided by the mean of the images of drug in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (one biological repeat per condition). Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 Actin
 
-compared with the other conditions of the repeat: alike 2.6× or more, up or down
+DMSO ÷ drug: alike 2.6× or more, up or down
 
-**Legend: Differences between the conditions within each biological repeat in the Actin channel**
+**Legend: Difference between DMSO and drug within each biological repeat in the Actin channel**
 
 How to read this
 
-Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+Each square is one repeat: the mean of the images of DMSO divided by the mean of the images of drug in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-Differences between the conditions within each biological repeat in the Actin channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (one biological repeat per condition). Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Difference between DMSO and drug within each biological repeat in the Actin channel. For each measure, the mean of the images of DMSO was divided by the mean of the images of drug in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (one biological repeat per condition). Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 This assumes: the conditions of a repeat were stained and imaged alike, which this page cannot see. Only then does a difference between them come from the condition.
 
@@ -402,29 +402,27 @@ This assumes: the conditions of a repeat were stained and imaged alike, which th
 
 ### How each condition was imaged, and its intensity
 
-condition | pixel size | Actin: middle intensity | Actin: brightest pixels | DNA: middle intensity | DNA: brightest pixels
+condition | pixel size | Actin: median intensity | Actin: brightest pixels | DNA: median intensity | DNA: brightest pixels
 
 DMSO | 0.5 x 0.5 µm, not recorded | 202 | 1,232 | 200 | 3,559
 
 drug | 0.5 x 0.5 µm, not recorded | 462 | 1,455 | 200 | 3,544
 
-The settings in the table are those that differ between images. The intensity is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+The settings in the table are those that differ between images. The intensity is the median of the images of the condition. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
 **Dig into the numbers: the intensity of each repeat, by condition**
 
 DNA
 
-This figure needs JavaScript; its numbers are in the table below it.
-
 **Legend: Intensity of the DNA channel in each condition**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat. A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
 
 For a figure legend
 
-Intensity of the DNA channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (one biological repeat per condition).
+Intensity of the DNA channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (one biological repeat per condition). Biological repeats are displayed next to each other.
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -434,17 +432,15 @@ drug | 1 | 8 | 200 | 200
 
 Actin
 
-This figure needs JavaScript; its numbers are in the table below it.
-
 **Legend: Intensity of the Actin channel in each condition**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat. A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
 
 For a figure legend
 
-Intensity of the Actin channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (one biological repeat per condition).
+Intensity of the Actin channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (one biological repeat per condition). Biological repeats are displayed next to each other.
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -1038,7 +1034,7 @@ A typical one of the same repeat field_5.ome.tif · DMSO, day1 · grey range 184
 
 Actin20 µm
 
-Number 2 field_4.ome.tif · Actin middle intensity no ratio: a value is 0 or below; stands out in unevenness, contrast, texture, brightness · grey range 445 to 1,481
+Number 2 field_4.ome.tif · Actin median intensity no ratio: a value is 0 or below; stands out in unevenness, contrast, texture, brightness · grey range 445 to 1,481
 
 Actin20 µm
 
@@ -1056,7 +1052,7 @@ Number 4 field_7.ome.tif · stands out in unevenness, contrast, brightness, most
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Middle intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Median intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
@@ -1084,7 +1080,7 @@ image | what differs | outlines
 
 DMSO/day1/field_2.ome.tif | DNA brightest pixels 0.06×; stands out in unevenness, amount of stain, contrast, texture, brightness | Outlines in this image: Cells: 9 (the others: 9), Nuclei: 9 (the others: 9)
 
-drug/day1/field_4.ome.tif | Actin middle intensity no ratio: a value is 0 or below; stands out in unevenness, contrast, texture, brightness | Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
+drug/day1/field_4.ome.tif | Actin median intensity no ratio: a value is 0 or below; stands out in unevenness, contrast, texture, brightness | Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
 
 DMSO/day1/field_3.ome.tif | DNA brightest pixels at least 19×; stands out in unevenness, contrast, texture, brightness | Outlines in this image: Cells: 9 (the others: 9), Nuclei: 9 (the others: 9)
 
@@ -1094,29 +1090,29 @@ At least, at most: one of the two values is the highest the files can hold, so t
 
 Actin ⚠
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Actin: 2 images, and 1 image as a whole of the 4 flagged
+dimmer brighter than the median of its condition (ends: 2.4× or more)flagged in Actin: 2 images, and 1 image as a whole of the 4 flagged
 
-**Legend: Actin: middle intensity of each image, compared within each condition**
+**Legend: Actin: median intensity of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Empty with a dashed line: no ratio. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 8 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the median of its condition. Grey: about the same. Empty with a dashed line: no ratio. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 8 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-Actin: middle intensity of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 8 fields of view per repeat, one biological repeat). Frames indicate fields of view named by any check of this channel or of the whole image. Empty squares have no ratio: no value, a value of 0 or below, or too few grey levels.
+Actin: median intensity of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 8 fields of view per repeat, one biological repeat). Frames indicate fields of view named by any check of this channel or of the whole image. Empty squares have no ratio: no value, a value of 0 or below, or too few grey levels.
 
 DNA ⚠
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 3 images, and 1 image as a whole
+dimmer brighter than the median of its condition (ends: 2.4× or more)flagged in DNA: 3 images, and 1 image as a whole
 
 **Legend: DNA: brightest pixels of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 8 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the median of its condition. Grey: about the same. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 8 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
@@ -1492,7 +1488,7 @@ Nuclei | DNA | 100 | 3,219 | 200 | 16
 
 Nuclei | Actin | 89 | 1,123 | 426 | 16
 
-Middle values over 16 images. 100 pairs of pixels, one inside and one outside the outlines, are compared: in how many is the difference in the same direction? 50 means no difference, 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
+Medians over 16 images. 100 pairs of pixels, one inside and one outside the outlines, are compared: in how many is the difference in the same direction? 50 means no difference, 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
 
 mask | source type | representation | images with a file
 
@@ -1574,7 +1570,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 - Many Cells may have no outline in drug.
 
-- Outlines of Cells in the middle image (lowest to highest): DMSO 9; drug 3; the border cuts 33 % of them.
+- Outlines of Cells per image, median (lowest to highest): DMSO 9; drug 3; the border cuts 33 % of them.
 
 - Not assessed: merged, split and missing objects.
 
@@ -1630,7 +1626,7 @@ What to do next
 
 - If every object has its outline, something else is bright (debris, haze, another structure): keep the masks.
 
-### Bright area divided by outlined area, in the middle image
+### Bright area divided by outlined area, median of the images
 
 condition | Cells, on Actin | Nuclei, on DNA | result
 
@@ -1646,15 +1642,15 @@ DMSO | 9 | 9 | the outlines of Cells, Nuclei may be wrong in 2 images
 
 drug | 3 | 9 | many Cells may have no outline; the outlines of Cells, Nuclei may be wrong in 1 image
 
-Per image: the middle image; in brackets, the lowest and the highest.
+Per image: the median; in brackets, the lowest and the highest.
 
 Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. “No warning” in the table is about the outlines only: a condition can have another finding, such as its background.
 
 **How the outlines are counted**
 
-- Cells: whole outlines in the middle image: DMSO 5, drug 2 (single images: 1 to 8); in the middle image the border cuts 33 % of them
+- Cells: median number of whole outlines per image: DMSO 5, drug 2 (single images: 1 to 8); the border cuts 33 % of them (median of the images)
 
-- Nuclei: whole outlines in the middle image: DMSO 9, drug about 8 (single images: 7 to 9); the image border cuts some outlines, but usually none in an image
+- Nuclei: median number of whole outlines per image: DMSO 9, drug about 8 (single images: 7 to 9); the image border cuts some outlines, but usually none in an image
 
 How outlines are counted: one per label of the mask file. An outline that touches the image border is cut, not whole. One in several pieces is one outline. Every one counts, however small: specks left by the segmentation count too, so an image that really has few can be missed.
 

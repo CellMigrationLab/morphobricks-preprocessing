@@ -18,22 +18,22 @@ background_values = "{channel}: {low} in {darkest}, {high} in {brightest}."
 background_columns = ["channel", "condition", "images", "darkest pixels", "brightest pixels"]
 background_note = """
 Listed when every image of one condition has a higher background than every image of another,
-and the middle image at least {background_fold_limit:g} times higher. Not listed: a difference
+and the median at least {background_fold_limit:g} times higher. Not listed: a difference
 of {percent:g} % or less of the range of intensity, or of a few grey levels. Conditions with fewer than
 {least:,} {least:image/images} are not compared."""
 background_found = """
 The darkest pixels of an image are taken as its background. Where the sample fills the image,
-they are sample. In the middle images, """
+they are sample. The medians of the conditions: """
 background_why = """
  Another exposure, laser or lamp power, gain or camera offset does this, and so can haze, unbound
 stain or a sample that fills the image. Such a difference is in every intensity you measure, and
 can look like an effect of the condition."""
 sum_of_slices = ", sum of slices"
-pictures_title = "The middle image of each condition"
+pictures_title = "The median of each condition"
 intensity_columns = ["{channel}: {middle}{sums}", "{channel}: brightest pixels{sums}"]
 imaging_settings = "The settings in the table are those that differ between images. "
 imaging_note = """
-{settings}The intensity is that of the middle image. A difference between
+{settings}The intensity is the median of the images of the condition. A difference between
 conditions can come from the microscope, the staining or the condition. The exposure, the laser power
 and the gain are not read from the files: compare them yourself."""
 

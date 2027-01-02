@@ -182,7 +182,7 @@ Each square is one repeat: the mean of its images divided by the mean of the oth
 
 For a figure legend
 
-Differences between the biological repeats of each condition in the R channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Differences between the biological repeats of each condition in the R channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: median intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 G
 
@@ -196,7 +196,7 @@ Each square is one repeat: the mean of its images divided by the mean of the oth
 
 For a figure legend
 
-Differences between the biological repeats of each condition in the G channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Differences between the biological repeats of each condition in the G channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: median intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 B
 
@@ -210,7 +210,7 @@ Each square is one repeat: the mean of its images divided by the mean of the oth
 
 For a figure legend
 
-Differences between the biological repeats of each condition in the B channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Differences between the biological repeats of each condition in the B channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: median intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 This assumes: all repeats were imaged with the same settings, which this page cannot see: equal intensity does not prove it. Only then does a difference come from the staining or the biology.
 
@@ -226,7 +226,7 @@ One plot for each measure of the map. Each point is one image, by condition and 
 
 For a figure legend
 
-Measures of the R channel in each biological repeat. Each dot represents one image (n = 2 images per repeat, three biological repeats). (A) middle intensity, median of the intensities of the tissue pixels; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). The black lines indicate the mean of each repeat.
+Measures of the R channel in each biological repeat. Each dot represents one image (n = 2 images per repeat, three biological repeats). (A) median intensity, median of the intensities of the tissue pixels; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). The black lines indicate the mean of each repeat.
 
 **All pixels of each repeat together**
 
@@ -244,7 +244,7 @@ tumour | patient2 | 2 | 204800 | 106 | 239 | 250
 
 tumour | patient3 | 2 | 204800 | 106 | 221 | 249
 
-All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle intensity of each image: the two values of one image differ.
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the median intensity of each image: the two values of one image differ.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -268,7 +268,7 @@ One plot for each measure of the map. Each point is one image, by condition and 
 
 For a figure legend
 
-Measures of the G channel in each biological repeat. Each dot represents one image (n = 2 images per repeat, three biological repeats). (A) middle intensity, median of the intensities of the tissue pixels; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). The black lines indicate the mean of each repeat.
+Measures of the G channel in each biological repeat. Each dot represents one image (n = 2 images per repeat, three biological repeats). (A) median intensity, median of the intensities of the tissue pixels; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). The black lines indicate the mean of each repeat.
 
 **All pixels of each repeat together**
 
@@ -286,7 +286,7 @@ tumour | patient2 | 2 | 204800 | 66 | 239 | 250
 
 tumour | patient3 | 2 | 204800 | 66 | 214 | 249
 
-All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle intensity of each image: the two values of one image differ.
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the median intensity of each image: the two values of one image differ.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -310,7 +310,7 @@ One plot for each measure of the map. Each point is one image, by condition and 
 
 For a figure legend
 
-Measures of the B channel in each biological repeat. Each dot represents one image (n = 2 images per repeat, three biological repeats). (A) middle intensity, median of the intensities of the tissue pixels; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). The black lines indicate the mean of each repeat.
+Measures of the B channel in each biological repeat. Each dot represents one image (n = 2 images per repeat, three biological repeats). (A) median intensity, median of the intensities of the tissue pixels; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). The black lines indicate the mean of each repeat.
 
 **All pixels of each repeat together**
 
@@ -328,7 +328,7 @@ tumour | patient2 | 2 | 204800 | 136 | 239 | 250
 
 tumour | patient3 | 2 | 204800 | 136 | 214 | 249
 
-All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle intensity of each image: the two values of one image differ.
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the median intensity of each image: the two values of one image differ.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -342,7 +342,7 @@ For a figure legend
 
 Distribution of the pixel intensities of the B channel. Each line represents one biological repeat: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions (three biological repeats per condition). At most 93 intensities are drawn for each line.
 
-Each repeat's value is the mean of its images' values, for the middle intensity and for the brightest pixels (for a stain that covers less than half of an image). Middle intensity: the median of the stained pixels of the image, the bare glass left out, so an image with less tissue does not have a higher one for that. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
+Each repeat's value is the mean of its images' values, for the median intensity and for the brightest pixels (for a stain that covers less than half of an image). Median intensity: the median of the stained pixels of the image, the bare glass left out, so an image with less tissue does not have a higher one for that. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
 The focus of the repeats was not judged everywhere: colour images have no such check.
 
@@ -370,7 +370,7 @@ tumour | R | brightest pixels | no image of the condition has pixels in the chan
 
 How to read this
 
-Each square is one condition and channel: the repeat with the highest intensity divided by the one with the lowest, in the middle intensity. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. No statistical test was performed.
+Each square is one condition and channel: the repeat with the highest intensity divided by the one with the lowest, in the median intensity. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. No statistical test was performed.
 
 For a figure legend
 
@@ -380,69 +380,69 @@ Differences between the biological repeats of each condition, in each channel. T
 
 condition | channel | measurement | fold | lowest | highest | flagged
 
-healthy | G | middle intensity | 1 | patient2 (158) | patient1 (159) | no
+healthy | G | median intensity | 1 | patient2 (158) | patient1 (159) | no
 
-healthy | B | middle intensity | 1 | patient2 (188) | patient1 (189) | no
+healthy | B | median intensity | 1 | patient2 (188) | patient1 (189) | no
 
-healthy | R | middle intensity | 1 | patient2 (220) | patient1 (221) | no
+healthy | R | median intensity | 1 | patient2 (220) | patient1 (221) | no
 
-tumour | B | middle intensity | 1 | patient1 (189) | patient1 (189) | no
+tumour | B | median intensity | 1 | patient1 (189) | patient1 (189) | no
 
-tumour | G | middle intensity | 1 | patient1 (159) | patient1 (159) | no
+tumour | G | median intensity | 1 | patient1 (159) | patient1 (159) | no
 
-tumour | R | middle intensity | 1 | patient1 (221) | patient1 (221) | no
+tumour | R | median intensity | 1 | patient1 (221) | patient1 (221) | no
 
 ## Do the conditions differ within a repeat? To know
 
-- Each condition is compared with the other conditions of the same biological repeat.
+- healthy is divided by tumour in each biological repeat.
 
 - Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (12 of 12 images).
 
-- The largest difference in intensity is 1× (G, middle intensity: healthy in patient3). It is shown, not judged.
+- The largest difference in intensity is 1× (G, median intensity: healthy ÷ tumour in patient3). It is shown, not judged.
 
 - Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
 R
 
-compared with the other conditions of the repeat: alike 2.6× or more, up or down
+healthy ÷ tumour: alike 2.6× or more, up or down
 
-**Legend: Differences between the conditions within each biological repeat in the R channel**
+**Legend: Difference between healthy and tumour within each biological repeat in the R channel**
 
 How to read this
 
-Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+Each square is one repeat: the mean of the images of healthy divided by the mean of the images of tumour in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-Differences between the conditions within each biological repeat in the R channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Difference between healthy and tumour within each biological repeat in the R channel. For each measure, the mean of the images of healthy was divided by the mean of the images of tumour in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: median intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 G
 
-compared with the other conditions of the repeat: alike 2.6× or more, up or down
+healthy ÷ tumour: alike 2.6× or more, up or down
 
-**Legend: Differences between the conditions within each biological repeat in the G channel**
+**Legend: Difference between healthy and tumour within each biological repeat in the G channel**
 
 How to read this
 
-Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+Each square is one repeat: the mean of the images of healthy divided by the mean of the images of tumour in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-Differences between the conditions within each biological repeat in the G channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Difference between healthy and tumour within each biological repeat in the G channel. For each measure, the mean of the images of healthy was divided by the mean of the images of tumour in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: median intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 B
 
-compared with the other conditions of the repeat: alike 2.6× or more, up or down
+healthy ÷ tumour: alike 2.6× or more, up or down
 
-**Legend: Differences between the conditions within each biological repeat in the B channel**
+**Legend: Difference between healthy and tumour within each biological repeat in the B channel**
 
 How to read this
 
-Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+Each square is one repeat: the mean of the images of healthy divided by the mean of the images of tumour in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-Differences between the conditions within each biological repeat in the B channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Difference between healthy and tumour within each biological repeat in the B channel. For each measure, the mean of the images of healthy was divided by the mean of the images of tumour in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: median intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 This assumes: the conditions of a repeat were stained and imaged alike, which this page cannot see. Only then does a difference between them come from the condition.
 
@@ -450,29 +450,27 @@ This assumes: the conditions of a repeat were stained and imaged alike, which th
 
 ### How each condition was imaged, and its intensity
 
-condition | B: middle intensity, tissue only | B: brightest pixels | G: middle intensity, tissue only | G: brightest pixels | R: middle intensity, tissue only | R: brightest pixels
+condition | B: median intensity, tissue only | B: brightest pixels | G: median intensity, tissue only | G: brightest pixels | R: median intensity, tissue only | R: brightest pixels
 
 healthy | 189 | - | 159 | - | 221 | -
 
 tumour | 189 | - | 159 | - | 221 | -
 
-The intensity is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+The intensity is the median of the images of the condition. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
 **Dig into the numbers: the intensity of each repeat, by condition**
 
 R
 
-This figure needs JavaScript; its numbers are in the table below it.
-
 **Legend: Intensity of the R channel in each condition**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat (left to right: patient1, patient2, patient3). A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
 
 For a figure legend
 
-Intensity of the R channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (three biological repeats per condition).
+Intensity of the R channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (three biological repeats per condition). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeats | planes | lowest median, with the glass | highest
 
@@ -482,17 +480,15 @@ tumour | 3 | 6 | 221 | 240
 
 G
 
-This figure needs JavaScript; its numbers are in the table below it.
-
 **Legend: Intensity of the G channel in each condition**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat (left to right: patient1, patient2, patient3). A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
 
 For a figure legend
 
-Intensity of the G channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (three biological repeats per condition).
+Intensity of the G channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (three biological repeats per condition). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeats | planes | lowest median, with the glass | highest
 
@@ -502,17 +498,15 @@ tumour | 3 | 6 | 214 | 240
 
 B
 
-This figure needs JavaScript; its numbers are in the table below it.
-
 **Legend: Intensity of the B channel in each condition**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat (left to right: patient1, patient2, patient3). A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
 
 For a figure legend
 
-Intensity of the B channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (three biological repeats per condition).
+Intensity of the B channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (three biological repeats per condition). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeats | planes | lowest median, with the glass | highest
 
@@ -520,7 +514,7 @@ healthy | 3 | 6 | 239 | 241
 
 tumour | 3 | 6 | 214 | 240
 
-All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle intensity of each image: the two values of one image differ.
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the median intensity of each image: the two values of one image differ.
 
 ## Is the signal too bright or cut off? ✅ Nothing found
 
@@ -578,51 +572,51 @@ The share of all pixels of the image that are at the highest value the files can
 
 B
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
+dimmer brighter than the median of its condition (ends: 2.4× or more)
 
-**Legend: B: middle intensity of each image, compared within each condition**
+**Legend: B: median intensity of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the median of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-B: middle intensity of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
+B: median intensity of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
 
 G
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
+dimmer brighter than the median of its condition (ends: 2.4× or more)
 
-**Legend: G: middle intensity of each image, compared within each condition**
+**Legend: G: median intensity of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the median of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-G: middle intensity of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
+G: median intensity of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
 
 R
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
+dimmer brighter than the median of its condition (ends: 2.4× or more)
 
-**Legend: R: middle intensity of each image, compared within each condition**
+**Legend: R: median intensity of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the median of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-R: middle intensity of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
+R: median intensity of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
@@ -1888,7 +1882,7 @@ Tissue | G | 100 | 142 | 241 | 12
 
 Tissue | R | 100 | 199 | 241 | 12
 
-Middle values over 12 images. 100 pairs of pixels, one inside and one outside the outlines, are compared: in how many is the difference in the same direction? 50 means no difference, 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
+Medians over 12 images. 100 pairs of pixels, one inside and one outside the outlines, are compared: in how many is the difference in the same direction? 50 means no difference, 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
 
 mask | source type | representation | images with a file
 

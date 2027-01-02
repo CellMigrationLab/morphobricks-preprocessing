@@ -34,7 +34,7 @@ cover {covered:.0%} of the image), so only your eyes can tell whether they fit. 
 other channels too."""
 pairs_columns = ["mask", "channel", "pairs of 100", "mean inside", "mean outside", "images"]
 pairs_note = """
-Middle values over {compared:,}{some} {images}. 100 pairs of pixels, one inside and one outside the
+Medians over {compared:,}{some} {images}. 100 pairs of pixels, one inside and one outside the
 outlines, are compared: in how many is the difference in the same direction? 50 means no difference,
 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in
 the chosen channel only. It chooses the channel shown and says nothing about the quality of the

@@ -74,7 +74,7 @@ steps = [
 ]
 columns = ["Z-stack", "channel", "first slices", "last slices", "change", "with depth it gets"]
 note = """
-The middle value of the first {ends} and of the last {ends} slices. Named from {fold:g}-fold, when the signal goes
+The median of the first {ends} and of the last {ends} slices. Named from {fold:g}-fold, when the signal goes
 the same way through the slices (rank correlation with depth of {trend:g} or more). These limits are
 provisional. Which end is deep in the sample, the file does not say."""
 

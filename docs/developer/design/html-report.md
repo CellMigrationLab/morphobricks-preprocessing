@@ -100,7 +100,7 @@ size of the images (section 3b) when images differ.
 
 | On the page | Technical name, in the files and the messages of the normalization package |
 |---|---|
-| middle intensity | median (`median`) of all pixels of an image |
+| median intensity | median (`median`) of all pixels of an image |
 | brightest pixels | 99.8th percentile (`p_high`) |
 | flagged | named by a warning |
 | outline | one label of a mask file |
@@ -126,7 +126,7 @@ size of the images (section 3b) when images differ.
   technical repeat, the conditions taking turns; recordings with a time point that the "Know this"
   card lists before the others; films with an odd time point before all, up to 12, at that time point and
   the ones before and after it in place of the first, middle and last), names the films not shown, and gives them in small pictures with one grey
-  range per film, and the middle intensity and the brightest pixels of every time point. For files
+  range per film, and the median intensity and the brightest pixels of every time point. For files
   per time point these are the recorded image summaries; for an image with several time points the
   same summary (normalization's `image_summaries`) of the histogram rows of each time point, the
   same from the run and from the mask step. A line under each graph gives the brightest pixels at the
@@ -297,7 +297,7 @@ Rules:
   least 3 biological repeats. The plots show images, repeats and conditions only.
 - **One meaning of "flagged".** The map frames the images the first table counts, each in the
   channels it is flagged in, or in all when a check of the whole image named it (lost tissue). Each
-  channel is drawn with the measure that raised its largest flag, else the middle intensity.
+  channel is drawn with the measure that raised its largest flag, else the median intensity.
   Images whose values are under 10 grey levels, like the middle one, have no colour.
 - The four plots are SVG drawn in Python and readable without JavaScript; the name and value of
   each mark on hover need it. Printing opens every folded part. At most 1,500 points per strip and 4,000 squares in all the image maps; what
@@ -417,7 +417,7 @@ named under the picture.
   out: for up to 6 images that stand out, the image and the one nearest the middle value of its
   repeat, with one grey range; likewise for up to 6 colour images with much less tissue; the masks
   that match nothing (below); one picture of the masks per condition; for up to 3 shared differences between repeats, the condition where it
-  is largest, in up to 4 repeats (the image nearest the repeat's middle value); three time
+  is largest, in up to 4 repeats (the image nearest the repeat's median); three time
   points of up to 6 films (section 3c); one image in each of its channels, up to 8; the other
   pictures of the masks (below) or, without masks, one field for up to 12 conditions
   (the representative one, below).

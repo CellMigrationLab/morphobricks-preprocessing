@@ -1,13 +1,13 @@
 # The findings: what was found, and what to do.
 
 more_cells = """
- The middle intensity is that of whole images, so a repeat with more stained material per image
+ The median intensity is that of whole images, so a repeat with more stained material per image
 has a higher one even when all is stained the same."""
 damaged = "{n:,} damaged {n:image/images} left out: {names}"
 one_thin = "1 image with much less tissue than the others"
 change = ["lower", "higher"]
 shift_found = """
-{channel}: the intensity of {repeat} is {size} times {change} than the middle of the other repeats
+{channel}: the intensity of {repeat} is {size} times {change} than the median of the other repeats
 ({statistic}), in each of the {count} conditions compared. Largest in {condition}: {value}
 against {others}. """
 shift_cause = "The numbers do not say why it differs."
@@ -27,7 +27,7 @@ difference.""",
 each_repeat = "each repeat"
 some_repeats = "{n} of its {total} repeats"
 shift_pictures = """
-For each repeat shown: the image nearest its middle value."""
+For each repeat shown: the image nearest its median."""
 shift_every_condition = """
 {repeat} has a {change} intensity than the other repeats in {channels}, in every condition{n:/ compared}"""
 unbalanced = "Unequal numbers of images: {low:,} to {high:,} for each {of}, fewest in {names}"

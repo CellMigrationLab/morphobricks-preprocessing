@@ -58,7 +58,7 @@ from .report_page_findings import (
     repeats_about,
 )
 from .report_page_front import in_named_series, no_interval_card, series_card, split_files
-from .report_page_gallery import Shown, gallery, pictures_legend
+from .report_page_gallery import Shown, gallery, pictures_figure, pictures_legend
 from .report_page_illumination import light_card
 from .report_page_image_checks import image_cards, zero_card
 from .report_page_imaging import background_card, counts_title, differs_within_only
@@ -154,14 +154,14 @@ def _shift_figure(
         return ""
     shots = shift_shots(inputs, intensity, shift, index)
     items = [Shown(inputs.pictures.get(s.key), r) for r, s in shots]
-    if shown := gallery(items):
+    if gallery(items):
         condition = shown_condition(shift)
         total = len(next(c.values for c in shift.comparisons if c.condition == condition))
         few = say("some_repeats", n=len(shots), total=total)
         part = say("each_repeat") if len(shots) == total else few
         title = f"{inputs.condition(condition)} in {part}"
         legend = pictures_legend(title, items, say("shift_pictures"))
-        return f"<h3>{esc(title)}</h3>{shown}{legend}"
+        return f"<h3>{esc(title)}</h3>{pictures_figure(items, legend)}"
     return ""
 
 

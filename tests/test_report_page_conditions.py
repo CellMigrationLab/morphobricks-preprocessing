@@ -77,8 +77,8 @@ def images_of(drawn):
 
 
 def ratios(drawn, others):
-    """The ratio of the middle intensity by repeat and condition, as saved with the map."""
-    name = f"middle intensity, divided by the mean of {others}"
+    """The ratio of the median intensity by repeat and condition, as saved with the map."""
+    name = f"median intensity, divided by the mean of {others}"
     return {
         (row["biological repeat"], row["condition"]): float(row[name])
         for row in figure_rows(drawn)[0]
@@ -112,7 +112,7 @@ def test_a_difference_between_conditions_is_shown_and_is_no_warning(page):
     )
     assert last.startswith("Not assessed: ") and "the exposure" in last
     assert not row.warned and row.mark in ("know", "partial")
-    assert "3× (DNA, middle intensity: B in r2)" in " ".join(answer_lines(row))
+    assert "3× (DNA, median intensity: B in r2)" in " ".join(answer_lines(row))
 
 
 @pytest.mark.parametrize(
@@ -128,6 +128,30 @@ def test_a_difference_between_conditions_is_shown_and_is_no_warning(page):
 def test_conditions_that_cannot_be_compared_say_why(page, values, why):
     row = row_of(page(values), "conditions")
     assert why in answer_lines(row)[-1] and "repeat-map" not in row.part.figure
+
+
+def test_two_conditions_are_one_row_for_each_repeat(page):
+    two = {c: THREE[c] for c in "AB"}
+    row = row_of(page(two), "conditions")
+    name = "median intensity, A divided by B"
+    rows = figure_rows(row.part.figure)[0]
+    assert {r["biological repeat"]: float(r[name]) for r in rows} == pytest.approx(
+        {"r1": 200 / 400, "r2": 100 / 300}, rel=1e-4
+    )
+    first, *_ = answer_lines(row)
+    assert first == "A is divided by B in each biological repeat."
+    assert "A ÷ B in r2" in " ".join(answer_lines(row)) and "A ÷ B:" in row.part.figure
+    with_control = row_of(page(two, reference="A"), "conditions").part.figure
+    assert {r["condition"] for r in figure_rows(with_control)[0]} == {"B"}
+
+
+def test_the_intensity_of_each_repeat_starts_at_zero_and_names_the_repeats(recorded):
+    drawn = strips.conditions_overview(recorded)
+    rows = figure_rows(drawn)[0]
+    assert set(rows[0]) == {"condition", "biological repeat", "pooled median"}
+    assert drawn.split("</svg>")[0].count("<circle") == len(rows)
+    assert ">0</text>" in drawn and 'class="mean"' not in drawn
+    assert "biological repeat" in drawn and ">repeats<" not in drawn
 
 
 def test_a_setting_that_differs_gives_the_mark_here_and_is_explained_once(page):
@@ -158,7 +182,7 @@ def test_every_image_is_a_point_and_the_line_is_the_mean_the_map_compares(page):
     assert [(r["condition"], r["biological repeat"]) for r in rows[:3]] == [
         ("A", "r1"), ("A", "r1"), ("A", "r2"),
     ]  # fmt: skip
-    assert len(rows) == 7 and rows[1]["middle intensity"] == "300"
+    assert len(rows) == 7 and rows[1]["median intensity"] == "300"
     assert "(n = 1-2 fields of view per repeat, two biological repeats)" in drawn
     first = drawn.split("(B) ")[0]
     assert first.count("<circle") == 7 and "mean of 2 images: 200" in first

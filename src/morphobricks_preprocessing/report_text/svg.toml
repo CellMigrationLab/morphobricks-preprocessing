@@ -14,7 +14,7 @@ brightness_time_point = "{channel}: brightness at each time point"
 or_brightest = " or the brightest pixels, whichever differs more"
 folds = """
 Each square is one condition and channel: the repeat with the highest intensity divided by the one
-with the lowest, in the middle intensity{measured}. The stronger the colour, the larger the difference. Bold: flagged, from
+with the lowest, in the median intensity{measured}. The stronger the colour, the larger the difference. Bold: flagged, from
 {limit}-fold, and not made by images that are named elsewhere.{blank}{intensity}"""
 folds_blank = " –: not compared; point at the square to see why."
 whichever = "{median} or {high}, whichever differs more"
@@ -24,7 +24,7 @@ in_measure = "in the {statistic}"
 folds_aria = "How far biological repeats differ, by channel and condition"
 map_too_large = "Not drawn: over {max_squares:,} squares. The values are in plane_histograms.parquet."
 brighter_middle_image_condition = """
-brighter than the middle image of its condition (ends: {end:.1f}× or more)"""
+brighter than the median of its condition (ends: {end:.1f}× or more)"""
 map_whole = ", and {n:,} {n:image/images} as a whole"
 map_table = " of the {n} flagged"
 flagged_check = "flagged by a check"
@@ -33,16 +33,16 @@ map_title = "{channel}: {measure} of each image, compared within each condition"
 per_block = " {counts} {counts:image/images} in each block of squares."
 map_no_colour = """
  No colour for {plain:,} {plain:image/images}: under {near_zero_limit:g} grey levels, like the
-middle of the condition, a ratio says nothing."""
+median of the condition, a ratio says nothing."""
 map_how = """
-Each square is one image{beside}; its colour is its ratio to the middle image of its condition. Grey:
+Each square is one image{beside}; its colour is its ratio to the median of its condition. Grey:
 about the same.{one}{blank}{framed}{own}{each}"""
 map_columns = [
     "condition",
     "biological repeat",
     "image",
     "{channel} {measure}",
-    "divided by the middle of its condition",
+    "divided by the median of its condition",
     "framed",
 ]
 map_one = " A condition with one image is always grey: there is nothing to compare it with."
@@ -54,7 +54,7 @@ map_framed = """
  Frame: a check flagged the image. It can be another measure than the one shown, so a framed square
 can be grey."""
 map_blank = " Empty with a dashed line: no ratio."
-square = "{what} {value}: {fold:.2f}× its condition's middle"
+square = "{what} {value}: {fold:.2f}× the median of its condition"
 square_none = "no value: {what}"
 square_few = "{what} {value}: too few grey levels to compare"
 films_drawn = ", {shown} drawn"

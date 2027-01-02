@@ -145,15 +145,20 @@ def json_island(data: object) -> str:
 
 
 def tabs_html(
-    name: str, items: Sequence[tuple[str, str]], label: str, warned: Sequence[str] = ()
+    name: str,
+    items: Sequence[tuple[str, str]],
+    label: str,
+    warned: Sequence[str] = (),
+    opened: str = "",
 ) -> str:
     """Return tabs called ``name`` (an id prefix) from ``(title, markup)`` items.
 
     Above :data:`TABS_AT_MOST` items, a list to search and pick from. ``label`` names the
-    list for a screen reader. ``warned`` are the titles with a warning, the first one open.
+    list for a screen reader. ``warned`` are the titles with a warning, the first one open
+    unless ``opened`` names another.
     """
     titles = [text for text, _ in items]
-    first = next((titles.index(text) for text in warned if text in titles), 0)
+    first = next((titles.index(text) for text in (opened, *warned) if text in titles), 0)
     marked = [f"{text} ⚠" if text in warned else text for text in titles]
     items = [(text, markup) for text, (_, markup) in zip(marked, items, strict=True)]
     if len(items) > TABS_AT_MOST:

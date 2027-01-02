@@ -47,11 +47,10 @@ from morphobricks_preprocessing.report_page_outlines import (
     outlined,
     row_marks,
 )
-from morphobricks_preprocessing.report_page_plots import Figures
-from morphobricks_preprocessing.report_page_pooled import conditions_overview
 from morphobricks_preprocessing.report_page_repeats import OFFSET, measures_note
 from morphobricks_preprocessing.report_page_sections import rows_of, unchecked
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.report_page_strips import conditions_overview
 from morphobricks_preprocessing.report_page_volume_pictures import timeless
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import DIM_DAY, SPREAD, card, intensity, row_of, section_of, with_findings
@@ -335,8 +334,8 @@ def test_the_map_shows_the_measure_that_raised_the_flag(inputs):
     page = with_findings(inputs, found)
     drawn = section_of(page, "unlike")
     assert "DNA: brightest pixels of each image" in drawn
-    saved = re.search(r'data-csv="([^"]*divided by the middle[^"]*)"', drawn)[1].splitlines()
-    assert saved[0].endswith("DNA brightest pixels,divided by the middle of its condition,framed")
+    saved = re.search(r'data-csv="([^"]*divided by the median[^"]*)"', drawn)[1].splitlines()
+    assert saved[0].endswith("DNA brightest pixels,divided by the median of its condition,framed")
     assert len(saved) == 1 + len(SPREAD) + 1 and saved[-1].endswith(",yes")
     assert saved[-1].split(",")[3] == "9000" and float(saved[-1].split(",")[4]) > 1
     calm = intensity({"A": {"day1": SPREAD}})
@@ -344,9 +343,9 @@ def test_the_map_shows_the_measure_that_raised_the_flag(inputs):
 
 
 def test_the_median_with_the_glass_and_the_one_without_are_named(inputs):
-    assert "with the glass" not in conditions_overview(inputs, Figures([], 1000, []))
+    assert "with the glass" not in conditions_overview(inputs)
     found = replace(inputs.findings.intensity, tissue=True)
     page = replace(inputs, findings=replace(inputs.findings, intensity=found))
-    markup = conditions_overview(page, Figures([], 1000, []))
+    markup = conditions_overview(page)
     assert "lowest median, with the glass" in markup
     assert "The bare glass is included here" in markup

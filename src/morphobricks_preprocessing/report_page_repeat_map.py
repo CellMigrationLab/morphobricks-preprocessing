@@ -22,7 +22,7 @@ from .image_checks import image_checks
 from .image_focus import sharpness_by_group
 from .image_groups import Values, measured
 from .notebook_values import natural_key
-from .report_kit import note_html, table_html, tabs_html
+from .report_kit import esc, note_html, table_html, tabs_html
 from .report_page_design import channel_orders, named
 from .report_page_findings import recorded_value
 from .report_page_legends import plot_legend, ratio_map
@@ -63,7 +63,7 @@ class Kind:
     """What one map compares: ``name`` is that of its texts, ``flagged`` what the checks name.
 
     ``order`` sorts the rows and ``label`` names one. With ``largest``, a map without room for all
-    shows the largest differences.
+    shows the largest differences. ``one`` and ``other`` are the conditions of a pair.
     """
 
     name: str
@@ -71,6 +71,8 @@ class Kind:
     label: Callable[[Place], str]
     flagged: frozenset = frozenset()
     largest: bool = False
+    one: str = ""
+    other: str = ""
 
 
 def measures(inputs: PageInputs) -> dict[str, Values]:
@@ -138,11 +140,12 @@ def _shown(ratio: float) -> str:
     return say("tiny") if ratio < 0.01 else f"{ratio:.2g}×" if ratio < 100 else f"{ratio:,.0f}×"
 
 
-def _key(name: str) -> str:
-    """Return the colours of the map called ``name`` in words, above it."""
+def _key(kind: Kind) -> str:
+    """Return the colours of a map in words, above it."""
     shades = "".join(f'<i class="swatch q{i}"></i>' for i in range(1, _RAMP))
     end = say("key_end", end=2**_STRONG)
-    return f'<p class="plot-key"><span>{say("key")[name]} {shades}{end}</span></p>'
+    said = say("key", one=esc(kind.one), other=esc(kind.other))[kind.name]
+    return f'<p class="plot-key"><span>{said} {shades}{end}</span></p>'
 
 
 def _square(
@@ -206,7 +209,7 @@ def _heads(ratios: Ratios, left: float) -> list[str]:
 
 def _one_channel(inputs: PageInputs, channel: str, ratios: Ratios, kind: Kind, comment: str) -> str:
     """Return the map of one channel with a ``comment`` below; empty with nothing to compare."""
-    far = differences(ratios, channel)
+    far, one, other = differences(ratios, channel), kind.one, kind.other
     places, name = sorted(far, key=kind.order), kind.name
     if not places:
         return ""
@@ -215,7 +218,8 @@ def _one_channel(inputs: PageInputs, channel: str, ratios: Ratios, kind: Kind, c
     names, columns = {p: kind.label(p) for p in places}, say("columns")
     left = 12 + _LETTER * max(map(len, names.values()))
     body = _heads(ratios, left)
-    heads = [(shown, f"{shown}, {say('ratio')[name]}") for shown in columns.values()]
+    divided = say("ratio", one=one, other=other)[name]
+    heads = [(shown, f"{shown}, {divided}") for shown in columns.values()]
     saved = [(say("condition"), say("repeat"), *chain(*heads))]
     for row, place in enumerate(places):
         found = (of.get((*place, channel), (None, None)) for of in ratios.values())
@@ -228,17 +232,20 @@ def _one_channel(inputs: PageInputs, channel: str, ratios: Ratios, kind: Kind, c
             value, key = of.get((*place, channel)), (*place, channel)
             tip = [f"{names[place]}: {columns[measure]}"]
             if value is not None:
-                tip.append(say("value", mean=number(value[0]), ratio=value[1])[name])
+                mean, ratio = number(value[0]), value[1]
+                tip.append(say("value", mean=mean, ratio=ratio, other=other)[name])
             body += _square((left + i * _CELL, y), value, (measure, key) in kind.flagged, tip)
     size = left + _CELL * len(ratios) + 4, _HEAD + 4 + _ROW * min(MOST, len(places))
-    plot, table = _key(name) + svg_html(*size, body, say("title")[name]), ""
+    plot, table = _key(kind) + svg_html(*size, body, say("title", one=one, other=other)[name]), ""
     if len(places) > MOST:
         plot += note_html(say("more", most=MOST, total=len(places))[name])
         table = _rest(inputs, channel, ratios, places[MOST:])
     counted = Counter(condition for condition, _ in places)
     most = MOST if kind.largest and table else 0
-    legend = ratio_map(name, channel, inputs.findings.intensity, (2**_STRONG, most), counted)
-    how = f"{say('how')[name]} {say('columns_are')}{say('how_end')[name]}"
+    legend = ratio_map(
+        (name, one, other), channel, inputs.findings.intensity, (2**_STRONG, most), counted
+    )
+    how = f"{say('how', one=one, other=other)[name]} {say('columns_are')}{say('how_end')[name]}"
     return figure_html(plot + comment, plot_legend(how, legend), data=csv_text(saved)) + table
 
 
@@ -284,32 +291,71 @@ def repeat_map(inputs: PageInputs) -> str:
     return tabs_html("repeat-map", panels, "Channels", warned) if panels else ""
 
 
-def condition_map(inputs: PageInputs) -> str:
-    """Return the map of each channel's conditions, each against the others of its repeat, in tabs.
+@dataclass(frozen=True)
+class Compared:
+    """How conditions are compared: what with what, and the ``name`` of the texts that say so.
 
-    Or against its control, where one is marked (:func:`.report_page_repeats.other_conditions`).
+    ``one`` and ``other`` are the two conditions of a ``pair``, in their fixed order.
     """
-    ratios = ratios_of(inputs, other_conditions(inputs))
+
+    name: str
+    against: Places
+    one: str = ""
+    other: str = ""
+
+
+def compared(inputs: PageInputs) -> Compared:
+    """Return what each condition is compared with (:func:`.report_page_repeats.other_conditions`).
+
+    Two conditions without a marked control are one comparison, not two that say the same.
+    """
+    against = other_conditions(inputs)
+    conditions = sorted({condition for condition, _ in against})
+    if controls(inputs):
+        return Compared("control", against)
+    if len(conditions) != 2:
+        return Compared("condition", against)
+    one = {place: others for place, others in against.items() if place[0] == conditions[0]}
+    return Compared("pair", one, *map(inputs.condition, conditions))
+
+
+def condition_map(inputs: PageInputs) -> str:
+    """Return the map of each channel's conditions within each repeat, in tabs.
+
+    The channel with the largest difference in intensity is open.
+    """
+    how = compared(inputs)
+    ratios, pair = ratios_of(inputs, how.against), how.name == "pair"
+
+    def label(place: Place) -> str:
+        repeat = inputs.repeat(*place)
+        return repeat if pair else f"{repeat}, {inputs.condition(place[0])}"
+
     kind = Kind(
-        "control" if controls(inputs) else "condition",
+        how.name,
         lambda place: (natural_key(inputs.repeat(*place)), place[0]),
-        lambda place: f"{inputs.repeat(*place)}, {inputs.condition(place[0])}",
+        label,
         largest=True,
+        one=how.one,
+        other=how.other,
     )
     panels = [
         (channel, drawn)
         for channel in channels_of(inputs)
         if (drawn := _one_channel(inputs, channel, ratios, kind, ""))
     ]
-    return tabs_html("condition-map", panels, "Channels") if panels else ""
+    most = largest_ratio(inputs)
+    opened = most[0] if most else ""
+    return tabs_html("condition-map", panels, "Channels", opened=opened) if panels else ""
 
 
-def largest_ratio(inputs: PageInputs) -> tuple[str, str, Place, str] | None:
+def largest_ratio(inputs: PageInputs) -> tuple[str, str, str, str] | None:
     """Return the largest difference in intensity between conditions; None with none compared.
 
-    As its channel, its measure, the condition and repeat, and the ratio in words.
+    As its channel, its measure, the condition and repeat, and the ratio, all in words.
     """
-    ratios = ratios_of(inputs, other_conditions(inputs))
+    how = compared(inputs)
+    ratios = ratios_of(inputs, how.against)
     found = [
         (abs(math.log2(ratio)), channel, measure, (condition, repeat), ratio)
         for measure in ("brightness", "brightest")
@@ -318,11 +364,13 @@ def largest_ratio(inputs: PageInputs) -> tuple[str, str, Place, str] | None:
     if not found:
         return None
     _, channel, measure, place, ratio = max(found)
-    return channel, say("columns")[measure], place, _shown(ratio)
+    what = f"{how.one} ÷ {how.other}" if how.name == "pair" else inputs.condition(place[0])
+    return channel, say("columns")[measure], f"{what} in {inputs.repeat(*place)}", _shown(ratio)
 
 
 __all__ = [
     "channels_of",
+    "compared",
     "condition_map",
     "differences",
     "flagged_repeats",

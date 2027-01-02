@@ -77,8 +77,8 @@ LOW = "p_low"
 
 
 def measure_name(statistic: str) -> str:
-    """Return a measurement's name on the page: middle intensity or brightest pixels."""
-    return say("middle_intensity") if statistic == MEDIAN else say("brightest_pixels")
+    """Return a measurement's name on the page: median intensity or brightest pixels."""
+    return say("median_intensity") if statistic == MEDIAN else say("brightest_pixels")
 
 
 TISSUE_ONLY, WITH_GLASS = say("tissue_only")

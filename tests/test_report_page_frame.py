@@ -15,8 +15,6 @@ from morphobricks_preprocessing.report_page import render_report
 from morphobricks_preprocessing.report_page_card import first_part
 from morphobricks_preprocessing.report_page_data import csv_link
 from morphobricks_preprocessing.report_page_model import About, Action, Coverage
-from morphobricks_preprocessing.report_page_plots import Figures
-from morphobricks_preprocessing.report_page_pooled import conditions_overview
 from morphobricks_preprocessing.report_page_sections import (
     HOME,
     SECTIONS,
@@ -25,6 +23,7 @@ from morphobricks_preprocessing.report_page_sections import (
     words,
 )
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
+from morphobricks_preprocessing.report_page_strips import conditions_overview
 from morphobricks_preprocessing.testing import make_clean_run
 from report_page_fixtures import ODD, intensity, render_page, row_of, section_of, with_findings
 
@@ -127,7 +126,7 @@ def test_no_repeat_is_named_where_nobody_described_them(inputs):
         replace(f, labels=(f.labels[0], "single", "single")) for f in inputs.manifest.files
     )
     alone = replace(inputs, manifest=replace(inputs.manifest, files=files), description=None)
-    shown = conditions_overview(alone, Figures([], 1000, []))
+    shown = conditions_overview(alone)
     assert "all images of one condition (the repeats are not described)" in shown
     assert "one biological repeat" not in shown and "not described</td>" in shown
 

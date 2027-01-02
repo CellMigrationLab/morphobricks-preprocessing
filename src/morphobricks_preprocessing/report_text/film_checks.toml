@@ -45,7 +45,7 @@ growing = """
 more"""
 change_columns = ["film", "channel", "first time points", "last time points", "change", "how much"]
 change_note = """
-The middle value of the brightest pixels in the first {ends} and the last {ends} time points,
+The median of the brightest pixels in the first {ends} and the last {ends} time points,
 the camera's offset and the background included. Named from {film_change_fold_limit:g}-fold,
 when the brightness goes the same way through the film (rank correlation with time of
 {film_trend_limit:g} or more). These limits are provisional."""

@@ -1,3 +1,5 @@
 - The report page asks two questions instead of "Are my repeats and conditions imaged alike?": "Are the repeats of each condition alike?" and "Do the conditions differ within a repeat?". Each says first what is divided by what.
 - A background that differs between conditions is a note of the second question, no longer a warning: in `report_findings.json`, `background_differs` is in `others`.
 - The texts of these questions speak of intensity and channels, and their figure legends follow the form of a paper.
+- The report page says "median intensity" and "median" instead of "middle intensity" and "middle image". The axis of the intensity of each repeat, by condition, starts at 0, and the pictures of the repeats are one figure to save.
+- Two conditions without a marked control are one comparison: one row for each biological repeat, the first condition divided by the second.

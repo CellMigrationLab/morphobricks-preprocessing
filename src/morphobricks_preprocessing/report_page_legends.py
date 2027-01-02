@@ -185,21 +185,22 @@ def _definitions(intensity: IntensityReport) -> list[str]:
 
 
 def ratio_map(
-    name: str,
+    kind: tuple[str, str, str],
     channel: str,
     intensity: IntensityReport,
     shown: tuple[float, int],
     repeats: Mapping[str, int],
 ) -> str:
-    """Return the legend of the map called ``name``, of one channel's repeats or conditions.
+    """Return the legend of the map of one channel's repeats or conditions.
 
+    ``kind`` is the name of its texts and the two conditions of a pair, else empty.
     ``shown`` are the fold from which a square has the darkest blue, and how many rows are shown
     where only those with the largest differences are, else 0.
     """
-    end, most = shown
+    (name, one, other), (end, most) = kind, shown
     bold = say("ratio_map_bold") if name == "repeat" else ""
     measures, numbers = "; ".join(_definitions(intensity)), _repeats(repeats)
-    said = say("ratio_map", channel=channel)[name]
+    said = say("ratio_map", channel=channel, one=one, other=other)[name]
     said += say("ratio_map_end", end=end, bold=bold, measures=measures, n=numbers)
     return said + (say("ratio_map_most", most=most) if most else "")
 
@@ -248,9 +249,11 @@ def curves(channel: str, points: int, dashed: bool, repeats: Mapping[str, int]) 
     return said + (say("curves_dashed") if dashed else "")
 
 
-def medians(channel: str, value: str, repeats: Mapping[str, int]) -> str:
-    """Return the legend of the pooled medians, one point for each repeat."""
-    return say("medians", channel=channel, one=_unit(repeats), value=value, n=_repeats(repeats))
+def medians(channel: str, value: str, repeats: Mapping[str, int], order: str) -> str:
+    """Return the legend of the pooled medians, one point for each repeat; ``order`` of them."""
+    numbers = _repeats(repeats)
+    said = say("medians", channel=channel, one=_unit(repeats), value=value, n=numbers)
+    return said + (say("apart", order=order) if any(repeats.values()) else "")
 
 
 def _unit(repeats: Mapping[str, int]) -> str:

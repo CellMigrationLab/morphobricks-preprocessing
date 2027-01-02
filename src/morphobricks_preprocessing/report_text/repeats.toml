@@ -8,10 +8,10 @@ offset = """
 The camera's offset and the background are not taken off, so the true fold above the background
 is usually larger."""
 median_of_tissue = """
-Middle intensity: the median of the stained pixels of the image, the bare glass left out, so an
+Median intensity: the median of the stained pixels of the image, the bare glass left out, so an
 image with less tissue does not have a higher one for that."""
 median_of_all = """
-Middle intensity: the median of all pixels of the image, background included, so it also
+Median intensity: the median of all pixels of the image, background included, so it also
 depends on how much of the image the sample covers. Brightest pixels: the value that only the
 brightest {percent:.3g} % of the pixels pass (the {intensity}). Fewer pixels than that, such as a
 speck of very bright debris, do not show in it. {OFFSET}"""

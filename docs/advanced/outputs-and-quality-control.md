@@ -80,7 +80,7 @@ gives the number of biological repeats, and makes no test. When nobody described
 whether the images come from separate patients, animals or cultures. Notes need nothing for most experiments,
 such as a condition that may be the control when none is marked.
 
-Two measures of intensity are used. **Middle intensity** is the median of all pixels of an image,
+Two measures of intensity are used. **Median intensity** is the median of all pixels of an image,
 background included: an image with more cells has a higher one even when each cell is stained the same.
 **Brightest pixels** is the value that only the brightest 0.2 % of the pixels pass (the 99.8th
 percentile).
@@ -95,7 +95,7 @@ the page says the rest.
 | Are the channels tagged correctly? | Channels that look exchanged. This compares typical brightness patterns; it does not prove what was stained. |
 | Are the Z step and time step the same in all imaging units? | Steps that differ by more than 1 %, or are not recorded. |
 | Are the repeats of each condition alike? | Each biological repeat divided by the mean of the other repeats of its condition, in seven measures. A large difference in intensity, or a repeat less sharp than the others, is a warning: look up staining, exposure, lamp or laser power and gain. Details has one plot for each measure, with a point for every image. |
-| Do the conditions differ within a repeat? | Each condition divided by the mean of the other conditions of the same biological repeat, or by its control there when one is marked. These differences are shown, never a warning. What is checked is whether a recorded setting differs between conditions. Conditions that share no repeat are not compared: conditions and repeats cannot then be told apart. |
+| Do the conditions differ within a repeat? | Each condition divided by the mean of the other conditions of the same biological repeat, or by its control there when one is marked; of two conditions, the first is divided by the second. These differences are shown, never a warning. What is checked is whether a recorded setting differs between conditions. Conditions that share no repeat are not compared: conditions and repeats cannot then be told apart. |
 | Is the light even across the image? | The same place dark in every image: dirt in the light path, or dark corners. Judged from 30 images per repeat and channel; from 10 to 29 only strong uneven light is named. |
 | Is every image in focus? | Images with less than 60 % of the fine detail of the others of their repeat; with several channels, only when two or more are less sharp. A blur that all images share is missed. |
 | Is the signal too bright or cut off? | Saturated pixels, brightness cut off at a camera limit below the highest value the file can hold, and weak signal cut off at 0. |

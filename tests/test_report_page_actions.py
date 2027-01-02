@@ -76,7 +76,7 @@ def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     shown = card(
         found, "day2 has a lower intensity than the other repeats in DNA, in every condition"
     )
-    assert "2.8 times lower than the middle of the other repeats" in shown.found
+    assert "2.8 times lower than the median of the other repeats" in shown.found
     assert ": day2 (300) against 850" in shown.found
     assert "each of the 2 conditions compared" in shown.found
     assert "2 warnings of the check of the channels are about this channel too." in shown.found

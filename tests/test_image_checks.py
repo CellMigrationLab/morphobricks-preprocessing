@@ -446,10 +446,10 @@ def test_the_map_of_the_repeats_compares_each_with_the_others(tmp_path):
     inputs = checked(tmp_path, images)
     drawn = repeat_map(inputs)
     ratios = {row["biological repeat"]: row for row in figure_rows(drawn)[0]}
-    told = "middle intensity, divided by the mean of the other repeats"
+    told = "median intensity, divided by the mean of the other repeats"
     assert float(ratios["r3"][told]) == pytest.approx(3, rel=0.05)
     assert float(ratios["r1"][told]) == pytest.approx(0.5, rel=0.05)
-    focus = told.replace("middle intensity", "focus")
+    focus = told.replace("median intensity", "focus")
     assert float(ratios["r3"][focus]) == pytest.approx(1, rel=0.2)  # brighter is not sharper
     assert len(ratios) == 3 and len(ratios["r1"]) == 2 + 2 * 7 and " strong" in drawn
     alone = replace(inputs, findings=replace(inputs.findings, intensity=None))

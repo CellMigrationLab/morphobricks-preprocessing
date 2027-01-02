@@ -1,7 +1,8 @@
 """Every image of each biological repeat, in every measure of the map of the repeats.
 
 One tab for each channel, with one small plot for each measure: a point for each image, by condition
-and repeat, and a line at the mean the map compares (:mod:`.report_page_repeat_map`). Pure.
+and repeat, and a line at the mean the map compares (:mod:`.report_page_repeat_map`). The same plot
+draws the pooled median of each repeat, by condition. Pure.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from string import ascii_uppercase
 
 from ._report_text import texts
 from .report_kit import folded, note_html, tabs_html
-from .report_page_legends import kind_of, order_of, plot_legend, strips
+from .report_page_legends import kind_of, measured, medians, order_of, plot_legend, strips
 from .report_page_marks import (
     csv_text,
     figure_html,
@@ -31,7 +32,14 @@ from .report_page_marks import (
 from .report_page_model import PageInputs
 from .report_page_one_image import of_named_images
 from .report_page_plots import MAX_POINTS, Figures, Point, allocate
-from .report_page_pooled import pooled_panel
+from .report_page_pooled import (
+    pooled_note,
+    pooled_panel,
+    pooled_table,
+    repeats_of,
+    summaries_of,
+    unit_of,
+)
 from .report_page_repeat_map import (
     channels_of,
     differences,
@@ -40,7 +48,15 @@ from .report_page_repeat_map import (
     ratios_of,
     warned_channels,
 )
-from .report_page_repeats import HIGH, MEDIAN, Place, named_repeats, other_repeats
+from .report_page_repeats import (
+    HIGH,
+    MEDIAN,
+    WITH_GLASS,
+    Place,
+    named_repeats,
+    other_repeats,
+    pixels_of,
+)
 
 say = texts("strips")
 
@@ -69,10 +85,14 @@ class _Layout:
 
 @dataclass(frozen=True)
 class _Marks:
-    """What the checks name: the places in each measure, and the images with the codes."""
+    """What the checks name: the places in each measure, and the images with the codes.
+
+    ``mean``: whether a line is at the mean of each place.
+    """
 
     places: Mapping[str, Collection[Place]]
     images: Mapping[str, Sequence[str]]
+    mean: bool = True
 
 
 def _chosen(
@@ -92,6 +112,29 @@ def _chosen(
         kept.add(condition)
         left -= room[condition]
     return {c: wide for c, wide in room.items() if c in kept}
+
+
+def _by_condition(inputs: PageInputs, places: Collection[Place]) -> dict[str, list[Place]]:
+    """Return the places of each condition, in the page's order."""
+    found: dict[str, list[Place]] = {}
+    for place in sorted(places, key=lambda p: inputs.repeat_order(*p)):
+        found.setdefault(place[0], []).append(place)
+    return found
+
+
+def _arranged(
+    inputs: PageInputs,
+    places: Mapping[str, Sequence[Place]],
+    far: Mapping[Place, float],
+    named: Collection[Place] = (),
+) -> _Layout:
+    """Return the layout of the conditions there is room for (:func:`_chosen`)."""
+    names = shortened([inputs.condition(c) for c in places])
+    room = {
+        c: max(_LEAST * len(of), _LETTER * len(names[inputs.condition(c)])) + _GAP
+        for c, of in places.items()
+    }
+    return _laid_out(_chosen(room, far, named), places)
 
 
 def _laid_out(room: Mapping[str, float], places: Mapping[str, Sequence[Place]]) -> _Layout:
@@ -114,10 +157,10 @@ def _place_marks(
 ) -> list[str]:
     """Return the points and the mean of one place; ``at`` its column and the vertical scale.
 
-    ``looks`` are the points to draw and whether a check names the place.
+    ``looks`` are the points to draw, whether a check names the place and whether it has a line.
     """
     (left, wide), y = at
-    (drawn, hot), paths = looks, [*values]
+    (drawn, hot, lined), paths = looks, [*values]
     middle, spread, body = left + wide / 2, min(wide, 44.0), []
     for rank, point in enumerate(drawn):
         across = (((rank * 7) % 11) / 10 - 0.5) * spread * 0.6 if len(drawn) > 1 else 0.0
@@ -125,6 +168,8 @@ def _place_marks(
         tip = tip_attribute(file_name(paths[point.name]), number(point.value))
         where = f'cx="{middle + across:.1f}" cy="{y(point.value):.1f}"'
         body.append(f'<circle class="{kind}" {where} r="3.2"{tip}/>')
+    if not lined:
+        return body
     mean = fmean(values.values())
     name = f"{inputs.condition(place[0])}, {inputs.repeat(*place)}"
     tip = tip_attribute(name, say("mean", n=len(values), mean=number(mean)))
@@ -140,10 +185,10 @@ def _plot(
     layout: _Layout,
     marks: _Marks,
 ) -> list[str]:
-    """Return the marks of one small plot; ``name`` is its letter and its measure."""
+    """Return the marks of one small plot; ``name`` is its title and its measure."""
     groups = {place: values[place] for place in layout.columns if place in values}
-    names, (_, measure) = shortened([inputs.condition(c) for c in layout.middles]), name
-    body = [text_mark(0, 12, f"({name[0]}) {measure[0].upper()}{measure[1:]}", "start", "strong")]
+    names, (title, measure) = shortened([inputs.condition(c) for c in layout.middles]), name
+    body = [text_mark(0, 12, title, "start", "strong")]
     for condition, x in layout.middles.items():
         body.append(text_mark(x, _TOP + _HIGH + 18, names[inputs.condition(condition)]))
     every = [value for of in groups.values() for value in of.values()]
@@ -165,7 +210,7 @@ def _plot(
         for of in groups.values()
     ]
     for (place, of), drawn in zip(groups.items(), allocate(points, MOST)[0], strict=True):
-        looks = drawn, place in marks.places[measure]
+        looks = drawn, place in marks.places[measure], marks.mean
         body += _place_marks(inputs, place, of, (layout.columns[place], y), looks)
     return body
 
@@ -232,9 +277,7 @@ def _one_channel(
         columns[name]: {key[:2]: v for key, v in of.items() if key[2] == channel and v}
         for name, of in measures(inputs).items()
     }
-    places: dict[str, list[Place]] = {}
-    for place in sorted(set().union(*values.values()), key=lambda p: inputs.repeat_order(*p)):
-        places.setdefault(place[0], []).append(place)
+    places = _by_condition(inputs, set().union(*values.values()))
     if not places:
         return ""
     named = {shown: set() for shown in values}
@@ -242,16 +285,12 @@ def _one_channel(
         if key[2] == channel:
             named[columns[name]].add(key[:2])
     marks = _Marks(named, inputs.findings.intensity.flagged_images(channel))
-    names = shortened([inputs.condition(c) for c in places])
-    room = {
-        c: max(_LEAST * len(of), _LETTER * len(names[inputs.condition(c)])) + _GAP
-        for c, of in places.items()
-    }
-    layout = _laid_out(_chosen(room, far, set().union(*named.values())), places)
+    layout = _arranged(inputs, places, far, set().union(*named.values()))
     across, body = 2 if layout.width < WIDTH / 2 else 1, []
     for i, (measure, of) in enumerate(values.items()):
         x, y = i % across * (layout.width + _BETWEEN), i // across * _NEXT
-        drawn = "".join(_plot(inputs, (ascii_uppercase[i], measure), of, layout, marks))
+        title = f"({ascii_uppercase[i]}) {measure[0].upper()}{measure[1:]}"
+        drawn = "".join(_plot(inputs, (title, measure), of, layout, marks))
         body.append(f'<g transform="translate({x:.0f} {y})">{drawn}</g>')
     size = max(WIDTH, layout.width), -(-len(values) // across) * _NEXT
     plot = svg_html(*size, body, say("aria", channel=channel))
@@ -281,4 +320,47 @@ def repeat_strips(inputs: PageInputs, figures: Figures) -> str:
     return tabs_html("repeats", panels, "Channels", warned_channels(inputs, flagged))
 
 
-__all__ = ["repeat_strips"]
+def _medians(inputs: PageInputs, channel: str) -> str:
+    """Return the pooled median of each repeat of one channel, by condition; empty without any."""
+    found = {s.labels[:2]: s.median for s in summaries_of(inputs, channel)}
+    if not found:
+        return ""
+    places, far = _by_condition(inputs, found), {}
+    for of in places.values():
+        usual = fmean(found[place] for place in of)
+        far |= {place: abs(found[place] - usual) / (abs(usual) or 1.0) for place in of}
+    layout, name = _arranged(inputs, places, far), say("pooled_median")
+    title = pixels_of(name.capitalize(), inputs.findings.intensity, WITH_GLASS)
+    values = {place: {inputs.repeat(*place): value} for place, value in found.items()}
+    body = _plot(inputs, (title, name), values, layout, _Marks({name: ()}, {}, mean=False))
+    plot = svg_html(max(WIDTH, layout.width), _NEXT, body, say("aria_medians", channel=channel))
+    if len(layout.middles) < len(places):
+        few, told = len(layout.middles), say("held")["all"]
+        plot += note_html(say("chosen", drawn=few, total=len(places), held=told))
+    order = order_of({(c, inputs.repeat(c, r)): 1 for c, r in layout.columns})
+    start = say("starts")[min(found.values()) < 0]
+    how = say("how_medians", one=unit_of(inputs), order=order, start=start)
+    # all pixels: a tissue's bare glass is included here
+    figure = medians(channel, measured(None, MEDIAN), repeats_of(inputs, layout.columns), order)
+    rows = [
+        (inputs.condition(place[0]), inputs.repeat(*place), found[place])
+        for of in places.values()
+        for place in of
+    ]
+    data = csv_text([("condition", say("biological_repeat"), name), *rows])
+    return figure_html(plot, plot_legend(how, figure), data=data)
+
+
+def conditions_overview(inputs: PageInputs) -> str:
+    """Return one tab for each channel: each repeat's pooled median, by condition."""
+    panels = [
+        (channel, drawn + pooled_table(inputs, channel))
+        for channel in channels_of(inputs)
+        if (drawn := _medians(inputs, channel))
+    ]
+    if not panels:
+        return note_html(inputs.groups.note)
+    return tabs_html("conditions", panels, "Channels") + pooled_note(inputs)
+
+
+__all__ = ["conditions_overview", "repeat_strips"]

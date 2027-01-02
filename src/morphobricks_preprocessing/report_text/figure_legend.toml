@@ -35,7 +35,7 @@ strips = """
 **Measures of the {channel} channel in each biological repeat.** Each dot represents one {one}{n}. {letters}.
 Biological repeats are displayed next to each other{order}. The black lines indicate the mean of each repeat."""
 definitions = [
-    "middle intensity, {middle}",
+    "median intensity, {middle}",
     "brightest pixels, {high}",
     "background, intensity below which {low:g} % of the pixels lie",
     "focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels",
@@ -65,7 +65,7 @@ conditions{n}. At most {points} intensities are drawn for each line."""
 curves_dashed = " Dashed lines indicate the repeats that differ from the others of their condition."
 medians = """
 **Intensity of the {channel} channel in each condition.** Each dot represents {one}: the {value}, its images taken
-together. Colours indicate the conditions{n}."""
+together{n}."""
 blocks_repeats = " and biological repeat (blocks)"
 one_unit = ["one biological repeat", "all images of one condition"]
 film = """
@@ -102,3 +102,6 @@ control = """
 **Differences between each condition and its control within each biological repeat in the {channel} channel.** For each
 measure, the mean of the images of a condition was divided by the mean of the images of its control in the same
 biological repeat."""
+pair = """
+**Difference between {one} and {other} within each biological repeat in the {channel} channel.** For each measure, the
+mean of the images of {one} was divided by the mean of the images of {other} in the same biological repeat."""

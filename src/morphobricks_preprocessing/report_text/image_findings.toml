@@ -135,7 +135,7 @@ steps = [
 [findings.repeat_less_sharp]
 title = "A biological repeat looks less sharp than the others"
 found = """
-Its middle image has less than {limit:.0%} of the fine detail of the other repeats of the condition,
+The median of its images has less than {limit:.0%} of the fine detail of the other repeats of the condition,
 in one channel or more. Another focus, objective or cell density can give this."""
 steps = [
     "Compare an image of this repeat with one of another repeat, at full size.",

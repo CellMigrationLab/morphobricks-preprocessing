@@ -36,6 +36,7 @@ The findings: what was found, and what to do.
 The sections on the biological repeats of each condition, and on the conditions within a repeat.
 
 - `with_it`: With the image itself, up to [fold]-fold ([channel], [condition]).
+- `conditions.lead`: Each condition is compared with the other conditions of the same biological repeat.
 - `conditions.lead_control`: Each condition is compared with its control in the same biological repeat.
 
 ## card.toml
@@ -70,7 +71,7 @@ Words used in more than one part of the page: chips, tables, and small notes.
 - `no_pooled_values`: No pooled values: the page was built without the histogram rows.
 - `single.1`: condition '[single]', biological repeat '[single]'
 - `single_repeat.1`: , biological repeat '[single]'
-- `points_summary`: The 3 [unit] are too many to draw one by one. For each repeat: a line from the lowest to the highest value, a bar for the middle half, a short line at the middle value; as points only what a check names.
+- `points_summary`: The 3 [unit] are too many to draw one by one. For each repeat: a line from the lowest to the highest value, a bar for the interquartile range, a short line at the median; as points only what a check names.
 - `points_flagged_left_out`: 3 flagged [unit] are not drawn; the tables list them.
 - `partial`: No pooled values for this repeat: the channel is missing in some of its images. A later step asks whether to use only the images that have it.
 - `less_1`: less than 1 %
@@ -212,7 +213,7 @@ The text "For a figure legend" under each plot, as a paper gives it: a title, th
 - `folds_blank`: Dashes indicate repeats that were not compared.
 - `squares`: **[title].** Each square represents one [one], arranged by condition (rows)[blocks]. Colours indicate the [value] relative to the median of the [ones] of the condition (blue, lower; red, higher; strongest colour from 3-fold)3.
 - `curves`: **Distribution of the pixel intensities of the [channel] channel.** Each line represents [one]: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions3. At most [points] intensities are drawn for each line.
-- `medians`: **Intensity of the [channel] channel in each condition.** Each dot represents [one]: the [value], its images taken together. Colours indicate the conditions3.
+- `medians`: **Intensity of the [channel] channel in each condition.** Each dot represents [one]: the [value], its images taken together3.
 - `one_unit.2`: all images of one condition
 - `film`: **[channel] intensity over time in [name].** The [high] (orange) and the [middle] (grey) of the whole image are plotted for each time point (n = 1 film, 3 time points).
 - `n_none`: (the biological repeats were not described)
@@ -223,6 +224,7 @@ The text "For a figure legend" under each plot, as a paper gives it: a title, th
 - `ratio_map.repeat`: **Differences between the biological repeats of each condition in the [channel] channel.** For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition.
 - `ratio_map.condition`: **Differences between the conditions within each biological repeat in the [channel] channel.** For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat.
 - `ratio_map.control`: **Differences between each condition and its control within each biological repeat in the [channel] channel.** For each measure, the mean of the images of a condition was divided by the mean of the images of its control in the same biological repeat.
+- `ratio_map.pair`: **Difference between [one] and [other] within each biological repeat in the [channel] channel.** For each measure, the mean of the images of [one] was divided by the mean of the images of [other] in the same biological repeat.
 
 ## film_checks.toml
 
@@ -380,7 +382,7 @@ The checks of single images (image_checks.py): what each finding says, and why a
 - `how.mirrored_180`: the same pixels, mirrored and turned by 180 degrees
 - `how.mirrored_270`: the same pixels, mirrored and turned by 270 degrees
 - `findings.repeat_less_sharp.title`: A biological repeat looks less sharp than the others
-- `findings.repeat_less_sharp.found`: Its middle image has less than 12% of the fine detail of the other repeats of the condition, in one channel or more. Another focus, objective or cell density can give this.
+- `findings.repeat_less_sharp.found`: The median of its images has less than 12% of the fine detail of the other repeats of the condition, in one channel or more. Another focus, objective or cell density can give this.
 - `findings.repeat_less_sharp.steps.1`: Compare an image of this repeat with one of another repeat, at full size.
 - `findings.repeat_less_sharp.steps.2`: If the repeat is blurred, do not measure fine structures in it.
 - `findings.outline_number_unlike_others.found`: More than 3 times the usual spread above or below the other images of the same condition and repeat. More or fewer cells give this, and so do outlines that are missing, split or joined.
@@ -408,10 +410,10 @@ How each condition was imaged, and its intensity.
 - `slices_differ`: Z-stacks of different depth: [numbers] slices
 - `settings_differ`: These settings differ between conditions, which can look like an effect of the condition: [settings].
 - `unmeasured`: the intensity and the background of 3 of 3 images (they are Z-stacks)
-- `background_note`: Listed when every image of one condition has a higher background than every image of another, and the middle image at least 3 times higher. Not listed: a difference of 3 % or less of the range of intensity, or of a few grey levels. Conditions with fewer than 3 images are not compared.
-- `background_found`: The darkest pixels of an image are taken as its background. Where the sample fills the image, they are sample. In the middle images,
+- `background_note`: Listed when every image of one condition has a higher background than every image of another, and the median at least 3 times higher. Not listed: a difference of 3 % or less of the range of intensity, or of a few grey levels. Conditions with fewer than 3 images are not compared.
+- `background_found`: The darkest pixels of an image are taken as its background. Where the sample fills the image, they are sample. The medians of the conditions:
 - `background_why`: Another exposure, laser or lamp power, gain or camera offset does this, and so can haze, unbound stain or a sample that fills the image. Such a difference is in every intensity you measure, and can look like an effect of the condition.
-- `pictures_title`: The middle image of each condition
+- `pictures_title`: The median of each condition
 - `background_card.title`: The background of [channel] differs between conditions
 - `background_card.steps.1`: Look up the exposure, the laser or lamp power, the gain and the camera settings of each condition, and the day it was imaged.
 - `background_card.steps.2`: If they differ, the intensity of this channel is not comparable between these conditions. Before you compare shape or position, look whether the outlines fit equally well in each condition.
@@ -580,11 +582,11 @@ The number of outlines per image, and images with few of them.
 - `expected_more`: (if you expected more, check that each object has its own label)
 - `without_checked_mask`: . 3 images without a checked mask not counted
 - `not_counted`: [name]: outlines not counted, [why]
-- `few_border_share`: (in the middle image it cuts [cut_share] of them)
+- `few_border_share`: (it cuts [cut_share] of them, median of the images)
 - `few_cut`: [name]: in 3 of these images, the border cuts so many outlines that fewer than [limit] are whole[also]. There the border is the likely cause, not missed [name].
 - `few_sizes`: The images differ in size, and a smaller image can hold fewer [names].
 - `few_border`: Where the image border cuts most outlines, larger or stitched images would show more whole ones. A cut outline still gives brightness; its size and shape are those of a part only.
-- `how_counted_times`: In a film, each time point is counted; the middle value is used.
+- `how_counted_times`: In a film, each time point is counted; the median is used.
 
 ## order.toml
 
@@ -601,7 +603,7 @@ Intensity in the order the images were taken.
 - `card.columns.4`: first fifth
 - `card.columns.5`: last fifth
 - `card.columns.6`: the last are
-- `card.note`: The middle value of the brightest pixels in the first and in the last fifth of the images. Named from 3-fold with a rank correlation of 3 or more, in repeats of [fewest] images or more. These limits are provisional. The time is the one in the file; a program that saved the file again may have changed it.
+- `card.note`: The median of the brightest pixels in the first and in the last fifth of the images. Named from 3-fold with a rank correlation of 3 or more, in repeats of [fewest] images or more. These limits are provisional. The time is the one in the file; a program that saved the file again may have changed it.
 
 ## outline_checks.toml
 
@@ -620,7 +622,7 @@ What the sections on the objects and on the tissue show.
 - `strip_few`: Red circles: images whose number of outlines is unlike the others. Point at one to see it.
 - `tissue_range.2`: Tissue covers [low] of the image.
 - `never_checked`: Missing outlines cannot be checked in any condition for [never].
-- `usual_many`: Outlines of [name] in the middle image of a condition: [low] to [high]
+- `usual_many`: Median number of outlines of [name] per image of a condition: [low] to [high]
 
 ## outlines.toml
 
@@ -646,7 +648,7 @@ Objects without an outline, outlines without a partner, time points without one.
 - `alone.steps.2`: If they are small pieces, remove them or segment again, then run preprocessing and the mask step again.
 - `alone.steps.3`: If they are real, correct the [inner] masks, or keep them if nothing is wrong (for example when the other outline lies outside the slice or outside the image).
 - `empty.title`: No outline at some time points: [titles]
-- `empty.found`: Nothing can be counted or measured at these time points. The number of outlines per image at the top is the middle value over all time points, so it does not show them.
+- `empty.found`: Nothing can be counted or measured at these time points. The number of outlines per image at the top is the median over all time points, so it does not show them.
 - `empty.steps.1`: Open the film with its mask at these time points: are there objects?
 - `empty.steps.2`: If there are, segment again, then run preprocessing and the mask step again. Look at the outlines of the other time points too.
 - `empty.steps.3`: If there are none, keep the masks.
@@ -695,7 +697,6 @@ All pixels of each repeat together: the curves and the medians.
 
 - `one_unit.2`: all images of one condition (the repeats are not described)
 - `curves_left_out`: [drawn] of 3 curves drawn (the page's point limits).
-- `medians_axis`: pooled median
 
 ## qc.toml
 
@@ -707,7 +708,7 @@ The section on image measures: what each measure is, and what changes it. One ta
 
 ## repeat_map.toml
 
-The maps of the biological repeats and of the conditions. A table with repeat, condition and control holds the words of each map: the third is that of the conditions where a control is marked.
+The maps of the biological repeats and of the conditions. A table with repeat, condition and control holds the words of each map: the third is that of the conditions where a control is marked. A pair is two conditions without a marked control: one row for each repeat.
 
 - `rest`: The other rows
 - `tiny`: under 0.01×
@@ -722,10 +723,13 @@ The maps of the biological repeats and of the conditions. A table with repeat, c
 - `more.repeat`: The first [most] of 3 repeats. The others are in the table below.
 - `more.condition`: The [most] rows with the largest differences, of 3. The others are in the table below.
 - `more.control`: The [most] rows with the largest differences, of 3. The others are in the table below.
+- `more.pair`: The [most] rows with the largest differences, of 3. The others are in the table below.
+- `how.condition`: Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat.
 - `how.control`: Each square is one condition in one repeat: the mean of its images divided by the mean of the images of its control in the same repeat.
 - `key.repeat`: compared with the other repeats: <i class="swatch q0"></i>alike
 - `key.condition`: compared with the other conditions of the repeat: <i class="swatch q0"></i>alike
 - `key.control`: compared with the control of the repeat: <i class="swatch q0"></i>alike
+- `key.pair`: [one] ÷ [other]: <i class="swatch q0"></i>alike
 - `unnamed.focus`: Below 1× is less sharp, above 1× is sharper: other structures, or noise. Only a repeat with less than 12% of the usual sharpness is named.
 - `unnamed.by_image`: Not named: without the images that are already named, the difference is under the limit.
 
@@ -886,8 +890,10 @@ The images of each biological repeat, in every measure of the map.
 - `chosen`: 3 of 3 conditions are drawn: those with the largest differences between their repeats in this channel. [held]
 - `starts.2`: starts at 0, or below it where a value is negative
 - `thinned`: 3 of 3 points are drawn, chosen evenly; the lines are of all images.
+- `pooled_median`: pooled median
+- `aria_medians`: [channel]: pooled median of each biological repeat, by condition
 - `held.all`: All are in the data of this figure.
-- `held.drawn`: To keep the page small, only these are in the data of this figure.
+- `held.drawn`: To keep the page small, only these are in the data of this figure. Of every image, image_qc.csv has the unevenness (tile_mean_cv), the amount of stain (foreground_fraction), the texture (correlation_4) and the values the focus is computed from. The median intensity, the brightest pixels and the background of each image are in no table: the run keeps them as histograms (plane_histograms.parquet).
 
 ## svg.toml
 
@@ -907,10 +913,10 @@ The words in and under the plots: images, films, repeats and the map.
 - `folds_aria`: How far biological repeats differ, by channel and condition
 - `map_too_large`: Not drawn: over 3 squares. The values are in plane_histograms.parquet.
 - `map_aria`: [channel]: every image against its condition
-- `map_no_colour`: No colour for 3 images: under 3 grey levels, like the middle of the condition, a ratio says nothing.
-- `map_columns.5`: divided by the middle of its condition
+- `map_no_colour`: No colour for 3 images: under 3 grey levels, like the median of the condition, a ratio says nothing.
+- `map_columns.5`: divided by the median of its condition
 - `map_one`: A condition with one image is always grey: there is nothing to compare it with.
-- `square`: [what] [value]: 3× its condition's middle
+- `square`: [what] [value]: 3× the median of its condition
 - `square_none`: no value: [what]
 - `square_few`: [what] [value]: too few grey levels to compare
 - `time_step`: (every [step])

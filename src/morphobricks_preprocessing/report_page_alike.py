@@ -18,17 +18,15 @@ from .report_page_imaging import condition_names, imaging_table, setting_facts
 from .report_page_model import PageInputs, Part
 from .report_page_one_image import of_named_images, one_image_text, own_differences, own_shifts
 from .report_page_plots import Figures
-from .report_page_pooled import conditions_overview
-from .report_page_repeat_map import condition_map, largest_ratio, repeat_map
+from .report_page_repeat_map import compared, condition_map, largest_ratio, repeat_map
 from .report_page_repeats import (
     comparisons_table,
-    controls,
     fold_text,
     limit_text,
     measures_note,
     not_assessed_table,
 )
-from .report_page_strips import repeat_strips
+from .report_page_strips import conditions_overview, repeat_strips
 from .report_page_svg import fold_map
 
 say = texts("alike")
@@ -89,19 +87,21 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
 
 def conditions_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the map of the conditions within each repeat, and how each was imaged."""
-    told, details, answer = say("conditions"), "", ()
-    lead = told["lead_control" if controls(inputs) else "lead"]
+    how = compared(inputs)
+    told, details, answer = say("conditions", one=how.one, other=how.other), "", ()
+    lead = {
+        "control": told["lead_control"],
+        "pair": told["lead_pair"],
+    }.get(how.name, told["lead"])
     clear, shown = " ".join(setting_facts(inputs)), ""
     if imaging := imaging_table(inputs, condition_names(inputs)):
         details += f"<h3>{told['imaging']}</h3>{imaging}"
     intensity = inputs.findings.intensity
     if intensity is not None and intensity.summaries:
-        details += folded(told["by_repeat"], conditions_overview(inputs, figures))
+        details += folded(told["by_repeat"], conditions_overview(inputs))
         shown = condition_map(inputs)
         if most := largest_ratio(inputs):
-            channel, measure, place, ratio = most
-            condition, repeat = inputs.condition(place[0]), inputs.repeat(*place)
-            where = f"{condition} in {repeat}"
+            channel, measure, where, ratio = most
             said = say(
                 "largest_between", channel=channel, measure=measure, where=where, ratio=ratio
             )

@@ -5,13 +5,13 @@ other_masks = """
 Not counted yet: the mask step read masks that are not the ones the run recorded. Run
 preprocessing again, then the mask step."""
 more_conditions = " and {left} more conditions"
-whole = "{name}: whole outlines in the middle image: {by_condition}"
+whole = "{name}: median number of whole outlines per image: {by_condition}"
 range = " (single images: {low} to {high})"
 expected_more = " (if you expected more, check that each object has its own label)"
-border_share = "; in the middle image the border cuts {cut_share} of them"
+border_share = "; the border cuts {cut_share} of them (median of the images)"
 border_some = "; the image border cuts some outlines, but usually none in an image"
 without_checked_mask = ". {left:,} {left:image/images} without a checked mask not counted"
-stack_objects = "{name}: objects in the middle Z-stack: {values}"
+stack_objects = "{name}: median number of objects per Z-stack: {values}"
 stack_cut = "; the first or last slice cuts {cut:,} of {objects:,} ({share})"
 stack_border = "; how many the image border cuts is not counted"
 not_counted = "{name}: outlines not counted, {why}"
@@ -22,10 +22,10 @@ all_in_some = " All of them are in {n} of the {every} conditions: {those}."
 few_in = "{name} in {n} of {whole:,} {whole:image/images}"
 few_title = "Few whole outlines: {each}"
 few_found = """
-Whole outlines in the middle image: {usual}. The images in the table have fewer than {few}. With so
+Median number of whole outlines per image: {usual}. The images in the table have fewer than {few}. With so
 few, one unusual outline can change an image's value, so that value is uncertain. These are outlines
 in the mask files: the segmentation may have missed some {names}."""
-few_border_share = " (in the middle image it cuts {cut_share} of them)"
+few_border_share = " (it cuts {cut_share} of them, median of the images)"
 few_cut = """
  {name}: in {n} of these images, the border cuts so many outlines that fewer than {limit} are
 whole{also}. There the border is the likely cause, not missed {name}."""
@@ -50,4 +50,4 @@ how_counted = """
 How outlines are counted: one per label of the mask file. An outline that touches the image
 border is cut, not whole. One in several pieces is one outline. Every one counts, however small:
 specks left by the segmentation count too, so an image that really has few can be missed."""
-how_counted_times = " In a film, each time point is counted; the middle value is used."
+how_counted_times = " In a film, each time point is counted; the median is used."

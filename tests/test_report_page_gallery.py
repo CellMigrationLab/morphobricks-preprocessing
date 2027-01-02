@@ -145,7 +145,7 @@ def test_the_legend_of_a_plot_is_in_the_style_of_a_paper():
         legends.folds("median", "1.5", 2.6, True, repeats),
         legends.squares("T", "median", 2.4, ["framed"], one, "field"),
         legends.curves("DNA", 128, True, repeats),
-        legends.medians("DNA", "median", {"A": 0}),
+        legends.medians("DNA", "median", {"A": 0}, ""),
         legends.film("DNA", "f.tif", 9, ("a", "b")),
     ]
     assert all(said.startswith("**") and "statistical test" not in said for said in drawn)

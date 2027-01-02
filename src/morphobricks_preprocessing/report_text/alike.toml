@@ -2,7 +2,7 @@
 
 lead = "Each biological repeat is compared with the other repeats of the same condition."
 how = """
-Each repeat's value is the mean of its images' values, for the middle intensity and for the
+Each repeat's value is the mean of its images' values, for the median intensity and for the
 brightest pixels (for a stain that covers less than half of an image). {intensity} Named from
 {limit}-fold (the limit set; default {default:g}). This does not say which repeat is unusual, nor why."""
 one_repeat = "Not compared, with one biological repeat: {names}."
@@ -18,5 +18,6 @@ The largest difference in intensity is {ratio} ({channel}, {measure}: {where}). 
 [conditions]
 lead = "Each condition is compared with the other conditions of the same biological repeat."
 lead_control = "Each condition is compared with its control in the same biological repeat."
+lead_pair = "{one} is divided by {other} in each biological repeat."
 imaging = "How each condition was imaged, and its intensity"
 by_repeat = "{DIG_INTO}: the intensity of each repeat, by condition"

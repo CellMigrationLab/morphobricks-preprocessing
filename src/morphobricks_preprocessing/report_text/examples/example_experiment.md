@@ -324,7 +324,7 @@ Each square is one repeat: the mean of its images divided by the mean of the oth
 
 For a figure legend
 
-Differences between the biological repeats of each condition in the DNA channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Differences between the biological repeats of each condition in the DNA channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 AGP ⚠
 
@@ -340,7 +340,7 @@ Each square is one repeat: the mean of its images divided by the mean of the oth
 
 For a figure legend
 
-Differences between the biological repeats of each condition in the AGP channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Differences between the biological repeats of each condition in the AGP channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 Mito ⚠
 
@@ -356,7 +356,7 @@ Each square is one repeat: the mean of its images divided by the mean of the oth
 
 For a figure legend
 
-Differences between the biological repeats of each condition in the Mito channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Differences between the biological repeats of each condition in the Mito channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 ### What to do
 
@@ -372,7 +372,7 @@ This assumes: all repeats were imaged with the same settings, which this page ca
 
 ### repeat_01 has a lower intensity than the other repeats in Mito, in every condition
 
-Mito: the intensity of repeat_01 is 2.2 to 2.8 times lower than the middle of the other repeats (middle intensity), in each of the 2 conditions compared. Largest in FK-866: repeat_01 (908) against 2,504. 1 warning of the check of the channels is about this channel too. The numbers do not say why it differs. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Mito: the intensity of repeat_01 is 2.2 to 2.8 times lower than the median of the other repeats (median intensity), in each of the 2 conditions compared. Largest in FK-866: repeat_01 (908) against 2,504. 1 warning of the check of the channels is about this channel too. The numbers do not say why it differs. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 What to do next
 
@@ -398,7 +398,7 @@ repeat_03 field_01.tif · grey range 656 to 13,452
 
 How to read this
 
-For each repeat shown: the image nearest its middle value. Pictures of one channel share one display range, so their intensities can be compared by eye.
+For each repeat shown: the image nearest its median. Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
@@ -406,7 +406,7 @@ FK-866 in each repeat. The Mito channel is displayed. Images are displayed in th
 
 ### Repeats also differ in AGP, DNA, up to 1.81-fold (FK-866)
 
-3 differences of 1.5-fold or more between the repeats of the same condition. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. The middle intensity is that of whole images, so a repeat with more stained material per image has a higher one even when all is stained the same.
+3 differences of 1.5-fold or more between the repeats of the same condition. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. The median intensity is that of whole images, so a repeat with more stained material per image has a higher one even when all is stained the same.
 
 What to do next
 
@@ -414,7 +414,7 @@ What to do next
 
 - If all images of a repeat are faulty, you can leave the repeat out. Repeats also differ when nothing is wrong.
 
-- AGP, middle intensity: 1.75-fold in FK-866 (repeat_02 higher)
+- AGP, median intensity: 1.75-fold in FK-866 (repeat_02 higher)
 
 - AGP, brightest pixels: 1.81-fold in FK-866 (repeat_03 higher)
 
@@ -432,7 +432,7 @@ One plot for each measure of the map. Each point is one image, by condition and 
 
 For a figure legend
 
-Measures of the DNA channel in each biological repeat. Each dot represents one field of view (n = 2 fields of view per repeat, three biological repeats). (A) middle intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). The black lines indicate the mean of each repeat. Repeats in orange, with ⚠, were flagged by a check.
+Measures of the DNA channel in each biological repeat. Each dot represents one field of view (n = 2 fields of view per repeat, three biological repeats). (A) median intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). The black lines indicate the mean of each repeat. Repeats in orange, with ⚠, were flagged by a check.
 
 **All pixels of each repeat together**
 
@@ -476,7 +476,7 @@ One plot for each measure of the map. Each point is one image, by condition and 
 
 For a figure legend
 
-Measures of the AGP channel in each biological repeat. Each dot represents one field of view (n = 2 fields of view per repeat, three biological repeats). (A) middle intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). The black lines indicate the mean of each repeat. Repeats in orange, with ⚠, were flagged by a check.
+Measures of the AGP channel in each biological repeat. Each dot represents one field of view (n = 2 fields of view per repeat, three biological repeats). (A) median intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). The black lines indicate the mean of each repeat. Repeats in orange, with ⚠, were flagged by a check.
 
 **All pixels of each repeat together**
 
@@ -520,7 +520,7 @@ One plot for each measure of the map. Each point is one image, by condition and 
 
 For a figure legend
 
-Measures of the Mito channel in each biological repeat. Each dot represents one field of view (n = 2 fields of view per repeat, three biological repeats). (A) middle intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). The black lines indicate the mean of each repeat. Repeats in orange, with ⚠, were flagged by a check. Fields of view with a dark outline were flagged by a check of the intensity.
+Measures of the Mito channel in each biological repeat. Each dot represents one field of view (n = 2 fields of view per repeat, three biological repeats). (A) median intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03). The black lines indicate the mean of each repeat. Repeats in orange, with ⚠, were flagged by a check. Fields of view with a dark outline were flagged by a check of the intensity.
 
 **All pixels of each repeat together**
 
@@ -552,7 +552,7 @@ For a figure legend
 
 Distribution of the pixel intensities of the Mito channel. Each line represents one biological repeat: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions (three biological repeats per condition). At most 128 intensities are drawn for each line. Dashed lines indicate the repeats that differ from the others of their condition.
 
-Each repeat's value is the mean of its images' values, for the middle intensity and for the brightest pixels (for a stain that covers less than half of an image). Middle intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
+Each repeat's value is the mean of its images' values, for the median intensity and for the brightest pixels (for a stain that covers less than half of an image). Median intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
 The focus of the repeats was not judged everywhere: too few images in each repeat to judge the focus of a whole repeat.
 
@@ -564,7 +564,7 @@ The focus of the repeats was not judged everywhere: too few images in each repea
 
 How to read this
 
-Each square is one condition and channel: the repeat with the highest intensity divided by the one with the lowest, in the middle intensity or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. No statistical test was performed.
+Each square is one condition and channel: the repeat with the highest intensity divided by the one with the lowest, in the median intensity or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. No statistical test was performed.
 
 For a figure legend
 
@@ -576,79 +576,79 @@ condition | channel | measurement | fold | lowest | highest | flagged
 
 FK-866 | Mito | brightest pixels | 5.38 | repeat_01 (4,618) | repeat_03 (24,856) | yes
 
-FK-866 | Mito | middle intensity | 2.8 | repeat_01 (908) | repeat_02 (2,539) | yes
+FK-866 | Mito | median intensity | 2.8 | repeat_01 (908) | repeat_02 (2,539) | yes
 
-DMSO | Mito | middle intensity | 2.42 | repeat_01 (1,158) | repeat_03 (2,805) | yes
+DMSO | Mito | median intensity | 2.42 | repeat_01 (1,158) | repeat_03 (2,805) | yes
 
 DMSO | Mito | brightest pixels | 2.33 | repeat_01 (6,708) | repeat_03 (15,635) | yes
 
 FK-866 | AGP | brightest pixels | 1.81 | repeat_02 (17,028) | repeat_03 (30,894) | yes
 
-FK-866 | AGP | middle intensity | 1.75 | repeat_03 (2,984) | repeat_02 (5,218) | yes
+FK-866 | AGP | median intensity | 1.75 | repeat_03 (2,984) | repeat_02 (5,218) | yes
 
 FK-866 | DNA | brightest pixels | 1.54 | repeat_02 (24,708) | repeat_03 (37,938) | yes
 
-FK-866 | DNA | middle intensity | 1.37 | repeat_01 (807) | repeat_02 (1,104) | no
+FK-866 | DNA | median intensity | 1.37 | repeat_01 (807) | repeat_02 (1,104) | no
 
 DMSO | AGP | brightest pixels | 1.29 | repeat_03 (16,524) | repeat_02 (21,398) | no
 
-DMSO | AGP | middle intensity | 1.28 | repeat_03 (4,527) | repeat_02 (5,784) | no
+DMSO | AGP | median intensity | 1.28 | repeat_03 (4,527) | repeat_02 (5,784) | no
 
-DMSO | DNA | middle intensity | 1.2 | repeat_01 (1,092) | repeat_02 (1,308) | no
+DMSO | DNA | median intensity | 1.2 | repeat_01 (1,092) | repeat_02 (1,308) | no
 
 DMSO | DNA | brightest pixels | 1.1 | repeat_03 (22,134) | repeat_02 (24,354) | no
 
 ## Do the conditions differ within a repeat? To know
 
-- Each condition is compared with the other conditions of the same biological repeat.
+- DMSO is divided by FK-866 in each biological repeat.
 
 - Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (12 of 12 images).
 
-- The largest difference in intensity is 0.51× (Mito, brightest pixels: DMSO in repeat_02). It is shown, not judged.
+- The largest difference in intensity is 0.51× (Mito, brightest pixels: DMSO ÷ FK-866 in repeat_02). It is shown, not judged.
 
 - Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
 DNA
 
-compared with the other conditions of the repeat: alike 2.6× or more, up or down
+DMSO ÷ FK-866: alike 2.6× or more, up or down
 
-**Legend: Differences between the conditions within each biological repeat in the DNA channel**
+**Legend: Difference between DMSO and FK-866 within each biological repeat in the DNA channel**
 
 How to read this
 
-Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+Each square is one repeat: the mean of the images of DMSO divided by the mean of the images of FK-866 in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-Differences between the conditions within each biological repeat in the DNA channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Difference between DMSO and FK-866 within each biological repeat in the DNA channel. For each measure, the mean of the images of DMSO was divided by the mean of the images of FK-866 in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 AGP
 
-compared with the other conditions of the repeat: alike 2.6× or more, up or down
+DMSO ÷ FK-866: alike 2.6× or more, up or down
 
-**Legend: Differences between the conditions within each biological repeat in the AGP channel**
+**Legend: Difference between DMSO and FK-866 within each biological repeat in the AGP channel**
 
 How to read this
 
-Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+Each square is one repeat: the mean of the images of DMSO divided by the mean of the images of FK-866 in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-Differences between the conditions within each biological repeat in the AGP channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Difference between DMSO and FK-866 within each biological repeat in the AGP channel. For each measure, the mean of the images of DMSO was divided by the mean of the images of FK-866 in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 Mito
 
-compared with the other conditions of the repeat: alike 2.6× or more, up or down
+DMSO ÷ FK-866: alike 2.6× or more, up or down
 
-**Legend: Differences between the conditions within each biological repeat in the Mito channel**
+**Legend: Difference between DMSO and FK-866 within each biological repeat in the Mito channel**
 
 How to read this
 
-Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+Each square is one repeat: the mean of the images of DMSO divided by the mean of the images of FK-866 in that repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-Differences between the conditions within each biological repeat in the Mito channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+Difference between DMSO and FK-866 within each biological repeat in the Mito channel. For each measure, the mean of the images of DMSO was divided by the mean of the images of FK-866 in the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: median intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 This assumes: the conditions of a repeat were stained and imaged alike, which this page cannot see. Only then does a difference between them come from the condition.
 
@@ -656,29 +656,27 @@ This assumes: the conditions of a repeat were stained and imaged alike, which th
 
 ### How each condition was imaged, and its intensity
 
-condition | AGP: middle intensity | AGP: brightest pixels | DNA: middle intensity | DNA: brightest pixels | Mito: middle intensity | Mito: brightest pixels
+condition | AGP: median intensity | AGP: brightest pixels | DNA: median intensity | DNA: brightest pixels | Mito: median intensity | Mito: brightest pixels
 
 DMSO | 5,182 | 19,556 | 1,216 | 22,898 | 2,372 | 8,882
 
 FK-866 | 3,542 | 18,366 | 976 | 26,061 | 2,318 | 13,753
 
-The intensity is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+The intensity is the median of the images of the condition. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
 **Dig into the numbers: the intensity of each repeat, by condition**
 
 DNA
 
-This figure needs JavaScript; its numbers are in the table below it.
-
 **Legend: Intensity of the DNA channel in each condition**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat (left to right: repeat_01, repeat_02, repeat_03). A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
 
 For a figure legend
 
-Intensity of the DNA channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (three biological repeats per condition).
+Intensity of the DNA channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (three biological repeats per condition). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -688,17 +686,15 @@ FK-866 | 3 | 6 | 808 | 1104
 
 AGP
 
-This figure needs JavaScript; its numbers are in the table below it.
-
 **Legend: Intensity of the AGP channel in each condition**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat (left to right: repeat_01, repeat_02, repeat_03). A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
 
 For a figure legend
 
-Intensity of the AGP channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (three biological repeats per condition).
+Intensity of the AGP channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (three biological repeats per condition). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -708,17 +704,15 @@ FK-866 | 3 | 6 | 2960 | 5247
 
 Mito
 
-This figure needs JavaScript; its numbers are in the table below it.
-
 **Legend: Intensity of the Mito channel in each condition**
 
 How to read this
 
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+Each point is one biological repeat: the median of its pooled pixels, by condition and biological repeat (left to right: repeat_01, repeat_02, repeat_03). A condition with more images or time points does not weigh more. The vertical axis starts at 0. No statistical test was performed.
 
 For a figure legend
 
-Intensity of the Mito channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (three biological repeats per condition).
+Intensity of the Mito channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together (three biological repeats per condition). Biological repeats are displayed next to each other (left to right: repeat_01, repeat_02, repeat_03).
 
 condition | biological repeats | planes | lowest median | highest
 
@@ -1642,13 +1636,13 @@ Mito | 65,535 | FK-866/repeat_02/H04/field_07.tif | 32
 
 AGP
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
+dimmer brighter than the median of its condition (ends: 2.4× or more)
 
 **Legend: AGP: brightest pixels of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the median of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
@@ -1658,13 +1652,13 @@ AGP: brightest pixels of each image, compared within each condition. Each square
 
 DNA
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
+dimmer brighter than the median of its condition (ends: 2.4× or more)
 
 **Legend: DNA: brightest pixels of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the median of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
@@ -1674,19 +1668,19 @@ DNA: brightest pixels of each image, compared within each condition. Each square
 
 Mito
 
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
+dimmer brighter than the median of its condition (ends: 2.4× or more)
 
-**Legend: Mito: middle intensity of each image, compared within each condition**
+**Legend: Mito: median intensity of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the median of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-Mito: middle intensity of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 fields of view per repeat, three biological repeats).
+Mito: median intensity of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 fields of view per repeat, three biological repeats).
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
@@ -2152,7 +2146,7 @@ Nuclei | Mito | 78 | 3,412 | 2,614 | 12
 
 Nuclei | AGP | 77 | 6,874 | 4,746 | 12
 
-Middle values over 12 images. 100 pairs of pixels, one inside and one outside the outlines, are compared: in how many is the difference in the same direction? 50 means no difference, 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
+Medians over 12 images. 100 pairs of pixels, one inside and one outside the outlines, are compared: in how many is the difference in the same direction? 50 means no difference, 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in the chosen channel only. It chooses the channel shown and says nothing about the quality of the masks. Compared on reduced pixels, the first time point, and the middle of very large images.
 
 mask | source type | representation | images with a file
 
@@ -2218,7 +2212,7 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 - Looked for and not found: an image without outlines, a condition with missing outlines, and objects without a partner (12 of 12 images).
 
-- Outlines of Cells in the middle image (lowest to highest): DMSO 50 (43 to 54); FK-866 21 (19 to 39); the border cuts 32 % of them.
+- Outlines of Cells per image, median (lowest to highest): DMSO 50 (43 to 54); FK-866 21 (19 to 39); the border cuts 32 % of them.
 
 - Not assessed: missing outlines in Cells in DMSO (fewer than 5 images can be used there); an unusual number of outlines (too few images in each biological repeat to compare one with the others); merged, split and missing objects.
 
@@ -2260,13 +2254,13 @@ DMSO | 50 (43 to 54) | about 42 (40 to 48)
 
 FK-866 | 21 (19 to 39) | 19 (18 to 32)
 
-Per image: the middle image; in brackets, the lowest and the highest.
+Per image: the median; in brackets, the lowest and the highest.
 
 **How the outlines are counted**
 
-- Cells: whole outlines in the middle image: DMSO about 33, FK-866 15 (single images: 13 to 36); in the middle image the border cuts 32 % of them
+- Cells: median number of whole outlines per image: DMSO about 33, FK-866 15 (single images: 13 to 36); the border cuts 32 % of them (median of the images)
 
-- Nuclei: whole outlines in the middle image: DMSO 36, FK-866 17 (single images: 16 to 39); in the middle image the border cuts 16 % of them
+- Nuclei: median number of whole outlines per image: DMSO 36, FK-866 17 (single images: 16 to 39); the border cuts 16 % of them (median of the images)
 
 How outlines are counted: one per label of the mask file. An outline that touches the image border is cut, not whole. One in several pieces is one outline. Every one counts, however small: specks left by the segmentation count too, so an image that really has few can be missed.
 

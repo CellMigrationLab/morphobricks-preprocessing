@@ -93,11 +93,11 @@ def test_the_card_names_the_images_with_few_whole_objects(inputs):
     assert is_note(card) and HOME[card.about.code].key == "objects"
     assert card.title == "Few whole outlines: worms in 2 of 5 images"
     assert card.found == (
-        "Whole outlines in the middle image: worms: ctrl 9, drug 20. The images in the table have "
-        "fewer than 10. With so few, one unusual outline can change an image's value, so that "
-        "value is uncertain. These are outlines in the mask files: the segmentation may have "
-        "missed some worms. worms: in 1 of these images, the border cuts so many "
-        "outlines that fewer than 10 are whole (in the middle image it cuts 10 % of them). There "
+        "Median number of whole outlines per image: worms: ctrl 9, drug 20. The images in the "
+        "table have fewer than 10. With so few, one unusual outline can change an image's value, "
+        "so that value is uncertain. These are outlines in the mask files: the segmentation may "
+        "have missed some worms. worms: in 1 of these images, the border cuts so many "
+        "outlines that fewer than 10 are whole (it cuts 10 % of them, median of the images). There "
         "the border is the likely cause, not missed worms. An image without any whole outline has "
         "no such value at all. All of them are in ctrl."
     )
@@ -144,7 +144,7 @@ def test_one_card_tells_every_mask_with_few_objects(inputs):
     assert card.title == (
         "Few whole outlines: A in 1 of 3 images, B in 1 of 2 images, D in 1 of 3 images"
     )
-    assert card.found.startswith("Whole outlines in the middle image: A: ")
+    assert card.found.startswith("Median number of whole outlines per image: A: ")
     assert "no mask" in card.body
     assert "C: whole" not in card.body
 
@@ -157,14 +157,15 @@ def test_every_mask_has_a_line_with_its_usual_number(inputs):
         "half": [(10, 30), (13, 0)],
     }
     assert objects_lines(counted(inputs, masks)) == [
-        "one: whole outlines in the middle image: 1 (if you expected more, check that each object "
-        "has its own label). 1 image without a checked mask not counted",
-        "some: whole outlines in the middle image: ctrl about 5, drug 12 (single images: 4 to "
-        "12); in the middle image the border cuts 12 % of them. 1 image without a checked mask "
+        "one: median number of whole outlines per image: 1 (if you expected more, check that each "
+        "object has its own label). 1 image without a checked mask not counted",
+        "some: median number of whole outlines per image: ctrl about 5, drug 12 (single images: "
+        "4 to 12); the border cuts 12 % of them (median of the images). 1 image without a checked "
+        "mask not counted",
+        "none: median number of whole outlines per image: 0",
+        "half: median number of whole outlines per image: about 11 (single images: 10 to 13); the "
+        "border cuts 38 % of them (median of the images). 2 images without a checked mask "
         "not counted",
-        "none: whole outlines in the middle image: 0",
-        "half: whole outlines in the middle image: about 11 (single images: 10 to 13); in the "
-        "middle image the border cuts 38 % of them. 2 images without a checked mask not counted",
     ]
 
 
@@ -173,7 +174,7 @@ def test_every_mask_has_a_line_with_its_usual_number(inputs):
 )
 def test_a_share_is_0_or_100_percent_only_when_exact(inputs, cut, said):
     (line,) = objects_lines(counted(inputs, {"worms": [(1000 - cut, cut)]}))
-    assert line.endswith(f"in the middle image the border cuts {said} of them")
+    assert line.endswith(f"the border cuts {said} of them (median of the images)")
 
 
 def test_masks_without_separate_objects_are_not_checked(inputs):
@@ -204,7 +205,7 @@ def test_a_time_lapse_counts_each_time_point_and_uses_the_middle_one(inputs):
     card = only(page)
     assert card.title == "Few whole outlines: worms in 1 of 3 images"
     assert '<td class="num">4</td><td class="num">6</td>' in card.body
-    assert "each time point is counted; the middle value is used" in how_counted(page)
+    assert "each time point is counted; the median is used" in how_counted(page)
     assert "each time point is counted" in how_counted(page)
 
 
@@ -241,7 +242,7 @@ def test_masks_of_images_outside_the_run_are_not_counted(inputs):
     page = counted(inputs, {"worms": [12, 12, 12, 3]})
     fewer = replace(page, manifest=replace(page.manifest, files=page.manifest.files[:3]))
     assert objects_card(fewer) == []
-    assert objects_lines(fewer) == ["worms: whole outlines in the middle image: 12"]
+    assert objects_lines(fewer) == ["worms: median number of whole outlines per image: 12"]
 
 
 def test_many_images_are_folded_and_names_are_escaped(inputs):
@@ -269,12 +270,12 @@ def test_before_the_mask_step_the_page_says_not_counted_yet(inputs):
 def test_a_repeated_run_says_the_objects_are_to_be_counted_again(tmp_path, mode):
     clean = make_clean_run(tmp_path, mask_types=("Cells",))
     page = clean.output / "report.html"
-    assert "Cells: whole outlines in the middle image: 2" in page.read_text(encoding="utf-8")
+    assert "Cells: median number of whole outlines per image: 2" in page.read_text(encoding="utf-8")
     again = run_experiment(clean.experiment, output_folder=clean.output, mode=mode)
     assert again.ok
     text = page.read_text(encoding="utf-8")
     assert "Not counted yet: run the mask step" in text
-    assert "whole outlines in the middle image" not in text
+    assert "median number of whole outlines per image" not in text
 
 
 def test_a_mask_that_was_not_read_is_said(inputs):
@@ -318,7 +319,7 @@ def test_the_border_is_the_cause_only_where_enough_outlines_are_cut(inputs):
     assert calm.steps[0].startswith("Open some of these images")
     cut = only(counted(inputs, {"w": [*[(20, 20)] * 4, (4, 9), (2, 8), 3]}))
     assert "w: in 2 of these images, the border cuts so many outlines" in cut.found
-    assert "in the middle image it cuts 50 % of them" in cut.found
+    assert "it cuts 50 % of them, median of the images" in cut.found
 
 
 def test_no_value_is_said_only_for_an_image_without_any_whole_object(inputs):
@@ -354,4 +355,4 @@ def test_few_outlines_are_a_note_of_the_section_on_the_objects(inputs):
 
 def test_the_mask_step_writes_the_line_on_the_page(run):
     page = (run.output / "report.html").read_text(encoding="utf-8")
-    assert "<li>Cells: whole outlines in the middle image: 2" in page
+    assert "<li>Cells: median number of whole outlines per image: 2" in page
