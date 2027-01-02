@@ -116,15 +116,15 @@ Representative image of each condition. The Tubulin channel is displayed. Images
 
 - Not assessed:
 
-- Are the repeats of each condition alike? The focus of the repeats (films have no such check).
+- Are the repeats of each condition alike? – the focus of the repeats (films have no such check).
 
-- Is the light even across the image? Fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
+- Is the light even across the image? – fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
-- Is every image in focus? Films have no such check.
+- Is every image in focus? – films have no such check.
 
-- Which images are unlike the others? Too few images in each biological repeat to compare one with the others.
+- Which images are unlike the others? – too few images in each biological repeat to compare one with the others.
 
-- Is any image there twice? The same pixels twice, and the same field twice (films have no such check).
+- Is any image there twice? – the same pixels twice, and the same field twice (films have no such check).
 
 **Details**
 

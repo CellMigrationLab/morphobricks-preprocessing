@@ -135,7 +135,7 @@ Why a question was not looked at in every image, after "Not checked: ".
 - `on_projection`: . For a fluorescent stain, run preprocessing on their maximum projection[zarr]; not for transmitted light
 - `no_count`: a mask file could not be counted
 - `tissue`: the share of tissue was not measured in every image
-- `only_one`: only one image: there is nothing to compare it with
+- `only_one`: only one image, so there is nothing to compare it with
 - `focus_part`: the focus of some repeats (compared for 3 images only)
 - `numbers`: an unusual number of outlines in some images (compared in 3 of 3: [why])
 

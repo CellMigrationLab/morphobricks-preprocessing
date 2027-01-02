@@ -76,11 +76,11 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - Not assessed:
 
-- Are the repeats of each condition alike? B in healthy, tumour (no image of the condition has pixels in the channel); G in healthy, tumour (no image of the condition has pixels in the channel); R in healthy, tumour (no image of the condition has pixels in the channel).
+- Are the repeats of each condition alike? – B in healthy, tumour (no image of the condition has pixels in the channel); G in healthy, tumour (no image of the condition has pixels in the channel); R in healthy, tumour (no image of the condition has pixels in the channel).
 
-- Which images are unlike the others? Too few images in each biological repeat to compare one with the others.
+- Which images are unlike the others? – too few images in each biological repeat to compare one with the others.
 
-- Is any image there twice? The same pixels twice, and the same field twice (colour images have no such check).
+- Is any image there twice? – the same pixels twice, and the same field twice (colour images have no such check).
 
 **Details**
 

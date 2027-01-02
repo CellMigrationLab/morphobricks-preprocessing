@@ -108,17 +108,17 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - Not assessed:
 
-- Are the repeats of each condition alike? The focus of the repeats (the slices of a Z-stack that are out of focus hide a blur in their sum).
+- Are the repeats of each condition alike? – the focus of the repeats (the slices of a Z-stack that are out of focus hide a blur in their sum).
 
-- Is the light even across the image? Fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
+- Is the light even across the image? – fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
-- Is every image in focus? The slices of a Z-stack that are out of focus hide a blur in their sum.
+- Is every image in focus? – the slices of a Z-stack that are out of focus hide a blur in their sum.
 
-- Which images are unlike the others? Too few images in each biological repeat to compare one with the others.
+- Which images are unlike the others? – too few images in each biological repeat to compare one with the others.
 
-- Is any image there twice? 1 of 12 images (another pixel size than the rest, or none known, so not compared with the rest (1 image)).
+- Is any image there twice? – 1 of 12 images (another pixel size than the rest, or none known, so not compared with the rest (1 image)).
 
-- Does every object have an outline? Missing outlines in Cells in every condition (fewer than 5 images can be used there); an unusual number of outlines (no value to compare).
+- Does every object have an outline? – missing outlines in Cells in every condition (fewer than 5 images can be used there); an unusual number of outlines (no value to compare).
 
 **Details**
 

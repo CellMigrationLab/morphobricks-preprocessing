@@ -122,9 +122,9 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - Not assessed:
 
-- Is the light even across the image? Fixed shadows (that needs 30 images in a repeat).
+- Is the light even across the image? – fixed shadows (that needs 30 images in a repeat).
 
-- Is any image there twice? 12 of 35 images (too few bright spots in the channel compared, so only a field at about the same place would be found (1 image); another pixel size than the rest, or none known, so not compared with the rest (11 images)).
+- Is any image there twice? – 12 of 35 images (too few bright spots in the channel compared, so only a field at about the same place would be found (1 image); another pixel size than the rest, or none known, so not compared with the rest (11 images)).
 
 **Details**
 

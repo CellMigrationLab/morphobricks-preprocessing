@@ -116,15 +116,15 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - Not assessed:
 
-- Are the channels tagged correctly? A channel unlike itself without looking like another (few images to compare with, or a condition in one repeat only).
+- Are the channels tagged correctly? – a channel unlike itself without looking like another (few images to compare with, or a condition in one repeat only).
 
-- Are the repeats of each condition alike? The focus of the repeats (too few images in each repeat to judge the focus of a whole repeat).
+- Are the repeats of each condition alike? – the focus of the repeats (too few images in each repeat to judge the focus of a whole repeat).
 
-- Is the light even across the image? Fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
+- Is the light even across the image? – fewer than 10 images in a biological repeat; with so few, a sample that happens to lie in one place looks like uneven light.
 
-- Is every image in focus? Which images are unlike the others? Too few images in each biological repeat to compare one with the others.
+- Is every image in focus? Which images are unlike the others? – too few images in each biological repeat to compare one with the others.
 
-- Does every object have an outline? Missing outlines in Cells in DMSO (fewer than 5 images can be used there); an unusual number of outlines (too few images in each biological repeat to compare one with the others).
+- Does every object have an outline? – missing outlines in Cells in DMSO (fewer than 5 images can be used there); an unusual number of outlines (too few images in each biological repeat to compare one with the others).
 
 **Details**
 
