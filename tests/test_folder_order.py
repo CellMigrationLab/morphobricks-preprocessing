@@ -355,6 +355,29 @@ def test_ome_zarr_copies_keep_the_folders(tmp_path, capsys):
     assert not (tmp_path / "more").exists()
 
 
+@needs_zarr3
+def test_an_image_bank_keeps_the_order_and_the_results(tmp_path, capsys):
+    """The whole route on the command line: bank, describe, run with masks, mask step."""
+    write(tmp_path, REPEAT_FIRST, UNITS[:4])
+    assert describe(tmp_path, REPEAT_FIRST) == 0
+    run(tmp_path)
+    bank = tmp_path / "bank" / "exp"
+    asked = ["--to", str(bank), "--axes", "CYX", "--store", "ome-zarr"]
+    assert main(["convert", str(tmp_path / "exp"), *asked]) == 0
+    printed = capsys.readouterr().out
+    assert "It takes at most" in printed and f"Image bank in {bank}" in printed
+    (tmp_path / "masks").rename(tmp_path / "bank" / "masks")
+    assert describe(tmp_path / "bank", REPEAT_FIRST) == 0
+    run(tmp_path / "bank")
+    found = {}
+    for base in (tmp_path, tmp_path / "bank"):
+        manifest = mp.read_manifest(base / "out" / mp.MANIFEST_FILENAME)
+        assert read_order(base / "out") == REPEAT_FIRST
+        found[base] = [tuple(entry.labels) for entry in manifest.files]
+    assert found[tmp_path] == found[tmp_path / "bank"]
+    assert {m["source"] for m in manifest.masks["files"]} == {"ome-zarr"}
+
+
 def test_a_small_window_can_state_it(tmp_path):
     root = write(tmp_path, REPEAT_FIRST, UNITS[:3])
     answers = FolderAnswers(

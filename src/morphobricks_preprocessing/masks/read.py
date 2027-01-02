@@ -458,17 +458,18 @@ def _read_zarr_plane(
         If one chunk alone is over ``memory_limit``, before any pixel is read.
     """
     array = labels.array
-    itemsize = np.dtype(array.dtype).itemsize
+    dtype = labels.dtype if labels.dtype == bool else np.dtype(array.dtype)
+    itemsize = dtype.itemsize
     if not _deep(labels) or READ_FACTOR * _chunks_decoded(labels) * itemsize <= memory_limit:
         with _naming(mask), reading_pixels(array, selection):
-            return np.asarray(read_stored(array, selection))
+            return np.asarray(read_stored(array, selection)).astype(dtype, copy=False)
     parts = zarr_parts(labels, mask, Path(mask.path))
     needed = parts.memory_beside()
     if needed > memory_limit:
         stored = f"in chunks of {' x '.join(str(n) for n in array.chunks)} pixels"
         opened = math.prod(array.shape) * itemsize
         raise memory_refusal(mask, needed, memory_limit, opened, stored, CHUNKS)
-    return _in_parts(parts, mask, wanted, np.dtype(array.dtype))
+    return _in_parts(parts, mask, wanted, dtype)
 
 
 def _deep(labels: NgffImage) -> bool:

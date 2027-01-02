@@ -11,6 +11,7 @@ import logging
 import os
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from types import MappingProxyType
 from typing import TypedDict, Unpack
@@ -57,6 +58,7 @@ from ..validation import ValidationIssue, error, has_errors
 from ._damaged_step import without_damaged_headers
 from .exclusions import exclusion_issues
 from .newer_run import older_run_issues
+from .output_guard import recorded_masks_of
 from .recorded import normalise_relative_path
 
 logger = logging.getLogger(__name__)
@@ -207,9 +209,10 @@ def sample_planes(
 
 
 class FolderLevels(TypedDict, total=False):
-    """How the folders are read (:func:`.discovery.discover_experiment`)."""
+    """How the folders are read (:func:`.discovery.discover_experiment`), and the masks."""
 
     folder_order: str | None
+    recorded_masks: Mapping | None
 
 
 def preflight(
@@ -265,19 +268,19 @@ def preflight(
         is left out the same way.
     **levels
         ``folder_order``: the order of the folders, before the experiment is described
-        (:func:`.discovery.discover_experiment`).
+        (:func:`.discovery.discover_experiment`). ``recorded_masks``: the ``masks`` of the run's
+        manifest, to find the files it read rather than copies made since.
 
     Returns
     -------
     Preflight
     """
-    report = progress or _no_progress
+    report, recorded_masks = progress or _no_progress, levels.pop("recorded_masks", None)
     root = Path(experiment_root).resolve()
     output = default_output_folder(root) if output_folder is None else Path(output_folder)
     report("folders", 0, 1, "")
-    discovery = discover_experiment(
-        root, output, progress=lambda folder: report("folders", 0, 1, folder), **levels
-    )
+    listed = partial(report, "folders", 0, 1)
+    discovery = discover_experiment(root, output, progress=listed, **levels)
     # Every run is described: a folder label that is not NFC cannot be a source folder.
     more = (*non_nfc_folders_issue(discovery.leaves), *older_run_issues(output))
     discovery = replace(discovery, issues=(*discovery.issues, *more))
@@ -297,11 +300,12 @@ def preflight(
         discovery,
         metadata,
         masks_folder,
-        mask_axes,
         output,
-        bind_headers,
-        lambda done, total, path: report("masks", done, total, path),
-        ignored.types,
+        mask_axes=mask_axes,
+        bind=bind_headers,
+        progress=lambda done, total, path: report("masks", done, total, path),
+        ignore=ignored.types,
+        recorded=recorded_masks,
     )
     report("masks", 1, 1, "")
     # Each part of the comparison is reported, n of N (#579: the line seemed stuck).
@@ -455,8 +459,8 @@ def remasked(
         pre.discovery,
         pre.metadata,
         masks_folder,
-        mask_axes,
         Path(output_folder),
+        mask_axes=mask_axes,
         bind=bool(pre.header_fingerprints),
         progress=progress,
     )
@@ -476,26 +480,15 @@ def _masks(
     discovery: DiscoveryResult,
     metadata: MetadataReport,
     masks_folder: str | os.PathLike | None,
-    mask_axes: Mapping[str, str] | None,
     output: Path,
-    bind: bool = False,
-    progress: Callable[[int, int, str], None] | None = None,
-    ignore: tuple[str, ...] = (),
+    **how: object,
 ) -> MaskInventory | None:
     """Pair the analysed images with their masks; None without masks folder or label image.
 
-    The types in ``ignore`` (``ignored_masks.toml``) are left out before any header is read.
+    ``how``: as :func:`.masks.find_masks`; the masks folder is compared with the recorded one.
     """
-    masks = find_masks(
-        masks_folder,
-        discovery,
-        metadata.files,
-        mask_axes=mask_axes,
-        output_folder=output,
-        bind=bind,
-        progress=progress,
-        ignore=ignore,
-    )
+    how["recorded"] = how.get("recorded") or {"folder": recorded_masks_of(output)}
+    masks = find_masks(masks_folder, discovery, metadata.files, output_folder=output, **how)
     if masks_folder is None and not masks.files and not masks.issues:
         return None  # no masks folder and no label images: the run has no masks
     return masks

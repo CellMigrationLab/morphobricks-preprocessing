@@ -45,7 +45,8 @@ from .ignored_masks import ignored_types
 from .links import mount_issues, refuse_links
 from .manifest import RunManifest
 from .mask_lineage import conversion_outputs
-from .masks import FOLDER
+from .masks import FOLDER, OME_ZARR, MaskFile
+from .masks.copied import copied_from, counted_once
 from .masks.files import _folder_masks
 from .run_inputs_error import (
     ExperimentFolderUnreadableError,
@@ -135,28 +136,33 @@ def unrecorded_files(
             images.discard(entry["relative_path"])
     recorded_masks = {m["path"] for m in (manifest.masks or {}).get("files", ())}
     ignored = ignored_types(manifest)  # skipped by the run as ignored_masks.toml lists them
-    masks = _folder_mask_paths(masks_root, discovery, recorded, ignored, followed) | _label_paths(
-        experiment_root, recorded, ignored
-    )
+    labels = _label_files(experiment_root, recorded, ignored)
+    copies = [
+        m for m in labels if m.path in recorded_masks and copied_from(experiment_root / m.path)
+    ]
+    gone = copies and masks_root is not None and not masks_root.exists()  # all are in the bank
+    found = [] if gone else _folder_files(masks_root, discovery, recorded, ignored, followed)
+    now, _ = counted_once([*labels, *found], masks_root, experiment_root, recorded_masks)
+    masks = {m.path for m in now}
     types = {str(t).casefold() for t in (manifest.masks or {}).get("types", ())}
     masks -= conversion_outputs(masks_root, masks, types)
     return UnrecordedFiles(tuple(sorted(images)), tuple(sorted(masks - recorded_masks)))
 
 
-def _folder_mask_paths(
+def _folder_files(
     masks_root: Path | None,
     discovery: DiscoveryResult,
     recorded: Collection[str],
     ignored: Collection[str] = (),
     followed: frozenset[tuple[str, str]] = frozenset(),
-) -> set[str]:
+) -> list[MaskFile]:
     """Return the masks-folder files that pair with a recorded image, by the run's rules.
 
     No masks folder (None) has no files; a masks folder that is not a folder (any more) is
     refused, never read as one without masks (ChatGPT ix S1).
     """
     if masks_root is None:
-        return set()
+        return []
     if not masks_root.is_dir():
         raise MasksFolderNotFoundError(
             f"masks_folder_not_found: the masks folder {masks_root} is not a folder any more "
@@ -167,7 +173,7 @@ def _folder_mask_paths(
     found, issues = _folder_masks(masks_root, discovery, recorded, ignore=ignored)
     refuse_links(issues, recorded=followed)
     refuse_unreadable(issues)
-    return {m.path for m in found if m.source == FOLDER and m.mask_type not in ignored}
+    return [m for m in found if m.source == FOLDER and m.mask_type not in ignored]
 
 
 def listed_masks(masks_root: Path, discovery: DiscoveryResult, images: Collection[str]) -> list:
@@ -209,16 +215,16 @@ def refuse_unreadable(issues: Collection[ValidationIssue]) -> None:
             raise errors[issue.code](f"{issue.code}: {issue.message}{listed}\n{issue.action}")
 
 
-def _label_paths(
+def _label_files(
     experiment_root: Path, recorded: Collection[str], ignored: Collection[str] = ()
-) -> set[str]:
-    """Return the label images of the recorded OME-Zarr images, as their mask paths.
+) -> list[MaskFile]:
+    """Return the label images of the recorded OME-Zarr images, as masks.
 
     Without the ``zarr`` extra, :class:`.zarr_input.ZarrUnavailableError` is raised, and an
     unreadable ``labels`` group is an :class:`.zarr_input.NgffError` naming its image:
     neither is skipped, or a label image added since the run would pass unseen.
     """
-    paths = set()
+    files = []
     for image in sorted(recorded):
         if not is_zarr_name(image):
             continue
@@ -226,5 +232,6 @@ def _label_paths(
             names = ngff_label_names(experiment_root / image)
         except NgffError as exc:
             raise NgffError(f"the label images of {image} cannot be read: {exc}") from exc
-        paths.update(f"{image}/labels/{name}" for name in names if name not in ignored)
-    return paths
+        kept = (name for name in names if name not in ignored)
+        files += [MaskFile(image, name, f"{image}/labels/{name}", OME_ZARR) for name in kept]
+    return files

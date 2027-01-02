@@ -21,6 +21,7 @@ from ..zarr_input import (
     NgffImage,
     open_ngff_labels,
 )
+from .copied import TRUE_FALSE, copied_from
 from .layout import _tiff_axes
 from .model import _YX, FOLDER, PLANE_AXES, MaskFile
 
@@ -160,6 +161,14 @@ def first_series(tif: tifffile.TiffFile, path: str | Path) -> tifffile.TiffPageS
     return series
 
 
+class _TrueFalse(NgffImage):
+    """The copy of a true/false mask in an image bank: its 1 and 0 are read as true and false."""
+
+    @property
+    def dtype(self) -> np.dtype:
+        return np.dtype(bool)
+
+
 def open_labels(mask: MaskFile, root: Path) -> NgffImage:
     """Open the OME-Zarr label image of a mask, under the experiment ``root``.
 
@@ -170,9 +179,11 @@ def open_labels(mask: MaskFile, root: Path) -> NgffImage:
     """
     image, name = mask.path.rsplit("/labels/", 1)
     try:
-        return open_ngff_labels(root / image, name)
+        labels = open_ngff_labels(root / image, name)
     except NgffError as exc:
         raise NgffError(f"the mask {mask.path} could not be opened: {exc}") from exc
+    made = copied_from(root / mask.path) or {}
+    return _TrueFalse(**vars(labels)) if made.get(TRUE_FALSE) is True else labels
 
 
 def refuse_lossy(series: tifffile.TiffPageSeries, path: str | Path) -> None:
@@ -237,7 +248,7 @@ def _mask_header(mask: MaskFile, folder: Path | None, root: Path) -> tuple:
             dtype = series.dtype
     else:
         labels = open_labels(mask, root)
-        axes, shape, dtype = labels.axes, labels.array.shape, np.dtype(labels.array.dtype)
+        axes, shape, dtype = labels.axes, labels.array.shape, labels.dtype
     kept = [(a, int(n)) for a, n in zip(axes, shape, strict=True) if n != 1 or a in _YX]
     return (
         "".join(a for a, _ in kept),

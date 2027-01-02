@@ -59,7 +59,7 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
      *Check and save*.
 8. **Images** (step 1).
    - [ ] Paste the Drive paths (experiment, masks, output); **Browse…** says it cannot open
-     here and points to the Files panel's **Copy path**. **Also save a copy as OME-Zarr (in the output folder)** is
+     here and points to the Files panel's **Copy path**. **Work on an image bank** is
      unticked; leave it unticked for this pass.
    - [ ] **Scan the folders** shows the folders and one image in the viewer, with **Axes of
      this image** under it: one list per dimension, the roles proposed from that image's
@@ -232,11 +232,10 @@ the [release checklist](release-checklist.md#ci-and-notebook-pins). This page is
 18. **Time-lapse** (optional).
     - [ ] The viewer has a **t** slider on every step; the steps go through to the run as for
       the main experiment.
-19. **OME-Zarr copy** (the main experiment, a new output folder).
-    - [ ] Tick **Also save a copy as OME-Zarr (in the output folder)** on Images: nothing is
-      written. On Axes, the card shows where the copy goes, and **Write the OME-Zarr copy and
-      continue with it** is greyed, with its reason, until the axis roles are confirmed.
-    - [ ] The click writes `<output>/ome_zarr` (one `<position>.ome.zarr` per image) with
+19. **Image bank** (the main experiment, a new output folder).
+    - [ ] Tick **Work on an image bank** on Images: nothing is written. On Axes, the card shows
+      where it goes, and **Write the image bank and continue with it** is greyed, with its reason, until the axis roles are confirmed.
+    - [ ] The click writes `<experiment>_image_bank` beside the experiment (one `<position>.ome.zarr` per image) with
       progress and opens the copies as the experiment; go on to save and run on them.
     - [ ] With the Z-stacks and the option ticked, the projected copies are written as OME-Zarr
       (`<output>/projected_<method>…_zarr`).

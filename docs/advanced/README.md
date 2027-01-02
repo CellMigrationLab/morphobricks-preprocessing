@@ -9,7 +9,7 @@ when you need the exact rules.
 | Page | Use it when you need to |
 |---|---|
 | [Describe your experiment](describe-your-experiment.md) | Give explicit identities, pair differently named repeats, state comparability per repeat, or describe different channel layouts |
-| [Calibration, axes and conversion](calibration-and-conversion.md) | State pixel sizes, correct axis roles, keep or project Z-stacks, or convert to OME-Zarr |
+| [Calibration, axes and conversion](calibration-and-conversion.md) | State pixel sizes, correct axis roles, keep or project Z-stacks, or make an image bank |
 | [Masks](masks.md) | Declare existing masks, convert masks, make H&E tissue masks or segment with Cellpose |
 | [Example data](example-data.md) | Try the tools on 12 small public images with cell and nucleus masks |
 

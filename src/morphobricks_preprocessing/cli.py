@@ -331,7 +331,8 @@ def _remove_stale_lock_option(parser: argparse.ArgumentParser) -> None:
         "--remove-stale-lock",
         action="store_true",
         help="remove the lock of an earlier run that was stopped or whose computer restarted; "
-        "give it only when you are sure no other run uses the output folder",
+        "give it only when you are sure no other run uses the output folder, or the image bank "
+        "(its lock is removed too)",
     )
 
 
@@ -362,12 +363,19 @@ def _remove_stale_lock(args: argparse.Namespace) -> bool:
     else:
         print("Give the experiment folder or --output to say whose lock to remove.")
         return False
+    # A run also locks the image bank it copies masks into.
+    bank = getattr(args, "experiment", None)
+    said = []
     try:
-        holder = remove_stale_lock(output)
+        for holder in (remove_stale_lock(folder) for folder in (output, bank) if folder):
+            said += [f"Removed the lock of {holder.describe()}."] if holder else []
     except OutputLockedError as exc:
-        print(f"The lock was kept: {exc.holder.describe()} is still running on this computer.")
+        said.append(
+            f"The lock was kept in {exc.path.parent}: {exc.holder.describe()} is still running."
+        )
         return False
-    print("No lock to remove." if holder is None else f"Removed the lock of {holder.describe()}.")
+    finally:
+        print("\n".join(said) or "No lock to remove.")
     return True
 
 

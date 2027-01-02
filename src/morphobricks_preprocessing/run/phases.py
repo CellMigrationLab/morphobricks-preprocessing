@@ -20,6 +20,10 @@ PICTURES = "pictures"
 """The run's last phase, after the images are read: each picture of its report page (reported as
 :data:`CONTENTS` is)."""
 
+BANK = "bank"
+"""Before the first pixel is read: each mask copied into the image bank (reported as
+:data:`CONTENTS` is)."""
+
 OUTLINES = "outlines"
 """Before :data:`PICTURES`: each image whose masks are compared with its channels, for its report
 page (reported as :data:`CONTENTS` is)."""

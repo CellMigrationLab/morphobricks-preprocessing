@@ -303,7 +303,7 @@ def test_f11l_a_label_image_inside_an_ome_zarr_is_refused_before_any_read(tmp_pa
         run.binary_to_instances(image, "TumorRegion", output_mask_id="TumorObjects")
     assert str(caught.value) == (
         f"'TumorRegion' for {image} is a label image inside an OME-Zarr; the conversion helpers "
-        "convert masks in the masks folder only"
+        "convert masks in the masks folder only. Image bank: use the originals"
     )
     assert tree(masks) == before
 

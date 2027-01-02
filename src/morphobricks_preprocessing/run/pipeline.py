@@ -33,6 +33,7 @@ from ..discovery_report import (
     with_left_out,
 )
 from ..fingerprint import Fingerprint
+from ..image_bank import copy_outlines
 from ..intensity import IntensityReport, check_intensities
 from ..manifest import RunSettings
 from ..mask_binding import (
@@ -293,9 +294,12 @@ def _locked_run(given: GivenInputs, output: Path, options: RunOptions) -> RunRes
         options.consumer,
     )
     base = _first_outcome(options.mode, usable(previous[0]), inputs.changes)
-    checked.issues.extend(_not_expected(options, inputs, pre.header_fingerprints))  # bc B2
+    checked.issues.extend(_not_expected(options, inputs, pre.header_fingerprints) + options._copied)
     if has_errors(checked.issues):
         return _stop(run, base, None)
+    told = None if options._copied else copy_outlines(pre, options.memory_limit, options.checking)
+    if told is not None:  # once more, with the masks of the image bank
+        return _locked_run(given, output, replace(options, _copied=told))
     if inputs.verify_content and pre.masks is not None:
         run = _with_mask_content(run)
         if has_errors(checked.issues):

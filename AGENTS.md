@@ -17,7 +17,8 @@ folder, outside the experiment, holding the published experiment description
 self-contained `report.html`. Later bricks open it with `RunInputs.open` and never reread the
 raw folder to learn its design.
 
-It **never** modifies source images, writes inside the experiment folder, applies an
+It **never** modifies source images, writes inside the experiment folder (except the masks it
+copies into an image bank that it wrote itself), applies an
 intensity normalization, extracts patches or features, or guesses a scientific fact (axes,
 channels, repeats, pairing, calibration). The histogram maths, the table format, pooling and
 normalization parameters belong to the required dependency `morphobricks-normalization`.

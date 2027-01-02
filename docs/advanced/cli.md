@@ -21,7 +21,7 @@ installs the command; the optional extras (`zarr`, `he-mask`) are on
 | `run` | Computes or updates the histogram table and prints the intensity and channel checks | Yes |
 | `masks` | Checks the mask pixels of a run and reports how the mask types relate | Yes |
 | `calibrate` | Shows or states pixel sizes in `calibration.csv` | No |
-| `convert` | Writes named-axis copies, OME-Zarr copies or 2-D projections of the images | No |
+| `convert` | Writes named-axis copies, an image bank or 2-D projections of the images | No |
 | `convert-mask` | Writes new masks from a checked mask (objects, or one mask per class) | Yes (and a run) |
 | `tissue-mask` | Writes a provisional H&E tissue region mask for 8-bit RGB images | Yes (and a run) |
 | `settings` | Writes the effective settings to a file or the screen | No |
@@ -784,7 +784,7 @@ Prerequisite: none; it works on the original experiment.
 # Correct axis metadata: write copies whose metadata name your roles
 morphobricks-preprocessing convert my_experiment --to my_experiment_named --axes CYX
 # Save a large fluorescence mosaic as OME-Zarr, so later tools can read it in windows
-morphobricks-preprocessing convert my_experiment --to my_experiment_zarr --axes CYX --store ome-zarr
+morphobricks-preprocessing convert my_experiment --to my_experiment_image_bank --axes CYX --store ome-zarr
 # Make maximum projections of Z-stacks (2-D copies)
 morphobricks-preprocessing convert my_experiment --to my_experiment_max --axes ZCYX --project max
 ```
@@ -818,7 +818,7 @@ every other image is copied as it is. Each plane of a copy holds exactly the pix
 preprocessing reads from the original with your roles: same pixel type, nothing rescaled. Large
 planes are read and written in blocks within `--memory-limit`.
 
-- Masks are never converted: keep using your masks folder, and keep the copies out of it
+- `convert` never copies masks: keep using your masks folder, and keep the copies out of it
   (`copy_folder_overlaps_masks`; give `--masks` if your runs' masks folder is not the one
   recorded in the default output folder).
 - Pixel sizes follow the roles. An axis you give another role than its metadata gets no size in
@@ -910,11 +910,12 @@ and moved into place together.
 - A file or folder named like a copy with `.partial` added is never removed: it is not the
   conversion's.
 
-### OME-Zarr copies (`--store ome-zarr`)
+### The image bank: OME-Zarr copies (`--store ome-zarr`)
 
-`--store ome-zarr` writes every image that is read as an OME-Zarr image (OME-NGFF 0.5, named
+What an image bank is, when to use it and its steps are on the page
+[Calibration, axes and conversion](calibration-and-conversion.md#the-image-bank). `--store ome-zarr` writes every image that is read as an OME-Zarr image (OME-NGFF 0.5, named
 `<image>.ome.zarr`, so its position ID is unchanged), with the same plan, lock, conversion record
-and refusals as the OME-TIFF copies. The notebook's **Also save a copy as OME-Zarr** and Python's
+and refusals as the OME-TIFF copies. The notebook's **Work on an image bank** and Python's
 `convert_experiment(..., store="ome-zarr")` write the same copies.
 
 - RGB colour TIFFs are converted too (`--axes YXC`: their three samples become the copy's channel
@@ -932,14 +933,20 @@ and refusals as the OME-TIFF copies. The notebook's **Also save a copy as OME-Za
   4096 x 4096 pixels is one file of pixels.
 - The axes are in the order OME-Zarr requires: time, channel, then space. The copy of a `ZCYX`
   stack is `CZYX`; the commands that `convert` prints give the roles.
+- `convert` prints how much space the copies take at most, and how much is free.
+- The image bank is an experiment of its own: the commands that `convert` prints use its own output
+  folder, `my_experiment_image_bank_MorphoBricks_Preprocessing`.
+- A run on this folder with `--masks` first copies the masks into it, as label images of their images
+  (`bank_outlines_not_copied` and `bank_outlines_replaced` say what was not as usual). `run
+  --remove-stale-lock` also removes the lock that a stopped run left in this folder.
 - Copies written by an earlier version stay usable and are kept as they are. To have them in the
   new form, convert into a new folder.
 
 ```bash
-morphobricks-preprocessing convert my_experiment --to my_experiment_zarr --axes YXC --store ome-zarr
-morphobricks-preprocessing describe my_experiment_zarr --channels R,G,B --image-type rgb \
+morphobricks-preprocessing convert my_experiment --to my_experiment_image_bank --axes YXC --store ome-zarr
+morphobricks-preprocessing describe my_experiment_image_bank --channels R,G,B --image-type rgb \
     --accept-ids --comparable --confirmed-on 2026-12-04 --publish
-morphobricks-preprocessing run my_experiment_zarr
+morphobricks-preprocessing run my_experiment_image_bank
 ```
 
 ### Projecting Z-stacks
@@ -1172,7 +1179,7 @@ copies (`convert`), or named as one of the files the brick writes or keeps in th
 `folder_order.toml`,
 the description `morphobricks.toml`, its draft `morphobricks.draft.json` and the unused drafts
 `morphobricks.draft.unused-N.json`, `morphobricks.records.jsonl`, `morphobricks_entry.json`, the
-lock, the notebook's copy folders `ome_zarr` and `projected_...`) is refused and nothing is written.
+lock, the notebook's copy folders `projected_...`) is refused and nothing is written.
 For `convert`, the output folder is the originals' (`--output`, or the default next to the
 experiment) and the masks folder is `--masks` or the one recorded there, as the conversion uses
 them. Any other name in the output folder is fine, for example `run.log`.

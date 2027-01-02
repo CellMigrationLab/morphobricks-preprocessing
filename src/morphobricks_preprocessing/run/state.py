@@ -19,6 +19,7 @@ from ..lab_links import LabLinks
 from ..manifest import FileEntry, RunManifest
 from ..mask_record import mask_manifest
 from ..metadata import TiffMetadata
+from ..validation import ValidationIssue
 from ._damaged_step import damaged_headers
 from .description_run import RunDescription
 from .expected import ExpectedSources
@@ -56,6 +57,8 @@ class RunOptions:
     _headers: Mapping[str, tuple[Fingerprint, TiffMetadata]] = field(default_factory=dict)
     """The headers this run already read, when it started again without the images it found
     damaged when it read them (:mod:`._damaged_step`)."""
+    _copied: list[ValidationIssue] = field(default_factory=list)
+    """The warnings of copying the masks into the image bank, when this run did it."""
     _already_read: frozenset[str] = frozenset()
     """The images whose rows this run already read and staged, likewise."""
 

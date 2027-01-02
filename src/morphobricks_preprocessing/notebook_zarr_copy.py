@@ -1,17 +1,17 @@
-"""*Also save a copy as OME-Zarr*: asked on the first screen, written once the axes are confirmed.
+"""*Work on an image bank*: asked on the first screen, written once the axes are confirmed.
 
-Owner (11 November 2026): an option on the first screen, **Also save a copy as OME-Zarr (in
-the output folder)**. Ticking it writes nothing. The copy can only be written faithfully once
+An option on the first screen, off by default. Ticking it writes nothing. The image bank
+(:mod:`.image_bank`) is beside the experiment. It can only be written faithfully once
 the roles of the dimensions are known, so the Axes step offers it after the axis roles are
 confirmed (and while no pixel-size statement has an error): one click writes every image that
-is read as an OME-Zarr image into ``<output folder>/ome_zarr`` with
+is read as an OME-Zarr image into ``<experiment>_image_bank`` with
 :func:`.conversion.convert_experiment` (``store="ome-zarr"``: the plan, the lock, the
 conversion record and every refusal of the named-axis copies), then opens the copies as the
 experiment, scanned and checked again; nothing is confirmed for the user. The originals are
 only read.
 
 With Z-stacks the projection card writes the copies (:mod:`.notebook_projection`); ticked, it
-writes them as OME-Zarr, into ``<output folder>/projected_<method>..._zarr``.
+writes them as OME-Zarr, into ``<experiment>_projected_<method>..._image_bank``.
 """
 
 from __future__ import annotations
@@ -27,18 +27,17 @@ from .conversion import ConversionResult, convert_experiment
 from .notebook_calibration import CALIBRATION_ISSUE_CODES
 from .notebook_progress import Wait
 from .notebook_render import blocked_line, issues_brief_html
-from .ome_zarr_copy import INSTALL_ZARR, NOTEBOOK_FOLDER_NAME, OME_TIFF, OME_ZARR, can_write
+from .ome_zarr_copy import INSTALL_ZARR, OME_TIFF, OME_ZARR, bank_folder, can_write, space_text
 from .size_checks import Z_STACK_CODE
 
-OPTION_LABEL = "Also save a copy as OME-Zarr (in the output folder)"
+OPTION_LABEL = "Work on an image bank (one compressed copy of your images, with the outlines)"
 OPTION_HELP = (
     "Nothing is written now. Once the axis roles are confirmed (Axes, step 2), one click there "
-    "writes the copy with its conversion record, and the later steps use it. Your images are "
-    "only read."
+    "writes the image bank (OME-Zarr) beside your images, and the later steps use it. The run puts "
+    "your masks in it too. Napari and Fiji can open it. Your images are only read."
 )
 NO_ZARR = "version 3 of the zarr package, or a recent numcodecs, is not installed: " + INSTALL_ZARR
-WRITE_LABEL = " Write the OME-Zarr copy and continue with it"
-FOLDER_NAME = NOTEBOOK_FOLDER_NAME
+WRITE_LABEL = " Write the image bank and continue with it"
 
 
 class _ZarrCopyCard:
@@ -66,7 +65,7 @@ class _ZarrCopyCard:
         self.zarr_blocker = widgets.HTML()
         self.zarr_status = widgets.HTML()
         self.zarr_card = ui.card(
-            "OME-Zarr copy",
+            "Image bank",
             [self.zarr_where, self.zarr_button, self.zarr_blocker, self.zarr_status],
             visible=False,
         )
@@ -80,7 +79,7 @@ class _ZarrCopyCard:
         return OME_ZARR if option is not None and option.value else OME_TIFF
 
     def _zarr_reasons(self) -> list[str]:
-        """Return what stops the OME-Zarr copy now, the first thing to do first."""
+        """Return what stops the image bank now, the first thing to do first."""
         if self.confirmed_mapping is None:
             return ["the axis roles are not confirmed: confirm them above first"]
         shown = self._shown_calibration()[0]
@@ -113,19 +112,18 @@ class _ZarrCopyCard:
             return
         for widget in (self.zarr_button, self.zarr_blocker):
             ui.set_visible(widget, True)
-        dest = self._output_path(pre.discovery.root) / FOLDER_NAME
+        dest = bank_folder(Path(pre.discovery.root))
         self.zarr_where.value = (
-            f"<div>You asked on Images for a copy as OME-Zarr. Every image is written, plane "
-            f"for plane with the confirmed roles, to <b>{html.escape(str(dest))}</b>, with a "
-            "conversion record; the later steps then use the copy. Your images are only "
-            "read.</div>"
+            f"<div>You asked on Images for an image bank. Every image is written, plane "
+            f"for plane with the confirmed roles, to <b>{html.escape(str(dest))}</b>; the later "
+            f"steps then use it. {space_text(files, dest)} Your images are only read.</div>"
         )
         reasons = self._zarr_reasons()
         self.zarr_button.disabled = bool(reasons)
         self.zarr_blocker.value = blocked_line(reasons)
 
     def _write_zarr_copy(self) -> ConversionResult | None:
-        """Write the OME-Zarr copies with the confirmed roles, then open them as the experiment.
+        """Write the image bank with the confirmed roles, then open them as the experiment.
 
         Returns
         -------
@@ -136,7 +134,7 @@ class _ZarrCopyCard:
             return None
         root = Path(self.preflight.discovery.root)
         output = self._output_path(root)
-        self._busy(self.zarr_button, "Writing the OME-Zarr copy…")
+        self._busy(self.zarr_button, "Writing the image bank…")
         wait = Wait(self.zarr_status)
         wait.start("Checking the images and the folder")
 
@@ -149,7 +147,7 @@ class _ZarrCopyCard:
                 result = convert_experiment(
                     root,
                     self.confirmed_mapping,
-                    output / FOLDER_NAME,
+                    bank_folder(root),
                     exclude=self.preflight.excluded,
                     missing_as_singleton=self.missing_as_singleton.value,
                     memory_limit=self._memory_limit(),
@@ -161,7 +159,7 @@ class _ZarrCopyCard:
             self.log.lines.append(traceback.format_exc())
             self.zarr_status.value = ui.status(
                 "error",
-                "The copy could not be written because of an unexpected problem.",
+                "The image bank could not be written because of an unexpected problem.",
                 [f"{type(exc).__name__}: {exc}", "Open Technical details for the full report."],
             )
             return None
@@ -170,7 +168,7 @@ class _ZarrCopyCard:
             self._show_log()
         if not result.written:
             self.zarr_status.value = ui.status(
-                "error", "No copy was written.", ["Nothing was written: see below."]
+                "error", "No image bank was written.", ["Nothing was written: see below."]
             ) + issues_brief_html(result.issues)
             return result
         self.zarr_status.value = ""
@@ -178,4 +176,4 @@ class _ZarrCopyCard:
         return result
 
 
-__all__ = ["FOLDER_NAME", "NO_ZARR", "OPTION_HELP", "OPTION_LABEL", "_ZarrCopyCard"]
+__all__ = ["NO_ZARR", "OPTION_HELP", "OPTION_LABEL", "_ZarrCopyCard"]

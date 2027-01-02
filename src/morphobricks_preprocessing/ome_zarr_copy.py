@@ -1,7 +1,7 @@
 """Write one image as an OME-Zarr copy (OME-NGFF 0.5), plane by plane (contract §17).
 
-Owner (11 November 2026): the notebook can also save the experiment as OME-Zarr, once the axes
-are confirmed, as a recorded conversion. A copy is written by
+The folder of these copies is the image bank: it is made before the run, which then reads it, and
+its masks are put in it (:mod:`.image_bank`). A copy is written by
 :func:`.conversion.convert_experiment` with ``store="ome-zarr"``: the same plan, lock,
 work folder (``.partial``) and conversion record as the named-axis OME-TIFF copies, with these
 writers in place of :mod:`.ome_tiff_copy`'s.
@@ -35,28 +35,27 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
+from ._io import free_space
 from .axes import AxisMapping
 from .conversion_issues import INSTALL_ZARR
 from .copy_axes import CopyLayout
 from .image_names import position_id
-from .ome_tiff_copy import CopyWriteError
+from .metadata import TiffMetadata
+from .ome_tiff_copy import CopyWriteError, copy_nbytes
 from .physical_sizes import UNKNOWN_SCALE_KEY
+from .plane_issues import format_bytes
 from .planes import DEFAULT_MEMORY_LIMIT, iter_planes, read_plane
 from .planned_copy import PlannedCopy
 from .projection import PlaneAccumulator
 from .projection_record import ProjectionEntry, projection_description
 from .zarr_chunks import ZSTD_LEVEL, ArrayWriter, chunk_grid
 from .zarr_input import ZarrUnavailableError, _zarr_major
-
-NOTEBOOK_FOLDER_NAME = "ome_zarr"
-"""The folder of OME-Zarr copies the notebook writes in the output folder (*Images*: a copy as
-OME-Zarr, :mod:`.notebook_zarr_copy`). Here, outside the notebook, so that :mod:`.log_target`
-protects it without importing a UI module."""
 
 OME_TIFF = "ome-tiff"
 """The store of a named-axis copy written as OME-TIFF (the default)."""
@@ -76,6 +75,22 @@ def zarr_copy_name(relative_path: str) -> str:
     folder, _, _name = relative_path.rpartition("/")
     name = position_id(relative_path) + ZARR_COPY_SUFFIX
     return f"{folder}/{name}" if folder else name
+
+
+def bank_folder(root: Path, made: str = "") -> Path:
+    """Return the image bank's folder: beside the experiment, so that every run on it shares it.
+
+    ``made`` names the projection the images of the bank are, if any.
+    """
+    return root.with_name(f"{root.name}{made and '_'}{made}_image_bank")
+
+
+def space_text(files: Iterable[TiffMetadata], folder: Path) -> str:
+    """Say how much room an image bank takes at most: its pixels before they are compressed."""
+    need = sum(copy_nbytes(f, f.dtype) for f in files if f.readable)
+    free = free_space(folder)
+    room = "" if free is None else f" ({format_bytes(free)} free there)"
+    return f"It takes at most {format_bytes(need)}{room}."
 
 
 def can_write() -> bool:
@@ -326,8 +341,10 @@ __all__ = [
     "STORES",
     "ZARR_COPY_SUFFIX",
     "as_zarr_copy",
+    "bank_folder",
     "can_write",
     "ngff_order",
+    "space_text",
     "write_named_zarr",
     "write_projected_zarr",
     "zarr_copy_name",

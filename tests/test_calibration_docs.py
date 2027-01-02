@@ -135,9 +135,9 @@ def test_rgb_ome_zarr_copies_from_python_and_the_cli(tmp_path, monkeypatch):
             tifffile.imwrite(path, data, photometric="rgb")
     source = tmp_path / "source" / "my_experiment"
     folders = _routes(tmp_path, monkeypatch, source, "ome-zarr-rgb")
-    out = "my_experiment_zarr_MorphoBricks_Preprocessing"
+    out = "my_experiment_image_bank_MorphoBricks_Preprocessing"
     for folder in folders.values():
-        root = folder / "my_experiment_zarr"
+        root = folder / "my_experiment_image_bank"
         copies = sorted(p.relative_to(root).as_posix() for p in root.rglob("*.ome.zarr"))
         units = [f"{c}/repeat_01" for c in ("ctrl", "treated")]
         expected = [f"{unit}/field_0{j}.ome.zarr" for unit in units for j in (1, 2)]
@@ -146,6 +146,6 @@ def test_rgb_ome_zarr_copies_from_python_and_the_cli(tmp_path, monkeypatch):
         assert inputs.manifest.image_type == "rgb"
         assert set(mp.scan_dataset(root).description.channels) == {"R", "G", "B"}
         assert len(inputs.histograms()) == 4
-    same_conversion(*(f / "my_experiment_zarr" for f in folders.values()))
-    roots = {r: (f / "my_experiment_zarr", f / "my_experiment") for r, f in folders.items()}
+    same_conversion(*(f / "my_experiment_image_bank" for f in folders.values()))
+    roots = {r: (f / "my_experiment_image_bank", f / "my_experiment") for r, f in folders.items()}
     assert_same({r: written(f / out, *roots[r], generated=True) for r, f in folders.items()})

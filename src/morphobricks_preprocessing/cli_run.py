@@ -403,6 +403,8 @@ def print_pictures(phase: str, done: int, total: int, path: str) -> None:
 
     Comparing the masks with the images is one line, not one per image.
     """
+    if phase == "bank" and path and done == 0:
+        print(f"Copying {plural(total, 'mask')} into the image bank", flush=True)
     if phase == "outlines" and path and done == 0:
         print(f"Comparing the masks with {plural(total, 'image')} for the report", flush=True)
     if phase == "pictures" and path:

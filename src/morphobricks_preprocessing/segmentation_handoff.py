@@ -41,6 +41,7 @@ from .discovery import discover_experiment
 from .folder_rules import masks_folder_issues
 from .links import LINK_OUTSIDE, mount_issues, relative_inside
 from .masks import FOLDER
+from .masks.copied import copied_from, counted_once
 from .masks.files import (
     _description_name_issues,
     _duplicate_issues,
@@ -466,6 +467,8 @@ def _refuse_twins(
     twins = sorted(
         m.path for m in _paired(inputs, masks_root, mask_type) if m.image == fov.relative_path
     )
+    if overwrite:  # the next run replaces a copy in the image bank
+        twins = [path for path in twins if copied_from(inputs.experiment_root / path) is None]
     if twins and (not overwrite or twins != [wanted]):
         raise SegmentationError(
             f"The {mask_type} mask of {fov.relative_path} already exists "
@@ -544,7 +547,7 @@ def _paired(inputs: RunInputs, masks_root: str | os.PathLike, mask_type: str) ->
         if is_zarr_name(path.rsplit("/", 1)[-1])
     }
     labels, unreadable = _label_masks(discovery.root, zarr_images)
-    found = [*found, *labels]
+    found, _ = counted_once([*found, *labels], folder, discovery.root)
     if unreadable:
         raise SegmentationError(
             f"The label images of {', '.join(sorted(unreadable))} cannot be read; the run "
