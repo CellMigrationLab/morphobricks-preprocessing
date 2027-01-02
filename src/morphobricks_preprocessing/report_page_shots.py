@@ -359,17 +359,14 @@ def _in_each(entry: FileEntry, key: str) -> list[Shot]:
 
 
 def second_shots(inputs: PageInputs) -> list[Shot]:
-    """Return the example of the last condition in each of its channels; none in colour.
+    """Return the example of the last condition in each of its channels.
 
-    Where :func:`channel_shots` shows that one already, the next most representative.
+    None in colour, and none of a single image: :func:`channel_shots` shows it already.
     """
     examples = _examples(inputs)
     if inputs.manifest.image_type == RGB or not examples or len(examples[-1][1].channel_ids) < 2:
         return []
-    last, entry = examples[-1]
-    shown = channel_shots(inputs)[0].path
-    mine = [f for f in nearest_first(inputs) if f.labels[0] == last and f.image_kind != VOLUME]
-    return _in_each(next((f for f in mine if f.relative_path != shown), entry), "second")
+    return _in_each(examples[-1][1], "second") if len(inputs.manifest.files) > 1 else []
 
 
 def film_shots(inputs: PageInputs) -> list[Shot]:

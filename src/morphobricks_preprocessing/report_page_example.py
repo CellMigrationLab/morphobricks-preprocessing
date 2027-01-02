@@ -11,29 +11,15 @@ from bisect import bisect_left
 from collections import defaultdict
 from statistics import mean, median
 
-from .image_checks import set_apart
 from .image_groups import measured
 from .image_qc import METRICS
 from .manifest_files import FileEntry
-from .report_page_image_checks import zero_images
 from .report_page_model import PageInputs
-from .report_page_saturation import saturated
-from .report_page_slices import over_limit
+from .report_page_single import named_images
 
 KEPT = "example"
 REPRESENTATIVE, NOT_MEASURED, ONLY = range(3)
 """Why an image is the example, by its place in the texts ``example_how`` and ``example_legend``."""
-
-
-def _flagged(inputs: PageInputs) -> set[str]:
-    """Return the images a check of single images names, for what they show or for cut signal."""
-    return (
-        set_apart(inputs)
-        | {path for _, path, *_ in saturated(inputs)}
-        | {limit.path for limit in inputs.groups.limits}
-        | {zero.path for zero in zero_images(inputs)}
-        | {cut.slices.path for cut in over_limit(inputs)}
-    )
 
 
 def _distances(inputs: PageInputs, flagged: set[str]) -> dict[str, float]:
@@ -65,7 +51,7 @@ def _distances(inputs: PageInputs, flagged: set[str]) -> dict[str, float]:
 def _kept(inputs: PageInputs) -> tuple[list[FileEntry], dict[str, float]]:
     """Return the images in their order and their distances, worked out once for a page."""
     if KEPT not in inputs.kept:
-        flagged = _flagged(inputs)
+        flagged = named_images(inputs)
         far = _distances(inputs, flagged)
 
         def place(entry: FileEntry) -> tuple[bool, float, str]:

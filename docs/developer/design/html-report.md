@@ -263,7 +263,7 @@ real runs and approved it. The page now has each finding in the section of its q
 | Repeats differ in a channel | The other named comparisons | One line per channel and measurement |
 | Channels look exchanged; a channel looks unlike itself elsewhere (two findings) | The remaining channel-identity findings (a possible swap is never counted under a dim repeat) | Their messages |
 | The images do not show the same area, or the same area with other pixels; the pixel size is missing (one card, `report_page_size`) | Each image's height and width in pixels and its pixel size, from the manifest. "Please check" from 1.25 times the smallest area, else a note (owner decision D53). Without every pixel size, the card asks for it and speaks of pixels | One row per size: area, pixels, size of a pixel, images, conditions |
-| Few whole outlines (one card, `report_page_objects`; owner decision D51) | Images with fewer than 10 objects that the border does not cut, only for a mask whose typical image has 10 or more. "Know this": few objects can be an effect of the condition (part of the card above when many cells may have no outline). It names the conditions when all its images are in half of them or fewer. Otherwise one line per mask in "Masks" gives the middle number of each condition, or "Not counted yet". No size limit for an object: the page says that specks count | The images, with whole and all outlines of each such mask |
+| Few whole outlines (one card, `report_page_objects`; owner decision D51) | Images with fewer than 10 objects that the border does not cut, only for a mask whose typical image has 10 or more. "Know this": few objects can be an effect of the condition (part of the card above when many cells may have no outline). It names the conditions when all its images are in half of them or fewer. Otherwise one line per mask in "Masks" gives the middle number of each condition, or says that they are not counted yet. No size limit for an object: the page says that specks count | The images, with whole and all outlines of each such mask |
 | A channel not in every repeat; masks refused or changed | The recorded facts of sections 2 and 7 | The steps |
 | Do the masks follow the image? | Any image mask | One to three images per condition with outlines, each mask on its own channel (section 7) |
 | Channels named only by a number (`ch0`, `C1`) | The channel IDs, when the description gives no display name | How to name them |
@@ -422,8 +422,8 @@ named under the picture.
   (the representative one, below).
 - **The representative image** (`report_page_example`): of all images of a condition, over its repeats, the
   one whose quality measures (`image_qc.csv`), in all its channels, lie nearest to the median: the mean over
-  channels and measures of the share of the images that are nearer. Images that a check names come last,
-  equal ones in the order of their paths; without measures the first by path is called an example. The same
+  channels and measures of the share of the images that are nearer. Images that a check of
+  single images names (`report_page_single`) come last, equal ones in the order of their paths; without measures the first by path is called an example. The same
   choice serves sections 1 and 4, the image of each condition and the first Z-stacks.
 - **Pictures of the masks** (`report_page_mask_shots`): up to 4 of masks that follow no channel and of the other masks of these images;
   the first mask in one image of up to 24 conditions, at 512 px for up to 6 conditions, 384 px for up

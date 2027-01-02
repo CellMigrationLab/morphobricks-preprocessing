@@ -254,15 +254,15 @@ def test_many_images_are_folded_and_names_are_escaped(inputs):
 def test_before_the_mask_step_the_page_says_not_counted_yet(inputs):
     page = counted(inputs, {"worms": [12, 12, 3]})
     for by_mask_step, said in (
-        (False, "Not counted yet: run the mask step."),
-        (True, "Not counted yet: the mask step read masks that are not the ones the run recorded. "
-         "Run preprocessing again, then the mask step."),
+        (False, "the outlines are not counted yet: run the mask step"),
+        (True, "the mask step read masks that are not the ones the run recorded: run "
+         "preprocessing again, then the mask step"),
     ):  # fmt: skip
         masks = replace(page.masks, relationships=None, written_by_mask_step=by_mask_step)
         before = replace(page, masks=masks)
         assert objects_card(before) == [] and objects_lines(before) == []
         assert row_of(before, "objects").mark == "none"
-        assert said.rstrip(".") in section_of(before, "objects")
+        assert f"Not assessed: this question ({said})." in section_of(before, "objects")
 
 
 @pytest.mark.parametrize("mode", ["restart", "full"])
@@ -273,7 +273,7 @@ def test_a_repeated_run_says_the_objects_are_to_be_counted_again(tmp_path, mode)
     again = run_experiment(clean.experiment, output_folder=clean.output, mode=mode)
     assert again.ok
     text = page.read_text(encoding="utf-8")
-    assert "Not counted yet: run the mask step" in text
+    assert "the outlines are not counted yet: run the mask step" in text
     assert "whole outlines in the middle image" not in text
 
 

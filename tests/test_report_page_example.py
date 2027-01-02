@@ -42,7 +42,7 @@ def chosen(inputs, monkeypatch, values, flagged=()):
         }
 
     monkeypatch.setattr(example, "measured", measured)
-    monkeypatch.setattr(example, "_flagged", lambda _: set(flagged))
+    monkeypatch.setattr(example, "named_images", lambda _: set(flagged))
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
     return page, [f.relative_path for f in example.nearest_first(page)]
 
@@ -83,7 +83,7 @@ def test_the_example_is_one_figure_with_one_row_of_links(run):
     page = (run.output / REPORT_HTML_FILENAME).read_text(encoding="utf-8")
     section = page.split('id="imaged"')[1].split("<details><summary>Details")[0]
     assert section.count("figure-block") == 1 and section.count("<figure") == 4
-    assert "[Cell type, staining]" in section and "fields of view" in section
+    assert "[Sample, staining]" in section and "fields of view" in section
     assert "figure.closest('.figure-block')" in SAVE_SCRIPT  # no link of its own per picture
 
 
