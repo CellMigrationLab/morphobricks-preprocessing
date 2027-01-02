@@ -174,11 +174,23 @@ CYX | CYX | header | 1 | 12
 
 ## Are the channels tagged correctly? ➖ Partly checked
 
-- Looked for and not found: a channel unlike itself in other wells or dishes.
+- Each channel image is compared with the images of all channels in the other biological repeats, using its intensity and texture measures.
 
-- AGP, Mito look different in some wells or dishes only because the whole repeat is brighter or dimmer. The section on the repeats of each condition names every channel in which repeats differ.
+- The channel least like itself: Mito in FK-866, repeat_03, H04, 0%.
 
-- Not assessed: exchanged channels (too few images in each biological repeat to compare one with the others); one stain leaking into another channel.
+- Looked for and not found: exchanged channels (12 of 12 images).
+
+- Not assessed: a channel unlike itself without looking like another (few images to compare with, or a condition in one repeat only); one stain leaking into another channel, and an exchange made in the same way in every repeat.
+
+**Legend: Similarity of each channel to itself in the other biological repeats**
+
+How to read this
+
+For each image of a channel, the 10 most similar images are found among all channels in the other biological repeats, by intensity and texture (equally many in each repeat; fewer when there are few images). The number is how many of them carry the same channel name: 100 %, the channel looks like itself there; 0 %, it looks like other channels. Each row is one well or dish. "Like" names the channel it looks like, where the check names it. Point at a square to see all the shares. No statistical test was performed.
+
+For a figure legend
+
+Similarity of each channel to itself in the other biological repeats. Each channel image was compared with the images of all channels in the other biological repeats, using intensity and texture measures, each divided by its standard deviation within a channel. The percentage of the 10 most similar images that carry the same channel name is displayed (mean of the images; darker squares indicate higher values). Each row is one well or dish (n = 4 fields of view per repeat, three biological repeats).
 
 DNA50 µm
 
@@ -202,35 +214,87 @@ For a figure legend
 
 Representative image of the FK-866 condition. [Sample, staining] was imaged using [microscope, objective]. The DNA, AGP and Mito channels are displayed. The intensity display range was adjusted for each channel. Scale bar: 50 µm. Image selected from 6 fields of view, three biological repeats.
 
-This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
+This assumes: most images of the other repeats have the right channel names. With two repeats that disagree, both can be named: this check cannot tell which one is right. Two stains that look alike, such as those of the endoplasmic reticulum and of RNA, can be exchanged without being named.
 
 **Details**
 
-condition | biological repeat | well or dish | DNA | AGP | Mito
+**Dig into the numbers: the share of every channel among the most similar images, for each well or dish**
 
-DMSO | repeat_01 | E08 | as expected | as expected | as expected
+condition | biological repeat | well or dish | channel | DNA | AGP | Mito
 
-DMSO | repeat_01 | I15 | as expected | as expected | as expected
+DMSO | repeat_01 | E08 | AGP | 0% | 100% | 0%
 
-DMSO | repeat_02 | E08 | as expected | as expected | as expected
+DMSO | repeat_01 | E08 | DNA | 100% | 0% | 0%
 
-DMSO | repeat_02 | I15 | as expected | as expected | as expected
+DMSO | repeat_01 | E08 | Mito | 0% | 0% | 100%
 
-DMSO | repeat_03 | E08 | as expected | as expected | as expected
+DMSO | repeat_01 | I15 | AGP | 0% | 100% | 0%
 
-DMSO | repeat_03 | I15 | as expected | as expected | as expected
+DMSO | repeat_01 | I15 | DNA | 100% | 0% | 0%
 
-FK-866 | repeat_01 | D19 | as expected | as expected | as expected
+DMSO | repeat_01 | I15 | Mito | 0% | 0% | 100%
 
-FK-866 | repeat_01 | H04 | as expected | as expected | differs, as its whole repeat does
+DMSO | repeat_02 | E08 | AGP | 0% | 100% | 0%
 
-FK-866 | repeat_02 | D19 | as expected | as expected | as expected
+DMSO | repeat_02 | E08 | DNA | 100% | 0% | 0%
 
-FK-866 | repeat_02 | H04 | as expected | as expected | as expected
+DMSO | repeat_02 | E08 | Mito | 0% | 0% | 100%
 
-FK-866 | repeat_03 | D19 | as expected | as expected | as expected
+DMSO | repeat_02 | I15 | AGP | 0% | 100% | 0%
 
-FK-866 | repeat_03 | H04 | as expected | differs, as its whole repeat does | as expected
+DMSO | repeat_02 | I15 | DNA | 100% | 0% | 0%
+
+DMSO | repeat_02 | I15 | Mito | 0% | 50% | 50%
+
+DMSO | repeat_03 | E08 | AGP | 0% | 100% | 0%
+
+DMSO | repeat_03 | E08 | DNA | 100% | 0% | 0%
+
+DMSO | repeat_03 | E08 | Mito | 0% | 75% | 25%
+
+DMSO | repeat_03 | I15 | AGP | 0% | 100% | 0%
+
+DMSO | repeat_03 | I15 | DNA | 100% | 0% | 0%
+
+DMSO | repeat_03 | I15 | Mito | 0% | 25% | 75%
+
+FK-866 | repeat_01 | D19 | AGP | 0% | 75% | 25%
+
+FK-866 | repeat_01 | D19 | DNA | 100% | 0% | 0%
+
+FK-866 | repeat_01 | D19 | Mito | 0% | 0% | 100%
+
+FK-866 | repeat_01 | H04 | AGP | 0% | 75% | 25%
+
+FK-866 | repeat_01 | H04 | DNA | 100% | 0% | 0%
+
+FK-866 | repeat_01 | H04 | Mito | 0% | 0% | 100%
+
+FK-866 | repeat_02 | D19 | AGP | 0% | 100% | 0%
+
+FK-866 | repeat_02 | D19 | DNA | 100% | 0% | 0%
+
+FK-866 | repeat_02 | D19 | Mito | 0% | 25% | 75%
+
+FK-866 | repeat_02 | H04 | AGP | 0% | 100% | 0%
+
+FK-866 | repeat_02 | H04 | DNA | 100% | 0% | 0%
+
+FK-866 | repeat_02 | H04 | Mito | 0% | 0% | 100%
+
+FK-866 | repeat_03 | D19 | AGP | 0% | 75% | 25%
+
+FK-866 | repeat_03 | D19 | DNA | 100% | 0% | 0%
+
+FK-866 | repeat_03 | D19 | Mito | 0% | 75% | 25%
+
+FK-866 | repeat_03 | H04 | AGP | 25% | 75% | 0%
+
+FK-866 | repeat_03 | H04 | DNA | 100% | 0% | 0%
+
+FK-866 | repeat_03 | H04 | Mito | 75% | 25% | 0%
+
+Limits: the 10 nearest images; an exchange from 60% of them with the other's name, for both channels; unlike itself up to 10% with its own name.
 
 channel ID | declared name | names in the image headers
 
@@ -267,38 +331,6 @@ FK-866 | repeat_02 | H04 | DNA, AGP, Mito | DNA, AGP, Mito | 1
 FK-866 | repeat_03 | D19 | DNA, AGP, Mito | DNA, AGP, Mito | 1
 
 FK-866 | repeat_03 | H04 | DNA, AGP, Mito | DNA, AGP, Mito | 1
-
-### How far each channel is from the same one in the other wells or dishes
-
-In usual differences between wells or dishes: about 1 is usual, and one above 3.5 can be named.
-
-condition | biological repeat | well or dish | AGP | DNA | Mito
-
-DMSO | repeat_01 | E08 | 1.1 | 0.32 | 1.9
-
-DMSO | repeat_01 | I15 | 0.57 | 0.61 | 3.3
-
-DMSO | repeat_02 | E08 | 0.84 | 0.21 | 0.14
-
-DMSO | repeat_02 | I15 | 0.65 | 0.75 | 0.17
-
-DMSO | repeat_03 | E08 | 0.82 | 0.22 | 2.3
-
-DMSO | repeat_03 | I15 | 1.2 | 0.34 | 2.9
-
-FK-866 | repeat_01 | D19 | 1.3 | 1.8 | 3
-
-FK-866 | repeat_01 | H04 | 0.33 | 1.1 | 3.8
-
-FK-866 | repeat_02 | D19 | 0.74 | 0.66 | 0.29
-
-FK-866 | repeat_02 | H04 | 1.2 | 0.75 | 0.75
-
-FK-866 | repeat_03 | D19 | 0.49 | 0.55 | 0.33
-
-FK-866 | repeat_03 | H04 | 3.6 | 3 | 1.1
-
-Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; an exchange when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 ## Are the repeats of each condition alike? ⚠️ Please check
 
@@ -372,7 +404,7 @@ This assumes: all repeats were imaged with the same settings, which this page ca
 
 ### repeat_01 has a lower intensity than the other repeats in Mito, in every condition
 
-Mito: the intensity of repeat_01 is 2.2 to 2.8 times lower than the median of the other repeats (median intensity), in each of the 2 conditions compared. Largest in FK-866: repeat_01 (908) against 2,504. 1 warning of the check of the channels is about this channel too. The numbers do not say why it differs. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+Mito: the intensity of repeat_01 is 2.2 to 2.8 times lower than the median of the other repeats (median intensity), in each of the 2 conditions compared. Largest in FK-866: repeat_01 (908) against 2,504. The numbers do not say why it differs. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
 
 What to do next
 

@@ -267,7 +267,7 @@ def fold_map(
             step = min(_RAMP - 1, int(doublings / _FULL * _RAMP))
             ends = [
                 f"{word} {inputs.repeat(condition, r)} ({number(found.values[r])})"
-                for word, r in (("dimmest", found.lowest), ("brightest", found.highest))
+                for word, r in (("lowest", found.lowest), ("highest", found.highest))
                 if r is not None
             ]
             shown = fold_text(found, limit)

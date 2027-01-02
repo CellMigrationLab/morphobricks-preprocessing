@@ -242,15 +242,25 @@ drug/day1/field_12.ome.tif | the file is incomplete: it opens as one plane, but 
 
 ## Are the channels tagged correctly? ⚠️ Please check
 
+- Each channel image is compared with the images of all channels in the other biological repeats, using its intensity and texture measures.
+
 - Two channels look exchanged in 1 image.
 
-- This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
+- Not assessed: one stain leaking into another channel, and an exchange made in the same way in every repeat.
 
-- Not assessed: one stain leaking into another channel.
+**Legend: Similarity of each channel to itself in the other biological repeats**
+
+How to read this
+
+For each image of a channel, the 10 most similar images are found among all channels in the other biological repeats, by intensity and texture (equally many in each repeat; fewer when there are few images). The number is how many of them carry the same channel name: 100 %, the channel looks like itself there; 0 %, it looks like other channels. Each row is one well or dish. "Like" names the channel it looks like, where the check names it. Point at a square to see all the shares. No statistical test was performed.
+
+For a figure legend
+
+Similarity of each channel to itself in the other biological repeats. Each channel image was compared with the images of all channels in the other biological repeats, using intensity and texture measures, each divided by its standard deviation within a channel. The percentage of the 10 most similar images that carry the same channel name is displayed (mean of the images; darker squares indicate higher values). Each row is one well or dish (n = 11-12 fields of view per repeat, three biological repeats).
 
 DNA50 µm
 
-Look at this one first field_05.ome.tif · DNA: looks like Tubulin: differs from this channel in the other images by 8.1 times the usual spread · grey range 205 to 3,509
+Look at this one first field_05.ome.tif · DNA: 100% of the most similar images elsewhere are Tubulin · grey range 205 to 3,509
 
 DNA50 µm
 
@@ -258,13 +268,13 @@ A typical one of the same repeat field_08.ome.tif · drug, day3 · grey range 20
 
 Tubulin50 µm
 
-Number 2 field_05.ome.tif · Tubulin: looks like DNA: differs from this channel in the other images by 8.0 times the usual spread · grey range 435 to 789
+Number 2 field_05.ome.tif · Tubulin: 100% of the most similar images elsewhere are DNA · grey range 435 to 789
 
 Tubulin50 µm
 
 A typical one of the same repeat field_08.ome.tif · drug, day3 · grey range 435 to 789
 
-**Legend: Channels that look different from the same channel in the other wells or dishes**
+**Legend: Channels that look different from the same channel elsewhere**
 
 How to read this
 
@@ -272,7 +282,7 @@ On the left the image that differs most, on the right a typical one of the same 
 
 For a figure legend
 
-Channels that look different from the same channel in the other wells or dishes. The DNA and Tubulin channels are displayed. Images are displayed in this order: drug, day3, drug/day3/field_05.ome.tif (DNA); drug, day3, drug/day3/field_08.ome.tif, for comparison (DNA); drug, day3, drug/day3/field_05.ome.tif (Tubulin); drug, day3, drug/day3/field_08.ome.tif, for comparison (Tubulin). All images of a channel have the same intensity display range (DNA, 205 to 3,509; Tubulin, 435 to 789). Scale bar: 50 µm.
+Channels that look different from the same channel elsewhere. The DNA and Tubulin channels are displayed. Images are displayed in this order: drug, day3, drug/day3/field_05.ome.tif (DNA); drug, day3, drug/day3/field_08.ome.tif, for comparison (DNA); drug, day3, drug/day3/field_05.ome.tif (Tubulin); drug, day3, drug/day3/field_08.ome.tif, for comparison (Tubulin). All images of a channel have the same intensity display range (DNA, 205 to 3,509; Tubulin, 435 to 789). Scale bar: 50 µm.
 
 ### What to do
 
@@ -280,33 +290,61 @@ Channels that look different from the same channel in the other wells or dishes.
 
 - If they are exchanged, correct the order of the channels, then run preprocessing again.
 
-This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
+This assumes: most images of the other repeats have the right channel names. With two repeats that disagree, both can be named: this check cannot tell which one is right. Two stains that look alike, such as those of the endoplasmic reticulum and of RNA, can be exchanged without being named.
 
 **Details**
 
 ### Two channels look exchanged in 1 image
 
-Each of the two channels looks like the other one does in the other images of the same condition and repeat.
+Most of the images elsewhere that are most like each of these channels carry the name of the other one.
 
 where | channel or mask | what was found
 
-drug/day3/field_05.ome.tif | DNA | looks like Tubulin: differs from this channel in the other images by 8.1 times the usual spread
+drug/day3/field_05.ome.tif | DNA | 100% of the most similar images elsewhere are Tubulin
 
-drug/day3/field_05.ome.tif | Tubulin | looks like DNA: differs from this channel in the other images by 8.0 times the usual spread
+drug/day3/field_05.ome.tif | Tubulin | 100% of the most similar images elsewhere are DNA
 
-condition | biological repeat | well or dish | DNA | Actin | Tubulin
+**Dig into the numbers: the share of every channel among the most similar images, for each well or dish**
 
-DMSO | day1 | not described | as expected | as expected | as expected
+condition | biological repeat | well or dish | channel | DNA | Actin | Tubulin
 
-DMSO | day2 | not described | as expected | as expected | as expected
+DMSO | day1 | not described | Actin | 0% | 100% | 0%
 
-DMSO | day3 | not described | as expected | as expected | as expected
+DMSO | day1 | not described | DNA | 97% | 0% | 3%
 
-drug | day1 | not described | as expected | as expected | as expected
+DMSO | day1 | not described | Tubulin | 7% | 0% | 93%
 
-drug | day2 | not described | as expected | as expected | as expected
+DMSO | day2 | not described | Actin | 0% | 100% | 0%
 
-drug | day3 | not described | as expected | as expected | as expected
+DMSO | day2 | not described | DNA | 82% | 17% | 2%
+
+DMSO | day2 | not described | Tubulin | 5% | 0% | 95%
+
+DMSO | day3 | not described | Actin | 0% | 100% | 0%
+
+DMSO | day3 | not described | DNA | 100% | 0% | 0%
+
+DMSO | day3 | not described | Tubulin | 0% | 0% | 100%
+
+drug | day1 | not described | Actin | 0% | 100% | 0%
+
+drug | day1 | not described | DNA | 96% | 0% | 4%
+
+drug | day1 | not described | Tubulin | 4% | 0% | 96%
+
+drug | day2 | not described | Actin | 0% | 100% | 0%
+
+drug | day2 | not described | DNA | 95% | 0% | 5%
+
+drug | day2 | not described | Tubulin | 5% | 0% | 95%
+
+drug | day3 | not described | Actin | 0% | 100% | 0%
+
+drug | day3 | not described | DNA | 83% | 0% | 17%
+
+drug | day3 | not described | Tubulin | 17% | 0% | 83%
+
+Limits: the 10 nearest images; an exchange from 60% of them with the other's name, for both channels; unlike itself up to 10% with its own name.
 
 channel ID | declared name | names in the image headers
 
@@ -331,26 +369,6 @@ drug | day1 | not described | DNA, Actin, Tubulin | none | 5
 drug | day2 | not described | DNA, Actin, Tubulin | none | 6
 
 drug | day3 | not described | DNA, Actin, Tubulin | none | 6
-
-### How far each channel is from the same one in the other wells or dishes
-
-In usual differences between wells or dishes: about 1 is usual, and one above 3.5 can be named.
-
-condition | biological repeat | well or dish | Actin | DNA | Tubulin
-
-DMSO | day1 | not described | 0.14 | 0.057 | 0.075
-
-DMSO | day2 | not described | 0.075 | 0.011 | 0.061
-
-DMSO | day3 | not described | 2.7 | 0.047 | 0.057
-
-drug | day1 | not described | 0.11 | 0.066 | 0.063
-
-drug | day2 | not described | 0.044 | 0.018 | 0.048
-
-drug | day3 | not described | 2.7 | 0.14 | 0.083
-
-Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; an exchange when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 ## Are the repeats of each condition alike? ⚠️ Please check
 

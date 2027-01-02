@@ -35,6 +35,7 @@ from .report_page_example import nearest_first
 from .report_page_film_checks import dark_points
 from .report_page_films import SIDE, film_key, shown_films
 from .report_page_findings import (
+    UNLIKE_OTHERS,
     SharedShift,
     beside_swaps,
     recorded_value,
@@ -243,24 +244,26 @@ def tissue_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
 
 
 def doubt_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
-    """Return an image of each well or dish whose channel is in doubt, beside one of another."""
+    """Return an image of each channel in doubt, those exchanged first, each beside another."""
     if not several_channels(inputs):
         return []
     findings, images, named = unexplained(inputs), {}, set_apart(inputs)
     for f in sorted(inputs.manifest.files, key=lambda f: f.relative_path in named):
         if f.image_kind != VOLUME:
             images.setdefault(f.labels, f)
-    doubted, found = {f.unit for f in findings} | beside_swaps(inputs), []
-    for f in sorted(findings, key=lambda f: -f.distance):
-        near = sorted(images.items(), key=lambda item: (item[0][0] != f.unit[0], item[0]))
-        others = [e.relative_path for unit, e in near  # one of the same condition first
+    doubted = {f.unit for f in findings} | beside_swaps(inputs)
+    found: dict[bool, list[tuple[Flag, str]]] = {True: [], False: []}
+    for f in sorted(findings, key=lambda f: -f.share):
+        (condition, repeat, _), unlike = f.unit, f.code == UNLIKE_OTHERS
+        near = sorted(images.items(), key=lambda i: (i[0][1] == repeat, i[0][0] != condition, i[0]))
+        others = [e.relative_path for unit, e in near  # of the same condition if possible
                   if unit not in doubted and f.channel in e.channel_ids]  # fmt: skip
-        flag = Flag(
-            (images[f.unit].relative_path,), f.channel, f.distance, next(iter(others), None)
-        )
+        flag = Flag((images[f.unit].relative_path,), f.channel, f.share, next(iter(others), None))
         place = ", ".join(n for n in inputs.place(f.unit) if n not in (ALL_IMAGES, NO_REPEATS))
-        found.append((flag, say("doubt", channel=f.channel, place=place, distance=f.distance)))
-    return found
+        found[unlike].append(
+            (flag, say("doubt", channel=f.channel, place=place, near=f.nearest, share=f.share))
+        )
+    return found[False] + check_flags(inputs, image_checks(inputs).channels) + found[True]
 
 
 COPIES = 5
@@ -385,7 +388,7 @@ def flags_of(inputs: PageInputs) -> dict[str, tuple[list[tuple[Flag, str]], floa
     checks = image_checks(inputs)
     return {
         "tissue": (tissue_flags(inputs), None),
-        "doubt": (doubt_flags(inputs) + check_flags(inputs, checks.channels), None),
+        "doubt": (doubt_flags(inputs), None),
         "focus": (sharp_flags(inputs), None),
         "unlike": (check_flags(inputs, checks.unlike), None),
         "bright": cut_flags(inputs),

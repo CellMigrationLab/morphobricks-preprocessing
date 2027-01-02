@@ -34,11 +34,11 @@ from .calibration import (
     review_calibration,
 )
 from .calibration_io import CalibrationFormatError, read_calibration
-from .channel_identity import (
+from .channel_identity import check_channel_identity
+from .channel_identity_model import (
     CHANNEL_IDENTITY_CODES,
     ChannelIdentityReport,
     ChannelIdentitySettings,
-    check_channel_identity,
 )
 from .conversion import ConversionResult, convert_experiment
 from .conversion_plan import ConversionPreview, preview_conversion

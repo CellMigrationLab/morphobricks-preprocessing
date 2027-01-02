@@ -5,9 +5,10 @@ with the limits that the run of the first images recorded, on the images there a
 
 - of the image alone: saturated pixels, a channel of one value;
 - compared with the other images of its condition and biological repeat: how bright it is
-  (normalization's image check, from the size the report page names), whether two of its channels
-  look swapped (:mod:`.channel_identity`, each image here on its own), whether it has few whole
-  outlines, and whether many of its outlines have no partner (:mod:`.outline_checks`).
+  (normalization's image check, from the size the report page names), whether it has few whole
+  outlines, and whether many of its outlines have no partner (:mod:`.outline_checks`);
+- compared with the images of the other biological repeats (with one repeat, of the other wells):
+  whether two of its channels look exchanged (:mod:`.channel_identity`).
 
 What needs the whole experiment is not said here: differences between repeats and conditions,
 uneven light, the final outliers. A message warns and guides; no image is left out for one.
@@ -17,7 +18,7 @@ Pure: what was measured in, messages out.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 
@@ -30,12 +31,14 @@ from morphobricks_normalization.issues import (
 )
 from morphobricks_normalization.summaries import ImageSummary
 
+from .channel_identity import check_channel_identity
 from .channel_identity_model import (
-    ChannelFinding,
+    POSSIBLE_CHANNEL_SWAP,
+    ChannelIdentityReport,
     ChannelIdentitySettings,
-    Unit,
 )
-from .image_channels import exchanged, image_findings
+from .channel_identity_text import say as channel_words
+from .image_qc_table import QcRow
 from .intensity import SATURATED_SIGNAL, IntensityReport, summaries_report
 from .mask_image_sums import ImageSums
 from .mask_scan import DEFAULT_THRESHOLDS, MaskReport, report_of
@@ -77,7 +80,7 @@ class SeenImage:
     ``summary`` is None for a Z-stack, whose intensity is not checked; ``colour`` is True for a
     colour image, whose brightest pixels are bare glass. ``saturation`` and
     ``tissue`` are the image's entries of :func:`.signal_checks.signal_data`, ``sums`` the counts
-    of the mask step; None (or empty) where the run has none.
+    of the mask step, ``qc`` its rows of ``image_qc.csv``; None (or empty) where the run has none.
     """
 
     condition: str
@@ -87,6 +90,7 @@ class SeenImage:
     saturation: tuple[Mapping, ...] = ()
     tissue: Mapping | None = None
     sums: ImageSums | None = None
+    qc: tuple[QcRow, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -108,16 +112,11 @@ class LiveChecks:
         Every image so far, by its path: those of the first run and those registered since.
     limits
         The limits of the first run.
-    every
-        True to ask about many images: the channels of all are then compared at once.
     """
 
-    def __init__(
-        self, seen: Mapping[str, SeenImage], limits: LiveLimits, *, every: bool = False
-    ) -> None:
-        self._seen, self._limits, self._every = seen, limits, every
+    def __init__(self, seen: Mapping[str, SeenImage], limits: LiveLimits) -> None:
+        self._seen, self._limits = seen, limits
         self._reports: dict[tuple[str, str], IntensityReport] = {}
-        self._swaps: dict[tuple[str, str], tuple[ChannelFinding, ...]] = {}
 
     def about(self, image: str) -> tuple[LiveMessage, ...]:
         """Return the messages about ``image``, one of the images so far."""
@@ -129,24 +128,17 @@ class LiveChecks:
             if group not in self._reports:
                 self._reports[group] = _checked(same.values(), self._limits)
             found += _intensity(image, self._reports[group])
-            blank = {c for m in found if m.code in BLANK for c in m.about}
-            found += _swapped(image, self._channels(image, group, same.values()), blank)
+            found += _exchanged(image, self._identity)
         if own.sums is not None:
             found += _outlines(image, same, self._masks, self._limits)
         return (*found, *_not_compared(image, own, len(same), self._limits))
 
-    def _channels(
-        self, image: str, group: tuple[str, str], same: Iterable[SeenImage]
-    ) -> tuple[ChannelFinding, ...]:
-        """Return the channels that do not look like themselves, each image being one unit."""
-        if group in self._swaps:
-            return self._swaps[group]
-        only = None if self._every else Unit(*group, image)
-        planes = [s.summary for s in same if s.summary is not None]
-        found = image_findings(planes, self._limits.identity, only)
-        if self._every:
-            self._swaps[group] = found
-        return found
+    @cached_property
+    def _identity(self) -> ChannelIdentityReport:
+        """Which channels look like themselves, over every image, as a run finds it."""
+        planes = [s for s in self._seen.values() if s.summary is not None and not s.colour]
+        rows = (row for s in planes for row in s.qc)
+        return check_channel_identity((s.summary for s in planes), rows, self._limits.identity)
 
     @cached_property
     def _masks(self) -> MaskReport:
@@ -230,21 +222,20 @@ def _brightness(image: str, report: IntensityReport, blank: Sequence[str]) -> li
     return [LiveMessage(IMAGE_INTENSITY_OUTLIER, text, image, channels)]
 
 
-def _swapped(
-    image: str, found: Iterable[ChannelFinding], blank: Collection[str]
-) -> list[LiveMessage]:
-    """Return the message on channels of the image that look like each other's.
-
-    Both ways only: one channel that looks like another may just be dimmer.
-    """
-    findings, named = exchanged(found, image, blank)
-    if not findings:
-        return []
-    text = (
-        f"{_listed(named)} look swapped, compared with the other images of its condition and "
-        "repeat. Check the order of the channels and the filters before you go on."
-    )
-    return [LiveMessage(findings[0].code, text, image, named)]
+def _exchanged(image: str, report: ChannelIdentityReport) -> list[LiveMessage]:
+    """Return the message on two channels of the image that look like each other's."""
+    others = channel_words("others")[report.against]
+    return [
+        LiveMessage(
+            POSSIBLE_CHANNEL_SWAP,
+            f"{_listed(found.channels)} look exchanged, compared with the images of {others}. "
+            "Check the order of the channels and the filters before you go on.",
+            image,
+            found.channels,
+        )
+        for found in report.images
+        if found.image == image
+    ]
 
 
 def _outlines(

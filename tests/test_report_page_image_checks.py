@@ -39,7 +39,8 @@ def sample(seed, count=12):
     field = np.zeros((128, 128))
     for y, x in rng.uniform(5, 123, (count, 2)):
         field += np.exp(-((grid[:, None] - y) ** 2 + (grid - x) ** 2) / 60)
-    return 100 + 800 * np.clip(field, 0, 1) * grain
+    stains = np.array([800, 300])[:, None, None]  # two stains that can be told apart
+    return 100 + stains * np.clip(field, 0, 1) * grain
 
 
 def recorded(signal, seed=0):

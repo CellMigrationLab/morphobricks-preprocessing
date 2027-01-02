@@ -35,11 +35,13 @@ checks = { files = "an image file that cannot be read", size = "a difference in 
 
 [channels]
 title = "Are the channels tagged correctly?"
-gap = "one stain leaking into another channel"
-assumes.wells = """
-most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen."""
+gap = "one stain leaking into another channel, and an exchange made in the same way in every repeat"
+assumes = """
+most images of the other repeats have the right channel names. With two repeats that disagree, both can be
+named: this check cannot tell which one is right. Two stains that look alike, such as those of the endoplasmic
+reticulum and of RNA, can be exchanged without being named."""
 absent = "Channels: the images have only one, or are colour images, so none can be exchanged."
-checks = { images = "exchanged channels", wells = "a channel unlike itself in other wells or dishes" }
+checks = { images = "exchanged channels", wells = "a channel unlike itself elsewhere" }
 
 [steps]
 title = "Are the Z step and time step the same in all imaging units?"

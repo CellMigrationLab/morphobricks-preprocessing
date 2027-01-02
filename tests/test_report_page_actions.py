@@ -68,7 +68,7 @@ LOWER = " has a lower intensity than the other repeats in DNA, in every conditio
 def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     same = ChannelFinding(
         code="channel_unlike_others", unit=Unit("A", "day2", "single"), channel="DNA",
-        distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0),
+        own=0.0, nearest="ER", share=0.5,
     )  # fmt: skip
     other = replace(same, unit=Unit("A", "day1", "single"))
     report = ChannelIdentityReport(findings=(same, other))
@@ -285,13 +285,13 @@ def test_a_missing_pixel_size_and_a_saturated_image_have_their_cards(inputs):
 def test_a_possible_swap_is_never_explained_by_a_dim_repeat(inputs):
     swap = ChannelFinding(
         code="possible_channel_swap", unit=Unit("A", "day2", "single"), channel="DNA",
-        distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0), nearest="ER",
-        nearest_distance=0.5,
+        own=0.0, nearest="ER", share=1.0,
     )  # fmt: skip
-    report = ChannelIdentityReport(findings=(swap,))
+    back = replace(swap, channel="ER", nearest="DNA")
+    report = ChannelIdentityReport(findings=(swap, back))
     found = with_findings(inputs, intensity(DIM_DAY), report)
     assert "check of the channels" not in card(found, "day2").found
-    assert card(found, "DNA looks like ER in 1 of ")
+    assert card(found, "DNA and ER look exchanged in 1 of ")
 
 
 def test_repeats_are_counted_and_matched_by_their_declared_name(inputs, monkeypatch):
@@ -301,7 +301,7 @@ def test_repeats_are_counted_and_matched_by_their_declared_name(inputs, monkeypa
     monkeypatch.setattr(PageInputs, "repeat", lambda self, condition, folder: names[folder])
     same = ChannelFinding(
         code="channel_unlike_others", unit=Unit("B", "b2", "single"), channel="DNA",
-        distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0),
+        own=0.0, nearest="ER", share=0.5,
     )  # fmt: skip
     report = ChannelIdentityReport(findings=(same,))
     shown = card(with_findings(inputs, intensity(values), report), "Day2 has a lower intensity")

@@ -140,9 +140,9 @@ def warnings_summary(result: RunResult) -> str:
             lines.append(smaller)
     identity = result.channel_identity
     if identity is not None and not (identity.compared or identity.not_checked):
-        lines.append("Channel identity: no channel could be checked.")  # as the command line says
+        lines.append("Channel check: no channel could be checked.")  # as the command line says
     elif identity is not None:
-        lines.append(f"Channel identity: {_count(len(identity.findings), 'finding')}.")
+        lines.append(f"Channel check: {_count(len(identity.issues), 'warning')}.")
     if not lines:
         return ""
     lines.append(

@@ -216,11 +216,23 @@ CYX | CYX | header | 1 | 16
 
 ## Are the channels tagged correctly? ➖ Partly checked
 
-- Looked for and not found: exchanged channels.
+- There is one biological repeat: each channel image is compared with the images of all channels in the other wells or dishes, using its intensity and texture measures.
 
-- This check compares only the brightness of the channels. It misses most exchanges between two stains of similar brightness, so look at a few images of each repeat yourself.
+- The channel least like itself: DNA in DMSO, day1, 88%.
 
-- Not assessed: a channel unlike itself in other wells or dishes (fewer than 3 other wells or dishes of its pixel type have this channel); one stain leaking into another channel.
+- Looked for and not found: exchanged channels (16 of 16 images).
+
+- Not assessed: a channel unlike itself without looking like another (few images to compare with, or a condition in one repeat only); one stain leaking into another channel, and an exchange made in the same way in every repeat.
+
+**Legend: Similarity of each channel to itself in the other wells or dishes**
+
+How to read this
+
+For each image of a channel, the 10 most similar images are found among all channels in the other wells or dishes, by intensity and texture (equally many in each repeat; fewer when there are few images). The number is how many of them carry the same channel name: 100 %, the channel looks like itself there; 0 %, it looks like other channels. Each row is one well or dish. "Like" names the channel it looks like, where the check names it. Point at a square to see all the shares. No statistical test was performed.
+
+For a figure legend
+
+Similarity of each channel to itself in the other wells or dishes. Each channel image was compared with the images of all channels in the other wells or dishes, using intensity and texture measures, each divided by its standard deviation within a channel. The percentage of the 10 most similar images that carry the same channel name is displayed (mean of the images; darker squares indicate higher values). Each row is one well or dish (n = 16 fields of view per repeat, one biological repeat).
 
 DNA20 µm
 
@@ -240,13 +252,23 @@ For a figure legend
 
 Representative image of the drug condition. [Sample, staining] was imaged using [microscope, objective]. The DNA and Actin channels are displayed. The intensity display range was adjusted for each channel. Scale bar: 20 µm. Image selected from 8 fields of view, one biological repeat.
 
+This assumes: most images of the other repeats have the right channel names. With two repeats that disagree, both can be named: this check cannot tell which one is right. Two stains that look alike, such as those of the endoplasmic reticulum and of RNA, can be exchanged without being named.
+
 **Details**
 
-condition | biological repeat | well or dish | DNA | Actin
+**Dig into the numbers: the share of every channel among the most similar images, for each well or dish**
 
-DMSO | day1 | not described | there, not compared | there, not compared
+condition | biological repeat | well or dish | channel | DNA | Actin
 
-drug | day1 | not described | there, not compared | there, not compared
+DMSO | day1 | not described | Actin | 0% | 100%
+
+DMSO | day1 | not described | DNA | 88% | 12%
+
+drug | day1 | not described | Actin | 0% | 100%
+
+drug | day1 | not described | DNA | 100% | 0%
+
+Limits: the 10 nearest images; an exchange from 60% of them with the other's name, for both channels; unlike itself up to 10% with its own name.
 
 channel ID | declared name | names in the image headers
 
@@ -261,20 +283,6 @@ condition | biological repeat | technical repeat | channel IDs | header names | 
 DMSO | day1 | not described | DNA, Actin | none | 8
 
 drug | day1 | not described | DNA, Actin | none | 8
-
-### Not compared (4)
-
-condition | biological repeat | well or dish | channel | why
-
-DMSO | day1 | not described | Actin | fewer than 3 other wells or dishes of its pixel type have this channel
-
-DMSO | day1 | not described | DNA | fewer than 3 other wells or dishes of its pixel type have this channel
-
-drug | day1 | not described | Actin | fewer than 3 other wells or dishes of its pixel type have this channel
-
-drug | day1 | not described | DNA | fewer than 3 other wells or dishes of its pixel type have this channel
-
-Limits: distance over 3.5 robust deviations and a difference of at least 0.6 log units, references of at least 3 other wells or dishes, robust spread at least 0.2 log units; an exchange when two channels of a well or dish look like each other (2 times nearer each other; pairs within 0.5 of each other in strength are not told apart), or one is at distance 1 or less from another channel and 3 times nearer it than its own.
 
 ## Are the repeats of each condition alike? ➖ Not checked
 

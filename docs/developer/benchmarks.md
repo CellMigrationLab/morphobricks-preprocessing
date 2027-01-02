@@ -199,12 +199,15 @@ The estimate is an upper bound, so the one-tile file is refused although its rea
 32-bit; uncompressed, deflate, LZW, LZMA; six tilings): at most 0.81 of what `memory_beside`
 estimates beside the plane, and at most 0.67 of `READ_FACTOR` times `plane_read_pixels`.
 
-## Channel identity (`check_channel_identity`, three channels)
+## Channel check (`check_channel_identity`, three channels)
 
 | Units | Images per unit | Time | Traced |
 |---:|---:|---:|---:|
-| 72 | 10 | 74.5 ms (73.2–79.3) | 0.4 MiB |
-| 400 | 5 | 731 ms (712–793) | 2.1 MiB |
+| 72 | 10 | 244 ms (229–495) | 3.0 MiB |
+| 400 | 5 | 850 ms (822–873) | 8.9 MiB |
+
+Measured on 2 January 2027, with the comparison by nearest images. 2,016 images of five channels
+take 1.6 s, 20,160 take 13 s (at most 161 MB more memory).
 
 ## Histograms held by a run (#77, 22 December 2026)
 

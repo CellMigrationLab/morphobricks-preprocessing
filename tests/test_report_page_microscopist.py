@@ -21,7 +21,8 @@ from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_card import answer_lines, first_part, section_html
 from morphobricks_preprocessing.report_page_coverage import COVERED
 from morphobricks_preprocessing.report_page_design import named_projections
-from morphobricks_preprocessing.report_page_experiment import _units_table, steps_part
+from morphobricks_preprocessing.report_page_experiment import steps_part
+from morphobricks_preprocessing.report_page_findings import beside_swaps
 from morphobricks_preprocessing.report_page_illumination import _picture
 from morphobricks_preprocessing.report_page_imaging import counts_title, differs_within_only
 from morphobricks_preprocessing.report_page_mask_files import kind_cards
@@ -132,25 +133,24 @@ def test_a_repeat_that_differs_in_all_its_images_stays_a_finding(inputs):
     assert of_named_images(page) == {} and own_differences(page)
 
 
-def test_the_other_wells_of_an_exchanged_repeat_are_not_as_expected(inputs):
+def test_the_other_wells_of_an_exchanged_repeat_are_to_be_looked_at(inputs):
     values = {c: {"d1": [(1, 2)], "d2": [(1, 2)]} for c in "AB"}
     page = of_images(inputs, values)
     files = tuple(replace(f, channel_ids=("DNA", "AGP")) for f in page.manifest.files)
     page = replace(page, manifest=replace(page.manifest, files=files))
-    swap = ChannelFinding(
-        code="possible_channel_swap", unit=Unit("A", "d1", "single"), channel="DNA",
-        distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0), nearest="AGP",
-        nearest_distance=0.5, clear=True,
-    )  # fmt: skip
-    page = with_findings(page, page.findings.intensity, ChannelIdentityReport(findings=(swap,)))
-    asked, _ = _units_table(page)
-    assert asked.count("same repeat as the exchanged ones") == 2 and "<td>B</td>" in asked
+    unit = Unit("A", "d1", "single")
+    swap = tuple(
+        ChannelFinding("possible_channel_swap", unit, a, 0.0, b, 1.0)
+        for a, b in (("DNA", "AGP"), ("AGP", "DNA"))
+    )
+    page = with_findings(page, page.findings.intensity, ChannelIdentityReport(findings=swap))
+    assert beside_swaps(page) == {("B", "d1", "single")}
     (card,) = [a for a in actions(page) if a.about.code == "possible_channel_swap"]
     assert "look at them before you correct anything" in " ".join(card.steps[:3])
     assert "B / d1" in card.steps[1] and "d2" not in card.steps[1]
 
 
-def test_a_missing_channel_leads_the_list_and_is_said_in_two_sections(inputs):
+def test_a_missing_channel_leads_the_answer_of_its_section(inputs):
     first = inputs.manifest.files[0]
     files = tuple(
         replace(f, channel_ids=f.channel_ids[:1]) if f.labels == first.labels else f
@@ -160,8 +160,11 @@ def test_a_missing_channel_leads_the_list_and_is_said_in_two_sections(inputs):
     lost = first.channel_ids[1]
     body, _ = first_part(rows_of(page), True, len(files))
     assert f"{lost} is not in every repeat" in body.split('<p class="answer">')[0]
-    for key in ("imaged", "channels"):
-        assert f"{lost} is missing in some repeats." in " ".join(row_of(page, key).part.answer)
+    conditions = {f.labels[0] for f in files}
+    there = ", ".join(sorted(conditions - {first.labels[0]}))
+    said = f"{lost} is present in {len(conditions) - 1} of {len(conditions)} conditions ({there})."
+    assert answer_lines(row_of(page, "channels"))[0] == said
+    assert lost not in " ".join(answer_lines(row_of(page, "imaged")))
 
 
 @pytest.mark.parametrize(("shadow", "limit"), [(None, LIGHT_CORNER), (False, CORNER_LIMIT)])

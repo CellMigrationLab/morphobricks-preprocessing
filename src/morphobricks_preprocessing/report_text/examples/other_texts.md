@@ -8,10 +8,9 @@ number, and [image] for the value of that name.
 The findings: what was found, and what to do.
 
 - `one_thin`: 1 image with much less tissue than the others
+- `shift_identity`: 3 warnings of the check of the channels are about this channel too.
 - `unbalanced`: Unequal numbers of images: 3 to 3 for each [of], fewest in [names]
 - `unbalanced_most`: Unequal numbers of images: 3 to 3 for each [of], most in [names]
-- `only_channel_title`: 3 wells or dishes look different from the others
-- `exchanged_one_of`: Two of [channels] look exchanged
 - `missing_channel`: [channels] are not in every repeat
 - `missing_channel_steps.1`: If it was imaged there, check that the files were exported with all channels.
 - `missing_channel_steps.2`: If it was not, use this channel only where it exists.
@@ -21,13 +20,11 @@ The findings: what was found, and what to do.
 - `not_in_every_condition_note`: No action is needed if a repeat was not made for a condition.
 - `read_messages`: Each message in the Details says what to do about it.
 - `beside_swap`: The other wells of this repeat were probably imaged the same way: look at them before you correct anything ([places]).
-- `only_channel.found`: In 3 wells or dishes, the intensity and contrast differ from those of the others. The experiment is compared as a whole, so the condition itself can give this.
-- `only_channel.steps.1`: See the intensity of each condition in the section “Do the conditions differ within a repeat?”.
-- `exchanged.found`: In 3 wells or dishes, a channel looks more like another channel than like itself elsewhere. A nearly empty image can give this too.
+- `exchanged.found`: In 3 wells or dishes, each of two channels looks like the other one does elsewhere.
 - `exchanged.steps.1`: Open an image of each well or dish listed: does each channel show its stain?
 - `exchanged.steps.2`: If two channels are exchanged, correct the channel names in the description and run preprocessing again.
 - `exchanged.steps.3`: If they are right, look up whether the stain or the exposure differed there.
-- `unlike.found`: In 3 wells or dishes, a channel looks different from the same channel in the others.
+- `unlike.found`: In 3 wells or dishes, a channel looks like other channels do elsewhere, and not like itself. Few cells, bright debris or a strong treatment can give this too.
 - `unlike.steps.1`: Open an image of each well or dish listed: does the channel show its stain?
 - `unlike.steps.2`: If it does, look up whether the stain or the exposure differed there, or whether the condition itself changes the stain.
 
@@ -56,6 +53,19 @@ How a section says its answer, the first list, and what was not checked.
 - `microscope.repeat_less_sharp`: check the focus before each repeat.
 - `microscope.dark_slice`: check the shutter, the lamp or laser, and that the Z drive had time to settle.
 - `microscope.film_moves`: let the stage and the dish settle before the film, and use a drift correction if there is one.
+
+## channels.toml
+
+The section on the channels: which one is missing where, and how much each looks like itself elsewhere.
+
+- `present`: [channel] is present in [where].
+- `title`: How much each channel looks like itself elsewhere
+- `like`: , like [other]
+- `no_value.1`: not imaged
+- `more`: The first [most] of 3 rows. All values are in the data of this figure.
+- `not_compared_title`: Not compared (3)
+- `rows.1`: Each row is one biological repeat, and shows its well or dish that is least like itself
+- `map_legend`: **Similarity of each channel to itself in [others].** Each channel image was compared with the images of all channels in [others], using intensity and texture measures, each divided by its standard deviation within a channel. The percentage of the [k] most similar images that carry the same channel name is displayed (mean of the images; darker squares indicate higher values). [row]3.
 
 ## common.toml
 
@@ -104,7 +114,6 @@ Why a question was not looked at in every image, after "Not checked: ".
 - `zarr`: (OME-Zarr: make it in another program, such as Fiji)
 - `but_sums`: , unless all images are Z-stacks with the same number of slices
 - `no_sum`: the slices of a Z-stack could not be added up, most often for want of memory
-- `few_units`: there are too few wells or dishes to compare
 - `one_condition`: there is only one condition
 - `repeats_unknown`: the conditions within a repeat (the biological repeats are not described)
 - `none_compared.1`: the conditions within a repeat (no two conditions share a biological repeat, so conditions and repeats cannot be told apart)
@@ -127,7 +136,6 @@ Why a question was not looked at in every image, after "Not checked: ".
 - `no_count`: a mask file could not be counted
 - `tissue`: the share of tissue was not measured in every image
 - `only_one`: only one image: there is nothing to compare it with
-- `unjudged`: [channel] (it looks different in 3 of [total] wells or dishes, so its usual look is not known)
 - `focus_part`: the focus of some repeats (compared for 3 images only)
 - `numbers`: an unusual number of outlines in some images (compared in 3 of 3: [why])
 
@@ -195,10 +203,6 @@ What each section on the experiment shows: what was imaged, the files, the chann
 - `by_you`: you left it out
 - `chunks_no_warning`: Programs usually leave out empty regions: a part that is not stored reads as one fixed value (in a mask, the background). An interrupted copy or download also loses parts: if the image was copied, compare its number of files and bytes with the original's. This is not a warning: the smaller copy of the image in the same file holds nothing there either.
 - `run_notes`: What the run also noted
-- `unlike`: looks different
-- `differs`: differs, not judged
-- `beside_swap`: look: same repeat as the exchanged ones
-- `lacking`: [names] are missing in some repeats.
 
 ## figure_legend.toml
 
@@ -298,32 +302,23 @@ The pictures: the words over and under each, and the text for their figure legen
 The words of the channel check: its warnings by code, its limits and what was not checked. The command line prints them too, so they are plain ASCII. "Well or dish": one technical repeat.
 
 - `actions.possible_channel_swap`: Check the channel names of this well or dish (its channel order) against how its images were acquired. If they are exchanged, correct its channels in the experiment description and run again. Nothing was changed or blocked.
-- `actions.ambiguous_channel_swap`: Check the name of every channel listed for this well or dish against how its images were acquired: they look exchanged in more than one way the check cannot tell apart, so it names no pair. Once the acquisition shows which are exchanged, correct its channels in the experiment description and run again. Nothing was changed or blocked.
 - `actions.channel_unlike_others`: Look at the images of this well or dish in this channel: check its channel name and how the images were exported, and whether the stain, exposure or acquisition differed from the other wells or dishes. Nothing was changed or blocked.
 - `unchanged`: Nothing was changed or blocked.
 - `titles.possible_channel_swap`: Channels that look exchanged with another channel of their well or dish
-- `titles.ambiguous_channel_swap`: Channels that look exchanged in more than one way
-- `titles.channel_unlike_others`: Channels unlike the same channel of the other wells or dishes
-- `others.1`: the other wells or dishes of its condition
-- `others.2`: the other wells or dishes of the experiment (compared across conditions)
-- `swap`: In the well or dish [place], channels [a] and [b] look exchanged: compared with [others], its [a] looks like [b] (distance 3 to [a], 3 to [b]) and its [b] like [a] (distance 3 to [b], 3 to [a]).
-- `ambiguous`: In the well or dish [place], channels [channels] look exchanged in more than one way: compared with [others], [parts]. Several exchanges fit about equally well (within 3 times the usual spread), so none is named.
-- `ambiguous_part`: its [channel] looks like [alike] (distance 3 to [channel], [near])
-- `ambiguous_alike`: [alike] look alike in the other wells or dishes, which is why no pair can be chosen for [channel].
-- `like_another`: In the well or dish [place], channel [channel] does not look like [channel] in [others] but like [near], another channel of this well or dish ([distances]; limit 3).
-- `unlike`: In the well or dish [place], channel [channel] does not look like [channel] in [others]: its [words] differ ([distances]; limit 3).
-- `absent`: It looks like [near], a channel this well or dish does not have.
-- `nearest`: Nearest channel: [near].
+- `titles.channel_unlike_others`: Channels unlike the same channel elsewhere
+- `single_images`: Single images in which two channels look exchanged
+- `messages.possible_channel_swap`: In the well or dish [place], channels [channel] and [near] look exchanged: in [others], 12% of the images most like its [channel] are [near], and 12% of those most like its [near] are [channel].
+- `messages.channel_unlike_others`: In the well or dish [place], channel [channel] does not look like [channel] in [others]: 12% of the images most like it are [channel], and 12% are [near].
 - `none_checked`: no channel could be checked.
 - `none_checked_listed`: no channel could be checked (see the list of what was not checked).
-- `compared`: 3 channels of single wells or dishes compared:
-- `all_alike`: each looks like the same channel of the other wells or dishes.
-- `types_apart`: Wells or dishes of different pixel types were not compared with each other: [types].
-- `mixed_types`: its images have different pixel types ([types])
-- `all_zero`: every intensity of this channel is zero in [dtype] images
-- `not_every_image`: not every image of the well or dish has this channel
-- `negative`: it has negative intensities
-- `no_pixels`: no image of the well or dish has finite pixels in it
+- `compared`: 3 channels of single wells or dishes compared with [others]:
+- `all_alike`: each looks like itself there.
+- `one_channel`: there is no other channel to compare it with
+- `nowhere_else`: there is no image of this channel elsewhere to compare it with
+- `few`: only 3 images of this channel elsewhere (at least [least] are needed)
+- `negative`: its intensities are negative
+- `no_signal`: every pixel has the same value, or none has one
+- `no_texture`: the texture could not be measured (a very small image, or pixels without a value)
 
 ## illumination.toml
 
@@ -374,6 +369,7 @@ The checks of single images (image_checks.py): what each finding says, and why a
 - `reasons.few_outlines`: too few outlines to give a share
 - `reasons.not_available`: the measures were not recorded
 - `reasons.one_channel`: only one channel
+- `reasons.no_images_elsewhere`: too few images of its channels elsewhere to compare with
 - `reasons.no_content`: the run did not record what the file holds
 - `reasons.images_not_read`: read in an earlier run and not again in this one, so not compared with the new images
 - `reasons.other_image_size`: too small, too large or too few bright spots to compare with the images of another size
@@ -774,6 +770,7 @@ The questions of the report page, by the key of report_page_sections.SECTIONS: t
 - `groups.experiment`: Experiment and imaging units
 - `groups.images`: Problems with individual images
 - `groups.end`: End
+- `channels.checks.wells`: a channel unlike itself elsewhere
 - `steps.checks.z`: a difference in Z step or number of slices
 - `steps.checks.t`: a difference in time step or number of time points
 - `alike.checks.focus`: a repeat less sharp than the others
@@ -794,7 +791,6 @@ The questions of the report page, by the key of report_page_sections.SECTIONS: t
 The score written under the picture of an image a check names.
 
 - `at_zero`: [share] of the pixels at 0, in red
-- `doubt`: [channel] of [place]: 3 times the usual spread away from itself
 - `in_a_slice.high`: [share] of the pixels of one slice at the highest value, in red
 - `in_a_slice.zero`: [share] of the pixels of one slice at 0; a maximum projection does not show them
 

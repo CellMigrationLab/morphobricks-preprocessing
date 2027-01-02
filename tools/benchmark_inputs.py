@@ -126,6 +126,24 @@ def summaries(units: int, images: int, seed: int = 0) -> list:
     return found
 
 
+def qc_rows(found: list, seed: int = 0) -> list:
+    """Return image QC rows for ``found``: each measure varies by about 10 % in each channel."""
+    from morphobricks_preprocessing.image_qc import MEASURED, METRICS, ImageQc
+    from morphobricks_preprocessing.image_qc_table import QcRow
+
+    rng = np.random.default_rng(seed)
+    rows = []
+    for s in found:
+        labels = (s.condition, s.biological_repeat, s.technical_repeat, s.source_relative_path)
+        for n, channel in enumerate(s.channels, start=1):
+            measures = dict(
+                zip(METRICS, 0.1 * n * rng.lognormal(0, 0.1, len(METRICS)), strict=True)
+            )
+            qc = ImageQc(status=MEASURED, reasons=(), **measures)
+            rows.append(QcRow(("", "", "0", "0", *labels, "", channel), False, qc))
+    return rows
+
+
 def _summaries(units: int, images: int, seed: int) -> list:
     """Return the image summaries of ``units`` units of three channels (``uint16``).
 

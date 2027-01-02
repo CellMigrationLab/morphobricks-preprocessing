@@ -39,7 +39,7 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the map of the repeats, and every value behind it."""
     intensity, facts = inputs.findings.intensity, []
     if intensity is None or not intensity.summaries:
-        return Part(lead=say("lead"))
+        return Part(lead=(say("lead"),))
     details = repeat_strips(inputs, figures)
     left_out = left_out_note(inputs)
     details += note_html(left_out) if left_out else ""
@@ -82,7 +82,7 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     clear = f"{without} {most_text}".strip() if alone else ""  # else in the details
     details = (note_html(without) if without and not alone else "") + details
     shown = repeat_map(inputs)
-    return Part(tuple(facts), shown, details=details, clear=clear, lead=say("lead"))
+    return Part(tuple(facts), shown, details=details, clear=clear, lead=(say("lead"),))
 
 
 def _with_controls(inputs: PageInputs, how: Compared) -> str:
@@ -100,9 +100,9 @@ def conditions_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the map of the conditions within each repeat, and how each was imaged."""
     how = compared(inputs)
     told = say("conditions", one=how.one, other=how.other, pairs=_with_controls(inputs, how))
-    details, answer, lead = "", [], ""
+    details, answer, lead = "", [], ()
     if how.against:
-        lead = told[{"control": "lead_control", "pair": "lead_pair"}.get(how.name, "lead")]
+        lead = (told[{"control": "lead_control", "pair": "lead_pair"}.get(how.name, "lead")],)
     clear, shown = " ".join(setting_facts(inputs)), ""
     if imaging := imaging_table(inputs, condition_names(inputs)):
         details += f"<h3>{told['imaging']}</h3>{imaging}"
