@@ -1,6 +1,6 @@
 """The preprocessing report as one HTML page (``docs/developer/design/html-report.md``).
 
-:func:`render_report` turns one :class:`.report_page_model.PageInputs` into ``report.html``: the 18
+:func:`render_report` turns one :class:`.report_page_model.PageInputs` into ``report.html``: the 19
 questions of :data:`.report_page_sections.SECTIONS`, drawn by :mod:`.report_page_card`, the figures'
 specifications and the plotly.js bundle MorphoCoverage vendors (``report_assets/``), all inside the
 page. :func:`failure_page` is the short page written when the full one cannot be built. Pure apart
@@ -204,7 +204,7 @@ def _html(
     summary, seen = shown == "summary", [r for r in rows if r.shown]
     names = inputs.manifest.files
     compares = len({f.labels[0] for f in names}) > 1
-    first, every = first_part(rows, compares, len(names), linked=not summary)
+    first, every = first_part(rows, compares, len(names), not summary, inputs)
     left = unchecked_part(rows, unseen(inputs), linked=not summary)
     sections = {
         "first": plain_section("first", first + _left_out(inputs), every),

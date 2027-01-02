@@ -8,6 +8,36 @@ strip_few = """
  Red circles: images whose number of outlines is unlike the others. Point at one to see it."""
 unusual = "{image}, {mask}: {score}."
 usual = "Outlines of {name} per image, median (lowest to highest): {values}"
+on = "on"
+no_ratio = """
+No plot of the bright area for this mask. It needs several images with one slice and one time point, a
+clear stain, and outlines that follow the stain."""
+ratio = "bright area / outlined area, {mask} on {channel}"
+ratio_title = "Bright area divided by outlined area, {mask} on {channel}"
+ratio_value = "area of the {channel} channel above its own threshold, divided by the area inside the outlines"
+ratio_how = """
+About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do."""
+ratio_limit = """
+ The black line is the median of a condition. A condition is named when its black line is at the
+dashed line ({value:.1f}) or above."""
+ratio_limit_line = "limit {value:.1f}"
+ratio_no_limit = " No limit is drawn: in no condition do the outlines cover the stain, so none can be compared with it."
+pictures_title = "Segmentation of {mask}"
+pictures_how = ["""
+The image a check names is beside a typical image of the same repeat, or of another one when the repeat has
+none.""", """
+The image whose value is nearest to the median of the condition named, beside that of the condition with
+the lowest median. Look for bright objects without a line around them."""]
+pictures_middle = " The middle of each image is shown, enlarged."
+picture_ratio = "bright area / outlined area: {ratio:.1f}"
+picture_number = "{count} {n:outline/outlines}"
+beside = "A typical image"
+empty = "An image without outlines"
+number = "An unusual number of outlines"
+by_condition = "{DIG_INTO}: outlines in each condition"
+named_ratio = """
+{mask}: the bright area is {ratio:.1f} times the outlined area in {condition}. The limit is {limit:.1f} (lowest
+condition: {lowest}, {least:.1f})"""
 cut = "; the border cuts {share} of them."
 tissue_range = ["Tissue covers {low} to {high} of an image.", "Tissue covers {low} of the image."]
 condition = "condition"

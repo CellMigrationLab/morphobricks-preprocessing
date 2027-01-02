@@ -401,7 +401,8 @@ Each completed run publishes `report.html`, one self-contained page of 19 questi
   `report_page_causes`). The parts are in `report_page_experiment` (images, files, channels, steps),
   `report_page_alike` (repeats, conditions) with `report_page_repeat_map` (both maps) and `report_page_strips`
   (the images of each repeat), `report_page_illumination`, `report_page_images` (focus, signal,
-  unlike, twice), `report_page_film_checks`, `report_page_volumes`, `report_page_masks` and `report_page_outlined`
+  unlike, twice), `report_page_film_checks`, `report_page_volumes`, `report_page_masks`, `report_page_outlined`
+  and `report_page_together`
   (objects, tissue). `report_page_pair` draws the images any check names; `report_page_example` chooses the
   representative image, never one of those `report_page_single` names while there is another, `report_page_shots` and `report_page_mask_shots` the other pictures, and `report_page_pictures` reads them (a Z-stack as its
   maximum projection: `report_page_whole`). The plots are in

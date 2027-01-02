@@ -231,7 +231,7 @@ def test_the_report_shows_the_numbers_and_asks_to_check_them(tmp_path, calibrate
     picture = card[: card.index("</figure>")]
     assert "In Cores, look for dirt with a number, two cores with one number" in page
     assert "Look for tissue that is left out" in page
-    assert "each outline is one object, and every object has one" in page
+    assert "each outline is one object" in page
     assert [f">{n}</span>" in picture for n in (1, 2, 3, 4, 5, 6)] == [True] * 5 + [False]
 
 

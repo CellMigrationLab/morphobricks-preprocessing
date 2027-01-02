@@ -57,6 +57,8 @@ treatment can make more of them: decide before you count whether they should hav
 If every object has its outline, something else is bright (debris, haze, another structure): keep
 the masks.""",
 ]
+without = "{outer} without {inner}"
+alone_legend = "Outlines without a partner"
 alone_first = "The image with the largest share"
 alone_images = "The images with the largest share"
 alone_note = "Shown from {percent:g} % of the outlines of a condition."

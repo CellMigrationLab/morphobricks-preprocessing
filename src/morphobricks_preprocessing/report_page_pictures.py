@@ -44,8 +44,15 @@ from .masks import FOLDER, MaskFile, MaskInventory
 from .masks.labels import check_labels
 from .masks.window import open_mask_windows
 from .planes import plane_layout
-from .report_page_mask_shots import edge_window, follow_shots, middle, number_places, object_window
-from .report_page_model import LEFT_OUT, DrawnMask, PageInputs, Picture, Shot, scrub
+from .report_page_mask_shots import (
+    edge_window,
+    follow_shots,
+    mark_of,
+    middle,
+    number_places,
+    object_window,  # fmt: skip
+)
+from .report_page_model import LEFT_OUT, PageInputs, Picture, Shot, scrub
 from .report_page_room import stored
 from .report_page_size import pixel_micrometres
 from .report_page_whole import StackMaxima, plane_shown
@@ -82,10 +89,6 @@ MAX_PNG = 320_000
 MAX_TOTAL_PNG = 8_000_000
 """Bytes of all the pictures' PNGs at most: over its own limit, the page stores them smaller
 (:mod:`.report_page_room`)."""
-OUTLINES = ((255, 210, 60), (90, 220, 255), (255, 140, 255), (0, 170, 60))
-"""The outline colours (:data:`.report_page_mask_shots.COLOURS`): green for a colour image."""
-OUTSIDE = ((10, 60, 110), (0, 95, 20))
-"""Laid over what is outside a region (a binary mask): blue on grey, green on a colour image."""
 CUT = (128, 20, 0)
 """Laid over the pixels that are cut off (:attr:`.report_page_model.Shot.cut`): orange."""
 LEVELS = 31
@@ -350,18 +353,9 @@ def _same_folder(folder: str | Path | None, recorded: str | None) -> bool:
     return Path(folder).resolve() == Path(recorded)
 
 
-def _colour(mask: DrawnMask) -> tuple[int, int, int]:
-    """Return a mask's colour: its outline's, or the tint outside a region."""
-    if mask.region:
-        return OUTSIDE[mask.colour == len(OUTLINES) - 1]
-    return OUTLINES[mask.colour]
-
-
 def _picture(shot: Shot, read: _Read, limits: tuple[float, float] | None) -> Picture:
     """Return one shot's picture as it was read, whatever the bytes of its PNG."""
-    marks = [
-        Mark(found, _colour(m), m.region) for m, found in zip(shot.masks, read.labels, strict=True)
-    ]
+    marks = [mark_of(shot, m, found) for m, found in zip(shot.masks, read.labels, strict=True)]
     if shot.cut is not None:
         values = read.channels[0].reduced.values
         marks.append(Mark(values > 0 if shot.cut == 0 else values < shot.cut, CUT, True))
@@ -597,4 +591,4 @@ def read_pictures(
     return {s.key: pictures[s.key] for s in shots}
 
 
-__all__ = ["MAX_READS", "MAX_TOTAL_PNG", "OUTLINES", "read_follows", "read_pictures"]
+__all__ = ["MAX_READS", "MAX_TOTAL_PNG", "read_follows", "read_pictures"]

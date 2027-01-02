@@ -81,6 +81,8 @@ planes = " The planes are the time points or slices of {n} {n:image/images}."
 [marks]
 flagged = " Red circles indicate {ones} named by any check of this channel."
 few = " Red circles indicate {ones} unlike the others of their repeat."
+limit = " The dashed line indicates the limit from which a condition is named."
+middles = " The black lines indicate the median of each condition."
 marked = " ⚠ indicates repeats that differ from the others of their condition."
 blocks = " Squares represent planes read in parts."
 log = " Values are displayed on a logarithmic scale."

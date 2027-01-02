@@ -122,11 +122,18 @@ absent = "Masks: this run has none."
 checks = { files = "a mask file that does not fit its image", follow = "outlines that follow no channel" }
 
 [objects]
-title = "Are my objects outlined and whole?"
-gap = "merged, split and missing objects"
-assumes = "each outline is one object, and every object has one."
+title = "Does every object have an outline?"
+gap = "merged and split objects"
+assumes = "each outline is one object, and a stain covers about as much beyond its outlines in every condition."
 absent = "Outlines of objects: this run has no mask of objects."
-checks = { empty = "an image without outlines", missing = "a condition with missing outlines", partner = "objects without a partner", number = "an unusual number of outlines" }
+checks = { empty = "an image without outlines", missing = "a condition with missing outlines", number = "an unusual number of outlines" }
+
+[together]
+title = "How do the masks fit together?"
+gap = "whether two overlapping objects belong together in the sample"
+assumes = "an object belongs to the one that holds most of its pixels."
+absent = "Masks that fit together: this run has no images with two masks."
+checks = { partner = "many objects without a partner", circle = "masks that each lie inside one another" }
 
 [tissue]
 title = "Was the tissue found well?"

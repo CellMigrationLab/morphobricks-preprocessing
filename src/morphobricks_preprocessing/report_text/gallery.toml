@@ -2,7 +2,7 @@
 
 colour_image = "colour image"
 colour_stretched_display = "intensity display range set for each channel"
-grey_range = "grey range {low} to {high}"
+grey_range = "intensity display range {low} to {high}"
 no_scale_bar_pixel = "no scale bar: pixel size not known"
 more_left_out = "{n} more {n:picture was/pictures were} left out to keep the page small"
 not_shown = "Not shown: {reason}."

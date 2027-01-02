@@ -149,7 +149,8 @@ def test_the_saturation_table_starts_with_the_image_of_the_sentence(said):
 def test_one_object_of_a_film_is_said_to_count_at_each_time_point(said):
     shown = _plain(said(one_film)["objects"])
     assert "1 outline of Cells in the image" in shown
-    assert "an object seen at 10 time points counts 10 times" in shown
+    masks = _plain(said(one_film)["masks"])
+    assert "an object seen at 10 time points counts 10 times" in masks
 
 
 def _values(entry):

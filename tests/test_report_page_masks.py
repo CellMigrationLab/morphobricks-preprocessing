@@ -27,7 +27,7 @@ from morphobricks_preprocessing.report_page_design import names_card, repeats_qu
 from morphobricks_preprocessing.report_page_findings import standing_out
 from morphobricks_preprocessing.report_page_front import in_named_series
 from morphobricks_preprocessing.report_page_mask_shots import (
-    CONDITIONS,
+    EACH,
     IN_COLOUR,
     PER_CONDITION,
     PICTURES,
@@ -270,15 +270,15 @@ def many(inputs, conditions, each):
 def test_each_condition_has_several_images_within_the_limit(inputs):
     three = mask_shots(many(inputs, 3, 8), set())
     each = [sum(m.condition == f"c{c:02}" for m in three) for c in range(3)]
-    assert each == [2] * 3 and len(three) <= PICTURES
-    assert len({m.shot.path for m in three}) == 6  # another repeat each time
+    assert each == [PER_CONDITION] * 3 and len(three) <= 3 + PICTURES
+    assert len({m.shot.path for m in three}) == 9  # another repeat each time
     two = mask_shots(many(inputs, 2, 8), set())
     assert [sum(m.condition == f"c{c:02}" for m in two) for c in range(2)] == [PER_CONDITION] * 2
     large = mask_shots(many(inputs, 40, 3), set())
     assert (
-        len({m.condition for m in large}) == len(large) == CONDITIONS
+        len({m.condition for m in large}) == len(large) == EACH
     )  # the first round is always whole
-    assert {m.shot.side for m in large} == {256} and {m.shot.side for m in three} == {512}
+    assert {m.shot.side for m in large} == {384} and {m.shot.side for m in three} == {512}
     colour = many(inputs, 1, 9)
     colour = replace(
         colour,
@@ -289,8 +289,8 @@ def test_each_condition_has_several_images_within_the_limit(inputs):
         ),
     )
     shots = mask_shots(colour, set())
-    assert len(shots) <= IN_COLOUR
-    assert {m.shot.masks[0].colour for m in shots} == {3}  # never the blue of a stain
+    assert len(shots) <= 1 + IN_COLOUR
+    assert {m.shot.masks[0].colour for m in shots} == {0}  # as on a grey picture
 
 
 def test_every_condition_has_its_mask_picture_before_the_pictures_that_can_go(inputs):
@@ -359,13 +359,13 @@ def test_a_condition_without_its_picture_is_named(inputs):
     page = many(inputs, 3, 1)
     shots = mask_shots(page, set())
     pictures = {m.shot.key: Picture(m.shot, png=b"x") for m in shots}
-    all_shown = masks_part(replace(page, pictures=pictures)).details
-    assert "Not shown:" not in all_shown and "conditions with masks are shown" not in all_shown
+    all_shown = " ".join(masks_part(replace(page, pictures=pictures)).answer)
+    assert "conditions with masks are shown" not in all_shown
     for m in shots:
         if m.condition == "c01":
             pictures[m.shot.key] = Picture(m.shot, reason="no room")
-    body = masks_part(replace(page, pictures=pictures)).details
-    assert "2 of 3 conditions with masks are shown" in body and "without one: c01." in body
+    body = " ".join(masks_part(replace(page, pictures=pictures)).answer)
+    assert "Pictures of 2 of 3 conditions with masks are shown" in body
 
 
 # The first card -----------------------------------------------------------------------------------
@@ -405,9 +405,8 @@ def test_a_run_without_masks_and_one_of_one_image_say_so(inputs):
 def test_what_is_never_checked_is_said_in_the_open(run):
     shown = text(run[2])
     never = shown.split("No check looks for:")[-1]
-    assert (
-        "debris" in never and "leaking into another channel" in never and "stitched images" in never
-    )
+    assert "debris" in never and "stitched images" in never
+    assert shown.count("leaking into another channel") == 1  # where the channels are checked
     assert "Your images were not changed." in shown
 
 

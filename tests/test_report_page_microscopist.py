@@ -78,9 +78,6 @@ def test_only_what_ran_is_said_of_colour_images_and_of_one_image(inputs):
     colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
     assert coverage.bright(colour).parts == ("high",)
     assert "cut off at 0" not in " ".join(answer_lines(row_of(colour, "bright")))
-    light = next(s for s in SECTIONS if s.key == "light")
-    row = Row(light, warned=((1, Action("Uneven", "", (), About("x"))),), coverage=Coverage(1, 1))
-    assert ["whole repeats" in first_part([row], False, n)[0] for n in (1, 2)] == [False, True]
 
 
 def test_masks_in_a_circle_or_with_one_number_are_findings(inputs):

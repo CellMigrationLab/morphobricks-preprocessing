@@ -40,24 +40,24 @@ outlines, are compared: in how many is the difference in the same direction? 50 
 the chosen channel only. It chooses the channel shown and says nothing about the quality of the
 masks. Compared on reduced pixels, the first time point, and the middle of very large images."""
 pairs_title = "{DIG_INTO}: every mask against every channel"
-not_shown = " No picture of {lacking}: none of the masks can be shown there."
-conditions_left_out = """
- {n} of {masked} conditions with masks are shown, for want of room or because no picture could
-be made; without one: {without}."""
+not_shown = "No picture of {lacking}: none of the masks can be shown there."
+conditions_left_out = "Pictures of {n} of {masked} conditions with masks are shown."
+more_title = "The image these outlines follow least, and more images"
+look_part = """
+The middle of each image is shown, or the part around the nearest object where the middle holds no whole
+one; areas on the whole image."""
 look_objects = """
 Look for {objects} that are merged, split, missing or outlined on the background. If another channel
 shows their border better, judge them there."""
-above = "Its pictures are above, at the start of this section."
 drawn_on = """
-Drawn here: {each}. The description does not say from which channel {n:this mask was/these masks were} made, so the
-channel in which they stand out most is shown."""
+Each mask is drawn on the channel in which it stands out most: {each}. The description does not say from which
+channel {n:it was/they were} made."""
 drawn_on_one = "{mask} on {channel}"
 lines_title = "Segmentation of {masks} {where}"
 tint_title = "What {masks} leaves out {where}"
 where.doubt = "in the images a check names, then in one image of each condition"
 where.each = "in one image of each condition"
 where.one = "in one image"
-see_missing = "Missing outlines: see the next section."
 look_how = ["The tint is what the mask file leaves out.", """
 The lines are the outlines of the mask file, drawn on the channel named above the pictures. An
 outline that follows its object lies on its edge."""]
@@ -66,10 +66,8 @@ look_regions = "Look for tissue that is left out, and for background that is tak
 look_cores = """
 In {cores}, look for dirt with a number, two cores with one number, and one core with two
 numbers."""
-objects_shown_middle_image = "Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image."
-compared = " {compared:,} of {images:,} images were compared with their outlines"
+compared = "{compared:,} of {images:,} images were compared with their outlines"
 compared_all = "; the mask step compares them all."
-picture_range = "{legend} Each picture has its own display range."
 
 [empty]
 title = "No outline in any image: {empty}"

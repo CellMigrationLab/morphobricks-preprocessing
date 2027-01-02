@@ -16,29 +16,31 @@ compare = """
 Before you compare conditions: {each} can look like a difference between conditions, or hide one."""
 compare_all = "{n:this/each of these}"
 compare_some = "{n:,} of these"
-images = "{n:,} {n:image/images}"
+images_of = "{n:,} of {total:,} {total:image/images}"
 nothing_in = "Looked for and not found:"
-not_in = "Not checked, or only in part:"
+not_in = "Not assessed:"
 more_lines = "{n} more in the Details."
 table_columns = ["", "what was found", "section", "images", "can look like a difference between conditions"]
 yes_no = ["no", "yes"]
 notes_too = "The findings marked “note” are facts to know, not faults."
 note = "note"
 may_be_from = "may come from {n:number/numbers} {numbers}"
-whole_too = "The findings on whole repeats, conditions or the experiment concern more images."
 note_first = "Keep in mind:"
 microscope_title = "At the microscope:"
-in_sections = "Each section marked “Not checked” or “Partly checked” says what could not be checked, and why."
-all_done = "Every check of this page was made on every image. Each section says what its checks cannot see."
 never_title = "{NO_CHECK}"
-never = """
-debris, one stain leaking into another channel, seams and empty tiles of stitched images, the exposure
-and laser or lamp power, where on the plate the images were taken, and how much of the range of the detector the
-signal uses{unseen}."""
+never = [
+    "debris",
+    "seams and empty tiles of stitched images",
+    "where on the plate the images were taken",
+]
 absent = "Not in this run"
-limits = "What no check can tell"
+limits = "No check can tell:"
 
-most_unmade = "Most checks of single images were not made in this run."
+
+# What no check looks for that a section says itself ("Not assessed"), by its key.
+[never_of]
+alike = "the exposure, the laser or lamp power and the gain: these settings are not read from the files"
+bright = "how much of the range of the detector the signal uses"
 
 [named_images]
 none = "No single image is named by a check ({images})."

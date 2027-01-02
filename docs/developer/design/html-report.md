@@ -44,7 +44,7 @@ not checked?" are made from it, so nothing is listed twice.
 | # | Section (`key`) | On the page | Figure |
 |---|---|---|---|
 | 1 | What did I image? (`imaged`) | Conditions, repeats, images, channels, films and stacks | Images of each condition and repeat; one image in each channel |
-| 2 | What should I look at first? (`first`) | The warnings, the serious first, at most 8, each with a link | none |
+| 2 | What should I look at first? (`first`) | The warnings, the serious first, at most 8, each with a link, where it is and in how many images (`report_page_scope`); what was not assessed, and why | none |
 | 3 | Were all my images read, with the right size? (`read`) | Size in pixels and pixel size | none |
 | 4 | Are the channels tagged correctly? (`channels`) | What the check of wells or dishes, and that of single images, found | The channel in doubt beside a typical one, else one image in each channel |
 | 5 | Are the Z step and time step the same in all imaging units? (`steps`) | The steps | With a warning: the step of each well or dish |
@@ -61,6 +61,19 @@ not checked?" are made from it, so nothing is listed twice.
 | 16 | Are my objects outlined and whole? (`objects`) | | The outlines of each image, those named by a check in red |
 | 17 | Was the tissue found well? (`tissue`) | | The image with the least tissue beside a typical one |
 | 18 | What was not checked? (`unchecked`) | Each question not looked at in every image, and why; what no check looks for | none |
+| 6 | Are my repeats and conditions imaged alike? (`alike`) | Settings and background that differ | Each repeat against the others of its condition, in seven measures (`report_page_repeat_map`) |
+| 7 | Is the light even across the image? (`light`) | | The average image with the darkest corner |
+| 8 | Is every image in focus? (`focus`) | | The least sharp image beside a typical one, also without a warning |
+| 9 | Is the signal too bright or cut off? (`bright`) | | With a warning: the image cut off most, its cut pixels in orange |
+| 10 | Which images are unlike the others? (`unlike`) | | With a warning: the images beside a typical one |
+| 11 | Is any image there twice? (`twice`) | | With a warning: up to 5 pairs, side by side |
+| 12 | Are my films good from start to end? (`films`) | | With a warning: the brightness over time and three time points |
+| 13 | Are my Z-stacks complete? (`stacks`) | | none |
+| 14 | Do the masks belong to these images? (`masks`) | | One tab for each mask: its outlines on an image of each condition |
+| 15 | Does every object have an outline? (`objects`) | The value that decides and its limit; outlines in the middle image | One tab for each mask: with a finding, the image named beside the one it is compared with (`report_page_outline_pairs`); bright area / outlined area of each image, with its limit; the number of outlines of each image |
+| 16 | How do the masks fit together? (`together`) | Relationships, objects without a partner, hierarchy, objects with no parent | The hierarchy; with a finding, the image with most objects without a partner |
+| 17 | Was the tissue found well? (`tissue`) | | The image with the least tissue beside a typical one |
+| 18 | What was not checked? (`unchecked`) | What no check looks for or can tell; the questions without a section | none |
 | 19 | Which files, versions and settings were used? (`files`) | | none |
 
 `report_page_card.section_html` draws every section the same way: the question with its mark, the
@@ -174,7 +187,8 @@ size of the images (section 3b) when images differ.
 - **Z-stacks.** The table of the section on Z-stacks gives the height, the width, the size
   of a pixel and the distance between slices, where the manifest has them.
 - **Masks.** Outlines cut by the border (of all, not of the middle image), images or time points
-  without an outline, and objects without a partner are in the details of the section on objects.
+  without an outline are in the details of the section on outlines; objects without a partner in the
+  section on how the masks fit together.
 - **Imaging by condition.** A setting is named when two conditions share no value of it: this needs
   no limit. Image size, slices and time points count only when each condition has two images or more
   and one value: slides, cores and crops each have a size of their own. The background (the recorded low percentile) of a channel is named when all images of
@@ -427,10 +441,11 @@ named under the picture.
   single images names (`report_page_single`) come last, equal ones in the order of their paths; without measures the first by path is called an example. The same
   choice serves sections 1 and 4, the image of each condition and the first Z-stacks.
 - **Pictures of the masks** (`report_page_mask_shots`): up to 4 of masks that follow no channel and of the other masks of these images;
-  the first mask in one image of up to 24 conditions, at 512 px for up to 6 conditions, 384 px for up
-  to 12 and 256 px beyond; the card names the conditions without a picture; for each mask the image it follows least;
-  then the second mask and second and third images per condition, each round whole or not at all, up to
-  8 pictures (4 in colour, whose files are about four times larger, and one closer view).
+  every mask in the most representative image of each condition, up to 12 conditions for a mask and 24
+  pictures in all, each at 512 px for up to 6 conditions, 384 px for up to 12 and 256 px beyond; the section
+  names the conditions without a picture; for each mask the image it follows least; then second and third
+  images per condition, each round whole or not at all, up to 8 pictures more (4 in colour, whose files
+  are about four times larger, and one closer view).
   One mask per picture. Images of which a mask matches nothing are only in that card. The closer view of a region is taken at an edge of it (`edge_window`: the part nearest half inside).
 - **Channel of a mask:** no channel name is known to the page. A channel the description says the
   mask was made from comes first; else the one with the strongest contrast between inside and
@@ -458,13 +473,13 @@ named under the picture.
 - **Masks:** objects are outlined on the middle of the plane (at most 1,080 px, up to 512 shown),
   where single outlines can be followed; a region (a binary mask) is shown on the whole plane with
   a blue tint outside it, green on colour images, whose stains can be blue. Labels are sampled,
-  never averaged. A mask has one colour on the whole page. A refused mask, or one that is no
+  never averaged. Outlines are magenta, those of a second mask in the same picture yellow (`report_page_mask_shots.OUTLINES`), each 1/200 of the long side of the picture wide (at most a quarter of the thickness of the objects, 2 pixels at least), outside the object and, from 3 pixels, with a dark edge. Where a typical object is under 10 pixels wide, the middle of the image is shown. A refused mask, or one that is no
   longer the file the run recorded, is never drawn. One whose check on record is only older than
   the run is drawn, and its card asks for the mask step alone.
 - **Scale bar** on each picture whose image has a pixel size (1, 2 or 5 times a power of ten, in µm);
   without one, the caption says so. The channel names are laid over the picture too, on one line with
   a dark band (cut with "..." when too long, whole on hover), with the colour of each in a merged
-  picture (cyan, magenta and yellow, never red beside green; two channels: cyan and magenta), and the caption gives the grey range, also of a Z-stack's (#718). They are part of the
+  picture (cyan, magenta and yellow, never red beside green; two channels: cyan and magenta), and the caption gives the intensity display range, also of a Z-stack's (#718). They are part of the
   page, not of the picture: sharp at any size and readable by a screen reader. The links PDF and PNG
   draw them into the file they save.
 - **Fixed limits:** 160 reads (channels, masks, and 2 per image under `verify_content`); at most

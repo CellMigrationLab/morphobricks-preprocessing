@@ -31,6 +31,8 @@ _TIME = re.compile(r"(?<![^\W_])(?:frame|time|t)[_\-. ]?(\d+)(?![^\W_])", re.IGN
 """A time point in an image's name, such as ``embryo1_t051``, ``frame07`` or ``time 3``."""
 _SLICE = re.compile(r"(?<=[_\-. ])z(\d+)(?=[_\-. ]|$)", re.IGNORECASE)
 """A slice in an image's name, such as ``embryo1_z07``."""
+BLUR_IN_PART = say("blur_in_part")
+"""What the section on the focus says itself, when the page has it."""
 SERIES = 3
 """Images whose names differ only in the time point (or slice), from which they are one recording
 (or Z-stack)."""
@@ -154,7 +156,7 @@ def in_named_series(inputs: PageInputs) -> set[str]:
 
 def unseen(inputs: PageInputs) -> list[str]:
     """Return what no check looks at in the images of this run."""
-    found = [say("blur_in_part")]
+    found = [BLUR_IN_PART]
     if any(f.t_count > 1 for f in inputs.manifest.files):
         found.append(say("blurred_times"))
     if is_projection(inputs):

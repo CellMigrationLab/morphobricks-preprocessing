@@ -157,11 +157,10 @@ def _about(inputs: PageInputs, entries: Sequence[Mapping]) -> About:
     The groups are the check's (:func:`.illumination.illumination_data`): the images of one
     repeat and size that have the channel, Z-stacks kept in 3-D apart (never assessed).
     """
-    conditions = [
-        f.labels[0] for f in inputs.manifest.files if any(is_in(inputs, f, e) for e in entries)
-    ]
+    mine = [f for f in inputs.manifest.files if any(is_in(inputs, f, e) for e in entries)]
+    conditions, within = (tuple(f.labels[0] for f in mine), tuple(f.relative_path for f in mine))
     channels = tuple(entry["channel"] for entry in entries)
-    return About("uneven_light", channels=channels, conditions=tuple(conditions))
+    return About("uneven_light", channels=channels, conditions=conditions, within=within)
 
 
 def is_in(inputs: PageInputs, file: FileEntry, entry: Mapping) -> bool:

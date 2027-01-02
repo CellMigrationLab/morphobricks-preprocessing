@@ -46,7 +46,8 @@ def _figures(page: str) -> list[dict]:
 
 def test_the_data_shows_sizes_sources_dimensions_and_acquisitions(run):
     page = _page(run.output)
-    for heading in ("Pixel sizes", "Dimensions", "Channels of the files, in stored order"):
+    assert "<th>height × width (pixels)</th><th>pixel size X</th>" in page
+    for heading in ("How the images are stored", "Channels of the files, in stored order"):
         assert f"<h3>{heading}</h3>" in page
     assert "Pixel size of X and Y recorded" in page
 

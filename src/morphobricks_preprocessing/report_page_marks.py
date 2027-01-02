@@ -59,6 +59,11 @@ def figure_html(plot: str, legend: str, table: str = "", data: str = "") -> str:
     return f'<div class="figure-block"{held}>{plot}{legend}<p class="tools"></p></div>'
 
 
+def saved_html(name: str, data: str) -> str:
+    """Return the line called ``name`` with a link to save values (CSV) that the page only holds."""
+    return f'<p class="tools saved" data-csv="{esc(data)}">{esc(name)}: </p>'
+
+
 def text_mark(x: float, y: float, text: str, anchor: str = "middle", kind: str = "") -> str:
     """Return a text at a place of the plot."""
     style = f' class="{kind}"' if kind else ""
@@ -108,6 +113,7 @@ __all__ = [
     "key_html",
     "number",
     "rule",
+    "saved_html",
     "shortened",
     "svg_html",
     "text_mark",

@@ -144,8 +144,10 @@ def gallery(items: Sequence[Shown], kind: str = "") -> str:
     return body + folded(say("more_left_out", n=len(absent)), list_html(names))
 
 
-def pictures_figure(items: Sequence[Shown], legend: str) -> str:
+def pictures_figure(items: Sequence[Shown], legend: str, kind: str = "") -> str:
     """Return pictures as one figure: its ``legend``, and one link of each kind to save it whole.
+
+    ``kind`` as for :func:`gallery`.
 
     The values to save are what each picture shows: its file, channel and display range.
     """
@@ -154,7 +156,7 @@ def pictures_figure(items: Sequence[Shown], legend: str) -> str:
         for i in items
         if (p := i.picture) is not None and p.png is not None
     ]
-    shown = gallery(items)
+    shown = gallery(items, kind)
     return figure_html(shown, legend, data=csv_text([say("columns"), *rows])) if rows else shown
 
 

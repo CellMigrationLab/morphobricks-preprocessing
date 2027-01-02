@@ -42,11 +42,14 @@ def test_a_picture_names_its_channels_and_its_grey_range():
     one = Picture(Shot("k", "a.tif", ("D<NA",)), png=b"x", low=12.0, high=3400.5)
     shown = picture_html(Shown(one, "a"))
     assert '<span class="channel">D&lt;NA</span>' in shown
-    assert "grey range 12 to 3,400" in shown
+    assert "intensity display range 12 to 3,400" in shown
     wide = picture_html(Shown(replace(one, low=6621.0, high=50730.0), "a"))
-    assert "grey range 6,621 to 50,730" in wide  # the page's own number(), no exponent
+    assert "intensity display range 6,621 to 50,730" in wide  # the page's own number(), no exponent
     colour = picture_html(Shown(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a"))
-    assert "cyan: DNA · magenta: ACTIN · yellow: ER" in colour and "grey range" not in colour
+    assert (
+        "cyan: DNA · magenta: ACTIN · yellow: ER" in colour
+        and "intensity display range 1" not in colour
+    )
     slide = picture_html(Shown(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a"))
     assert '<span class="channel">colour image</span>' in slide
     assert "intensity display range set for each channel" in slide
@@ -86,7 +89,7 @@ def test_the_legend_of_pictures_names_only_what_is_drawn():
     )
     outlined = _shown("ctrl", across=None, masks=(DrawnMask("cells", "m.tif", False, 1),))
     one = pictures_legend("One image", [outlined])
-    assert "The light blue lines highlight the outlines of cells." in one and "order" not in one
+    assert "The yellow lines highlight the outlines of cells." in one and "order" not in one
     assert "No scale bar: there is no size in micrometres." in one
     slide = Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x")
     colour = pictures_legend("A slide", [Shown(slide, "ctrl")])

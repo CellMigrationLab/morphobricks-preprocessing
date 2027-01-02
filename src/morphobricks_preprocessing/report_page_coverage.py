@@ -347,13 +347,26 @@ def objects(inputs: PageInputs) -> Coverage:
     seen, unmade = [m for m in outlined(inputs, names) if m.covers and m.ratios], []
     if left := not_compared(inputs, names, whole=False):
         unmade.append(left)
-    number, pairs = image_checks(inputs).outline_number, inputs.masks.relationships.relationships
+    number = image_checks(inputs).outline_number
     if number.checked < len(done):
         why_not = "; ".join(not_checked_texts(number))
         some = say("numbers", n=number.checked, total=len(masked), why=why_not)
         unmade.append(some if number.checked else say("no_numbers", why=why_not))
-    parts = _made(empty=len(done), missing=len(seen), partner=len(pairs), number=number.checked)
+    parts = _made(empty=len(done), missing=len(seen), number=number.checked)
     return Coverage(len(done), len(masked), tuple(why), parts=parts, unmade=tuple(unmade))
+
+
+def together(inputs: PageInputs) -> Coverage:
+    """Count the images with two masks or more: only these can say how masks fit together."""
+    masks = Counter(f.image for f in {(f.image, f.mask_id): f for f in inputs.masks.files}.values())
+    total = sum(n > 1 for n in masks.values())
+    if len(inputs.masks.declared) < 2 or not total:
+        return Coverage(0, 0)
+    report = inputs.masks.relationships
+    if report is None:
+        ran = inputs.masks.written_by_mask_step
+        return Coverage(0, total, (OTHER_MASKS if ran else NOT_YET,))
+    return Coverage(total, total, parts=_made(partner=len(report.relationships), circle=True))
 
 
 def tissue(inputs: PageInputs) -> Coverage:
@@ -382,6 +395,7 @@ COVERED = {
     "stacks": stacks,
     "masks": masks,
     "objects": objects,
+    "together": together,
     "tissue": tissue,
 }
 """How much of the run was looked at, by the ``key`` of the section."""
