@@ -29,7 +29,7 @@ One [output folder](docs/advanced/outputs-and-quality-control.md) beside the exp
 **Python:** with Python 3.11 to 3.14 and Git:
 
 ```bash
-python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.13.0a1"
+python -m pip install "morphobricks-preprocessing @ git+https://github.com/CellMigrationLab/morphobricks-preprocessing.git@v0.13.0a2"
 ```
 
 This registers the twelve example images that come with the package:

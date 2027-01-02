@@ -57,7 +57,7 @@ my_experiment/                  experiment
 Use the order your folders already have; nothing is moved or renamed.
 
 - **Condition first** (the default): condition / biological repeat / technical repeat. All examples below use it.
-- **Repeat first** (in the next release): biological repeat / condition / technical repeat, for example one folder per experiment day. Choose it when you register the dataset: **Order of the folders** in the notebook, or `--folder-order repeat_first` on the command line.
+- **Repeat first**: biological repeat / condition / technical repeat, for example one folder per experiment day. Choose it when you register the dataset: **Order of the folders** in the notebook, or `--folder-order repeat_first` on the command line.
 
 <details>
 <summary><strong>Example with the repeat first</strong></summary>

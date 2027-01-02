@@ -103,9 +103,6 @@ original images no longer align. Make or check the masks on the copies.
 
 ## The image bank
 
-In the next release: masks in the image bank, OME-NGFF 0.5 and the notebook's button. Version
-0.13.0a1 writes OME-Zarr copies of the images only.
-
 An image bank is one folder that holds a compressed copy of all your images and the outlines of
 your objects (your masks). You make it before the run, and the run works on it instead of on your
 original files. It is optional.

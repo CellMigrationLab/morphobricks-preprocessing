@@ -6,6 +6,76 @@ The design is [`docs/design-v0.4.md`](docs/developer/design-v0.4.md), imported u
 are in [docs/plan.md](docs/developer/plan.md) §12. (The v0.3 to v0.4 migration guide was removed in
 v0.5.1: no run before v0.5.1 is read.)
 
+## v0.13.0a2 (2027-01-02)
+
+An alpha, for testing with the other bricks. The report page is repaired, the biological repeat can be the first folder, OME-Zarr copies are compressed, and you can work on an image bank. No histogram, normalization or image quality value changes, and no dependency pin.
+
+### In short
+
+- **Report page**: no empty reasons, every sentence names a table or section that is on the page, and
+  the warning marks agree with the findings (#1002).
+- **Folders**: repeat / condition is read as well as condition / repeat. You state the order; nothing
+  is moved or renamed (#999).
+- **OME-Zarr copies**: one form is written, OME-NGFF 0.5, compressed without loss. Writing it needs
+  the `zarr` extra with zarr 3. The older form 0.4 is still read (#1001).
+- **Image bank** (optional, off unless you ask for it): one folder with a compressed copy of your
+  images and the outlines of your objects. The results are the same as on the original files (#1003).
+- **Guides**: repaired after two readers tried them, with a new page of every output column (#1004).
+
+### What to run again
+
+- Every earlier run on OME-Zarr images.
+- An earlier run whose report page you want in the repaired form.
+- An experiment with the repeat first that was described before: its repeats were read as conditions.
+  Describe it into a new output folder with the order `repeat_first`.
+
+### Known gaps
+
+- Cell pictures in MorphoCoverage, and full-size pictures in some other bricks, do not read runs on
+  OME-Zarr images yet, so not on an image bank either. Use the original files when you need them.
+- The image bank was not tried by hand in napari, Fiji or Google Colab, nor on a network drive.
+- `convert-mask` does not read masks in an image bank yet.
+- Not run for this alpha: the notebooks by hand in Google Colab, in JupyterLab and with Cellpose on a
+  graphics card.
+
+### Added
+
+- Image bank: one folder beside your experiment with a compressed copy of all images, and the outlines of your objects. Make it before the run (`convert --store ome-zarr`, or **Work on an image bank** in the notebook), then describe and run it as your experiment. The run copies the masks of your masks folder into it, and then reads only the image bank. The results are the same as on the original files. Runs with other settings share one image bank, and a mask that changed is copied again. `convert` says how much space it takes at most.
+- Folders can have the biological repeat first: repeat / condition / technical repeat (optional), as
+  well as condition / repeat. State it when you describe the experiment: **Order of the folders** in
+  the notebook, `describe --folder-order repeat_first`, or `scan_dataset(..., folder_order="repeat_first")`.
+  It is kept in `folder_order.toml` in the output folder, and nothing is moved or renamed. When the
+  names look like the other order, the check says so and shows both readings
+  (`folder_order_unsure`); it never changes the order.
+
+### Changed
+
+- The notebook writes the image bank beside the experiment (`<experiment>_image_bank`), no longer into the folder `ome_zarr` of the output folder.
+- OME-Zarr images can be copied or moved by any means: the time of their folder no longer counts, and a folder of copies is checked by its content only. Earlier runs on OME-Zarr images must be run again.
+- The documentation was repaired after a check by two readers: a page of every column of the output
+  tables ([Output tables](docs/output-tables.md)), a start for people who do not program, how to
+  export microscope formats, a shorter guide to the report page with the names the page uses, and
+  one row of intensities per image in Python.
+- OME-Zarr copies (`convert --store ome-zarr`, the notebook's box) are now written as OME-NGFF 0.5, compressed without loss: they take about the space of losslessly compressed TIFF files (images stored as JPEG grow several times), and an image is one file of pixels. The pixel values are the same. Writing them now needs the `zarr` extra with zarr 3 and a recent numcodecs; without them the command says so and writes nothing. OME-NGFF 0.4 images are still read. Copies made by an earlier version stay usable; convert into a new folder to make new ones.
+- OME-Zarr copies have their axes in the order OME-Zarr requires: time, channel, then space. The copy of a `ZCYX` stack is now `CZYX`; the commands that `convert` prints give the roles.
+
+### Fixed
+
+- The report page no longer gives an empty reason ("The reason: ."), and a sentence that sends you to
+  a table or a section names one that is on the page. Films of Z-stacks saved as one file per time
+  point say that they are not followed over time.
+- A repeat that differs only because of images that are already named is no longer bold, marked with
+  a warning sign or listed as "flagged: yes". The warning sign of a mask tab comes only from the
+  findings of that section, and the map of all images opens on the channel in which the first image
+  named is shown.
+- The saturation table starts with the image its sentence names. A check that was not made shows no
+  "flagged: 0 images".
+- The page says where the brightness is a sum of slices and that the objects of a film are added up
+  over its time points. Lengths are in µm, an axis without a name is shown as `?`, and the
+  codes of warnings are out of the explanations.
+- Every graph of values starts at 0, the measures such as the Otsu threshold too (not a log scale).
+- A check that found nothing always reads **Nothing found** (before, sometimes "Nothing to check").
+
 ## v0.13.0a1 (2027-01-01)
 
 An alpha, for testing with the other bricks. The report page asks 18 questions about your images and flags what to check. `report_findings.json` has version 2: programs that read it need their update to this version. No histogram, normalization or image quality value changes, and no dependency pin. Not run for this alpha: the notebooks by hand in Google Colab, in JupyterLab and with Cellpose on a graphics card.
