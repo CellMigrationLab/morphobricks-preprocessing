@@ -149,7 +149,7 @@ def test_run_prints_the_intensity_checks(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "Intensity checks: 9 images checked: " in out
     assert (
-        "Limits: images more than 3 times as far from the others of their repeat as the usual"
+        "Limits: images more than 2.5 times as far from the others of their repeat as the usual"
         in out
     )
     assert "Images unlike the others of their biological repeat (image_unlike_others" in out

@@ -238,7 +238,7 @@ def test_an_image_with_other_content_is_named_with_its_value_and_a_usual_one(tmp
     result, values = image_checks(inputs).unlike, inputs.findings.intensity.unlike
     flag, own = result.flags[0], values["ctrl/r1/d1/full.tif"]
     assert flag.images == ("ctrl/r1/d1/full.tif",) and result.checked == len(values) == len(images)
-    assert (flag.score, flag.channel) == (own.value, own.channel) and own.value > result.limit == 3
+    assert (flag.score, flag.channel) == (own.value, own.channel) and own.value > result.limit == 2.5
     near = {p: v.channels[own.channel] for p, v in values.items() if p.startswith("ctrl/r1/")}
     assert flag.typical == min(near, key=near.get)
     warned = [i for i in inputs.findings.intensity.warnings if i.code == "image_unlike_others"]
