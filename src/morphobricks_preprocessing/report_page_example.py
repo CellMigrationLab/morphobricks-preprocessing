@@ -11,7 +11,7 @@ from bisect import bisect_left
 from collections import defaultdict
 from statistics import mean, median
 
-from .image_groups import measured
+from .image_groups import distances, measured
 from .image_qc import METRICS
 from .manifest_files import FileEntry
 from .report_page_model import PageInputs
@@ -40,7 +40,7 @@ def _distances(inputs: PageInputs, flagged: set[str]) -> dict[str, float]:
         columns += [(condition, values) for (condition, _), values in joined.items()]
     for condition, values in columns:
         middle = median([v for p, v in values.items() if p not in flagged] or values.values())
-        away = {path: abs(value - middle) for path, value in values.items()}
+        away = distances(values, middle)
         order = sorted(away.values())
         for path in images[condition]:
             near = path in away

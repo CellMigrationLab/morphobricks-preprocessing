@@ -7,6 +7,7 @@ import pytest
 
 from morphobricks_preprocessing import report_page_example as example
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
+from morphobricks_preprocessing.image_groups import typical_of
 from morphobricks_preprocessing.inspection_display import _mixed
 from morphobricks_preprocessing.report_kit_save import SAVE_SCRIPT
 from morphobricks_preprocessing.report_kit_style import CSS
@@ -54,6 +55,13 @@ def test_the_example_lies_nearest_to_the_median_in_all_channels(inputs, monkeypa
     assert example.why_shown(page, "c") == example.REPRESENTATIVE
     large = {path: (x * 1000, y) for path, (x, y) in values.items()}
     assert chosen(inputs, monkeypatch, large)[1] == order
+
+
+def test_of_two_images_the_first_is_shown_on_every_computer(inputs, monkeypatch):
+    # Equally far from their median; as computed, 0.1 is farther by 1e-16.
+    assert abs(0.1 - 0.4) != abs(0.7 - 0.4)
+    assert chosen(inputs, monkeypatch, {"a": (0.1,), "b": (0.7,)})[1] == ["a", "b"]
+    assert typical_of({"a": 0.1, "b": 0.7}) == "a"
 
 
 def test_a_named_image_is_the_example_only_without_another(inputs, monkeypatch):
