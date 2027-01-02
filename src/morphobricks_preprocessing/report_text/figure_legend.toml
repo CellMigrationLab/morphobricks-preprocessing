@@ -100,8 +100,8 @@ condition = """
 mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat."""
 control = """
 **Differences between each condition and its control within each biological repeat in the {channel} channel.** For each
-measure, the mean of the images of a condition was divided by the mean of the images of its control in the same
-biological repeat."""
+measure, the mean of the images of a condition was divided by the mean of the images of its control ({other}) in
+the same biological repeat."""
 pair = """
 **Difference between {one} and {other} within each biological repeat in the {channel} channel.** For each measure, the
 mean of the images of {one} was divided by the mean of the images of {other} in the same biological repeat."""

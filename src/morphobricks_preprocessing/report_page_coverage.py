@@ -9,7 +9,7 @@ own: :func:`coverage_of`. Pure.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import replace
 
 from morphobricks_normalization.issues import (
@@ -43,6 +43,7 @@ from .report_page_moves import followed
 from .report_page_objects import NOT_YET, OTHER_MASKS, object_counts, stack_counts
 from .report_page_order import in_order
 from .report_page_outlines import not_compared, outlined
+from .report_page_repeat_map import without_ratio
 from .report_page_repeats import controls, other_conditions
 from .report_page_repeats import coverage as repeats_compared
 from .report_page_slices import counted
@@ -177,6 +178,31 @@ def alike(inputs: PageInputs) -> Coverage:
     return replace(found, parts=_made(brightness=1, focus=focus.checked, order=order), unmade=left)
 
 
+def _not_compared(inputs: PageInputs, places: Sequence[tuple[str, str]]) -> list[str]:
+    """Return the conditions of ``places`` the map cannot compare, each with the reason."""
+    if undescribed_repeats(inputs) or not repeats_by_condition(inputs):
+        return [say("repeats_unknown")]
+    compared, control, left = other_conditions(inputs), controls(inputs), []
+    asked = [p for p in places if not control or p[0] in control]
+    some = {condition for condition, _ in compared}
+    alone = {
+        c: say("some_repeats", name=inputs.condition(c)) if c in some else inputs.condition(c)
+        for c, _ in (p for p in asked if p not in compared)
+    }
+    if not compared:
+        left.append(say("none_compared")[bool(control)])
+    elif alone:
+        left.append(say("without", names=named([*alone.values()]))[bool(control)])
+    marked = {*control, *control.values()}
+    unmarked = [inputs.condition(c) for c in dict(places) if c not in marked]
+    if control and unmarked:
+        left.append(say("no_control", names=named(unmarked)))
+    if dashes := without_ratio(inputs, compared):
+        where = "; ".join(f"{measure} ({named(of)})" for measure, of in dashes.items())
+        left.append(say("not_above_zero", where=where))
+    return left
+
+
 def conditions(inputs: PageInputs) -> Coverage:
     """Count the images whose recorded settings were compared between the conditions.
 
@@ -186,15 +212,7 @@ def conditions(inputs: PageInputs) -> Coverage:
     total, several = len(inputs.manifest.files), len({c for c, _ in places}) > 1
     if not several:
         return Coverage(0, total, (say("one_condition"),))
-    compared, control, left = other_conditions(inputs), controls(inputs), []
-    alone = [p[0] for p in sorted(places - compared.keys()) if not control or p[0] in control]
-    if undescribed_repeats(inputs) or not repeats_by_condition(inputs):
-        left.append(say("repeats_unknown"))
-    elif not compared:
-        left.append(say("no_shared_repeat"))
-    elif alone:
-        names = named([*dict.fromkeys(map(inputs.condition, alone))])
-        left.append(say("without", names=names)[bool(control)])
+    left = _not_compared(inputs, sorted(places))
     if some := unmeasured(inputs):
         left.append(some)
     elif inputs.findings.intensity is None:

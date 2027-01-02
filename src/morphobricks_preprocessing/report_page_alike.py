@@ -13,12 +13,12 @@ from morphobricks_normalization.issues import REPEAT_SHIFT_NOT_ASSESSABLE
 from ._report_text import texts
 from .image_checks import image_checks, not_checked_texts
 from .report_kit import folded, list_html, note_html
-from .report_page_design import by_reason, left_out_note, undescribed_repeats
-from .report_page_imaging import condition_names, imaging_table, setting_facts
+from .report_page_design import by_reason, in_conditions, left_out_note, named, undescribed_repeats
+from .report_page_imaging import backgrounds, condition_names, imaging_table, setting_facts
 from .report_page_model import PageInputs, Part
 from .report_page_one_image import of_named_images, one_image_text, own_differences, own_shifts
 from .report_page_plots import Figures
-from .report_page_repeat_map import compared, condition_map, largest_ratio, repeat_map
+from .report_page_repeat_map import Compared, compared, condition_map, largest_ratio, repeat_map
 from .report_page_repeats import (
     comparisons_table,
     fold_text,
@@ -85,14 +85,24 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     return Part(tuple(facts), shown, details=details, clear=clear, lead=say("lead"))
 
 
+def _with_controls(inputs: PageInputs, how: Compared) -> str:
+    """Return each control with the conditions compared with it, in words; empty without one."""
+    found: dict[str, dict[str, None]] = {}
+    for (condition, _), others in how.against.items():
+        found.setdefault(others[0][0], {})[inputs.condition(condition)] = None
+    return "; ".join(
+        say("with_control", names=in_conditions([*names]), control=inputs.condition(control))
+        for control, names in found.items()
+    )
+
+
 def conditions_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the map of the conditions within each repeat, and how each was imaged."""
     how = compared(inputs)
-    told, details, answer = say("conditions", one=how.one, other=how.other), "", ()
-    lead = {
-        "control": told["lead_control"],
-        "pair": told["lead_pair"],
-    }.get(how.name, told["lead"])
+    told = say("conditions", one=how.one, other=how.other, pairs=_with_controls(inputs, how))
+    details, answer, lead = "", [], ""
+    if how.against:
+        lead = told[{"control": "lead_control", "pair": "lead_pair"}.get(how.name, "lead")]
     clear, shown = " ".join(setting_facts(inputs)), ""
     if imaging := imaging_table(inputs, condition_names(inputs)):
         details += f"<h3>{told['imaging']}</h3>{imaging}"
@@ -105,8 +115,10 @@ def conditions_part(inputs: PageInputs, figures: Figures) -> Part:
             said = say(
                 "largest_between", channel=channel, measure=measure, where=where, ratio=ratio
             )
-            answer = (said,)
-    return Part(answer, shown, details=details, clear=clear, lead=lead)
+            answer.append(said)
+    if differ := [b.channel for b in backgrounds(inputs)]:
+        answer.append(say("background", channels=named(differ)))
+    return Part(tuple(answer), shown, details=details, clear=clear, lead=lead)
 
 
 __all__ = ["alike_part", "conditions_part"]

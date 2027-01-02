@@ -193,7 +193,7 @@ def ratio_map(
 ) -> str:
     """Return the legend of the map of one channel's repeats or conditions.
 
-    ``kind`` is the name of its texts and the two conditions of a pair, else empty.
+    ``kind`` is the name of its texts and the two conditions of a pair, or nothing and the controls.
     ``shown`` are the fold from which a square has the darkest blue, and how many rows are shown
     where only those with the largest differences are, else 0.
     """

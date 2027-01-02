@@ -49,7 +49,6 @@ say = texts("svg")
 
 MAX_TIMES = 200
 """Time points of one graph drawn as points too, each with its value; more are a line only."""
-"""Points of one strip at most; past it the points left out are said."""
 MAX_SQUARES = 4000
 """Squares of all the image maps at most; past it no map is drawn and the page says so."""
 WIDTH = 735

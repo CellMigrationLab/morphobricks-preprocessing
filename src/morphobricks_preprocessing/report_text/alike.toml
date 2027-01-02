@@ -14,10 +14,15 @@ with_it = "With the image itself, up to {fold}-fold ({channel}, {condition})."
 by_channel = "The largest difference in each condition and channel"
 largest_between = """
 The largest difference in intensity is {ratio} ({channel}, {measure}: {where}). It is shown, not judged."""
+with_control = "{names} with {control}"
+background = """
+The background differs between conditions in {channels}: in every image of one condition it is higher than in every
+image of another. It is shown, not judged."""
 
 [conditions]
 lead = "Each condition is compared with the other conditions of the same biological repeat."
-lead_control = "Each condition is compared with its control in the same biological repeat."
+lead_control = """
+Each condition with a marked control is compared with it in the same biological repeat: {pairs}."""
 lead_pair = "{one} is divided by {other} in each biological repeat."
 imaging = "How each condition was imaged, and its intensity"
 by_repeat = "{DIG_INTO}: the intensity of each repeat, by condition"

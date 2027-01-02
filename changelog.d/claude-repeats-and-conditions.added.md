@@ -1,2 +1,3 @@
 - The report page shows each condition against the other conditions of the same biological repeat, or against its control there, in seven measures. The differences are shown, never judged.
 - For each channel, seven small plots show every image of each biological repeat with the mean of the repeat, one plot for each measure of the map. They replace the plots of the flagged repeats.
+- The conditions section names each marked control and the conditions compared with it, and under "Not assessed" the conditions without a marked control and the measures whose mean is 0 or below. A background that differs between conditions is a line of its answer.

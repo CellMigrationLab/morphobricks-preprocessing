@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import chain
 from statistics import fmean
 
@@ -63,7 +63,8 @@ class Kind:
     """What one map compares: ``name`` is that of its texts, ``flagged`` what the checks name.
 
     ``order`` sorts the rows and ``label`` names one. With ``largest``, a map without room for all
-    shows the largest differences. ``one`` and ``other`` are the conditions of a pair.
+    shows the largest differences. ``one`` and ``other`` are as in :class:`Compared`;
+    ``controls`` has the name of the control of each condition.
     """
 
     name: str
@@ -73,6 +74,7 @@ class Kind:
     largest: bool = False
     one: str = ""
     other: str = ""
+    controls: Mapping[str, str] = field(default_factory=dict)
 
 
 def measures(inputs: PageInputs) -> dict[str, Values]:
@@ -111,6 +113,22 @@ def ratios_of(inputs: PageInputs, against: Places) -> Ratios:
     return {name: _ratios(values, against) for name, values in measures(inputs).items()}
 
 
+def without_ratio(inputs: PageInputs, against: Places) -> dict[str, list[str]]:
+    """Return the measures with a dash in the map for a mean of 0 or below, with the channels."""
+    if inputs.findings.intensity is None:
+        return {}
+    found, columns = {}, say("columns")
+    for name, values in measures(inputs).items():
+        ratios, channels = _ratios(values, against), set()
+        for (*place, channel), images in values.items():
+            others = (values.get((*other, channel)) for other in against.get(tuple(place), ()))
+            if images and any(others) and (*place, channel) not in ratios:
+                channels.add(channel)
+        if channels:
+            found[columns[name]] = [c for c in channels_of(inputs) if c in channels]
+    return found
+
+
 def differences(ratios: Ratios, channel: str) -> dict[Place, float]:
     """Return the largest difference of each place in any measure of ``channel``, in doublings."""
     far: dict[Place, float] = {}
@@ -137,7 +155,7 @@ def flagged_repeats(inputs: PageInputs) -> set[tuple[str, tuple[str, str, str]]]
 
 def _shown(ratio: float) -> str:
     """Return a ratio as a square says it, never as a power of ten."""
-    return say("tiny") if ratio < 0.01 else f"{ratio:.2g}×" if ratio < 100 else f"{ratio:,.0f}×"
+    return say("tiny") if ratio < 0.01 else f"{ratio:.2g}×" if ratio < 99.5 else f"{ratio:,.0f}×"
 
 
 def _key(kind: Kind) -> str:
@@ -220,10 +238,13 @@ def _one_channel(inputs: PageInputs, channel: str, ratios: Ratios, kind: Kind, c
     body = _heads(ratios, left)
     divided = say("ratio", one=one, other=other)[name]
     heads = [(shown, f"{shown}, {divided}") for shown in columns.values()]
-    saved = [(say("condition"), say("repeat"), *chain(*heads))]
+    marked = bool(kind.controls)  # its control stands in the saved values, and in each hover text
+    saved = [(say("condition"), say("repeat"), *["control"] * marked, *chain(*heads))]
     for row, place in enumerate(places):
         found = (of.get((*place, channel), (None, None)) for of in ratios.values())
-        saved.append((inputs.condition(place[0]), inputs.repeat(*place), *chain(*found)))
+        control = kind.controls.get(place[0], other)
+        first = inputs.condition(place[0]), inputs.repeat(*place), *[control] * marked
+        saved.append((*first, *chain(*found)))
         if row >= MOST:
             continue
         y = _HEAD + _ROW * row
@@ -233,7 +254,7 @@ def _one_channel(inputs: PageInputs, channel: str, ratios: Ratios, kind: Kind, c
             tip = [f"{names[place]}: {columns[measure]}"]
             if value is not None:
                 mean, ratio = number(value[0]), value[1]
-                tip.append(say("value", mean=mean, ratio=ratio, other=other)[name])
+                tip.append(say("value", mean=mean, ratio=ratio, other=control)[name])
             body += _square((left + i * _CELL, y), value, (measure, key) in kind.flagged, tip)
     size = left + _CELL * len(ratios) + 4, _HEAD + 4 + _ROW * min(MOST, len(places))
     plot, table = _key(kind) + svg_html(*size, body, say("title", one=one, other=other)[name]), ""
@@ -295,7 +316,8 @@ def repeat_map(inputs: PageInputs) -> str:
 class Compared:
     """How conditions are compared: what with what, and the ``name`` of the texts that say so.
 
-    ``one`` and ``other`` are the two conditions of a ``pair``, in their fixed order.
+    ``one`` and ``other`` are the two conditions of a ``pair``, in their fixed order; else
+    ``other`` are the controls.
     """
 
     name: str
@@ -312,7 +334,8 @@ def compared(inputs: PageInputs) -> Compared:
     against = other_conditions(inputs)
     conditions = sorted({condition for condition, _ in against})
     if controls(inputs):
-        return Compared("control", against)
+        marked = dict.fromkeys(other[0] for others in against.values() for other in others)
+        return Compared("control", against, other=named([*map(inputs.condition, marked)]))
     if len(conditions) != 2:
         return Compared("condition", against)
     one = {place: others for place, others in against.items() if place[0] == conditions[0]}
@@ -338,6 +361,7 @@ def condition_map(inputs: PageInputs) -> str:
         largest=True,
         one=how.one,
         other=how.other,
+        controls={c: inputs.condition(control) for c, control in controls(inputs).items()},
     )
     panels = [
         (channel, drawn)
@@ -379,4 +403,5 @@ __all__ = [
     "ratios_of",
     "repeat_map",
     "warned_channels",
+    "without_ratio",
 ]

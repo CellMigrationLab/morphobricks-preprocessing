@@ -36,8 +36,9 @@ The findings: what was found, and what to do.
 The sections on the biological repeats of each condition, and on the conditions within a repeat.
 
 - `with_it`: With the image itself, up to [fold]-fold ([channel], [condition]).
+- `background`: The background differs between conditions in [channels]: in every image of one condition it is higher than in every image of another. It is shown, not judged.
 - `conditions.lead`: Each condition is compared with the other conditions of the same biological repeat.
-- `conditions.lead_control`: Each condition is compared with its control in the same biological repeat.
+- `conditions.lead_control`: Each condition with a marked control is compared with it in the same biological repeat: [pairs].
 
 ## card.toml
 
@@ -106,9 +107,13 @@ Why a question was not looked at in every image, after "Not checked: ".
 - `few_units`: there are too few wells or dishes to compare
 - `one_condition`: there is only one condition
 - `repeats_unknown`: the conditions within a repeat (the biological repeats are not described)
-- `no_shared_repeat`: the conditions within a repeat (no two conditions share a biological repeat, so conditions and repeats cannot be told apart)
-- `without.1`: [names] in some repeats (no other condition in the same biological repeat)
-- `without.2`: [names] in some repeats (no image of the control in the same biological repeat)
+- `none_compared.1`: the conditions within a repeat (no two conditions share a biological repeat, so conditions and repeats cannot be told apart)
+- `none_compared.2`: the conditions within a repeat (no control is in a biological repeat of the conditions it is marked for)
+- `some_repeats`: [name] in some repeats
+- `without.1`: [names] (no other condition in the same biological repeat)
+- `without.2`: [names] (no image of the control in the same biological repeat)
+- `no_control`: [names] (no control is marked)
+- `not_above_zero`: ratios where a mean is 0 or below: [where]
 - `no_intensity`: the intensity of the conditions ([why])
 - `light`: this run holds no check of the light
 - `no_highest`: the values of a channel have no fixed highest value (decimal numbers), or it has no pixels
@@ -223,7 +228,7 @@ The text "For a figure legend" under each plot, as a paper gives it: a title, th
 - `marks.blocks`: Squares represent planes read in parts.
 - `ratio_map.repeat`: **Differences between the biological repeats of each condition in the [channel] channel.** For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition.
 - `ratio_map.condition`: **Differences between the conditions within each biological repeat in the [channel] channel.** For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat.
-- `ratio_map.control`: **Differences between each condition and its control within each biological repeat in the [channel] channel.** For each measure, the mean of the images of a condition was divided by the mean of the images of its control in the same biological repeat.
+- `ratio_map.control`: **Differences between each condition and its control within each biological repeat in the [channel] channel.** For each measure, the mean of the images of a condition was divided by the mean of the images of its control ([other]) in the same biological repeat.
 - `ratio_map.pair`: **Difference between [one] and [other] within each biological repeat in the [channel] channel.** For each measure, the mean of the images of [one] was divided by the mean of the images of [other] in the same biological repeat.
 
 ## film_checks.toml
@@ -719,16 +724,16 @@ The maps of the biological repeats and of the conditions. A table with repeat, c
 - `ratio.control`: divided by the mean of the control of the repeat
 - `value.repeat`: mean of its images [mean], 3× the other repeats
 - `value.condition`: mean of its images [mean], 3× the other conditions of this repeat
-- `value.control`: mean of its images [mean], 3× the control of this repeat
+- `value.control`: mean of its images [mean], 3× the control of this repeat ([other])
 - `more.repeat`: The first [most] of 3 repeats. The others are in the table below.
 - `more.condition`: The [most] rows with the largest differences, of 3. The others are in the table below.
 - `more.control`: The [most] rows with the largest differences, of 3. The others are in the table below.
 - `more.pair`: The [most] rows with the largest differences, of 3. The others are in the table below.
 - `how.condition`: Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat.
-- `how.control`: Each square is one condition in one repeat: the mean of its images divided by the mean of the images of its control in the same repeat.
+- `how.control`: Each square is one condition in one repeat: the mean of its images divided by the mean of the images of its control ([other]) in the same repeat.
 - `key.repeat`: compared with the other repeats: <i class="swatch q0"></i>alike
 - `key.condition`: compared with the other conditions of the repeat: <i class="swatch q0"></i>alike
-- `key.control`: compared with the control of the repeat: <i class="swatch q0"></i>alike
+- `key.control`: compared with the control of the repeat ([other]): <i class="swatch q0"></i>alike
 - `key.pair`: [one] ÷ [other]: <i class="swatch q0"></i>alike
 - `unnamed.focus`: Below 1× is less sharp, above 1× is sharper: other structures, or noise. Only a repeat with less than 12% of the usual sharpness is named.
 - `unnamed.by_image`: Not named: without the images that are already named, the difference is under the limit.
