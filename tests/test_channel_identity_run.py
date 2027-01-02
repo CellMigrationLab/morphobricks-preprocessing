@@ -109,7 +109,7 @@ def test_the_manifest_records_the_limits_and_refuses_those_of_the_old_check(swap
     _, result = swapped_run
     path = result.manifest_path
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["channel_identity"] == {"neighbours": 10, "exchanged": 0.7, "unlike": 0.1}
+    assert data["channel_identity"] == {"neighbours": 10, "exchanged": 0.6, "unlike": 0.1}
     for limits in ({"pair_tolerance": 0.5}, {**data["channel_identity"], "exchanged": 0.5}):
         path.write_text(json.dumps({**data, "channel_identity": limits}), encoding="utf-8")
         with pytest.raises(ManifestFormatError, match="exchanged"):

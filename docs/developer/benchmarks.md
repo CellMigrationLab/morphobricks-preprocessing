@@ -199,7 +199,7 @@ The estimate is an upper bound, so the one-tile file is refused although its rea
 32-bit; uncompressed, deflate, LZW, LZMA; six tilings): at most 0.81 of what `memory_beside`
 estimates beside the plane, and at most 0.67 of `READ_FACTOR` times `plane_read_pixels`.
 
-## Channel identity (`check_channel_identity`, three channels)
+## Channel check (`check_channel_identity`, three channels)
 
 | Units | Images per unit | Time | Traced |
 |---:|---:|---:|---:|

@@ -17,7 +17,7 @@ from morphobricks_preprocessing.image_groups import NO_STANDARD, no_standard, un
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_card import answer_lines, first_part, unchecked_part
-from morphobricks_preprocessing.report_page_channels import channels_part
+from morphobricks_preprocessing.report_page_channels import channels_part, share_map
 from morphobricks_preprocessing.report_page_design import by_reason, one_repeat_card
 from morphobricks_preprocessing.report_page_experiment import imaged_part
 from morphobricks_preprocessing.report_page_findings import UNLIKE_OTHERS, beside_swaps
@@ -177,6 +177,13 @@ def test_every_share_is_in_the_numbers_and_the_least_is_said_first(inputs):
     assert "Dig into the numbers: " in told and "<td>DNA</td><td>75%</td>" in told
     assert part.lead[-1] == "The channel least like itself: DNA in A, r1, 75%."
     assert "in the other biological repeats" in part.lead[-2]
+
+
+def test_the_legend_counts_the_images_of_a_repeat_in_all_conditions(inputs):
+    page = of_images(inputs, {c: {"r1": [(1, 2)] * 2, "r2": [(1, 2)] * 2} for c in "AB"})
+    shares = (ChannelShares(Unit("A", "r1", "single"), "DNA", {"DNA": 1.0}, True),)
+    drawn = share_map(page, ChannelIdentityReport(compared=shares))
+    assert "(n = 4 fields of view per repeat, two biological repeats)" in drawn
 
 
 def test_a_repeat_apart_is_named_whatever_the_brightest_is(inputs):

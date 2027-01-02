@@ -31,7 +31,7 @@ class ChannelIdentitySettings:
         gives equally many; default 10. Fewer when there are few images to compare with.
     exchanged
         Two channels are named as exchanged when at least this share of the neighbours of each
-        carries the other's name; default 0.7. Over 0.5, so a channel is in one pair at most.
+        carries the other's name; default 0.6. Over 0.5, so a channel is in one pair at most.
     unlike
         A channel is named as unlike itself when at most this share of its neighbours carries its
         own name; default 0.1. Only where that many ``neighbours`` can be looked at.
@@ -43,7 +43,7 @@ class ChannelIdentitySettings:
     """
 
     neighbours: int = 10
-    exchanged: float = 0.7
+    exchanged: float = 0.6
     unlike: float = 0.1
 
     def __post_init__(self) -> None:

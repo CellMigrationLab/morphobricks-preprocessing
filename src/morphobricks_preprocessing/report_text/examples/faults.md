@@ -256,7 +256,7 @@ For each image of a channel, the 10 most similar images are found among all chan
 
 For a figure legend
 
-Similarity of each channel to itself in the other biological repeats. Each channel image was compared with the images of all channels in the other biological repeats, using intensity and texture measures, each divided by its standard deviation within a channel. The percentage of the 10 most similar images that carry the same channel name is displayed (mean of the images; darker squares indicate higher values). Each row is one well or dish (n = 5-6 fields of view per repeat, three biological repeats).
+Similarity of each channel to itself in the other biological repeats. Each channel image was compared with the images of all channels in the other biological repeats, using intensity and texture measures, each divided by its standard deviation within a channel. The percentage of the 10 most similar images that carry the same channel name is displayed (mean of the images; darker squares indicate higher values). Each row is one well or dish (n = 11-12 fields of view per repeat, three biological repeats).
 
 DNA50 µm
 
@@ -344,7 +344,7 @@ drug | day3 | not described | DNA | 83% | 0% | 17%
 
 drug | day3 | not described | Tubulin | 17% | 0% | 83%
 
-Limits: the 10 nearest images; an exchange from 70% of them with the other's name, for both channels; unlike itself up to 10% with its own name.
+Limits: the 10 nearest images; an exchange from 60% of them with the other's name, for both channels; unlike itself up to 10% with its own name.
 
 channel ID | declared name | names in the image headers
 

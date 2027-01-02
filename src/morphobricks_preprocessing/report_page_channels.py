@@ -97,6 +97,14 @@ def _cell(at: tuple[float, float], share: float | None, text: str, tip: str) -> 
     ]
 
 
+def _sizes(inputs: PageInputs) -> Counter[tuple[str, str]]:
+    """Count the images of each repeat over all conditions; undescribed: of each condition."""
+    places = [inputs.place(f.labels)[:2] for f in inputs.manifest.files]
+    return Counter(
+        (condition if repeat == NO_REPEATS else "", repeat) for condition, repeat in places
+    )
+
+
 def share_map(inputs: PageInputs, identity: ChannelIdentityReport) -> str:
     """Return the map: a well or dish (or repeat) in each row, a channel in each column.
 
@@ -136,7 +144,7 @@ def share_map(inputs: PageInputs, identity: ChannelIdentityReport) -> str:
         plot += note_html(say("more", most=MOST, total=len(names)))
     row = say("rows")[each]
     k, others = identity.settings.neighbours, channel_words("others")[identity.against]
-    sizes = Counter(inputs.place(f.labels)[:2] for f in inputs.manifest.files)
+    sizes = _sizes(inputs)
     saved = [(*say("unit_columns"), say("channel"), *ids)]
     saved += [
         (*inputs.place(c.unit), c.channel, *(c.shares.get(i) for i in ids))
