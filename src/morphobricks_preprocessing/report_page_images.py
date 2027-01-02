@@ -218,7 +218,8 @@ def _closest(inputs: PageInputs) -> tuple[str, str]:
     items = [_beside(inputs, shot, note) for shot, note in shots]
     title = say("closest") + say("twice_compared", channels=flag.channel)
     told = note_html(f"{title}: {', '.join(flag.images)}. {value}.")
-    return pictures_figure([items], pictures_legend(title, items, say("closest_how")), units=True), told
+    legend = pictures_legend(title, items, say("closest_how"))
+    return pictures_figure([items], legend, units=True), told
 
 
 def twice_part(inputs: PageInputs, figures: Figures) -> Part:

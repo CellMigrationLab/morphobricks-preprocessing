@@ -6,6 +6,7 @@ channels and masks its title does not name already, then the number of images of
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Sequence
 
 from ._report_text import texts
@@ -33,9 +34,13 @@ def images_of(inputs: PageInputs, about: About) -> set[str]:
 
 
 def _untold(names: Iterable[str], title: str, every: Sequence[str] = ()) -> str:
-    """Return the names the title does not say; empty when they are all there are."""
+    """Return the names the title does not say; empty when they are all there are.
+
+    A name that is a number never counts as said: it may be a number of images there.
+    """
     found = list(dict.fromkeys(names))
-    if set(found) >= set(every) and every or any(name in title for name in found):
+    words = [rf"(?<!\w){re.escape(name)}(?!\w)" for name in found if not name.isdigit()]
+    if set(found) >= set(every) and every or any(re.search(word, title) for word in words):
         return ""
     return named([name for name in found if name not in (ALL_IMAGES, NO_REPEATS)], NAMES)
 

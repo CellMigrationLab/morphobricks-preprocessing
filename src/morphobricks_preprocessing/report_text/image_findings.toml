@@ -71,7 +71,7 @@ almost no signal, or too few things in the image to tell one field from another"
 [how]
 same_image_twice = "the same file"
 same_field_twice = "the same field"
-same_values = "the same number of pixels of each brightness; the pixels were not compared"
+same_values = "the same number of pixels of each intensity; the pixels were not compared"
 same = "the same pixels"
 turned_90 = "the same pixels, turned by 90 degrees"
 turned_180 = "the same pixels, turned by 180 degrees"
@@ -135,7 +135,7 @@ steps = [
 title = "{n:,} {n:image is/images are} unlike the others of {n:its/their} repeat"
 found = """
 More than {limit:g} times as far from the other images of the same condition and repeat as the usual image
-of the experiment is from its own, in brightness, unevenness, amount of stain, contrast and texture
+of the experiment is from its own, in intensity, unevenness, amount of stain, contrast and texture
 together."""
 steps = [
     "Look at the image at full size: debris, a bubble, a hole, another focus, or another part of the sample?",

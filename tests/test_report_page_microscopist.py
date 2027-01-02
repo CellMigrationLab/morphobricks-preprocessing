@@ -101,7 +101,7 @@ def test_masks_in_a_circle_or_with_one_number_are_findings(inputs):
 def test_the_first_list_names_what_was_checked_and_not_the_question(inputs):
     films = next(s for s in SECTIONS if s.key == "films")
     body, _ = first_part([Row(films, coverage=Coverage(2, 2))], False, 2)
-    assert "a film with a dark time point or a steady change of brightness" in body
+    assert "a film with a dark time point or a steady change of intensity" in body
 
 
 def test_a_repeat_that_one_named_image_lifts_is_no_finding_of_its_own(inputs):

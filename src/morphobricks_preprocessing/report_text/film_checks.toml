@@ -2,7 +2,7 @@
 
 films = "films"
 moves_title = "Does the picture stay in place?"
-brightness_title = "Does the brightness stay the same?"
+brightness_title = "Does the intensity stay the same?"
 all = "All"
 became = ["dimmer", "brighter"]
 every_film = "every film"
@@ -47,7 +47,7 @@ change_columns = ["film", "channel", "first time points", "last time points", "c
 change_note = """
 The median of the brightest pixels in the first {ends} and the last {ends} time points,
 the camera's offset and the background included. Named from {film_change_fold_limit:g}-fold,
-when the brightness goes the same way through the film (rank correlation with time of
+when the intensity goes the same way through the film (rank correlation with time of
 {film_trend_limit:g} or more). These limits are provisional."""
 
 largest_change = """
@@ -59,7 +59,7 @@ ways = ["fall", "rise"]
 others = "Not so in {names}: look at {n:this film/these films} too."
 
 [varies]
-title = "The brightness of a film changes {fold:g}-fold or more, but not steadily"
+title = "The intensity of a film changes {fold:g}-fold or more, but not steadily"
 found = "{text} It can be the biology, the light or a dye: only you can tell."
 steps = ["Look at the curve: at which time point does it change, and was something done then?"]
 
@@ -75,7 +75,7 @@ steps = [
 Look up when the dye was added, and whether the light or the exposure was changed during the
 film.""",
     """
-Compare shapes and positions rather than brightness, also at one time point: a dye can enter
+Compare shapes and positions rather than intensity, also at one time point: a dye can enter
 faster in one film or condition than in another.""",
     """
 If a film gets dimmer, think of bleaching first: do the films of the other conditions, taken with the

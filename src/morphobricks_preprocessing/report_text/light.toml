@@ -18,7 +18,7 @@ altogether.""",
 meaning = [
     """
 If this is the light, what lies at a dark place looks dimmer than it is, so part of a difference
-in brightness is the place in the image. If it is the sample, the pattern is real.""",
+in intensity is the place in the image. If it is the sample, the pattern is real.""",
     """
 In a thick sample, think of tilt and depth first. Uneven lighting gives dark corners, and dirt in the light path a shadow. When only one side is
 dark, the light may be tilted, or the sample, which then leaves the focus or the Z-stack there.
@@ -43,12 +43,12 @@ clean = """
 If the shadow is dirt, not your sample: clean the light path before the next acquisition. The same shadow in
 all channels is on a part they share (camera window, objective); in one channel, on its filter."""
 correct = """
-If it is the light, correct it before you measure brightness: use a flat-field correction for this
+If it is the light, correct it before you measure intensity: use a flat-field correction for this
 repeat and channel, made from blank images if you have them (for example in BaSiC or CellProfiler).
 One made from the images themselves can also remove a pattern of the sample. If it is the sample, do
 not correct it. Preprocessing corrects nothing."""
 until_then = """
-Until you know, a difference in brightness between a dark area and the rest of the image can come
+Until you know, a difference in intensity between a dark area and the rest of the image can come
 from the light, also inside one repeat."""
 every = "all images (repeats not described)"
 at_least_one_corner = "At least one corner is"
@@ -60,7 +60,7 @@ shadow_found = """
 One or more dark areas are at the same place in {every}, in {entry}: up to {worst} darker than
 their surroundings (in {worst_channel}), and up to {area} of the image in all."""
 uneven_found = """
-The images are darker at some places in {entry}: the darkest corner has {span} times the brightness of the
+The images are darker at some places in {entry}: the darkest corner has {span} times the intensity of the
 centre."""
 shadow_title = "A fixed shadow in the images"
 uneven_title = "Uneven light"

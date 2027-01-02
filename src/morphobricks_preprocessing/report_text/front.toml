@@ -17,7 +17,7 @@ colour_zero = "signal cut off at 0 in colour images"
 slices_by_name = """
 By their names, {n:,} {n:image/images} look like slices of {apart:,} {apart:Z-stack/Z-stacks}.
 Each counts as an image of its own: to keep a stack together, save it as one file."""
-see_films = "Look at the brightness of each film over time, in the graphs of this section"
+see_films = "Look at the intensity of each film over time, in the graphs of this section"
 open_films = "Open these films yourself: films of Z-stacks have no graph here"
 unlike_columns = ["image", "channel", "times the usual distance from the others"]
 no_room = " (not shown there: {unseen}; open these films yourself)"

@@ -291,10 +291,5 @@ def _names(items: Sequence[Shown]) -> list[str]:
     return found
 
 
-def _titled(items: Sequence[Shown]) -> list[tuple[str, str]]:
-    """Return each picture's title with its first channel."""
-    return [(i.title, i.picture.shot.channels[0]) for i in items if i.picture is not None]
-
-
 __all__ = ["Shown", "gallery", "names_more", "picture_html", "pictures_figure",
            "pictures_legend"]  # fmt: skip

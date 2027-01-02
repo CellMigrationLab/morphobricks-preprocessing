@@ -72,25 +72,25 @@ the signal is small."""
 title = "Saturated signal in {images} ({n:,} {n:pixel/pixels})"
 found = """
 Many of the brightest pixels are at the highest value the files can hold, so their true
-brightness is lost. The signal is what is brighter than the image's own threshold; the empty
+intensity is lost. The signal is what is brighter than the image's own threshold; the empty
 background is left out."""
 steps = [
     """
-In these images the true brightness of this channel is higher than measured, so comparisons of
-brightness are not reliable. {CHECK_OUTLINES}""",
+In these images the true intensity of this channel is higher than measured, so comparisons of
+intensity are not reliable. {CHECK_OUTLINES}""",
 ]
 
 [camera]
 title = "Brightness may be cut off at {named} in {images}"
 found = """
 The highest value there is exactly {named}, the highest a 10-, 12- or 14-bit camera or detector
-gives, and pixels pile up at it. Their true brightness is then lost, although the files could
+gives, and pixels pile up at it. Their true intensity is then lost, although the files could
 hold higher values."""
 steps = [
     """
 Look up how many bits the camera or detector had: 1,023 is 10 bits, 4,095 is 12, 16,383 is 14
 (65,472, 65,520 and 65,532 where the values were multiplied to fill 16 bits).""",
     """
-If it is its limit, comparisons of the brightness of this channel in these images are not reliable.
+If it is its limit, comparisons of the intensity of this channel in these images are not reliable.
 {CHECK_OUTLINES}""",
 ]

@@ -120,7 +120,7 @@ def test_the_wrong_mask_file_is_named_and_shown_first(run, inputs):
     assert mask_shots(inputs, set())[0].shot.path == WRONG
     (card,) = astray_card(inputs)
     assert re.search(
-        rf"{WRONG}: Nuclei\. In \w+ the average brightness \(of a reduced picture\) is \d+ inside",
+        rf"{WRONG}: Nuclei\. In \w+ the average intensity \(of a reduced picture\) is \d+ inside",
         card.body,
     )
 

@@ -245,7 +245,7 @@ def _outlines(
         if image in counts.few:
             text = (
                 f"{counts.name}: {counts.whole[image]:g} whole outlines, fewer than {FEW}; "
-                f"the middle image of its condition and repeat has {counts.typical:g}. Is "
+                f"the median image of its condition and repeat has {counts.typical:g}. Is "
                 "the field nearly empty, or did the segmentation miss cells? Look at the image "
                 "with its outlines."
             )

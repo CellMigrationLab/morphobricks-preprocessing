@@ -23,7 +23,6 @@ from morphobricks_preprocessing.report_page_objects import object_counts
 from morphobricks_preprocessing.report_page_outline_figures import panels
 from morphobricks_preprocessing.report_page_outline_pairs import (
     MISSING,
-    middle_image,
     outline_pairs,
     outline_shots,
 )
@@ -91,11 +90,6 @@ def test_the_condition_named_is_beside_the_lowest_one(inputs):
     assert outline_pairs(experiment(inputs, {"ctrl": 1.1, "drug": 1.2})) == {}
 
 
-def test_the_middle_image_is_the_nearest_to_the_median():
-    assert middle_image({"a": 1.0, "b": 2.0, "c": 9.0}) == "b"
-    assert middle_image({"b": 1.0, "a": 3.0}) == "a"  # as near: the first by path
-
-
 # Do the masks belong to these images? How do they fit together? -----------------------------------
 
 
@@ -154,6 +148,8 @@ def test_a_finding_says_where_it_is_and_in_how_many_images(inputs):
     one = files[0].relative_path
     assert scope_of(page, action("An image", images=(one,))) == "ctrl; 1 of 12 images"
     assert scope_of(page, action("drug is dim", conditions=("drug",))) == "6 of 12 images"
+    numbers = action("12 images in redrug", conditions=("drug",), masks=("1", "12"))
+    assert scope_of(page, numbers) == "drug; 1, 12; 6 of 12 images"  # whole words, no numbers
     every = action("Uneven light", conditions=("ctrl", "drug"), channels=("DNA",))
     assert scope_of(page, every) == "DNA; 12 of 12 images"
     within = About("code", conditions=("ctrl",), within=(one,))

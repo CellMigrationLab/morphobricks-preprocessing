@@ -56,7 +56,7 @@ notebook, Python or the command line. Open it in any web browser; it needs no ne
 other file, so you can send it to a colleague. The mask step writes it again with its results; while it runs, the page is marked as possibly
 outdated.
 
-The page asks 19 questions, in the order you would check an experiment: what was imaged, what to look at
+The page asks 20 questions, in the order you would check an experiment: what was imaged, what to look at
 first, whether the images were read with the right size, the channels, the Z step and time step, the
 repeats and conditions, the light, then problems with individual images (focus, signal cut off, images
 unlike the others, images that are there twice, films, Z-stacks), the masks, their outlines and how

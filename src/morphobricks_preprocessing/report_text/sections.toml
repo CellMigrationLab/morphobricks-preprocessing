@@ -104,7 +104,7 @@ title = "Are my films good from start to end?"
 gap = "the focus over time"
 assumes = "the light and the exposure stayed the same through each film, and what moves together is the picture and not the biology."
 absent = "Films: this run has none."
-checks = { time = "a film with a dark time point or a steady change of brightness", moves = "a picture that moves", twice = "a time point that repeats an earlier one" }
+checks = { time = "a film with a dark time point or a steady change of intensity", moves = "a picture that moves", twice = "a time point that repeats an earlier one" }
 
 [stacks]
 title = "Are my Z-stacks complete?"

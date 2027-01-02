@@ -110,7 +110,7 @@ def test_films_that_move_show_the_movement_and_brightness_only_when_it_changes(t
     told = section(page, "films")
     assert codes(out)["film_moves"]["images"] == [A]
     assert "distance from the first time point" in told[: told.index("Details")]
-    assert "Does the brightness stay the same?" in told[told.index("Details") :]
+    assert "Does the intensity stay the same?" in told[told.index("Details") :]
     assert "The largest change" not in told
     fading = (still * np.linspace(1, 0.7, 8).reshape(-1, 1, 1)).astype(np.uint16)
     _, page = page_of(tmp_path / "fades", {A: fading, B: still}, "TYX")

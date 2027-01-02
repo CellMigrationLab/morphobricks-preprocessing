@@ -242,6 +242,7 @@ rect.named, circle.named { stroke: var(--text); stroke-width: 2; }
 .unit { border: 1px solid var(--grid); border-radius: 8px; padding: 6px; min-width: 0; }
 .unit.first { grid-column: 1 / -1; } .unit .pictures { margin: 0; }
 .unit .pictures.small { grid-template-columns: 1fr 1fr; }
+.unit .pictures.small:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); }
 .unit.first .pictures.small { grid-template-columns: repeat(4, 1fr); margin-top: 12px; }
 @media (max-width: 700px) { .units { grid-template-columns: minmax(0, 1fr); }
   .unit.first .pictures.small { grid-template-columns: 1fr 1fr; } }

@@ -1,15 +1,15 @@
 # The section on uneven light and fixed shadows.
 
-darkest = "The darkest corner has {share} of the brightness of the centre ({channel}, {where})."
+darkest = "The darkest corner has {share} of the intensity of the centre ({channel}, {where})."
 deepest = "The strongest shadow is {share} darker than its surroundings ({channel}, {where})."
 few_images = """
 With under 30 images in a repeat, only a corner more than {percent:.0f} % darker than the centre is
 named."""
 uneven_light_fixed_shadows = "Uneven light and fixed shadows"
 how = """
-Each picture is the usual brightness at each place of the image, over all the images of one biological
+Each picture is the usual intensity at each place of the image, over all the images of one biological
 repeat. The sample differs from image to image; dirt and uneven light stay. Small spots are most often the
-sample. The number in a corner is its brightness as a share of the centre; orange: darker than the limit.
+sample. The number in a corner is its intensity as a share of the centre; orange: darker than the limit.
 No image is corrected or left out."""
 no_room = "The picture was left out to keep the page within its size limit."
 uneven_light = ["uneven light", "a fixed shadow"]

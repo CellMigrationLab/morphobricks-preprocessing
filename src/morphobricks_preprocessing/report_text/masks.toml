@@ -4,7 +4,7 @@ follows_least = "the image these outlines follow least"
 no_channel_clearly_differs = "no channel clearly differs inside these outlines"
 doubt_another_mask_image = "look: another mask of this image does not match it"
 astray_line = """
-{path}: {mask}. In {channel} the average brightness (of a reduced picture) is {inside} inside the outlines and
+{path}: {mask}. In {channel} the average intensity (of a reduced picture) is {inside} inside the outlines and
 {outside} outside. In the other {n}: {others_inside} inside and {others_outside} outside."""
 these_images = "in {count} of these images"
 astray_doubt = " Look also at {sorted} {where}: they do not clearly match their channel either."

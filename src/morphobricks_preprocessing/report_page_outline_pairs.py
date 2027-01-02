@@ -10,9 +10,9 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from math import pi, prod, sqrt
-from statistics import median
 
 from .image_checks import image_checks
+from .image_groups import typical_of
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .outline_checks import Counts
@@ -40,18 +40,12 @@ class OutlinePair:
     beside: str | None
 
 
-def middle_image(values: Mapping[str, float]) -> str:
-    """Return the image whose value is nearest to the median; of equal ones the first by path."""
-    middle = median(values.values())
-    return min(values, key=lambda path: (abs(values[path] - middle), path))
-
-
 def _of_conditions(inputs: PageInputs, found: Missing) -> OutlinePair:
     """Return the condition with the largest ratio beside the one with the lowest."""
     condition = {f.relative_path: f.labels[0] for f in inputs.manifest.files}
 
     def image(of: str) -> str:
-        return middle_image({p: r for p, r in found.each.items() if condition[p] == of})
+        return typical_of({p: r for p, r in found.each.items() if condition[p] == of})
 
     most = max(found.conditions, key=lambda c: found.ratios[c])
     least = min(found.ratios, key=lambda c: found.ratios[c])
@@ -65,7 +59,7 @@ def _typical(inputs: PageInputs, counts: Counts, path: str, odd: Collection[str]
     for depth in (2, 1, 0):
         mine = {p: n for p, n in good.items() if labels[p][:depth] == labels[path][:depth]}
         if mine:
-            return middle_image(mine)
+            return typical_of(mine)
     return None
 
 
@@ -150,7 +144,6 @@ __all__ = [
     "MISSING",
     "NUMBER",
     "OutlinePair",
-    "middle_image",
     "outline_pairs",
     "outline_shots",
     "picture_key",

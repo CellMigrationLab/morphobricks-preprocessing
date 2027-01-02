@@ -47,9 +47,6 @@ WIDTH = 735
 """The width a plot aims at; one with more columns scrolls sideways."""
 _RAMP = 6
 _FULL = math.log2(3.2)  # the fold the darkest step starts near
-_PER_ROW = 9
-_STEP = 0.5
-"""Doublings of brightness between two colours of the map; the last starts at 2.5 of them."""
 _REASONS = {  # normalization's reasons for a comparison without a ratio, in words
     say("fewer_2_biological_repeats"): say("fewer_2_repeats_value"),
     say("not_above_0"): say("value_repeat_0_below"),
