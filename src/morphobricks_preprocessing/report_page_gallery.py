@@ -14,10 +14,12 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from ._report_text import texts
+from .inspection_display import MIX
+from .preview_render import HIGH_PERCENTILE, LOW_PERCENTILE
 from .report_kit import esc, folded, legend_html, list_html, note_html
-from .report_page_marks import number
+from .report_page_marks import csv_text, figure_html, number
 from .report_page_mask_shots import COLOURS
-from .report_page_model import LEFT_OUT, Picture
+from .report_page_model import LEFT_OUT, Picture, Shot
 from .report_page_room import media_type
 
 say = texts("gallery")
@@ -57,26 +59,24 @@ def _scale(across: float | None) -> tuple[float, str]:
     return length, f"{length / 1000:g} mm" if length >= 1000 else f"{length:g} µm"
 
 
-def _channel_names(channels: Sequence[str], region: bool = False) -> str:
-    """Return the channels' names laid over a picture, each colour in words (#718).
+def _channel_names(shot: Shot) -> str:
+    """Return the channels' names laid over a picture, each merged one with its colour (#718).
 
     With ``region``, also the colour of what a mask leaves out. A colour image, whose channels are
     its red, green and blue, is only called one.
     """
-    if len(channels) != 3:
-        text = ", ".join(channels)
-    elif tuple(channels) == ("R", "G", "B"):
-        text = say("colour_image")
+    channels, region = shot.channels, any(m.region for m in shot.masks)
+    if shot.merged:
+        text = " · ".join(f"{colour}: {c}" for colour, c in zip(MIX, channels, strict=False))
     else:
-        red, green, blue = channels
-        text = say("red_green_blue", red=red, green=green, blue=blue)
+        text = channels[0] if len(channels) == 1 else say("colour_image")
     text += say("masked_out", colour=say("tints")[len(channels) == 3].lower()) if region else ""
     return f'<span class="channel">{esc(text)}</span>'
 
 
 def _shown_range(picture: Picture) -> str:
     """Return the values drawn black and white, for the caption; empty when not known."""
-    if picture.png is not None and len(picture.shot.channels) == 3:
+    if picture.png is not None and len(picture.shot.channels) > 1:
         return say("colour_stretched_display")
     if picture.low is None or picture.high is None:
         return ""
@@ -109,7 +109,6 @@ def picture_html(shown: Shown) -> str:
         f"{m.mask_id} {say('tinted_outside') if m.region else 'outlined'}"
         for m in picture.shot.masks
     ]
-    region = any(m.region for m in picture.shot.masks)
     label = f"{title}: {name}, {', '.join((*picture.shot.channels, *masks))}"
     points = " ".join(f"{100 * x:.1f},{100 * y:.1f}" for x, y in edge)
     outline = (
@@ -125,7 +124,7 @@ def picture_html(shown: Shown) -> str:
     return (
         f'<figure class="shown{" hot" if hot else ""}"><span class="view">'
         f'<img src="data:{media_type(picture.png)};base64,{data}" alt="{esc(label)}">'
-        f"{outline}{numbers}{_channel_names(picture.shot.channels, region)}{scale}</span>"
+        f"{outline}{numbers}{_channel_names(picture.shot)}{scale}</span>"
         f"<figcaption>{caption}</figcaption></figure>"
     )
 
@@ -142,6 +141,20 @@ def gallery(items: Sequence[Shown], kind: str = "") -> str:
         return body
     names = [f"{i.title}: {i.picture.shot.path}" for i in absent if i.picture is not None]
     return body + folded(say("more_left_out", n=len(absent)), list_html(names))
+
+
+def pictures_figure(items: Sequence[Shown], legend: str) -> str:
+    """Return pictures as one figure: its ``legend``, and one link of each kind to save it whole.
+
+    The values to save are what each picture shows: its file, channel and display range.
+    """
+    rows = [
+        (i.title, p.shot.path, ", ".join(p.shot.channels), p.low, p.high, p.across)
+        for i in items
+        if (p := i.picture) is not None and p.png is not None
+    ]
+    shown = gallery(items)
+    return figure_html(shown, legend, data=csv_text([say("columns"), *rows])) if rows else shown
 
 
 def names_more(text: str, names: Sequence[str]) -> str:
@@ -168,11 +181,14 @@ def _outlines(pictures: Sequence[Picture]) -> str:
 def _ranges(pictures: Sequence[Picture]) -> tuple[str, str]:
     """Return what is said of the display range for a figure legend, and on how to read it.
 
-    One range for all, one for each channel, each picture its own, or colours stretched: always
-    what was drawn. The one place that says it.
+    One for each channel of an image, one for all, one shared by each channel, or each picture its
+    own: always what was drawn. The one place that says it.
     """
-    if any(len(p.shot.channels) == 3 for p in pictures):
-        return say("range_colour"), say("read_colour")
+    images, channels = {p.shot.path for p in pictures}, {p.shot.channels for p in pictures}
+    alone = len(images) == 1 and len(channels) == len(pictures) > 1
+    if alone or any(len(c) > 1 for c in channels):
+        black, white = LOW_PERCENTILE, HIGH_PERCENTILE
+        return say("range_own", n=len(images)), say("read_own_channel", black=black, white=white)
     known = [p for p in pictures if p.low is not None and p.high is not None]
     each = [say("range", low=number(p.low), high=number(p.high)) for p in known]
     shared: dict[str, set[str]] = {}
@@ -208,16 +224,21 @@ def pictures_legend(
     pictures = [i.picture for i in drawn if i.picture is not None]
     names = _names(drawn)
     said = f"**{title}.**"
-    if len(set(names)) > 1 and len(names) <= NAMED and not spans:
+    channels = list(dict.fromkeys(p.shot.channels for p in pictures))
+    merged = next((p.shot.channels for p in pictures if p.shot.merged), ())
+    single = [c[0] for c in channels if len(c) == 1]
+    if merged:
+        mix = "; ".join(f"{c}, {colour}" for c, colour in zip(merged, MIX, strict=False))
+        said += say("merged", mix=mix)[bool(single)]
+        said += f" {', '.join(single)}." if single else ""
+    elif len(names) > 1 and names == single:
+        said += say("individual", names=", ".join(names))
+    elif len(set(names)) > 1 and len(names) <= NAMED and not spans:
         said += say("in_order", names=("; " if any(i.said for i in drawn) else ", ").join(names))
     elif len(names) > 1 and not spans:
         said += say("count", n=len(names))
-    channels = list(dict.fromkeys(p.shot.channels for p in pictures))
-    if len(channels[0]) == 1 and not all(c in t for t, c in _titled(drawn)):
+    if not merged and len(channels[0]) == 1 and not all(c in t for t, c in _titled(drawn)):
         said += say("channel", n=len(channels), channels=", ".join(c[0] for c in channels))
-    elif len(channels[0]) == 3 and channels[0] != ("R", "G", "B"):
-        red, green, blue = channels[0]
-        said += say("colours", red=red, green=green, blue=blue)
     ranges, read = (spans, "") if spans else _ranges(pictures)
     said += _outlines(pictures) + ranges
     bars = list(dict.fromkeys(text for p in pictures if (text := _scale(p.across)[1])))
@@ -249,4 +270,5 @@ def _titled(items: Sequence[Shown]) -> list[tuple[str, str]]:
     return [(i.title, i.picture.shot.channels[0]) for i in items if i.picture is not None]
 
 
-__all__ = ["Shown", "gallery", "names_more", "picture_html", "pictures_legend"]
+__all__ = ["Shown", "gallery", "names_more", "picture_html", "pictures_figure",
+           "pictures_legend"]  # fmt: skip

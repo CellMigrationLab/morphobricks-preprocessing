@@ -175,6 +175,12 @@ What each section on the experiment shows: what was imaged, the files, the chann
 
 - `channels_differ`: The channels, or their order, differ between images (3 lists).
 - `two_repeats`: Where a condition has 2 biological repeats, the report can say that they differ, not which of them stands apart: that can be told from 3 repeats on.
+- `example_legend.image.2`: Example image of [sample]
+- `example_legend.image.3`: Image of [sample]
+- `example_legend.stack.2`: Example Z-stack of [sample], one slice and the maximum projection
+- `example_how.2`: No quality measures are recorded for these images: the one shown is an example, the first by file name.
+- `example_how.3`: The image shown is the only one of its condition.
+- `fields.2`: Example image of each condition
 - `by_you`: you left it out
 - `chunks_no_warning`: Programs usually leave out empty regions: a part that is not stored reads as one fixed value (in a mask, the background). An interrupted copy or download also loses parts: if the image was copied, compare its number of files and bytes with the original's. This is not a warning: the smaller copy of the image in the same file holds nothing there either.
 - `run_notes`: What the run also noted
@@ -265,8 +271,10 @@ The pictures: the words over and under each, and the text for their figure legen
 - `not_shown`: Not shown: [reason].
 - `tinted_outside`: tinted outside
 - `tints.1`: Blue
-- `maximum`: Each picture is the maximum projection of a Z-stack: the brightest value through its slices.
+- `maximum`: Each picture is the maximum projection of a Z-stack: the highest intensity through its slices.
 - `cut_at_zero`: Red, pixels at 0.
+- `columns.4`: intensity shown black
+- `columns.5`: intensity shown white
 
 ## identity.toml
 

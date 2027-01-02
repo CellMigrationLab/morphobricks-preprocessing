@@ -44,7 +44,7 @@ CONDITIONS = 12
 """Conditions shown with one film at most."""
 CHANNELS = 4
 """Channels of a film whose brightness is drawn at most."""
-SIDE = 256
+SIDE = 512
 """Pixels on the long side of a film's pictures at most: three small ones for each film."""
 SLOW_CHANGE = say("slow_change")
 """What a slow change can be, and what not to do before that is known: never called usual."""

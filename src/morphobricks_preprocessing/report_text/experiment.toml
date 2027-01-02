@@ -21,16 +21,30 @@ as_declared = "Every biological repeat has the number of images the description 
 damaged = "{n:,} more {n:image/images} cannot be read and {n:was/were} left out: see the section on the files."
 not_as_declared = "Not the declared number of images"
 count_columns = ["condition", "biological repeat", "declared", "found"]
-whole = "Whole image"
-example_legend = [
-    "One image of {sample}",
-    "One image of {sample}, in each of its channels",
-    "One image of {sample}, in its first three channels together and in each channel",
+whole = ["Merged image", "Colour image"]
+control = "{n:Control/Controls}: {names}."
+no_control = "No control is marked."
+of_repeat = "biological repeat {repeat}"
+example_legend.image = [
+    "Representative image of {sample}",
+    "Example image of {sample}",
+    "Image of {sample}",
 ]
-stack_legend = "One Z-stack of {sample}: a slice and its maximum projection"
-example_how = "The image was chosen by a rule, not because it is typical."
+example_legend.stack = [
+    "Representative Z-stack of {sample}, one slice and the maximum projection",
+    "Example Z-stack of {sample}, one slice and the maximum projection",
+    "Z-stack of {sample}, one slice and the maximum projection",
+]
+example_how = [
+    """
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its
+condition; an image that a check names is shown only when there is no other.""",
+    """
+No quality measures are recorded for these images: the one shown is an example, the first by file name.""",
+    "The image shown is the only one of its condition.",
+]
 no_sample = "the experiment"
-fields = "One image of each condition"
+fields = ["Representative image of each condition", "Example image of each condition"]
 pixel_sizes = "Pixel sizes"
 dimensions = "Dimensions"
 by_you = "you left it out"
@@ -53,7 +67,6 @@ ok = "as expected"
 beside_swap = "look: same repeat as the exchanged ones"
 lacking = "{names} {n:is/are} missing in some repeats."
 unit_columns = ["condition", "biological repeat", "well or dish"]
-second_legend = "One image of {sample}, in each of its channels"
 by_acquisition = "Channels of the files, in stored order"
 not_compared_title = "Not compared ({n})"
 step_columns = ["images", "slices", "time points", "Z step", "time step"]

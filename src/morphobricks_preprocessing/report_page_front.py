@@ -59,9 +59,13 @@ def series_facts(inputs: PageInputs) -> list[str]:
         found.append(
             say("stacks", stacks=_who(stacks, files), z_count=span([f.z_count for f in stacks]))
         )
-    if movies or named_series(inputs):
-        found.append(say("together"))
     return found
+
+
+def together_text(inputs: PageInputs) -> str:
+    """Return how to count the time points of films; empty without a film."""
+    films = any(f.t_count > 1 for f in inputs.manifest.files) or named_series(inputs)
+    return say("together") if films else ""
 
 
 def split_files(inputs: PageInputs) -> list[Action]:
@@ -223,6 +227,7 @@ __all__ = [
     "no_interval_card",
     "series_card",
     "series_facts",
+    "together_text",
     "series_of",
     "slices_note",
     "split_files",

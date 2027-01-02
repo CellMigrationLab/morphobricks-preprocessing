@@ -6,7 +6,13 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-- 35 images: 2 conditions, 3 biological repeats in each. 3 channels: DNA, Actin, Tubulin. No control is marked. Is DMSO the control? 1 more image cannot be read and was left out: see the section on the files.
+- 35 images: 2 conditions, 3 biological repeats in each.
+
+- 3 channels: DNA, Actin, Tubulin.
+
+- No control is marked. Is DMSO the control?
+
+- 1 more image cannot be read and was left out: see the section on the files.
 
 condition | day1 | day2 | day3 | all images
 
@@ -14,31 +20,31 @@ DMSO | 6 | 6 | 6 | 18
 
 drug | 5 | 6 | 6 | 17
 
-red: DNA · green: Actin · blue: Tubulin50 µm
+cyan: DNA · magenta: Actin · yellow: Tubulin50 µm
 
-Whole image field_00.ome.tif · each colour stretched for display
+Merged image field_06.ome.tif · intensity display range set for each channel
 
 DNA50 µm
 
-DNA field_00.ome.tif · grey range 192 to 3,399
+DNA field_06.ome.tif · grey range 192 to 3,429
 
 Actin50 µm
 
-Actin field_00.ome.tif · grey range 193 to 1,232
+Actin field_06.ome.tif · grey range 193 to 1,258
 
 Tubulin50 µm
 
-Tubulin field_00.ome.tif · grey range 392 to 745
+Tubulin field_06.ome.tif · grey range 400 to 768
 
-**Legend: One image of DMSO, day1, in its first three channels together and in each channel**
+**Legend: Representative image of DMSO (biological repeat day1)**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each colour is stretched in each image, so do not compare how strong the colours are.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-One image of DMSO, day1, in its first three channels together and in each channel. In order: Whole image, DNA, Actin, Tubulin. Red, DNA; green, Actin; blue, Tubulin. The display range of each colour was stretched in each image. Scale bar, 50 µm. n = 1 image.
+Representative image of DMSO (biological repeat day1). Merged image (DNA, cyan; Actin, magenta; Tubulin, yellow) and individual channels: DNA, Actin, Tubulin. The intensity display range was adjusted independently for each channel. Scale bar, 50 µm. n = 1 image.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -262,7 +268,7 @@ A typical one of the same repeat field_08.ome.tif · drug, day3 · grey range 43
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
@@ -446,7 +452,7 @@ The settings in the table are those that differ between images. The brightness i
 
 Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
-**Every value of the repeats (for image analysts)**
+**Dig into the numbers: every value of the repeats**
 
 ### The largest difference in each condition and channel
 
@@ -1008,7 +1014,7 @@ A typical one of the same repeat field_01.ome.tif · DMSO, day2 · grey range 19
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
@@ -1040,7 +1046,7 @@ DMSO/day2/field_04.ome.tif | Tubulin | 48 % of the usual sharpness
 
 DMSO/day2/field_04.ome.tif | DNA | 51 % of the usual sharpness
 
-**Sharpness of each image (for image analysts)**
+**Dig into the numbers: sharpness of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -1892,7 +1898,7 @@ A typical one of the same repeat field_16.ome.tif · drug, day2 · grey range 19
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are red. Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are red. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
@@ -1966,7 +1972,7 @@ A typical one of the same repeat field_13.ome.tif · DMSO, day2 · grey range 21
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Each picture has its own display range, so a weak stain can look as bright as a strong one. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Each picture has its own display range, so intensities cannot be compared by eye between them. Orange frame: an image that a check names.
 
 For a figure legend
 
@@ -2084,7 +2090,7 @@ drug/day3/field_17.ome.tif | contrast (Actin)
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
-**Other measures of each image (for image analysts)**
+**Dig into the numbers: other measures of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -2466,29 +2472,29 @@ Data of all the measures (CSV)
 
 Actin50 µm
 
-DMSO, day1, DMSO/day1/field_06.ome.tif field_06.ome.tif · the same pixels, mirrored · grey range 200 to 1,258
+DMSO, day1, DMSO/day1/field_06.ome.tif field_06.ome.tif · the same pixels, mirrored · grey range 193 to 1,258
 
 Actin50 µm
 
-DMSO, day1, DMSO/day1/field_09.ome.tif field_09.ome.tif · grey range 200 to 1,258
+DMSO, day1, DMSO/day1/field_09.ome.tif field_09.ome.tif · grey range 193 to 1,258
 
 Actin50 µm
 
-DMSO, day1, DMSO/day1/field_00.ome.tif field_00.ome.tif · 60 of 84 bright spots meet; about 84% of the field is in both · grey range 193 to 1,302
+DMSO, day1, DMSO/day1/field_00.ome.tif field_00.ome.tif · 60 of 84 bright spots meet; about 84% of the field is in both · grey range 186 to 1,303
 
 Actin50 µm
 
-DMSO, day1, DMSO/day1/field_03.ome.tif field_03.ome.tif · grey range 193 to 1,302
+DMSO, day1, DMSO/day1/field_03.ome.tif field_03.ome.tif · grey range 186 to 1,303
 
 **Legend: Pairs of images that may show the same field, side by side, compared in DNA**
 
 How to read this
 
-The two pictures of a row are a pair. The first line says where each is from; the first picture also says how the two are alike. Yellow line: the edge of the other image. What lies inside it is in both. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+The two pictures of a row are a pair. The first line says where each is from; the first picture also says how the two are alike. Yellow line: the edge of the other image. What lies inside it is in both. Each picture has its own display range, so intensities cannot be compared by eye between them.
 
 For a figure legend
 
-Pairs of images that may show the same field, side by side, compared in DNA. In order: DMSO, day1, DMSO/day1/field_06.ome.tif, DMSO, day1, DMSO/day1/field_09.ome.tif, DMSO, day1, DMSO/day1/field_00.ome.tif, DMSO, day1, DMSO/day1/field_03.ome.tif. Channel: Actin. Each image has its own display range (200 to 1,258; 200 to 1,258; 193 to 1,302; 193 to 1,302). Scale bar, 50 µm. n = 4 images.
+Pairs of images that may show the same field, side by side, compared in DNA. In order: DMSO, day1, DMSO/day1/field_06.ome.tif, DMSO, day1, DMSO/day1/field_09.ome.tif, DMSO, day1, DMSO/day1/field_00.ome.tif, DMSO, day1, DMSO/day1/field_03.ome.tif. Channel: Actin. Each image has its own display range (193 to 1,258; 193 to 1,258; 186 to 1,303; 186 to 1,303). Scale bar, 50 µm. n = 4 images.
 
 ### What to do
 
@@ -2558,7 +2564,7 @@ drug field_00.ome.tif · Cells on Tubulin · grey range 386 to 735
 
 How to read this
 
-Look for Cells, Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. Each picture has its own display range, so a weak stain can look as bright as a strong one. Orange frame: an image that a check names.
+Look for Cells, Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. Each picture has its own display range, so intensities cannot be compared by eye between them. Orange frame: an image that a check names.
 
 For a figure legend
 
@@ -2638,7 +2644,7 @@ drug field_01.ome.tif · Nuclei on DNA · grey range 191 to 3,390
 
 Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
 
-**For image analysts: every mask against every channel**
+**Dig into the numbers: every mask against every channel**
 
 mask | channel | pairs of 100 | mean inside | mean outside | images
 
@@ -2968,6 +2974,6 @@ No check looks for: debris, one stain leaking into another channel, seams and em
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 
-- What a typical image looks like: the pictures are examples chosen by a rule.
+- Whether a representative image looks like the others to your eye: it is chosen by its quality measures only.
 
 - Whether the files changed since: the page shows the run it names at the top.

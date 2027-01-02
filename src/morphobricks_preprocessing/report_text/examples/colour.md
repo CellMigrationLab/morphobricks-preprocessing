@@ -6,7 +6,11 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-- 12 images: 2 conditions, 3 biological repeats in each. Colour images (RGB).
+- 12 images: 2 conditions, 3 biological repeats in each.
+
+- Colour images (RGB).
+
+- No control is marked.
 
 condition | patient1 | patient2 | patient3 | all images
 
@@ -16,17 +20,17 @@ tumour | 2 | 2 | 2 | 6
 
 colour image
 
-Whole image core_0.tif · each colour stretched for display · no scale bar: pixel size not known
+Colour image core_0.tif · intensity display range set for each channel · no scale bar: pixel size not known
 
-**Legend: One image of healthy, patient1**
+**Legend: Representative image of healthy (biological repeat patient1)**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each colour is stretched in each image, so do not compare how strong the colours are.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-One image of healthy, patient1. The display range of each colour was stretched in each image. No scale bar: there is no size in micrometres. n = 1 image.
+Representative image of healthy (biological repeat patient1). The intensity display range was adjusted independently for each channel. No scale bar: there is no size in micrometres. n = 1 image.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -240,7 +244,7 @@ tumour | G | brightest pixels | no image of the condition has pixels in the chan
 
 tumour | R | brightest pixels | no image of the condition has pixels in the channel
 
-**Every value of the repeats (for image analysts)**
+**Dig into the numbers: every value of the repeats**
 
 ### The largest difference in each condition and channel
 
@@ -650,7 +654,7 @@ R: middle brightness of each image, compared within each condition. Each square 
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
-**Other measures of each image (for image analysts)**
+**Dig into the numbers: other measures of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -1022,7 +1026,7 @@ tumour | patient3 | 2 | 0 | 3.50346 | 3.38735 | 3.61956
 
 Data of all the measures (CSV)
 
-**Sharpness of each image (for image analysts)**
+**Dig into the numbers: sharpness of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -1868,21 +1872,21 @@ Data of all the measures (CSV)
 
 colour image · green: left out by the mask
 
-healthy core_0.tif · Tissue, in colour · each colour stretched for display · no scale bar: pixel size not known
+healthy core_0.tif · Tissue, in colour · intensity display range set for each channel · no scale bar: pixel size not known
 
 colour image · green: left out by the mask
 
-tumour core_0.tif · Tissue, in colour · each colour stretched for display · no scale bar: pixel size not known
+tumour core_0.tif · Tissue, in colour · intensity display range set for each channel · no scale bar: pixel size not known
 
 **Legend: What Tissue leaves out on one image of each condition**
 
 How to read this
 
-Look for tissue that is left out, and for background that is taken in. The tint is what the mask file leaves out. Each colour is stretched in each image, so do not compare how strong the colours are.
+Look for tissue that is left out, and for background that is taken in. The tint is what the mask file leaves out. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-What Tissue leaves out on one image of each condition. In order: healthy, tumour. Green, area outside Tissue. The display range of each colour was stretched in each image. No scale bar: there is no size in micrometres. n = 2 images.
+What Tissue leaves out on one image of each condition. In order: healthy, tumour. Green, area outside Tissue. The intensity display range was adjusted independently for each channel and image. No scale bar: there is no size in micrometres. n = 2 images.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -1894,15 +1898,15 @@ Shown in colour; what is outside Tissue is tinted green.
 
 colour image · green: left out by the mask
 
-tumour core_5.tif · Tissue, in colour · the image these outlines follow least · each colour stretched for display · no scale bar: pixel size not known
+tumour core_5.tif · Tissue, in colour · the image these outlines follow least · intensity display range set for each channel · no scale bar: pixel size not known
 
 colour image · green: left out by the mask
 
-tumour core_5.tif · Tissue, in colour · closer · the image these outlines follow least · at an edge of the mask · each colour stretched for display · no scale bar: pixel size not known
+tumour core_5.tif · Tissue, in colour · closer · the image these outlines follow least · at an edge of the mask · intensity display range set for each channel · no scale bar: pixel size not known
 
 Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
 
-**For image analysts: every mask against every channel**
+**Dig into the numbers: every mask against every channel**
 
 mask | channel | pairs of 100 | mean inside | mean outside | images
 
@@ -1956,21 +1960,21 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 colour image
 
-The image with the least tissue core_4.tif · tissue covers 2 % of the image · each colour stretched for display · no scale bar: pixel size not known
+The image with the least tissue core_4.tif · tissue covers 2 % of the image · intensity display range set for each channel · no scale bar: pixel size not known
 
 colour image
 
-A typical one of the same repeat core_1.tif · healthy, patient2 · each colour stretched for display · no scale bar: pixel size not known
+A typical one of the same repeat core_1.tif · healthy, patient2 · intensity display range set for each channel · no scale bar: pixel size not known
 
 **Legend: The image with the least tissue**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Each colour is stretched in each image, so do not compare how strong the colours are.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-The image with the least tissue. In order: healthy, patient2, healthy/patient2/core_4.tif, tissue covers 2 % of the image; healthy, patient2, healthy/patient2/core_1.tif, for comparison. The display range of each colour was stretched in each image. No scale bar: there is no size in micrometres. n = 2 images.
+The image with the least tissue. In order: healthy, patient2, healthy/patient2/core_4.tif, tissue covers 2 % of the image; healthy, patient2, healthy/patient2/core_1.tif, for comparison. The intensity display range was adjusted independently for each channel and image. No scale bar: there is no size in micrometres. n = 2 images.
 
 This assumes: the glass is brighter than the tissue, and the images of a repeat hold about as much tissue.
 
@@ -2008,6 +2012,6 @@ No check looks for: debris, one stain leaking into another channel, seams and em
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 
-- What a typical image looks like: the pictures are examples chosen by a rule.
+- Whether a representative image looks like the others to your eye: it is chosen by its quality measures only.
 
 - Whether the files changed since: the page shows the run it names at the top.

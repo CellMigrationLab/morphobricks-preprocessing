@@ -21,12 +21,14 @@ import imagecodecs
 import numpy as np
 
 from ._report_text import texts
-from .preview_render import as_colour, png_pixels
+from .preview_render import as_colour, png_bytes, png_pixels
 from .report_kit import esc
 from .report_page_model import LEFT_OUT, Picture, Shot
 
 say = texts("page")
 
+BEST = 90
+"""The WebP quality of a picture, before any is made smaller."""
 STEPS = ((80, 512), (60, 300))
 """How a picture is made smaller, one step after the other: the WebP quality, and the pixels on its
 long side at most. A page shows a large picture about 300 pixels wide and a small one 150."""
@@ -67,6 +69,19 @@ def _pixels(picture: bytes) -> np.ndarray:
     if media_type(picture) == "image/webp":
         return imagecodecs.webp_decode(picture)
     return png_pixels(picture)
+
+
+def stored(pixels: np.ndarray, exact: bool) -> bytes:
+    """Return a drawn picture as the page holds it: WebP, or PNG without that codec.
+
+    ``exact``: every pixel as drawn, for outlines one pixel wide; else the quality :data:`BEST`, in
+    which 1,080 pixels take about as many bytes as 360 in a PNG.
+    """
+    try:
+        colour = np.ascontiguousarray(as_colour(pixels))
+        return bytes(imagecodecs.webp_encode(colour, level=BEST, lossless=exact))
+    except (ValueError, RuntimeError, ImportError):
+        return png_bytes(pixels)
 
 
 def smaller(picture: bytes, step: tuple[int, int]) -> bytes:

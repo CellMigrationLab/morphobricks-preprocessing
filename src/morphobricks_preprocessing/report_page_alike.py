@@ -88,7 +88,7 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
         more = f"<h3>{say('by_channel')}</h3>{shown}{more}"
     more += folded(say("every_image"), _repeat_figures(inputs, intensity, figures))
     more += folded(say("by_condition"), conditions_overview(inputs, figures))
-    details += folded(say("for_analysts"), more)
+    details += folded(say("numbers"), more)
     without, most_text = one_image_text(inputs), ""
     if ratios := [c for c in intensity.comparisons if c.fold is not None]:
         most = max(ratios, key=lambda c: c.fold)

@@ -39,7 +39,7 @@ outlines, are compared: in how many is the difference in the same direction? 50 
 100 a clear one (a pair of equal pixels counts as half). In a large run, most images are compared in
 the chosen channel only. It chooses the channel shown and says nothing about the quality of the
 masks. Compared on reduced pixels, the first time point, and the middle of very large images."""
-pairs_title = "For image analysts: every mask against every channel"
+pairs_title = "{DIG_INTO}: every mask against every channel"
 not_shown = " No picture of {lacking}: none of the masks can be shown there."
 conditions_left_out = """
  {n} of {masked} conditions with masks are shown, for want of room or because no picture could

@@ -6,7 +6,11 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-- 12 images: 2 conditions, 3 biological repeats in each. 3 channels: DNA, AGP, Mito. No control is marked. Is DMSO the control?
+- 12 images: 2 conditions, 3 biological repeats in each.
+
+- 3 channels: DNA, AGP, Mito.
+
+- No control is marked. Is DMSO the control?
 
 condition | repeat_01 | repeat_02 | repeat_03 | all images
 
@@ -14,31 +18,31 @@ DMSO | 2 | 2 | 2 | 6
 
 FK-866 | 2 | 2 | 2 | 6
 
-red: DNA · green: AGP · blue: Mito50 µm
+cyan: DNA · magenta: AGP · yellow: Mito50 µm
 
-Whole image field_01.tif · each colour stretched for display
+Merged image field_05.tif · intensity display range set for each channel
 
 DNA50 µm
 
-DNA field_01.tif · grey range 654 to 21,164
+DNA field_05.tif · grey range 659 to 20,741
 
 AGP50 µm
 
-AGP field_01.tif · grey range 1,484 to 18,936
+AGP field_05.tif · grey range 1,843 to 17,912
 
 Mito50 µm
 
-Mito field_01.tif · grey range 677 to 5,876
+Mito field_05.tif · grey range 1,270 to 8,398
 
-**Legend: One image of DMSO, repeat_01, in its first three channels together and in each channel**
+**Legend: Representative image of DMSO (biological repeat repeat_02)**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each colour is stretched in each image, so do not compare how strong the colours are.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-One image of DMSO, repeat_01, in its first three channels together and in each channel. In order: Whole image, DNA, AGP, Mito. Red, DNA; green, AGP; blue, Mito. The display range of each colour was stretched in each image. Scale bar, 50 µm. n = 1 image.
+Representative image of DMSO (biological repeat repeat_02). Merged image (DNA, cyan; AGP, magenta; Mito, yellow) and individual channels: DNA, AGP, Mito. The intensity display range was adjusted independently for each channel. Scale bar, 50 µm. n = 1 image.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -178,25 +182,25 @@ CYX | CYX | header | 1 | 12
 
 DNA50 µm
 
-DNA field_03.tif · grey range 752 to 43,809
+DNA field_01.tif · grey range 379 to 21,198
 
 AGP50 µm
 
-AGP field_03.tif · grey range 1,060 to 38,023
+AGP field_01.tif · grey range 700 to 14,764
 
 Mito50 µm
 
-Mito field_03.tif · grey range 1,371 to 28,802
+Mito field_01.tif · grey range 1,132 to 13,452
 
-**Legend: One image of FK-866, repeat_03, in each of its channels**
+**Legend: Representative image of FK-866 (biological repeat repeat_03)**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-One image of FK-866, repeat_03, in each of its channels. In order: DNA, AGP, Mito. Each image has its own display range (752 to 43,809; 1,060 to 38,023; 1,371 to 28,802). Scale bar, 50 µm. n = 1 image.
+Representative image of FK-866 (biological repeat repeat_03). Individual channels: DNA, AGP, Mito. The intensity display range was adjusted independently for each channel. Scale bar, 50 µm. n = 1 image.
 
 This assumes: most wells or dishes are right. Two channels exchanged in the same way everywhere are not seen.
 
@@ -404,7 +408,7 @@ repeat_03 field_01.tif · grey range 656 to 13,452
 
 How to read this
 
-For each repeat shown: the image nearest its middle value. Pictures of one channel share one display range, so their brightness can be compared.
+For each repeat shown: the image nearest its middle value. Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
@@ -440,7 +444,7 @@ Each repeat's value is the mean of its images' values, for the middle brightness
 
 The focus of the repeats was not judged everywhere: too few images in each repeat to judge the focus of a whole repeat.
 
-**Every value of the repeats (for image analysts)**
+**Dig into the numbers: every value of the repeats**
 
 ### The largest difference in each condition and channel
 
@@ -808,7 +812,7 @@ Not assessed (repeats repeat_01, repeat_02, repeat_03; DNA, AGP, Mito): fewer th
 
 **Details**
 
-**Sharpness of each image (for image analysts)**
+**Dig into the numbers: sharpness of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -1660,7 +1664,7 @@ A typical one of the same repeat field_05.tif · FK-866, repeat_02 · grey range
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are red. Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Pixels that are cut off are red. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
@@ -1756,7 +1760,7 @@ Mito: middle brightness of each image, compared within each condition. Each squa
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
-**Other measures of each image (for image analysts)**
+**Dig into the numbers: other measures of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -2158,7 +2162,7 @@ FK-866 field_04.tif · Cells on AGP · grey range 1,185 to 11,334
 
 How to read this
 
-Look for Cells, Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+Look for Cells, Nuclei that are merged, split, missing or outlined on the background. If another channel shows their border better, judge them there. The lines are the outlines of the mask file, drawn on the channel named above the pictures. An outline that follows its object lies on its edge. Each picture has its own display range, so intensities cannot be compared by eye between them.
 
 For a figure legend
 
@@ -2202,7 +2206,7 @@ FK-866 field_05.tif · Nuclei on DNA · grey range 788 to 24,799
 
 Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
 
-**For image analysts: every mask against every channel**
+**Dig into the numbers: every mask against every channel**
 
 mask | channel | pairs of 100 | mean inside | mean outside | images
 
@@ -2402,6 +2406,6 @@ No check looks for: debris, one stain leaking into another channel, seams and em
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 
-- What a typical image looks like: the pictures are examples chosen by a rule.
+- Whether a representative image looks like the others to your eye: it is chosen by its quality measures only.
 
 - Whether the files changed since: the page shows the run it names at the top.

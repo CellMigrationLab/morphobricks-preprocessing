@@ -6,7 +6,13 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-- 12 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a Z-stack: 9 slices. No control is marked. Is DMSO the control?
+- 12 images: 2 conditions, 3 biological repeats in each.
+
+- Every image is a Z-stack: 9 slices.
+
+- 1 channel: Tubulin.
+
+- No control is marked. Is DMSO the control?
 
 condition | day1 | day2 | day3 | all images
 
@@ -14,23 +20,23 @@ DMSO | 2 | 2 | 2 | 6
 
 drug | 2 | 2 | 2 | 6
 
-Tubulin
+Tubulin20 µm
 
-One slice stack_0.ome.tif · Tubulin · grey range 184 to 757 · no scale bar: pixel size not known · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_5.ome.tif · Tubulin · grey range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
-Tubulin
+Tubulin20 µm
 
-Maximum projection stack_0.ome.tif · Tubulin · grey range 192 to 1,585 · no scale bar: pixel size not known · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_5.ome.tif · Tubulin · grey range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
-**Legend: One Z-stack of DMSO, day1: a slice and its maximum projection**
+**Legend: Representative Z-stack of DMSO (biological repeat day3), one slice and the maximum projection**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. Each picture has its own display range, so intensities cannot be compared by eye between them.
 
 For a figure legend
 
-One Z-stack of DMSO, day1: a slice and its maximum projection. In order: Slice 5 of 9; Maximum over Z of 9 slices. Channel: Tubulin. Each image has its own display range (184 to 757; 192 to 1,585). No scale bar: there is no size in micrometres. n = 1 image.
+Representative Z-stack of DMSO (biological repeat day3), one slice and the maximum projection. In order: Slice 5 of 9; Maximum over Z of 9 slices. Channel: Tubulin. Each image has its own display range (185 to 771; 191 to 1,619). Scale bar, 20 µm. n = 1 image.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -340,7 +346,7 @@ Each repeat's value is the mean of its images' values, for the middle brightness
 
 The focus of the repeats was not judged everywhere: the slices of a Z-stack that are out of focus hide a blur in their sum.
 
-**Every value of the repeats (for image analysts)**
+**Dig into the numbers: every value of the repeats**
 
 ### The largest difference in each condition and channel
 
@@ -600,6 +606,26 @@ drug/day3/stack_5.ome.tif | 160 × 160 | 0.5 µm | 9 | 2 µm | image file | 1 | 
 
 ### What do the Z-stacks look like?
 
+DMSO/day3/stack_5.ome.tif Tubulin
+
+Tubulin20 µm
+
+One slice stack_5.ome.tif · grey range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+
+Tubulin20 µm
+
+Maximum projection stack_5.ome.tif · grey range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+
+drug/day2/stack_4.ome.tif Tubulin
+
+Tubulin20 µm
+
+One slice stack_4.ome.tif · grey range 185 to 773 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+
+Tubulin20 µm
+
+Maximum projection stack_4.ome.tif · grey range 191 to 1,622 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+
 DMSO/day1/stack_0.ome.tif Tubulin
 
 Tubulin
@@ -609,16 +635,6 @@ One slice stack_0.ome.tif · grey range 184 to 757 · no scale bar: pixel size n
 Tubulin
 
 Maximum projection stack_0.ome.tif · grey range 192 to 1,585 · no scale bar: pixel size not known · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
-
-drug/day1/stack_0.ome.tif Tubulin
-
-Tubulin20 µm
-
-One slice stack_0.ome.tif · grey range 184 to 757 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
-
-Tubulin20 µm
-
-Maximum projection stack_0.ome.tif · grey range 192 to 1,586 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 DMSO/day1/stack_3.ome.tif Tubulin
 
@@ -660,15 +676,15 @@ Tubulin20 µm
 
 Maximum projection stack_2.ome.tif · grey range 191 to 1,635 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
-DMSO/day3/stack_5.ome.tif Tubulin
+drug/day1/stack_0.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_5.ome.tif · grey range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_0.ome.tif · grey range 184 to 757 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_5.ome.tif · grey range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_0.ome.tif · grey range 192 to 1,586 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 drug/day1/stack_3.ome.tif Tubulin
 
@@ -689,16 +705,6 @@ One slice stack_1.ome.tif · grey range 185 to 742 · Slice 5 of 9, channel Tubu
 Tubulin20 µm
 
 Maximum projection stack_1.ome.tif · grey range 191 to 1,545 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
-
-drug/day2/stack_4.ome.tif Tubulin
-
-Tubulin20 µm
-
-One slice stack_4.ome.tif · grey range 185 to 773 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
-
-Tubulin20 µm
-
-Maximum projection stack_4.ome.tif · grey range 191 to 1,622 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 drug/day3/stack_2.ome.tif Tubulin
 
@@ -724,7 +730,7 @@ Maximum projection stack_5.ome.tif · grey range 191 to 1,619 · Maximum over Z 
 
 How to read this
 
-To recognise each Z-stack. The maximum projection is the brightest value through all slices. For orientation only: nothing was measured on the pictures. Masks are drawn in colour on the slice, not on the maximum projection. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+To recognise each Z-stack. The maximum projection is the brightest value through all slices. For orientation only: nothing was measured on the pictures. Masks are drawn in colour on the slice, not on the maximum projection. Each picture has its own display range, so intensities cannot be compared by eye between them.
 
 For a figure legend
 
@@ -884,6 +890,6 @@ No check looks for: debris, one stain leaking into another channel, seams and em
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 
-- What a typical image looks like: the pictures are examples chosen by a rule.
+- Whether a representative image looks like the others to your eye: it is chosen by its quality measures only.
 
 - Whether the files changed since: the page shows the run it names at the top.

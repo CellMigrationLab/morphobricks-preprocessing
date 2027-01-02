@@ -6,7 +6,13 @@ This page describes the run of DATE, written by the run. Your images were not ch
 
 ## What did I image?
 
-- 6 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a film: 12 time points. The time points of one film belong together: they are neither repeats nor separate images, so count the film once. No control is marked. Is DMSO the control?
+- 6 images: 2 conditions, 3 biological repeats in each.
+
+- Every image is a film: 12 time points.
+
+- 1 channel: Tubulin.
+
+- No control is marked. Is DMSO the control?
 
 condition | day1 | day2 | day3 | all images
 
@@ -16,17 +22,17 @@ drug | 1 | 1 | 1 | 3
 
 Tubulin20 µm
 
-Tubulin film.ome.tif · time point 1 · grey range 184 to 1,861
+Tubulin film.ome.tif · time point 1 · grey range 185 to 1,871
 
-**Legend: One image of DMSO, day1**
+**Legend: Representative image of DMSO (biological repeat day2)**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other.
 
 For a figure legend
 
-One image of DMSO, day1. Display range 184 to 1,861. Scale bar, 20 µm. n = 1 image.
+Representative image of DMSO (biological repeat day2). Display range 185 to 1,871. Scale bar, 20 µm. n = 1 image.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -41,6 +47,8 @@ The description does not say what each condition is compared with, so later step
 - If one is the control: in the notebook, open this experiment again and choose it under “What is each condition compared against?” (step 5, Design, “Compared against”), then run preprocessing again. The command line has no option for this.
 
 - If there is no control, nothing needs to be done.
+
+The time points of one film belong together: they are neither repeats nor separate images, so count the film once.
 
 condition | compared with | biological repeats | wells or dishes | images
 
@@ -70,25 +78,25 @@ Every biological repeat has the number of images the description declares.
 
 The folders were confirmed as biological repeats on 2026-01-01.
 
-### One image of each condition
+### Representative image of each condition
 
 Tubulin20 µm
 
-DMSO film.ome.tif · Tubulin · time point 1 · grey range 184 to 1,861
+DMSO film.ome.tif · Tubulin · time point 1 · grey range 185 to 1,871
 
 Tubulin20 µm
 
 drug film.ome.tif · Tubulin · time point 1 · grey range 184 to 1,862
 
-**Legend: One image of each condition**
+**Legend: Representative image of each condition**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. Each picture has its own display range, so intensities cannot be compared by eye between them.
 
 For a figure legend
 
-One image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image has its own display range (184 to 1,861; 184 to 1,862). Scale bar, 20 µm. n = 2 images.
+Representative image of each condition. In order: DMSO, drug. Channel: Tubulin. Each image has its own display range (185 to 1,871; 184 to 1,862). Scale bar, 20 µm. n = 2 images.
 
 ## What should I look at first?
 
@@ -290,7 +298,7 @@ Each repeat's value is the mean of its images' values, for the middle brightness
 
 The focus of the repeats was not judged everywhere: films have no such check.
 
-**Every value of the repeats (for image analysts)**
+**Dig into the numbers: every value of the repeats**
 
 ### The largest difference in each condition and channel
 
@@ -414,7 +422,7 @@ Not assessed (repeats day1, day2, day3; Tubulin): fewer than 10 images in a biol
 
 **Details**
 
-**Sharpness of each image (for image analysts)**
+**Dig into the numbers: sharpness of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -788,7 +796,7 @@ Tubulin: middle brightness of each image, compared within each condition. Each s
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
-**Other measures of each image (for image analysts)**
+**Dig into the numbers: other measures of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -1048,7 +1056,7 @@ The one after film.ome.tif · time point 8 · grey range 185 to 1,806
 
 How to read this
 
-Pictures of one channel share one display range, so their brightness can be compared. Orange frame: an image that a check names.
+Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
@@ -1088,7 +1096,7 @@ Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,902
 
 How to read this
 
-Pictures of one channel share one display range, so their brightness can be compared.
+Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
@@ -1128,7 +1136,7 @@ Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,901
 
 How to read this
 
-Pictures of one channel share one display range, so their brightness can be compared.
+Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
@@ -1168,7 +1176,7 @@ Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,919
 
 How to read this
 
-Pictures of one channel share one display range, so their brightness can be compared.
+Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
@@ -1208,7 +1216,7 @@ Last of 12 time points film.ome.tif · time point 12 · grey range 185 to 2,012
 
 How to read this
 
-Pictures of one channel share one display range, so their brightness can be compared.
+Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
@@ -1248,7 +1256,7 @@ Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 2,012
 
 How to read this
 
-Pictures of one channel share one display range, so their brightness can be compared.
+Pictures of one channel share one display range, so their intensities can be compared by eye.
 
 For a figure legend
 
@@ -1298,6 +1306,6 @@ No check looks for: debris, one stain leaking into another channel, seams and em
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 
-- What a typical image looks like: the pictures are examples chosen by a rule.
+- Whether a representative image looks like the others to your eye: it is chosen by its quality measures only.
 
 - Whether the files changed since: the page shows the run it names at the top.

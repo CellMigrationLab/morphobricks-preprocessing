@@ -108,15 +108,16 @@ ul.checked { margin: 6px 0 4px; padding-left: 1.2em; }
 ul.checked li { margin: 3px 0; }
 figure img { cursor: zoom-in; }
 .lightbox { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.8);
-  display: none; align-items: center; justify-content: center; padding: 3vh 3vw;
+  display: none; align-items: center; justify-content: center;
   cursor: zoom-out; }
 .lightbox.open { display: flex; }
-.lightbox .frame { background: #ffffff; border-radius: 10px; padding: 10px; max-width: 94vw;
-  max-height: 94vh; overflow: auto; }
-.lightbox img { display: block; max-width: calc(94vw - 20px); max-height: calc(94vh - 60px);
-  width: auto; height: auto; }
-.lightbox .wide { background: var(--surface); width: 94vw; cursor: default; }
-.lightbox .wide svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.lightbox .frame { background: #ffffff; border-radius: 10px; padding: 8px; max-width: 97vw;
+  max-height: 97vh; overflow: auto; }
+/* As large as the window allows; --ratio is the picture's width by its height. */
+.lightbox .whole { display: block; width: min(95vw, calc(90vh * var(--ratio))); height: auto; }
+.lightbox .view img { width: 100%; height: auto; display: block; }
+.lightbox .wide { background: var(--surface); width: 97vw; cursor: default; }
+.lightbox .wide svg { display: block; height: auto; margin: 0 auto; }
 .lightbox .cap { color: #52514e; font-size: 13px; margin: 6px 2px 0; }
 .lightbox .close { position: fixed; top: 12px; right: 18px; font-size: 28px; line-height: 1;
   border: 0; background: none; color: #ffffff; cursor: pointer; }

@@ -38,6 +38,10 @@ Limits = tuple[float, float]
 Reader = Callable[[Bounds], np.ndarray]
 
 
+MIX = {"cyan": (0, 1, 1), "magenta": (1, 0, 1), "yellow": (1, 1, 0)}
+"""The colours of merged channels, in their order, as shares of red, green and blue."""
+
+
 @dataclass(frozen=True)
 class ShownChannel:
     """One channel of a picture, reduced.
@@ -216,13 +220,17 @@ def draw(
     *,
     marks: Sequence[Mark] = (),
     levels: int = 256,
+    merged: bool = False,
 ) -> Drawn:
-    """Draw one channel in grey, or three as red, green and blue, each with its own range.
+    """Draw one channel in grey, or several in one picture, each with its own range.
+
+    The three of a colour image are its red, green and blue. Channels that are ``merged``, two or
+    three, are cyan, magenta and yellow (:data:`MIX`), never red beside green.
 
     Parameters
     ----------
     channels
-        One or three channels of one plane, on one grid.
+        One, two or three channels of one plane, on one grid.
     limits
         The range of pictures that are compared (:func:`shared_limits`), for one channel; None
         for the channel's own.
@@ -238,9 +246,11 @@ def draw(
         For another number of channels, grids that differ, limits for a colour picture, a mask
         of another size than the picture, or ``levels`` that is not a whole number from 2 to 256.
     """
-    colour = len(channels) == len(COLOURS)
-    if not (colour or len(channels) == 1) or len({c.reduced.grid for c in channels}) != 1:
-        raise RenderError("a picture has one channel, or three of one size")
+    colour = len(channels) > 1
+    if len(channels) not in ((2, 3) if merged else (1, 3)) or (
+        len({c.reduced.grid for c in channels}) != 1
+    ):
+        raise RenderError("a picture has one channel, three of one size, or two or three merged")
     if colour and limits is not None:
         raise RenderError("a colour picture has no shared range: each channel has its own")
     if not isinstance(levels, (int, np.integer)) or not 2 <= levels <= 256:
@@ -256,7 +266,7 @@ def draw(
     steps = np.rint(np.rint(np.arange(256) * (levels - 1) / 255) * 255 / (levels - 1))
     nearest = steps.astype(np.uint8)  # 256 levels: each value itself
     greys = [nearest[p if p.ndim == 2 else p[..., 0]] for p, _ in made]
-    pixels = np.stack(greys, axis=-1) if colour else greys[0]
+    pixels = _mixed(greys) if merged else np.stack(greys, axis=-1) if colour else greys[0]
     undefined = [c.reduced.defined == 0 for c in channels if c.reduced.defined is not None]
     if marks or undefined:
         pixels = _as_colour(pixels)
@@ -270,7 +280,18 @@ def draw(
         pixels[block] = UNDEFINED_COLOUR
     used = made[0][1]
     flat = colour or used is None or used[0] == used[1]
-    return Drawn(pixels, None if flat else used, _note(channels))
+    return Drawn(pixels, None if flat else used, _note(channels, tuple(MIX) if merged else COLOURS))
+
+
+def _mixed(greys: Sequence[np.ndarray]) -> np.ndarray:
+    """Return channels added in the colours of :data:`MIX`.
+
+    Where they add up to more than full brightness, all three parts of the pixel are made darker
+    alike: two channels that overlap keep a hue of their own, and three are white.
+    """
+    total = np.tensordot(np.stack(greys, axis=-1), list(MIX.values())[: len(greys)], 1)
+    full = np.maximum(total.max(axis=-1, keepdims=True), 255)
+    return np.rint(total * (255 / full)).astype(np.uint8)
 
 
 def _as_colour(pixels: np.ndarray) -> np.ndarray:
@@ -283,12 +304,12 @@ def _number(value: float) -> str:
     return f"{value:.0f}" if value.is_integer() and abs(value) < 1e15 else f"{value:.6g}"
 
 
-def _note(channels: Sequence[ShownChannel]) -> str:
+def _note(channels: Sequence[ShownChannel], colours: Sequence[str]) -> str:
     """Return what to say about flat channels and non-finite pixels; empty for neither."""
     if all(c.extremes is None for c in channels):
         return "no finite values"
     parts = []
-    for name, c in zip(COLOURS, channels, strict=False):
+    for name, c in zip(colours, channels, strict=False):
         of = f"{name}: " if len(channels) > 1 else ""
         if c.extremes is None:
             parts.append(f"{of}no finite values")
@@ -304,6 +325,7 @@ def _note(channels: Sequence[ShownChannel]) -> str:
 
 __all__ = [
     "Drawn",
+    "MIX",
     "Mark",
     "ShownChannel",
     "bands",
