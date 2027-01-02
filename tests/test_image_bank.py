@@ -351,6 +351,7 @@ def test_the_lock_a_stopped_run_left_in_the_bank_is_said_and_removed(tmp_path, c
     assert {m["source"] for m in manifest_masks(output)} == {"ome-zarr"}
 
 
+@pytest.mark.skipif(os.name != "posix", reason="only POSIX can tell a process runs")
 def test_of_two_locks_the_one_kept_is_named(tmp_path, capsys):
     bank, output = tmp_path / "bank", tmp_path / "o"
     holders = {output: ("another", 1), bank: (socket.gethostname(), os.getpid())}
