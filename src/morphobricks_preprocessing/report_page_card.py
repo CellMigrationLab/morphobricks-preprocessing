@@ -77,12 +77,12 @@ def _looked_at(row: Row) -> str:
 
 
 def answer_lines(row: Row) -> list[str]:
-    """Return the answer: what was found, or looked for and not found; the facts; what was not done.
+    """Return the answer, one fact in each line.
 
-    One fact in each line, and last what was not assessed.
+    What is compared; what was found, or looked for and not found; the facts; what was not assessed.
     """
     cover = row.coverage
-    lines = [_sentence(a.title) for _, a in row.warned[:LINES]]
+    lines = [row.part.lead, *(_sentence(a.title) for _, a in row.warned[:LINES])]
     if (more := len(row.warned) - LINES) > 0:
         lines.append(say("more_findings", n=more))
     if cover is not None:
@@ -103,6 +103,12 @@ def _causes_html(warned: Sequence[Action], found: Sequence[Action]) -> str:
         for i, names in causes.items()
     ]
     return f'<p class="note">{esc(say("may_come_from"))} {"; ".join(links)}</p>' if links else ""
+
+
+def _elsewhere_html(row: Row) -> str:
+    """Return the links to the warnings of other sections that this answer rests on; maybe empty."""
+    links = [f'<a href="#{_anchor(i)}">{esc(a.title)}</a>' for i, a in row.elsewhere]
+    return f'<p class="note">{say("elsewhere")} {"; ".join(links)}</p>' if links else ""
 
 
 def _to_do(row: Row, found: Sequence[Action]) -> str:
@@ -163,7 +169,7 @@ def section_html(row: Row, found: Sequence[Action]) -> str:
         details += "".join(_note_html(i, a, found) for i, a in row.noted)
     details += part.details
     body = answer_html([esc(line) for line in answer_lines(row)])
-    body += figure + _to_do(row, found)
+    body += figure + _elsewhere_html(row) + _to_do(row, found)
     if assumes := assumed(row):
         body += f'<p class="assumes"><strong>{say("this_assumes")}</strong> {esc(assumes)}</p>'
     body += folded(say("details"), details) if details else ""
@@ -258,7 +264,7 @@ def first_part(
     each = every if differs == len(warned) else say("compare_some", n=differs)
     compare = esc(say("compare", each=each)) if compares and differs else ""
     lines = (
-        (say("nothing_in"), True, [r for r in rows if r.mark in ("ok", "look")]),
+        (say("nothing_in"), True, [r for r in rows if r.mark in ("ok", "look", "know")]),
         (say("not_in"), False, [r for r in rows if r.mark in ("partial", "none")]),
     )
     looked = [

@@ -223,7 +223,7 @@ svg circle { stroke: var(--surface); stroke-width: 1; }
 .d2 { fill: var(--d2); background: var(--d2); } .d3 { fill: var(--d3); background: var(--d3); }
 .d4 { fill: var(--d4); background: var(--d4); } .d5 { fill: var(--d5); background: var(--d5); }
 .d6 { fill: var(--d6); background: var(--d6); }
-rect.named { stroke: var(--text); stroke-width: 2; }
+rect.named, circle.named { stroke: var(--text); stroke-width: 2; }
 .plot-key { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin: 8px 0 0;
   color: var(--text-2); font-size: 13.5px; }
 .plot-key .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;

@@ -35,7 +35,7 @@ only check that a dataset is current.
 
 ## 3. Reading order and statuses
 
-Since 31 December 2026 the page asks 18 questions, in this order (owner decision; it replaces the
+Since 31 December 2026 the page asks 19 questions, in this order (owner decision; it replaces the
 first card, "What was checked?", one card for each finding and "All the details").
 `report_page_sections.SECTIONS` is the one table of them: what draws each, which findings are its
 warnings and which only notes. The order, the side menu, "What should I look at first?" and "What was
@@ -48,29 +48,30 @@ not checked?" are made from it, so nothing is listed twice.
 | 3 | Were all my images read, with the right size? (`read`) | Size in pixels and pixel size | none |
 | 4 | Are the channels tagged correctly? (`channels`) | What the check of wells or dishes, and that of single images, found | The channel in doubt beside a typical one, else one image in each channel |
 | 5 | Are the Z step and time step the same in all imaging units? (`steps`) | The steps | With a warning: the step of each well or dish |
-| 6 | Are my repeats and conditions imaged alike? (`alike`) | Settings and background that differ | Each repeat against the others of its condition, in seven measures (`report_page_repeat_map`) |
-| 7 | Is the light even across the image? (`light`) | | The average image with the darkest corner |
-| 8 | Is every image in focus? (`focus`) | | The least sharp image beside a typical one, also without a warning |
-| 9 | Is the signal too bright or cut off? (`bright`) | | With a warning: the image cut off most, its cut pixels in orange |
-| 10 | Which images are unlike the others? (`unlike`) | | With a warning: the images beside a typical one |
-| 11 | Is any image there twice? (`twice`) | | With a warning: up to 5 pairs, side by side |
-| 12 | Are my films good from start to end? (`films`) | | With a warning: the brightness over time and three time points |
-| 13 | Are my Z-stacks complete? (`stacks`) | | none |
-| 14 | Do the masks belong to these images? (`masks`) | | The outlines on an image of each condition |
-| 15 | Are my objects outlined and whole? (`objects`) | | The outlines of each image, those named by a check in red |
-| 16 | Was the tissue found well? (`tissue`) | | The image with the least tissue beside a typical one |
-| 17 | What was not checked? (`unchecked`) | Each question not looked at in every image, and why; what no check looks for | none |
-| 18 | Which files, versions and settings were used? (`files`) | | none |
+| 6 | Are the repeats of each condition alike? (`alike`) | The repeats that differ | Each repeat divided by the mean of the others of its condition, in seven measures (`report_page_repeat_map`); in the details every image in each of them (`report_page_strips`) |
+| 7 | Do the conditions differ within a repeat? (`conditions`) | Settings that differ, linked to the section of their warning (`Section.rests_on`) | Each condition divided by the mean of the others of the same repeat, or by its control there: shown, never judged (mark **To know**) |
+| 8 | Is the light even across the image? (`light`) | | The average image with the darkest corner |
+| 9 | Is every image in focus? (`focus`) | | The least sharp image beside a typical one, also without a warning |
+| 10 | Is the signal too bright or cut off? (`bright`) | | With a warning: the image cut off most, its cut pixels in orange |
+| 11 | Which images are unlike the others? (`unlike`) | | With a warning: the images beside a typical one |
+| 12 | Is any image there twice? (`twice`) | | With a warning: up to 5 pairs, side by side |
+| 13 | Are my films good from start to end? (`films`) | | With a warning: the brightness over time and three time points |
+| 14 | Are my Z-stacks complete? (`stacks`) | | none |
+| 15 | Do the masks belong to these images? (`masks`) | | The outlines on an image of each condition |
+| 16 | Are my objects outlined and whole? (`objects`) | | The outlines of each image, those named by a check in red |
+| 17 | Was the tissue found well? (`tissue`) | | The image with the least tissue beside a typical one |
+| 18 | What was not checked? (`unchecked`) | Each question not looked at in every image, and why; what no check looks for | none |
+| 19 | Which files, versions and settings were used? (`files`) | | none |
 
 `report_page_card.section_html` draws every section the same way: the question with its mark, a short
 answer, at most one figure with its folded legend, what to do (only with a warning, at most 3 lines),
 what the answer assumes (always visible), then the details. A run that holds nothing a question is about
-(films, stacks, masks, tissue) has no such section; section 17 says so.
+(films, stacks, masks, tissue) has no such section; section 18 says so.
 
 **One mark for each section** (`image_checks_model.mark_of`): **Please check** with a warning; else
 **Nothing found** only when every image was looked at and nothing was found; else **Partly checked**
 or **Not checked**, with the reason. `report_page_coverage` counts what was looked at; of several checks
-of one question, what all of them looked at. A note changes no mark. Sections 2, 17 and 18 have none.
+of one question, what all of them looked at. A note changes no mark. Sections 2, 18 and 19 have none.
 
 **Images a check names** are drawn by one function (`report_page_pair.pair_figure`): the first beside a
 typical one of its repeat, then up to 10 others. The pictures of one channel share the grey range of
@@ -84,7 +85,7 @@ sentences wrong or missing. `report_page_design` words, from recorded facts only
 | Topic | Rule |
 |---|---|
 | Biological repeats | The declared repeat groups (as `discovery_report.repeats_text`, issue #456), never condition × repeat folder. Without declared groups: "not described". Technical repeats too, as `experiment_design.csv`. When every image is in the one repeat called `single` and a condition has two images or more, nobody counted: the page asks "Are they from separate patients, animals or cultures?" and gives no number of repeats. |
-| Can conditions be compared? | Not answered since 31 December 2026. Section 1 gives the number of repeats, section 6 how far they differ, and section 2 says how many findings can look like a difference between conditions (`Action.compare`). No condition is compared and no test is made. |
+| Can conditions be compared? | Not answered since 31 December 2026. Section 1 gives the number of repeats, section 6 how far they differ, and section 2 says how many findings can look like a difference between conditions (`Action.compare`). Section 7 shows how the conditions differ within each repeat; no test is made. |
 | Missing pixel size | *Please check*, with what it prevents and how to state it. |
 | Notes | `NOTE_CODES` (hard links, near-square pixels, planes read in blocks, SVS baseline only) are listed as notes and do not count as warnings. The run's own report is unchanged. An error is never a note. |
 | Masks | *Fit not checked*, never green: the representation is checked, not whether the mask fits its image. *Please check* beside it when the outlines of an image may not match. |
@@ -98,7 +99,7 @@ size of the images (section 3b) when images differ.
 
 | On the page | Technical name, in the files and the messages of the normalization package |
 |---|---|
-| middle brightness | median (`median`) of all pixels of an image |
+| middle intensity | median (`median`) of all pixels of an image |
 | brightest pixels | 99.8th percentile (`p_high`) |
 | flagged | named by a warning |
 | outline | one label of a mask file |
@@ -124,7 +125,7 @@ size of the images (section 3b) when images differ.
   technical repeat, the conditions taking turns; recordings with a time point that the "Know this"
   card lists before the others; films with an odd time point before all, up to 12, at that time point and
   the ones before and after it in place of the first, middle and last), names the films not shown, and gives them in small pictures with one grey
-  range per film, and the middle brightness and the brightest pixels of every time point. For files
+  range per film, and the middle intensity and the brightest pixels of every time point. For files
   per time point these are the recorded image summaries; for an image with several time points the
   same summary (normalization's `image_summaries`) of the histogram rows of each time point, the
   same from the run and from the mask step. A line under each graph gives the brightest pixels at the
@@ -251,10 +252,10 @@ real runs and approved it. The page now has each finding in the section of its q
 | Uneven light and fixed shadows | Section 3c | What it does to an intensity per cell, what to do, a link to the pictures |
 | Outlines without a partner, such as cells without a nucleus (`alone_card`) | From 20 % (`unmatched_outlines_limit`) of the outlines of a condition, for a pair whose outlines hold one partner more often than several; else only the line under "Masks" | The share by condition; the first image with both outlines; the 10 images with the largest share |
 | No outline at some time points (`empty_times_card`) | Movies, for a mask with outlines at other time points | The time points of each movie |
-| One repeat is dimmer or brighter than the others in every condition compared | Normalization's comparisons, all named; the repeat furthest, as a ratio, from the middle of the *other* repeats is the same one, on the same side, in two or more conditions (`report_page_repeats.always_apart`). With two repeats, neither is named. One finding for all channels of the repeat. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One point per image; one condition in each repeat with one grey range |
+| One repeat has a lower or higher intensity than the others in every condition compared | Normalization's comparisons, all named; the repeat furthest, as a ratio, from the middle of the *other* repeats is the same one, on the same side, in two or more conditions (`report_page_repeats.always_apart`). With two repeats, neither is named. One finding for all channels of the repeat. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One condition in each repeat with one grey range |
 | Images unlike the others | `image_groups.unlike_others`: those that stand out in three questions or more, and the image outlier warnings of 2-fold or more (section 3c), ranked by the number of questions, then by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio; two whole-number values below 10 grey levels give no ratio and are only counted) | The first beside a typical image, then up to 10; all in a table, with the number of outlines in each |
 | Repeats differ in a channel | The other named comparisons | One line per channel and measurement |
-| Channels look exchanged; a channel looks unlike itself elsewhere (two findings; the second is not judged where more than half of the wells do) | The remaining channel-identity findings (a possible swap is never counted under a dim repeat) | Their messages |
+| Channels look exchanged; a channel looks unlike itself elsewhere (two findings; the second is not judged where more than half of the wells do) | The remaining channel-identity findings (a possible swap is never counted under a repeat with a lower intensity) | Their messages |
 | The images do not show the same area, or the same area with other pixels; the pixel size is missing (one card, `report_page_size`) | Each image's height and width in pixels and its pixel size, from the manifest. "Please check" from 1.25 times the smallest area, else a note (owner decision D53). Without every pixel size, the card asks for it and speaks of pixels | One row per size: area, pixels, size of a pixel, images, conditions |
 | Few whole outlines (one card, `report_page_objects`; owner decision D51) | Images with fewer than 10 objects that the border does not cut, only for a mask whose typical image has 10 or more. "Know this": few objects can be an effect of the condition (part of the card above when many cells may have no outline). It names the conditions when all its images are in half of them or fewer. Otherwise one line per mask in "Masks" gives the middle number of each condition, or "Not counted yet". No size limit for an object: the page says that specks count | The images, with whole and all outlines of each such mask |
 | A channel not in every repeat; masks refused or changed | The recorded facts of sections 2 and 7 | The steps |
@@ -289,7 +290,7 @@ Rules:
   least 3 biological repeats. The plots show images, repeats and conditions only.
 - **One meaning of "flagged".** The map frames the images the first table counts, each in the
   channels it is flagged in, or in all when a check of the whole image named it (lost tissue). Each
-  channel is drawn with the measure that raised its largest flag, else the middle brightness.
+  channel is drawn with the measure that raised its largest flag, else the middle intensity.
   Images whose values are under 10 grey levels, like the middle one, have no colour.
 - The four plots are SVG drawn in Python and readable without JavaScript; the name and value of
   each mark on hover need it. Printing opens every folded part. At most 1,500 points per strip and 4,000 squares in all the image maps; what

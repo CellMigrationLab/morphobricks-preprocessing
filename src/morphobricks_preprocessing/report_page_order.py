@@ -19,6 +19,7 @@ from .image_groups import single_images
 from .mask_follow import ranked
 from .report_kit import esc, legend_html, note_html, table_html
 from .report_page_findings import near_zero, recorded_value
+from .report_page_legends import NO_TEST
 from .report_page_marks import csv_text, figure_html, number, rule, svg_html, text_mark, ticks
 from .report_page_marks import tip_attribute as tip
 from .report_page_model import About, Action, PageInputs
@@ -133,7 +134,7 @@ def order_figure(one: InOrder) -> str:
     plot = svg_html(left + width + 18, 146, body, say("aria"), say("axis"))
     legend = say("order_legend", channel=one.channel, repeat=one.repeat, n=len(one.values))
     data = csv_text([say("columns"), *zip(one.times, one.paths, one.values, strict=True)])
-    return figure_html(key + plot, legend_html(say("how"), legend), data=data)
+    return figure_html(key + plot, legend_html(say("how") + NO_TEST, legend), data=data)
 
 
 __all__ = ["CODE", "FEWEST", "InOrder", "in_order", "order_card"]

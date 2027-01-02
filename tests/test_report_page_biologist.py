@@ -183,7 +183,7 @@ def test_a_repeat_apart_is_named_whatever_the_brightest_is(inputs):
     values = {c: {"d1": [(100, 900)], "d2": [(100, 300)], "d3": [(100, 800)]} for c in "AB"}
     values["B"]["d3"] = [(100, 1500)]
     (_, card), = row_of(of_images(inputs, values), "alike").warned  # fmt: skip
-    assert card.title.startswith("d2 is dimmer than the other repeats in DNA")
+    assert card.title.startswith("d2 has a lower intensity than the other repeats in DNA")
     assert "d1" not in card.title and "d3" not in card.title  # the brightest: d1 in A, d3 in B
 
 

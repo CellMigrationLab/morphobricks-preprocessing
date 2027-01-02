@@ -62,6 +62,9 @@ def titles(inputs):
     return [a.title for a in actions(inputs)]
 
 
+LOWER = " has a lower intensity than the other repeats in DNA, in every condition"
+
+
 def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     same = ChannelFinding(
         code="channel_unlike_others", unit=Unit("A", "day2", "single"), channel="DNA",
@@ -70,8 +73,10 @@ def test_one_dim_repeat_is_one_card_with_its_channel_identity_warnings(inputs):
     other = replace(same, unit=Unit("A", "day1", "single"))
     report = ChannelIdentityReport(findings=(same, other))
     found = with_findings(inputs, intensity(DIM_DAY), report)
-    shown = card(found, "day2 is dimmer than the other repeats in DNA, in every condition")
-    assert "2.8 times dimmer than the middle of the other repeats" in shown.found
+    shown = card(
+        found, "day2 has a lower intensity than the other repeats in DNA, in every condition"
+    )
+    assert "2.8 times lower than the middle of the other repeats" in shown.found
     assert ": day2 (300) against 850" in shown.found
     assert "each of the 2 conditions compared" in shown.found
     assert "2 warnings of the check of the channels are about this channel too." in shown.found
@@ -106,14 +111,20 @@ def test_a_difference_not_found_everywhere_is_its_own_card(inputs):
     found = with_findings(inputs, intensity(values))
     assert shared_shifts(found, found.findings.intensity) == []
     shown = card(found, "Repeats differ in DNA")
-    assert "DNA, brightest pixels: 3-fold in A (day2 dimmer), B (day2 dimmer)" in shown.body
+    assert "DNA, brightest pixels: 3-fold in A (day2 lower), B (day2 lower)" in shown.body
 
 
 @pytest.mark.parametrize(
     ("days", "said"),
     [
-        ((570, 610, 1200), "day3 is brighter than the other repeats in DNA, in every condition"),
-        ((1200, 1100, 400), "day3 is dimmer than the other repeats in DNA, in every condition"),
+        (
+            (570, 610, 1200),
+            f"day3{LOWER}".replace("lower", "higher"),
+        ),
+        (
+            (1200, 1100, 400),
+            f"day3{LOWER}",
+        ),
         ((600, 1200), "Repeats differ in DNA, up to 2-fold (A, B)"),
     ],
 )
@@ -137,7 +148,7 @@ def test_one_repeat_that_stands_apart_in_two_channels_is_one_finding(inputs):
     found = with_findings(inputs, intensity(values, ("DNA", "ER")))
     told = [a for a in actions(found) if a.about.code == "repeat_intensity_shift"]
     assert [a.title for a in told] == [
-        "d3 is brighter than the other repeats in DNA, ER, in every condition"
+        "d3 has a higher intensity than the other repeats in DNA, ER, in every condition"
     ]
 
 
@@ -293,10 +304,8 @@ def test_repeats_are_counted_and_matched_by_their_declared_name(inputs, monkeypa
         distance=9.0, off=("level",), reference=(5.0, 6.0, 1.0),
     )  # fmt: skip
     report = ChannelIdentityReport(findings=(same,))
-    shown = card(with_findings(inputs, intensity(values), report), "Day2 is dimmer")
+    shown = card(with_findings(inputs, intensity(values), report), "Day2 has a lower intensity")
     assert "1 warning of the check of the channels" in shown.found
-    marks = re.findall(r'<circle class="(\w+)"[^>]*data-tip="[^"|]*\|\w, (\w+)\|', shown.body)
-    assert sorted(set(marks)) == [("calm", "Day1"), ("calm", "Day3"), ("hot", "Day2")]
 
 
 def test_only_a_measurement_the_check_named_is_shown(inputs):
@@ -402,7 +411,7 @@ def test_a_page_over_its_size_keeps_the_list_without_dead_links(inputs, monkeypa
     assert 'id="figure-data"' in figures
     monkeypatch.setattr(report_page, "MAX_PAGE_BYTES", 1000)
     tiny = render_page(found, ())
-    assert "day2 is dimmer than the other repeats in DNA, in every condition" in tiny
+    assert "day2 has a lower intensity than the other repeats in DNA, in every condition" in tiny
     ids = set(re.findall(r'id="([^"]+)"', tiny))
     assert set(re.findall(r'href="#([^"]+)"', tiny)) <= ids
 
@@ -434,14 +443,9 @@ def test_names_are_escaped_in_the_cards_plots_and_hover_texts(inputs):
     assert tips and all("<" not in t and ">" not in t for t in tips)
 
 
-def test_the_strip_and_the_maps_stay_within_their_budgets(inputs, monkeypatch):
+def test_the_maps_stay_within_their_budgets(inputs, monkeypatch):
     found = intensity(DIM_DAY)
-    (shift,) = shared_shifts(inputs, found)
-    assert svg.repeat_strip(inputs, found, shift).count("<circle") == 6
     assert svg.image_map(inputs, found, {}, None).count("data-tip") == 6
-    monkeypatch.setattr(svg, "MAX_STRIP", 4)
-    few = svg.repeat_strip(inputs, found, shift)
-    assert few.count("<circle") <= 4 and f"{few.count('<circle')} of 6 images drawn." in few
     monkeypatch.setattr(svg, "MAX_SQUARES", 5)
     assert "Not drawn" in svg.image_map(inputs, found, {}, None)
 

@@ -39,7 +39,7 @@ def test_the_page_has_its_questions_in_the_order_of_the_table_and_each_assumptio
     page = render_page(inputs, ())
     rows = [r for r in rows_of(inputs) if r.shown]
     places = [page.index(f'<section class="card" id="{r.section.key}"') for r in rows]
-    assert places == sorted(places) and len(SECTIONS) == 18
+    assert places == sorted(places) and len(SECTIONS) == 19
     for row in rows:
         title = words(row.section)["title"]
         assert title.endswith("?") and page.count(f"<h2>{title}") == 1

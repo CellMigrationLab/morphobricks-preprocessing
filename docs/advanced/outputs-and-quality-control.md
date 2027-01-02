@@ -56,14 +56,14 @@ notebook, Python or the command line. Open it in any web browser; it needs no ne
 other file, so you can send it to a colleague. The mask step writes it again with its results; while it runs, the page is marked as possibly
 outdated.
 
-The page asks 18 questions, in the order you would check an experiment: what was imaged, what to look at
+The page asks 19 questions, in the order you would check an experiment: what was imaged, what to look at
 first, whether the images were read with the right size, the channels, the Z step and time step, the
 repeats and conditions, the light, then problems with individual images (focus, signal cut off, images
 unlike the others, images that are there twice, films, Z-stacks), the masks and what they outline, what
 was not checked, and the files and settings used. Questions about something your run does not have (films,
 Z-stacks, masks, tissue) are left out, and "What was not checked?" says so.
 
-Every section has the same parts: a short answer, at most one figure with its legend, **What to do** when
+Every section has the same parts: a short answer as a list, the last line of which says what was not assessed, at most one figure with its legend, **What to do** when
 something was found, **This assumes**, and Details with everything else. Its mark says what was found:
 
 | Mark | Meaning |
@@ -71,6 +71,7 @@ something was found, **This assumes**, and Details with everything else. Its mar
 | Nothing found | The check was made on every image and found nothing. It does not say that the data are good. |
 | Please check | Something to look at. It is not an error, and nothing was left out or corrected. |
 | Partly checked | Nothing found, but some images or some checks could not be made; the section says why. |
+| To know | What the section shows is not judged: a difference between conditions can be your result. |
 | Not checked | The check could not be made, for example with too few images or repeats. |
 
 "What should I look at first?" lists the warnings, the most serious first, and says how many of them can
@@ -79,8 +80,8 @@ gives the number of biological repeats, and makes no test. When nobody described
 whether the images come from separate patients, animals or cultures. Notes need nothing for most experiments,
 such as a condition that may be the control when none is marked.
 
-Two measures of brightness are used. **Middle brightness** is the median of all pixels of an image,
-background included: an image with more cells is brighter even when each cell is stained the same.
+Two measures of intensity are used. **Middle intensity** is the median of all pixels of an image,
+background included: an image with more cells has a higher one even when each cell is stained the same.
 **Brightest pixels** is the value that only the brightest 0.2 % of the pixels pass (the 99.8th
 percentile).
 
@@ -93,7 +94,8 @@ the page says the rest.
 | Were all my images read, with the right size? | Images that could not be read, pixel sizes, image sizes. Images of different size: compare numbers per area, not per image. Files that differ only in a slice number (`embryo1_z01`, `embryo1_z02`) count as separate images: save a stack as one file. |
 | Are the channels tagged correctly? | Channels that look exchanged. This compares typical brightness patterns; it does not prove what was stained. |
 | Are the Z step and time step the same in all imaging units? | Steps that differ by more than 1 %, or are not recorded. |
-| Are my repeats and conditions imaged alike? | Brightness of repeats, background of conditions, and settings that differ between conditions. Such a difference can look like an effect: look up exposure, lamp or laser power and gain. |
+| Are the repeats of each condition alike? | Each biological repeat divided by the mean of the other repeats of its condition, in seven measures. A large difference in intensity, or a repeat less sharp than the others, is a warning: look up staining, exposure, lamp or laser power and gain. Details has one plot for each measure, with a point for every image. |
+| Do the conditions differ within a repeat? | Each condition divided by the mean of the other conditions of the same biological repeat, or by its control there when one is marked. These differences are shown, never a warning. What is checked is whether a recorded setting differs between conditions. Conditions that share no repeat are not compared: conditions and repeats cannot then be told apart. |
 | Is the light even across the image? | The same place dark in every image: dirt in the light path, or dark corners. Judged from 30 images per repeat and channel; from 10 to 29 only strong uneven light is named. |
 | Is every image in focus? | Images with less than 60 % of the fine detail of the others of their repeat; with several channels, only when two or more are less sharp. A blur that all images share is missed. |
 | Is the signal too bright or cut off? | Saturated pixels, brightness cut off at a camera limit below the highest value the file can hold, and weak signal cut off at 0. |

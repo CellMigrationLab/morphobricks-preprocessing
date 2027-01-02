@@ -384,7 +384,7 @@ outputs. `python tools/check.py` runs the gates; see [development.md](developmen
 
 ## 13. The HTML report
 
-Each completed run publishes `report.html`, one self-contained page of 18 questions in the design's reading order
+Each completed run publishes `report.html`, one self-contained page of 19 questions in the design's reading order
 ([html-report.md](design/html-report.md), contract
 §9.5):
 
@@ -393,11 +393,12 @@ Each completed run publishes `report.html`, one self-contained page of 18 questi
   `report_page.failure_page` and the publication goes on. `refresh_page` rewrites it after the
   mask step, under the lock.
 - `report_page_model.PageInputs` holds everything one page shows, all of one generation;
-  `report_page.render_report` renders it. `report_page_sections` holds the one table of the 18 questions
+  `report_page.render_report` renders it. `report_page_sections` holds the one table of the 19 questions
   (`SECTIONS`): what draws each, its warnings and its notes. `report_page_card` draws every section the same
   way, `report_page_coverage` counts what was looked at, `report_page_actions` makes the findings (in the order of
   `report_page_causes`). The parts are in `report_page_experiment` (images, files, channels, steps),
-  `report_page_alike` and `report_page_repeat_map`, `report_page_illumination`, `report_page_images` (focus, signal,
+  `report_page_alike` (repeats, conditions) with `report_page_repeat_map` (both maps) and `report_page_strips`
+  (the images of each repeat), `report_page_illumination`, `report_page_images` (focus, signal,
   unlike, twice), `report_page_film_checks`, `report_page_volumes`, `report_page_masks` and `report_page_outlined`
   (objects, tissue). `report_page_pair` draws the images any check names; `report_page_shots` and
   `report_page_mask_shots` choose the pictures and `report_page_pictures` reads them (a Z-stack as its

@@ -6,8 +6,6 @@ edited since keeps the folder labels. The widgets are driven headless; plots are
 page's figures.
 """
 
-import html
-import json
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -17,6 +15,7 @@ from channel_images import write_masks
 from morphobricks_preprocessing.notebook_values import natural_key
 from morphobricks_preprocessing.report_page_model import PageInputs
 from morphobricks_preprocessing.validation import warning
+from report_page_fixtures import figure_rows
 from test_notebook_check_save import TAGS, add_folder, answer_all, opened
 from test_notebook_ui import bright_tree, confirmed
 from volume_tree import calibrate_all
@@ -57,24 +56,18 @@ def described(tmp_path, *, tissue=False, calibrated=False):
 # The run's plots moved from the notebook to the report page (report.html): the same labels.
 
 
-def _figures(out):
-    """Return the report page's figure specifications (its embedded JSON)."""
-    page = (out / "report.html").read_text(encoding="utf-8")
-    island = page.split('<script type="application/json" id="figure-data">', 1)[1]
-    return json.loads(html.unescape(island.split("</script>", 1)[0]))
-
-
-def _repeat_figures(out):
-    data = _figures(out)
-    specs = data["figures"]
-    return [s for s in specs if s["id"].startswith("repeats-")]
+def _images(out):
+    """Return the values of the images drawn by repeat: one table for each channel."""
+    tables = figure_rows((out / "report.html").read_text(encoding="utf-8"))
+    return [rows for rows in tables if "image" in rows[0] and "texture" in rows[0]]
 
 
 def test_a_described_run_names_the_plot_tabs_and_titles_by_channel_id(tmp_path):
     nb, out = described(tmp_path)
     assert nb.run().written
-    labels = sorted(s["ylabel"] for s in _repeat_figures(out))
-    assert labels == [f"middle brightness, {tag}" for tag in sorted(TAGS)]
+    page = (out / "report.html").read_text(encoding="utf-8")
+    for tag in TAGS:
+        assert f"Measures of the {tag} channel in each biological repeat" in page
 
 
 # --- 2. replicate IDs on the report page -------------------------------------------------------
@@ -83,8 +76,9 @@ def test_a_described_run_names_the_plot_tabs_and_titles_by_channel_id(tmp_path):
 def test_a_described_run_uses_the_replicate_id_not_the_folder_name(tmp_path):
     nb, out = described(tmp_path)
     assert nb.run().written
-    for spec in _repeat_figures(out):
-        repeats = [c["repeat"] for c in spec["clusters"]]
+    assert len(_images(out)) == len(TAGS)
+    for rows in _images(out):
+        repeats = [row["biological repeat"] for row in rows]
         assert "rep2" in repeats and "day2" not in repeats
 
 
@@ -92,9 +86,8 @@ def test_replicates_within_a_condition_are_ordered_by_replicate_id(tmp_path):
     # drug/day2 is replicate rep2: by folder name it came before drug/rep1 (PR #241 kept that).
     nb, out = described(tmp_path)
     assert nb.run().written
-    for spec in _repeat_figures(out):
-        names = [c["name"] for c in spec["conditions"]]
-        found = [(names[c["condition"]], c["repeat"]) for c in spec["clusters"]]
+    for rows in _images(out):
+        found = [(row["condition"], row["biological repeat"]) for row in rows]
         assert found == [("ctrl", "rep1"), ("ctrl", "rep2"), ("drug", "rep1"), ("drug", "rep2")]
 
 

@@ -1,0 +1,2 @@
+- The report page shows each condition against the other conditions of the same biological repeat, or against its control there, in seven measures. The differences are shown, never judged.
+- For each channel, seven small plots show every image of each biological repeat with the mean of the repeat, one plot for each measure of the map. They replace the plots of the flagged repeats.

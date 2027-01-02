@@ -1,8 +1,7 @@
 """The report page's plots that need no script: SVG drawn in Python (design section 8).
 
-Four plots, each answering one question of an action card or an overview:
+Three plots, each answering one question of an action card or an overview:
 
-- :func:`repeat_strip`: how far does one repeat lie from the others? One point per image.
 - :func:`films_graph`: does the brightness of a film change over time?
 - :func:`fold_map`: in which channels and conditions do repeats differ?
 - :func:`image_map`: is it one image, or a whole repeat? One square per image.
@@ -10,7 +9,7 @@ Four plots, each answering one question of an action card or an overview:
 Orange marks what the card is about and grey the rest. A ratio is shown on one blue ramp, a
 value against its condition on blue (dimmer) to red (brighter) through grey; every map also
 writes its numbers or names them on hover. Pure and deterministic: recorded values only, at
-most :data:`MAX_STRIP` points and :data:`MAX_SQUARES` squares.
+most :data:`MAX_SQUARES` squares.
 """
 
 from __future__ import annotations
@@ -18,7 +17,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
-from statistics import fmean, median
+from statistics import median
 from typing import Literal
 
 from morphobricks_normalization.repeat_comparison import RepeatComparison
@@ -27,8 +26,8 @@ from ._report_text import texts
 from .intensity import IntensityReport
 from .report_kit import esc, legend_html, note_html, tabs_html
 from .report_page_design import undescribed_repeats
-from .report_page_findings import SharedShift, StandOut, near_zero, recorded_value
-from .report_page_legends import folds, measured, order_of, squares, strip
+from .report_page_findings import StandOut, near_zero, recorded_value
+from .report_page_legends import NO_TEST, folds, measured, squares
 from .report_page_marks import (
     csv_text,
     figure_html,
@@ -43,7 +42,6 @@ from .report_page_marks import (
     tip_attribute,
 )
 from .report_page_model import PageInputs
-from .report_page_plots import Point, allocate
 from .report_page_repeats import FOLDS, MEDIAN, fold_text, limit_text, measure_name, offset_note
 from .validation import plural
 
@@ -51,7 +49,6 @@ say = texts("svg")
 
 MAX_TIMES = 200
 """Time points of one graph drawn as points too, each with its value; more are a line only."""
-MAX_STRIP = 1500
 """Points of one strip at most; past it the points left out are said."""
 MAX_SQUARES = 4000
 """Squares of all the image maps at most; past it no map is drawn and the page says so."""
@@ -110,104 +107,6 @@ def _sizes(inputs: PageInputs, groups: Mapping[tuple[str, str], Sequence]) -> di
     return dict(found)
 
 
-def image_table(intensity: IntensityReport, channel: str) -> str:
-    """Return the id of the table with every image's values in ``channel``."""
-    return f"images-of-{list(intensity.channel_ids).index(channel)}"
-
-
-def _clusters(
-    inputs: PageInputs, intensity: IntensityReport, channel: str, statistic: str
-) -> dict[tuple[str, str], list[tuple[str, float]]]:
-    """Return each condition and repeat folder's ``(path, value)``, in the page's order."""
-    found: dict[tuple[str, str], list[tuple[str, float]]] = {}
-    for s in intensity.summaries:
-        value = recorded_value(s, channel, statistic)
-        if value is not None:
-            found.setdefault((s.condition, s.biological_repeat), []).append(
-                (s.source_relative_path, value)
-            )
-    return dict(sorted(found.items(), key=lambda item: inputs.repeat_order(*item[0])))
-
-
-def _left_out(shown: int, total: int) -> str:
-    """Return how many images are drawn, when some are not."""
-    return say("images_drawn", shown=shown, total=total) if shown < total else ""
-
-
-def repeat_strip(inputs: PageInputs, intensity: IntensityReport, shift: SharedShift) -> str:
-    """Return the images of ``shift``'s channel by repeat, the repeat that stands apart marked."""
-    channel, measure = shift.channel, measure_name(shift.statistic)
-    clusters = _clusters(inputs, intensity, channel, shift.statistic)
-    conditions = list(dict.fromkeys(inputs.condition(c) for c, _ in clusters))
-    paths = [[Point(v, i) for i, (_, v) in enumerate(m)] for m in clusters.values()]
-    drawn, _ = allocate(paths, MAX_STRIP)
-    gap = 22 if len(conditions) < 7 else 14
-    column = (WIDTH - 64 - len(conditions) * gap) / max(len(clusters), 1)
-    names = shortened(conditions)
-    each = len(clusters) / max(len(conditions), 1)  # repeats per condition: room for its name
-    wanted = (_LETTER * max(map(len, names.values()), default=0) - gap + 8) / max(each, 1.0)
-    column = max(12.0, wanted, min(40.0, column))
-    top = max((v for m in clusters.values() for _, v in m), default=0.0) * 1.05 or 1.0
-
-    def y(value: float) -> float:
-        return 216 - max(value, 0.0) / top * 200
-
-    width = 64 + len(clusters) * column + len(conditions) * gap
-    body = []
-    for tick in ticks(top):
-        body.append(rule(58, width, y(tick), number(tick) if tick else "0"))
-    x, last = 64.0, None
-    centres: dict[str, list[float]] = {}
-    for ((source, folder), members), points in zip(clusters.items(), drawn, strict=True):
-        condition = inputs.condition(source)
-        if last is not None and condition != last:
-            x += gap
-        last, middle = condition, x + column / 2
-        centres.setdefault(condition, []).append(middle)
-        repeat = inputs.repeat(source, folder)
-        kind = "hot" if repeat == shift.repeat else "calm"
-        for rank, point in enumerate(points):
-            across = (((rank * 7) % 11) / 10 - 0.5) * column * 0.6 if len(points) > 2 else 0.0
-            path, value = members[point.name]
-            tip = tip_attribute(
-                file_name(path), f"{condition}, {repeat}", f"{channel} {measure}: {number(value)}"
-            )
-            body.append(
-                f'<circle class="{kind}" cx="{middle + across:.1f}" '
-                f'cy="{y(value):.1f}" r="4"{tip}/>'
-            )
-        if len(members) > 2:
-            mean = fmean(v for _, v in members)
-            told = say("mean_images", n=len(members), mean=number(mean))
-            ends = f'x1="{middle - column * 0.42:.1f}" x2="{middle + column * 0.42:.1f}"'
-            body.append(
-                f'<line class="mean" {ends} y1="{y(mean):.1f}" y2="{y(mean):.1f}"'
-                f"{tip_attribute(f'{condition}, {repeat}', told)}/>"
-            )
-        x += column
-    body += [text_mark(fmean(xs), 242, names[c]) for c, xs in centres.items()]
-    few = _left_out(sum(map(len, drawn)), sum(map(len, clusters.values())))
-    key = key_html(shift.repeat, say("other_repeats_order"))
-    said = say("images_aria", channel=channel, measure=measure)
-    plot = svg_html(width, 252, body, said, f"{channel}, {measure}")
-    legend = _strip_legend(intensity, shift, _sizes(inputs, clusters), few)
-    return figure_html(key + plot, legend, image_table(intensity, channel))
-
-
-def _strip_legend(
-    intensity: IntensityReport, shift: SharedShift, sizes: Mapping[tuple[str, str], int], few: str
-) -> str:
-    """Return the legend of :func:`repeat_strip`; ``few`` says how many images are drawn."""
-    means = sum(n > 2 for n in sizes.values())
-    line, measure = say("images_mean") if means else "", measure_name(shift.statistic)
-    order = order_of(sizes)
-    label = say(
-        "images_label", measure=measure, repeat=shift.repeat, order=order, line=line, few=few
-    )
-    value = measured(intensity, shift.statistic)
-    return legend_html(label, strip(shift.channel, value, shift.repeat, means, sizes))
-
-
 def time_graph(
     channel: str,
     times: Sequence[int],
@@ -215,7 +114,7 @@ def time_graph(
     high: Sequence[float | None],
     legend: str = "",
 ) -> str:
-    """Return a channel's middle brightness and brightest pixels at each time point of a film.
+    """Return a channel's middle intensity and brightest pixels at each time point of a film.
 
     A time point without a value leaves a gap. The scale starts at 0, or below it with values
     below 0, so that a small change does not look large.
@@ -406,7 +305,7 @@ def _fold_legend(intensity: IntensityReport, blank: bool, limit: str) -> str:
         c for c, _ in {(s.condition, s.biological_repeat) for s in intensity.summaries}
     )
     figure = folds(values, limit, 2 ** (_FULL * (_RAMP - 1) / _RAMP), blank, repeats)
-    return legend_html(text, figure)
+    return legend_html(text + NO_TEST, figure)
 
 
 def image_map(
@@ -584,13 +483,10 @@ def _one_map(
 
 __all__ = [
     "MAX_SQUARES",
-    "MAX_STRIP",
     "fold_map",
     "image_map",
-    "image_table",
     "ratio_text",
     "time_graph",
     "times",
     "films_graph",
-    "repeat_strip",
 ]

@@ -47,7 +47,7 @@ differs = "differs, not judged"
 as_repeat = "differs, as its whole repeat does"
 see_repeats = """
 {channels} {n:looks/look} different in some wells or dishes only because the whole repeat is brighter or dimmer.
-The section on repeats and conditions names every channel in which repeats differ."""
+The section on the repeats of each condition names every channel in which repeats differ."""
 not_compared = "there, not compared"
 ok = "as expected"
 beside_swap = "look: same repeat as the exchanged ones"

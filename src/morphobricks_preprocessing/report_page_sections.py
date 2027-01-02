@@ -1,4 +1,4 @@
-"""The 18 questions of the report page: the one table of its sections, in their order.
+"""The 19 questions of the report page: the one table of its sections, in their order.
 
 :data:`SECTIONS` says for each question what draws it, how much of the run it was looked at
 (:mod:`.report_page_coverage`), and which findings belong to it: those of ``serious`` and ``warns``
@@ -20,7 +20,7 @@ from .image_checks_model import mark_of
 from .image_groups import UNLIKE
 from .intensity import GLASS_CODES
 from .report_page_actions import ONLY_CHANNEL_UNLIKE, UNBALANCED, actions
-from .report_page_alike import alike_part
+from .report_page_alike import alike_part, conditions_part
 from .report_page_causes import causes_first
 from .report_page_coverage import COVERED
 from .report_page_design import ONE_REPEAT
@@ -28,6 +28,7 @@ from .report_page_experiment import channels_part, imaged_part, read_part, steps
 from .report_page_film_checks import BRIGHTNESS_VARIES, films_part
 from .report_page_illumination import light_part
 from .report_page_images import bright_part, focus_part, twice_part, unlike_part
+from .report_page_imaging import setting_codes
 from .report_page_masks import masks_part
 from .report_page_model import Action, Coverage, PageInputs, Part
 from .report_page_one_image import ONE_IMAGE
@@ -48,8 +49,10 @@ class Section:
 
     ``build`` draws it. ``short``: with nothing found, its figure is in the details. ``by_eye``: the
     checks cannot say that all is right, so that finding nothing gives no tick; a note of ``doubts``
-    does the same. Without an entry in :data:`.report_page_coverage.COVERED` it has a mark only with
-    a warning.
+    does the same. ``to_know``: what it shows is not judged, and its mark says so. ``rests_on``
+    gives the codes of the warnings of other sections that give it the warning mark too; they are
+    listed and explained there only. Without an entry in
+    :data:`.report_page_coverage.COVERED` it has a mark only with a warning.
     """
 
     key: str
@@ -61,6 +64,8 @@ class Section:
     short: bool = False
     by_eye: bool = False
     doubts: tuple[str, ...] = ()
+    to_know: bool = False
+    rests_on: Callable[[PageInputs], set[str]] | None = None
 
     @property
     def codes(self) -> tuple[str, ...]:
@@ -133,10 +138,18 @@ SECTIONS = (
         EXPERIMENT,
         alike_part,
         warns=(
-            *("repeat_intensity_shift", "background_differs", "repeat_less_sharp"),
+            *("repeat_intensity_shift", "repeat_less_sharp"),
             "brightness_follows_order",
         ),
         notes=(ONLY_CHANNEL_UNLIKE, ONE_IMAGE),
+    ),
+    Section(
+        "conditions",
+        EXPERIMENT,
+        conditions_part,
+        notes=("background_differs",),
+        to_know=True,
+        rests_on=setting_codes,
     ),
     Section("light", EXPERIMENT, light_part, warns=("uneven_light",)),
     Section("focus", IMAGES, focus_part, warns=("image_less_sharp",)),
@@ -235,14 +248,18 @@ class Row:
     noted: tuple[tuple[int, Action], ...] = ()
     coverage: Coverage | None = None
     part: Part = field(default_factory=Part)
+    elsewhere: tuple[tuple[int, Action], ...] = ()
+    """The warnings of other sections it rests on (:attr:`Section.rests_on`)."""
     names: frozenset[str] = frozenset()
     """The user's own names, which are never changed: conditions, repeats, channels and masks."""
 
     @property
     def mark(self) -> str:
         """The mark of the section."""
-        found = mark(len(self.warned), self.coverage)
+        found = mark(len(self.warned) + len(self.elsewhere), self.coverage)
         doubted = any(a.about.code in self.section.doubts for _, a in self.noted)
+        if found == "ok" and self.section.to_know:
+            return "know"
         return "look" if found == "ok" and (self.section.by_eye or doubted) else found
 
     @property
@@ -301,6 +318,7 @@ def rows_of(inputs: PageInputs) -> list[Row]:
     names |= {mask for mask, *_ in inputs.masks.declared}
     rows = []
     for section in SECTIONS:
+        codes = section.rests_on(inputs) if section.rests_on else ()
         mine = [(i, a) for i, a in found if HOME.get(a.about.code, READ) is section]
         rows.append(
             Row(
@@ -308,6 +326,9 @@ def rows_of(inputs: PageInputs) -> list[Row]:
                 tuple((i, a) for i, a in mine if not is_note(a)),
                 tuple((i, a) for i, a in mine if is_note(a)),
                 COVERED[section.key](inputs) if section.key in COVERED else None,
+                elsewhere=tuple(
+                    (i, a) for i, a in found if a.about.code in codes and not is_note(a)
+                ),
                 names=frozenset(names),
             )
         )

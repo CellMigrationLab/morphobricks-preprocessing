@@ -48,12 +48,20 @@ absent = "Z step and time step: no file of this run holds several slices or time
 checks = { z = "a difference in Z step or number of slices", t = "a difference in time step or number of time points" }
 
 [alike]
-title = "Are my repeats and conditions imaged alike?"
-gap = "the settings of the microscope, and whether a difference between conditions is real"
+title = "Are the repeats of each condition alike?"
+gap = "the exposure, the laser or lamp power and the gain (they are not read from the files)"
 assumes = """
-all repeats were imaged with the same settings, which this page cannot see: equal brightness does not
+all repeats were imaged with the same settings, which this page cannot see: equal intensity does not
 prove it. Only then does a difference come from the staining or the biology."""
-checks = { brightness = "a large difference in brightness between the repeats of a condition", focus = "a repeat less sharp than the others", order = "a brightness that follows the order of imaging" }
+checks = { brightness = "a large difference in intensity between the repeats of a condition", focus = "a repeat less sharp than the others", order = "an intensity that follows the order of imaging" }
+
+[conditions]
+title = "Do the conditions differ within a repeat?"
+gap = "the exposure, the laser or lamp power and the gain (they are not read from the files)"
+assumes = """
+the conditions of a repeat were stained and imaged alike, which this page cannot see. Only then does a
+difference between them come from the condition."""
+checks = { settings = "a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions" }
 
 [light]
 title = "Is the light even across the image?"

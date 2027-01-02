@@ -167,28 +167,14 @@ def settings_apart(inputs: PageInputs) -> dict[str, str]:
 
 
 def setting_facts(inputs: PageInputs) -> list[str]:
-    """Return the settings that differ between conditions, and what was not compared.
-
-    See :func:`settings_apart` and :func:`unmeasured`; the backgrounds: :func:`background_text`.
-    """
+    """Return the settings that differ between conditions (:func:`settings_apart`), in words."""
     settings = [f"{name}: {values}" for name, values in settings_apart(inputs).items()]
-    found = []
-    if settings:
-        found.append(say("settings_differ", settings="; ".join(settings)))
-    return found + ([unmeasured(inputs)] if unmeasured(inputs) else [])
+    return [say("settings_differ", settings="; ".join(settings))] if settings else []
 
 
-def background_text(inputs: PageInputs) -> str:
-    """Return the backgrounds that differ between conditions, with their values; or ""."""
-    dark = "; ".join(b.text(inputs) for b in backgrounds(inputs))
-    return say("background_differs_between_conditions", dark=dark) if dark else ""
-
-
-def planes_compared(inputs: PageInputs) -> bool:
-    """Return True when the brightness of two conditions or more was read: planes, or sums."""
-    left = _unread(inputs)
-    planes = {f.labels[0] for f in inputs.manifest.files if f.relative_path not in left}
-    return inputs.findings.intensity is not None and len(planes) > 1
+def setting_codes(inputs: PageInputs) -> set[str]:
+    """Return the codes of the warnings about the settings that differ between conditions."""
+    return {say("codes")[name] for name in settings_apart(inputs)}
 
 
 def _unread(inputs: PageInputs) -> set[str]:
@@ -198,20 +184,11 @@ def _unread(inputs: PageInputs) -> set[str]:
 
 
 def unmeasured(inputs: PageInputs) -> str:
-    """Return that kept Z-stacks were not compared, or left out where plane images were."""
-    files = inputs.manifest.files
-    stacks = len(_unread(inputs))
+    """Return that the intensity of kept Z-stacks was not read, with two conditions or more."""
+    files, stacks = inputs.manifest.files, len(_unread(inputs))
     if not stacks or len({f.labels[0] for f in files}) < 2:
         return ""
-    if planes_compared(inputs):
-        left = say("one_stack") if stacks == 1 else say("several_stacks")
-        return say("stacks_left_out", stacks=stacks, n=len(files), left=left)
-    these = (
-        say("the_images_are")
-        if stacks == len(files)
-        else say("some_images", stacks=stacks, n=len(files))
-    )
-    return say("not_compared", these=these)
+    return say("unmeasured", stacks=stacks, n=len(files))
 
 
 @dataclass(frozen=True)
@@ -225,14 +202,6 @@ class Background:
     channel: str
     dark: Mapping[str, Sequence[float]]
     bright: Mapping[str, Sequence[float]]
-
-    def text(self, inputs: PageInputs) -> str:
-        """Return the values in the middle image of each condition, on one line."""
-        shown, most = (
-            named([f"{inputs.condition(c)} {number(median(v))}" for c, v in values.items() if v])
-            for values in (self.dark, self.bright)
-        )
-        return say("background", channel=self.channel, shown=shown, most=most)
 
 
 def backgrounds(inputs: PageInputs) -> list[Background]:
@@ -354,8 +323,8 @@ def imaging_table(inputs: PageInputs, names: Mapping[str, str]) -> str:
     headers = ["condition", *(in_text(n) for n, _ in shown)]
     sums = say("sum_of_slices") if summed(inputs.run_report) else ""
     for channel in channels:
-        middle = pixels_of(say("middle_brightness"), intensity, TISSUE_ONLY)
-        headers += list(say("brightness_columns", channel=channel, middle=middle, sums=sums))
+        middle = pixels_of(say("middle_intensity"), intensity, TISSUE_ONLY)
+        headers += list(say("intensity_columns", channel=channel, middle=middle, sums=sums))
     if len(headers) == 1:
         return ""
     note = say("imaging_note", settings=say("imaging_settings") if shown else "")
@@ -377,11 +346,10 @@ def condition_names(inputs: PageInputs) -> dict[str, str]:
 __all__ = [
     "Background",
     "background_card",
-    "background_text",
     "backgrounds",
     "condition_names",
     "imaging_table",
-    "planes_compared",
+    "setting_codes",
     "setting_facts",
     "settings_apart",
     "unmeasured",

@@ -125,7 +125,7 @@ def test_a_repeat_that_one_named_image_lifts_is_no_finding_of_its_own(inputs):
         not row.warned and "Without A/r1/09.tif, which is named by another check" in row.part.clear
     )
     assert (
-        " ".join(answer_lines(row)).startswith("Without A/r1/09.tif")
+        answer_lines(row)[1].startswith("Without A/r1/09.tif")
         and "With the image itself" in row.part.clear
     )
 

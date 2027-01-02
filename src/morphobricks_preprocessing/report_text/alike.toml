@@ -1,22 +1,22 @@
-# The section on the repeats and the conditions.
+# The sections on the biological repeats of each condition, and on the conditions within a repeat.
 
-imaging_title = "How bright the images of each condition are"
+lead = "Each biological repeat is compared with the other repeats of the same condition."
 how = """
-Each repeat's value is the mean of its images' values, for the middle brightness and for the
+Each repeat's value is the mean of its images' values, for the middle intensity and for the
 brightest pixels (for a stain that covers less than half of an image). {intensity} Named from
 {limit}-fold (the limit set; default {default:g}). This does not say which repeat is unusual, nor why."""
 one_repeat = "Not compared, with one biological repeat: {names}."
-for_analysts = "Every value of the repeats (for image analysts)"
-every_image = "Brightness of each image, by repeat"
-by_condition = "Brightness of each repeat, by condition"
-image_plot_title = "{channel}: {name} of each image"
-image_plot = "Each point is one image, over all its planes, by condition and, where described, biological repeat."
-plot_flagged = " Red circles: images flagged in this channel, in this or another measure."
-plot_marked = """
- ⚠: the repeat furthest from the others of its condition, or both ends when none stands apart, where their
-difference is named."""
+comparisons = "every comparison of the repeats"
 sharpness_not = "The focus of the repeats was not judged everywhere: {why}."
-about_alike = "All repeats of a condition are about equally bright."
+about_alike = "All repeats of a condition have about the same intensity."
 largest = "The largest difference between the repeats of a condition is {fold}-fold ({channel}, {condition})."
 with_it = "With the image itself, up to {fold}-fold ({channel}, {condition})."
 by_channel = "The largest difference in each condition and channel"
+largest_between = """
+The largest difference in intensity is {ratio} ({channel}, {measure}: {where}). It is shown, not judged."""
+
+[conditions]
+lead = "Each condition is compared with the other conditions of the same biological repeat."
+lead_control = "Each condition is compared with its control in the same biological repeat."
+imaging = "How each condition was imaged, and its intensity"
+by_repeat = "the intensity of each repeat, by condition"

@@ -8,6 +8,7 @@ own: :func:`coverage_of`. Pure.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Collection, Iterable
 from dataclasses import replace
 
@@ -29,17 +30,20 @@ from .report_page_design import (
     named,
     repeats_by_condition,
     several_channels,
+    undescribed_repeats,
 )
 from .report_page_film_checks import LEAST_ODD, judged_films
 from .report_page_films import films
 from .report_page_findings import unjudged
 from .report_page_front import series_of
 from .report_page_illumination import is_in
+from .report_page_imaging import unmeasured
 from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, REFUSED, Coverage, PageInputs
 from .report_page_moves import followed
 from .report_page_objects import NOT_YET, OTHER_MASKS, object_counts, stack_counts
 from .report_page_order import in_order
 from .report_page_outlines import not_compared, outlined
+from .report_page_repeats import controls, other_conditions
 from .report_page_repeats import coverage as repeats_compared
 from .report_page_slices import counted
 from .report_page_slices import every as every_slice
@@ -153,7 +157,7 @@ def alike(inputs: PageInputs) -> Coverage:
     intensity = inputs.findings.intensity
     if intensity is None:
         return _planes(inputs, (), [inputs.findings.reason])
-    compared = repeats_compared(intensity)[0]
+    compared, missing = repeats_compared(intensity)
     done = [s.source_relative_path for s in intensity.summaries if s.condition in compared]
     focus = image_checks(inputs).repeats_less_sharp
     sums = summed(inputs.run_report)
@@ -164,8 +168,38 @@ def alike(inputs: PageInputs) -> Coverage:
     left = left if focus.checked else (say("focus_none", why="; ".join(not_checked_texts(focus))),)
     if inputs.manifest.image_type == RGB:
         left = ()
+    places: dict[tuple[str, str], dict[str, None]] = defaultdict(dict)
+    for condition, channel, _, why in missing:
+        places[channel, why][inputs.condition(condition)] = None
+    for (channel, why), where in places.items():
+        left += (say("no_ratio", channel=channel, where=named([*where]), why=why),)
     order = in_order(inputs)
     return replace(found, parts=_made(brightness=1, focus=focus.checked, order=order), unmade=left)
+
+
+def conditions(inputs: PageInputs) -> Coverage:
+    """Count the images whose recorded settings were compared between the conditions.
+
+    What the map of the conditions cannot compare is ``unmade``.
+    """
+    places = {f.labels[:2] for f in inputs.manifest.files}
+    total, several = len(inputs.manifest.files), len({c for c, _ in places}) > 1
+    if not several:
+        return Coverage(0, total, (say("one_condition"),))
+    compared, control, left = other_conditions(inputs), controls(inputs), []
+    alone = [p[0] for p in sorted(places - compared.keys()) if not control or p[0] in control]
+    if undescribed_repeats(inputs) or not repeats_by_condition(inputs):
+        left.append(say("repeats_unknown"))
+    elif not compared:
+        left.append(say("no_shared_repeat"))
+    elif alone:
+        names = named([*dict.fromkeys(map(inputs.condition, alone))])
+        left.append(say("without", names=names)[bool(control)])
+    if some := unmeasured(inputs):
+        left.append(some)
+    elif inputs.findings.intensity is None:
+        left.append(say("no_intensity", why=inputs.findings.reason))
+    return Coverage(total, total, unmade=tuple(left))
 
 
 def light(inputs: PageInputs) -> Coverage:
@@ -320,6 +354,7 @@ COVERED = {
     "channels": channels,
     "steps": steps,
     "alike": alike,
+    "conditions": conditions,
     "light": light,
     "focus": focus,
     "bright": bright,

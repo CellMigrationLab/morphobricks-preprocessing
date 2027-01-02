@@ -174,7 +174,7 @@ def test_a_channel_that_was_not_compared_is_never_as_expected(inputs):
 
 def test_a_fold_says_that_the_offset_makes_it_smaller_where_it_stands(inputs):
     found = with_findings(inputs, intensity(DIM_DAY))
-    assert OFFSET in card(found, "day2 is dimmer").found
+    assert OFFSET in card(found, "day2 has a lower intensity").found
     assert esc(OFFSET) in svg.fold_map(inputs, found.findings.intensity)
     other = intensity({"A": DIM_DAY["A"], "B": {"day1": [(100, 900)], "day2": [(100, 900)]}})
     assert OFFSET in card(with_findings(inputs, other), "Repeats differ").found
@@ -184,26 +184,10 @@ def test_a_fold_says_that_the_offset_makes_it_smaller_where_it_stands(inputs):
     assert esc(OFFSET) not in svg.fold_map(inputs, tissue)
 
 
-def test_the_legend_names_the_line_of_the_mean_only_where_one_is_drawn(inputs):
-    def strip(images):
-        days = {"day1": images, "day2": images, "day3": [(3 * a, 3 * b) for a, b in images]}
-        found = intensity({"A": days, "B": days})
-        page = with_findings(inputs, found)
-        (shift, *_) = shared_shifts(page, found)
-        return svg.repeat_strip(page, found, shift)
-
-    two, three = strip([(100, 900)] * 2), strip([(100, 900)] * 3)
-    assert 'class="mean"' not in two and "Lines: the mean" not in two
-    assert 'class="mean"' in three and "Lines: the mean" in three
-
-
-# Kept Z-stacks ------------------------------------------------------------------------------
-
-
 def test_kept_stacks_say_that_their_brightness_was_not_compared(inputs):
     kept = with_files(inputs, image_kind=VOLUME)
     kept = replace(kept, findings=replace(kept.findings, intensity=None))
-    assert "Brightness and background were not compared" in " ".join(setting_facts(kept))
+    assert unmeasured(kept).startswith("the intensity and the background")
     alike = row_of(kept, "alike")
     assert alike.mark == "none" and "maximum projection" in " ".join(alike.coverage.why)
     assert unmeasured(inputs) == ""
@@ -214,8 +198,8 @@ def test_kept_stacks_say_that_their_brightness_was_not_compared(inputs):
 @pytest.mark.parametrize(
     ("stacks", "said"),
     [
-        (1, "1 of 5 images is a Z-stack and was left out when brightness and background were"),
-        (2, "2 of 5 images are Z-stacks and were left out when brightness and background were"),
+        (1, "the intensity and the background of 1 of 5 images (it is a Z-stack)"),
+        (2, "the intensity and the background of 2 of 5 images (they are Z-stacks)"),
     ],
 )
 def test_stacks_beside_plane_images_are_said_to_be_left_out(inputs, stacks, said):
@@ -226,7 +210,7 @@ def test_stacks_beside_plane_images_are_said_to_be_left_out(inputs, stacks, said
         for i, (c, kind) in enumerate(zip("abaab", kinds, strict=True))
     )
     page = replace(inputs, manifest=replace(inputs.manifest, files=files))
-    assert unmeasured(page).startswith(said) and "not compared between" not in unmeasured(page)
+    assert unmeasured(page) == said
 
 
 def test_a_stack_with_one_time_point_is_not_called_the_first():

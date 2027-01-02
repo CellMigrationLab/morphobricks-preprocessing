@@ -6,14 +6,7 @@ points_many = """
 **{title}.** Summary of individual {one}s{value} in each group: line, lowest to highest; bar, middle half;
 short line, middle value; points, only the {one}s named by a check; coloured by condition"""
 apart = ", with the biological repeats side by side."
-strip = """
-**{channel} intensity in each biological repeat.** Points show individual images ({value}); orange,
-{repeat}; grey, the other repeats.{order}"""
 order = " From left to right in each condition: {names}."
-means = [
-    " Lines, means of the repeats.",
-    " Lines, means of the repeats with three images or more.",
-]
 bars = """
 **Images named as unlike the others of their {group}.** Bars show individual images: how many
 times brighter or dimmer than the median of the other images of the same {group}, in the channel and
@@ -25,26 +18,23 @@ bars_bound = """
  Where many pixels are saturated, the difference is at least the one shown."""
 bars_others = "; grey, the others"
 folds = """
-**Differences between the biological repeats.** Each square is one condition and one channel. Numbers
-and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its
-images ({values}). Bold, flagged from {limit}-fold; strongest colour from {end:.1f}-fold."""
-repeat_ratios = """
-**Biological repeats compared with each other, {channel}.** Each square is one biological repeat.
-Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition;
-strongest colour from {end:.1f}-fold up or down. Bold, named by a check."""
-folds_blank = " –, not compared."
+**Differences between the biological repeats of each condition, in each channel.** The highest mean of a biological
+repeat was divided by the lowest; the mean of a repeat is that of its images ({values}). The ratios are displayed as
+numbers and as shades of blue (strongest from {end:.1f}-fold). Ratios in bold were flagged by a check (from
+{limit}-fold)."""
+folds_blank = " Dashes indicate repeats that were not compared."
 squares = """
 **{title}.** Each square is one image. Rows, conditions{blocks}. Colour, {value}
 relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from
 {end:.1f}-fold."""
 curves = """
-**{channel}: distribution of the pixel intensities.** Each line is {one}: share of all its pixels at
-or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps
-between {points} intensities at most, so between two of them the true line lies higher."""
-curves_dashed = " Dashed lines, repeats that differ from the others of their condition."
+**Distribution of the pixel intensities of the {channel} channel.** Each line is {one}: the
+cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. The colours indicate the conditions. At most {points}
+intensities are drawn for each line."""
+curves_dashed = " Dashed lines indicate the repeats that differ from the others of their condition."
 medians = """
-**{channel}: intensity of all pixels together.** Each point is {one}: {value}, its images taken
-together; coloured by condition."""
+**Intensity of the {channel} channel in each condition.** Each dot is {one}: the {value}, its images taken
+together. The colours indicate the conditions."""
 blocks_repeats = "; blocks, biological repeats"
 one_unit = ["one biological repeat", "all images of one condition"]
 film = """
@@ -59,6 +49,40 @@ n_repeats = " n = {n} biological {most:repeat/repeats} per condition."
 n_none = " The biological repeats were not described."
 planes = " The planes are the time points or slices of {n} {n:image/images}."
 no_test = " No statistical test was performed."
+definitions = [
+    "middle intensity, {middle}",
+    "brightest pixels, {high}",
+    "background, intensity below which {low:g} % of the pixels lie",
+    "focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels",
+    "unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean",
+    "amount of stain, share of the pixels above the Otsu threshold",
+    "texture, correlation between pixels 4 apart",
+]
+ratio_map_most = " Only the {most} rows with the largest differences are displayed."
+ratio_map_end = """
+ The ratios are displayed as numbers and as shades of blue (strongest from {end:.1f}-fold up or down).{bold}
+Measures: {measures}."""
+ratio_map_bold = " Ratios in bold were flagged by a check."
+strips = """
+**Measures of the {channel} channel in each biological repeat.** Each dot is one image. {letters}.
+Biological repeats are displayed next to each other{order}. The black lines indicate the mean of each repeat."""
+strips_order = " (left to right: {names})"
+
+[strips_marks]
+named = " Repeats in orange, with ⚠, were flagged by a check."
+flagged = " Images with a dark outline were flagged by a check of the intensity."
+
+[ratio_map]
+repeat = """
+**Differences between the biological repeats of each condition in the {channel} channel.** For each measure, the mean
+of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition."""
+condition = """
+**Differences between the conditions within each biological repeat in the {channel} channel.** For each measure, the
+mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat."""
+control = """
+**Differences between each condition and its control within each biological repeat in the {channel} channel.** For each
+measure, the mean of the images of a condition was divided by the mean of the images of its control in the same
+biological repeat."""
 
 # What else a plot can hold.
 [marks]

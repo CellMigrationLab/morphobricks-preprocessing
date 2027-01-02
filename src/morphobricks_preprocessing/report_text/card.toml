@@ -7,6 +7,7 @@ more_steps = "What to do next"
 more_findings = "{n} more in the Details."
 notes = "Also noted"
 may_come_from = "This may come from another finding. Look there first:"
+elsewhere = "What to do is in the section of this warning:"
 cause = "{title} ({names})"
 to_check = "{n} {n:thing/things} to check{n:/, the most serious first}."
 nothing_first = ["No check found anything to look at.", "Apart from this, no check found anything to look at."]

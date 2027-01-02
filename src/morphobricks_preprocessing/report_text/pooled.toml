@@ -4,9 +4,8 @@ pooled_note = """
 All pixels of each repeat are taken together, over all its images and planes, so within a repeat
 an image with more pixels or more planes (time points, Z) weighs more."""
 glass = """
- The bare glass is included here, and left out of the middle brightness of each image: the two
+ The bare glass is included here, and left out of the middle intensity of each image: the two
 values of one image differ."""
-title = "All pixels of each repeat together"
 one_unit = [
     "one biological repeat",
     "all images of one condition (the repeats are not described)",
@@ -16,12 +15,11 @@ one_unit = [
 curves = """
 Each curve is {one}: the share of its pooled pixels at or
 below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to
-inspect, not a test."""
+inspect."""
 curves_dashed = " Dashed: repeats that differ from the others of their condition."
 curves_left_out = " {drawn} of {n} curves drawn (the page's point limits)."
 medians_axis = "pooled median"
 medians = """
 Each point is {one}: the median of its pooled pixels, by
-condition. A condition with more images or time points does not weigh more. Descriptive only: no
-condition is compared with another."""
+condition. A condition with more images or time points does not weigh more."""
 lowest_median = "lowest median"

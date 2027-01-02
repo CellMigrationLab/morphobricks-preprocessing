@@ -298,7 +298,8 @@ class Coverage:
 class Part:
     """What one section shows besides its findings: ``answer`` in words, the rest as markup.
 
-    ``answer`` has one fact in each text; an empty one is left out.
+    ``lead`` says what is compared with what, before all else. ``answer`` has one fact in each
+    text; an empty one is left out.
     ``figure`` is on the page with its ``legend``, ``details`` are folded. ``clear`` replaces the
     sentence that nothing was found, where that alone would mislead.
     """
@@ -308,6 +309,7 @@ class Part:
     legend: str = ""
     details: str = ""
     clear: str = ""
+    lead: str = ""
 
 
 @dataclass(frozen=True)

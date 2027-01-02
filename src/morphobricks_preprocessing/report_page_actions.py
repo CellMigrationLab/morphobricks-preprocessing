@@ -85,7 +85,6 @@ from .report_page_saturation import camera_card, saturation_card
 from .report_page_shots import SHIFTS, shift_shots, shown_condition
 from .report_page_size import size_card, told_codes
 from .report_page_slices import slices_cards
-from .report_page_svg import repeat_strip
 from .report_page_unread import LEFT_OUT_FILES, issues_about, title_of, unread_card
 from .report_page_volumes import stacks_cards
 from .validation import plural
@@ -147,10 +146,12 @@ def _shift_text(inputs: PageInputs, shift: SharedShift) -> str:
 def _shift_figure(
     inputs: PageInputs, intensity: IntensityReport, shift: SharedShift, index: int
 ) -> str:
-    """Return the plot of one channel of a repeat that stands apart, and an image of each repeat."""
-    body = repeat_strip(inputs, intensity, shift)
+    """Return an image of each repeat in the channel of one that stands apart; empty without any.
+
+    The values of every image are in the plots of the section (:mod:`.report_page_strips`).
+    """
     if index >= SHIFTS:
-        return body
+        return ""
     shots = shift_shots(inputs, intensity, shift, index)
     items = [Shown(inputs.pictures.get(s.key), r) for r, s in shots]
     if shown := gallery(items):
@@ -159,9 +160,9 @@ def _shift_figure(
         few = say("some_repeats", n=len(shots), total=total)
         part = say("each_repeat") if len(shots) == total else few
         title = f"{inputs.condition(condition)} in {part}"
-        body += f"<h3>{esc(title)}</h3>{shown}"
-        body += pictures_legend(title, items, say("shift_pictures"))
-    return body
+        legend = pictures_legend(title, items, say("shift_pictures"))
+        return f"<h3>{esc(title)}</h3>{shown}{legend}"
+    return ""
 
 
 def _shift_actions(
@@ -186,9 +187,10 @@ def _shift_actions(
         said = "".join(_shift_text(inputs, s) for _, s in members)
         said += say("shift_cause") + offset_note(intensity)
         drawn = [(s.channel, _shift_figure(inputs, intensity, s, i)) for i, s in members]
-        body = (
-            drawn[0][1] if len(drawn) == 1 else tabs_html(f"shift-{len(found)}", drawn, "Channels")
-        )
+        drawn = [(channel, shown) for channel, shown in drawn if shown]
+        body = "".join(shown for _, shown in drawn)
+        if len(drawn) > 1:
+            body = tabs_html(f"shift-{len(found)}", drawn, "Channels")
         steps = say("shift_steps", channels=channels, n=len(members), repeat=repeat)
         found.append(Action(title, said, steps, _about(inputs, compared), body))
     return found

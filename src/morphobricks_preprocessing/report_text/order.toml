@@ -1,18 +1,18 @@
-# Brightness in the order the images were taken.
+# Intensity in the order the images were taken.
 
-ways = ["dimmer", "brighter"]
+ways = ["lower", "higher"]
 axis = "{BRIGHTEST_AXIS}"
 aria = "Brightest pixels of each image in the order of imaging"
 columns = ["time", "image", "brightest pixels"]
 how = "Each point is one image, the first taken at the left. A cloud that climbs or falls follows the order."
 order_legend = """
-**{channel} of {repeat} in the order of imaging.** The brightest pixels (99.8th percentile) of each image.
-n = {n:,} images. No statistical test was performed."""
+**Intensity of the {channel} channel in the order of imaging.** The 99.8th percentile of the pixel intensities is
+plotted for each image of the biological repeat {repeat}, from the first image taken to the last (n = {n:,} images)."""
 
 [card]
-title = "The brightness follows the order of imaging: {channels}, in {repeats}"
+title = "The intensity follows the order of imaging: {channels}, in {repeats}"
 found = """
-The images taken last are brighter or dimmer than those taken first. The lamp or laser may have changed, the
+The images taken last have a higher or lower intensity than those taken first. The lamp or laser may have changed, the
 stain may fade, or the sample dried. If the conditions were imaged one after the other, it can also be the
 difference between them: the two cannot be told apart."""
 steps = [

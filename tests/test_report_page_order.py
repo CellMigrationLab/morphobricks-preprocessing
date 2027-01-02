@@ -56,9 +56,9 @@ def test_a_brightness_that_falls_with_the_order_is_named(inputs):
     assert order_card(plate(inputs, even)) == []
     page = plate(inputs, falling)
     (card,) = order_card(page)
-    assert card.title == "The brightness follows the order of imaging: DNA, in rep1"
+    assert card.title == "The intensity follows the order of imaging: DNA, in rep1"
     assert card.about.code == "brightness_follows_order" and len(card.about.images) == 40
-    assert "dimmer" in card.body and "2026-01-01 09:00:00" in card.body
+    assert "lower" in card.body and "2026-01-01 09:00:00" in card.body
     assert "follows the order of imaging" in " ".join(answer_lines(row_of(page, "alike")))
 
 

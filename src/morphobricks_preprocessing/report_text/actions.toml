@@ -1,13 +1,13 @@
 # The findings: what was found, and what to do.
 
 more_cells = """
- The middle brightness is that of whole images, so a repeat with more stained material per image
-is brighter even when all is stained the same."""
+ The middle intensity is that of whole images, so a repeat with more stained material per image
+has a higher one even when all is stained the same."""
 damaged = "{n:,} damaged {n:image/images} left out: {names}"
 one_thin = "1 image with much less tissue than the others"
-change = ["dimmer", "brighter"]
+change = ["lower", "higher"]
 shift_found = """
-{channel}: {repeat} is {size} times {change} than the middle of the other repeats
+{channel}: the intensity of {repeat} is {size} times {change} than the middle of the other repeats
 ({statistic}), in each of the {count} conditions compared. Largest in {condition}: {value}
 against {others}. """
 shift_cause = "The numbers do not say why it differs."
@@ -29,13 +29,13 @@ some_repeats = "{n} of its {total} repeats"
 shift_pictures = """
 For each repeat shown: the image nearest its middle value."""
 shift_every_condition = """
-{repeat} is {change} than the other repeats in {channels}, in every condition{n:/ compared}"""
+{repeat} has a {change} intensity than the other repeats in {channels}, in every condition{n:/ compared}"""
 unbalanced = "Unequal numbers of images: {low:,} to {high:,} for each {of}, fewest in {names}"
 unbalanced_most = "Unequal numbers of images: {low:,} to {high:,} for each {of}, most in {names}"
 unbalanced_of = ["biological repeat", "condition"]
 only_channel_title = "{n:One well or dish/{n:,} wells or dishes} {n:looks/look} different from the others"
 repeats_line = "{channel}, {statistic}: {size}-fold in {where}"
-both_ends = " ({low} dimmest, {high} brightest)"
+both_ends = " ({low} lowest, {high} highest)"
 repeats_found = """
 {n:,} {n:difference/differences} of {limit}-fold or more between the repeats of the same
 condition.{intensity}"""
@@ -76,9 +76,9 @@ wrong.""",
 
 [only_channel]
 found = """
-In {n:,} {n:well or dish/wells or dishes}, the brightness and contrast differ from those of the others. The
+In {n:,} {n:well or dish/wells or dishes}, the intensity and contrast differ from those of the others. The
 experiment is compared as a whole, so the condition itself can give this."""
-steps = ["See how bright the images of each condition are, in the Details of this section."]
+steps = ["See the intensity of each condition in the section “Do the conditions differ within a repeat?”."]
 
 [exchanged]
 found = """

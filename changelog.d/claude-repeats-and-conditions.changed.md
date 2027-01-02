@@ -1,0 +1,3 @@
+- The report page asks two questions instead of "Are my repeats and conditions imaged alike?": "Are the repeats of each condition alike?" and "Do the conditions differ within a repeat?". Each says first what is divided by what.
+- A background that differs between conditions is a note of the second question, no longer a warning: in `report_findings.json`, `background_differs` is in `others`.
+- The texts of these questions speak of intensity and channels, and their figure legends follow the form of a paper.

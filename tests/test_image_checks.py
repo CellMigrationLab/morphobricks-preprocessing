@@ -6,7 +6,6 @@ Every image is made up: cells drawn at random places, with the noise of a camera
 from __future__ import annotations
 
 import json
-import re
 import shutil
 from dataclasses import replace
 
@@ -49,7 +48,7 @@ from morphobricks_preprocessing.report_page_shots import plan
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import twice_step
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
-from report_page_fixtures import row_of, section_of
+from report_page_fixtures import figure_rows, row_of, section_of
 from tiff_tree import write_data
 
 CYX = prefill_mapping("CYX")
@@ -446,12 +445,13 @@ def test_the_map_of_the_repeats_compares_each_with_the_others(tmp_path):
     images |= {p: v * 3 for p, v in images.items() if "/r3/" in p}
     inputs = checked(tmp_path, images)
     drawn = repeat_map(inputs)
-    saved = re.search(r'data-csv="([^"]*)"', drawn)[1].splitlines()[1:]
-    ratios = {(repeat, what): value for _, repeat, what, _, value in (x.split(",") for x in saved)}
-    assert float(ratios["r3", "middle brightness"]) == pytest.approx(3, rel=0.05)
-    assert float(ratios["r1", "middle brightness"]) == pytest.approx(0.5, rel=0.05)
-    assert float(ratios["r3", "focus"]) == pytest.approx(1, rel=0.2)  # brighter is not sharper
-    assert len(ratios) == 3 * 7 and " strong" in drawn
+    ratios = {row["biological repeat"]: row for row in figure_rows(drawn)[0]}
+    told = "middle intensity, divided by the mean of the other repeats"
+    assert float(ratios["r3"][told]) == pytest.approx(3, rel=0.05)
+    assert float(ratios["r1"][told]) == pytest.approx(0.5, rel=0.05)
+    focus = told.replace("middle intensity", "focus")
+    assert float(ratios["r3"][focus]) == pytest.approx(1, rel=0.2)  # brighter is not sharper
+    assert len(ratios) == 3 and len(ratios["r1"]) == 2 + 2 * 7 and " strong" in drawn
     alone = replace(inputs, findings=replace(inputs.findings, intensity=None))
     assert "repeat-map" not in section_of(alone, "alike")
 

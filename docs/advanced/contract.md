@@ -1257,13 +1257,13 @@ in a single channel it is only listed on the page. An image named by the warning
 `image_intensity_outlier` (§14) is in `image_unlike_others`: the record does not use the warning's code.
 
 The page's other codes: `outlines_missing`, `objects_cut_by_stack`, `dark_time_point`,
-`background_differs`, `only_channel_unlike_others`, `uneven_light` (uneven light or a fixed shadow), `steady_brightness_change`,
+`only_channel_unlike_others`, `uneven_light` (uneven light or a fixed shadow), `steady_brightness_change`,
 `outlines_without_partner`, `time_points_without_outline`, `numbered_cores`, `cut_at_camera_limit`,
 `signal_cut_at_zero`, `same_slice_twice`, `dark_slice`, `stack_cut_at_end`, `signal_changes_with_depth`,
 `slice_cut_off`, `film_moves`, `time_point_twice`, `brightness_follows_order`, `outlines_may_not_match`, `outlines_cover_image`,
 `mask_refused`,
 `mask_to_check_again`, `mask_changed`, `mask_without_outline`, `missing_z_step`,
-`one_file_per_time_point` and `one_file_per_slice`. In `others` only: `no_control_marked`,
+`one_file_per_time_point` and `one_file_per_slice`. In `others` only: `background_differs`, `no_control_marked`,
 `channels_without_name`, `time_point_unlike_others`, `small_size_difference`,
 `film_brightness_varies` (a film that changes as much as the limit, but not steadily),
 `repeats_in_one_condition`, `one_repeat_per_condition` and

@@ -141,18 +141,15 @@ def test_every_legend_of_a_plot_says_that_no_test_was_made():
     repeats = {"A": 3, "B": 2}
     drawn = [
         legends.points("T", {("A", "r1"): 2}, ["flagged"]),
-        legends.strip("DNA", "median", "r1", 1, {("A", "r1"): 3, ("A", "r2"): 1}),
         legends.bars((2, 5, 40), "", 0, False, False),
-        legends.folds("median", "1.5", 2.6, True, repeats),
         legends.squares("T", "median", 2.4, ["framed"], {("A", "r1"): 2}),
-        legends.curves("DNA", 128, True, repeats),
-        legends.medians("DNA", "median", {"A": 0}),
         legends.film("DNA", "f.tif", 9, ("a", "b")),
     ]
     assert all(said.startswith("**") and said.endswith(legends.NO_TEST) for said in drawn)
     assert "Red circles" in drawn[0] and "Red circles" not in legends.points("T", {("A", "r"): 1})
-    assert "three images or more" in drawn[1] and "n = 2 to 3 biological repeats" in drawn[3]
-    assert "biological repeats were not described" in drawn[6]
+    said = legends.folds("median", "1.5", 2.6, True, repeats)
+    assert "n = 2 to 3 biological repeats" in said
+    assert "biological repeats were not described" in legends.medians("DNA", "median", {"A": 0})
 
 
 def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_channel():

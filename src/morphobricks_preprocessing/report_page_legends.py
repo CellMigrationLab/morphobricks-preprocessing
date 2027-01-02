@@ -8,11 +8,12 @@ function returns one text, its title between ``**`` (:func:`.report_kit.legend_h
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from string import ascii_uppercase
 
 from ._report_text import texts
 from .intensity import IntensityReport
 from .report_page_model import NO_REPEATS
-from .report_page_repeats import MEDIAN, measure_name, percentile_name
+from .report_page_repeats import HIGH, MEDIAN, measure_name, percentile_name
 
 say = texts("figure_legend")
 
@@ -82,26 +83,20 @@ def planes(images: int, drawn: int) -> str:
     return say("planes", n=images) if images < drawn else ""
 
 
-def order_of(sizes: Mapping[tuple[str, str], int]) -> str:
+def names_in_order(sizes: Mapping[tuple[str, str], int]) -> list[str]:
     """Return the repeats from left to right, when they are the same few in every condition."""
     found: dict[str, list[str]] = {}
     for condition, repeat in sizes:
         found.setdefault(condition, []).append(repeat)
     names = next(iter(found.values()), [])
     same = all(repeats == names for repeats in found.values())
-    return say("order", names=", ".join(names)) if same and 1 < len(names) <= LISTED else ""
+    return names if same and 1 < len(names) <= LISTED else []
 
 
-def strip(channel: str, value: str, repeat: str, means: int, sizes: Mapping) -> str:
-    """Return the legend of the images of each repeat, ``repeat`` in orange.
-
-    ``means`` is how many repeats have a line at their mean.
-    """
-    order = order_of(sizes)
-    said = say("strip", channel=channel, value=value, repeat=repeat, order=order)
-    if means:
-        said += say("means")[means < len(sizes)]
-    return said + sample(sizes) + NO_TEST
+def order_of(sizes: Mapping[tuple[str, str], int]) -> str:
+    """Return the sentence on the order of the repeats (:func:`names_in_order`); maybe empty."""
+    names = names_in_order(sizes)
+    return say("order", names=", ".join(names)) if names else ""
 
 
 NO_TEST = say("no_test")
@@ -133,12 +128,56 @@ def folds(values: str, limit: str, end: float, blank: bool, repeats: Mapping[str
     ``end`` is the fold from which a square has the darkest blue.
     """
     said = say("folds", values=values, limit=limit, end=end) + (say("folds_blank") if blank else "")
-    return said + _repeats(repeats) + NO_TEST
+    return said + _repeats(repeats)
 
 
-def repeat_ratios(channel: str, end: float, repeats: Mapping[str, int]) -> str:
-    """Return the legend of the map of one channel's repeats; ``end`` as for :func:`folds`."""
-    return say("repeat_ratios", channel=channel, end=end) + _repeats(repeats) + NO_TEST
+def _definitions(intensity: IntensityReport) -> list[str]:
+    """Return what each measure of the maps and of their plots is, in their order."""
+    return say(
+        "definitions",
+        middle=measured(intensity, MEDIAN),
+        high=measured(intensity, HIGH),
+        low=intensity.summaries[0].percentile[0],
+    )
+
+
+def ratio_map(
+    name: str,
+    channel: str,
+    intensity: IntensityReport,
+    shown: tuple[float, int],
+    repeats: Mapping[str, int],
+) -> str:
+    """Return the legend of the map called ``name``, of one channel's repeats or conditions.
+
+    ``shown`` are the fold from which a square has the darkest blue, and how many rows are shown
+    where only those with the largest differences are, else 0.
+    """
+    end, most = shown
+    said = say("ratio_map", channel=channel)[name]
+    bold = say("ratio_map_bold") if name == "repeat" else ""
+    measures = "; ".join(_definitions(intensity))
+    said += say("ratio_map_end", end=end, bold=bold, measures=measures)
+    return said + (say("ratio_map_most", most=most) if most else "") + _repeats(repeats)
+
+
+def strips(
+    channel: str,
+    intensity: IntensityReport,
+    sizes: Mapping[tuple[str, str], int],
+    marks: Sequence[str],
+) -> str:
+    """Return the legend of the images in every measure; ``marks``: ``named``, ``flagged``."""
+    letters = zip(ascii_uppercase, _definitions(intensity), strict=False)
+    names = names_in_order(sizes)
+    said = say(
+        "strips",
+        channel=channel,
+        letters="; ".join(f"({letter}) {what}" for letter, what in letters),
+        order=say("strips_order", names=", ".join(names)) if names else "",
+    )
+    known = say("strips_marks")
+    return said + "".join(known[mark] for mark in marks) + sample(sizes)
 
 
 def squares(title: str, value: str, end: float, marks: Sequence[str], sizes: Mapping) -> str:
@@ -152,13 +191,13 @@ def squares(title: str, value: str, end: float, marks: Sequence[str], sizes: Map
 def curves(channel: str, points: int, dashed: bool, repeats: Mapping[str, int]) -> str:
     """Return the legend of the curves of all pixels, one for each repeat, of ``points`` steps."""
     said = say("curves", channel=channel, one=_unit(repeats), points=points)
-    return said + (say("curves_dashed") if dashed else "") + _repeats(repeats) + NO_TEST
+    return said + (say("curves_dashed") if dashed else "") + _repeats(repeats)
 
 
 def medians(channel: str, value: str, repeats: Mapping[str, int]) -> str:
     """Return the legend of the pooled medians, one point for each repeat."""
     said = say("medians", channel=channel, one=_unit(repeats), value=value)
-    return said + _repeats(repeats) + NO_TEST
+    return said + _repeats(repeats)
 
 
 def _unit(repeats: Mapping[str, int]) -> str:
@@ -188,9 +227,9 @@ __all__ = [
     "order_of",
     "planes",
     "points",
-    "repeat_ratios",
+    "ratio_map",
     "sample",
     "span",
     "squares",
-    "strip",
+    "strips",
 ]

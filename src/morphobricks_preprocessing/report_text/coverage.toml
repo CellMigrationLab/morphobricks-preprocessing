@@ -5,6 +5,17 @@ on_sum = "Of each Z-stack, the sum of its slices is used."
 but_sums = ", unless all images are Z-stacks with the same number of slices"
 no_sum = "the slices of a Z-stack could not be added up, most often for want of memory"
 few_units = "there are too few wells or dishes to compare"
+no_ratio = "{channel} in {where} ({why})"
+one_condition = "there is only one condition"
+repeats_unknown = "the conditions within a repeat (the biological repeats are not described)"
+no_shared_repeat = """
+the conditions within a repeat (no two conditions share a biological repeat, so conditions and repeats cannot be
+told apart)"""
+without = [
+    "{names} in some repeats (no other condition in the same biological repeat)",
+    "{names} in some repeats (no image of the control in the same biological repeat)",
+]
+no_intensity = "the intensity of the conditions ({why})"
 one_repeat = "a condition needs two biological repeats with a signal to compare them"
 light = "this run holds no check of the light"
 no_highest = "the values of a channel have no fixed highest value (decimal numbers), or it has no pixels"

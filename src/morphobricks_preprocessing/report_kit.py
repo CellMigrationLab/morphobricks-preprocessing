@@ -36,6 +36,7 @@ say = texts("common")
 CHIPS = {
     "ok": ("ok", "✅", say("nothing_found")),
     "look": ("na", "", say("nothing_found")),
+    "know": ("na", "", say("to_know")),
     "check": ("caution", "⚠️", say("please_check")),
     "problem": ("problem", "❌", "Problem"),
     "partial": ("na", "➖", say("partly_checked")),

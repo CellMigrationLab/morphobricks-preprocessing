@@ -19,11 +19,11 @@ from collections.abc import Iterable
 from ._report_text import texts
 from .report_kit import legend_html, note_html, table_html, tabs_html
 from .report_page_design import NOT_DESCRIBED, undescribed_repeats
+from .report_page_legends import NO_TEST, measured, medians
 from .report_page_legends import curves as curves_legend
-from .report_page_legends import measured, medians
 from .report_page_model import NO_REPEATS, PageInputs
-from .report_page_one_image import own_channels
 from .report_page_plots import Cluster, Point, figure_block
+from .report_page_repeat_map import channels_of
 from .report_page_repeats import MEDIAN, WITH_GLASS, pixels_of
 
 say = texts("pooled")
@@ -70,11 +70,9 @@ def _repeats(inputs: PageInputs, held: Iterable[tuple]) -> dict[str, int]:
 def pooled_panel(
     inputs: PageInputs, channel: str, index: int, figures: object, shifted: set
 ) -> str:
-    """Return a channel's pooled table and curves, for the "Biological repeats" tab."""
+    """Return a channel's pooled table and curves, below the images of each repeat."""
     groups = inputs.groups
-    body = f"<h3>{say('title')}</h3>"
-    if groups.note:
-        body += note_html(groups.note)
+    body = note_html(groups.note) if groups.note else ""
     rows = [
         (
             inputs.condition(s.labels[0]),
@@ -124,12 +122,13 @@ def pooled_panel(
     figure = curves_legend(
         channel, max(len(x) for _, _, x, _, _ in curves), dashed, _repeats(inputs, curves)
     )
-    return body + figure_block(figure_id, legend_html(how, figure))
+    return body + figure_block(figure_id, legend_html(how + NO_TEST, figure))
 
 
 def conditions_overview(inputs: PageInputs, figures: object) -> str:
     """Return one tab per channel: each repeat's pooled median, grouped by condition."""
-    channels = sorted({s.channel for s in inputs.groups.summaries if s.channel is not None})
+    found = {s.channel for s in inputs.groups.summaries}
+    channels = [channel for channel in channels_of(inputs) if channel in found]
     if not channels:
         return note_html(inputs.groups.note)
     panels = []
@@ -160,6 +159,7 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         how, held = say("medians", one=_unit(inputs)), [s.labels for s in summaries]
         value = measured(None, MEDIAN)  # all pixels: a tissue's bare glass is included here
         figure = medians(channel, value, _repeats(inputs, held))
+        legend = legend_html(how + NO_TEST, figure)
         rows = [
             (
                 inputs.condition(condition),
@@ -181,10 +181,9 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
             rows,
             numeric=(1, 2, 3, 4),
         )
-        panels.append((channel, figure_block(figure_id, legend_html(how, figure)) + table))
+        panels.append((channel, figure_block(figure_id, legend) + table))
     note = f"{POOLED_NOTE}{glass_note(inputs)}"
-    warned = own_channels(inputs)
-    return tabs_html("conditions", panels, "Channels", warned) + note_html(note)
+    return tabs_html("conditions", panels, "Channels") + note_html(note)
 
 
 __all__ = ["POOLED_NOTE", "conditions_overview", "pooled_panel"]
