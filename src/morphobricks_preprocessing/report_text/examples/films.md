@@ -778,23 +778,7 @@ Tubulin | 2,120 | DMSO/day1/film.ome.tif | 1
 
 **Details**
 
-Tubulin
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
-
-**Legend: Tubulin: middle brightness of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 1 image in each block of squares. Conditions are not compared with each other. No statistical test was performed.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-Tubulin: middle brightness of each image, compared within each condition. Each square represents one film, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the films of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 1 film per repeat, three biological repeats).
-
-Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
+Limits: images more than 3 times as far from the others of their repeat as the usual image, more than 1 % saturated pixels, biological repeats 1.5-fold apart or more.
 
 **Dig into the numbers: other measures of each image**
 

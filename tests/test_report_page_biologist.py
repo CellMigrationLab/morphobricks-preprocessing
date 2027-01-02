@@ -13,7 +13,7 @@ from morphobricks_preprocessing.channel_identity_model import (
     ChannelSignature,
     Unit,
 )
-from morphobricks_preprocessing.image_groups import NO_STANDARD, no_standard, unlike_others
+from morphobricks_preprocessing.image_groups import no_standard
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.report_page_actions import ONLY_CHANNEL_UNLIKE, actions
 from morphobricks_preprocessing.report_page_card import answer_lines, first_part, unchecked_part
@@ -57,16 +57,6 @@ def test_more_than_half_of_a_group_is_no_exception():
     groups = [("a", "b", "c", "d"), ("e", "f", "g")]
     assert no_standard(groups, {"a", "b"}) == set()  # half of it
     assert no_standard(groups, {"a", "b", "c", "e"}) == {"a", "b", "c", "d"}
-
-
-def test_a_repeat_of_two_kinds_of_images_names_none(inputs):
-    two_kinds = [(100, 188 + i) for i in range(4)] + [(100, 1000 + i) for i in range(4)]
-    check, _ = unlike_others(of_images(inputs, {"A": {"r1": two_kinds}}))
-    assert check.flags == () and len(check.loose) == 8
-    assert NO_STANDARD in dict(check.not_checked)
-    one_odd = [*[(100, 1000 + i) for i in range(7)], (100, 9000)]
-    check, _ = unlike_others(of_images(inputs, {"A": {"r1": one_odd}}))
-    assert [f.images for f in check.flags] == [("A/r1/07.tif",)] and check.loose == ()
 
 
 def test_an_image_a_check_names_is_never_the_typical_one(inputs):

@@ -12,7 +12,6 @@ from collections import Counter
 from collections.abc import Collection
 
 from morphobricks_normalization.issues import (
-    IMAGE_OUTLIER_NOT_ASSESSABLE,
     SATURATION_NOT_ASSESSABLE,
 )
 
@@ -27,14 +26,11 @@ from .report_page_design import (
     by_reason,
     named_projections,
     planes_projected,
-    sample_text,
     short_names,
 )
 from .report_page_design import named as listed
-from .report_page_findings import flagged_measures, shared_shifts
 from .report_page_gallery import Shown, gallery, names_more, pictures_legend
-from .report_page_image_checks import flag_table, stands_out_table, zero_images, zero_text
-from .report_page_listed import smaller_text
+from .report_page_image_checks import flag_table, zero_images, zero_text
 from .report_page_measures import measures_html
 from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Part
 from .report_page_pair import pair_figure
@@ -42,7 +38,6 @@ from .report_page_plots import Figures
 from .report_page_repeats import measures_note
 from .report_page_saturation import glass_line, saturated, saturation_html, saturation_line
 from .report_page_shots import check_flags, cut_flags, sharp_flags, twice_flags, twice_shots
-from .report_page_svg import image_map
 from .size_checks import role_size
 from .stack_sum import summed
 
@@ -106,25 +101,12 @@ def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
         return Part(details=measures_html(inputs, figures, sharpness=False))
     flags = check_flags(inputs, image_checks(inputs).unlike)
     pair = pair_figure(inputs, "unlike", flags, measures_note(intensity))
-    shifts, named = shared_shifts(inputs, intensity), {flag.images[0] for flag, _ in flags}
-    reading = say("map_how"), say("map_assumes")
-    first = flags[0][0].channel if flags else None
-    measured = flagged_measures(intensity, shifts)
-    checked = named if named or image_checks(inputs).unlike.checked else None
-    details += image_map(inputs, intensity, measured, first, checked, reading)
-    if table := stands_out_table(inputs):
-        details += f"<h3>{say('stands_out')}</h3>{note_html(say('stands_out_note'))}{table}"
-    if smaller := smaller_text(inputs.findings.smaller, inputs.limits):
-        details += note_html(smaller)
-    if loose := {sample_text(inputs, path) for path in image_checks(inputs).unlike.loose}:
-        details += note_html(say("no_standard", where=listed(sorted(loose))))
-    details += list_html(_messages(inputs, IMAGE_OUTLIER_NOT_ASSESSABLE), say("no_verdict"))
+    named = {flag.images[0] for flag, _ in flags}
     details += note_html(say("limits_used", limits=describe_settings(intensity.settings)))
-    answer = beside_text(image_checks(inputs).unlike) if flags else ""
     details += measures_html(inputs, figures, sharpness=False)
     if inputs.manifest.image_type == RGB:  # the page has no section on the focus
         details += measures_html(inputs, figures, sharpness=True)
-    return Part((answer, _one_well(inputs, named)), *pair, details)
+    return Part((_one_well(inputs, named),), *pair, details)
 
 
 def _edges(inputs: PageInputs, flag: Flag) -> tuple[tuple, tuple]:

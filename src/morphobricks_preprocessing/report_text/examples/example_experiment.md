@@ -1710,55 +1710,7 @@ Mito | 65,535 | FK-866/repeat_02/H04/field_07.tif | 32
 
 **Details**
 
-AGP
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
-
-**Legend: AGP: brightest pixels of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-AGP: brightest pixels of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the 99.8th percentile of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 fields of view per repeat, three biological repeats).
-
-DNA
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
-
-**Legend: DNA: brightest pixels of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-DNA: brightest pixels of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the 99.8th percentile of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 fields of view per repeat, three biological repeats).
-
-Mito
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
-
-**Legend: Mito: middle brightness of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-Mito: middle brightness of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 fields of view per repeat, three biological repeats).
-
-Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
+Limits: images more than 3 times as far from the others of their repeat as the usual image, more than 1 % saturated pixels, biological repeats 1.5-fold apart or more.
 
 **Dig into the numbers: other measures of each image**
 

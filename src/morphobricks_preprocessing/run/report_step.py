@@ -53,7 +53,6 @@ from ..report_page import (
 )
 from ..report_page_films import film_paths
 from ..report_page_groups import repeat_groups, with_times
-from ..report_page_listed import listed, smaller_text
 from ..report_page_model import RUN, Findings, PageInputs, scrub
 from ..report_page_objects import OTHER_MASKS
 from ..report_page_pictures import (
@@ -331,20 +330,10 @@ def _same_masks(recorded: Mapping | None, inventory: MaskInventory, root: Path) 
     return now == files
 
 
-def listed_checks(report: IntensityReport) -> tuple[IntensityReport, str]:
-    """Return the intensity findings the page lists, and its line on the others (or "").
-
-    For the notebook, so that it lists the same images as the page.
-    """
-    shown, smaller = listed(report)
-    return shown, smaller_text(smaller, report.limits)
-
-
 __all__ = [
     "NOTEBOOK_BYTES",
     "REPORT_HTML_FILENAME",
     "in_notebook",
-    "listed_checks",
     "mark_page_pending",
     "refresh_page",
     "write_run_page",

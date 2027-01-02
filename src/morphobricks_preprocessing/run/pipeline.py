@@ -34,6 +34,7 @@ from ..discovery_report import (
 )
 from ..fingerprint import Fingerprint
 from ..image_bank import copy_outlines
+from ..image_unlike import with_unlike
 from ..intensity import IntensityReport, check_intensities
 from ..manifest import RunSettings
 from ..mask_binding import (
@@ -470,6 +471,7 @@ def _publish(
     intensity = check_intensities(records, run.inputs.intensity_settings)
     identity = check_channel_identity(intensity.summaries)  # its default limits, recorded
     intensity, told = signal_step(run, rows, settings, intensity)
+    intensity = with_unlike(intensity, rows.qc)
     masks = run.mask_entry()
     outcome = replace(outcome_of(rows, base), replaced=replaced_files(run, masks, rows))
     removes = removed_files(outcome.replaced)

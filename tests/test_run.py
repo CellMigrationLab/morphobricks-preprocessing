@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -112,6 +113,8 @@ def test_the_run_checks_the_intensities_of_its_table(tmp_path, reads):
     from morphobricks_normalization.checks import IntensityCheckSettings
 
     from morphobricks_preprocessing import check_table
+    from morphobricks_preprocessing.image_qc_table import read_image_qc
+    from morphobricks_preprocessing.image_unlike import with_unlike
 
     root = tmp_path / "exp"
     rng = np.random.default_rng(5)
@@ -121,17 +124,18 @@ def test_the_run_checks_the_intensities_of_its_table(tmp_path, reads):
     result = run_described(root, TYX)
     assert result.written and result.intensity is not None
     _, from_table = check_table(result.csv_path)
-    assert result.intensity.issues == from_table.issues
+    qc = read_image_qc(result.csv_path.parent / "image_qc.csv")
+    assert result.intensity == replace(with_unlike(from_table, qc), limits=result.intensity.limits)
     assert {i.items for i in result.intensity.warnings} == {("ctrl/rep1/img_5.tif",)}
     # The checks are warnings about the table, not issues of the run.
-    assert "image_intensity_outlier" not in codes(result.issues)
+    assert "image_unlike_others" not in codes(result.issues)
     manifest = read_manifest(result.manifest_path)
     assert manifest.intensity_checks == IntensityCheckSettings()
-    # New limits change the warnings and the manifest, and read no image again.
+    # New limits are recorded in the manifest, and no image is read again.
     reads.clear()
     loose = IntensityCheckSettings(outlier_limit=100)
     again = run_described(root, TYX, intensity_settings=loose)
-    assert reads == [] and again.intensity.warnings == ()
+    assert reads == [] and again.intensity.issues == result.intensity.issues
     assert read_manifest(again.manifest_path).intensity_checks == loose
 
 

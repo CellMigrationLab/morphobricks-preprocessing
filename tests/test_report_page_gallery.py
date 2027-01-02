@@ -144,7 +144,6 @@ def test_the_legend_of_a_plot_is_in_the_style_of_a_paper():
         legends.points("T", one, ["flagged"], ("field", "median")),
         legends.strip("DNA", "median", "r1", 1, {("A", "r1"): 3, ("A", "r2"): 1}),
         legends.folds("median", "1.5", 2.6, True, repeats),
-        legends.squares("T", "median", 2.4, ["framed"], one, "field"),
         legends.curves("DNA", 128, True, repeats),
         legends.medians("DNA", "median", {"A": 0}),
         legends.film("DNA", "f.tif", 9, ("a", "b")),
@@ -158,7 +157,7 @@ def test_the_legend_of_a_plot_is_in_the_style_of_a_paper():
         "T", one
     )
     assert "three images or more" in drawn[1] and "n = 2 to 3 biological repeats" in drawn[2]
-    assert "biological repeats were not described" in drawn[5]
+    assert "biological repeats were not described" in drawn[4]
     panel = legends.plot_legend("Each dot is one image.", drawn[0])
     how, figure = panel.split("For a figure legend")
     assert "No statistical test was performed." in how and "No statistical" not in figure

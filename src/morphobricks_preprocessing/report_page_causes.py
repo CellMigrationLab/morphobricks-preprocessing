@@ -13,8 +13,7 @@ from dataclasses import replace
 
 from morphobricks_normalization.issues import REPEAT_INTENSITY_SHIFT
 
-from .image_groups import UNLIKE
-from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST
+from .intensity import SATURATED_SIGNAL, TISSUE_MOSTLY_LOST, UNLIKE
 from .report_page_model import Action
 from .report_page_one_image import ONE_IMAGE
 

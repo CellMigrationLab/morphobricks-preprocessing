@@ -5,7 +5,6 @@ from __future__ import annotations
 import shutil
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -13,12 +12,10 @@ from morphobricks_normalization.histogram import compute_plane_histogram
 from morphobricks_normalization.records import PlaneRecord
 
 from described_tree import run_described
-from morphobricks_preprocessing import prefill_mapping, report_page_image_checks
-from morphobricks_preprocessing.image_checks_model import Flag
-from morphobricks_preprocessing.image_groups import QUESTIONS, _to_check
+from morphobricks_preprocessing import prefill_mapping
 from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.report_page_actions import actions
-from morphobricks_preprocessing.report_page_image_checks import density, image_cards, zero_card
+from morphobricks_preprocessing.report_page_image_checks import image_cards, zero_card
 from morphobricks_preprocessing.report_page_model import About, Action
 from morphobricks_preprocessing.report_page_sections import in_order, is_note
 from morphobricks_preprocessing.report_page_shots import twice_shots
@@ -100,40 +97,6 @@ def test_ordinary_images_stay_silent_and_the_page_says_what_was_looked_at(tmp_pa
     assert copied(inputs) == zero_card(inputs) == []
     assert "(12 of 12 images)" in section_of(inputs, "twice")
     assert row_of(inputs, "twice").mark == "ok"
-
-
-def test_the_ratio_of_an_image_is_named_with_its_own_channel():
-    path, other = ("a.tif",), ("b.tif",)
-    texture = Flag(path, "ACTIN", distance=9.0, questions=("texture",))
-    bright = Flag(path, "DNA", distance=4.0, questions=("brightness",))
-    far = [Flag(other, "ER", distance=5.0, questions=(q,)) for q in list(QUESTIONS)[:3]]
-    first, second = _to_check([texture, bright, *far], {"a.tif": (3.0, bright)})
-    assert (first.images, first.channel) == (other, "ER")  # most questions first
-    assert second.channel == "DNA" and set(second.questions) == {"brightness", "texture"}
-
-
-def test_few_or_many_cells_are_named_only_where_every_channel_agrees(monkeypatch):
-    asked = Flag(("a",), "DNA", questions=("brightness", "amount", "texture"))
-    usual = {"b": 0.4, "c": 0.4, "d": 0.4}
-
-    def reason(dna, actin, flag=asked):
-        areas = {("g", "DNA"): {"a": dna, **usual}, ("g", "ACTIN"): {"a": actin, **usual}}
-        monkeypatch.setattr(report_page_image_checks, "measured", lambda *_: areas)
-        page.kept.clear()
-        return density(page, flag)
-
-    counts = SimpleNamespace(objects={"a": 40, "b": 42, "c": 44})
-    files = tuple(SimpleNamespace(relative_path=p, labels=("g", "r", "single")) for p in "abc")
-    page = SimpleNamespace(manifest=SimpleNamespace(files=files), kept={})
-    monkeypatch.setattr(report_page_image_checks, "object_counts", lambda _: ([], []))
-
-    assert reason(0.1, 0.2) == "few" and reason(0.6, 0.8) == "crowded"
-    assert reason(0.1, 0.8) == reason(0.4, 0.1) == "none"  # the channels do not agree
-    assert reason(0.1, 0.1, replace(asked, questions=("brightness", "amount"))) == "none"
-    monkeypatch.setattr(report_page_image_checks, "object_counts", lambda _: ([counts], []))
-    assert reason(0.1, 0.2) == "none"  # as many outlines as in the others: not few cells
-    counts.objects["a"] = 5
-    assert reason(0.1, 0.2) == "few"
 
 
 def test_an_unlike_image_comes_after_the_faults():

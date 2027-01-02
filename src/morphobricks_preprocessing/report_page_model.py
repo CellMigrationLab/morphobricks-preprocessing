@@ -64,8 +64,6 @@ class Findings:
     intensity: IntensityReport | None = None
     identity: ChannelIdentityReport | None = None
     reason: str = ""
-    smaller: tuple[str, ...] = ()
-    """Images left out of ``intensity``: a difference too small to list."""
 
 
 @dataclass(frozen=True)

@@ -129,19 +129,6 @@ def test_a_difference_that_one_named_image_makes_is_not_flagged_on_the_repeat(sa
     )
 
 
-def test_the_map_opens_on_the_channel_of_the_image_that_is_unlike(said):
-    body = said(a_dim_day)["unlike"]
-    tabs = body.partition('id="image-map-tab-0"')[2]
-    first = re.search(r'aria-selected="true"[^>]*>([^<]*)', f'id="image-map-tab-0"{tabs}')[1]
-    assert first == "DNA ⚠"
-
-
-def test_the_map_opens_on_the_channel_an_image_named_as_a_whole_differs_most_in(said):
-    body = said(one_blurred_image)["unlike"]
-    assert "most in DNA" in _plain(body)
-    assert re.search(r'id="image-map-tab-1"[^>]*aria-selected="true"[^>]*>DNA', body)
-
-
 def test_the_saturation_table_starts_with_the_image_of_the_sentence(said):
     assert "The most saturated:" in _plain(said(a_dim_day)["bright"])  # check_page compares them
 

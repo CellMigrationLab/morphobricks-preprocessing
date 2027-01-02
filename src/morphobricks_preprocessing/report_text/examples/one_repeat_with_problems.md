@@ -220,13 +220,13 @@ CYX | CYX | header | 1 | 16
 
 - Not assessed: a channel unlike itself in other wells or dishes (fewer than 3 other wells or dishes of its pixel type have this channel); one stain leaking into another channel.
 
-DNA20 µm
+DNA
 
-DNA field_1.ome.tif · grey range 184 to 3,607
+DNA field_5.ome.tif · grey range 185 to 3,672 · no scale bar: pixel size not known
 
-Actin20 µm
+Actin
 
-Actin field_1.ome.tif · grey range 445 to 1,457
+Actin field_5.ome.tif · grey range 445 to 1,497 · no scale bar: pixel size not known
 
 **Legend: Representative image of the drug condition**
 
@@ -236,7 +236,7 @@ The image shown is the one whose quality measures, in all its channels, lie near
 
 For a figure legend
 
-Representative image of the drug condition. [Cell type, staining] cells were imaged using [microscope, objective]. The DNA and Actin channels are displayed. The intensity display range was adjusted for each channel. Scale bar: 20 µm. Image selected from 8 fields of view, one biological repeat.
+Representative image of the drug condition. [Cell type, staining] cells were imaged using [microscope, objective]. The DNA and Actin channels are displayed. The intensity display range was adjusted for each channel. No scale bar: there is no size in micrometres. Image selected from 8 fields of view, one biological repeat.
 
 **Details**
 
@@ -320,7 +320,7 @@ DMSO | day1 | DMSO/day1/field_0.ome.tif | 202 | 1228 | none
 
 DMSO | day1 | DMSO/day1/field_1.ome.tif | 202 | 1236 | none
 
-DMSO | day1 | DMSO/day1/field_2.ome.tif | 200 | 217 | image_intensity_outlier
+DMSO | day1 | DMSO/day1/field_2.ome.tif | 200 | 217 | none
 
 DMSO | day1 | DMSO/day1/field_3.ome.tif | 202 | 1208 | none
 
@@ -340,13 +340,13 @@ drug | day1 | drug/day1/field_2.ome.tif | 462 | 1405 | none
 
 drug | day1 | drug/day1/field_3.ome.tif | 462 | 1449 | none
 
-drug | day1 | drug/day1/field_4.ome.tif | 0 | 946 | image_intensity_outlier
+drug | day1 | drug/day1/field_4.ome.tif | 0 | 946 | image_unlike_others
 
 drug | day1 | drug/day1/field_5.ome.tif | 462 | 1500 | none
 
 drug | day1 | drug/day1/field_6.ome.tif | 462 | 1486 | none
 
-drug | day1 | drug/day1/field_7.ome.tif | 202 | 1236 | none
+drug | day1 | drug/day1/field_7.ome.tif | 202 | 1236 | image_unlike_others
 
 ### All pixels of each repeat together
 
@@ -390,9 +390,9 @@ DMSO | day1 | DMSO/day1/field_0.ome.tif | 200 | 3514 | none
 
 DMSO | day1 | DMSO/day1/field_1.ome.tif | 200 | 3420 | none
 
-DMSO | day1 | DMSO/day1/field_2.ome.tif | 199 | 217 | image_intensity_outlier
+DMSO | day1 | DMSO/day1/field_2.ome.tif | 199 | 217 | image_unlike_others
 
-DMSO | day1 | DMSO/day1/field_3.ome.tif | 200 | 65535 | image_intensity_outlier, saturated_image, saturated_signal
+DMSO | day1 | DMSO/day1/field_3.ome.tif | 200 | 65535 | image_unlike_others, saturated_image, saturated_signal
 
 DMSO | day1 | DMSO/day1/field_4.ome.tif | 200 | 3600 | none
 
@@ -410,7 +410,7 @@ drug | day1 | drug/day1/field_2.ome.tif | 200 | 3721 | none
 
 drug | day1 | drug/day1/field_3.ome.tif | 200 | 3458 | none
 
-drug | day1 | drug/day1/field_4.ome.tif | 200 | 3725 | image_intensity_outlier
+drug | day1 | drug/day1/field_4.ome.tif | 200 | 3725 | none
 
 drug | day1 | drug/day1/field_5.ome.tif | 200 | 3679 | none
 
@@ -1054,33 +1054,31 @@ DNA | 65,535 | DMSO/day1/field_3.ome.tif | 1,386
 
 - 4 images are unlike the others of their repeat.
 
-- More or fewer cells in the image can give this, and so can a fault.
-
 - 2 of the 4 images are in one well or dish: DMSO, day1, not described.
 
 DNA20 µm
 
-Look at this one first field_2.ome.tif · DNA brightest pixels 0.06×; stands out in unevenness, amount of stain, contrast, texture, brightness · grey range 184 to 3,585 · dim on the grey range it shares: a weak signal can still look black here
-
-DNA
-
-A typical one of the same repeat field_5.ome.tif · DMSO, day1 · grey range 184 to 3,585 · no scale bar: pixel size not known
-
-Actin20 µm
-
-Number 2 field_4.ome.tif · Actin middle brightness no ratio: a value is 0 or below; stands out in unevenness, contrast, texture, brightness · grey range 445 to 1,481
-
-Actin20 µm
-
-A typical one of the same repeat field_0.ome.tif · drug, day1 · grey range 445 to 1,481
+Look at this one first field_2.ome.tif · 68.9 times the usual distance from the others, most in DNA · grey range 184 to 3,411 · dim on the grey range it shares: a weak signal can still look black here
 
 DNA20 µm
 
-Number 3 field_3.ome.tif · DNA brightest pixels at least 19×; stands out in unevenness, contrast, texture, brightness · grey range 184 to 3,585
+A typical one of the same repeat field_1.ome.tif · DMSO, day1 · grey range 184 to 3,411
 
 Actin20 µm
 
-Number 4 field_7.ome.tif · stands out in unevenness, contrast, brightness, most in Actin · grey range 445 to 1,481
+Number 2 field_4.ome.tif · 48.3 times the usual distance from the others, most in Actin · grey range 445 to 1,497
+
+Actin
+
+A typical one of the same repeat field_5.ome.tif · drug, day1 · grey range 445 to 1,497 · no scale bar: pixel size not known
+
+DNA20 µm
+
+Number 3 field_3.ome.tif · 19.3 times the usual distance from the others, most in DNA · grey range 184 to 3,411
+
+Actin20 µm
+
+Number 4 field_7.ome.tif · 9.0 times the usual distance from the others, most in Actin · grey range 445 to 1,497
 
 **Legend: Images unlike the others of their biological repeat**
 
@@ -1090,7 +1088,7 @@ On the left the image that differs most, on the right a typical one of the same 
 
 For a figure legend
 
-Images unlike the others of their biological repeat. The DNA and Actin channels are displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_2.ome.tif (DNA); DMSO, day1, DMSO/day1/field_5.ome.tif, for comparison (DNA); drug, day1, drug/day1/field_4.ome.tif (Actin); drug, day1, drug/day1/field_0.ome.tif, for comparison (Actin); DMSO, day1, DMSO/day1/field_3.ome.tif (DNA); drug, day1, drug/day1/field_7.ome.tif (Actin). All images of a channel have the same intensity display range (DNA, 184 to 3,585; Actin, 445 to 1,481). Scale bar: 20 µm. Images without a scale bar have no known pixel size.
+Images unlike the others of their biological repeat. The DNA and Actin channels are displayed. Images are displayed in this order: DMSO, day1, DMSO/day1/field_2.ome.tif, 68.9 times the usual distance from the others, most in DNA; DMSO, day1, DMSO/day1/field_1.ome.tif, for comparison (DNA); drug, day1, drug/day1/field_4.ome.tif, 48.3 times the usual distance from the others, most in Actin; drug, day1, drug/day1/field_5.ome.tif, for comparison (Actin); DMSO, day1, DMSO/day1/field_3.ome.tif, 19.3 times the usual distance from the others, most in DNA; drug, day1, drug/day1/field_7.ome.tif, 9.0 times the usual distance from the others, most in Actin. All images of a channel have the same intensity display range (DNA, 184 to 3,411; Actin, 445 to 1,497). Scale bar: 20 µm. Images without a scale bar have no known pixel size.
 
 ### What to do
 
@@ -1108,71 +1106,19 @@ This assumes: most images of a repeat are good. An image is only compared with t
 
 ### 4 images are unlike the others of their repeat
 
-Much brighter or dimmer than the other images of the same condition, repeat and channel, or more than 3 times the usual spread away from them in three questions or more: brightness, unevenness, amount of stain, contrast, texture.
+More than 3 times as far from the other images of the same condition and repeat as the usual image of the experiment is from its own, in brightness, unevenness, amount of stain, contrast and texture together.
 
-image | what differs | outlines
+image | how far from the others | outlines
 
-DMSO/day1/field_2.ome.tif | DNA brightest pixels 0.06×; stands out in unevenness, amount of stain, contrast, texture, brightness | Outlines in this image: Cells: 9 (the others: 9), Nuclei: 9 (the others: 9)
+DMSO/day1/field_2.ome.tif | 68.9 times the usual distance from the others, most in DNA | Outlines in this image: Cells: 9 (the others: 9), Nuclei: 9 (the others: 9)
 
-drug/day1/field_4.ome.tif | Actin middle brightness no ratio: a value is 0 or below; stands out in unevenness, contrast, texture, brightness | Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
+drug/day1/field_4.ome.tif | 48.3 times the usual distance from the others, most in Actin | Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
 
-DMSO/day1/field_3.ome.tif | DNA brightest pixels at least 19×; stands out in unevenness, contrast, texture, brightness | Outlines in this image: Cells: 9 (the others: 9), Nuclei: 9 (the others: 9)
+DMSO/day1/field_3.ome.tif | 19.3 times the usual distance from the others, most in DNA | Outlines in this image: Cells: 9 (the others: 9), Nuclei: 9 (the others: 9)
 
-drug/day1/field_7.ome.tif | stands out in unevenness, contrast, brightness, most in Actin | Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
+drug/day1/field_7.ome.tif | 9.0 times the usual distance from the others, most in Actin | Outlines in this image: Cells: 3 (the others: 3), Nuclei: 9 (the others: 9)
 
-At least, at most: one of the two values is the highest the files can hold, so the difference can be larger.
-
-Actin ⚠
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in Actin: 2 images, and 1 image as a whole of the 4 flagged
-
-**Legend: Actin: middle brightness of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Empty with a dashed line: no ratio. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 8 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-Actin: middle brightness of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 8 fields of view per repeat, one biological repeat). Frames indicate fields of view named by any check of this channel or of the whole image. Empty squares have no ratio: no value, a value of 0 or below, or too few grey levels.
-
-DNA ⚠
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)flagged in DNA: 3 images, and 1 image as a whole
-
-**Legend: DNA: brightest pixels of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Frame: a check flagged the image. It can be another measure than the one shown, so a framed square can be grey. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 8 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-DNA: brightest pixels of each image, compared within each condition. Each square represents one field of view, arranged by condition (rows) and biological repeat (blocks). Colours indicate the 99.8th percentile of the pixel intensities relative to the median of the fields of view of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 8 fields of view per repeat, one biological repeat). Frames indicate fields of view named by any check of this channel or of the whole image.
-
-### Images that stand out, not counted as unlike the others
-
-Too few questions, or too few images to know the usual spread: with many images, some always lie outside it.
-
-image | stands out in (channels)
-
-DMSO/day1/field_5.ome.tif | contrast (Actin)
-
-drug/day1/field_2.ome.tif | brightness (a small difference)
-
-2 images differ less than 2-fold from the others of the same repeat, or only by a few grey levels: not listed, all in discovery_report.txt.
-
-### Measures that could not be judged
-
-- Actin: whether images are outliers in their median intensity cannot be assessed (zero spread): for each, the other images all have the same value (median absolute deviation and standard deviation both 0), so there is no spread to measure a distance in. So in DMSO (day1).
-
-- DNA: whether images are outliers in their median intensity cannot be assessed (zero spread): for each, the other images all have the same value (median absolute deviation and standard deviation both 0), so there is no spread to measure a distance in. So in DMSO (day1), drug (day1).
-
-Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
+Limits: images more than 3 times as far from the others of their repeat as the usual image, more than 1 % saturated pixels, biological repeats 1.5-fold apart or more.
 
 **Dig into the numbers: other measures of each image**
 

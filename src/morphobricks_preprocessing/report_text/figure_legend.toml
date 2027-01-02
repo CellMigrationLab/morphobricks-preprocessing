@@ -47,10 +47,6 @@ repeat_ratios = """
 Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition;
 strongest colour from {end:.1f}-fold up or down. Bold, named by a check."""
 folds_blank = " –, not compared."
-squares = """
-**{title}.** Each square represents one {one}, arranged by condition (rows){blocks}. Colours indicate the
-{value} relative to the median of the {ones} of the condition (blue, lower; red, higher; strongest colour
-from {end:.1f}-fold){n}."""
 curves = """
 **{channel}: distribution of the pixel intensities.** Each line is {one}: share of all its pixels at
 or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps
@@ -59,7 +55,6 @@ curves_dashed = " Dashed lines, repeats that differ from the others of their con
 medians = """
 **{channel}: intensity of all pixels together.** Each point is {one}: {value}, its images taken
 together; coloured by condition."""
-blocks_repeats = " and biological repeat (blocks)"
 one_unit = ["one biological repeat", "all images of one condition"]
 film = """
 **{channel} intensity over time in {name}.** The {high} (orange) and the {middle} (grey) of the whole image
@@ -77,5 +72,3 @@ few = " Red circles indicate {ones} unlike the others of their repeat."
 marked = " ⚠ indicates repeats that differ from the others of their condition."
 blocks = " Squares represent planes read in parts."
 log = " Values are displayed on a logarithmic scale."
-framed = " Frames indicate {ones} named by any check of this channel or of the whole image."
-blank = " Empty squares have no ratio: no value, a value of 0 or below, or too few grey levels."

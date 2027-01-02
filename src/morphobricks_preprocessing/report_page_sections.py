@@ -17,8 +17,7 @@ from morphobricks_normalization.issues import REPEAT_INTENSITY_SHIFT
 from ._report_text import texts
 from .channel_identity_model import AMBIGUOUS_CHANNEL_SWAP, POSSIBLE_CHANNEL_SWAP
 from .image_checks_model import mark_of
-from .image_groups import UNLIKE
-from .intensity import GLASS_CODES
+from .intensity import GLASS_CODES, UNLIKE
 from .report_page_actions import ONLY_CHANNEL_UNLIKE, UNBALANCED, actions
 from .report_page_alike import alike_part
 from .report_page_causes import causes_first

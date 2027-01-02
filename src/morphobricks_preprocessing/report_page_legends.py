@@ -188,19 +188,6 @@ def repeat_ratios(channel: str, end: float, repeats: Mapping[str, int]) -> str:
     return say("repeat_ratios", channel=channel, end=end) + _repeats(repeats)
 
 
-def squares(
-    title: str, value: str, end: float, marks: Sequence[str], sizes: Mapping, kind: str
-) -> str:
-    """Return the legend of the map of images; ``marks`` and ``kind`` as for :func:`points`."""
-    one, ones = units(kind)
-    blocks = say("blocks_repeats") if any(repeat != NO_REPEATS for _, repeat in sizes) else ""
-    numbers, known = sample(sizes, kind), say("marks", ones=ones)
-    said = say(
-        "squares", title=title, value=value, end=end, blocks=blocks, one=one, ones=ones, n=numbers
-    )
-    return said + "".join(known[mark] for mark in marks)
-
-
 def curves(channel: str, points: int, dashed: bool, repeats: Mapping[str, int]) -> str:
     """Return the legend of the curves of all pixels, one for each repeat, of ``points`` steps."""
     said = say("curves", channel=channel, one=_unit(repeats), points=points)
@@ -249,7 +236,6 @@ __all__ = [
     "selected",
     "series",
     "span",
-    "squares",
     "strip",
     "units",
 ]

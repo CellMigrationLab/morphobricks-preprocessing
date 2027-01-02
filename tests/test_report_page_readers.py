@@ -36,7 +36,7 @@ from morphobricks_preprocessing.report_page_design import (
     shown_repeats,
 )
 from morphobricks_preprocessing.report_page_experiment import _units_table
-from morphobricks_preprocessing.report_page_findings import flagged_measures, shared_shifts
+from morphobricks_preprocessing.report_page_findings import shared_shifts
 from morphobricks_preprocessing.report_page_illumination import light_part
 from morphobricks_preprocessing.report_page_imaging import in_text, setting_facts, unmeasured
 from morphobricks_preprocessing.report_page_masks import astray_card
@@ -54,7 +54,7 @@ from morphobricks_preprocessing.report_page_sections import rows_of, unchecked
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.report_page_volume_pictures import timeless
 from morphobricks_preprocessing.testing import make_clean_run
-from report_page_fixtures import DIM_DAY, SPREAD, card, intensity, row_of, section_of, with_findings
+from report_page_fixtures import DIM_DAY, card, intensity, row_of, section_of, with_findings
 from test_report_page_design import _design
 from test_report_page_outlines import experiment
 
@@ -343,20 +343,6 @@ def test_what_is_alike_in_every_image_cannot_look_like_a_difference(inputs):
 
 
 # The map and the medians ------------------------------------------------------------------------
-
-
-def test_the_map_shows_the_measure_that_raised_the_flag(inputs):
-    found = intensity({"A": {"day1": [*SPREAD, (105, 9000)]}})
-    assert flagged_measures(found, shared_shifts(inputs, found)) == {"DNA": "p_high"}
-    page = with_findings(inputs, found)
-    drawn = section_of(page, "unlike")
-    assert "DNA: brightest pixels of each image" in drawn
-    saved = re.search(r'data-csv="([^"]*divided by the middle[^"]*)"', drawn)[1].splitlines()
-    assert saved[0].endswith("DNA brightest pixels,divided by the middle of its condition,framed")
-    assert len(saved) == 1 + len(SPREAD) + 1 and saved[-1].endswith(",yes")
-    assert saved[-1].split(",")[3] == "9000" and float(saved[-1].split(",")[4]) > 1
-    calm = intensity({"A": {"day1": SPREAD}})
-    assert flagged_measures(calm, []) == {}
 
 
 def test_the_median_with_the_glass_and_the_one_without_are_named(inputs):

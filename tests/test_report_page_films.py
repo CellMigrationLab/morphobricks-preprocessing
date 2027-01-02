@@ -16,6 +16,7 @@ import pytest
 import tifffile
 from morphobricks_normalization.summaries import image_summaries
 
+from morphobricks_preprocessing.image_unlike import with_unlike
 from morphobricks_preprocessing.intensity import IntensityCheckSettings, summaries_report
 from morphobricks_preprocessing.manifest_volume import VOLUME
 from morphobricks_preprocessing.report_page_actions import actions
@@ -185,7 +186,8 @@ def recordings(inputs, count, odd):
         replace(s, source_relative_path=p) for s, p in zip(found.summaries, names, strict=True)
     ]
     page = with_files(inputs, *((p, 1) for p in names))
-    return with_findings(page, summaries_report(summaries, IntensityCheckSettings()))
+    report = with_unlike(summaries_report(summaries, IntensityCheckSettings()), ())
+    return with_findings(page, report)
 
 
 def test_the_recordings_of_the_listed_time_points_are_the_ones_shown(inputs):
@@ -212,9 +214,8 @@ def steps(page):
 def test_no_table_says_to_remove_a_listed_time_point(inputs):
     page = recordings(inputs, 2, odd=(1,))
     path = "a/e1/E1_t6.tif"
-    remove = "If it is faulty, remove it from the experiment"
-    assert remove in page.findings.intensity.warnings[0].action
-    issue = {"code": "image_intensity_outlier", "severity": "warning", "message": "Far."}
+    remove = page.findings.intensity.warnings[0].action
+    issue = {"code": "image_unlike_others", "severity": "warning", "message": "Far."}
     issues = [{**issue, "paths": [path], "action": remove}]
     page = replace(page, run_report={**(inputs.run_report or {}), "issues": issues})
     shown = render_page(page, ())

@@ -22,11 +22,10 @@ from ._report_text import texts
 from .image_checks import image_checks, set_apart
 from .image_checks_model import CheckResult, Flag
 from .image_focus import least_sharp
-from .image_groups import UNLIKE
 from .image_groups import typical_of as middle_of
 from .image_qc_table import IDENTITY
 from .image_type import RGB
-from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
+from .intensity import TISSUE_MOSTLY_LOST, UNLIKE, IntensityReport
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_page_cores import core_shots

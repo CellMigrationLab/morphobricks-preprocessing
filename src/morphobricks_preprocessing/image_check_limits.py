@@ -1,7 +1,7 @@
 """The limits of the checks of single images, and of uneven light with few images.
 
-Read by :mod:`.report_page_image_checks`, :mod:`.image_focus`, :mod:`.zero_cut` and
-:mod:`.illumination`.
+Read by :mod:`.report_page_image_checks`, :mod:`.image_focus`, :mod:`.image_unlike`,
+:mod:`.zero_cut` and :mod:`.illumination`.
 
 All provisional (owner decision of 24 December 2026): chosen on the few sets at hand, with few
 real faults in them. They decide only which image the page asks to look at: no table, warning
@@ -27,6 +27,13 @@ one of 1,240 of the same kind is."""
 
 REPEAT_LESS_SHARP_SHARE = 0.5
 """A repeat is less sharp under this share of the usual repeat; an ordinary JUMP one had 0.6."""
+
+UNLIKE_LIMIT = 3.0
+"""An image is unlike the others above this many times the distance of the usual image
+(:mod:`.image_unlike`). Chosen on two sets of microscopy images and tested on five others, with
+faults made on purpose; of 2,016 images of one public set 3.8 % are named."""
+UNLIKE_FEWEST = 4
+"""Images of one condition and biological repeat from which each is compared with the others."""
 
 FEWEST_ALONE = 10
 """Images from which a group is judged by its own spread where no other group of the run can lend

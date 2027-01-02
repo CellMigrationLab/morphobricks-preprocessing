@@ -226,13 +226,11 @@ size of the images (section 3b) when images differ.
   of the section on the light, whose mark says what could be assessed. The
   darker corners are named from the recorded picture (`picture_corners`), those under 0.80 of the centre;
   a channel without a picture has "at least one corner". It speaks of the sample, not of cells.
-- **Small differences between images** (owner decisions of 22 and 26 December 2026). The page and the
-  notebook list an image that stands out when it is at least 2-fold (the setting
-  `image_fold_limit`) brighter or dimmer than the others of its repeat, and an image without a
-  ratio because a value is 0 or below. One line says how many differ less, or only between values
-  close to zero, and names `discovery_report.txt`, which has all of them. The check, its limit,
-  the run's files and the exit code do not change, and every other check is listed whatever its
-  size.
+- **Images unlike the others** (owner decision of 2 January 2027). One value for each image
+  (`image_unlike`, contract §14), named above 3. It took the place of a rule of three questions and a
+  2-fold limit on brightness, after a study on ten sets of images with faults made on purpose: it names 76
+  instead of 344 images of a public set of 2,016, and finds fewer images of half the intensity or with few
+  cells left. It does not see a blur, a small bright speck, or a whole condition that is wrong.
 - **Unpaired design.** Repeats that are each in one condition only are "Know this".
 
 ### 3b. Action first (owner decision of 15 December 2026)
@@ -252,7 +250,7 @@ real runs and approved it. The page now has each finding in the section of its q
 | Outlines without a partner, such as cells without a nucleus (`alone_card`) | From 20 % (`unmatched_outlines_limit`) of the outlines of a condition, for a pair whose outlines hold one partner more often than several; else only the line under "Masks" | The share by condition; the first image with both outlines; the 10 images with the largest share |
 | No outline at some time points (`empty_times_card`) | Movies, for a mask with outlines at other time points | The time points of each movie |
 | One repeat is dimmer or brighter than the others in every condition compared | Normalization's comparisons, all named; the repeat furthest, as a ratio, from the middle of the *other* repeats is the same one, on the same side, in two or more conditions (`report_page_repeats.always_apart`). With two repeats, neither is named. One finding for all channels of the repeat. Channel-identity warnings of the same channel and repeat are counted here, not listed again. | One point per image; one condition in each repeat with one grey range |
-| Images unlike the others | `image_groups.unlike_others`: those that stand out in three questions or more, and the image outlier warnings of 2-fold or more (section 3c), ranked by the number of questions, then by how many times the image is brighter or dimmer than the median of the others of its repeat, in a measurement the warning names (a value of 0 among images above 0 comes first, without a ratio; two whole-number values below 10 grey levels give no ratio and are only counted) | The first beside a typical image, then up to 10; all in a table, with the number of outlines in each |
+| Images unlike the others | `image_groups.unlike_others`: the images whose value (`image_unlike`) is above 3, the largest first | The first beside a usual image of its repeat, then up to 10; all in a table, with the number of outlines in each |
 | Repeats differ in a channel | The other named comparisons | One line per channel and measurement |
 | Channels look exchanged; a channel looks unlike itself elsewhere (two findings; the second is not judged where more than half of the wells do) | The remaining channel-identity findings (a possible swap is never counted under a dim repeat) | Their messages |
 | The images do not show the same area, or the same area with other pixels; the pixel size is missing (one card, `report_page_size`) | Each image's height and width in pixels and its pixel size, from the manifest. "Please check" from 1.25 times the smallest area, else a note (owner decision D53). Without every pixel size, the card asks for it and speaks of pixels | One row per size: area, pixels, size of a pixel, images, conditions |
@@ -298,17 +296,13 @@ Rules:
 
 Coverage of the intensity checks is counted from the summaries and the recorded settings:
 
-- image outliers: groups (condition, biological repeat, channel) with fewer than `min_images`
-  images having the channel are not compared, without a note (normalization N53); the page
-  counts them;
+- images unlike the others: groups (condition, biological repeat) with fewer than 4
+  (`UNLIKE_FEWEST`) images are not compared; the page counts them;
 - biological repeats: conditions with fewer than `MIN_REPEATS_JUDGED` (2) repeats, from
   `IntensityReport.conditions_with_few_repeats` and the `repeat_shift_not_assessable` notes;
 - saturation: `saturation_not_assessable` notes; one card for `saturated_image` and `saturated_signal`,
   with both shares (contract §14.2);
 - channels without finite pixels: not checked, named.
-
-The group-size count restates normalization's documented rule for display; a test ties it to
-normalization's behaviour (no finding is possible below `min_images`).
 
 "Biological repeats" shows normalization's own comparisons (`compare_repeats`; owner decision of
 15 December 2026), never a ratio computed here: one sentence per channel and measurement with a

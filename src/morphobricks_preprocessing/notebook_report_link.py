@@ -23,7 +23,7 @@ import ipywidgets as widgets
 from . import notebook_style as ui
 from .notebook_plots import intensity_findings_html
 from .run import RunResult
-from .run.report_step import NOTEBOOK_BYTES, REPORT_HTML_FILENAME, in_notebook, listed_checks
+from .run.report_step import NOTEBOOK_BYTES, REPORT_HTML_FILENAME, in_notebook
 
 
 def _count(n: int, word: str) -> str:
@@ -132,12 +132,9 @@ def warnings_summary(result: RunResult) -> str:
     if intensity is not None and not intensity.summaries:
         lines.append("Intensity checks: not made. Intensity is not checked for Z-stacks.")
     elif intensity is not None:
-        intensity, smaller = listed_checks(intensity)
         made = "" if not intensity.notes else f"; {_count(len(intensity.notes), 'check')} not made"
         lines.append(f"Intensity checks: {_count(len(intensity.warnings), 'warning')}{made}.")
         lines += intensity.not_compared_lines()
-        if smaller:
-            lines.append(smaller)
     identity = result.channel_identity
     if identity is not None and not (identity.compared or identity.not_checked):
         lines.append("Channel identity: no channel could be checked.")  # as the command line says

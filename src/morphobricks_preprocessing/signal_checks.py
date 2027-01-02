@@ -25,8 +25,6 @@ from statistics import median
 
 from morphobricks_normalization.checks import intensity_checks
 from morphobricks_normalization.issues import (
-    IMAGE_INTENSITY_OUTLIER,
-    IMAGE_OUTLIER_NOT_ASSESSABLE,
     REPEAT_INTENSITY_SHIFT,
     REPEAT_SHIFT_NOT_ASSESSABLE,
     SATURATED_IMAGE,
@@ -63,12 +61,7 @@ LEAST_SIGNAL = 0.001
 ROUNDING = 1e-12
 """Shares closer than this are equal: they are rounded numbers, and 1 - (1 - n / N) is often just
 under n / N. Less than one pixel of any plane, so a share really above a limit stays above it."""
-_COMPARED = (
-    IMAGE_INTENSITY_OUTLIER,
-    REPEAT_INTENSITY_SHIFT,
-    IMAGE_OUTLIER_NOT_ASSESSABLE,
-    REPEAT_SHIFT_NOT_ASSESSABLE,
-)
+_COMPARED = (REPEAT_INTENSITY_SHIFT, REPEAT_SHIFT_NOT_ASSESSABLE)
 
 
 def signal_data(

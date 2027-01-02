@@ -24,8 +24,7 @@ from morphobricks_preprocessing.image_type import RGB
 from morphobricks_preprocessing.inspection_display import box_grid, read_labels, read_labels_on
 from morphobricks_preprocessing.report_page_card import answer_lines
 from morphobricks_preprocessing.report_page_design import names_card, repeats_question
-from morphobricks_preprocessing.report_page_findings import standing_out
-from morphobricks_preprocessing.report_page_front import in_named_series
+from morphobricks_preprocessing.report_page_front import listed_time_points
 from morphobricks_preprocessing.report_page_mask_shots import (
     CONDITIONS,
     IN_COLOUR,
@@ -303,7 +302,6 @@ def test_every_condition_has_its_mask_picture_before_the_pictures_that_can_go(in
 def test_the_pictures_planned_are_those_the_card_shows_also_beside_small_differences(inputs):
     page = many(inputs, 3, 3)
     typical = mask_shots(page, set())[0].shot.path
-    page = replace(page, findings=replace(page.findings, smaller=(typical,)))
     planned = [s for s in plan(page) if s.key.startswith("mask-")]
     shown = {s.key: Picture(s, png=s.path.encode()) for s in planned}
     drawn = section_of(replace(page, pictures=shown), "masks")
@@ -328,6 +326,7 @@ def test_a_dark_time_point_of_a_film_in_files_leaves_no_picture_out(inputs):
         summaries=tuple(
             replace(s, source_relative_path=names[s.source_relative_path]) for s in found.summaries
         ),
+        unlike={names[p]: v for p, v in found.unlike.items()},
         issues=tuple(
             replace(i, items=tuple(names.get(p, p) for p in i.items)) for i in found.issues
         ),
@@ -347,7 +346,7 @@ def test_a_dark_time_point_of_a_film_in_files_leaves_no_picture_out(inputs):
         masks=replace(page.masks, files=masks),
     )
     dark = "c00/r1/movie_t001.tif"
-    assert dark in {i.path for i in standing_out(found)} & in_named_series(page)
+    assert dark in listed_time_points(page)
     planned = [s for s in plan(page) if s.key.startswith("mask-")]
     assert planned and dark not in {s.path for s in planned}
     shown = {s.key: Picture(s, png=s.path.encode()) for s in planned}

@@ -147,6 +147,8 @@ Repeats and conditions, "Can conditions be compared?", the control, projections 
 - `planes_only`: Plane images only; 3 Z-stacks not included. Histograms, normalization and image quality measures are not computed for Z-stacks.
 - `channel_missing`: Channel [channel] was not imaged in [absent], so it cannot be compared between [those] and the other conditions.
 - `channel_some_repeats`: Channel [channel] was imaged in only 3 of the 3 biological repeats of each condition.
+- `whether_outliers`: whether images are outliers
+- `where_so`: [said] So in [where].
 - `more_files`: ; and 3 more, all in discovery_report.json
 - `channel_not_every_repeat`: Channel [channel] was not imaged in every biological repeat of [where].
 - `channel_exploration`: Comparing this channel is then an exploration: with [few], it cannot show that a difference is reproducible.
@@ -205,7 +207,6 @@ The text "For a figure legend" under each plot, as a paper gives it: a title, th
 - `folds`: **Differences between the biological repeats.** Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images ([values]). Bold, flagged from [limit]-fold; strongest colour from 3-fold.
 - `repeat_ratios`: **Biological repeats compared with each other, [channel].** Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 3-fold up or down. Bold, named by a check.
 - `folds_blank`: –, not compared.
-- `squares`: **[title].** Each square represents one [one], arranged by condition (rows)[blocks]. Colours indicate the [value] relative to the median of the [ones] of the condition (blue, lower; red, higher; strongest colour from 3-fold)3.
 - `curves`: **[channel]: distribution of the pixel intensities.** Each line is [one]: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between [points] intensities at most, so between two of them the true line lies higher.
 - `medians`: **[channel]: intensity of all pixels together.** Each point is [one]: [value], its images taken together; coloured by condition.
 - `one_unit.2`: all images of one condition
@@ -245,12 +246,11 @@ Films and Z-stacks, also by the names of the files.
 - `the_image_is`: The image is
 - `lost_slices`: slices lost in the stacks before they were projected: go through the slices of some stacks
 - `slices_by_name`: By their names, 3 images look like slices of 3 Z-stacks. Each counts as an image of its own: to keep a stack together, save it as one file.
-- `times_the_others`: [bound] 3x the others
 - `see_films`: Look at the brightness of each film over time, in the graphs of this section
 - `open_films`: Open these films yourself: films of Z-stacks have no graph here
 - `no_room`: (not shown there: [unseen]; open these films yourself)
 - `one_unlike`: . One time point unlike those before and after it can be a fault; a slow change can be the sample, the dye or bleaching.
-- `time_points.title`: 3 time points differ in brightness from the other time points
+- `time_points.title`: 3 time points are unlike the other time points
 - `time_points.found`: 3 of 3 images. By their names these images are time points of films. A sample changes with time (cells divide, tissue grows), so they are not listed as images that may be faulty.
 - `one_file_per_time_point.title`: [which] look like time points of 3 films, not like separate images
 - `one_file_per_time_point.found`: Their names differ only in a running number after t, time or frame. Each counts as an image of its own, so the numbers of images on this page are higher than the number of films or fields.
@@ -286,6 +286,7 @@ The words of the channel check: its warnings by code, its limits and what was no
 - `titles.possible_channel_swap`: Channels that look exchanged with another channel of their well or dish
 - `titles.ambiguous_channel_swap`: Channels that look exchanged in more than one way
 - `titles.channel_unlike_others`: Channels unlike the same channel of the other wells or dishes
+- `components.level`: level
 - `others.1`: the other wells or dishes of its condition
 - `others.2`: the other wells or dishes of the experiment (compared across conditions)
 - `swap`: In the well or dish [place], channels [a] and [b] look exchanged: compared with [others], its [a] looks like [b] (distance 3 to [a], 3 to [b]) and its [b] like [a] (distance 3 to [b], 3 to [a]).
@@ -332,8 +333,6 @@ The findings on signal cut off at 0, and what the checks of single images found 
 - `zeros_look`: 3 images to look at.
 - `zeros_decimal`: Not looked for in [those].
 - `decimal`: decimal numbers
-- `likely.few`: ; few cells are the likely reason
-- `likely.crowded`: ; many cells are the likely reason
 - `alike`: , likeness 3 of 1
 - `noted`: Images that stand out, without a warning
 - `noted_note`: With under 10 images of one repeat, and no other repeat, the usual spread is badly known. Look at these images, but they can be as good as the others.
@@ -382,7 +381,6 @@ What each section on single images shows.
 
 - `of_projection`: The images are projections: this holds for the projection only. A mean or a sum hides pixels that were cut off in the Z-stack.
 - `both_ends`: Pixels are cut off at both ends: the contrast may have been stretched when the files were saved. Look for the original files.
-- `no_standard`: [where]: more than half of these images would be named, so what is usual there is not known and none is. The images of this condition and repeat differ much from each other: is that expected?
 - `twice_some`: [shown] of 3 pairs shown; the names of the others
 - `one_channel`: Less sharp in one channel only
 
@@ -865,8 +863,9 @@ The words in and under the plots: images, films, repeats and the map.
 - `fewer_2_repeats_value`: fewer than 2 repeats with a value
 - `value_repeat_0_below`: the value of a repeat is 0 or below
 - `values_too_large`: the values are too large
-- `close_to_zero`: [number] against [reference], both close to zero
+- `no_ratio_value_0`: no ratio: a value is 0 or below
 - `images_drawn`: [shown] of [total] images drawn.
+- `grey`: grey levels
 - `images_mean`: Lines: the mean of a repeat with three images or more.
 - `images_aria`: [channel] [measure] of every image, by condition and repeat
 - `over_time`: <strong>[channel] over time</strong>
@@ -875,15 +874,6 @@ The words in and under the plots: images, films, repeats and the map.
 - `no_repeat_value`: no repeat has a value
 - `not_compared`: not compared: [why]
 - `folds_aria`: How far biological repeats differ, by channel and condition
-- `map_too_large`: Not drawn: over 3 squares. The values are in plane_histograms.parquet.
-- `flagged_check`: flagged by a check
-- `map_aria`: [channel]: every image against its condition
-- `map_no_colour`: No colour for 3 images: under 3 grey levels, like the middle of the condition, a ratio says nothing.
-- `map_columns.5`: divided by the middle of its condition
-- `map_one`: A condition with one image is always grey: there is nothing to compare it with.
-- `square`: [what] [value]: 3× its condition's middle
-- `square_none`: no value: [what]
-- `square_few`: [what] [value]: too few grey levels to compare
 - `time_step`: (every [step])
 - `films.aria`: [channel]: brightness of each film over time
 - `films.legend`: **Intensity of the [channel] channel over time.** Each line represents one film: the 99.8th percentile of the pixel intensities is plotted for each time point. Orange lines indicate films named by a check; grey lines indicate the others (n = 3 films[drawn]).
@@ -1055,6 +1045,8 @@ The warnings of the checks, by their code: ``message`` says what was found, ``ac
 - `svs_baseline_only.action`: No action needed if the baseline is the image to analyse.
 - `saturated_signal.message`: Image [image], channel [channel]: 3 % of its signal is at the highest value the files can hold, above the limit of 3 %. The signal is the pixels above the image's own threshold, 3 % of the image; of all its pixels, 3 % are saturated.
 - `saturated_signal.action`: Saturated pixels have lost their true intensity, so this stain is brighter in this image than the values say: keep that in mind when you compare it with others. Look at the outlines before you measure shape or position there: where the brightest parts are cut off, edges can shift and neighbouring objects can merge. Next time, a lower exposure or laser power avoids it.
+- `image_unlike_others.message`: Image [image]: 3 times as far from the other images of condition '[condition]', biological repeat '[repeat]' as the usual image is from its own, above the limit of 3. It differs most in channel [channel].
+- `image_unlike_others.action`: Open the image: focus, exposure, an empty field or debris can be the reason, or the sample itself.
 - `tissue_mostly_lost.message`: Image [image]: tissue covers 3 % of it, less than [part] the 3 % in the middle one of the other 3 images of condition '[condition]', biological repeat '[repeat]'.[unsure]
 - `tissue_mostly_lost.action`: Open the image: was the tissue torn off, folded or out of the field? If so, you can leave the image out, or say that only what is left was measured. If the sample is small, or this field has little tissue, it is as good as the others.
 - `nearly_all_tissue.message`: Image [image]: 3 % of it is taken as tissue. That is right only if it shows almost no empty glass. A white border, strong glare or uneven light can make the glass count as tissue.

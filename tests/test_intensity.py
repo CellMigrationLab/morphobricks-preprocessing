@@ -8,10 +8,12 @@ from morphobricks_normalization.parquet_io import write_plane_histograms
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.summaries import image_summaries
 
+from morphobricks_preprocessing.image_unlike import unlike_values, with_unlike
 from morphobricks_preprocessing.intensity import (
     GLASS_CODES,
     INTENSITY_CODES,
     NOTE_CODES,
+    UNLIKE,
     IntensityReport,
     check_intensities,
     check_table,
@@ -63,6 +65,11 @@ def codes(issues):
     return [issue.code for issue in issues]
 
 
+def compared(table):
+    """The checks of a run: with each image compared, here by its brightness alone."""
+    return with_unlike(check_intensities(table), ())
+
+
 @pytest.fixture
 def table():
     # ctrl/rep1 has an outlier image in C0; drug is brighter overall (a treatment
@@ -84,10 +91,11 @@ def table():
 
 
 def test_the_checks_are_the_normalization_bricks(table):
-    report = check_intensities(table)
+    report = compared(table)
     summaries = image_summaries(table)
     assert report.summaries == tuple(summaries)
-    assert report.issues == tuple(intensity_checks(summaries))
+    used = [i for i in intensity_checks(summaries) if not i.code.startswith("image_")]
+    assert [i for i in report.issues if i.code != UNLIKE] == used  # its check of images is not used
     # Every channel has finite pixels, so the code of normalization #57 is absent; the others are
     # this brick's own (test_signal_checks.py).
     other = {
@@ -98,11 +106,8 @@ def test_the_checks_are_the_normalization_bricks(table):
     }
     assert set(codes(report.warnings)) == set(INTENSITY_CODES) - other
     # Normalization 0.11.0's info notes, checks that could not be made, are not warnings:
-    # solo has one biological repeat, and C1 is the same in every image (zero spread).
-    assert set(codes(report.notes)) == {
-        "image_outlier_not_assessable",
-        "repeat_shift_not_assessable",
-    }
+    # solo has one biological repeat.
+    assert set(codes(report.notes)) == {"repeat_shift_not_assessable"}
     assert set(report.warnings) | set(report.notes) == set(report.issues)
     assert all(i.severity == "info" for i in report.notes)
     assert all(i.severity == "warning" for i in report.warnings)
@@ -110,8 +115,8 @@ def test_the_checks_are_the_normalization_bricks(table):
 
 
 def test_each_finding_names_the_channel(table):
-    report = check_intensities(table)
-    outliers = [i for i in report.issues if i.code == "image_intensity_outlier"]
+    report = compared(table)
+    outliers = [i for i in report.issues if i.code == UNLIKE]
     assert {i.items for i in outliers} >= {("ctrl/rep1/img_5.tif",)}
     assert {i.channel for i in outliers} == {"C0"}
     assert all("channel C0" in i.message for i in outliers)
@@ -122,22 +127,18 @@ def test_each_finding_names_the_channel(table):
 
 
 def test_settings_change_the_findings(table):
-    loose = check_intensities(table, IntensityCheckSettings(outlier_limit=1000))
-    assert "image_intensity_outlier" not in codes(loose.issues)
-    assert "repeat_intensity_shift" in codes(loose.issues)  # it has a limit of its own
     far = check_intensities(table, IntensityCheckSettings(repeat_fold_limit=2))
     assert "repeat_intensity_shift" not in codes(far.issues)
     strict = check_intensities(table, IntensityCheckSettings(saturation_limit=0.5))
     assert "saturated_image" not in codes(strict.issues)
-    few = check_intensities(table, IntensityCheckSettings(min_images=7))
-    assert "image_intensity_outlier" not in codes(few.issues)
-    assert few.settings.min_images == 7
+    few = check_intensities(table, IntensityCheckSettings(outlier_limit=1000, min_images=7))
+    assert unlike_values(few.summaries, ()) == compared(table).unlike  # these are of other checks
 
 
 def test_flagged_images_and_shifted_repeats_per_channel(table):
-    report = check_intensities(table)
+    report = compared(table)
     flagged = report.flagged_images("C0")
-    assert "image_intensity_outlier" in flagged["ctrl/rep1/img_5.tif"]
+    assert UNLIKE in flagged["ctrl/rep1/img_5.tif"]
     assert "saturated_image" in flagged["drug/rep1/img_0.tif"]
     assert "no_intensity_spread" in flagged["drug/rep2/img_4.tif"]
     assert report.flagged_images("C1") == {}
@@ -170,7 +171,7 @@ def test_validation_issues_are_warnings_with_paths(table):
 
 
 def test_repeat_boxes(table):
-    report = check_intensities(table)
+    report = compared(table)
     boxes = repeat_boxes(report, "C0")
     assert [b.label for b in boxes] == [
         "ctrl / rep1",
@@ -257,22 +258,22 @@ def test_the_text_says_how_many_images_were_not_compared_with_others():
     first, second, limits = intensity_text(report).splitlines()[:3]
     assert first.startswith("Intensity checks: 12 images checked: no intensity warnings")
     assert second == (
-        "  12 images not compared with others: fewer than 5 images in their condition and "
+        "  12 images not compared with others: fewer than 4 images in their condition and "
         "biological repeat. Only checks of each image on its own were made for them."
     )
     assert limits.startswith("  Limits: ")
-    # the limit is the run's own, and nothing is said when every image was compared
-    enough = check_intensities(rows(folders), IntensityCheckSettings(min_images=2))
+    # nothing is said when every image was compared
+    enough = check_intensities(rows({("a", "r"): [100] * 4}))
     assert enough.not_compared() == (0, 0) and "not compared" not in intensity_text(enough)
 
 
 def test_an_image_compared_in_only_some_channels_is_counted_apart():
-    full = check_intensities(rows({("a", "r"): [100, 101, 102, 103, 104]}))
+    full = check_intensities(rows({("a", "r"): [100, 101, 102, 103]}))
     blank = [replace(s, median=(s.median[0], None)) for s in full.summaries[:1]]
     report = IntensityReport((*blank, *full.summaries[1:]))
-    assert report.not_compared() == (0, 4)  # C1 has 4 images with a value; the blank one has none
+    assert report.not_compared() == (0, 3)  # C1 has 3 images with a value; the blank one has none
     assert report.not_compared_lines() == [
-        "4 images compared with others in only some channels: fewer than 5 images in their "
+        "3 images compared with others in only some channels: fewer than 4 images in their "
         "condition and biological repeat have the other channels."
     ]
     nothing = [replace(s, median=(None, None)) for s in full.summaries]
@@ -282,10 +283,10 @@ def test_an_image_compared_in_only_some_channels_is_counted_apart():
 def test_the_text_lists_the_notes_apart_from_the_warnings(table):
     # Normalization 0.11.0's info notes (checks that could not be made) follow the warnings in
     # their own section and are never counted as warnings (owner decision 137).
-    report = check_intensities(table)
+    report = compared(table)
     text = intensity_text(report)
     warnings, notes = text.split("\nNotes (checks that could not be made; these are not warnings):")
-    assert "(image_intensity_outlier, " in warnings and "(repeat_intensity_shift, " in warnings
+    assert "(image_unlike_others, " in warnings and "(repeat_intensity_shift, " in warnings
     assert not any(code in warnings for code in NOTE_CODES)
     shifts = [i for i in report.notes if i.code == "repeat_shift_not_assessable"]
     title = "Biological repeats that could not be compared"

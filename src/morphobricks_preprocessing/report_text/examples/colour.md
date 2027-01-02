@@ -604,55 +604,7 @@ The share of all pixels of the image that are at the highest value the files can
 
 **Details**
 
-B
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
-
-**Legend: B: middle brightness of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-B: middle brightness of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
-
-G
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
-
-**Legend: G: middle brightness of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-G: middle brightness of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
-
-R
-
-dimmer brighter than the middle image of its condition (ends: 2.4× or more)
-
-**Legend: R: middle brightness of each image, compared within each condition**
-
-How to read this
-
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
-
-This assumes: most images of a repeat are good.
-
-For a figure legend
-
-R: middle brightness of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
-
-Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
+Limits: images more than 3 times as far from the others of their repeat as the usual image, more than 1 % saturated pixels, biological repeats 1.5-fold apart or more.
 
 **Dig into the numbers: other measures of each image**
 

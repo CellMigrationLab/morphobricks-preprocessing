@@ -12,7 +12,6 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from ._report_text import texts
-from .image_checks import questions_text
 from .image_checks_model import Flag
 from .report_page_design import sample_text, short_names
 from .report_page_gallery import Shown, gallery, names_more, pictures_legend
@@ -22,7 +21,7 @@ say = texts("pair")
 
 MORE = 10
 """Images shown after the first at most."""
-SCORED = ("bright", "focus", "tissue")
+SCORED = ("bright", "focus", "tissue", "unlike")
 """Figures whose score is also for a figure legend: a value, not what the page thinks of it."""
 SMALL = 220
 """Pixels on the long side of these."""
@@ -90,12 +89,10 @@ def _sample(inputs: PageInputs, path: str, said: str = "") -> str:
 
 def _flagged(inputs: PageInputs, key: str, at: int, flag: Flag, score: str, calm: str) -> Shown:
     """Return the picture of flag number ``at``, with its score under it."""
-    asked = questions_text(flag) if at else ""
     said = _sample(inputs, flag.images[0], score if key in SCORED else "")
     title = say("other", i=at + 1) if at else calm or say("this")
-    note, more = (asked, score) if asked and asked not in score else (score, "")
     picture = inputs.pictures.get(f"{key}-{at}")
-    return Shown(picture, title, note, hot=not (calm or at), more=more, said=said)
+    return Shown(picture, title, score, hot=not (calm or at), said=said)
 
 
 def pair_figure(

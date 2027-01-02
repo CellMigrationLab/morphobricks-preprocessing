@@ -14,7 +14,8 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison, compa
 
 from ._report_text import texts
 from .channel_identity_model import ChannelFinding
-from .image_checks import image_checks, standing
+from .image_check_limits import UNLIKE_LIMIT
+from .image_checks import image_checks
 from .report_page_design import in_conditions, named, short_names
 from .report_page_findings import (
     UNLIKE_OTHERS,
@@ -45,15 +46,16 @@ def _named_by_channel(inputs: PageInputs) -> dict[str, set[str]]:
     An image named as a whole counts for each channel.
     """
     checks, found = image_checks(inputs), {}
-    unlike = {path for flag in checks.unlike.flags for path in flag.images}
     named = [
         (path, flag.channel)
-        for result in (checks.channels, checks.less_sharp, checks.unlike)
+        for result in (checks.channels, checks.less_sharp)
         for flag in result.flags
         for path in flag.images
     ]
     named += [(path, channel) for _, path, channel, *_ in saturated(inputs)]
-    named += [(i.path, c) for i in standing(inputs) if i.path in unlike for c in i.channels]
+    values = inputs.findings.intensity.unlike
+    for (path,) in (flag.images for flag in checks.unlike.flags):
+        named += [(path, c) for c, far in values[path].channels.items() if far > UNLIKE_LIMIT]
     for path, channel in named:
         for c in inputs.findings.intensity.channel_ids if channel is None else (channel,):
             found.setdefault(c, set()).add(path)

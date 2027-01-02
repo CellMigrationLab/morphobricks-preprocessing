@@ -5,7 +5,6 @@ not_above_0 = "not above 0"
 fewer_2_repeats_value = "fewer than 2 repeats with a value"
 value_repeat_0_below = "the value of a repeat is 0 or below"
 values_too_large = "the values are too large"
-close_to_zero = "{number} against {reference}, both close to zero"
 no_ratio_value_0 = "no ratio: a value is 0 or below"
 mean_images = "mean of {n} images: {mean}"
 images_drawn = " {shown} of {total} images drawn."
@@ -29,41 +28,6 @@ no_repeat_value = "no repeat has a value"
 not_compared = "not compared: {why}"
 in_measure = "in the {statistic}"
 folds_aria = "How far biological repeats differ, by channel and condition"
-map_too_large = "Not drawn: over {max_squares:,} squares. The values are in plane_histograms.parquet."
-brighter_middle_image_condition = """
-brighter than the middle image of its condition (ends: {end:.1f}× or more)"""
-map_whole = ", and {n:,} {n:image/images} as a whole"
-map_table = " of the {n} flagged"
-flagged_check = "flagged by a check"
-map_aria = "{channel}: every image against its condition"
-map_title = "{channel}: {measure} of each image, compared within each condition"
-per_block = " {counts} {counts:image/images} in each block of squares."
-map_no_colour = """
- No colour for {plain:,} {plain:image/images}: under {near_zero_limit:g} grey levels, like the
-middle of the condition, a ratio says nothing."""
-map_how = """
-Each square is one image{beside}; its colour is its ratio to the middle image of its condition. Grey:
-about the same.{one}{blank}{framed}{own}{each}"""
-map_columns = [
-    "condition",
-    "biological repeat",
-    "image",
-    "{channel} {measure}",
-    "divided by the middle of its condition",
-    "framed",
-]
-map_one = " A condition with one image is always grey: there is nothing to compare it with."
-map_own = """
- Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check
-compares an image with those of its own repeat."""
-map_beside = ", beside the others of its biological repeat"
-map_framed = """
- Frame: a check flagged the image. It can be another measure than the one shown, so a framed square
-can be grey."""
-map_blank = " Empty with a dashed line: no ratio."
-square = "{what} {value}: {fold:.2f}× its condition's middle"
-square_none = "no value: {what}"
-square_few = "{what} {value}: too few grey levels to compare"
 films_drawn = ", {shown} drawn"
 time_step = " (every {step})"
 

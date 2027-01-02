@@ -465,6 +465,13 @@ Saturated pixels have lost their true intensity, so this stain is brighter in th
 values say: keep that in mind when you compare it with others. {CHECK_OUTLINES} Next time, a lower \
 exposure or laser power avoids it."""
 
+[image_unlike_others]
+message = """
+Image {image}: {value:.1f} times as far from the other images of condition '{condition}', biological \
+repeat '{repeat}' as the usual image is from its own, above the limit of {limit:g}. It differs most in \
+channel {channel}."""
+action = "Open the image: focus, exposure, an empty field or debris can be the reason, or the sample itself."
+
 [tissue_mostly_lost]
 message = """
 Image {image}: tissue covers {own:.3g} % of it, less than {part} the {others:.3g} % in the middle \

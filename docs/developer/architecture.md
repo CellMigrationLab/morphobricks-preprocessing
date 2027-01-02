@@ -226,7 +226,7 @@ measures each slice during the read check. `run/series_step.py` records both (`s
 also adds up the slices of one time point; `run.rows.measured_planes` measures the sum as a plane image, and
 `stack_sum` keeps the values in the run's report and gives them to the page. The other
 checks of single images need no pixel and are made from the recorded outputs: `image_focus`,
-`image_groups` (unlike the others of the repeat, with normalization's rule for brightness),
+`image_groups` (unlike the others of the repeat: the values of `image_unlike`, made with the run's warnings),
 `image_channels` (also for `live_checks`) and `image_outlines`. `image_checks.image_checks` runs
 them all; each gives a `CheckResult` (`image_checks_model`), which `image_checks.finding` words as a
 card and a finding.
