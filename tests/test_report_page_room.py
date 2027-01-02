@@ -253,6 +253,7 @@ def test_a_time_point_unlike_the_others_is_a_note_on_the_films(inputs):
         summaries=tuple(
             replace(s, source_relative_path=names[s.source_relative_path]) for s in summaries
         ),
+        unlike={names[p]: v for p, v in found.findings.intensity.unlike.items()},
         issues=tuple(
             replace(i, items=tuple(names.get(p, p) for p in i.items))
             for i in found.findings.intensity.issues
@@ -266,4 +267,4 @@ def test_a_time_point_unlike_the_others_is_a_note_on_the_films(inputs):
     rows = {r.section.key: r for r in rows_of(page)}
     assert report.warnings and not rows["unlike"].warned  # a time point is no faulty image
     ((_, note),) = rows["films"].noted
-    assert note.title == "1 time point differs in brightness from the other time points"
+    assert note.title == "1 time point is unlike the other time points"

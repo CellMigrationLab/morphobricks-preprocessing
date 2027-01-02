@@ -148,19 +148,20 @@ def test_run_prints_the_intensity_checks(tmp_path, capsys):
     assert main_described(["run", str(root), "--axes", "CYX"]) == 0
     out = capsys.readouterr().out
     assert "Intensity checks: 9 images checked: " in out
-    assert "Limits: more than 3 robust deviations from the others, more than 1 % saturated" in out
-    assert "Images far from the others of their biological repeat (image_intensity_outlier" in out
-    assert "  - Image ctrl/rep1/img_5.tif, channel ch1: its " in out
-    assert out.count("What to do: Look at the image") == 1
+    assert (
+        "Limits: images more than 2.5 times as far from the others of their repeat as the usual"
+        in out
+    )
+    assert "Images unlike the others of their biological repeat (image_unlike_others" in out
+    assert "  - Image ctrl/rep1/img_5.tif: " in out
+    assert out.count("What to do: Open the image") == 1
     # drug is brighter than ctrl, but conditions are never compared.
     intensity = out.split("Intensity checks:")[1].split("Channel check:")[0]
     assert "drug/rep1" not in intensity
-    # Normalization 0.11.0 uses the standard deviation when the median absolute deviation is 0
-    # (#22): img_5 is then 55.9 deviations from the others, so the loose limit is 100.
     args = ["run", str(root), "--axes", "CYX", "--outlier-limit", "100"]
     args += ["--saturation-limit", "0.2", "--min-images", "3", "--repeat-fold-limit", "2.5"]
     assert main_described(args) == 0
-    assert "no intensity warnings" in capsys.readouterr().out
+    assert "repeat_intensity_shift" not in capsys.readouterr().out
     limits = read_manifest(default_output_folder(root) / "run_manifest.json").intensity_checks
     assert (limits.outlier_limit, limits.saturation_limit, limits.min_images) == (100, 0.2, 3)
     assert limits.repeat_fold_limit == 2.5

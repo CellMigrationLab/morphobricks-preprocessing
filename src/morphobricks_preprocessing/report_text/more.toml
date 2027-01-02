@@ -1,30 +1,25 @@
 # What no check can tell, and the files, versions and settings of the run.
 
-where = "The results are beside this page: {files}. Your images were not changed."
+where = "The results are beside this page: {files}."
+unchanged = "Your images were not changed."
+run_version = "The run was made with morphobricks-preprocessing {version}."
+page_version = "This page was made with morphobricks-preprocessing {version}, by {by}."
 snapshot = """
 This page describes one run. It is not recorded in the manifest, and the folder may have changed
 since."""
 limits = [
-    """
-No warning means that the checks that were made found nothing. Each section says which checks
-could not be made.""",
+    "More than was looked for: no warning means that the checks that were made found nothing.",
     """
 Whether a stain is what its label says. Two channels exchanged in the same way everywhere are
 not seen.""",
     """
 Why a repeat or an image differs: it can be the microscope, the preparation or the biology.""",
     """
-Whether the conditions were imaged with the same exposure, laser or lamp power and gain: these
-settings are not read from the files.""",
-    """
 Whether most images of a repeat share a fault. An image is compared with the others of its
 condition and repeat only, so when about half of them are wrong in the same way, none is named.""",
     """
 What an image measure means: a bright area is not always an object, a low local variance is not always
 blur, and uneven tiles can be the sample or the light.""",
-    """
-Whether the outlines are right. The mask files can be read; which mask lies inside which is a
-suggestion from their overlap.""",
     """
 Whether the conditions differ: they are counted and described, never tested. Whether they can be
 compared as biology is for you to judge.""",
@@ -33,13 +28,32 @@ Whether a representative image looks like the others to your eye: it is chosen b
 only.""",
     "Whether the files changed since: the page shows the run it names at the top.",
 ]
-run_manifest_sha_256 = "Run manifest SHA-256"
 written_runs_time = "Written at (the run's time)"
-page_written = "This page written by"
-records_used = "Records used"
-versions_recorded = "Versions recorded"
+run_manifest_sha_256 = "Run manifest SHA-256"
+records_used = "Fingerprints (SHA-256) of the files this page was made from"
+versions_recorded = "Versions of the run"
+images_recorded = "How the images are stored"
+file_columns = ["file", "what it holds"]
 bin_count = "bin count"
 memory_limit_bytes = "memory limit (bytes)"
 verify_content = "verify content"
 settings_recorded = "Settings recorded"
 output_files = "Output files"
+
+# What each output file holds, by its name; docs/advanced/outputs-and-quality-control.md has more on each.
+[holds]
+plane_histograms_parquet = "One row per image plane, with a histogram of each channel and the plane's labels."
+run_manifest_json = "What was read and with which settings: images and checksums, axes, image type, pixel sizes, check limits, versions."
+morphobricks_toml = "The published experiment description."
+mask_representation_json = "Every mask file, with what it holds and its image."
+mask_relationships_json = "The number of objects of each mask, and which mask lies inside which."
+experiment_design_csv = "The design derived from the description, for people to read."
+image_qc_csv = "Image quality measures, one row per plane and channel."
+discovery_report_json = "Every check and message of the last run, for programs."
+discovery_report_txt = "Every check and message of the last run, for people to read."
+report_findings_json = "Every finding of the report page as data, for later tools: what to solve before conditions are compared, the others, and what was not checked."
+report_html = "The report page: what the run recorded and checked, for people to read in a browser."
+run_execution_json = "How the images were read (images at once, memory cap), and the limits of the report page."
+folder_order_toml = "The order of your folders, when you stated it."
+calibration_csv = "Your calibration statements."
+ignored_masks_toml = "The mask types you chose to skip."

@@ -22,6 +22,7 @@ import tifffile
 import morphobricks_preprocessing as mp
 from morphobricks_preprocessing import consumer_describe
 from morphobricks_preprocessing import workflow as wf
+from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.dataset import biological_repeats
 from morphobricks_preprocessing.dataset_folder import FolderAnswers, prepare_folder
@@ -162,7 +163,9 @@ def test_the_report_says_the_same(both):
         text = re.sub(r"<(script|style)\b.*?</\1>|<svg\b.*?</svg>", "", text, flags=re.S)
         text = same_paths(html.unescape(re.sub(r"<[^>]+>", "\n", text)), base)
         text = re.sub(r"20\d\d-\d\d-\d\d[T ]\d\d:\d\d\S*( UTC)?|[0-9a-f]{12,}", "", text)
-        text = text.replace(ORDER_FILENAME, "")
+        text = text.replace(ORDER_FILENAME, "").replace(
+            texts("more")("holds")["folder_order_toml"], ""
+        )
         return sorted(line.strip() for line in text.splitlines() if line.strip())
 
     first, second = (said(both[order]) for order in ORDERS)

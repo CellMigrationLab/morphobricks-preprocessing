@@ -4,12 +4,11 @@ Three plots, each answering one question of an action card or an overview:
 
 - :func:`films_graph`: does the brightness of a film change over time?
 - :func:`fold_map`: in which channels and conditions do repeats differ?
-- :func:`image_map`: is it one image, or a whole repeat? One square per image.
 
 Orange marks what the card is about and grey the rest. A ratio is shown on one blue ramp, a
 value against its condition on blue (dimmer) to red (brighter) through grey; every map also
 writes its numbers or names them on hover. Pure and deterministic: recorded values only, at
-most :data:`MAX_SQUARES` squares.
+most :data:`MAX_TIMES` points of a graph.
 """
 
 from __future__ import annotations
@@ -17,21 +16,17 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
-from statistics import median
 from typing import Literal
 
 from morphobricks_normalization.repeat_comparison import RepeatComparison
 
 from ._report_text import texts
 from .intensity import IntensityReport
-from .report_kit import esc, note_html, tabs_html
-from .report_page_design import undescribed_repeats
-from .report_page_findings import StandOut, near_zero, recorded_value
-from .report_page_legends import folds, kind_of, measured, plot_legend, squares
+from .report_kit import esc
+from .report_page_legends import folds, measured, plot_legend
 from .report_page_marks import (
     csv_text,
     figure_html,
-    file_name,
     key_html,
     number,
     rule,
@@ -43,35 +38,21 @@ from .report_page_marks import (
 )
 from .report_page_model import PageInputs
 from .report_page_repeats import FOLDS, MEDIAN, fold_text, limit_text, measure_name, offset_note
-from .validation import plural
 
 say = texts("svg")
 
 MAX_TIMES = 200
 """Time points of one graph drawn as points too, each with its value; more are a line only."""
-MAX_SQUARES = 4000
-"""Squares of all the image maps at most; past it no map is drawn and the page says so."""
 WIDTH = 735
 """The width a plot aims at; one with more columns scrolls sideways."""
 _RAMP = 6
 _FULL = math.log2(3.2)  # the fold the darkest step starts near
-_PER_ROW = 9
-_STEP = 0.5
-"""Doublings of brightness between two colours of the map; the last starts at 2.5 of them."""
 _REASONS = {  # normalization's reasons for a comparison without a ratio, in words
     say("fewer_2_biological_repeats"): say("fewer_2_repeats_value"),
     say("not_above_0"): say("value_repeat_0_below"),
     "overflow": say("values_too_large"),
 }
 _LETTER = 7.2  # the width of one letter of a label
-
-
-def ratio_text(item: StandOut) -> str:
-    """Return how an image compares with the others of its repeat, for a label."""
-    if item.near_zero:
-        return say("close_to_zero", number=number(item.value), reference=number(item.reference))
-    text = times(item.ratio, item.limits.image_fold_limit)
-    return f"{item.bound} {text}" if item.bound and item.ratio else text
 
 
 def times(ratio: float | None, limit: float) -> str:
@@ -95,7 +76,7 @@ def times(ratio: float | None, limit: float) -> str:
 
 
 def _reaches(ratio: float, limit: float) -> bool:
-    return abs(math.log2(ratio)) >= math.log2(limit) - 1e-9  # as `is_listed`
+    return abs(math.log2(ratio)) >= math.log2(limit) - 1e-9
 
 
 def _sizes(inputs: PageInputs, groups: Mapping[tuple[str, str], Sequence]) -> dict:
@@ -307,186 +288,7 @@ def _fold_legend(intensity: IntensityReport, blank: bool, limit: str) -> str:
     return plot_legend(text, figure)
 
 
-def image_map(
-    inputs: PageInputs,
-    intensity: IntensityReport,
-    statistics: Mapping[str, str],
-    first: str | None,
-    flagged: Collection[str] | None = (),
-    reading: tuple[str, str] = ("", ""),
-) -> str:
-    """Return one square per image and channel, against the middle image of its condition.
-
-    ``statistics`` gives the measurement of each channel (the median when absent), the one its
-    repeats or images are flagged in; ``first`` is the channel shown first; ``flagged`` are the
-    images the page counts as flagged: each is framed in the channels it is flagged in, or in
-    every one when a check of the whole image named it; None when no check was made: nothing is said
-    of flags. ``reading`` ends each legend: how to read the map, and what it assumes.
-    """
-    channels = list(intensity.channel_ids)
-    if len(channels) * len(intensity.summaries) > MAX_SQUARES:
-        return note_html(say("map_too_large", max_squares=MAX_SQUARES))
-    scale = (
-        '<p class="plot-key"><span>dimmer '
-        + "".join(f'<i class="swatch d{i}"></i>' for i in range(7))
-        + f" {say('brighter_middle_image_condition', end=2 ** (2.5 * _STEP))}</span>"
-    )
-    every, panels = set(flagged or ()), []
-    here = {c: every & set(intensity.flagged_images(c)) for c in channels}
-    whole = every.difference(*here.values())  # named by no channel's check, such as lost tissue
-    for c in channels:
-        framed, own = here[c] | whole, here[c] or not whole  # lost tissue is of no channel
-        some = f" in {esc(c)}" if channels[1:] and own else ""
-        some += f": {plural(len(here[c] if own else whole), 'image')}"
-        if own and whole:
-            some += say("map_whole", n=len(whole))
-        if len(framed) < len(every):
-            some += say("map_table", n=len(every))
-        drawn = _one_map(inputs, intensity, (c, statistics.get(c, MEDIAN)), framed, reading)
-        said = f'<span><i class="swatch d3 named"></i>flagged{some}</span>'
-        panels.append((c, f"{scale}{said if flagged is not None else ''}</p>{drawn}"))
-    warned = [c for c in channels if here[c]]
-    return tabs_html("image-map", panels, "Channels", [first, *warned] if first else warned)
-
-
-def _square(what: str, value: float | None, centre: float | None, few: bool) -> tuple[str, str]:
-    """Return the class of an image's square and its text; ``what`` was measured.
-
-    ``centre`` is the middle value of its condition; ``few`` when both are a few grey levels.
-    """
-    if value is None:
-        return "blank", say("square_none", what=what)
-    if value <= 0 or centre is None:
-        return "blank", f"{what} {number(value)}"
-    if few:
-        return "blank", say("square_few", what=what, value=number(value))
-    change = math.log2(value / centre)
-    step = max(-3, min(3, round(change / _STEP))) + 3
-    return f"d{step}", say("square", what=what, value=number(value), fold=2**change)
-
-
-def _map_how(inputs: PageInputs, sizes: set[int], drawn: Collection[str], more: str) -> str:
-    """Return how to read a map; ``sizes`` are the images of each repeat, ``drawn`` the marks."""
-    alone = undescribed_repeats(inputs)
-    if not alone and len(sizes) == 1:
-        more = say("per_block", counts=min(sizes)) + more
-    return say(
-        "map_how",
-        beside="" if alone else say("map_beside"),
-        blank=say("map_blank") if "blank" in drawn else "",
-        framed=say("map_framed") if " named" in drawn else "",
-        own="" if alone else say("map_own"),
-        one=say("map_one") if alone and 1 in sizes else "",
-        each=more,
-    )
-
-
-def _places(
-    rows: Mapping[str, Mapping[str, Sequence]], names: Mapping[str, str], per: int, left: float
-) -> tuple[dict[tuple[str, str], tuple[float, float]], dict[str, float], list[str], float, float]:
-    """Return where the squares of each condition and repeat start, and where each row does.
-
-    Then the names of the repeats, the width and the height. Repeats are columns while they fit;
-    else each row fills the width with its own repeats, with their names above them.
-    """
-    block = max(per * 17 + 18, 16 + _LETTER * max(map(len, names.values())))
-    columns = left + len(names) * block <= WIDTH
-    places, tops, labels, order, y = {}, {}, [], list(names), 0.0
-    if columns:
-        labels = [text_mark(left + i * block, 12, n, "start") for i, n in enumerate(names.values())]
-        y = 22.0
-    for condition, found in rows.items():
-        x, deep, tops[condition] = left, 0, y + (0 if columns else 14)
-        for repeat, members in found.items():
-            high = -(-len(members) // per) * 17
-            if columns:
-                places[condition, repeat] = left + order.index(repeat) * block, y
-                deep = max(deep, high + 8)
-                continue
-            if x > left and x + block > WIDTH:
-                x, y, deep = left, y + deep, 0
-            labels.append(text_mark(x, y + 10, names[repeat], "start"))
-            places[condition, repeat] = x, y + 14
-            x, deep = x + block, max(deep, high + 24)
-        y += deep
-    return (
-        places,
-        tops,
-        labels,
-        left + len(names) * block if columns else max(WIDTH, left + block),
-        y,
-    )
-
-
-def _one_map(
-    inputs: PageInputs,
-    intensity: IntensityReport,
-    shown: tuple[str, str],
-    flagged: Collection[str],
-    reading: tuple[str, str],
-) -> str:
-    """Return the map of one channel and measurement: a row per condition, a block per repeat."""
-    channel, statistic = shown
-    rows: dict[str, dict[str, list[tuple[str, float | None]]]] = {}
-    groups: dict[tuple[str, str], list[tuple[str, float | None]]] = {}
-    summaries = {s.source_relative_path: s for s in intensity.summaries}
-    for s in intensity.summaries:
-        groups.setdefault((s.condition, s.biological_repeat), []).append(
-            (s.source_relative_path, recorded_value(s, channel, statistic))
-        )
-    for key in sorted(groups, key=lambda k: inputs.repeat_order(*k)):
-        rows.setdefault(key[0], {}).setdefault(inputs.repeat(*key), []).extend(groups[key])
-    repeats = list(dict.fromkeys(r for found in rows.values() for r in found))
-    names = shortened(repeats)
-    per = min(_PER_ROW, max(len(g) for g in groups.values()))
-    left = 18 + _LETTER * max(len(inputs.condition(c)) for c in rows)
-    places, tops, body, width, height = _places(rows, names, per, left)
-    measure, plain, drawn = measure_name(statistic), 0, set()
-    saved = [say("map_columns", channel=channel, measure=measure)]
-    for condition, found in rows.items():
-        values = [v for members in found.values() for _, v in members if v is not None and v > 0]
-        centre = median(values) if values else None
-        body.append(text_mark(left - 10, tops[condition] + 12, inputs.condition(condition), "end"))
-        for repeat, members in found.items():
-            start, y = places[condition, repeat]
-            for i, (path, value) in enumerate(members):
-                at = f'x="{start + i % per * 17:.1f}" y="{y + i // per * 17}"'
-                box = f'{at} width="15" height="15" rx="3"'
-                where, named = f"{inputs.condition(condition)}, {repeat}", path in flagged
-                frame, why = (" named", say("flagged_check")) if named else ("", "")
-                few = None not in (value, centre) and near_zero(
-                    inputs.limits, summaries[path], value, centre
-                )
-                few = few and value > 0
-                known = not few and value is not None and value > 0 and centre is not None
-                ratio, mark = value / centre if known else None, "yes" if named else "no"
-                saved.append((inputs.condition(condition), repeat, path, value, ratio, mark))
-                kind, said = _square(f"{channel} {measure}", value, centre, few)
-                plain += few
-                drawn |= {kind, frame}
-                tip = tip_attribute(file_name(path), where, said, why)
-                body.append(f'<rect class="{kind}{frame}" {box}{tip}/>')
-    plot = svg_html(width, height, body, say("map_aria", channel=channel))
-    each = ""
-    if plain:
-        each += say("map_no_colour", plain=plain, near_zero_limit=inputs.limits.near_zero_limit)
-    title = say("map_title", channel=channel, measure=measure)
-    marks = [name for name, seen in (("framed", " named"), ("blank", "blank")) if seen in drawn]
-    having = {k: known for k, g in groups.items() if (known := [m for m in g if m[1] is not None])}
-    sizes = _sizes(inputs, having or groups)  # a channel can be in some repeats only
-    figure = squares(
-        title, measured(intensity, statistic), 2 ** (2.5 * _STEP), marks, sizes, kind_of(inputs)
-    )
-    how = _map_how(inputs, {len(g) for g in groups.values()}, drawn, each)
-    legend = plot_legend(f"{how} {reading[0]}".strip(), figure, reading[1])
-    return figure_html(plot, legend, data=csv_text(saved))
-
-
 __all__ = [
-    "MAX_SQUARES",
-    "fold_map",
-    "image_map",
-    "ratio_text",
     "time_graph",
     "times",
     "films_graph",

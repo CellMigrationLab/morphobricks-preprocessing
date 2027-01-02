@@ -45,7 +45,8 @@ def _figures(page: str) -> list[dict]:
 
 def test_the_data_shows_sizes_sources_dimensions_and_acquisitions(run):
     page = _page(run.output)
-    for heading in ("Pixel sizes", "Dimensions", "Channels of the files, in stored order"):
+    assert "<th>height × width (pixels)</th><th>pixel size X</th>" in page
+    for heading in ("How the images are stored", "Channels of the files, in stored order"):
         assert f"<h3>{heading}</h3>" in page
     assert "Pixel size of X and Y recorded" in page
 
@@ -113,19 +114,6 @@ def test_curves_never_draw_more_points_than_their_budget(count, cap):
         assert len(curve["x"]) >= min(CURVE_LEAST, CURVE_POINTS)
     if drawn:
         assert any(c["dash"] for c in spec["curves"]), "a shifted repeat is kept first"
-
-
-def test_planes_read_in_blocks_are_drawn_as_squares_and_counted():
-    from morphobricks_preprocessing.report_page_measures import _qc_table
-    from morphobricks_preprocessing.report_page_plots import Cluster, Point, strip_figure
-
-    points = (Point(1.0, 0), Point(2.0, 1, in_blocks=True))
-    clusters = [Cluster("ctrl", "rep1", points)]
-    spec, _, _ = strip_figure("q", "metric", clusters, 100)
-    assert spec["points"]["block"] == [False, True]
-    table = _qc_table(clusters)
-    assert "read in blocks" in table
-    assert ">1<" in table  # one of the two planes was read in blocks
 
 
 @pytest.mark.parametrize(

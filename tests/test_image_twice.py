@@ -45,7 +45,7 @@ def kept(planes, with_spots=True, sizes=None):
 
 @pytest.mark.parametrize("count", [0, 1, 3])
 def test_nearly_empty_fields_are_not_compared(count):
-    pairs, reasons = image_twice.same_fields(small(field(i, count) for i in range(30)))
+    pairs, reasons, *_ = image_twice.same_fields(small(field(i, count) for i in range(30)))
     assert pairs == [] and set(reasons.values()) == {image_twice.EMPTY} and len(reasons) >= 29
 
 
@@ -65,7 +65,7 @@ def test_many_different_fields_are_silent_and_the_one_repeat_is_found():
         Copies(LightImage(f"{i:03}", "r", (SIDE, SIDE), ("A",), light={"A": g.astype("f2")}), {})
         for i, g in enumerate(grids)
     ]
-    pairs, reasons = image_twice.same_fields(images)
+    pairs, reasons, *_ = image_twice.same_fields(images)
     assert [(p.first, p.second) for p in pairs] == [("007", "599")] and reasons == {}
 
 
@@ -141,7 +141,7 @@ def test_a_partly_shared_and_a_turned_field_are_named_in_a_run(tmp_path):
         [tuple(map(float, at.split(","))) for at in points.split()]
         for points in re.findall(r'<polygon points="([^"]+)"', page.figure)
     ]
-    assert len(edges) == 4 and "Yellow line" in page.legend
+    assert len(edges) == 4 and "Yellow line" in page.figure
     on_first, on_second = (np.array(sorted(edge)) for edge in edges[:2])
     part = 100 * int(0.4 * SIDE) / SIDE  # the second image lies so much further right
     edge = np.array([[0, 0], [0, 100], [100, 0], [100, 100]])

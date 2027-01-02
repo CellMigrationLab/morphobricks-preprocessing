@@ -89,8 +89,8 @@ by_image = "Not named: without the images that are already named, the difference
 other = "Not judged: this column has no limit and is shown to compare."
 
 [columns]
-brightness = "median intensity"
-brightest = "brightest pixels"
+brightness = "{MEDIAN_INTENSITY}"
+brightest = "{BRIGHTEST_PIXELS}"
 background = "background"
 focus = "focus"
 evenness = "unevenness"

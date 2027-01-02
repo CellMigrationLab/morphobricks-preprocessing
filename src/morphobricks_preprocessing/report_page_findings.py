@@ -3,8 +3,7 @@
 Several warnings can have one cause: a repeat stained on another day is named once per
 condition, measurement and check. This module groups them, from the run's own checks only
 (design ``html-report.md`` section 3b): :func:`shared_shifts` the differences between
-biological repeats that go the same way in every condition compared, and :func:`standing_out`
-the images far from the others of their repeat, the strongest difference first. The only
+biological repeats that go the same way in every condition compared. The only
 values computed here are ratios of recorded medians and percentiles. No check is added, and
 no cause is stated.
 """
@@ -14,11 +13,11 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from statistics import median
 
 import numpy as np
-from morphobricks_normalization.issues import IMAGE_INTENSITY_OUTLIER, REPEAT_INTENSITY_SHIFT
+from morphobricks_normalization.issues import REPEAT_INTENSITY_SHIFT
 from morphobricks_normalization.repeat_comparison import RepeatComparison
 from morphobricks_normalization.summaries import ImageSummary
 
@@ -27,7 +26,7 @@ from .channel_identity_model import ChannelFinding
 from .intensity import IntensityReport
 from .report_limits import ReportLimits
 from .report_page_model import NO_REPEATS, About, PageInputs
-from .report_page_repeats import HIGH, MEDIAN, always_apart, by_measurement, percentile_name
+from .report_page_repeats import always_apart, by_measurement
 
 say = texts("common")
 
@@ -124,72 +123,6 @@ def other_differences(
     return [c for c in intensity.comparisons if intensity.is_named(c) and not told(c)]
 
 
-AT_MOST, AT_LEAST = say("bounds")
-"""What a ratio is when the other images, or the image itself, are saturated."""
-
-
-@dataclass(frozen=True)
-class StandOut:
-    """One image named by the image check: its largest named difference from its repeat.
-
-    ``statistic`` is a measurement the check named it in and ``reference`` the median of the
-    other images' values; ``channels`` is every channel the check named it in. ``bound`` is what
-    the ratio is when one side is cut off at the highest value its pixel type holds:
-    :data:`AT_MOST`, :data:`AT_LEAST`, or empty. ``limits`` are those of the run.
-    """
-
-    summary: ImageSummary
-    channel: str
-    statistic: str
-    value: float
-    reference: float
-    channels: tuple[str, ...]
-    bound: str = ""
-    limits: ReportLimits = field(default_factory=ReportLimits)
-
-    @property
-    def path(self) -> str:
-        """The image's path."""
-        return self.summary.source_relative_path
-
-    @property
-    def near_zero(self) -> bool:
-        """True when both values are too few grey levels for a ratio (:func:`near_zero`)."""
-        return near_zero(self.limits, self.summary, self.value, self.reference)
-
-    @property
-    def ratio(self) -> float | None:
-        """The image's value over the others'; None when one is 0 or below, or both near it."""
-        if self.value <= 0 or self.reference <= 0 or self.near_zero:
-            return None
-        return self.value / self.reference
-
-    @property
-    def large(self) -> bool | None:
-        """Whether the difference is ``image_fold_limit`` or more; None when saturation hides it."""
-        if self.ratio is None:
-            return False
-        least = math.log2(self.limits.image_fold_limit)
-        outward = self.bound == (AT_LEAST if self.ratio > 1 else AT_MOST)
-        if self.bound and not (outward and self.change >= least):
-            return None
-        return self.change >= least
-
-    @property
-    def change(self) -> float:
-        """The size of the difference, brighter or dimmer, in doublings.
-
-        Without a ratio: infinite when one side is above 0 and the other not (an empty image
-        among others), else 0, so that such an image is never ranked by a ratio it lacks. Two
-        values near zero are 0 too: 3 grey levels against 0.5 is no large difference.
-        """
-        if self.ratio is not None:
-            return abs(math.log2(self.ratio))
-        if self.near_zero:
-            return 0.0
-        return math.inf if (self.value > 0) != (self.reference > 0) else 0.0
-
-
 def same_repeat(intensity: IntensityReport, summary: ImageSummary) -> list[ImageSummary]:
     """Return the other images of ``summary``'s condition and biological repeat."""
     key = (summary.condition, summary.biological_repeat)
@@ -201,54 +134,10 @@ def same_repeat(intensity: IntensityReport, summary: ImageSummary) -> list[Image
     ]
 
 
-def _named_in(intensity: IntensityReport) -> dict[str, dict[str, set[str]]]:
-    """Return the channels and measurements the outlier check named each image in.
-
-    The warning says the measurement only in its message, whose start is fixed by the image,
-    the channel and the measurement's name; a message that starts otherwise counts for both.
-    """
-    names = {MEDIAN: say("median_intensity"), HIGH: percentile_name(intensity)}
-    found: dict[str, dict[str, set[str]]] = {}
-    for issue in intensity.warnings:
-        if issue.code != IMAGE_INTENSITY_OUTLIER or issue.channel is None:
-            continue
-        for path in issue.items:
-            start = say("image_channel", path=path, channel=issue.channel)
-            said = {s for s, name in names.items() if issue.message.startswith(f"{start}{name} ")}
-            found.setdefault(path, {}).setdefault(issue.channel, set()).update(said or names)
-    return found
-
-
-def _others_middle(
-    others: Sequence[ImageSummary], channel: str, statistic: str
-) -> tuple[float | None, bool]:
-    """Return the median of the ``others``' values, images of the same repeat; None without any.
-
-    With True when it is a lowest estimate: it would be higher without the saturated values.
-    """
-    pairs = [(s, v) for s in others if (v := recorded_value(s, channel, statistic)) is not None]
-    if not pairs:
-        return None, False
-    middle = median(v for _, v in pairs)
-    return middle, median(math.inf if _full(s, v) else v for s, v in pairs) > middle
-
-
 def _full(summary: ImageSummary, value: float) -> bool:
     """Return True for the highest value the image's pixel type holds: the true one is unknown."""
     dtype = np.dtype(summary.dtype)
     return dtype.kind in "iu" and value >= np.iinfo(dtype).max
-
-
-def flagged_measures(intensity: IntensityReport, shifts: Sequence[SharedShift]) -> dict[str, str]:
-    """Return, by channel, the measurement that raised its largest flag; none where none did.
-
-    The repeats that differ in every condition first, then any other repeats, then single images.
-    """
-    others = sorted(other_differences(intensity, shifts), key=lambda c: -(c.fold or 0.0))
-    found: dict[str, str] = {}
-    for item in (*shifts, *others, *standing_out(intensity)):
-        found.setdefault(item.channel, item.statistic)
-    return found
 
 
 def unbound_fold(
@@ -262,42 +151,6 @@ def unbound_fold(
     if min(value, against) <= 0 or near_zero(limits, first, value, against):
         return None
     return None if _full(first, value) or _full(other, against) else against / value
-
-
-def standing_out(intensity: IntensityReport) -> list[StandOut]:
-    """Return the images the outlier check names, the largest difference first.
-
-    The order only says where to look first: the check's own limit decides what is named, and
-    only a measurement it named is shown.
-    """
-    by_path = {s.source_relative_path: s for s in intensity.summaries}
-    found = []
-    for path, named in _named_in(intensity).items():
-        summary, channels = by_path[path], tuple(sorted(named))
-        others = same_repeat(intensity, summary)
-        measured = []
-        for channel in channels:
-            for statistic in sorted(named[channel]):
-                value = recorded_value(summary, channel, statistic)
-                middle, low = _others_middle(others, channel, statistic)
-                if value is not None and middle is not None:
-                    full = _full(summary, value)
-                    bound = "" if full == low else AT_LEAST if full else AT_MOST
-                    measured.append(
-                        StandOut(
-                            summary,
-                            channel,
-                            statistic,
-                            value,
-                            middle,
-                            channels,
-                            bound,
-                            intensity.limits,
-                        )  # fmt: skip
-                    )
-        if measured:
-            found.append(max(measured, key=lambda m: (m.change, m.ratio is not None)))
-    return sorted(found, key=lambda m: (-m.change, m.path))
 
 
 def repeats_about(found: Iterable[RepeatComparison]) -> About:
@@ -346,21 +199,16 @@ def beside_swaps(inputs: PageInputs) -> set[tuple]:
 
 
 __all__ = [
-    "AT_LEAST",
-    "AT_MOST",
     "SharedShift",
-    "StandOut",
     "UNLIKE_OTHERS",
     "beside_swaps",
     "exchanged_repeats",
     "explained_by",
-    "flagged_measures",
     "near_zero",
     "other_differences",
     "recorded_value",
     "repeats_about",
     "same_repeat",
     "shared_shifts",
-    "standing_out",
     "unbound_fold",
 ]

@@ -78,9 +78,6 @@ def test_only_what_ran_is_said_of_colour_images_and_of_one_image(inputs):
     colour = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
     assert coverage.bright(colour).parts == ("high",)
     assert "cut off at 0" not in " ".join(answer_lines(row_of(colour, "bright")))
-    light = next(s for s in SECTIONS if s.key == "light")
-    row = Row(light, warned=((1, Action("Uneven", "", (), About("x"))),), coverage=Coverage(1, 1))
-    assert ["whole repeats" in first_part([row], False, n)[0] for n in (1, 2)] == [False, True]
 
 
 def test_masks_in_a_circle_or_with_one_number_are_findings(inputs):
@@ -104,7 +101,7 @@ def test_masks_in_a_circle_or_with_one_number_are_findings(inputs):
 def test_the_first_list_names_what_was_checked_and_not_the_question(inputs):
     films = next(s for s in SECTIONS if s.key == "films")
     body, _ = first_part([Row(films, coverage=Coverage(2, 2))], False, 2)
-    assert "a film with a dark time point or a steady change of brightness" in body
+    assert "a film with a dark time point or a steady change of intensity" in body
 
 
 def test_a_repeat_that_one_named_image_lifts_is_no_finding_of_its_own(inputs):
@@ -173,8 +170,9 @@ def test_the_colour_of_a_corner_follows_the_limit_of_the_check(monkeypatch, shad
         monkeypatch.setattr(
             report_page_illumination, "corner_values", lambda _: {"top left": value}
         )
-        entry = {"repeat_group": "r1", "channel": "DNA", "shadow": shadow}
-        return " low" in _picture({**entry, "picture": {"png": "", "low": 0.3, "high": 1.2}})
+        entry = {"repeat_group": "r1", "channel": "DNA", "shadow": shadow, "images_used": 9}
+        entry["picture"] = {"png": "", "low": 0.3, "high": 1.2}
+        return " low" in _picture(entry, "r1")
 
     assert low(limit - 0.01) and not low(limit + 0.01)
 

@@ -64,8 +64,6 @@ class Findings:
     intensity: IntensityReport | None = None
     identity: ChannelIdentityReport | None = None
     reason: str = ""
-    smaller: tuple[str, ...] = ()
-    """Images left out of ``intensity``: a difference too small to list."""
 
 
 @dataclass(frozen=True)
@@ -128,8 +126,8 @@ LEFT_OUT = say("left_out")
 class DrawnMask:
     """One mask drawn on a picture: a region is tinted outside it, else objects are outlined.
 
-    ``colour`` is the place of the mask's colour in :data:`.report_page_pictures.OUTLINES`, the
-    same one on every picture.
+    ``colour`` is the place of the mask's colour in :data:`.report_page_mask_shots.OUTLINES`, the
+    first of its picture or the second.
     """
 
     mask_id: str
@@ -242,7 +240,8 @@ class About:
     the condition folders it concerns; None: those of ``images`` and of ``paths``, other files or
     images it is about without naming them as such; the whole run when there is none of these.
     ``pairs`` are for :mod:`.report_page_causes`, where one name is not enough: an image and its
-    mask, its time point or its repeat, or a mask and a condition.
+    mask, its time point or its repeat, or a mask and a condition. ``within`` are the images of the
+    groups it is about, such as one repeat, where it names none: only their number is said.
     """
 
     code: str
@@ -252,6 +251,7 @@ class About:
     conditions: tuple[str, ...] | None = None
     paths: tuple[str, ...] = ()
     pairs: tuple[tuple[str, str | int], ...] = ()
+    within: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

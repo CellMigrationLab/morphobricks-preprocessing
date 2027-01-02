@@ -1,12 +1,12 @@
 # The score written under the picture of an image a check names.
 
-at_limit = "{n:,} {n:pixel/pixels} at {limit:,}, in red"
-at_zero = "{share} of the pixels at 0, in red"
-saturated = "saturated, in red: {share}"
+at_limit = "{n:,} {n:pixel/pixels} at {limit:,}, in blue"
+at_zero = "{share} of the pixels at 0, in blue"
+saturated = "saturated, in blue: {share}"
 tissue = "tissue covers {share} of the image"
 doubt = "{channel} of {place}: {share:.0%} of the most similar images elsewhere are {near}"
 
 # The same for a Z-stack with slices cut off.
 [in_a_slice]
-high = "{share} of the pixels of one slice at the highest value, in red"
+high = "{share} of the pixels of one slice at the highest value, in blue"
 zero = "{share} of the pixels of one slice at 0; a maximum projection does not show them"

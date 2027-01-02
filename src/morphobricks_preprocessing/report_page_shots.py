@@ -19,14 +19,14 @@ import numpy as np
 from morphobricks_normalization.summaries import ImageSummary
 
 from ._report_text import texts
-from .image_checks import image_checks, set_apart
+from .image_checks import closest_pair, image_checks, set_apart
 from .image_checks_model import CheckResult, Flag
 from .image_focus import least_sharp
-from .image_groups import UNLIKE
+from .image_groups import most_unusual
 from .image_groups import typical_of as middle_of
 from .image_qc_table import IDENTITY
 from .image_type import RGB
-from .intensity import TISSUE_MOSTLY_LOST, IntensityReport
+from .intensity import TISSUE_MOSTLY_LOST, UNLIKE, IntensityReport
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_page_cores import core_shots
@@ -47,11 +47,12 @@ from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
 from .report_page_model import ALL_IMAGES, LARGE, NO_REPEATS, PageInputs, Shot
 from .report_page_objects import percent_text
 from .report_page_one_image import own_shifts, unexplained
+from .report_page_outline_pairs import outline_shots
 from .report_page_outlines import alone_shots
 from .report_page_pair import pair_shots
 from .report_page_repeats import HIGH, MEDIAN
 from .report_page_room import by_turn
-from .report_page_saturation import saturated, share_text
+from .report_page_saturation import most_saturated, saturated, share_text
 from .report_page_slices import OverLimit, over_limit
 from .signal_checks import FIELD
 from .stack_sum import summed
@@ -137,16 +138,29 @@ def check_flags(inputs: PageInputs, result: CheckResult) -> list[tuple[Flag, str
     return found
 
 
-def sharp_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
-    """Return the images less sharp than the others, each once, else the least sharp of all."""
+SHARP = 4
+"""Images of one channel shown at most in the section on focus."""
+
+
+def sharp_flags(inputs: PageInputs) -> dict[str, list[tuple[Flag, str]]]:
+    """Return, by channel, its least sharp image, then those the check names in it.
+
+    Each with its score and a typical image. At most :data:`SHARP` of one channel.
+    """
     if summed(inputs.run_report):  # a sum hides a blur
-        return []
-    result, once = image_checks(inputs).less_sharp, {}
-    if not result.flags:
-        result = replace(result, flags=tuple(least_sharp(inputs)))
-    for flag, score in check_flags(inputs, result):
-        once.setdefault(flag.images[0], (flag, score))
-    return list(once.values())
+        return {}
+    result, found = image_checks(inputs).less_sharp, {}
+    flags = {(f.channel, f.images): f for f in (*least_sharp(inputs), *result.flags)}
+    for flag, score in check_flags(inputs, replace(result, flags=tuple(flags.values()))):
+        found.setdefault(flag.channel, []).append((flag, score))
+    return {channel: found[channel][:SHARP] for channel in sorted(found)}
+
+
+def unlike_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
+    """Return the images unlike the others, else the most unusual one; each with a typical one."""
+    result = image_checks(inputs).unlike
+    flags = most_unusual(inputs, least=1)
+    return check_flags(inputs, replace(result, flags=tuple(flags)))
 
 
 def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]:
@@ -171,6 +185,9 @@ def cut_flags(inputs: PageInputs) -> tuple[list[tuple[Flag, str]], float | None]
         found = [(z.path, z.channel, say("at_zero", share=percent_text(z.share))) for z in zeros]
     elif cut := over_limit(inputs):
         found, value = _cut_slices(inputs, cut)
+    elif most := most_saturated(inputs):  # none is named: the one with most of such pixels
+        value, (path, channel, *of) = float(np.iinfo(inputs.manifest.dtype).max), most
+        found = [(path, channel, say("saturated", share=share_text(*of, short=True)))]
     else:
         return [], None
     known = {s.source_relative_path: s for s in (intensity.summaries if intensity else ())}
@@ -298,6 +315,16 @@ def twice_shots(inputs: PageInputs) -> list[tuple[Flag, str, tuple[Shot, Shot]]]
     return found
 
 
+def closest_shots(inputs: PageInputs) -> list[Shot]:
+    """Return the pictures of the most alike pair that is not named, in the channel compared."""
+    if (flag := closest_pair(inputs)) is None:
+        return []
+    return [
+        Shot(f"closest-{j}", path, (flag.channel,), "closest", side=LARGE, unit="closest")
+        for j, path in enumerate(flag.images)
+    ]
+
+
 def _field_channel(inputs: PageInputs, entry: FileEntry) -> tuple[str, ...]:
     """Return the channel a field is shown in, or the three of a colour image.
 
@@ -385,12 +412,11 @@ def film_shots(inputs: PageInputs) -> list[Shot]:
 
 def flags_of(inputs: PageInputs) -> dict[str, tuple[list[tuple[Flag, str]], float | None]]:
     """Return the images each check names, by the name of its figure (:mod:`.report_page_pair`)."""
-    checks = image_checks(inputs)
     return {
         "tissue": (tissue_flags(inputs), None),
         "doubt": (doubt_flags(inputs), None),
-        "focus": (sharp_flags(inputs), None),
-        "unlike": (check_flags(inputs, checks.unlike), None),
+        **{f"focus-{i}": (of, None) for i, of in enumerate(sharp_flags(inputs).values())},
+        "unlike": (unlike_flags(inputs), None),
         "bright": cut_flags(inputs),
     }
 
@@ -401,22 +427,18 @@ def plan(inputs: PageInputs) -> list[Shot]:
     flagged: list[Shot] = []
     for key, (flags, cut) in flags_of(inputs).items():
         flagged += pair_shots(inputs, key, [flag for flag, _ in flags], cut)
-    flagged += [shot for *_, pair in twice_shots(inputs) for shot in pair]
+    flagged += [shot for *_, pair in twice_shots(inputs) for shot in pair] or closest_shots(inputs)
     shifts: list[Shot] = []
     named = set_apart(inputs)
     if intensity is not None:
         for index, shift in enumerate(own_shifts(inputs)[:SHIFTS]):
             shifts += [shot for _, shot in shift_shots(inputs, intensity, shift, index)]
-    masks = mask_shots(inputs, named)
+    masks = mask_shots(inputs, named, [f.relative_path for f in nearest_first(inputs)])
     flagged += [m.shot for m in masks if m.why in IN_DOUBT]
-    first: dict[str, Shot] = {}  # one picture per condition, before what shows a difference
-    for m in masks:
-        if m.why not in IN_DOUBT:
-            first.setdefault(m.condition, m.shot)
-    leading = [*channel_shots(inputs), *first.values()]
-    examples = [m.shot for m in masks if m.why not in IN_DOUBT and m.shot not in leading]
-    if not masks:
-        examples = [shot for _, shot in field_shots(inputs)]
+    flagged += outline_shots(inputs)
+    examples = [m.shot for m in masks if m.why not in IN_DOUBT]
+    leading = [*channel_shots(inputs), *examples]
+    examples = [] if masks else [shot for _, shot in field_shots(inputs)]
     others = [*alone_shots(inputs), *shifts, *film_shots(inputs), *second_shots(inputs)]
     stacks = summed(inputs.run_report)  # else shown in their own section only
     others = [s for s in others if s.path not in stacks]
@@ -432,6 +454,7 @@ __all__ = [
     "twice_shots",
     "field_shots",
     "film_shots",
+    "closest_shots",
     "flags_of",
     "plan",
     "second_shots",

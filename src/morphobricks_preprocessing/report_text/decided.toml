@@ -1,0 +1,45 @@
+# The plot of the value that decides in each check of single images, with its limit.
+
+limit = " The dashed line indicates the limit of the check ({limit})."
+labels = " The channel is written beside the values furthest beyond the limit."
+log = " The axis is logarithmic: equal steps are equal ratios."
+no_value = "{n:,} of the {total:,} images {n:has/have} no dot: {n:it was/they were} not judged."
+zeros = "{n:,} {n:image/images} with a value of 0 cannot be drawn on a logarithmic axis."
+
+[checks.focus]
+title = "Sharpness of each image relative to its biological repeat"
+axis = "Sharpness, % of the usual image"
+line = "limit: {limit:g} %"
+value = "fine detail relative to the median image of the same condition, biological repeat and channel"
+how = """
+Each dot is one image. 100 % is the usual sharpness of its condition, biological repeat and channel.
+With several channels, the value is that of the second least sharp channel: an image is named when two
+channels are below the line."""
+
+[checks.signal]
+title = "Saturated part of the signal of each image"
+axis = "Saturated, % of the signal"
+line = "limit: {limit:g} %"
+value = "pixels at the highest value as a share of the pixels above the Otsu threshold, in the channel with the largest share"
+how = """
+Each dot is one image, in its most saturated channel: the share of its signal (the pixels above the image's
+own threshold) that is at the highest value the files can hold."""
+
+[checks.whole]
+title = "Saturated pixels of each image"
+axis = "Saturated, % of all pixels"
+line = "limit: {limit:g} %"
+value = "pixels at the highest value as a share of all pixels, in the channel with the largest share"
+how = """
+Each dot is one image, in its most saturated channel: the share of all its pixels, the background included,
+that is at the highest value the files can hold."""
+
+[checks.unlike]
+title = "Distance of each image from the other images of its biological repeat"
+axis = "Distance from the others (usual image = 1)"
+line = "limit: {limit:g}"
+value = "distance from the other images of the same condition and biological repeat, relative to the median image of the experiment"
+how = """
+Each dot is one image, in its most unusual channel. Ten measures of the image are compared with the other
+images of its condition and biological repeat and give one distance. 1 is the usual image of the
+experiment."""

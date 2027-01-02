@@ -251,7 +251,8 @@ PLOTLY_SCRIPT = r"""
   }
   function theme() {
     return { text: css('--text'), muted: css('--text-3'), grid: css('--grid'),
-      problem: css('--problem'), caution: css('--caution') };
+      problem: css('--problem'), caution: css('--caution'),
+      surface: css('--surface') };
   }
   function base(t) {
     return { font: { family: FONT, size: 14, color: t.text }, paper_bgcolor: 'rgba(0,0,0,0)',
@@ -312,16 +313,15 @@ PLOTLY_SCRIPT = r"""
     if (spec.kind === 'curves') return curves(spec);
     var t = theme(), traces = [], p = spec.points, flagged = { x: [], y: [], text: [] };
     spec.conditions.forEach(function (c, ci) {
-      var x = [], y = [], text = [], symbol = [];
+      var x = [], y = [], text = [];
       p.cluster.forEach(function (k, i) {
         var label = escape(data.names[p.name[i]]) + (p.note[i] ? '<br>' + escape(p.note[i]) : '');
         if (p.flag[i]) { flagged.x.push(p.x[i]); flagged.y.push(p.y[i]); flagged.text.push(label); }
         if (spec.clusters[k].condition !== ci) return;
         x.push(p.x[i]); y.push(p.y[i]); text.push(label);
-        symbol.push(p.block[i] ? 'square' : 'circle');
       });
       traces.push({ type: 'scatter', mode: 'markers', x: x, y: y, text: text, name: c.name,
-        cliponaxis: false, marker: { color: c.colour, size: 7, opacity: 0.6, symbol: symbol },
+        cliponaxis: false, marker: { color: c.colour, size: 7, opacity: 0.6 },
         hovertemplate: '<b>' + escape(c.name) + '</b> · %{text}<br>' + escape(spec.ylabel) +
           ' %{y}<extra></extra>' });
     });
@@ -349,10 +349,33 @@ PLOTLY_SCRIPT = r"""
           color: t.problem, size: 13, line: { width: 2.5, color: t.problem } },
         hovertemplate: '%{text}<extra>flagged</extra>' });
     }
+    if (p.label) {  // what a point says of itself, beside it
+      var said = p.label.map(function (s) { return s && '\u00a0\u00a0\u00a0' + escape(s); });
+      traces.push({ type: 'scatter', mode: 'text', x: p.x, y: p.y, text: said,
+        textposition: 'middle right', textfont: { size: 12, color: t.text }, cliponaxis: false,
+        hoverinfo: 'skip' });
+    }
     var xs = spec.clusters.map(function (k) { return k.x; });
+    var limit = spec.limit;
+    if (limit) {  // the line at which a check names: a trace, so that the axis always holds it
+      traces.push({ type: 'scatter', mode: 'lines', hoverinfo: 'skip', name: limit.text,
+        x: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7],
+        y: [limit.y, limit.y], line: { color: t.text, width: 1.5, dash: 'dash' } });
+    }
+    (spec.middles || []).forEach(function (value, ci) {  // what a check of conditions judges
+      if (value === null) return;
+      var mine = spec.clusters.filter(function (k) { return k.condition === ci; })
+        .map(function (k) { return k.x; });
+      traces.push({ type: 'scatter', mode: 'lines', y: [value, value], cliponaxis: false,
+        x: [Math.min.apply(null, mine) - 0.45, Math.max.apply(null, mine) + 0.45],
+        line: { color: t.text, width: 3 },
+        hovertemplate: escape(spec.conditions[ci].name) + ', median: ' + value +
+          '<extra></extra>' });
+    });
     // A log axis: 1, 2 and 5 of each power, written in full (Plotly alone writes 9 8 7 ...).
     var ticks = [];
-    var ys = spec.clusters.reduce(function (all, k) { return all.concat(k.summary || []); }, p.y);
+    var ys = p.y.concat(limit ? [limit.y] : []);
+    spec.clusters.forEach(function (k) { ys = ys.concat(k.summary || []); });
     if (spec.log && ys.length) {
       var low = Math.min.apply(null, ys), high = Math.max.apply(null, ys);
       [[1, 2, 5], [1, 2, 3, 4, 5, 6, 7, 8, 9]].forEach(function (digits) {
@@ -386,6 +409,7 @@ PLOTLY_SCRIPT = r"""
       xaxis: { tickvals: spec.conditions.map(function (c) { return c.centre; }),
         ticktext: spec.conditions.map(function (c) { return escape(c.name); }),
         tickangle: tilt, showgrid: false, zeroline: false,
+        ticks: 'outside', ticklen: 7, tickcolor: 'rgba(0,0,0,0)',  // the names under the dots at 0
         automargin: true,
         range: [Math.min.apply(null, xs) - 0.7, Math.max.apply(null, xs) + 0.7] },
       yaxis: { title: { text: escape(spec.ylabel), standoff: 8 }, separatethousands: true,
@@ -398,7 +422,9 @@ PLOTLY_SCRIPT = r"""
         return { x: k.x, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false,
           xanchor: slant && !up ? 'left' : 'center', textangle: slant, text: escape(names[i]),
           font: { size: 12, color: k.marked ? t.caution : t.muted } };
-      })
+      }).concat(limit ? [{ x: 1, xref: 'paper', xanchor: 'right', yanchor: 'bottom',
+        showarrow: false, y: spec.log ? Math.log10(limit.y) : limit.y, text: escape(limit.text),
+        bgcolor: t.surface, font: { size: 12, color: t.text } }] : [])
     });
     return { data: traces, layout: layout, config: config };
   }

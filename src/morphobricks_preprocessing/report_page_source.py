@@ -34,6 +34,7 @@ from .image_qc import QC_VERSION
 from .image_qc_record import IMAGE_QC_FILENAME
 from .image_qc_table import ImageQcFormatError, QcRow, read_image_qc
 from .image_type import RGB
+from .image_unlike import with_unlike
 from .intensity import IntensityReport, check_intensities
 from .manifest import file_sha256
 from .manifest_volume import ARTIFACTS_NOT_COMPUTED
@@ -51,7 +52,6 @@ from .mask_scan import MASK_REPORT_FILENAME, MaskReport
 from .report_limits import ReportLimits
 from .report_page_films import film_paths
 from .report_page_groups import pooled_groups, repeat_groups, with_times
-from .report_page_listed import listed_findings
 from .report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -120,7 +120,7 @@ def page_inputs(
         manifest_sha256=sha256,
         description=description,
         run_report=run_report,
-        findings=listed_findings(findings),
+        findings=_compared(findings, qc),
         limits=findings.intensity.limits,
         qc_rows=tuple(sorted(qc, key=QcRow.order)),
         masks=masks,
@@ -405,7 +405,7 @@ def _page_from(
         description=description,
         run_report=report,
         run_report_note=note,
-        findings=listed_findings(findings),
+        findings=_compared(findings, qc),
         limits=limits,
         qc_rows=qc,
         masks=mask_states,
@@ -466,6 +466,12 @@ def _run_report(output: Path, sha256: str) -> tuple[Mapping | None, str]:
     if data.get("manifest_sha256") != sha256:
         return None, RUN_NOTE
     return data, ""
+
+
+def _compared(findings: Findings, qc: Sequence[QcRow]) -> Findings:
+    """Return the findings with each image compared with the others of its repeat."""
+    intensity = findings.intensity
+    return replace(findings, intensity=intensity and with_unlike(intensity, qc))
 
 
 def _unavailable(manifest: object) -> Findings | None:

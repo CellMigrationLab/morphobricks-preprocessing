@@ -118,7 +118,7 @@ def test_describe_the_masks_writes_the_report_and_shows_the_cards(tmp_path, caps
     assert "one object per label" in shown
     assert "<td>nuclei</td><td>inside</td><td>cells</td>" in shown
     assert "8 of 8" in shown and "0/8/0/0" in shown
-    assert "<pre>    cells\n        nuclei</pre>" in shown
+    assert '<pre class="tree">cells\n    nuclei</pre>' in shown
     assert nb.mask_step_progress.bar_style == "success"
     assert not nb.mask_step_button.disabled and nb.mask_step_button.icon == "sitemap"
     # The same report as the command line's masks step, with the recorded inputs.
@@ -164,7 +164,7 @@ def test_a_child_equally_in_two_parents_is_shown_with_no_parent(tmp_path):
     assert nb.run().written
     nb.mask_step_button.click()
     shown = _page(root)
-    assert "Objects given no parent (a tie)" in shown
+    assert "Objects with no parent" in shown
     assert (
         "<li>nuclei in cells: 4 of 4 nuclei labels overlap two or more cells labels equally; "
         "no parent was assigned</li>" in shown

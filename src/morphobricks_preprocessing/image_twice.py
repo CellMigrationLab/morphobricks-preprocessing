@@ -283,16 +283,29 @@ class Copies(NamedTuple):
     by: int = 1
 
 
+class Fields(NamedTuple):
+    """What :func:`same_fields` found: the ``pairs`` that show one field.
+
+    ``reasons`` says why an image was not compared. ``compared`` is the number of pairs looked at,
+    and ``closest`` the one with most of the spots it needs, of those that are not named.
+    """
+
+    pairs: list[Alike]
+    reasons: dict[str, str]
+    compared: int
+    closest: Alike | None
+
+
 def same_fields(
     images: Iterable[Copies], workers: int = 1, known: Iterable[Sequence[str]] = ()
-) -> tuple[list[Alike], dict[str, str]]:
-    """Return the pairs of ``images`` that show one field, and why the others were not compared.
+) -> Fields:
+    """Return the pairs of ``images`` that show one field, and what was compared.
 
     ``known`` are the pairs, by path, the earlier run found among images taken over from it. Give
     planes only: the time points of a film and the slices of a stack are expected to be alike.
     """
     scales: dict[int, list[Copies]] = {}
-    reasons, found = {}, []
+    reasons, found, compared, near = {}, [], 0, []
     for copies in sorted(images, key=lambda copies: copies.image.path):
         if min(copies.image.size) < 2 * GRID:
             reasons[copies.image.path] = SMALL
@@ -300,30 +313,36 @@ def same_fields(
             scales.setdefault(copies.size_group, []).append(copies)
     most = max(scales.values(), key=len, default=())
     for members in scales.values():
-        pairs, why = _of_one_pixel_size(members, workers)
-        found += pairs
+        pairs, why, number, closest = _of_one_pixel_size(members, workers)
+        found, compared = found + pairs, compared + number
+        near += [closest] if closest else []
         apart = [] if members is most else [copies.image.path for copies in members]
         reasons |= {**dict.fromkeys(apart, OTHER_SIZE), **why}
     named = {path for pair in found for path in (pair.first, pair.second)}
-    return chained(found, known), {p: why for p, why in reasons.items() if p not in named}
+    reasons = {p: why for p, why in reasons.items() if p not in named}
+    return Fields(chained(found, known), reasons, compared, max(near, key=_part, default=None))
 
 
-def _of_one_pixel_size(
-    members: Sequence[Copies], workers: int
-) -> tuple[list[Alike], dict[str, str]]:
-    """Return the pairs of images of one pixel size, and why images were not compared."""
+def _part(pair: Alike) -> tuple[float, str, str]:
+    """Return how many of the spots it needs meet in a pair, then its images: the order of pairs."""
+    return pair.spots.matched / pair.spots.least, pair.second, pair.first
+
+
+def _of_one_pixel_size(members: Sequence[Copies], workers: int) -> Fields:
+    """Return the pairs of images of one pixel size, and what was compared."""
     images = [copies.image for copies in members]
     names = sorted({name for image in images for name in image.channels})
     channels = [_channel(name, images) for name in names]
     sizes = np.array([image.size for image in images])
     found: dict[tuple[int, int], Alike] = {}
     unsure: dict[str, str] = {}
-    spotted, missed = [], np.zeros(len(images), bool)
+    spotted, missed, near, both = [], np.zeros(len(images), bool), [], []
     for table in _tables(members, sizes):
         able = [[g is not None for g in of] for of in table.groups.values()]
         spotted += [np.array(of) & table.own for of in able]
         missed |= table.seen & ~np.any([*able, np.zeros(len(images), bool)], axis=0)
-        _by_spots(images, channels, table, workers, (found, unsure))
+        both.append((np.array(able, bool).reshape(-1, len(images)).T, table.own))
+        near.append(_by_spots(images, channels, table, workers, (found, unsure)))
     kinds = np.array(spotted, bool).reshape(-1, len(images)).T
     size = np.unique(sizes, axis=0, return_inverse=True)[1].ravel()
     for first, second in _candidates(channels, kinds.astype(np.float32), size):
@@ -341,7 +360,32 @@ def _of_one_pixel_size(
             unsure[image.path] = IMAGE_SIZE
         elif few[i] and not few.all():
             unsure[image.path] = FEW_SPOTS
-    return list(found.values()), unsure
+    usable = np.stack([c.usable for c in channels], axis=1) if channels else kinds[:, :0]
+    compared = _number(both, usable, size)
+    return Fields(
+        list(found.values()), unsure, compared, max(filter(None, near), key=_part, default=None)
+    )
+
+
+def _number(
+    spotted: Sequence[tuple[np.ndarray, np.ndarray]], usable: np.ndarray, size: np.ndarray
+) -> int:
+    """Return how many pairs of images were compared, by their spots or their small copies.
+
+    ``spotted`` has for each table which images have spots in which channel, and its own images;
+    ``usable`` the channels in which the small copy of an image can be compared with one of the
+    same ``size``.
+    """
+    number, copies = 0, usable.astype(np.float32)
+    for start in range(0, len(usable), _BLOCK):
+        rows = slice(start, start + _BLOCK)
+        seen = (copies[rows] @ copies[start:].T > 0) & (size[rows, None] == size[start:])
+        for able, own in spotted:
+            spots = able.astype(np.float32)
+            together = spots[rows] @ spots[start:].T > 0
+            seen |= together & (own[rows, None] | own[start:])
+        number += int(np.triu(seen, 1).sum())
+    return number
 
 
 class _Table(NamedTuple):
@@ -384,17 +428,22 @@ def _by_spots(
     table: _Table,
     workers: int,
     result: tuple[dict[tuple[int, int], Alike], dict[str, str]],
-) -> None:
-    """Add the pairs of a table whose spots meet to ``result``, and the images it cannot tell of."""
-    found, unsure = result
+) -> Alike | None:
+    """Add the pairs of a table whose spots meet to ``result``, and the images it cannot tell of.
+
+    Returns the pair with most of the spots it needs, of those that are not one field.
+    """
+    (found, unsure), under = result, []
     for name, of in table.groups.items():
-        for a, b in candidates(of, workers):
+        pairs, weak = candidates(of, workers)
+        for a, b in pairs:
             if (a, b) in found or not (table.own[a] or table.own[b]):
                 continue
             first, second = images[a], images[b]
             larger = np.prod(first.size) >= np.prod(second.size)
             best = match(of[a], of[b]) if larger else match(of[b], of[a])
             if not best.one_field:
+                under += _under(first, second, name, best, table.by)
                 continue
             agree = {}
             reach = min(first.size) * SHIFT / GRID / table.by
@@ -408,6 +457,19 @@ def _by_spots(
             score = round(best.matched / best.shared, 2)
             told = [tuple(n for n, same in agree.items() if same == want) for want in (True, False)]
             found[a, b] = Alike(first.path, second.path, score, name, best, *told, table.by)
+        for a, b in weak:
+            if (table.own[a] or table.own[b]) and (a, b) not in found:
+                best = match(of[a], of[b], weak=True)
+                under += _under(images[a], images[b], name, best, table.by)
+    return max(under, key=_part, default=None)
+
+
+def _under(first: LightImage, second: LightImage, name: str, best: Match, by: int) -> list[Alike]:
+    """Return two images that are not one field as a pair; none when no spots meet."""
+    if not best.matched or best.one_field:
+        return []
+    score = round(best.matched / best.shared, 2)
+    return [Alike(first.path, second.path, score, name, best, scale=by)]
 
 
 def _spot_groups(spots: Sequence[Mapping[str, np.ndarray]]) -> dict[str, list[Groups | None]]:
@@ -489,6 +551,7 @@ __all__ = [
     "VERSION",
     "Alike",
     "Copies",
+    "Fields",
     "pair_data",
     "patterns",
     "same_fields",

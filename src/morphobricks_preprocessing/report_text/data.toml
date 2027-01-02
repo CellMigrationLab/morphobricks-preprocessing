@@ -26,7 +26,7 @@ cannot be compared in micrometres."""
 depths_in_pixels = """
 {steps} of {stacks:,} {stacks:Z-stack/Z-stacks} {steps:has its Z step/have their Z step} in
 pixels, as you stated; depths cannot be compared in micrometres."""
-pixel_columns = ["X", "X from", "Y", "Y from", "images"]
+pixel_columns = ["height × width (pixels)", "pixel size X", "from", "pixel size Y", "from", "images"]
 no_name = "{axes} (?: not named in the file)"
 axes_columns = ["stored axes", "roles", "roles from", "planes per image", "images"]
 by_acquisition = "Channels of the files, in stored order"

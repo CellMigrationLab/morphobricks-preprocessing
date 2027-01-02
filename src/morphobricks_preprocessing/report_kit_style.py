@@ -125,6 +125,7 @@ figure img { cursor: zoom-in; }
 .feature { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
   padding: 12px 16px; min-width: 0; }
 .feature.figure-block { max-width: 900px; }
+.tab-panel > .feature { margin-top: 14px; }
 .pl-plot { width: 100%; min-height: 360px; }
 .pl-room { overflow-x: auto; }
 details.legend { border: 0; border-left: 3px solid var(--link); background: var(--surface-2);
@@ -212,7 +213,7 @@ nav.toc .group { font-weight: 600; color: var(--text-2); margin: 12px 8px 2px; }
 svg text { fill: var(--text); font-size: 12.5px; }
 .soft { fill: var(--text-3); font-size: 11.5px; }
 text.strong { font-weight: 700; }
-text.on-q4, text.on-q5 { fill: var(--on-dark); }
+text.on-q4, text.on-q5, text.on-d0, text.on-d6 { fill: var(--on-dark); }
 .rule { stroke: var(--grid); }
 .mean { stroke: var(--text); stroke-width: 2.5; }
 svg circle { stroke: var(--surface); stroke-width: 1; }
@@ -237,12 +238,26 @@ rect.named, circle.named { stroke: var(--text); stroke-width: 2; }
   gap: 12px; margin-top: 8px; }
 .pictures.small { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .pictures.two { grid-template-columns: 1fr 1fr; }
+.units { display: grid; grid-auto-flow: dense; grid-template-columns: 1fr 1fr;
+  gap: 14px; margin-top: 8px; }
+.unit { border: 1px solid var(--grid); border-radius: 8px; padding: 6px; min-width: 0; }
+.unit.first, .unit:has(.small > :nth-child(3)) { grid-column: 1 / -1; }
+.unit .pictures { margin: 0; }
+.unit .pictures.small { grid-template-columns: 1fr 1fr; }
+.unit .pictures.small:has(> :nth-child(3)), .unit.first .pictures.small {
+  grid-template-columns: repeat(4, 1fr); }
+.unit.first .pictures.small { margin-top: 12px; }
+@media (max-width: 700px) { .units { grid-template-columns: minmax(0, 1fr); }
+  .unit .pictures.small:has(> :nth-child(3)), .unit.first .pictures.small {
+    grid-template-columns: 1fr 1fr; } }
 .pictures.large { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
 .pictures:not(.two, .large) .more { display: none; }
 .view { position: relative; display: block; }
 .view svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .view polygon { fill: none; stroke: #ffd23f; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .view.light { width: 320px; max-width: 100%; }
+.plot-key .ramp { display: inline-block; width: 120px; height: 12px; vertical-align: -1px;
+  background: linear-gradient(90deg, #000, #fff); border: 1px solid var(--grid); }
 .channel { position: absolute; left: 0; top: 0; max-width: 100%; box-sizing: border-box;
   padding: 3px 8px; background: rgba(0, 0, 0, .65); color: #ffffff; font-size: 12.5px;
   line-height: 1.25; overflow-wrap: anywhere; }

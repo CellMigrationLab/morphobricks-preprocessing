@@ -225,7 +225,7 @@ def test_kept_stacks_are_judged_on_their_sums_and_what_cannot_be_is_recorded(tmp
         (said,) = [text for text in found.not_checked if text.startswith(question)]
         assert why in said
     page = unescape((out / "report.html").read_text(encoding="utf-8"))
-    assert "Not checked, or only in part:" in page
+    assert "Not assessed:" in page
     for key in ("light", "focus"):
         section = page[page.index(f'id="{key}"') :]
         assert section[: section.index("</h2>")].endswith("Not checked</span>")

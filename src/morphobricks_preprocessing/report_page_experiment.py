@@ -19,7 +19,6 @@ from .report_kit import list_html, note_html, table_html
 from .report_page_data import (
     calibration_table,
     declared_channels_html,
-    dimensions_table,
     pixels_line,
     step_tables_html,
     technical_table,
@@ -47,7 +46,7 @@ from .report_page_legends import kind_of, selected
 from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Part, scrub
 from .report_page_plots import Figures
 from .report_page_shots import channel_shots, field_shots
-from .report_page_size import data_facts, settled_codes, size_text
+from .report_page_size import settled_codes, size_text
 from .validation import plural
 from .z_steps import z_step_rows
 
@@ -241,12 +240,10 @@ def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
 
 
 def read_part(inputs: PageInputs, figures: Figures) -> Part:
-    """Return the size of the images, and everything recorded about the files."""
+    """Return the size of the images, the files left out, and what the run noted about the files."""
     files, report = inputs.manifest.files, inputs.run_report or {}
-    answer = size_text(inputs), pixels_line(files)
-    details = table_html(("", "recorded"), data_facts(inputs))
-    details += f"<h3>{say('pixel_sizes')}</h3>{calibration_table(files)}"
-    details += f"<h3>{say('dimensions')}</h3>{dimensions_table(files)}"
+    answer = size_text(inputs) or say("no_size"), pixels_line(files)
+    details = calibration_table(files)
     if not several_channels(inputs):  # the page has no section on the channels
         details += declared_channels_html(inputs)
     left = [(scrub(str(e), inputs.roots), say("by_you")) for e in report.get("excluded", ())]

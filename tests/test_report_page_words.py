@@ -26,7 +26,7 @@ from morphobricks_preprocessing.report_page_model import scrub
 from morphobricks_preprocessing.report_page_outlines import alone_shots
 from morphobricks_preprocessing.report_page_saturation import (
     glass_line,
-    saturation_html,
+    range_table,
     saturation_line,
 )
 from morphobricks_preprocessing.report_page_sections import is_note, rows_of
@@ -78,7 +78,7 @@ def test_a_page_of_kept_stacks_never_says_that_nothing_is_wrong(inputs):
         advised = "run preprocessing on their maximum projection" in said[key][1]
         assert advised is (key in ("alike", "bright"))  # a projection says nothing of the light
     page = render_page(kept, ())
-    assert "Not checked, or only in part:" in page
+    assert "Not assessed:" in page
 
 
 def test_a_zarr_stack_is_projected_in_another_program(inputs):
@@ -235,7 +235,7 @@ def test_the_top_line_says_that_a_camera_limit_was_reached(inputs):
         "No pixel is at the highest value. "
         "Highest value: DNA 4,095 of the 65,535 the files can hold."
     )
-    assert "<td>DNA</td>" in saturation_html(page) and ">4,095</td>" in saturation_html(page)
+    assert "<td>DNA</td>" in range_table(page) and ">4,095</td>" in range_table(page)
     limits = (CameraLimit("A/day1/00.tif", "DNA", 4095, 40),)
     line = saturation_line(replace(page, groups=replace(page.groups, limits=limits)))
     assert line.startswith("Pixels pile up at 4,095") and "No pixel is" not in line

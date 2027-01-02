@@ -27,7 +27,6 @@ def test_the_run_shows_a_summary_a_link_and_a_download(tmp_path):
 def test_the_summary_says_how_many_images_were_not_compared(tmp_path):
     out = tmp_path / "out"
     nb = confirmed(bright_tree(tmp_path / "exp"), output_folder=str(out))
-    nb.run_checks.min_images.value = 50
     assert nb.run().written
     link = nb.report_link.widget.outputs[0]["data"]["text/html"]
-    assert "images not compared with others: fewer than 50 images" in link  # issue #852
+    assert "3 images not compared with others: fewer than 4 images" in link  # issue #852

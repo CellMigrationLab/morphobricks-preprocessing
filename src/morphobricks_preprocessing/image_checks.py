@@ -16,7 +16,7 @@ from .image_channels import exchanged_channels
 from .image_check_limits import LESS_SHARP_SHARE
 from .image_checks_model import CheckResult, Flag, Pair, result_of
 from .image_focus import focus_checks
-from .image_groups import UNAVAILABLE, UNLIKE, single_images, unlike_others
+from .image_groups import UNAVAILABLE, single_images, unlike_others
 from .image_outlines import outline_checks
 from .image_twice import (
     ALIKE,
@@ -27,14 +27,13 @@ from .image_twice import (
     VERSION,
     same_values,
 )
-from .report_page_findings import StandOut, standing_out
+from .intensity import UNLIKE
 from .report_page_model import About, Action, PageInputs
 from .stack_sum import summed
 
 say = texts("image_findings")
 NO_CONTENT = "no_content"
 KEPT = "image_checks"
-STANDING = "standing"
 
 
 TURNED = 2.0
@@ -45,8 +44,8 @@ TURNED = 2.0
 class ImageChecks:
     """The results of one run.
 
-    ``less_sharp_in_one_channel`` and ``stands_out`` are tables for Details and no findings: they
-    give no mark, and :func:`finding` has no words for them.
+    ``less_sharp_in_one_channel`` is a table for Details and no finding: it gives no mark, and
+    :func:`finding` has no words for it.
     """
 
     channels: CheckResult
@@ -54,7 +53,6 @@ class ImageChecks:
     less_sharp_in_one_channel: CheckResult
     repeats_less_sharp: CheckResult
     unlike: CheckResult
-    stands_out: CheckResult
     same_file: CheckResult
     same_pixels: CheckResult
     same_field: CheckResult
@@ -73,7 +71,7 @@ def _checks(inputs: PageInputs) -> ImageChecks:
     return ImageChecks(
         exchanged_channels(inputs),
         *focus_checks(inputs),
-        *unlike_others(inputs),
+        unlike_others(inputs),
         *twice_checks(inputs),
         *outline_checks(inputs),
     )
@@ -93,8 +91,8 @@ def twice_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
         for other in paths[1:]
     ]
     unknown = {path: NO_CONTENT for path, sha in contents.items() if sha is None}
-    recorded = (inputs.run_report or {}).get(FIELD)
-    if not isinstance(recorded, Mapping) or recorded.get("version") != VERSION:
+    recorded = _searched(inputs)
+    if not recorded:
         recorded = {"pairs": [], "not_compared": dict.fromkeys(files, UNAVAILABLE)}
     if len(files) < 2:  # nothing to compare with, whether or not the run looked
         recorded = {"pairs": [], "not_compared": {}}
@@ -113,6 +111,28 @@ def twice_checks(inputs: PageInputs) -> tuple[CheckResult, CheckResult, CheckRes
         result_of(SAME_PIXELS, files, {**pixels, **pictures}, _ranked(found[SAME_PIXELS])),
         result_of(SAME_FIELD, files, {**why, **apart}, _ranked(found[SAME_FIELD]), ALIKE),
     )
+
+
+def _searched(inputs: PageInputs) -> Mapping:
+    """Return what the run recorded of its search for one field in two images; empty without."""
+    recorded = (inputs.run_report or {}).get(FIELD)
+    of_now = isinstance(recorded, Mapping) and recorded.get("version") == VERSION
+    return recorded if of_now else {}
+
+
+def pairs_compared(inputs: PageInputs) -> int | None:
+    """Return how many pairs of images were compared; None where it was not recorded."""
+    return _searched(inputs).get("compared")
+
+
+def closest_pair(inputs: PageInputs) -> Flag | None:
+    """Return the most alike pair that is under the limit; None without one, or with a named one."""
+    found, files = _searched(inputs), {f.relative_path: f for f in inputs.manifest.files}
+    p = found.get("closest")
+    if not p or found["pairs"] or not files.keys() >= set(p["images"]):
+        return None
+    pair = _pair(files, tuple(p["images"]), p["found"], p["score"], p["channel"])
+    return replace(pair, spots=p["spots"])
 
 
 def _pair(
@@ -157,26 +177,18 @@ def beside_text(result: CheckResult) -> str:
 
 
 def set_apart(inputs: PageInputs) -> set[str]:
-    """Return the images that differ from their repeat, listed or not: no example is one of them.
+    """Return the images that differ from their repeat: no example is one of them.
 
     The one home of this set: the pictures are planned with it, and the page finds them with it.
     """
-    checks = image_checks(inputs)
-    named = {
+    checks, intensity = image_checks(inputs), inputs.findings.intensity
+    unlike = {} if intensity is None else intensity.unlike  # the time points of a film too
+    return {path for path, of in unlike.items() if of.named} | {
         path
-        for result in (checks.channels, checks.less_sharp, checks.unlike)
+        for result in (checks.channels, checks.less_sharp)
         for flag in result.flags
         for path in flag.images
     }
-    return named | {i.path for i in standing(inputs)} | set(inputs.findings.smaller)
-
-
-def standing(inputs: PageInputs) -> list[StandOut]:
-    """Return the images much brighter or dimmer than the others of their repeat."""
-    if STANDING not in inputs.kept:
-        intensity = inputs.findings.intensity
-        inputs.kept[STANDING] = [] if intensity is None else standing_out(intensity)
-    return inputs.kept[STANDING]
 
 
 def not_checked_texts(result: CheckResult) -> tuple[str, ...]:
@@ -203,21 +215,15 @@ def how_found(flag: Flag) -> str:
     return told
 
 
-def questions_text(flag: Flag) -> str:
-    """Return in words the questions in which an image stands out."""
-    names = say("questions")
-    return ", ".join(names[question] for question in flag.questions)
-
-
 __all__ = [
     "ImageChecks",
     "beside_text",
+    "closest_pair",
     "finding",
     "how_found",
     "image_checks",
     "not_checked_texts",
-    "questions_text",
+    "pairs_compared",
     "set_apart",
-    "standing",
     "twice_checks",
 ]

@@ -16,6 +16,7 @@ import numpy as np
 from ..he_tissue_rule import LEVELS, SUMS, joint_histogram
 from ..he_tissue_share import TissueShare, tissue_share
 from ..image_type import RGB
+from ..image_unlike import with_unlike
 from ..intensity import IntensityReport
 from ..manifest import RunSettings
 from ..planes import PlaneReadError, iter_xyc_planes
@@ -87,7 +88,7 @@ def signal_step(
     intensity = replace(intensity, limits=run.inputs.report_limits)
     intensity, signal = signal_checked(intensity, rows.qc, run.inputs.image_type, tissue)
     told = {FIELD: signal, **light_step(run, rows), **twice_step(run, rows, settings)}
-    return intensity, told | series_step(run, rows)
+    return with_unlike(intensity, rows.qc), told | series_step(run, rows)
 
 
 __all__ = ["colour_tissue", "signal_step"]

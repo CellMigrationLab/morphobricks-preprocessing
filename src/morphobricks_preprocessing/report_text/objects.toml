@@ -43,7 +43,7 @@ repeats.""",
 ]
 few_border = """
 Where the image border cuts most outlines, larger or stitched images would show more whole ones. A
-cut outline still gives brightness; its size and shape are those of a part only."""
+cut outline still gives intensity; its size and shape are those of a part only."""
 few_columns = ["image", "condition", "biological repeat"]
 all_n_images = "All {n} images"
 how_counted = """

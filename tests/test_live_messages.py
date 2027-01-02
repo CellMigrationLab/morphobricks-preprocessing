@@ -35,14 +35,13 @@ MASKS = {"Cells": "folder", "Nuclei": "folder"}
 CODES = {
     "saturated": "saturated_image",
     "blank": "no_intensity_spread",
-    "bright": "image_intensity_outlier",
-    "dim": "image_intensity_outlier",
+    "bright": "image_unlike_others",
     "swapped": "possible_channel_swap",
     "few": "few_whole_outlines",
     "no_nuclei": "outlines_without_partner",
 }
 """The message each fault must give."""
-AT_THE_END = {"image_intensity_outlier", "saturated_image", "saturated_signal"}
+AT_THE_END = {"image_unlike_others", "saturated_image", "saturated_signal"}
 AT_THE_END |= {"no_intensity_spread"}
 
 
@@ -53,9 +52,9 @@ def _faulty(fault, pixels):
     if fault == "blank":
         pixels[2] = 100
     if fault == "bright":
-        pixels[1] *= 3
+        pixels[1] *= 12
     if fault == "dim":
-        pixels[1] //= 3
+        pixels[1] //= 12
     return pixels[[1, 0, 2]] if fault == "swapped" else pixels
 
 
@@ -180,8 +179,7 @@ def test_a_fault_is_said_at_once_and_again_after_a_stop(work, tmp_path):
     for fault, code in CODES.items():
         assert code in _codes(said[fault]), fault
         assert all(m.warning and m.text.isascii() and m.about for m in said[fault])
-    assert "3 times brighter" in said["bright"][0].text
-    assert "3 times dimmer" in said["dim"][0].text and len(said["dim"]) == 1
+    assert "times as far from the other" in said["bright"][0].text and len(said["bright"]) == 1
     assert _codes(said["blank"]) == {CODES["blank"]} and said["blank"][0].about == ("Mito",)
     assert said["no_nuclei"][0].about == ("Cells", "Nuclei") and len(said["no_nuclei"]) == 1
     assert _codes(said["few"]) == {CODES["few"]}
@@ -192,8 +190,8 @@ def test_a_fault_is_said_at_once_and_again_after_a_stop(work, tmp_path):
     for image, messages in every.items():
         found = _codes(messages) & AT_THE_END
         wanted = whole[image]
-        if "no_intensity_spread" in wanted:  # a blank channel is not also called dimmer
-            wanted -= {"image_intensity_outlier"}
+        if "no_intensity_spread" in wanted:  # a blank channel is not also called unlike
+            wanted -= {"image_unlike_others"}
         if "saturated_image" in wanted:  # said once
             wanted -= {"saturated_signal"}
         assert found == wanted, image
@@ -335,7 +333,7 @@ def test_the_glass_of_a_colour_image_is_not_saturated(tmp_path, dtype):
         image = f"{UNIT}/{name}.tif"
         said[name] = session.register(image, tmp_path / "fields" / name, settle_seconds=0).messages
     assert said["same"] == ()
-    assert _codes(said["dark"]) == {"image_intensity_outlier"}
+    assert _codes(said["dark"]) == {"image_unlike_others"}
 
 
 def test_a_z_stack_is_compared_by_its_masks_only():

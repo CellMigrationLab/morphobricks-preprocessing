@@ -17,9 +17,9 @@ colour_zero = "signal cut off at 0 in colour images"
 slices_by_name = """
 By their names, {n:,} {n:image/images} look like slices of {apart:,} {apart:Z-stack/Z-stacks}.
 Each counts as an image of its own: to keep a stack together, save it as one file."""
-times_the_others = "{bound} {ratio:.2g}x the others"
-see_films = "Look at the brightness of each film over time, in the graphs of this section"
+see_films = "Look at the intensity of each film over time, in the graphs of this section"
 open_films = "Open these films yourself: films of Z-stacks have no graph here"
+unlike_columns = ["image", "channel", "times the usual distance from the others"]
 no_room = " (not shown there: {unseen}; open these films yourself)"
 one_unlike = """
 . One time point unlike those before and after it can be a fault; a slow change can be the
@@ -30,7 +30,7 @@ so_many = "{n:,} images"
 
 [time_points]
 title = """
-{n:,} {n:time point/time points} {n:differs/differ} in brightness from the other time points"""
+{n:,} {n:time point is/time points are} unlike the other time points"""
 found = """
 {n} of {total:,} {total:image/images}. By their names these images are time points of films. A
 sample changes with time (cells divide, tissue grows), so they are not listed as images that may be

@@ -452,10 +452,10 @@ for reason in field.left_out:
 |---|---|
 | `saturated_image`, `saturated_signal` | Too many saturated pixels in a channel. |
 | `no_intensity_spread`, `channel_without_finite_pixels` | A channel is blank. |
-| `image_intensity_outlier` | Far brighter or dimmer than the other images of its condition and repeat. |
+| `image_unlike_others` | More than 2.5 times as far from the other images of its condition and repeat as the usual image is; the message names the channels. |
 | `possible_channel_swap` | Two channels look exchanged, compared with the images of the other repeats (of the other wells or dishes, with one repeat). |
 | `few_whole_outlines` | Fewer than 10 whole outlines, where the middle one of those images has 10 or more. |
-| `outlines_without_partner` | Many outlines without a partner, such as cells without a nucleus: at least `unmatched_outlines_limit`, and at least `image_fold_limit` times their share in those images. |
+| `outlines_without_partner` | Many outlines without a partner, such as cells without a nucleus: at least `unmatched_outlines_limit`, and at least 2 times their share in those images. |
 | `not_compared_yet` | A note (`warning` is false): too few images of this condition and repeat, as in a new condition. |
 | `left_out` | Your own limits leave the image out. |
 | `no_limit_set`, `limits_not_for_z_stacks` | Said at the start: your `[live]` settings name channels but set no limit, so nothing is left out; the experiment has Z-stacks, which your limits never leave out. |
@@ -470,9 +470,8 @@ for reason in field.left_out:
 - To leave out poor images automatically, set limits in the
   [`[live]` section](settings.md#limits-for-a-running-acquisition-live) of your settings file. The
   image stays in the experiment: exclude it yourself from the run of the whole experiment.
-- No message names a blurred image, and a blur that hardly changes how bright the image is gives no
-  message at all; a sharpness limit of your own, `min_laplacian_variance` in that section, finds it.
-- Differences between repeats and conditions, uneven light and the final outliers need every image:
+- No message names a blurred image as such, and a weak blur gives no message at all; a sharpness limit of your own, `min_laplacian_variance` in that section, finds it.
+- Differences between repeats and conditions, uneven light and the final values need every image:
   read them in the report of the whole run.
 
 ## Preparing images from a viewer or a short form

@@ -2,7 +2,7 @@
 
 slow_change = """
 A signal that grows or fades slowly can be a dye still entering the sample, bleaching, or the
-biology. Until you know which, a difference in brightness between time points can have any of these
+biology. Until you know which, a difference in intensity between time points can have any of these
 causes."""
 graph_label = """
 {channel}, brightest pixels: {first} at time point {start} and {last} at time point
@@ -10,11 +10,11 @@ graph_label = """
 of_time_points = "of {n} time points"
 dark_pictures = ["The one before", "Dark in {dark}", "The one after"]
 channels_left_out = "The first {channels} of {n} channels."
-no_graph = "No brightness over time: not recorded."
+no_graph = "No intensity over time: not recorded."
 intro = """
-Each film is shown by its first, middle and last time point, with one grey range. Look for a time
+Each film is shown by its first, middle and last time point, with one intensity display range. Look for a time
 point that is dark, blurred, shifted or empty, and for a signal that fades or grows. The pictures
-are small and show three time points only, and only brightness and movement were checked over time: play each
+are small and show three time points only, and only intensity and movement were checked over time: play each
 film from start to end."""
 dark_first = " Films with a dark time point come first, and are shown by it and its neighbours."
 films_left_out = """

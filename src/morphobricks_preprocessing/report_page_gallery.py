@@ -144,18 +144,41 @@ def gallery(items: Sequence[Shown], kind: str = "") -> str:
     return body + folded(say("more_left_out", n=len(absent)), list_html(names))
 
 
-def pictures_figure(items: Sequence[Shown], legend: str) -> str:
+def _units(units: Sequence[Sequence[Shown]]) -> str:
+    """Return images that belong together in one box each: the first large, the others small.
+
+    The box of the first holds the other images compared with the same one below it.
+    """
+    left = [i for unit in units for i in unit if i.picture and i.picture.reason == LEFT_OUT]
+    body = ""
+    for at, unit in enumerate(units):
+        kept = [i for i in unit if i not in left]
+        large, small = (kept[:2], kept[2:]) if at == 0 else ([], kept)
+        drawn = gallery(large, "two") + gallery(small, "small")
+        body += f'<div class="unit{" first" if at == 0 else ""}">{drawn}</div>' if drawn else ""
+    return f'<div class="units">{body}</div>{gallery(left)}' if body else gallery(left)
+
+
+def pictures_figure(
+    shown: Sequence[Shown] | Sequence[Sequence[Shown]],
+    legend: str,
+    kind: str = "",
+    units: bool = False,
+) -> str:
     """Return pictures as one figure: its ``legend``, and one link of each kind to save it whole.
 
+    ``kind`` as for :func:`gallery`. With ``units``, ``shown`` are groups of pictures that belong
+    together, each in one box.
     The values to save are what each picture shows: its file, channel and display range.
     """
+    items = [i for unit in shown for i in unit] if units else shown
     rows = [
         (i.title, p.shot.path, ", ".join(p.shot.channels), p.low, p.high, p.across)
         for i in items
         if (p := i.picture) is not None and p.png is not None
     ]
-    shown = gallery(items)
-    return figure_html(shown, legend, data=csv_text([say("columns"), *rows])) if rows else shown
+    drawn = _units(shown) if units else gallery(items, kind)
+    return figure_html(drawn, legend, data=csv_text([say("columns"), *rows])) if rows else drawn
 
 
 def names_more(text: str, names: Sequence[str]) -> str:
@@ -266,11 +289,6 @@ def _names(items: Sequence[Shown]) -> list[str]:
         told = [kind[i] for kind in kinds if kind[i] and kind[i] not in title]
         found.append(f"{title} ({', '.join(told)})" if told else title)
     return found
-
-
-def _titled(items: Sequence[Shown]) -> list[tuple[str, str]]:
-    """Return each picture's title with its first channel."""
-    return [(i.title, i.picture.shot.channels[0]) for i in items if i.picture is not None]
 
 
 __all__ = ["Shown", "gallery", "names_more", "picture_html", "pictures_figure",

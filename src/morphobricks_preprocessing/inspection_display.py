@@ -27,7 +27,7 @@ import numpy as np
 
 from .inspection_reduce import Grid, Reduced, RenderError, grid_within, reduce_on
 from .inspection_render import DISPLAY_ONLY, MEASURED, UNDEFINED_COLOUR, colour_map, display_limits
-from .preview_render import COLOURS, outline
+from .preview_render import COLOURS
 from .validation import plural
 from .window_source import Bounds
 
@@ -40,6 +40,10 @@ Reader = Callable[[Bounds], np.ndarray]
 
 MIX = {"cyan": (0, 1, 1), "magenta": (1, 0, 1), "yellow": (1, 1, 0)}
 """The colours of merged channels, in their order, as shares of red, green and blue."""
+EDGE = (20, 0, 20)
+"""The dark edge around an outline, one pixel wide."""
+THIN = 2
+"""The width of the outlines of small objects, without a dark edge: it would dim them."""
 
 
 @dataclass(frozen=True)
@@ -73,13 +77,16 @@ class ShownChannel:
 class Mark:
     """A mask drawn on a picture: its labels on the picture's pixels (:func:`read_labels`).
 
-    Each object is outlined in ``colour``; for a ``region``, what is outside it (label 0) is
-    drawn half as bright with ``colour`` added.
+    Each object is outlined in ``colour``, ``width`` pixels wide and outside the object
+    (:func:`lines`); for a ``region``, what is outside it (label 0) is drawn half as bright with
+    ``colour`` added, or in ``colour`` alone where it is ``solid``.
     """
 
     labels: np.ndarray
     colour: tuple[int, int, int]
     region: bool = False
+    width: int = 1
+    solid: bool = False
 
 
 @dataclass(frozen=True)
@@ -214,6 +221,34 @@ def shared_limits(channels: Sequence[ShownChannel]) -> Limits | None:
     return min(low for low, _ in found), max(high for _, high in found)
 
 
+def _grown(found: np.ndarray, by: int) -> np.ndarray:
+    """Return the pixels within about ``by`` pixels of those found (an octagon)."""
+    for step in range(by):
+        padded = np.pad(found, 1)
+        sides = padded[:-2, 1:-1] | padded[2:, 1:-1] | padded[1:-1, :-2] | padded[1:-1, 2:]
+        if step % 2:
+            sides |= padded[:-2, :-2] | padded[:-2, 2:] | padded[2:, :-2] | padded[2:, 2:]
+        found = found | sides
+    return found
+
+
+def lines(labels: np.ndarray, width: int) -> tuple[np.ndarray, np.ndarray]:
+    """Return the pixels of the objects' outlines, and those of a dark edge around them.
+
+    The line lies outside each object, so that a small one stays visible. Where two objects touch
+    there is no outside: the line is then on the pixels of both along their border.
+    """
+    objects = labels != 0
+    line, touching = _grown(objects, width), np.zeros(labels.shape, bool)
+    for axis in (0, 1):
+        one, two = np.moveaxis(labels, axis, 0)[:-1], np.moveaxis(labels, axis, 0)[1:]
+        border, both = (one != two) & (one != 0) & (two != 0), np.moveaxis(touching, axis, 0)
+        both[:-1] |= border
+        both[1:] |= border
+    edge = _grown(line, 1) & ~line if width > THIN else np.zeros(labels.shape, bool)
+    return (line & ~objects) | (_grown(touching, (width - 1) // 2) & objects), edge
+
+
 def draw(
     channels: Sequence[ShownChannel],
     limits: Limits | None = None,
@@ -235,7 +270,8 @@ def draw(
         The range of pictures that are compared (:func:`shared_limits`), for one channel; None
         for the channel's own.
     marks
-        Masks drawn over the picture: regions first, then outlines. A magenta block stays so.
+        Masks drawn over the picture: regions first, then outlines, each with a dark edge that
+        shows it on a bright or a pink sample. A magenta block stays so.
     levels
         Grey levels, 2 to 256: fewer make a smaller file. Each value takes the nearest of the
         levels from black to white, so a signal just above black is not drawn black.
@@ -272,10 +308,14 @@ def draw(
         pixels = _as_colour(pixels)
     for mark in (m for m in marks if m.region):
         outside = mark.labels == 0
-        tinted = pixels[outside] // 2 + np.array(mark.colour, np.uint16)
+        kept = 0 if mark.solid else pixels[outside] // 2
+        tinted = kept + np.array(mark.colour, np.uint16)
         pixels[outside] = np.minimum(tinted, 255).astype(np.uint8)
-    for mark in (m for m in marks if not m.region):
-        pixels[outline(mark.labels)] = mark.colour
+    drawn = [(m.colour, *lines(m.labels, m.width)) for m in marks if not m.region]
+    for _, _, edge in drawn:
+        pixels[edge] = EDGE
+    for paint, line, _ in drawn:
+        pixels[line] = paint
     for block in undefined:
         pixels[block] = UNDEFINED_COLOUR
     used = made[0][1]
@@ -330,7 +370,9 @@ __all__ = [
     "ShownChannel",
     "bands",
     "box_grid",
+    "EDGE",
     "draw",
+    "lines",
     "read_labels",
     "read_shown",
     "shared_limits",

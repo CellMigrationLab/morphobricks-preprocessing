@@ -35,6 +35,7 @@ from ..image_twice import (
     VERSION,
     Alike,
     Copies,
+    Fields,
     pair_data,
     same_fields,
     same_pixels,
@@ -70,7 +71,8 @@ def twice_step(run: RunState, rows: Rows, settings: RunSettings) -> dict:
         for path, entry in entries.items()
         if path not in copies  # the image it is a copy of is compared for both
     ]
-    alike, reasons = same_fields(images, rows.workers, [p["images"] for p in earlier.pairs])
+    fields = same_fields(images, rows.workers, [p["images"] for p in earlier.pairs])
+    alike, reasons = fields.pairs, fields.reasons
     pairs += [*earlier.pairs, *(pair_data(pair, SAME_FIELD) for pair in alike)]
     if earlier.known and not entries.keys() & rows.light.keys():  # no new image to compare with
         reasons = {path: why for path, why in reasons.items() if why != NOT_READ}
@@ -78,7 +80,22 @@ def twice_step(run: RunState, rows: Rows, settings: RunSettings) -> dict:
     reasons |= {path: why for path, why in earlier.reasons.items() if path not in named}
     spots = {path: packed(found) for path, copy in kept.items() if (found := _spots_only(copy))}
     found = {"version": VERSION, "pairs": pairs, "not_compared": dict(sorted(reasons.items()))}
+    # Without a new image the small copies are not at hand: what the earlier run says stays true.
+    same = earlier.images == rows.entries.keys() and not entries.keys() & rows.light.keys()
+    found |= earlier.looked if same and earlier.looked else _looked(fields)
     return {FIELD: {**found, "spots": dict(sorted(spots.items()))}}
+
+
+def _looked(fields: Fields) -> dict:
+    """Return how many pairs were compared, and the most alike one that is not named, as data.
+
+    That one has the number of spots it ``needed``.
+    """
+    closest = None
+    if fields.closest is not None:
+        closest = pair_data(fields.closest, SAME_FIELD)
+        closest["spots"]["needed"] = fields.closest.spots.least
+    return {"compared": fields.compared, "closest": closest}
 
 
 def _spots_only(copies: Mapping[str, SmallCopy]) -> dict[str, SmallCopy]:
@@ -95,6 +112,8 @@ class _Earlier:
     def __init__(self, report: Mapping, over: Set[str]) -> None:
         found = _recorded(report)
         self.known = bool(found)
+        self.looked = {key: found[key] for key in ("compared", "closest") if key in found}
+        self.images = set(report.get("images") or ())
         self.spots = {p: unpacked(c) for p, c in found.get("spots", {}).items() if p in over}
         pairs = [pair for pair in found.get("pairs", []) if pair["found"] == SAME_FIELD]
         self.pairs = [pair for pair in pairs if over.issuperset(pair["images"])]

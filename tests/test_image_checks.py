@@ -24,7 +24,6 @@ from morphobricks_preprocessing.image_checks import (
     how_found,
     image_checks,
     not_checked_texts,
-    questions_text,
 )
 from morphobricks_preprocessing.image_checks_model import (
     CHECK,
@@ -156,11 +155,6 @@ def test_an_image_of_one_channel_is_named_by_that_channel(odd):
     assert not checks.less_sharp_in_one_channel.flags
 
 
-def test_what_a_check_misses_is_said_when_it_names_nothing(tmp_path):
-    checks = image_checks(checked(tmp_path, usual(count=2)))
-    assert "so can a fault" in beside_text(checks.unlike)
-
-
 def test_channels_exchanged_in_one_image_are_named(odd):
     result = image_checks(odd).channels
     assert named(result) == ["ctrl/r1/d1/exchanged.tif"]
@@ -236,19 +230,6 @@ def test_a_repeat_less_sharp_than_the_others_is_named(tmp_path):
     assert titles and titles[0].startswith("r3 looks less sharp than the other repeats in ")
 
 
-def test_an_image_with_other_content_stands_out_in_several_questions(tmp_path):
-    images = usual()
-    images["ctrl/r1/d1/full.tif"] = taken(field(60, count=700, size=9.0), 60)
-    checks = image_checks(checked(tmp_path, images))
-    flag = checks.unlike.flags[0]
-    assert flag.images == ("ctrl/r1/d1/full.tif",)
-    assert len(flag.questions) >= 3
-    assert "amount of stain" in questions_text(flag)
-    single = [f for f in checks.stands_out.flags if f.images == flag.images]
-    assert {q for f in single for q in f.questions} == set(flag.questions)
-    assert max(abs(f.distance or 0) for f in single) > checks.unlike.limit
-
-
 def test_far_from_the_others_is_the_rule_of_the_brightness_check():
     settings = IntensityCheckSettings()
     values = {str(i): 10.0 + i for i in range(6)}
@@ -272,26 +253,27 @@ def test_a_group_is_not_judged_by_a_spread_smaller_than_the_usual_one():
     assert [f.images for f in far] == [("n4",)] and far[0].distance < alone[0].distance * 90
 
 
-def test_in_one_small_group_what_stands_out_is_listed_and_no_finding(tmp_path):
-    images = usual(repeats=("r1",), count=7)
-    images["ctrl/r1/d1/full.tif"] = taken(field(60, count=80, size=6.0), 60)
+def test_an_image_with_other_content_is_named_with_its_value_and_a_usual_one(tmp_path):
+    images = usual()
+    images["ctrl/r1/d1/full.tif"] = taken(field(60, count=700, size=9.0), 60)
     inputs = checked(tmp_path, images)
-    result = image_checks(replace(inputs, findings=_no_brightness(inputs))).unlike
-    assert result.flags == () and result.not_checked == ((ALONE, 8),)
-    assert result.noted[0].images == ("ctrl/r1/d1/full.tif",)
-    assert (
-        "no other repeat to learn" in " ".join(not_checked_texts(result))
-        and finding(result) is None
-    )
-    shown = noted_table(inputs, result)
-    assert "without a warning" in shown and "ctrl/r1/d1/full.tif" in shown
-    assert noted_table(inputs, replace(result, noted=())) == ""
+    result, values = image_checks(inputs).unlike, inputs.findings.intensity.unlike
+    flag, own = result.flags[0], values["ctrl/r1/d1/full.tif"]
+    assert flag.images == ("ctrl/r1/d1/full.tif",) and result.checked == len(values) == len(images)
+    assert (flag.score, flag.channel) == (own.value, own.channel)
+    assert own.value > result.limit == 2.5
+    near = {p: v.channels[own.channel] for p, v in values.items() if p.startswith("ctrl/r1/")}
+    assert flag.typical == min(near, key=near.get)
+    warned = [i for i in inputs.findings.intensity.warnings if i.code == "image_unlike_others"]
+    assert [i.items for i in warned] == [f.images for f in result.flags]
 
 
-def _no_brightness(inputs):
-    """Return the findings without the run's own check of the brightness, which stays as it is."""
-    intensity = replace(inputs.findings.intensity, issues=())
-    return replace(inputs.findings, intensity=intensity)
+def test_what_stands_out_in_one_small_group_is_noted_and_no_finding(tmp_path):
+    inputs = checked(tmp_path, usual(repeats=("r1",), count=4))
+    noted = (Flag(("ctrl/r1/d1/1.tif",), "Cells", 50, typical_score=9),)
+    shown = noted_table(inputs, CheckResult("outline_number_unlike_others", 0, 4, noted=noted))
+    assert "without a warning" in shown and "ctrl/r1/d1/1.tif" in shown
+    assert noted_table(inputs, CheckResult("outline_number_unlike_others", 0, 4)) == ""
 
 
 def test_few_images_and_colour_are_not_checked_and_said_so(tmp_path):
@@ -431,7 +413,7 @@ def test_the_record_is_plain_data(odd):
     ("key", "code", "shown"),
     [
         ("channels", "image_channels_exchanged", "doubt-0"),
-        ("focus", "image_less_sharp", "focus-0"),
+        ("focus", "image_less_sharp", "focus-0-0"),
         ("twice", "same_image_twice", "twice-0-0"),
         ("twice", "same_pixels_twice", "twice-1-0"),
         ("twice", "same_field_twice", "twice-2-0"),
@@ -450,11 +432,11 @@ def test_the_least_sharp_image_is_shown_also_when_it_is_sharp_enough(tmp_path):
     inputs = checked(tmp_path, usual())
     shots = {shot.key: shot for shot in plan(inputs)}
     assert row_of(inputs, "focus").mark == "ok"
-    assert shots["focus-0"].path != shots["focus-typical"].path
+    assert shots["focus-0-0"].path != shots["focus-0-typical"].path
     shown = {key: Picture(shot, png=b"x") for key, shot in shots.items()}
     page = section_of(replace(inputs, pictures=shown), "focus")
     assert "The least sharp image" in page and "Look at this one first" not in page
-    assert "unlike-0" not in shots or row_of(inputs, "unlike").mark == "check"
+    assert "unlike-0" in shots and row_of(inputs, "unlike").mark == "ok"
 
 
 def test_several_checks_of_one_question_give_one_mark(odd):

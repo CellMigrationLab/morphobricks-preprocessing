@@ -1,0 +1,14 @@
+# The section on how the masks relate; the words of the relations are in mask_text.toml.
+
+relations_title = "Relationships"
+related = "{child}: {relation} {parent} ({inside:,} of {children:,})"
+same = "{first} and {second}: two segmentations of the same objects"
+none = "No mask lies inside another, or is grouped by another."
+partner_title = "Objects without a partner"
+partner_note = """
+Some can be real; many can mean that one of the two segmentations missed objects or found false ones."""
+hierarchy = "Hierarchy"
+hierarchy_note = "Each mask is written under the one that its objects lie in."
+no_parent = "Objects with no parent"
+numbers = "{DIG_INTO}: every pair of masks"
+source = "From mask_relationships.json, SHA-256 {sha256}."

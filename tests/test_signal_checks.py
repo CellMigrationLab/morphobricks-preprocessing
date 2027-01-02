@@ -18,6 +18,7 @@ from morphobricks_preprocessing.he_tissue_rule import BRIGHTNESS, joint_histogra
 from morphobricks_preprocessing.he_tissue_share import GLASS_FROM, tissue_share
 from morphobricks_preprocessing.image_qc import histogram_metrics
 from morphobricks_preprocessing.image_qc_table import QcRow, read_image_qc
+from morphobricks_preprocessing.image_unlike import MEASURES, with_unlike
 from morphobricks_preprocessing.intensity import (
     CHECK_TITLES,
     GLASS_CODES,
@@ -62,6 +63,9 @@ class _Qc:
     def __init__(self, share):
         self.foreground_fraction = share
 
+    def __getattr__(self, name):
+        return None  # no other measure is recorded
+
 
 def qc_rows(records):
     return [
@@ -90,7 +94,9 @@ def checked(planes_by_image, image_type="channels", channels=("SHG",)):
         for z, planes in enumerate(stack)
     ]
     tissue = shares(planes_by_image) if image_type == "rgb" else {}
-    return signal_checked(check_intensities(records), qc_rows(records), image_type, tissue)
+    rows = qc_rows(records)
+    found, data = signal_checked(check_intensities(records), rows, image_type, tissue)
+    return with_unlike(found, rows), data
 
 
 def shares(planes_by_image):
@@ -252,21 +258,21 @@ def test_colour_images_are_compared_on_their_tissue_and_not_on_their_glass():
     # Below half tissue, the median of all pixels is the glass: core 6 differs in cover only.
     images = cores([0.6, 0.62, 0.58, 0.61, 0.59, 0.6, 0.45])
     records = [record(p, planes[0], RGB_IDS) for p, planes in images.items()]
-    assert "core6.tif" in named(check_intensities(records), "image_intensity_outlier")
+    assert "core6.tif" in named(with_unlike(check_intensities(records), ()), "image_unlike_others")
     report, data = checked(images, "rgb", RGB_IDS)
     assert report.tissue
-    assert named(report, "image_intensity_outlier") == []
+    spreads = report.unlike["core6.tif"].spreads
+    assert abs(spreads[MEASURES.index("median")]) < 1.5
+    assert abs(spreads[MEASURES.index("foreground_fraction")]) > 5  # the tissue it holds
     assert named(report, "tissue_mostly_lost") == []
     assert data["saturation"] is None
     assert "stained pixels" in measures_note(report)
 
 
-def test_tissue_of_another_darkness_stands_out_and_the_message_says_what_was_measured():
+def test_tissue_of_another_darkness_stands_out():
     images = cores([0.6] * 7, dark6=(60, 40, 70))
     report, _ = checked(images, "rgb", RGB_IDS)
-    assert set(named(report, "image_intensity_outlier")) == {"core6.tif"}
-    message = next(i.message for i in report.warnings)
-    assert "Measured on the stained pixels, without the bare glass." in message
+    assert set(named(report, "image_unlike_others")) == {"core6.tif"}
     assert "percentile" not in " ".join(i.message for i in report.issues)
 
 
@@ -274,7 +280,7 @@ def test_a_file_name_never_hides_a_finding():
     images = cores([0.6] * 7, dark6=(60, 40, 70))
     images["99.8th percentile.tif"] = images.pop("core6.tif")
     report, _ = checked(images, "rgb", RGB_IDS)
-    assert set(named(report, "image_intensity_outlier")) == {"99.8th percentile.tif"}
+    assert set(named(report, "image_unlike_others")) == {"99.8th percentile.tif"}
 
 
 @pytest.mark.parametrize(("left", "lost"), [(0.29, True), (0.31, False), (0.0, True)])

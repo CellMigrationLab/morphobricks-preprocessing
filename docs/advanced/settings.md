@@ -15,7 +15,7 @@ or only how the run is carried out. The essential workflow (load, change, save, 
 | Run faster, or use less memory | `workers`, `max_ram`, `memory_limit` ([execution and memory](#execution-and-memory)) | No |
 | Change how histograms resolve intensities | `bin_count`, `histogram_range`, `robust_quantiles` ([histogram construction](#histogram-construction)) | Yes |
 | Get fewer or more quality warnings | `outlier_limit`, `saturation_limit`, `min_images`, `repeat_fold_limit`, `min_central_bins` ([intensity quality checks](#intensity-quality-checks)) | No |
-| Have the report page name more or less | `image_fold_limit` and others ([report page limits](#report-page-limits)) | No |
+| Have the report page name more or less | `background_fold_limit` and others ([report page limits](#report-page-limits)) | No |
 | Leave out poor images automatically during an acquisition | the `[live]` limits ([limits for a running acquisition](#limits-for-a-running-acquisition-live)) | No |
 | Segment cells or nuclei differently | `model`, `diameter`, thresholds ([Cellpose settings](#cellpose-settings-cellpose)) | The masks, not the histograms |
 
@@ -92,9 +92,9 @@ never change a value and never stop a run.
 | Setting | Default | Unit | What it does, and when to change it | Affects |
 |---|---|---|---|---|
 | `min_central_bins` | `100` | bins | The narrow-range check reports a channel whose central range, the fixed 1st to 99.8th percentile interval, covers fewer bins than this. Only histograms that are not exact are checked. | warnings |
-| `outlier_limit` | `3.0` | robust deviations | How far an image may lie from the others of its condition and biological repeat before it is reported. Raise it when noisy data give many false warnings. | warnings |
+| `outlier_limit` | `3.0` | robust deviations | How far the number of outlines of an image, or the share of them that its border cuts, may lie from the others of its condition and biological repeat before it is reported. Raise it when noisy data give many false warnings. | report page, findings list |
 | `saturation_limit` | `0.01` | fraction | The fraction of saturated pixels above which an image is reported (`0.01` is 1 %); at least 0 and below 1. | warnings |
-| `min_images` | `5` | images | The fewest images of a condition and biological repeat an image-outlier comparison needs; smaller groups are not compared. It does not apply to the comparison of biological repeats. | warnings |
+| `min_images` | `5` | images | The fewest images of a condition and biological repeat in which the sharpness, the outlines and the channels of an image are compared with the others. It does not apply to the comparison of biological repeats, nor to images unlike the others (from 4 images on, no setting). | report page, findings list |
 | `repeat_fold_limit` | `1.5` | ratio | Two biological repeats of a condition are reported (`repeat_intensity_shift`) when the brightest is this many times the dimmest or more, in the mean of their images' medians or 99.8th percentiles; above 1. Compared from 2 repeats on. Raise it when the staining varies more than this from day to day and you know it. | warnings |
 
 ### Report page limits
@@ -110,14 +110,12 @@ change a limit, programs that already measured keep their older list until they 
 output folder. A program that uses its finished output again warns when the list has changed since. A page made again (the mask
 step) uses the recorded ones. In Python they are `report_limits.ReportLimits`, given as
 `RunMode(report_limits=...)`; in the notebook they
-are under **Check settings**, **Advanced: limits of the report page**. For example, to have only
-images 3-fold or more brighter or dimmer stand out, put `image_fold_limit = 3` under `[common]` in
-the settings file, or add `--image-fold-limit 3` to the `run` command.
+are under **Check settings**, **Advanced: limits of the report page**. For example, to have
+conditions named only when their background differs 2-fold or more, put `background_fold_limit = 2` under
+`[common]` in the settings file, or add `--background-fold-limit 2` to the `run` command.
 
 | Setting | Default | Unit | What it does, and when to change it | Affects |
 |---|---|---|---|---|
-| `image_fold_limit` | `2.0` | ratio | An image this many times brighter or dimmer than the others of its biological repeat stands out; above 1. Raise it if normal images are named, lower it to see smaller differences. | report page, findings list |
-| `saturated_image_fold_limit` | `1.5` | ratio | The same for an image where saturated pixels hide how large the difference is; above 1. If `image_fold_limit` is smaller, that one is used. | report page, findings list |
 | `background_fold_limit` | `1.5` | ratio | Conditions are named when the background (the darkest pixels) of one is this many times that of another; above 1. | report page, findings list |
 | `outlined_area_fold_limit` | `1.5` | ratio | Cells may have no outline in a condition when its bright area is this many times the outlined area, and this many times what it is in the lowest condition; above 1. | report page, findings list |
 | `saturated_signal_limit` | `0.05` | fraction | An image is named when more than this share of its signal (the pixels brighter than its own threshold) is saturated; between 0 and 1 (0.05 is 5 %). | report page, warnings, findings list |

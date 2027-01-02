@@ -4,9 +4,9 @@ After the histograms are computed, the normalization brick's
 :func:`~morphobricks_normalization.summaries.image_summaries` pools every image's
 Z and T planes per channel, and
 :func:`~morphobricks_normalization.checks.intensity_checks` compares the images
-(normalization contract §7, N38): images far from the others of their condition
-and biological repeat, biological repeats of a condition that differ, saturated
-images and images without intensity spread. Its
+(normalization contract §7, N38): biological repeats of a condition that differ,
+saturated images and images without intensity spread. Its check of single images is not
+used: :mod:`.image_unlike` takes its place, from these summaries and ``image_qc.csv``. Its
 :func:`~morphobricks_normalization.checks.unchecked_channels` names each image
 channel without finite pixels, which those checks cannot see (normalization
 issue #57). Comparisons stay within a condition, so a treatment effect is never
@@ -23,9 +23,10 @@ warnings only.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
+from typing import TYPE_CHECKING
 
 import numpy as np
 from morphobricks_normalization.checks import (
@@ -54,11 +55,19 @@ from morphobricks_normalization.settings import DEFAULT_PERCENTILE
 from morphobricks_normalization.summaries import ImageSummary, image_summaries
 
 from ._report_text import texts
+from .image_check_limits import UNLIKE_FEWEST, UNLIKE_LIMIT
 from .report_limits import ReportLimits
 from .validation import ValidationIssue, plural, warning
 
+if TYPE_CHECKING:
+    from .image_unlike import Unlike
+
 say = texts("intensity")
 
+UNLIKE = "image_unlike_others"
+"""The code of an image unlike the others of its condition and repeat (:mod:`.image_unlike`)."""
+NOT_USED = (IMAGE_INTENSITY_OUTLIER, IMAGE_OUTLIER_NOT_ASSESSABLE)
+"""Normalization's check of single images, not used: :mod:`.image_unlike` takes its place."""
 SATURATED_SIGNAL, TISSUE_MOSTLY_LOST = "saturated_signal", "tissue_mostly_lost"
 """The codes of this brick's own checks on the part that holds signal (:mod:`.signal_checks`)."""
 GLASS_CODES = NEARLY_ALL_TISSUE, NO_GLASS, GLASS_UNSURE = (
@@ -68,7 +77,7 @@ GLASS_CODES = NEARLY_ALL_TISSUE, NO_GLASS, GLASS_UNSURE = (
 )
 """The codes of a colour image whose glass may be wrong, and so its tissue."""
 INTENSITY_CODES = (
-    IMAGE_INTENSITY_OUTLIER,
+    UNLIKE,
     REPEAT_INTENSITY_SHIFT,
     TISSUE_MOSTLY_LOST,
     *GLASS_CODES,
@@ -78,10 +87,10 @@ INTENSITY_CODES = (
     CHANNEL_WITHOUT_FINITE_PIXELS,
 )
 # Checks that could not be made (normalization 0.11.0, severity ``info``): notes, not warnings.
-NOTE_CODES = (IMAGE_OUTLIER_NOT_ASSESSABLE, REPEAT_SHIFT_NOT_ASSESSABLE, SATURATION_NOT_ASSESSABLE)
+NOTE_CODES = (REPEAT_SHIFT_NOT_ASSESSABLE, SATURATION_NOT_ASSESSABLE)
 # Findings about one image, which the plots mark on that image.
 IMAGE_CODES = (
-    IMAGE_INTENSITY_OUTLIER,
+    UNLIKE,
     TISSUE_MOSTLY_LOST,
     SATURATED_IMAGE,
     SATURATED_SIGNAL,
@@ -112,6 +121,9 @@ class IntensityReport:
         (:func:`.signal_checks.with_signal`): a median, and no percentile.
     limits
         From which size the page and the notebook name something (:mod:`.report_limits`).
+    unlike
+        How far each image is from the others of its condition and repeat, by path; empty until
+        :func:`.image_unlike.with_unlike` compares them.
     """
 
     summaries: tuple[ImageSummary, ...] = ()
@@ -119,6 +131,7 @@ class IntensityReport:
     settings: IntensityCheckSettings = field(default_factory=IntensityCheckSettings)
     tissue: bool = False
     limits: ReportLimits = field(default_factory=ReportLimits)
+    unlike: Mapping[str, Unlike] = field(default_factory=dict)
 
     @property
     def warnings(self) -> tuple[Issue, ...]:
@@ -190,7 +203,7 @@ class IntensityReport:
         """Images with a value per ``(condition, biological_repeat, channel)``.
 
         These are the groups of the image comparison: normalization compares an image only within
-        its group, and skips a group below ``min_images`` without a note (its contract, N53).
+        its group.
         """
         sizes: dict[tuple[str, str, str], int] = {}
         for summary in self.summaries:
@@ -207,7 +220,7 @@ class IntensityReport:
         none = some = 0
         for summary in self.summaries:
             groups = _groups_of(summary)
-            small = sum(self.group_sizes[key] < self.settings.min_images for key in groups)
+            small = sum(self.group_sizes[key] < UNLIKE_FEWEST for key in groups)
             none += bool(groups) and small == len(groups)
             some += 0 < small < len(groups)
         return none, some
@@ -218,9 +231,7 @@ class IntensityReport:
         For the command line and the notebook (issue #852).
         """
         none, some = self.not_compared()
-        why = (
-            f"fewer than {self.settings.min_images} images in their condition and biological repeat"
-        )
+        why = f"fewer than {UNLIKE_FEWEST} images in their condition and biological repeat"
         lines = []
         if none:
             lines.append(
@@ -330,7 +341,8 @@ def summaries_report(
     settings = IntensityCheckSettings() if settings is None else settings
     summaries = tuple(summaries)
     issues = (*intensity_checks(summaries, settings), *unchecked_channels(summaries))
-    return IntensityReport(summaries, issues, settings)
+    used = tuple(issue for issue in issues if issue.code not in NOT_USED)
+    return IntensityReport(summaries, used, settings)
 
 
 def check_table(
@@ -419,7 +431,7 @@ def cumulative_share(pooled: PooledHistogram) -> np.ndarray:
 
 
 CHECK_TITLES = {
-    IMAGE_INTENSITY_OUTLIER: "Images far from the others of their biological repeat",
+    UNLIKE: "Images unlike the others of their biological repeat",
     REPEAT_INTENSITY_SHIFT: "Biological repeats of one condition that differ",
     TISSUE_MOSTLY_LOST: "Images with much less tissue than the others",
     NEARLY_ALL_TISSUE: "Images that are nearly all tissue",
@@ -429,7 +441,6 @@ CHECK_TITLES = {
     SATURATED_SIGNAL: "Images whose signal is saturated",
     NO_INTENSITY_SPREAD: "Images without intensity spread",
     CHANNEL_WITHOUT_FINITE_PIXELS: "Image channels without finite pixels, not checked",
-    IMAGE_OUTLIER_NOT_ASSESSABLE: "Images whose outlier check could not be made",
     REPEAT_SHIFT_NOT_ASSESSABLE: "Biological repeats that could not be compared",
     SATURATION_NOT_ASSESSABLE: "Images whose saturation check could not be made",
 }
@@ -439,9 +450,8 @@ def describe_settings(settings: IntensityCheckSettings) -> str:
     """Describe the limits in plain words, for the command line and the notebook."""
     return say(
         "limits",
-        outlier=settings.outlier_limit,
+        unlike=UNLIKE_LIMIT,
         saturation=100 * settings.saturation_limit,
-        images=settings.min_images,
         fold=settings.repeat_fold_limit,
     )
 

@@ -16,8 +16,6 @@ from .run_request import LIMIT_KEYS, ReportLimits, limit_help
 
 TITLE = "Advanced: limits of the report page"
 LABELS = {
-    "image_fold_limit": "Image stands out (fold)",
-    "saturated_image_fold_limit": "The same, saturated (fold)",
     "background_fold_limit": "Background differs (fold)",
     "outlined_area_fold_limit": "Stain without outline (fold)",
     "saturated_signal_limit": "Saturated signal (share)",

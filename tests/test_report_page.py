@@ -84,7 +84,7 @@ def test_a_run_writes_every_section_and_names_its_manifest(run):
     page = _page(run.output)
     digest = hashlib.sha256((run.output / "run_manifest.json").read_bytes()).hexdigest()
     assert f'<meta name="{report_kit.MANIFEST_META}" content="{digest}">' in page
-    given = {"steps", "films", "stacks", "tissue"}  # single planes in grey
+    given = {"steps", "films", "stacks", "tissue", "together"}  # single planes in grey, one mask
     for key in {s.key for s in SECTIONS} - given:
         assert f'id="{key}"' in page, key
     assert "The full report is not available" not in page
@@ -194,7 +194,7 @@ def test_the_mask_step_writes_the_page_again(tmp_path):
     assert "(4 of 4 mask files)" in page
     relationships = clean.output / "mask_relationships.json"
     digest = hashlib.sha256(relationships.read_bytes()).hexdigest()
-    assert f"Written to mask_relationships.json, SHA-256 {digest}" in page
+    assert re.search(rf"<td>mask_relationships\.json</td><td[^>]*>{digest}", page)
     assert report_kit.PENDING_MARK not in page
 
 
@@ -229,7 +229,7 @@ def test_masks_of_another_inventory_give_no_relationships(tmp_path, monkeypatch)
     os.utime(mask, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
     describe_masks(prepare_mask_step(clean.experiment, clean.output))
     page = _page(clean.output)
-    assert "Written to mask_relationships.json" not in page
+    assert not re.search(r"<td>mask_relationships\.json</td><td[^>]*>[0-9a-f]{64}", page)
 
 
 def test_a_binary_refusal_concerns_only_masks_declared_binary():
