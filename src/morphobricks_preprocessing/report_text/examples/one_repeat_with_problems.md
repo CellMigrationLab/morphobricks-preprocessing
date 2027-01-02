@@ -34,7 +34,7 @@ Actin field_0.ome.tif · grey range 185 to 1,225
 
 How to read this
 
-The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. It is from biological repeat day1. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition. An image named by a check of the image itself is shown only when there is no other; checks of masks, tissue and repeated slices do not count here. It is from biological repeat day1. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
@@ -232,7 +232,7 @@ Actin field_1.ome.tif · grey range 445 to 1,457
 
 How to read this
 
-The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. It is from biological repeat day1. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition. An image named by a check of the image itself is shown only when there is no other; checks of masks, tissue and repeated slices do not count here. It is from biological repeat day1. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 

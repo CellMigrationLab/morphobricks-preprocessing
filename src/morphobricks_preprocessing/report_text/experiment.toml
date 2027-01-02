@@ -31,7 +31,8 @@ example_legend = ["Representative {kind}{of}", "Example {kind}{of}", "{kind}{of}
 example_how = [
     """
 The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its
-condition; an image that a check names is shown only when there is no other.""",
+condition. An image named by a check of the image itself is shown only when there is no other; checks of
+masks, tissue and repeated slices do not count here.""",
     """
 No quality measures are recorded for these images: the one shown is an example, the first by file name.""",
     "The image shown is the only one of its condition.",
