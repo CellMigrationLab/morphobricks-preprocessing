@@ -10,15 +10,18 @@ them.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
 
 from .image_type import RGB
+from .inspection_display import Mark
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .mask_follow import FOLLOWS
+from .preview_render import outline
 from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, DrawnMask, PageInputs, Shot
 
 BINARY = "binary"
@@ -38,9 +41,42 @@ ASTRAY = 4
 """Pictures of masks that follow no channel at most."""
 PER_CONDITION = 3
 """Images of one condition shown per mask at most."""
-COLOURS = ("yellow", "light blue", "pink", "green")
-"""The outline colours by place (:data:`.report_page_pictures.OUTLINES`); the last one is that of
-colour images, whose stains are often pink, blue or brown."""
+OUTLINES = {"magenta": (255, 40, 255), "yellow": (255, 210, 60)}
+"""The outline colours, by the place of a mask in its picture: the one place that says them.
+They stay apart for a colour-blind reader, and show on a grey, merged or stained picture."""
+COLOURS = tuple(OUTLINES)
+"""Their names, for the texts."""
+OUTSIDE = ((10, 60, 110), (0, 95, 20))
+"""Laid over what is outside a region (a binary mask): blue on grey, green on a colour image."""
+LINES_ACROSS = 200
+"""The long side of a picture by the width of an outline: as thick in every picture."""
+
+
+def _outline_of(mask: DrawnMask, labels: np.ndarray) -> tuple[tuple[int, int, int], int]:
+    """Return the colour of a mask's outlines, and their width on a picture with these labels.
+
+    Two pixels at least, then at most a quarter of the typical thickness of an object, so that small
+    or thin ones are not hidden.
+    """
+    colour, width = (
+        tuple(OUTLINES.values())[mask.colour],
+        max(2, math.ceil(max(labels.shape) / LINES_ACROSS)),
+    )
+    if border := np.count_nonzero(outline(labels)):  # of a disc: its diameter; less if it is thin
+        across = 4 * np.count_nonzero(labels) / border
+        width = min(width, max(2, round(across / 4)))
+    return colour, width
+
+
+def mark_of(shot: Shot, mask: DrawnMask, labels: np.ndarray) -> Mark:
+    """Return a mask as it is drawn: its outlines, or the tint outside a region."""
+    if mask.region:
+        stained = len(shot.channels) == 3 and not shot.merged
+        return Mark(labels, OUTSIDE[stained], True)
+    colour, width = _outline_of(mask, labels)
+    return Mark(labels, colour, width=width)
+
+
 _ORDER = {"instances": 0, BINARY: 1, "parent_labels": 2}
 
 DECLARED, CONTRAST, COLOUR, UNKNOWN = "declared", "contrast", "colour", "unknown"
@@ -123,13 +159,11 @@ def _planes(inputs: PageInputs) -> list[FileEntry]:
 def drawn_mask(inputs: PageInputs, mask_id: str, path: str, place: int = 0) -> DrawnMask:
     """Return a mask as it is drawn on one image: its file, kind and colour.
 
-    The first mask of a picture (``place`` 0) is yellow and the second light blue: two colours that
-    stay apart on grey, also for a colour-blind reader.
+    ``place`` is that of the mask in its picture, which gives its colour (:data:`OUTLINES`).
     """
     kinds = {m: kind for m, _, kind in inputs.masks.declared}
-    last = len(COLOURS) - 1
-    place = last if inputs.manifest.image_type == RGB else place % last
-    return DrawnMask(mask_id, mask_files(inputs)[mask_id, path], kinds[mask_id] == BINARY, place)
+    path, region = mask_files(inputs)[mask_id, path], kinds[mask_id] == BINARY
+    return DrawnMask(mask_id, path, region, place % len(OUTLINES))
 
 
 def follow_shots(inputs: PageInputs, within: int, side: int) -> list[Shot]:
@@ -336,6 +370,8 @@ def object_window(labels: np.ndarray, size: tuple[int, int]) -> tuple[int, int, 
 
 __all__ = [
     "COLOURS",
+    "OUTLINES",
+    "mark_of",
     "CONTRAST",
     "COLOUR",
     "DECLARED",

@@ -24,15 +24,15 @@ Merged image field_05.tif · intensity display range set for each channel
 
 DNA50 µm
 
-DNA field_05.tif · grey range 659 to 20,741
+DNA field_05.tif · intensity display range 659 to 20,741
 
 AGP50 µm
 
-AGP field_05.tif · grey range 1,843 to 17,912
+AGP field_05.tif · intensity display range 1,843 to 17,912
 
 Mito50 µm
 
-Mito field_05.tif · grey range 1,270 to 8,398
+Mito field_05.tif · intensity display range 1,270 to 8,398
 
 **Legend: Representative image of the DMSO condition**
 
@@ -164,15 +164,15 @@ height × width (pixels) | pixel size X | from | pixel size Y | from | images
 
 DNA50 µm
 
-DNA field_01.tif · grey range 379 to 21,198
+DNA field_01.tif · intensity display range 379 to 21,198
 
 AGP50 µm
 
-AGP field_01.tif · grey range 700 to 14,764
+AGP field_01.tif · intensity display range 700 to 14,764
 
 Mito50 µm
 
-Mito field_01.tif · grey range 1,132 to 13,452
+Mito field_01.tif · intensity display range 1,132 to 13,452
 
 **Legend: Representative image of the FK-866 condition**
 
@@ -376,15 +376,15 @@ Mito intensity in each biological repeat. Points show individual images (median 
 
 Mito50 µm
 
-repeat_01 field_04.tif · grey range 656 to 13,452
+repeat_01 field_04.tif · intensity display range 656 to 13,452
 
 Mito50 µm
 
-repeat_02 field_05.tif · grey range 656 to 13,452
+repeat_02 field_05.tif · intensity display range 656 to 13,452
 
 Mito50 µm
 
-repeat_03 field_01.tif · grey range 656 to 13,452
+repeat_03 field_01.tif · intensity display range 656 to 13,452
 
 **Legend: FK-866 in each repeat**
 
@@ -1636,11 +1636,11 @@ Data of all the measures (CSV)
 
 Mito50 µm
 
-Look at this one first field_07.tif · saturated, in red: 9.3 % of the signal · grey range 1,262 to 8,815
+Look at this one first field_07.tif · saturated, in red: 9.3 % of the signal · intensity display range 1,262 to 8,815
 
 Mito50 µm
 
-A typical one of the same repeat field_05.tif · FK-866, repeat_02 · grey range 1,262 to 8,815
+A typical one of the same repeat field_05.tif · FK-866, repeat_02 · intensity display range 1,262 to 8,815
 
 **Legend: Images with a signal that is cut off**
 
@@ -2134,15 +2134,15 @@ How the same field is looked for: images of one pixel size are compared by their
 
 Cells
 
-Shown on AGP; yellow lines. Inside and outside the outlines differ little in every channel (they cover 79% of the image), so only your eyes can tell whether they fit. Look in the other channels too.
+Shown on AGP; magenta lines. Inside and outside the outlines differ little in every channel (they cover 79% of the image), so only your eyes can tell whether they fit. Look in the other channels too.
 
 AGP20 µm
 
-DMSO field_05.tif · Cells on AGP · grey range 2,413 to 18,589
+DMSO field_05.tif · Cells on AGP · intensity display range 2,413 to 18,589
 
 AGP20 µm
 
-FK-866 field_01.tif · Cells on AGP · grey range 786 to 14,892
+FK-866 field_01.tif · Cells on AGP · intensity display range 786 to 14,892
 
 **Legend: Segmentation of Cells in one image of each condition**
 
@@ -2152,19 +2152,19 @@ Look for Cells that are merged, split, missing or outlined on the background. If
 
 For a figure legend
 
-Segmentation of Cells in one image of each condition. The AGP channel is displayed. Images are displayed in this order: DMSO, FK-866. The yellow lines highlight the outlines of Cells. The intensity display range was adjusted for each image (2,413 to 18,589; 786 to 14,892). Scale bar: 20 µm.
+Segmentation of Cells in one image of each condition. The AGP channel is displayed. Images are displayed in this order: DMSO, FK-866. The magenta lines highlight the outlines of Cells. The intensity display range was adjusted for each image (2,413 to 18,589; 786 to 14,892). Scale bar: 20 µm.
 
 Nuclei
 
-Shown on DNA, where inside and outside the outlines differ most; yellow lines.
+Shown on DNA, where inside and outside the outlines differ most; magenta lines.
 
 DNA20 µm
 
-DMSO field_05.tif · Nuclei on DNA · grey range 883 to 20,913
+DMSO field_05.tif · Nuclei on DNA · intensity display range 883 to 20,913
 
 DNA20 µm
 
-FK-866 field_01.tif · Nuclei on DNA · grey range 455 to 22,580
+FK-866 field_01.tif · Nuclei on DNA · intensity display range 455 to 22,580
 
 **Legend: Segmentation of Nuclei in one image of each condition**
 
@@ -2174,7 +2174,7 @@ Look for Nuclei that are merged, split, missing or outlined on the background. I
 
 For a figure legend
 
-Segmentation of Nuclei in one image of each condition. The DNA channel is displayed. Images are displayed in this order: DMSO, FK-866. The yellow lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (883 to 20,913; 455 to 22,580). Scale bar: 20 µm.
+Segmentation of Nuclei in one image of each condition. The DNA channel is displayed. Images are displayed in this order: DMSO, FK-866. The magenta lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (883 to 20,913; 455 to 22,580). Scale bar: 20 µm.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -2184,27 +2184,27 @@ This assumes: each mask has the name of its own image, and most masks of a type 
 
 AGP20 µm
 
-DMSO field_06.tif · Cells on AGP · the image these outlines follow least · grey range 1,360 to 13,565
+DMSO field_06.tif · Cells on AGP · the image these outlines follow least · intensity display range 1,360 to 13,565
 
 DNA20 µm
 
-FK-866 field_03.tif · Nuclei on DNA · the image these outlines follow least · grey range 866 to 44,914
+FK-866 field_03.tif · Nuclei on DNA · the image these outlines follow least · intensity display range 866 to 44,914
 
 AGP20 µm
 
-DMSO field_03.tif · Cells on AGP · grey range 1,269 to 16,706
+DMSO field_03.tif · Cells on AGP · intensity display range 1,269 to 16,706
 
 DNA20 µm
 
-DMSO field_03.tif · Nuclei on DNA · grey range 604 to 21,489
+DMSO field_03.tif · Nuclei on DNA · intensity display range 604 to 21,489
 
 AGP20 µm
 
-FK-866 field_04.tif · Cells on AGP · grey range 1,185 to 11,334
+FK-866 field_04.tif · Cells on AGP · intensity display range 1,185 to 11,334
 
 DNA20 µm
 
-FK-866 field_04.tif · Nuclei on DNA · grey range 642 to 23,556
+FK-866 field_04.tif · Nuclei on DNA · intensity display range 642 to 23,556
 
 **Legend: The image these outlines follow least, and more images**
 
@@ -2214,7 +2214,7 @@ The middle of each image is shown, or the part around the nearest object where t
 
 For a figure legend
 
-The image these outlines follow least, and more images. The AGP and DNA channels are displayed. Images are displayed in this order: DMSO (AGP, Cells), FK-866 (DNA, Nuclei), DMSO (AGP, Cells), DMSO (DNA, Nuclei), FK-866 (AGP, Cells), FK-866 (DNA, Nuclei). The yellow lines highlight the outlines of Cells. The yellow lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (1,360 to 13,565; 866 to 44,914; 1,269 to 16,706; 604 to 21,489; 1,185 to 11,334; 642 to 23,556). Scale bar: 20 µm.
+The image these outlines follow least, and more images. The AGP and DNA channels are displayed. Images are displayed in this order: DMSO (AGP, Cells), FK-866 (DNA, Nuclei), DMSO (AGP, Cells), DMSO (DNA, Nuclei), FK-866 (AGP, Cells), FK-866 (DNA, Nuclei). The magenta lines highlight the outlines of Cells. The magenta lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (1,360 to 13,565; 866 to 44,914; 1,269 to 16,706; 604 to 21,489; 1,185 to 11,334; 642 to 23,556). Scale bar: 20 µm.
 
 **Dig into the numbers: every mask against every channel**
 
@@ -2258,10 +2258,6 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 - Looked for and not found: an image without outlines, and a condition with missing outlines (12 of 12 images).
 
-- Outlines of Cells in the middle image (lowest to highest): DMSO 50 (43 to 54); FK-866 21 (19 to 39); the border cuts 32 % of them.
-
-- Outlines of Nuclei in the middle image (lowest to highest): DMSO about 42 (40 to 48); FK-866 19 (18 to 32); the border cuts 16 % of them.
-
 - Not assessed: missing outlines in Cells in DMSO (fewer than 5 images can be used there); an unusual number of outlines (too few images in each biological repeat to compare one with the others); merged and split objects.
 
 Cells
@@ -2272,7 +2268,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the middle image of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
+About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the median of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
 
 For a figure legend
 
@@ -2298,7 +2294,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the middle image of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
+About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the median of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
 
 For a figure legend
 
@@ -2320,6 +2316,10 @@ This assumes: each outline is one object, and a stain covers about as much beyon
 
 **Details**
 
+- Outlines of Cells in an image, median (lowest to highest): DMSO 50 (43 to 54); FK-866 21 (19 to 39); the border cuts 32 % of them.
+
+- Outlines of Nuclei in an image, median (lowest to highest): DMSO about 42 (40 to 48); FK-866 19 (18 to 32); the border cuts 16 % of them.
+
 **Dig into the numbers: outlines in each condition**
 
 condition | Cells per image | Nuclei per image
@@ -2328,13 +2328,13 @@ DMSO | 50 (43 to 54) | about 42 (40 to 48)
 
 FK-866 | 21 (19 to 39) | 19 (18 to 32)
 
-Per image: the middle image; in brackets, the lowest and the highest.
+Per image: the median; in brackets, the lowest and the highest.
 
 **How the outlines are counted**
 
-- Cells: whole outlines in the middle image: DMSO about 33, FK-866 15 (single images: 13 to 36); in the middle image the border cuts 32 % of them
+- Cells: whole outlines in an image, median: DMSO about 33, FK-866 15 (single images: 13 to 36); the border cuts a median of 32 % of them
 
-- Nuclei: whole outlines in the middle image: DMSO 36, FK-866 17 (single images: 16 to 39); in the middle image the border cuts 16 % of them
+- Nuclei: whole outlines in an image, median: DMSO 36, FK-866 17 (single images: 16 to 39); the border cuts a median of 16 % of them
 
 How outlines are counted: one per label of the mask file. An outline that touches the image border is cut, not whole. One in several pieces is one outline. Every one counts, however small: specks left by the segmentation count too, so an image that really has few can be missed.
 

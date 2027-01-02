@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from math import prod
+from math import pi, prod, sqrt
 from statistics import median
 
 from .image_checks import image_checks
@@ -25,7 +25,9 @@ MISSING, EMPTY, NUMBER = "missing", "empty", "number"
 """Why a picture is shown: outlines that may be missing in a condition, an image without any, an
 image with an unusual number."""
 SIDE = 600
-"""The long side of a picture in pixels at most: the whole image is shown, not its middle."""
+"""The long side of a picture in pixels at most: the whole image, unless its objects are small."""
+SMALL = 10
+"""Pixels across a typical object on a picture of the whole image: below, its middle is shown."""
 
 
 @dataclass(frozen=True)
@@ -96,8 +98,23 @@ def picture_key(mask: str, beside: bool = False) -> str:
     return f"outline-{mask}" + ("-beside" if beside else "")
 
 
-def _shot(inputs: PageInputs, mask: str, entry: FileEntry, beside: bool) -> Shot:
-    """Return the picture of one image: whole, or its middle when it is very large."""
+def _small(inputs: PageInputs, mask: str, paths: Collection[str]) -> bool:
+    """Return whether the objects would be too small to see on a picture of a whole image."""
+    counted = {c.name: c.objects for c in object_counts(inputs)[0]}[mask]
+    shapes = {f.relative_path: sorted(f.shape or (0,))[-2:] for f in inputs.manifest.files}
+    across = [
+        2 * sqrt(i.covered * prod(shapes[i.path]) / counted[i.path] / pi)
+        * min(1, SIDE / max(shapes[i.path]))
+        for i in inputs.follows.of(mask)
+        if i.path in paths and counted.get(i.path)
+    ]  # fmt: skip
+    return bool(across) and min(across) < SMALL
+
+
+def _shot(
+    inputs: PageInputs, mask: str, entry: FileEntry, beside: bool, small: bool = False
+) -> Shot:
+    """Return the picture of one image: whole, or its middle for small objects or a large image."""
     channels, _ = mask_channel(inputs, mask, entry)
     unit, path = picture_key(mask), entry.relative_path
     return Shot(
@@ -106,7 +123,7 @@ def _shot(inputs: PageInputs, mask: str, entry: FileEntry, beside: bool) -> Shot
         channels,
         unit if len(channels) == 1 else "",
         (drawn_mask(inputs, mask, path),),
-        centre=prod(sorted(entry.shape or (0,))[-2:]) > LARGE_PLANE,
+        centre=small or prod(sorted(entry.shape or (0,))[-2:]) > LARGE_PLANE,
         side=SIDE,
         unit=unit,
     )
@@ -120,10 +137,11 @@ def outline_shots(inputs: PageInputs) -> list[Shot]:
         [],
     )
     for mask, pair in outline_pairs(inputs).items():
+        small = _small(inputs, mask, {pair.named, pair.beside} - {None})
         for path, beside in ((pair.named, False), (pair.beside, True)):
             if path is None or (mask, path) not in files or entries[path].image_kind == VOLUME:
                 continue
-            found.append(_shot(inputs, mask, entries[path], beside))
+            found.append(_shot(inputs, mask, entries[path], beside, small))
     return found
 
 

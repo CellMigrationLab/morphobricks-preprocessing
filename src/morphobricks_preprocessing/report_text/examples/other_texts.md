@@ -589,11 +589,11 @@ The number of outlines per image, and images with few of them.
 - `expected_more`: (if you expected more, check that each object has its own label)
 - `without_checked_mask`: . 3 images without a checked mask not counted
 - `not_counted`: [name]: outlines not counted, [why]
-- `few_border_share`: (in the middle image it cuts [cut_share] of them)
+- `few_border_share`: (it cuts a median of [cut_share] of them)
 - `few_cut`: [name]: in 3 of these images, the border cuts so many outlines that fewer than [limit] are whole[also]. There the border is the likely cause, not missed [name].
 - `few_sizes`: The images differ in size, and a smaller image can hold fewer [names].
 - `few_border`: Where the image border cuts most outlines, larger or stitched images would show more whole ones. A cut outline still gives brightness; its size and shape are those of a part only.
-- `how_counted_times`: In a film, each time point is counted; the middle value is used.
+- `how_counted_times`: In a film, each time point is counted; the median is used.
 
 ## order.toml
 
@@ -629,10 +629,11 @@ What the sections on the objects and on the tissue show.
 - `strip_few`: Red circles: images whose number of outlines is unlike the others. Point at one to see it.
 - `ratio`: bright area / outlined area, [mask] on [channel]
 - `ratio_no_limit`: No limit is drawn: in no condition do the outlines cover the stain, so none can be compared with it.
+- `pictures_middle`: The middle of each image is shown, enlarged.
 - `number`: An unusual number of outlines
 - `tissue_range.2`: Tissue covers [low] of the image.
 - `never_checked`: Missing outlines cannot be checked in any condition for [never].
-- `usual_many`: Outlines of [name] in the middle image of a condition: [low] to [high]
+- `usual_many`: Outlines of [name] in an image, median of a condition: [low] to [high]
 
 ## outlines.toml
 

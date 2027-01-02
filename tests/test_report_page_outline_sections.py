@@ -9,14 +9,15 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from morphobricks_preprocessing._report_text import texts
 from morphobricks_preprocessing.mask_pairs import PAIR_COUNTS
 from morphobricks_preprocessing.report_page_card import unchecked_part
 from morphobricks_preprocessing.report_page_mask_shots import EACH as MOST
-from morphobricks_preprocessing.report_page_mask_shots import TYPICAL, mask_shots
-from morphobricks_preprocessing.report_page_model import About, Action
+from morphobricks_preprocessing.report_page_mask_shots import TYPICAL, mark_of, mask_shots
+from morphobricks_preprocessing.report_page_model import About, Action, DrawnMask, Shot
 from morphobricks_preprocessing.report_page_more import files_part
 from morphobricks_preprocessing.report_page_objects import object_counts
 from morphobricks_preprocessing.report_page_outline_figures import panels
@@ -179,3 +180,14 @@ def test_every_output_file_says_what_it_holds(inputs):
     part = files_part(inputs, sorted(names))
     assert "made with morphobricks-preprocessing" in " ".join(part.answer)
     assert holds["image_qc_csv"] in part.details
+
+
+def test_the_line_is_as_thick_as_the_picture_allows_and_thin_on_small_objects():
+    def width(size, across):
+        rows, columns = np.ogrid[:size, :size]
+        disc = (rows - size // 2) ** 2 + (columns - size // 2) ** 2 <= (across / 2) ** 2
+        return mark_of(shot, shot.masks[0], disc.astype(np.uint16)).width
+
+    shot = Shot("x", "x", ("DNA",), masks=(DrawnMask("Nuclei", "m", False),))
+    assert [width(size, size // 4) for size in (200, 600, 1080)] == [2, 3, 6]
+    assert width(600, 7) == 2

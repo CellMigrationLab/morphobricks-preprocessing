@@ -20,11 +20,10 @@ from morphobricks_preprocessing.axes import AxisMapping
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.content_memo import REUSE, ContentMemo
 from morphobricks_preprocessing.discovery_report import REPORT_HTML_FILENAME
-from morphobricks_preprocessing.inspection_display import box_grid, read_shown
+from morphobricks_preprocessing.inspection_display import box_grid, lines, read_shown
 from morphobricks_preprocessing.planes import PlaneMemoryError
-from morphobricks_preprocessing.preview_render import outline
 from morphobricks_preprocessing.report_page_gallery import Shown, picture_html
-from morphobricks_preprocessing.report_page_mask_shots import mask_shots
+from morphobricks_preprocessing.report_page_mask_shots import OUTLINES, mask_shots
 from morphobricks_preprocessing.report_page_model import (
     CHECKED,
     NO_LONGER,
@@ -78,7 +77,7 @@ def test_each_condition_is_shown_with_its_mask_outlines(run, inputs):
         ]
         assert found.png != plain.png
     page = render_page(replace(inputs, pictures=shown), ())
-    assert "Do the masks belong to these images?" in page and "; yellow lines." in page
+    assert "Do the masks belong to these images?" in page and "; magenta lines." in page
 
 
 def test_the_run_writes_the_pictures_into_its_page(run):
@@ -108,7 +107,7 @@ def test_a_region_is_tinted_outside_and_objects_are_outlined():
     grey = seen["Tissue"][2:6, 2:6]
     assert (grey[..., 0] == grey[..., 2]).all()  # inside: untouched grey
     assert (seen["Tissue"][0:2, :, 2] > seen["Tissue"][0:2, :, 0]).all()  # outside: blue
-    assert tuple(seen["Cells"][2, 2]) == pictures.OUTLINES[0]
+    assert tuple(seen["Cells"][0, 3]) == OUTLINES["magenta"]
 
 
 def drawn_by(monkeypatch):
@@ -140,8 +139,8 @@ def test_outlines_lie_exactly_on_the_plane_and_crop_shown(tmp_path, monkeypatch,
     assert shown.png is not None, shown.reason
     plane = labels.reshape(-1, 700, 900)[0]  # a time series is shown at its first time
     middle = plane[175:525, 275:625]  # half of the short side, around the middle
-    yellow = (seen[0] == pictures.OUTLINES[0]).all(axis=2)
-    assert yellow.any() and np.array_equal(yellow, outline(middle))
+    magenta = (seen[0] == OUTLINES["magenta"]).all(axis=2)
+    assert magenta.any() and np.array_equal(magenta, lines(middle, 2)[0])
 
 
 def shown_masks(found, named=frozenset()):
@@ -149,7 +148,7 @@ def shown_masks(found, named=frozenset()):
     return [(m.mask_id, m.condition, m.shot.masks[0].colour) for m in mask_shots(found, set(named))]
 
 
-def test_a_mask_shown_alone_is_yellow_in_every_condition(inputs):
+def test_a_mask_shown_alone_is_magenta_in_every_condition(inputs):
     first, second = sorted({f.labels[0] for f in inputs.manifest.files})
     images = {f.labels[0]: f.relative_path for f in inputs.manifest.files}
     page = MaskPage(
@@ -168,8 +167,8 @@ def test_a_mask_shown_alone_is_yellow_in_every_condition(inputs):
     }
     shown = {m.shot.key: Picture(m.shot, png=b"x") for m in mask_shots(found, set())}
     body = section_of(replace(found, pictures=shown), "masks")
-    assert "yellow lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[0]
-    assert "yellow lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[1]
+    assert "magenta lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[0]
+    assert "magenta lines" in body.split('<h4 class="panel-name">Nuclei</h4>')[1]
     only = replace(page, files=page.files[:1])
     found = replace(inputs, masks=only, pictures=shown)
     assert shown_masks(found) == [("Cells", first, 0)]

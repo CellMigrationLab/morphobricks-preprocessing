@@ -349,7 +349,7 @@ PLOTLY_SCRIPT = r"""
       traces.push({ type: 'scatter', mode: 'lines', y: [value, value], cliponaxis: false,
         x: [Math.min.apply(null, mine) - 0.45, Math.max.apply(null, mine) + 0.45],
         line: { color: t.text, width: 3 },
-        hovertemplate: escape(spec.conditions[ci].name) + ', middle image: ' + value +
+        hovertemplate: escape(spec.conditions[ci].name) + ', median: ' + value +
           '<extra></extra>' });
     });
     // A log axis: 1, 2 and 5 of each power, written in full (Plotly alone writes 9 8 7 ...).

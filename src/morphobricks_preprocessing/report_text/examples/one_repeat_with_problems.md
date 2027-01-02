@@ -24,11 +24,11 @@ Merged image field_0.ome.tif · intensity display range set for each channel
 
 DNA20 µm
 
-DNA field_0.ome.tif · grey range 184 to 3,509
+DNA field_0.ome.tif · intensity display range 184 to 3,509
 
 Actin20 µm
 
-Actin field_0.ome.tif · grey range 185 to 1,225
+Actin field_0.ome.tif · intensity display range 185 to 1,225
 
 **Legend: Representative image of the DMSO condition**
 
@@ -206,11 +206,11 @@ height × width (pixels) | pixel size X | from | pixel size Y | from | images
 
 DNA20 µm
 
-DNA field_1.ome.tif · grey range 184 to 3,607
+DNA field_1.ome.tif · intensity display range 184 to 3,607
 
 Actin20 µm
 
-Actin field_1.ome.tif · grey range 445 to 1,457
+Actin field_1.ome.tif · intensity display range 445 to 1,457
 
 **Legend: Representative image of the drug condition**
 
@@ -520,11 +520,11 @@ day1 | Actin | 15 | 1.00 | not judged | -
 
 Actin20 µm
 
-The least sharp image field_6.ome.tif · Actin: 94 % of the usual sharpness · grey range 445 to 1,481
+The least sharp image field_6.ome.tif · Actin: 94 % of the usual sharpness · intensity display range 445 to 1,481
 
 Actin20 µm
 
-A typical one of the same repeat field_0.ome.tif · drug, day1 · grey range 445 to 1,481
+A typical one of the same repeat field_0.ome.tif · drug, day1 · intensity display range 445 to 1,481
 
 **Legend: The least sharp image**
 
@@ -986,11 +986,11 @@ Data of all the measures (CSV)
 
 DNA20 µm
 
-Look at this one first field_3.ome.tif · saturated, in red: 100 % of the signal · grey range 184 to 3,585
+Look at this one first field_3.ome.tif · saturated, in red: 100 % of the signal · intensity display range 184 to 3,585
 
 DNA
 
-A typical one of the same repeat field_5.ome.tif · DMSO, day1 · grey range 184 to 3,585 · no scale bar: pixel size not known
+A typical one of the same repeat field_5.ome.tif · DMSO, day1 · intensity display range 184 to 3,585 · no scale bar: pixel size not known
 
 **Legend: Images with a signal that is cut off**
 
@@ -1044,27 +1044,27 @@ DNA | 65,535 | DMSO/day1/field_3.ome.tif | 1,386
 
 DNA20 µm
 
-Look at this one first field_2.ome.tif · DNA brightest pixels 0.06×; stands out in unevenness, amount of stain, contrast, texture, brightness · grey range 184 to 3,585 · dim on the grey range it shares: a weak signal can still look black here
+Look at this one first field_2.ome.tif · DNA brightest pixels 0.06×; stands out in unevenness, amount of stain, contrast, texture, brightness · intensity display range 184 to 3,585 · dim on the grey range it shares: a weak signal can still look black here
 
 DNA
 
-A typical one of the same repeat field_5.ome.tif · DMSO, day1 · grey range 184 to 3,585 · no scale bar: pixel size not known
+A typical one of the same repeat field_5.ome.tif · DMSO, day1 · intensity display range 184 to 3,585 · no scale bar: pixel size not known
 
 Actin20 µm
 
-Number 2 field_4.ome.tif · Actin middle brightness no ratio: a value is 0 or below; stands out in unevenness, contrast, texture, brightness · grey range 445 to 1,481
+Number 2 field_4.ome.tif · Actin middle brightness no ratio: a value is 0 or below; stands out in unevenness, contrast, texture, brightness · intensity display range 445 to 1,481
 
 Actin20 µm
 
-A typical one of the same repeat field_0.ome.tif · drug, day1 · grey range 445 to 1,481
+A typical one of the same repeat field_0.ome.tif · drug, day1 · intensity display range 445 to 1,481
 
 DNA20 µm
 
-Number 3 field_3.ome.tif · DNA brightest pixels at least 19×; stands out in unevenness, contrast, texture, brightness · grey range 184 to 3,585
+Number 3 field_3.ome.tif · DNA brightest pixels at least 19×; stands out in unevenness, contrast, texture, brightness · intensity display range 184 to 3,585
 
 Actin20 µm
 
-Number 4 field_7.ome.tif · stands out in unevenness, contrast, brightness, most in Actin · grey range 445 to 1,481
+Number 4 field_7.ome.tif · stands out in unevenness, contrast, brightness, most in Actin · intensity display range 445 to 1,481
 
 **Legend: Images unlike the others of their biological repeat**
 
@@ -1362,11 +1362,11 @@ Data of all the measures (CSV)
 
 Actin20 µm
 
-DMSO, day1, DMSO/day1/field_1.ome.tif field_1.ome.tif · the same file · grey range 185 to 1,233
+DMSO, day1, DMSO/day1/field_1.ome.tif field_1.ome.tif · the same file · intensity display range 185 to 1,233
 
 Actin20 µm
 
-drug, day1, drug/day1/field_7.ome.tif field_7.ome.tif · grey range 185 to 1,233
+drug, day1, drug/day1/field_7.ome.tif field_7.ome.tif · intensity display range 185 to 1,233
 
 **Legend: Two images that may show the same field, side by side**
 
@@ -1408,23 +1408,23 @@ How the same field is looked for: images of one pixel size are compared by their
 
 Cells ⚠
 
-Shown on Actin, where inside and outside the outlines differ most; yellow lines.
+Shown on Actin, where inside and outside the outlines differ most; magenta lines.
 
 Actin20 µm
 
-DMSO field_2.ome.tif · Cells on Actin · no channel clearly differs inside these outlines · grey range 184 to 215
+DMSO field_2.ome.tif · Cells on Actin · no channel clearly differs inside these outlines · intensity display range 184 to 215
 
 Actin20 µm
 
-drug field_7.ome.tif · Cells on Actin · no channel clearly differs inside these outlines · grey range 185 to 1,233
+drug field_7.ome.tif · Cells on Actin · no channel clearly differs inside these outlines · intensity display range 185 to 1,233
 
 Actin20 µm
 
-DMSO field_0.ome.tif · Cells on Actin · grey range 185 to 1,225
+DMSO field_0.ome.tif · Cells on Actin · intensity display range 185 to 1,225
 
 Actin20 µm
 
-drug field_1.ome.tif · Cells on Actin · grey range 445 to 1,457
+drug field_1.ome.tif · Cells on Actin · intensity display range 445 to 1,457
 
 **Legend: Segmentation of Cells in the images a check names, then in one image of each condition**
 
@@ -1434,27 +1434,27 @@ Look for Cells that are merged, split, missing or outlined on the background. If
 
 For a figure legend
 
-Segmentation of Cells in the images a check names, then in one image of each condition. The Actin channel is displayed. Images are displayed in this order: DMSO, drug, DMSO, drug. The yellow lines highlight the outlines of Cells. The intensity display range was adjusted for each image (184 to 215; 185 to 1,233; 185 to 1,225; 445 to 1,457). Scale bar: 20 µm.
+Segmentation of Cells in the images a check names, then in one image of each condition. The Actin channel is displayed. Images are displayed in this order: DMSO, drug, DMSO, drug. The magenta lines highlight the outlines of Cells. The intensity display range was adjusted for each image (184 to 215; 185 to 1,233; 185 to 1,225; 445 to 1,457). Scale bar: 20 µm.
 
 Nuclei ⚠
 
-Shown on DNA, where inside and outside the outlines differ most; yellow lines.
+Shown on DNA, where inside and outside the outlines differ most; magenta lines.
 
 DNA20 µm
 
-DMSO field_2.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · grey range 184 to 215
+DMSO field_2.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · intensity display range 184 to 215
 
 DNA20 µm
 
-DMSO field_6.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · grey range 184 to 3,620
+DMSO field_6.ome.tif · Nuclei on DNA · no channel clearly differs inside these outlines · intensity display range 184 to 3,620
 
 DNA20 µm
 
-DMSO field_0.ome.tif · Nuclei on DNA · grey range 184 to 3,509
+DMSO field_0.ome.tif · Nuclei on DNA · intensity display range 184 to 3,509
 
 DNA20 µm
 
-drug field_1.ome.tif · Nuclei on DNA · grey range 184 to 3,607
+drug field_1.ome.tif · Nuclei on DNA · intensity display range 184 to 3,607
 
 **Legend: Segmentation of Nuclei in the images a check names, then in one image of each condition**
 
@@ -1464,7 +1464,7 @@ Look for Nuclei that are merged, split, missing or outlined on the background. I
 
 For a figure legend
 
-Segmentation of Nuclei in the images a check names, then in one image of each condition. The DNA channel is displayed. Images are displayed in this order: DMSO, DMSO, DMSO, drug. The yellow lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (184 to 215; 184 to 3,620; 184 to 3,509; 184 to 3,607). Scale bar: 20 µm.
+Segmentation of Nuclei in the images a check names, then in one image of each condition. The DNA channel is displayed. Images are displayed in this order: DMSO, DMSO, DMSO, drug. The magenta lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (184 to 215; 184 to 3,620; 184 to 3,509; 184 to 3,607). Scale bar: 20 µm.
 
 ### What to do
 
@@ -1504,23 +1504,23 @@ Seen by comparing the pixels inside and outside the outlines in every channel. I
 
 Actin20 µm
 
-drug field_6.ome.tif · Cells on Actin · the image these outlines follow least · grey range 445 to 1,483
+drug field_6.ome.tif · Cells on Actin · the image these outlines follow least · intensity display range 445 to 1,483
 
 Actin
 
-DMSO field_5.ome.tif · Cells on Actin · grey range 184 to 1,242 · no scale bar: pixel size not known
+DMSO field_5.ome.tif · Cells on Actin · intensity display range 184 to 1,242 · no scale bar: pixel size not known
 
 DNA
 
-DMSO field_5.ome.tif · Nuclei on DNA · grey range 184 to 3,585 · no scale bar: pixel size not known
+DMSO field_5.ome.tif · Nuclei on DNA · intensity display range 184 to 3,585 · no scale bar: pixel size not known
 
 Actin
 
-drug field_5.ome.tif · Cells on Actin · grey range 445 to 1,497 · no scale bar: pixel size not known
+drug field_5.ome.tif · Cells on Actin · intensity display range 445 to 1,497 · no scale bar: pixel size not known
 
 DNA
 
-drug field_5.ome.tif · Nuclei on DNA · grey range 185 to 3,672 · no scale bar: pixel size not known
+drug field_5.ome.tif · Nuclei on DNA · intensity display range 185 to 3,672 · no scale bar: pixel size not known
 
 **Legend: The image these outlines follow least, and more images**
 
@@ -1530,7 +1530,7 @@ The middle of each image is shown, or the part around the nearest object where t
 
 For a figure legend
 
-The image these outlines follow least, and more images. The Actin and DNA channels are displayed. Images are displayed in this order: drug (Actin, Cells), DMSO (Actin, Cells), DMSO (DNA, Nuclei), drug (Actin, Cells), drug (DNA, Nuclei). The yellow lines highlight the outlines of Cells. The yellow lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (445 to 1,483; 184 to 1,242; 184 to 3,585; 445 to 1,497; 185 to 3,672). Scale bar: 20 µm. Images without a scale bar have no known pixel size.
+The image these outlines follow least, and more images. The Actin and DNA channels are displayed. Images are displayed in this order: drug (Actin, Cells), DMSO (Actin, Cells), DMSO (DNA, Nuclei), drug (Actin, Cells), drug (DNA, Nuclei). The magenta lines highlight the outlines of Cells. The magenta lines highlight the outlines of Nuclei. The intensity display range was adjusted for each image (445 to 1,483; 184 to 1,242; 184 to 3,585; 445 to 1,497; 185 to 3,672). Scale bar: 20 µm. Images without a scale bar have no known pixel size.
 
 **Dig into the numbers: every mask against every channel**
 
@@ -1572,31 +1572,27 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 - Cells: the bright area is 3.0 times the outlined area in drug. The limit is 1.5 (lowest condition: DMSO, 1.0).
 
-- Outlines of Cells in the middle image (lowest to highest): DMSO 9; drug 3; the border cuts 33 % of them.
-
-- Outlines of Nuclei in the middle image (lowest to highest): DMSO 9; drug 9.
-
 - Not assessed: merged and split objects.
 
 Cells ⚠
 
 Actin20 µm
 
-drug field_1.ome.tif · Cells on Actin · bright area / outlined area: 3.0 · grey range 185 to 1,457
+drug field_1.ome.tif · Cells on Actin · bright area / outlined area: 3.0 · intensity display range 185 to 1,457
 
 Actin20 µm
 
-DMSO field_0.ome.tif · Cells on Actin · bright area / outlined area: 1.0 · grey range 185 to 1,457
+DMSO field_0.ome.tif · Cells on Actin · bright area / outlined area: 1.0 · intensity display range 185 to 1,457
 
 **Legend: Segmentation of Cells**
 
 How to read this
 
-The image whose value is the middle one of the condition named, beside that of the condition with the lowest value. Look for bright objects without a line around them. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
+The image whose value is nearest to the median of the condition named, beside that of the condition with the lowest median. Look for bright objects without a line around them. Pictures of one channel share one display range, so their intensities can be compared by eye. Orange frame: an image that a check names.
 
 For a figure legend
 
-Segmentation of Cells. The Actin channel is displayed. Images are displayed in this order: drug; DMSO. The yellow lines highlight the outlines of Cells. The intensity display range is 185 to 1,457 for all images. Scale bar: 20 µm.
+Segmentation of Cells. The Actin channel is displayed. Images are displayed in this order: drug; DMSO. The magenta lines highlight the outlines of Cells. The intensity display range is 185 to 1,457 for all images. Scale bar: 20 µm.
 
 This figure needs JavaScript; its numbers are in the table below it.
 
@@ -1604,7 +1600,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the middle image of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
+About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the median of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
 
 For a figure legend
 
@@ -1630,7 +1626,7 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the middle image of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
+About 1: the outlines cover the stain. Higher: the stain covers more of the image than the outlines do. The black line is the median of a condition. A condition is named when its black line is at the dashed line (1.5) or above. No statistical test was performed.
 
 For a figure legend
 
@@ -1672,7 +1668,7 @@ What to do next
 
 - If every object has its outline, something else is bright (debris, haze, another structure): keep the masks.
 
-### Bright area divided by outlined area, in the middle image
+### Bright area divided by outlined area, median of the images
 
 condition | Cells, on Actin | Nuclei, on DNA | result
 
@@ -1682,6 +1678,10 @@ drug | 3.0 (7 of 8 images) | 1.0 (7 of 8 images) | please check
 
 About 1: the outlines cover the stain. Please check: the bright area is at least 1.5 times the outlined area, and this ratio is at least 1.5 times that of the lowest condition. No warning: under this limit, so a smaller part of the objects can still be without an outline. In brackets: how many images could be used. The bright area is the part of the image above its own threshold. Not used: films, Z-stacks, very large images, images in which the stain does not stand out clearly from the background, and outlines that do not follow it.
 
+- Outlines of Cells in an image, median (lowest to highest): DMSO 9; drug 3; the border cuts 33 % of them.
+
+- Outlines of Nuclei in an image, median (lowest to highest): DMSO 9; drug 9.
+
 **Dig into the numbers: outlines in each condition**
 
 condition | Cells per image | Nuclei per image | outlines
@@ -1690,15 +1690,15 @@ DMSO | 9 | 9 | the outlines of Cells, Nuclei may be wrong in 2 images
 
 drug | 3 | 9 | many Cells may have no outline; the outlines of Cells, Nuclei may be wrong in 1 image
 
-Per image: the middle image; in brackets, the lowest and the highest.
+Per image: the median; in brackets, the lowest and the highest.
 
 “No warning” in the table is about the outlines only: a condition can have another finding, such as its background.
 
 **How the outlines are counted**
 
-- Cells: whole outlines in the middle image: DMSO 5, drug 2 (single images: 1 to 8); in the middle image the border cuts 33 % of them
+- Cells: whole outlines in an image, median: DMSO 5, drug 2 (single images: 1 to 8); the border cuts a median of 33 % of them
 
-- Nuclei: whole outlines in the middle image: DMSO 9, drug about 8 (single images: 7 to 9); the image border cuts some outlines, but usually none in an image
+- Nuclei: whole outlines in an image, median: DMSO 9, drug about 8 (single images: 7 to 9); the image border cuts some outlines, but usually none in an image
 
 How outlines are counted: one per label of the mask file. An outline that touches the image border is cut, not whole. One in several pieces is one outline. Every one counts, however small: specks left by the segmentation count too, so an image that really has few can be missed.
 

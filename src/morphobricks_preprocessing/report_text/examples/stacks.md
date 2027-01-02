@@ -22,11 +22,11 @@ drug | 2 | 2 | 2 | 6
 
 Tubulin20 µm
 
-One slice stack_5.ome.tif · Tubulin · grey range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_5.ome.tif · Tubulin · intensity display range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_5.ome.tif · Tubulin · grey range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_5.ome.tif · Tubulin · intensity display range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 **Legend: Representative Z-stack of the DMSO condition**
 
@@ -594,121 +594,121 @@ DMSO/day3/stack_5.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_5.ome.tif · grey range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_5.ome.tif · intensity display range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_5.ome.tif · grey range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_5.ome.tif · intensity display range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 drug/day2/stack_4.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_4.ome.tif · grey range 185 to 773 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_4.ome.tif · intensity display range 185 to 773 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_4.ome.tif · grey range 191 to 1,622 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_4.ome.tif · intensity display range 191 to 1,622 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 DMSO/day1/stack_0.ome.tif Tubulin
 
 Tubulin
 
-One slice stack_0.ome.tif · grey range 184 to 757 · no scale bar: pixel size not known · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_0.ome.tif · intensity display range 184 to 757 · no scale bar: pixel size not known · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin
 
-Maximum projection stack_0.ome.tif · grey range 192 to 1,585 · no scale bar: pixel size not known · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_0.ome.tif · intensity display range 192 to 1,585 · no scale bar: pixel size not known · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 DMSO/day1/stack_3.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_3.ome.tif · grey range 185 to 839 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. No labelled pixels. For orientation only.
+One slice stack_3.ome.tif · intensity display range 185 to 839 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. No labelled pixels. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_3.ome.tif · grey range 191 to 1,788 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_3.ome.tif · intensity display range 191 to 1,788 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 DMSO/day2/stack_1.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_1.ome.tif · grey range 185 to 742 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_1.ome.tif · intensity display range 185 to 742 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_1.ome.tif · grey range 191 to 1,545 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_1.ome.tif · intensity display range 191 to 1,545 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 DMSO/day2/stack_4.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_4.ome.tif · grey range 185 to 770 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_4.ome.tif · intensity display range 185 to 770 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_4.ome.tif · grey range 191 to 1,620 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_4.ome.tif · intensity display range 191 to 1,620 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 DMSO/day3/stack_2.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_2.ome.tif · grey range 185 to 777 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_2.ome.tif · intensity display range 185 to 777 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_2.ome.tif · grey range 191 to 1,635 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_2.ome.tif · intensity display range 191 to 1,635 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 drug/day1/stack_0.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_0.ome.tif · grey range 184 to 757 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_0.ome.tif · intensity display range 184 to 757 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_0.ome.tif · grey range 192 to 1,586 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_0.ome.tif · intensity display range 192 to 1,586 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 drug/day1/stack_3.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_3.ome.tif · grey range 185 to 838 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_3.ome.tif · intensity display range 185 to 838 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_3.ome.tif · grey range 192 to 1,788 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_3.ome.tif · intensity display range 192 to 1,788 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 drug/day2/stack_1.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_1.ome.tif · grey range 185 to 742 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_1.ome.tif · intensity display range 185 to 742 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_1.ome.tif · grey range 191 to 1,545 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_1.ome.tif · intensity display range 191 to 1,545 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 drug/day3/stack_2.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_2.ome.tif · grey range 185 to 777 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_2.ome.tif · intensity display range 185 to 777 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_2.ome.tif · grey range 185 to 1,921 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_2.ome.tif · intensity display range 185 to 1,921 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 drug/day3/stack_5.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_5.ome.tif · grey range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_5.ome.tif · intensity display range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_5.ome.tif · grey range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_5.ome.tif · intensity display range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 **Legend: Images of the Z-stacks**
 
@@ -752,8 +752,6 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 - Objects cut by the first or last slice: Cells, 9 of 99.
 
-- Outlines of Cells in the middle image (lowest to highest): DMSO 9 (0 to 9); drug 9.
-
 - Not assessed: missing outlines in Cells in every condition (fewer than 5 images can be used there); an unusual number of outlines (no value to compare); merged and split objects.
 
 No plot of the bright area for this mask. It needs several images with one slice and one time point, a clear stain, and outlines that follow the stain.
@@ -794,6 +792,8 @@ Cells | drug | 54 | 9 | 17 % | 9 | 9
 
 Shown from 10 % of the objects of a condition; this limit is provisional. Every time point is counted.
 
+- Outlines of Cells in an image, median (lowest to highest): DMSO 9 (0 to 9); drug 9.
+
 **Dig into the numbers: outlines in each condition**
 
 condition | Cells per image
@@ -802,7 +802,7 @@ DMSO | 9 (0 to 9)
 
 drug | 9
 
-Per image: the middle image; in brackets, the lowest and the highest.
+Per image: the median; in brackets, the lowest and the highest.
 
 **How the outlines are counted**
 

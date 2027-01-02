@@ -7,10 +7,12 @@ import pytest
 
 from morphobricks_preprocessing import inspection_reduce
 from morphobricks_preprocessing.inspection_display import (
+    EDGE,
     Mark,
     bands,
     box_grid,
     draw,
+    lines,
     read_labels,
     read_shown,
     shared_limits,
@@ -196,8 +198,8 @@ def test_masks_are_drawn_in_order_and_a_bad_block_stays_magenta():
     grey = draw(shown(plane)).pixels
     made = draw(shown(plane), marks=[Mark(labels, YELLOW), Mark(labels, BLUE, region=True)]).pixels
     assert np.array_equal(made[3:5, 3:5], grey[3:5, 3:5])  # inside both: untouched
-    assert tuple(made[2, 2]) == YELLOW
-    assert np.array_equal(made[0, 5], grey[0, 5] // 2 + np.array(BLUE))
+    assert tuple(made[1, 2]) == YELLOW
+    assert np.array_equal(made[0, 7], grey[0, 7] // 2 + np.array(BLUE))
     assert tuple(made[7, 7]) == UNDEFINED_COLOUR
 
 
@@ -238,12 +240,35 @@ def test_a_light_tint_never_wraps_to_another_colour(colour, grey):
 
 def test_an_outline_never_covers_a_magenta_block():
     plane = noise(np.float32, (8, 8))
-    plane[2, 3] = np.nan  # on the outline of the object
+    plane[1, 3] = np.nan  # on the outline of the object
     labels = np.zeros((8, 8), np.uint16)
     labels[2:6, 2:6] = 1
     made = draw(shown(plane), marks=[Mark(labels, YELLOW)]).pixels
-    assert tuple(made[2, 3]) == UNDEFINED_COLOUR
-    assert tuple(made[2, 2]) == tuple(made[2, 4]) == YELLOW
+    assert tuple(made[1, 3]) == UNDEFINED_COLOUR
+    assert tuple(made[1, 2]) == tuple(made[1, 4]) == YELLOW
+
+
+@pytest.mark.parametrize("width", [1, 2, 3, 5])
+def test_an_outline_lies_outside_its_object_with_a_dark_edge(width):
+    labels = np.zeros((30, 30), np.uint16)
+    labels[14:16, 14:16] = 7  # as small as a nucleolus
+    line, edge = lines(labels, width)
+    assert not (line | edge)[labels != 0].any() and not (line & edge).any()
+    assert line[15].tolist().count(True) == 2 * width and edge[15].tolist().count(True) == 2 * (
+        width > 2
+    )
+    made = draw(
+        shown(np.full((30, 30), 255, np.uint8), 30),
+        (0, 255),
+        marks=[Mark(labels, BLUE, width=width)],
+    )
+    assert (made.pixels[edge] == EDGE).all() and (made.pixels[labels != 0] == 255).all()
+
+
+def test_two_objects_that_touch_have_a_line_between_them():
+    labels = np.repeat([[1] * 10 + [2] * 10], 20, axis=0)
+    line, edge = lines(labels, 3)
+    assert line.sum(axis=1).tolist() == [4] * 20 and line[:, 8:12].all() and not edge.any()
 
 
 def test_a_bad_pixel_does_not_move_the_range_its_picture_shares():

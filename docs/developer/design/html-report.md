@@ -460,13 +460,13 @@ named under the picture.
 - **Masks:** objects are outlined on the middle of the plane (at most 1,080 px, up to 512 shown),
   where single outlines can be followed; a region (a binary mask) is shown on the whole plane with
   a blue tint outside it, green on colour images, whose stains can be blue. Labels are sampled,
-  never averaged. A mask alone is yellow, the second of two light blue (green on colour images). A refused mask, or one that is no
+  never averaged. Outlines are magenta, those of a second mask in the same picture yellow (`report_page_mask_shots.OUTLINES`), each 1/200 of the long side of the picture wide (at most a quarter of the thickness of the objects, 2 pixels at least), outside the object and, from 3 pixels, with a dark edge. Where a typical object is under 10 pixels wide, the middle of the image is shown. A refused mask, or one that is no
   longer the file the run recorded, is never drawn. One whose check on record is only older than
   the run is drawn, and its card asks for the mask step alone.
 - **Scale bar** on each picture whose image has a pixel size (1, 2 or 5 times a power of ten, in µm);
   without one, the caption says so. The channel names are laid over the picture too, on one line with
   a dark band (cut with "..." when too long, whole on hover), with the colour of each in a merged
-  picture (cyan, magenta and yellow, never red beside green; two channels: cyan and magenta), and the caption gives the grey range, also of a Z-stack's (#718). They are part of the
+  picture (cyan, magenta and yellow, never red beside green; two channels: cyan and magenta), and the caption gives the intensity display range, also of a Z-stack's (#718). They are part of the
   page, not of the picture: sharp at any size and readable by a screen reader. The links PDF and PNG
   draw them into the file they save.
 - **Fixed limits:** 160 reads (channels, masks, and 2 per image under `verify_content`); at most

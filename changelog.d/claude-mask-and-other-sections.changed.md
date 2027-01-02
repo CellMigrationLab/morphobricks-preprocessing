@@ -4,8 +4,8 @@
   "How do the masks fit together?" lists the relationships, the objects without a partner, the hierarchy and
   the objects with no parent.
 - Report page, "Do the masks belong to these images?": one tab for each mask, with its outlines on a
-  representative image of each condition (up to 12 conditions). Outlines are yellow; where two masks are
-  drawn together, the second is light blue. The list of every mask file is a download; the page lists the files with a problem.
+  representative image of each condition (up to 12 conditions). Outlines are magenta, thicker than
+  before, and outside the object; where two masks are drawn together, the second is yellow. The list of every mask file is a download; the page lists the files with a problem.
 - Report page, "What should I look at first?": each line says where a finding is and in how many images, and
   what could not be assessed stands there with its reason.
 - Report page, "What was not checked?": only what no check looks for or can tell, as lists.

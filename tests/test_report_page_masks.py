@@ -290,7 +290,7 @@ def test_each_condition_has_several_images_within_the_limit(inputs):
     )
     shots = mask_shots(colour, set())
     assert len(shots) <= 1 + IN_COLOUR
-    assert {m.shot.masks[0].colour for m in shots} == {3}  # never the blue of a stain
+    assert {m.shot.masks[0].colour for m in shots} == {0}  # as on a grey picture
 
 
 def test_every_condition_has_its_mask_picture_before_the_pictures_that_can_go(inputs):

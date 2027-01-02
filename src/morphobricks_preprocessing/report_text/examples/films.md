@@ -22,7 +22,7 @@ drug | 1 | 1 | 1 | 3
 
 Tubulin20 µm
 
-Tubulin film.ome.tif · time point 1 · grey range 185 to 1,871
+Tubulin film.ome.tif · time point 1 · intensity display range 185 to 1,871
 
 **Legend: Representative image of the DMSO condition**
 
@@ -82,11 +82,11 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 Tubulin20 µm
 
-DMSO film.ome.tif · Tubulin · time point 1 · grey range 185 to 1,871
+DMSO film.ome.tif · Tubulin · time point 1 · intensity display range 185 to 1,871
 
 Tubulin20 µm
 
-drug film.ome.tif · Tubulin · time point 1 · grey range 184 to 1,862
+drug film.ome.tif · Tubulin · time point 1 · intensity display range 184 to 1,862
 
 **Legend: Representative image of each condition**
 
@@ -1024,15 +1024,15 @@ DMSO
 
 Tubulin20 µm
 
-The one before film.ome.tif · time point 6 · grey range 185 to 1,806
+The one before film.ome.tif · time point 6 · intensity display range 185 to 1,806
 
 Tubulin20 µm
 
-Dark in Tubulin film.ome.tif · time point 7 · grey range 185 to 1,806 · dim on the grey range it shares: a weak signal can still look black here
+Dark in Tubulin film.ome.tif · time point 7 · intensity display range 185 to 1,806 · dim on the grey range it shares: a weak signal can still look black here
 
 Tubulin20 µm
 
-The one after film.ome.tif · time point 8 · grey range 185 to 1,806
+The one after film.ome.tif · time point 8 · intensity display range 185 to 1,806
 
 **Legend: Time points of one film: DMSO, day2, DMSO/day2/film.ome.tif**
 
@@ -1064,15 +1064,15 @@ DMSO
 
 Tubulin20 µm
 
-First of 12 time points film.ome.tif · time point 1 · grey range 184 to 1,902
+First of 12 time points film.ome.tif · time point 1 · intensity display range 184 to 1,902
 
 Tubulin20 µm
 
-Middle of 12 time points film.ome.tif · time point 6 · grey range 184 to 1,902
+Middle of 12 time points film.ome.tif · time point 6 · intensity display range 184 to 1,902
 
 Tubulin20 µm
 
-Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,902
+Last of 12 time points film.ome.tif · time point 12 · intensity display range 184 to 1,902
 
 **Legend: Time points of one film: DMSO, day1, DMSO/day1/film.ome.tif**
 
@@ -1104,15 +1104,15 @@ drug
 
 Tubulin20 µm
 
-First of 12 time points film.ome.tif · time point 1 · grey range 184 to 1,901
+First of 12 time points film.ome.tif · time point 1 · intensity display range 184 to 1,901
 
 Tubulin20 µm
 
-Middle of 12 time points film.ome.tif · time point 6 · grey range 184 to 1,901
+Middle of 12 time points film.ome.tif · time point 6 · intensity display range 184 to 1,901
 
 Tubulin20 µm
 
-Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,901
+Last of 12 time points film.ome.tif · time point 12 · intensity display range 184 to 1,901
 
 **Legend: Time points of one film: drug, day1, drug/day1/film.ome.tif**
 
@@ -1144,15 +1144,15 @@ drug
 
 Tubulin20 µm
 
-First of 12 time points film.ome.tif · time point 1 · grey range 184 to 1,919
+First of 12 time points film.ome.tif · time point 1 · intensity display range 184 to 1,919
 
 Tubulin20 µm
 
-Middle of 12 time points film.ome.tif · time point 6 · grey range 184 to 1,919
+Middle of 12 time points film.ome.tif · time point 6 · intensity display range 184 to 1,919
 
 Tubulin20 µm
 
-Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 1,919
+Last of 12 time points film.ome.tif · time point 12 · intensity display range 184 to 1,919
 
 **Legend: Time points of one film: drug, day2, drug/day2/film.ome.tif**
 
@@ -1184,15 +1184,15 @@ DMSO
 
 Tubulin20 µm
 
-First of 12 time points film.ome.tif · time point 1 · grey range 185 to 2,012
+First of 12 time points film.ome.tif · time point 1 · intensity display range 185 to 2,012
 
 Tubulin20 µm
 
-Middle of 12 time points film.ome.tif · time point 6 · grey range 185 to 2,012
+Middle of 12 time points film.ome.tif · time point 6 · intensity display range 185 to 2,012
 
 Tubulin20 µm
 
-Last of 12 time points film.ome.tif · time point 12 · grey range 185 to 2,012
+Last of 12 time points film.ome.tif · time point 12 · intensity display range 185 to 2,012
 
 **Legend: Time points of one film: DMSO, day3, DMSO/day3/film.ome.tif**
 
@@ -1224,15 +1224,15 @@ drug
 
 Tubulin20 µm
 
-First of 12 time points film.ome.tif · time point 1 · grey range 184 to 2,012
+First of 12 time points film.ome.tif · time point 1 · intensity display range 184 to 2,012
 
 Tubulin20 µm
 
-Middle of 12 time points film.ome.tif · time point 6 · grey range 184 to 2,012
+Middle of 12 time points film.ome.tif · time point 6 · intensity display range 184 to 2,012
 
 Tubulin20 µm
 
-Last of 12 time points film.ome.tif · time point 12 · grey range 184 to 2,012
+Last of 12 time points film.ome.tif · time point 12 · intensity display range 184 to 2,012
 
 **Legend: Time points of one film: drug, day3, drug/day3/film.ome.tif**
 

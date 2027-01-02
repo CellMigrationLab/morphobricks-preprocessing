@@ -34,7 +34,7 @@ the same objects."""
 not_in_table = " Not in the table, as their outlines cover the stain in no condition: "
 not_compared = "not compared ({c})"
 check_this = "please check"
-table_title = "Bright area divided by outlined area, in the middle image"
+table_title = "Bright area divided by outlined area, median of the images"
 table_note = """
 About 1: the outlines cover the stain. {limits} In brackets: how many images could be used. The
 bright area is the part of the image above its own threshold. {unused}"""

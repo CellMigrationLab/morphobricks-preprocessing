@@ -133,7 +133,8 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
     figure = tabs_html("outlines", drawn, "Masks", warned) if len(drawn) > 1 else ""
     figure = figure or "".join(body for _, body in drawn)
     checks = image_checks(inputs)
-    details = _by_condition(inputs, counts)
+    usual = [_usual(inputs, c) for c in counts[:MASKS_TOLD] if len(c.objects) > 1]
+    details = list_html(usual) + _by_condition(inputs, counts)
     details += noted_table(inputs, checks.outline_number, checks.outlines_cut)
     lines = list_html(objects_lines(inputs), note=how_counted(inputs))
     details += folded(say("how_counted"), lines)
@@ -147,8 +148,8 @@ def objects_part(inputs: PageInputs, figures: Figures) -> Part:
         say("unusual", image=short_names(inputs, [path])[0], mask=mask, score=score)
         for path, mask, score in unusual(inputs)[:NAMED]
     ]
-    usual = [_usual(inputs, c) for c in counts[:MASKS_TOLD]]
-    return Part((*_values(inputs, missing), *said, *usual), figure, details=details)
+    alone = [_usual(inputs, c) for c in counts if len(c.objects) == 1]  # no plot shows it
+    return Part((*_values(inputs, missing), *said, *alone), figure, details=details)
 
 
 def tissue_part(inputs: PageInputs, figures: Figures) -> Part:

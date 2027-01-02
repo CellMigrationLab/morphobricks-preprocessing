@@ -128,8 +128,8 @@ LEFT_OUT = say("left_out")
 class DrawnMask:
     """One mask drawn on a picture: a region is tinted outside it, else objects are outlined.
 
-    ``colour`` is the place of the mask's colour in :data:`.report_page_pictures.OUTLINES`, the
-    same one on every picture.
+    ``colour`` is the place of the mask's colour in :data:`.report_page_mask_shots.OUTLINES`, the
+    first of its picture or the second.
     """
 
     mask_id: str

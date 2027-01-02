@@ -146,6 +146,8 @@ def _pictures(inputs: PageInputs, counts: Counts, found: Missing | None) -> str:
         items.append(Shown(picture, title, note, not beside, said=where or place))
     title = say("pictures_title", mask=counts.name)
     how = say("pictures_how")[pair.why == MISSING]
+    if any(i.picture is not None and i.picture.shot.centre for i in items):
+        how += say("pictures_middle")
     return pictures_figure(items, pictures_legend(title, items, how), "two")
 
 
