@@ -3,7 +3,7 @@
 
 # In square brackets: what the program cannot know, for the reader to fill in.
 
-to_fill_in = " [Cell type, staining] cells were imaged using [microscope, objective]."
+to_fill_in = " [Sample, staining] was imaged using [microscope, objective]."
 scale = " Scale {n:bar/bars}: {bars}."
 scale_some = " Images without a scale bar have no known pixel size."
 no_scale = " No scale bar: there is no size in micrometres."

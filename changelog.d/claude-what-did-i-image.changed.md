@@ -8,3 +8,4 @@
 - An enlarged picture or graph takes the whole window. Whole images are stored with up to 1,080 pixels.
 - The texts for a figure legend are in the style of a paper, with the numbers in brackets and, in square
   brackets, what you fill in. The folds with all values are called "Dig into the numbers".
+- `report_findings.json`: the sentences of `not_checked` are reworded, as on the page.

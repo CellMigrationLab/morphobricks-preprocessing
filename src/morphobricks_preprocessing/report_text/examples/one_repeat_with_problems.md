@@ -38,7 +38,7 @@ The image shown is the one whose quality measures, in all its channels, lie near
 
 For a figure legend
 
-Representative image of the DMSO condition. [Cell type, staining] cells were imaged using [microscope, objective]. The merged image (DNA, cyan; Actin, magenta) and the individual channels (DNA and Actin) are displayed. The intensity display range was adjusted for each channel. Scale bar: 20 µm. Image selected from 8 fields of view, one biological repeat.
+Representative image of the DMSO condition. [Sample, staining] was imaged using [microscope, objective]. The merged image (DNA, cyan; Actin, magenta) and the individual channels (DNA and Actin) are displayed. The intensity display range was adjusted for each channel. Scale bar: 20 µm. Image selected from 8 fields of view, one biological repeat.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -238,7 +238,7 @@ The image shown is the one whose quality measures, in all its channels, lie near
 
 For a figure legend
 
-Representative image of the drug condition. [Cell type, staining] cells were imaged using [microscope, objective]. The DNA and Actin channels are displayed. The intensity display range was adjusted for each channel. Scale bar: 20 µm. Image selected from 8 fields of view, one biological repeat.
+Representative image of the drug condition. [Sample, staining] was imaged using [microscope, objective]. The DNA and Actin channels are displayed. The intensity display range was adjusted for each channel. Scale bar: 20 µm. Image selected from 8 fields of view, one biological repeat.
 
 **Details**
 
