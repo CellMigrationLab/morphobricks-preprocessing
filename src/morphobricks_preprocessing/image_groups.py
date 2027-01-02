@@ -167,6 +167,17 @@ def no_standard(groups: Iterable[Collection[str]], named: Collection[str]) -> se
     return {p for group in groups if 2 * sum(p in named for p in group) > len(group) for p in group}
 
 
+def distances(values: Mapping[str, float], middle: float) -> dict[str, float]:
+    """Return how far each value is from ``middle``, the farthest being 1.
+
+    Two images are equally far from their median but for the last digit, which differs between
+    computers: rounded, they are equal, and every computer shows the same image.
+    """
+    away = {path: abs(value - middle) for path, value in values.items()}
+    most = max(away.values()) or 1.0
+    return {path: round(by / most, 9) for path, by in away.items()}
+
+
 def typical_of(values: Mapping[str, float], without: Iterable[str] = ()) -> str:
     """Return the image with the middle value, one of ``without`` only when there is no other.
 
@@ -174,7 +185,8 @@ def typical_of(values: Mapping[str, float], without: Iterable[str] = ()) -> str:
     """
     left_out = set(without)
     middle = median([v for p, v in values.items() if p not in left_out] or values.values())
-    return min(values, key=lambda path: (path in left_out, abs(values[path] - middle), path))
+    away = distances(values, middle)
+    return min(values, key=lambda path: (path in left_out, away[path], path))
 
 
 def far_flags(
@@ -375,6 +387,7 @@ __all__ = [
     "UNLIKE",
     "alone",
     "compared",
+    "distances",
     "far_flags",
     "far_from_others",
     "few_reasons",
