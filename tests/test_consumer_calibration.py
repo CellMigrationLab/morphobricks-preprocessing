@@ -211,7 +211,7 @@ def test_vz30_a_calibrated_run_has_no_warning(tree):
 def test_vz30_the_report_page_says_it_once(tree):
     run(tree)
     page = (tree[1] / "report.html").read_text(encoding="utf-8")
-    assert page.count(">Give the pixel size: ") == 4  # the list, its table, the section twice
+    assert page.count(">Give the pixel size: ") == 5  # the list, its table, the section three times
     assert f"of this kind ({WARNING})" not in page
 
 

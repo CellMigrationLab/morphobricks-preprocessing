@@ -187,7 +187,7 @@ def light_part(inputs: PageInputs, figures: object = None) -> Part:
     assessed = [e for e in light["groups"] if e.get("darkest_corner")]
     worst = max(drawn or assessed, key=strength, default=None)
     if worst is None:
-        return Part(details=_body(light, drawn, kind_of(inputs)))
+        return Part(details=_body(inputs, light, drawn))
     where, channel = in_repeats([worst["repeat_group"]]), worst["channel"]
     if strength(worst)[-1]:
         share = percent_text(worst["shadow_depth"])
@@ -199,12 +199,13 @@ def light_part(inputs: PageInputs, figures: object = None) -> Part:
     figure = legend = ""
     if drawn:
         figure = _picture(worst)
-        legend = _legend([worst], kind_of(inputs))
-    return Part((answer, few), figure, legend, _body(light, drawn, kind_of(inputs)))
+        legend = _legend(inputs, [worst])
+    return Part((answer, few), figure, legend, _body(inputs, light, drawn))
 
 
-def _legend(drawn: Sequence[Mapping], kind: str) -> str:
-    """Return the legend of the pictures of the light; ``kind`` is what one image is called."""
+def _legend(inputs: PageInputs, drawn: Sequence[Mapping]) -> str:
+    """Return the legend of the pictures of the light: how to read them, and what each shows."""
+    kind = kind_of(inputs)
     picture, channels = drawn[0]["picture"], list(dict.fromkeys(e["channel"] for e in drawn))
     groups = {e["repeat_group"]: in_repeats([e["repeat_group"]]) for e in drawn}
     sizes = {
@@ -227,7 +228,7 @@ def _legend(drawn: Sequence[Mapping], kind: str) -> str:
     return plot_legend(say("how"), figure)
 
 
-def _body(light: Mapping, drawn: Sequence[Mapping], kind: str) -> str:
+def _body(inputs: PageInputs, light: Mapping, drawn: Sequence[Mapping]) -> str:
     """Return the observations, every other picture, what was not assessed, and the values."""
     found = observations(light)
     assessed = any(entry["status"] == ASSESSED for entry in light["groups"])
@@ -238,7 +239,7 @@ def _body(light: Mapping, drawn: Sequence[Mapping], kind: str) -> str:
         body += note_html(NO_ROOM) if told.picture is None and told.picture_channel else ""
     if len(drawn) > 1:
         pictures = (_picture(entry) for entry in drawn)
-        body += f'<div class="pairs">{"".join(pictures)}</div>' + _legend(drawn, kind)
+        body += f'<div class="pairs">{"".join(pictures)}</div>' + _legend(inputs, drawn)
     notes = (*few_images(light), *weak_limits(light), *not_assessed(light))
     body += "".join(note_html(line) for line in notes)
     if rows := [_row(entry) for entry in light["groups"] if "shadow" in entry]:

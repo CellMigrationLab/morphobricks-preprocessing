@@ -63,7 +63,7 @@ unlike the others, images that are there twice, films, Z-stacks), the masks and 
 was not checked, and the files and settings used. Questions about something your run does not have (films,
 Z-stacks, masks, tissue) are left out, and "What was not checked?" says so.
 
-Every section has the same parts: a short answer, at most one figure with its legend, **What to do** when
+Every section has the same parts: the answer as a list, at most one figure with its legend, **What to do** when
 something was found, **This assumes**, and Details with everything else. Its mark says what was found:
 
 | Mark | Meaning |
@@ -110,7 +110,8 @@ the page says the rest.
   larger.
 - Z-stacks kept in 3-D have no histograms and no focus check. Brightness and light are checked on the
   sum of their slices, only when all images are Z-stacks with the same number of slices. A sum grows with the number of slices.
-- The pictures are selected examples, not representative images.
+- A representative image is the one whose quality measures, in all its channels, lie nearest to the median of
+  its condition. It is not chosen by eye. The other pictures are selected examples.
 - In the mask of a Z-stack, "Counted once per slice" counts one nucleus in every slice it spans.
 - After a run that read only some images of a repeat again, use `--mode full` to assess the light.
 - If you delete `report.html` of a run with Z-stacks, run preprocessing again: the mask step cannot make
