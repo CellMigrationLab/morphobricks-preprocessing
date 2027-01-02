@@ -39,9 +39,6 @@ Have your experiment folder ready and know:
 | Image metadata | Image type, axes and pixel sizes. |
 | Comparability | Whether sample preparation and imaging are sufficiently comparable for your intended analysis. |
 
-If you register a dataset for someone else, as an assistant or an agent, ask that person for this
-information and for the control. File names and the look of the images do not establish it.
-
 If you already have masks, [organise them alongside your images](organise-your-data.md#organise-your-masks).
 
 For missing or incorrect metadata, see [Calibration, axes and conversion](advanced/calibration-and-conversion.md).
@@ -53,8 +50,6 @@ Continue with [step 3](#your-first-analysis) to create the registered dataset re
 ## Your first analysis
 
 **Step 3 — Register your experiment.**
-
-The workflow is the same whether you use the notebook, Python or the command line.
 
 ![Registration workflow: discover your experiment, review and publish its description, validate the inputs, run preprocessing and obtain a registered dataset](images/workflow.svg)
 
@@ -86,7 +81,7 @@ What each step records is in [The notebook app](advanced/user_guide.md#2-the-not
 
 **No images yet?** `morphobricks-preprocessing example --output example` writes 12 small public images with cell and nucleus masks: see [Example data](advanced/example-data.md). The images are then in `example/my_experiment` and the masks in `example/my_masks`. To use them with the commands below, first go into the new folder with `cd example`. Then replace `COL,FN` with the channels of the example, `DNA,AGP,Mito`, and add `--type Nuclei=instances` for its second mask type.
 
-The examples below use an experiment with two conditions, one paired biological repeat and two channels: collagen (`COL`) and fibronectin (`FN`).
+The examples below use an experiment with two conditions, one biological repeat and two channels: collagen (`COL`) and fibronectin (`FN`). One repeat only shows the commands: to compare conditions, [plan at least 3](organise-your-data.md#understand-the-experiment-hierarchy).
 
 <details>
 <summary>Example input folder</summary>
@@ -199,7 +194,7 @@ The same steps in Python, and everything else about masks, are in [Masks](advanc
 
 ### Mark the control
 
-The command line has no option for this. In the notebook, choose the control under "What is each condition compared against?" (step 1). In Python, give `reference` for each condition, as in [Explicit pairing](advanced/describe-your-experiment.md#explicit-pairing). Nothing in preprocessing depends on it.
+The command line has no option for this. In the notebook, choose it in step 5, **Design**, column **Compared against**. In Python, give `reference` for each condition, as in [Explicit pairing](advanced/describe-your-experiment.md#explicit-pairing). Nothing in preprocessing depends on it.
 
 If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBricks_Cellpose.ipynb) or the [combined preprocessing and Cellpose notebook](../notebooks/MorphoBricks_Preprocessing_Cellpose.ipynb).
 
@@ -207,9 +202,7 @@ If you need to generate masks, use the [Cellpose notebook](../notebooks/MorphoBr
 
 **Optional — Keep the defaults for your first registration.**
 
-See [Settings](advanced/settings.md) for all available settings.
-
-The examples below show how to request a full recomputation instead of an incremental rerun.
+[All settings](advanced/settings.md). The examples below request a full recomputation.
 
 <details>
 <summary><strong>Python — Change preprocessing settings</strong></summary>
@@ -271,15 +264,9 @@ Preprocessing checks and records the following information:
 | Warning | Inspect the reported findings. |
 | Not assessed | Review why the check could not be performed. |
 
-Review the run report. In Python, also inspect `result.intensity.warnings` and `result.intensity.notes`.
+Open `report.html` from the output folder in a web browser: it shows all of this ([how to read it](advanced/outputs-and-quality-control.md#the-report-page)). In Python, also inspect `result.intensity.warnings` and `result.intensity.notes`.
 
 A successful run does not establish biological comparability, prove channel identity or guarantee segmentation accuracy. Some checks require sufficient images or biological repeats.
-
-See [Outputs and quality control](advanced/outputs-and-quality-control.md) to understand the checks and their limitations.
-
-To review all of this at once, open `report.html` from the output folder in a web browser:
-every route writes the same page. [The report page](advanced/outputs-and-quality-control.md#the-report-page)
-explains how to read it.
 
 ### Your registered dataset
 
@@ -292,12 +279,10 @@ my_experiment/
 my_experiment_MorphoBricks_Preprocessing/
 ```
 
-The second folder contains your registered dataset: the experiment description, intensity histograms, manifest and check reports.
+The second folder contains your registered dataset: the experiment description, intensity histograms, manifest and check reports. What each column of its tables means: [Output tables](output-tables.md).
 
 > [!IMPORTANT]
 > Select `my_experiment_MorphoBricks_Preprocessing`, not the original image folder, in your next MorphoBricks tool.
-
-You can reuse this registered dataset for multiple compatible analyses while its recorded inputs remain current.
 
 To compare conditions, first measure your cells with MorphoFeature or another tool of the MorphoBricks
 family, then make the statistics report from its output with

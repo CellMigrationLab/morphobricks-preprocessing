@@ -11,15 +11,15 @@ arrange the masks folder is on [Organise your data](../organise-your-data.md#org
 
 | Your situation | What to do |
 |---|---|
-| You have segmentation masks (cells, nuclei, ...) | Declare them, preprocess again with the masks folder, validate them |
+| You have segmentation masks (cells, nuclei, ...) | Declare them, preprocess with the masks folder, validate them |
 | A later tool needs objects, but your mask is binary; or you have a class image | Convert the mask, then declare the new mask |
 | You have 8-bit RGB H&E slides and need the tissue region | Generate an H&E tissue mask (provisional rule) |
 | You have no masks and need cells or nuclei | Segment with Cellpose (Python or the notebooks) |
 
 ## What you need
 
-- A registered dataset: the output folder of [Register your dataset](../usage.md). Masks are
-  added after a first run.
+- A registered dataset: the output folder of [Register your dataset](../usage.md). You need
+  a published description; masks can be given on the first run or added later.
 - A masks folder outside the experiment folder, with one subfolder per mask type and each mask
   at the path of its image (`my_masks/Cells/ctrl/repeat_01/field_01.tif` for
   `my_experiment/ctrl/repeat_01/field_01.tif`), or with the mask type as a file-name ending
@@ -51,13 +51,13 @@ Every layout rule is in [the masks folder](user_guide.md#masks-optional).
 
 ## What changes
 
-Masks add three steps after a first run:
+Masks add three steps, on the first run or later:
 
 1. **Declare** each mask type and its representation (`workflow.register_masks`,
    `declare-masks`). This updates the published description (`morphobricks.toml`). A type you do
    not use can be ignored instead (`ignore=`, `--ignore`). A type declared with the wrong
    representation is corrected with `change_type=True` or `--change-type`; then repeat steps 2 and 3.
-2. **Preprocess again** with the masks folder (`plan_preprocessing(..., masks_folder=...)`,
+2. **Preprocess** (again) with the masks folder (`plan_preprocessing(..., masks_folder=...)`,
    `run --masks`). The run records the mask files. With otherwise unchanged inputs and
    settings, restart mode reuses the existing image histograms, except after an upgrade; verification can still read
    source files.

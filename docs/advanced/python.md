@@ -267,6 +267,11 @@ import morphobricks_preprocessing as mp
 out = "my_experiment_MorphoBricks_Preprocessing"
 inputs = mp.RunInputs.open(out)  # what every later tool opens
 print(inputs.experiment_root, inputs.manifest.image_type)
+for fov in inputs.fovs():  # every image, with its labels
+    pixels = inputs.read_plane(fov)  # (channel, Y, X), as stored; z= and t= for stacks and films
+    print(fov.condition_id, fov.repeat_group, fov.channel_ids, pixels.shape)
+    print(inputs.pixel_sizes(fov)["X"].value, inputs.pixel_sizes(fov)["X"].unit)
+    # with masks: inputs.read_mask(fov, "Cells") gives (Y, X), 0 outside the objects
 
 plan = mp.plan_preprocessing("my_experiment")  # the recorded inputs, nothing restated
 print(plan.axes_source, plan.inputs)

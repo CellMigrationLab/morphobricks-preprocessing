@@ -134,7 +134,7 @@ morphobricks-preprocessing describe my_experiment --channels COL,FN --image-type
 | `--id FOLDER=ID` | Give a folder an ID without renaming it (repeatable) | none |
 | `--planned FOLDER` | A folder you will add later, such as `ctrl/repeat_02` (repeatable) | none |
 | `--comparable` | Your statement that each biological repeat's folders were prepared and acquired comparably | off |
-| `--folder-order ORDER` | What the first folders are: `condition_first` (condition / biological repeat / technical repeat) or `repeat_first` (biological repeat / condition / technical repeat). Saved with `--publish`; `check`, `run` and `masks` then read the folders the same way ([both orders](../organise-your-data.md#two-orders-of-the-folders)). Give it again for the copies of `convert` | the saved one, else `condition_first` |
+| `--folder-order ORDER` | In the next release. What the first folders are: `condition_first` (condition / biological repeat / technical repeat) or `repeat_first` (biological repeat / condition / technical repeat). Saved with `--publish`; `check`, `run` and `masks` then read the folders the same way ([both orders](../organise-your-data.md#two-orders-of-the-folders)). Give it again for the copies of `convert` | the saved one, else `condition_first` |
 | `--confirmed-on YYYY-MM-DD` | The date of your statements | none |
 | `--rgb-header-override [FOLDER]` | The three interleaved samples are R, G, B although the TIFF header does not say RGB (repeatable with a folder) | off |
 | `--strict` | Per-acquisition channel descriptions, completed and published in the notebook | off (fast mode) |
@@ -467,7 +467,7 @@ the run (`rgb_not_possible`).
 | `--saturation-limit FRACTION` | Fraction of saturated pixels above which an image is reported | `0.01` (1 %) |
 | `--min-images N` | Fewest images the image comparison needs | `5` |
 | `--repeat-fold-limit N` | Report two biological repeats of a condition when the brightest is N times the dimmest or more; above 1 | `1.5` |
-| `--image-fold-limit N` and 14 more | From which size the report page names something: one option for each of the [report page limits](settings.md#report-page-limits), its name with dashes | the limit's own default |
+| `--image-fold-limit N` and the others | From which size the report page names something: one option for each of the [report page limits](settings.md#report-page-limits), its name with dashes | the limit's own default |
 | `--log FILE` | Write technical details to a file ([rules](#locks-logs-and-pasted-commands)) | none |
 | `--remove-stale-lock` | Remove the lock of a stopped run ([locks](#locks-logs-and-pasted-commands)) | off |
 
@@ -912,7 +912,7 @@ and moved into place together.
 
 ### The image bank: OME-Zarr copies (`--store ome-zarr`)
 
-What an image bank is, when to use it and its steps are on the page
+*In the next release.* What an image bank is, when to use it and its steps are on the page
 [Calibration, axes and conversion](calibration-and-conversion.md#the-image-bank). `--store ome-zarr` writes every image that is read as an OME-Zarr image (OME-NGFF 0.5, named
 `<image>.ome.zarr`, so its position ID is unchanged), with the same plan, lock, conversion record
 and refusals as the OME-TIFF copies. The notebook's **Work on an image bank** and Python's

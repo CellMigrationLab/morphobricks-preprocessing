@@ -43,14 +43,11 @@ require a new preprocessing run. See
 | `report.html` | The report page: what the run recorded and checked, for people to read in a browser ([below](#the-report-page)). | No |
 | `report_findings.json` | Every finding of the report page as data, for later tools: what to solve before conditions are compared, the others, and what was not checked. | Yes |
 | `run_execution.json` | How the images were read (images at once, memory cap), and the limits of the report page. | No |
-| `folder_order.toml` | The order of your folders, when you stated it. | No: the manifest holds the labels |
+| `folder_order.toml` | In the next release: the order of your folders, when you stated it. | No: the manifest holds the labels |
 | `calibration.csv`, `ignored_masks.toml` | Your calibration statements and skipped mask types, if any. | Through the manifest |
 
-Names such as `01` are text. Excel and a plain `pandas.read_csv` turn them into 1: read these columns
-as text, e.g. `dtype={"condition": str, "biological_repeat": str, "technical_repeat": str, "position_id": str}`.
-
-Each file is described in [every output file in detail](#every-output-file-in-detail); the
-formats are in the [contract](contract.md).
+The columns of the tables: [Output tables](../output-tables.md). The other files:
+[every output file in detail](#every-output-file-in-detail) and the [contract](contract.md).
 
 ## The report page
 
@@ -87,172 +84,37 @@ background included: an image with more cells is brighter even when each cell is
 **Brightest pixels** is the value that only the brightest 0.2 % of the pixels pass (the 99.8th
 percentile).
 
-Read it as a description, not a verdict:
+The table names what each question checks and what to remember. The [report page
+limits](settings.md#report-page-limits) give the sizes from which something is named; "This assumes" on
+the page says the rest.
 
-- Each mask is drawn on the channel it follows best, chosen from the pixels: nuclei on the nuclear
-  stain, whatever its name. The page says which channel and why. A mask that follows no channel clearly
-  is not drawn on a channel that another mask follows, when there is another one.
-- **"The outlines of … may not match the image"** means that no channel is clearly brighter or
-  dimmer inside the outlines than outside in that image, although one is in most others. This is
-  expected where the stain is absent (a negative control, a knock-out); otherwise the mask file may
-  belong to another image. The check needs most masks of a kind to be right. Look at it before you measure. It is not a warning of the run: no exit code, table
-  or exclusion depends on it. A mask that covers nearly the whole image cannot be judged this way,
-  and outlines of another image that match by chance are not found, so look at the pictures too.
-- A warning is a reason to look at the images; it is not an error and corrects nothing.
-- "Not checked" beside a question means that an empty list says nothing about it:
-  the focus and exchanged channels are not checked in Z-stacks kept in 3-D, and brightness, uneven light and one field
-  twice only when all images are Z-stacks with the same number of slices.
-  For a fluorescent stain, make a maximum projection, run preprocessing on it and read that page first; then go
-  through the slices, as a projection can hide a lost one. For transmitted light, uneven light and the focus of
-  a slice, a projection says nothing. Each movie is judged as a whole, and over time only its
-  brightness is checked: a blurred or shifted time point is not seen. "What was not checked?" repeats
-  what was not looked at. Debris, bleed-through, stitching (seams, empty tiles) and blur in only part of an image are never checked.
-- "Not described" in place of a repeat means that nobody described one; `single` in the tables is the same.
-- For colour images the details of the section on the signal give the level of the empty glass (255 is the highest value): the
-  pictures are stretched for display, so glass looks white in them also where it is darker.
-- The section on repeats and conditions names the settings (image size, pixel size, Z step, slices, time points) that no
-  image of one condition shares with any image of another. Such a difference can look like an
-  effect of the condition. Image size, slices and time points are named only when all images of a
-  condition (two or more) have the same: slides, cores and crops do not. Its details list these settings and the brightness of each condition.
-  It is a description: no limit is set and no test is made.
-- A card names each channel whose **background** (darkest pixels) is at least 1.5 times brighter in
-  one condition than in another, and brighter in every one of its images. Look up the exposure, the
-  lamp or laser power and the gain. If they differ, do not compare brightness between these
-  conditions.
-- For **films**, a card shows the first, the middle and the last time point of up to 6 films (up to
-  12 with more conditions), from as many conditions and repeats as possible, and the brightness at
-  every time point; the other films are named. It says how much the brightest pixels change. A slow
-  change can be a dye still entering the sample, bleaching or the biology: do not compare brightness
-  between time points until you know. Play each film from start to end.
-- **A time point darker than the one before and after** has a "Please check" card: its brightest
-  pixels are below 85 % (`dark_time_point_limit`) of both neighbours, and the drop is at least 5
-  times (`dark_time_point_steps`) the usual step of the film. Every film of 9 time points or more is judged, shown or not. Not found: two dark time points
-  in a row, a dark first or last one, blur. In a projection, slices lost at other time points stay hidden:
-  go through the original stacks. Films with a dark time point are shown first (up to 12), at that time
-  point and the ones beside it. The limits are provisional, and nothing is left out.
-- **A film that grows brighter or fades throughout** has a "Please check" card from 2-fold
-  (`film_change_fold_limit`), between its
-  first and its last three time points, when the brightness goes the same way through the film. The
-  images cannot say whether a dye was still entering, the signal bleached or the biology changed.
-- **Brightness cut off below the highest value of the files**: a 10-, 12- or 14-bit camera writes at most
-  1,023, 4,095 or 16,383 into a 16-bit file. An image whose highest value is exactly one of these, with
-  many pixels at it, is a warning of the section on the signal, whose details list the
-  highest value of each channel. Images kept as Z-stacks are not looked at. Provisional.
-- **Weak signal cut off at 0**: a card names images with 1 % or more of their pixels at exactly 0 and many
-  just above it, and asks whether a part is empty, or was masked or stitched. Zeros with almost nothing just above
-  them look filled in by a program: the details count them, without a warning. Provisional.
-- **An image that is there twice**: the same file, the same pixels in another file (saved again, turned or
-  mirrored), or the same field imaged twice. Those in two conditions or repeats come first. Films and
-  colour images are only compared as files, Z-stacks as files and by their field. A repetitive staining or pattern (such as micropatterns) can make
-  different fields look alike and trigger this flag, or hide a real pair among the false ones: look at the two pictures.
-- **Focus**: an image with less than 60 % of the fine detail of the others of its repeat is named; with several
-  channels, only when two of them or more are less sharp. A blur of about one pixel, or one that all images
-  share, is mostly missed.
-- **Images unlike the others**: at least 2 times brighter or dimmer, or outside the usual spread of their repeat
-  in three questions or more (brightness, evenness, amount of stain, stain against background, texture). Those that
-  stand out in one or two are in the details. Where more than half of the images of a repeat would be named, none
-  is: what is usual there is not known, and the details say so.
-- A tick names what was checked ("Looked for and not found: a film with a dark time point or a steady change of
-  brightness (6 of 6 films)") and what was not. It never says that the images are right.
-- **One image that changes its repeat**: when repeats differ less than the limit without an image that another
-  check names, the difference is a note with a link to that image, and no warning about the repeat. The run
-  still records it.
-- **Channels that look exchanged** in half of the wells of a repeat or more: its other wells were probably imaged
-  the same way, so they are listed too. Look at them before you correct anything. In fewer wells, the finding is
-  about these wells only: a nearly empty well can look like it.
-- The time points of one recording belong together: they are neither repeats nor separate images.
-- Every fold includes the camera's offset and the background, so the true fold above the background
-  is usually larger.
-- Images whose names differ only in a time point (`embryo1_t001`, `embryo1_t051`; three or more
-  in one folder) are time points of one recording. Those far from the others of their repeat are
-  a note, not images that may be faulty: a sample changes with time. The run still records the
-  warning for each.
-- Images whose names differ only in a slice (`embryo1_z01`, `embryo1_z02`; three or more in one
-  folder) are said to look like slices of one Z-stack. Each still counts as an image of its own, here and
-  in the later programs: to keep a stack together, save it as one file.
-- When the images do not have the same size, one card says whether they show the same area, in
-  µm². If they do not, compare numbers and totals per area, not per image. Without the pixel size
-  of every image, the card asks for it and speaks of pixels: the area is then not known.
-- After the mask step, "Masks" says how many whole outlines (not cut by the image border) the middle
-  image of each condition has. If the middle image of the run has 10 or more, a card names the
-  images with fewer than 10. Check first whether the segmentation missed cells. If there really are
-  few, keep the image: it can be an effect of the condition. Where an image has 10 outlines or more
-  but the image border cuts them, the card says that the border is the likely cause. Every outline counts, however small,
-  so many specks can hide an image that really has few.
-- When an OME-Zarr mask (a label image) has chunks that are not stored, "Masks" names it and how
-  many; the run's summary says the same. Writers usually leave out empty regions, and zarr reads
-  them as the fill value, in a mask the background. A bad copy loses objects with them. For images
-  the same finding is the warning `missing_zarr_chunks`; with pyramid levels, only for chunks the
-  next level stores data for (they may be lost). The others are listed in "What was read from the files?".
-- For time-lapse images, "What was read from the files?" lists the time between frames of each image, where the
-  metadata give it (OME `TimeIncrement`, ImageJ `finterval`, the OME-Zarr scale of t) and, for
-  an OME-TIFF with plane times, whether the frames are regular. An image without a recorded
-  time is said plainly. Images or conditions whose times differ by more than 1 % are the
-  warning `different_frame_intervals`; the run goes on. Some images with a time and some without
-  is the warning `missing_frame_interval`. Frames are regular when every step is within 5 % of
-  the mean step; a stated step that differs from the mean plane time by more than 1 % is a line.
-- For Z-stacks, "What was read from the files?" lists the Z step of each image and where it is from, or says that none
-  is recorded. Where an OME-TIFF gives the height of each plane (`PositionZ`), it says whether the
-  planes are evenly spaced (every distance within 5 % of the mean) and whether the Z step agrees
-  with them. Images or conditions whose Z steps differ by more than 1 % are the warning
-  `different_z_steps`; the run goes on.
-- "Uneven light and fixed shadows" (and "Light" in `discovery_report.txt`): from 30 images per biological repeat and channel, it
-  says whether the same place of every image is darker: a fixed shadow (dirt in the light path)
-  or uneven light (corners more than 20 % darker than the centre). It says how strong, in which
-  channel, which corners or side are darker, and what to do: clean the light path for a shadow; for dark
-  corners, have the alignment and the field stop checked, as cleaning does not cure them. A tilted
-  sample, or one with a structure of its own, can look the same. When each repeat is one plate, such a shadow and the repeat cannot be
-  told apart. It is an observation: no image is corrected or left out, and the run goes on. With 10 to 29
-  images it only looks for strong uneven light (a corner more than 30 % darker than the centre,
-  provisional) and says that shadows were not judged. When the corners look over 75 % darker there, it says
-  that the light cannot be told from the sample. With fewer than 10 images or colour images it says "not assessed" and why. Pixel values
-  are used as stored: a camera offset makes a shadow look weaker and can hide it. After a run that
-  read only some of a repeat's images again, use `--mode full` to assess that repeat.
-- For the mask of a Z-stack, "Objects" and the first table give the different labels in the whole
-  stack. This is the number of objects only if a label keeps its number from slice to slice.
-  "Counted once per slice", the relationships and `mask_relationships.json` count an object in
-  each plane, then sum: one nucleus spans several planes and counts once in each. The page, the
-  notebook and the `masks` command say so beside the number.
-- For kept Z-stacks, a card names neighbouring slices with exactly the same pixels (empty slices are not
-  counted), and "Masks" says how many objects are on the first or the last slice. From 10 % of a
-  condition's objects they have a card: their volumes are too small. That is normal when a part of a
-  thicker sample was imaged on purpose.
-- **The slices of kept Z-stacks** are compared by their signal: the brightest pixels (99.8th percentile) above the
-  middle pixel. A card names slices with less than 40 % (`dark_slice_limit`) of the signal of the same slice at the
-  time points before and after (without time: of the slices above and below); Z-stacks whose first or last slice
-  has 50 % (`stack_end_limit`) or more of the signal of the brightest slice, so that a part of the sample may lie
-  outside; Z-stacks whose signal grows or fades 2-fold (`depth_change_fold_limit`) or more from the first to the
-  last slices; and slices with 1 % or more of their pixels at the highest value or cut off at 0. Loss of signal with
-  depth is only seen when the sample fills the Z-stack.
-- **The sum of the slices**: when all images of a run are kept Z-stacks with the same number of slices, the slices of each (of a film: those of
-  its middle time point) are added up while they are read. The light, the brightness of repeats and conditions,
-  the images unlike the others and the same field twice are then checked on these sums, with the limits
-  for plane images. A sum grows with the number of slices, so Z-stacks of different depth are not compared. The
-  focus is not judged: in a sum the slices out of focus hide a blur. The sums are not saved, and there
-  is no row for them in the tables.
-- **Films that move**: a card names films whose picture lies 8 % (`film_move_limit`) of the side of the image or
-  more away from the first time point, for films of single planes and of Z-stacks. A sample that grows, or cells
-  that all go one way, look the same as a stage that drifts. Another card names time points with exactly the
-  pixels of an earlier one.
-- **Order of imaging**: when the files hold the time they were taken, a card names repeats of 40 images or more
-  whose brightness changes 1.5-fold (`imaging_order_fold_limit`) or more from the first to the last images. Without
-  times, "What was not checked?" says so. A program that saved the files again may have changed the time.
-- In a run that keeps Z-stacks, "Z-stacks" lists the size, the planes, the Z step and its source of each,
-  and says that every plane was read. Histograms, normalization and quality measures are not
-  computed for them, so the other sections say what they leave out. The two pictures of a Z-stack
-  (one plane and the maximum projection) are for orientation only. If you delete `report.html`,
-  the mask step cannot make them again: run preprocessing again.
-- The table "Saturated pixels in every image" ("Which images need a look?") lists shares below the limit of
-  the warning too. They are shares of all pixels, the empty background included.
-- Channel identity is the consistency of typical brightness patterns, not proof of what was imaged.
-- The QC measures, the repeats' pooled intensities and the condition overview describe; nothing
-  is tested, ranked or excluded. In the condition overview each biological repeat is one point,
-  so a condition with more images does not weigh more.
-- Mask validation checks the representation, not segmentation accuracy.
-- The previews are selected examples, not representative images.
+| Question on the page | What is checked, and what to remember |
+|---|---|
+| Were all my images read, with the right size? | Images that could not be read, pixel sizes, image sizes. Images of different size: compare numbers per area, not per image. Files that differ only in a slice number (`embryo1_z01`, `embryo1_z02`) count as separate images: save a stack as one file. |
+| Are the channels tagged correctly? | Channels that look exchanged. This compares typical brightness patterns; it does not prove what was stained. |
+| Are the Z step and time step the same in all imaging units? | Steps that differ by more than 1 %, or are not recorded. |
+| Are my repeats and conditions imaged alike? | Brightness of repeats, background of conditions, and settings that differ between conditions. Such a difference can look like an effect: look up exposure, lamp or laser power and gain. |
+| Is the light even across the image? | The same place dark in every image: dirt in the light path, or dark corners. Judged from 30 images per repeat and channel; from 10 to 29 only strong uneven light is named. |
+| Is every image in focus? | Images with less than 60 % of the fine detail of the others of their repeat; with several channels, only when two or more are less sharp. A blur that all images share is missed. |
+| Is the signal too bright or cut off? | Saturated pixels, brightness cut off at a camera limit below the highest value the file can hold, and weak signal cut off at 0. |
+| Which images are unlike the others? | Images 2 times brighter or dimmer than their repeat, or unusual in three measures or more. |
+| Is any image there twice? | The same file, the same pixels, or the same field imaged twice. Repetitive patterns can look like a pair: look at both pictures. |
+| Are my films good from start to end? | Dark time points, and films that fade, brighten or move. A growing sample looks the same as a drifting stage. Play each film yourself: a blurred time point is not seen. |
+| Are my Z-stacks complete? | Dark or identical slices, signal that continues at the first or last slice, and signal that changes with depth. |
+| Do the masks belong to these images? | Whether the image is brighter or dimmer inside the outlines (masks). No difference is normal where the stain is absent, such as in a knock-out; otherwise the mask may belong to another image. It does not judge the segmentation. |
+| Are my objects outlined and whole? | Images with few whole outlines, and objects cut by the border or by the first or last slice. If there really are few cells, keep the image: it can be an effect of the condition. |
 
-The page is a snapshot of the run whose manifest SHA-256 it names under "Which files and versions were used?"; it is not part of the
-manifest, and later tools never read it. It shows paths relative to their folders, but file and
+- Debris, bleed-through, stitching and blur in only part of an image are never checked.
+- Every fold includes the camera's offset and the background, so the true fold of the signal is usually
+  larger.
+- Z-stacks kept in 3-D have no histograms and no focus check. Brightness and light are checked on the
+  sum of their slices, only when all images are Z-stacks with the same number of slices.
+- In the mask of a Z-stack, "Counted once per slice" counts one nucleus in every slice it spans.
+- After a run that read only some images of a repeat again, use `--mode full` to assess the light.
+- If you delete `report.html` of a run with Z-stacks, run preprocessing again: the mask step cannot make
+  their pictures.
+
+The page is a snapshot of one run; later tools never read it. It shows paths relative to their folders, but file and
 folder names and the previews can still identify an experiment. When the recorded outputs
 cannot be verified, the page says so instead of showing findings.
 
@@ -323,10 +185,12 @@ that plane, never zero; `blank_reasons` says why.
 Notes ending in `_not_assessable` name checks that could not be made: for example
 `repeat_shift_not_assessable` when a condition has only one biological repeat with the
 channel, or `image_outlier_not_assessable` when the images compared have no spread at all.
-Groups with fewer images than `min_images` are simply not compared, without a note. Notes are not
+Groups with fewer images than `min_images` are not compared; the printed summary says how many images.
+Notes are not
 warnings, and not a sign that all is well: the biological repeat is the unit of replication, and
-more images of one repeat do not replace repeats. Compare such repeats by eye. To say that a
-difference between conditions is reproducible, acquire at least 3 biological repeats per condition.
+more images of one repeat do not replace repeats. Compare such repeats by eye. You need
+at least 3 biological repeats per condition to compare conditions; having 3 does not by itself show that
+a difference is reproducible.
 
 ## Provenance
 
@@ -359,37 +223,8 @@ In restart mode, a rerun reuses eligible histograms; verification may still read
 The default output folder is next to the experiment folder:
 `/data/exp1` → `/data/exp1_MorphoBricks_Preprocessing`.
 
-- **`plane_histograms.parquet`:** the intensity histograms of every image plane, with its
-  experimental labels and channel IDs. The table contains one row per plane and stores each
-  channel's histogram as lists of bin indices and counts. Later MorphoBricks tools read this
-  file to calculate normalisation parameters without rereading the image pixels. Read it in
-  Python with `read_plane_histograms()` (from `morphobricks_normalization`). The format
-  (schema version 6) is defined in the [normalization brick's
-  contract](https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/advanced/contract.md).
-  From v0.10.0, this file replaces `plane_histograms.csv`. To update an older preprocessing
-  run, run preprocessing again.
-- **`image_qc.csv`:** one row per plane and channel with image QC metrics measured while the
-  histograms are computed (no extra read): the share of the plane above its Otsu threshold
-  (`foreground_fraction`; `otsu_separation` is about 0.64 for noise and for any dense field
-  with one broad histogram peak, so it does not tell an empty field from content), the
-  histogram's `entropy`, focus (`normalized_variance`, `tenengrad`, `laplacian_variance`,
-  `local_focus_median`; `local_focus_p10` shows how much of the field holds content, not focus),
-  the correlation of each pixel with its neighbours 1, 4 and 16 pixels away (structure size;
-  `correlation_1` is about 0 for an empty field of camera noise and high when there is
-  structure) and how uneven the field is (`tile_mean_cv`). They do not change when all
-  intensities are multiplied by a constant (an 8-bit and a 16-bit copy give the same values),
-  but a background offset does change the focus and unevenness values, so compare images that
-  share their camera settings. They are for review only: nothing is excluded because of them. A
-  blank value means the metric is not defined for that plane, never zero; the `blank_reasons`
-  column says why for each (for example a plane of one value, or no pixel pair that far apart).
-  Planes read in blocks are marked `read_in_blocks`; their values are the whole plane's (the
-  same bytes for images of 8 or 16 bits), so the memory limit does not change them; a float
-  image's can differ in the last digits. Definitions in [contract.md](contract.md) §19.
-- **`experiment_design.csv`:** one row per biological-repeat folder of each condition: its
-  repeat group, whether its condition is a control, its image and technical-repeat counts,
-  and whether and when the repeat group was confirmed. Derived from the saved description and
-  written by every run (and by *Check and save*); a record for people, never read back: later
-  bricks take the pairing from the description. Format in [contract.md](contract.md) §12.
+- **`plane_histograms.parquet`**, **`image_qc.csv`** and **`experiment_design.csv`**: every column, with
+  its unit, is on [Output tables](../output-tables.md).
 - **`run_manifest.json`:** what the run read and with which settings: labels, axis roles,
   the image type (and whether the channels are RGB colour samples), bin count, histogram
   range, memory limit, excluded images, the limits of the intensity checks, the planes with a
@@ -398,7 +233,7 @@ The default output folder is next to the experiment folder:
   provides them, and whether the image's planes were too large to read whole and are read
   in blocks. Format in [contract.md](contract.md) §9.
 - **`discovery_report.json`** and **`discovery_report.txt`:** the report of the last run (or
-  `check`, or the notebook's **Check folder**), written also when the run stops: its `status` (`stopped` or `written`), the
+  `check`, or the notebook's **Looks right: read all image headers**), written also when the run stops: its `status` (`stopped` or `written`), the
   SHA-256 of the manifest it describes, the folders, conditions, repeats and positions, the
   channels, each image's axes (and whether they come from the header or your
   confirmation) and pixel sizes with their source (the metadata, `calibration.csv`, or
@@ -406,25 +241,22 @@ The default output folder is next to the experiment folder:
   every message with its action, and what the run reused, recomputed and replaced, and
   why. It is for you to read; later bricks never use it.
 - **`run_execution.json`** (each run that writes results, v0.10.1): how the images were read,
-  not part of the results (owner decision 51): the number of images read at once and whether
+  not part of the results: the number of images read at once and whether
   it was the default or yours, the memory cap and its source, the memory figure the default cap
   is half of (`available`, `physical` on macOS, or `unknown`), and why the default read one
   image at a time (`serial_reason`: `small_images` when the images are small enough that this is
   faster; for an image over the cap, also the images over it and the largest estimate). It names the SHA-256 of the manifest of its run (`manifest_sha256`); it is never in the manifest, and
   later bricks never read it.
-- **`check_headers.json`** (notebook only): the image headers the last **Check folder** read,
+- **`check_headers.json`** (notebook only): the image headers the last **Looks right: read all image headers** read,
   each with the fingerprint it was read at, so that reopening the output folder restores the
-  check without reading unchanged images again (Reference D, *Coming back to earlier work*). It is a
+  check without reading unchanged images again. It is a
   cache: delete it and the next restore reads every header; later bricks never read it.
-- **`calibration.csv`** (only when you state pixel sizes): your statements (Reference E, Stating
-  pixel sizes). Runs read it and never change it.
+- **`calibration.csv`** (only when you state pixel sizes): your
+  [pixel size statements](calibration-and-conversion.md). Runs read it and never change it.
 - **`ignored_masks.toml`** (only when you skip mask types, v0.10.1): the mask types and
-  OME-Zarr label images the runs leave out (`declare-masks --ignore`, Reference E). Runs read it and
+  OME-Zarr label images the runs leave out (`declare-masks --ignore`). Runs read it and
   never change it; the manifest records it (`ignored_masks`), and a list changed after a run
   makes that run stale for later bricks until preprocessing runs again.
-- **`ome_zarr/`**: written only by v0.3 runs that converted TIFF images to OME-Zarr. That
-  option was removed in v0.4.0; such a folder is left as it is, and may be deleted.
-
 - **`mask_representation.json`** (only from the `masks` command or the notebook's **Describe
   the masks**, and only when the output folder holds a published `morphobricks.toml`): which
   mask files the mask step checked against the representation the description declares, each
@@ -453,8 +285,8 @@ settings: the images already read are not read again, as long as they are unchan
 size, time and, for OME-Zarr, the same files; unless the run opted out with
 `--no-verify-content`, also the same SHA-256) and the settings that change rows are the same. The report lists them as `resumed`, and lists any rows it did not reuse with the
 reason (`staged_discarded`). With Auto, several images are read at once, so an interruption
-early in a run may leave fewer images already read to resume than reading one at a time would
-(owner decision 35); the results are the same. A `full` run reuses none. After a killed run, remove its lock
+early in a run may leave fewer images already read to resume than reading one at a time would;
+the results are the same. A `full` run reuses none. After a killed run, remove its lock
 first (`--remove-stale-lock`). Once a run has written its results, `.staging` is deleted.
 
 **Results are switched in one step.** The new table, design, manifest and report are first
@@ -481,9 +313,7 @@ the masks' content is compared too.
 
 Every output file gets the permissions a file you save yourself would get (your umask;
 usually readable by everyone, writable by you), so colleagues can open the results in a
-shared folder. A file that already exists keeps the permissions you gave it. Outputs
-written by versions before v0.4.0 are readable by their owner only: make them readable
-with `chmod a+r <output folder>/*`, or delete them before running again.
+shared folder. A file that already exists keeps the permissions you gave it.
 
 Only one run at a time can use an output folder: a run holds a lock file
 (`.morphobricks-preprocessing.lock`) and a second run is refused (`output_locked`). If the

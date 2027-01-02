@@ -5,7 +5,8 @@ Arrange your images in folders so that MorphoBricks knows which condition and bi
 
 ## What you need
 
-- TIFF or OME-Zarr images, including fluorescence and RGB colour images.
+- TIFF, OME-TIFF, ImageJ, Aperio SVS or OME-Zarr images ([OME-Zarr needs the `zarr` extra](advanced/installation.md)), fluorescence or RGB colour.
+- CZI, ND2, LIF and other microscope files are not read. Export each field of view as one OME-TIFF first (in Fiji: **Plugins > Bio-Formats > Bio-Formats Exporter**), with all its channels, slices and time points and its pixel size.
 - One field of view per image file.
 - The same pixel type throughout the experiment.
 
@@ -22,7 +23,7 @@ See [supported images](advanced/user_guide.md#reference-c-supported-images) for 
 - **Technical repeat (optional):** a well, dish, coverslip or tissue section from the same biological preparation.
 - **Field of view:** an individual image.
 
-Fields of view, cells and patches are observations within a biological repeat, not independent biological repeats.
+Fields of view, cells and patches are observations within a biological repeat, not independent biological repeats. To compare conditions, plan at least 3 biological repeats per condition.
 
 Place images in the deepest folder of each branch. A folder must contain either images or subfolders, not both. A branch can end early, with the remaining levels recorded as `single`, but parent levels cannot be skipped.
 
@@ -56,7 +57,7 @@ my_experiment/                  experiment
 Use the order your folders already have; nothing is moved or renamed.
 
 - **Condition first** (the default): condition / biological repeat / technical repeat. All examples below use it.
-- **Repeat first:** biological repeat / condition / technical repeat, for example one folder per experiment day. Choose it when you register the dataset: **Order of the folders** in the notebook, or `--folder-order repeat_first` on the command line.
+- **Repeat first** (in the next release): biological repeat / condition / technical repeat, for example one folder per experiment day. Choose it when you register the dataset: **Order of the folders** in the notebook, or `--folder-order repeat_first` on the command line.
 
 <details>
 <summary><strong>Example with the repeat first</strong></summary>

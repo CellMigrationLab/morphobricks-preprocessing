@@ -19,7 +19,8 @@ segmentation widget on a GPU). Evidence goes to [conformance.md](conformance.md)
       file-format changes, scientific changes and major fixes, each linking its pull request.
       Older entries stay as they are.
 - [ ] The version in `pyproject.toml` and the package, and the release wording of the README
-      and `docs/usage.md` (the tagged installation command).
+      and `docs/usage.md` (the tagged installation command). Remove the marks "in the next release"
+      from the user pages (`grep -rni "in the next release" docs`).
 - [ ] **Dependency pins:** the `morphobricks-normalization` pin is the tag (or the commit) the
       release was tested with, and every other pin is unchanged unless the release says why.
 - [ ] **Row values (#837):** `tests/test_row_values.py` passes with its stored reference. If the

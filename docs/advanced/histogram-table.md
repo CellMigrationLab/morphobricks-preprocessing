@@ -5,8 +5,7 @@ Preprocessing records an intensity histogram of each channel of every image plan
 for any group (an image, a biological repeat, a condition) without recomputing the histograms.
 Opening a registered dataset can still read source files for content verification; applying
 normalisation parameters to an image requires its pixel values.
-This page explains how the histograms are built and shows how a later tool reads them. It
-follows [Register your dataset](../usage.md#check-that-it-worked).
+This page explains how the histograms are built and read. It follows [Register your dataset](../usage.md#check-that-it-worked).
 
 ## How the histograms are built
 
@@ -32,58 +31,35 @@ The settings are described on the [settings page](settings.md#histogram-construc
 full rules in the [contract](contract.md). The simulation study behind these choices is in
 [experiments/binning_study](../../experiments/binning_study).
 
-## Where the functions come from
+## Read the table
 
-The histograms, the table format (`plane_histograms.parquet`, schema version 6, with channels
-identified by their canonical IDs so that acquisitions may hold different channels), pooled
-group statistics and normalisation methods belong to the
-[normalization package](https://github.com/CellMigrationLab/morphobricks-normalization)
-(`morphobricks_normalization`). It is installed with preprocessing, pinned to the full
-commit of its release v0.13.0, `672a1c9`. Import these functions
-from `morphobricks_normalization`; the older paths through `morphobricks_preprocessing` were
-removed in v0.4.0. Since v0.10.0 the table replaces `plane_histograms.csv`: run preprocessing
-again to update an older output folder.
+The functions come from the [normalization
+library](https://github.com/CellMigrationLab/morphobricks-normalization)
+(`morphobricks_normalization`), which is installed with preprocessing. Use `read_plane_histograms`
+instead of reading the file yourself: some numbers are stored as text, and the bins are stored as
+positions, not as intensities ([every column](../output-tables.md)).
 
-## Complete example
-
-Write a table for one plane, then read it as a later tool does, pool one channel of each
-condition and derive normalisation parameters. There is no command-line equivalent: this is
-what a later tool does in Python.
+One table row per image, with its median, low and high percentile and share of saturated pixels in
+each channel ([meaning and unit](../output-tables.md#one-row-per-image)):
 
 <details>
-<summary><strong>Python — Read and pool the histogram table</strong></summary>
+<summary><strong>Python — One row of intensities per image</strong></summary>
 
 <!-- example: histogram-table -->
 ```python
-import numpy as np
-from morphobricks_normalization import (
-    PlaneRecord,
-    PooledHistogram,
-    compute_plane_histogram,
-    group_records,
-    percentile_range,
-    read_plane_histograms,
-    write_plane_histograms,
-)
+import pandas as pd
+from morphobricks_normalization import image_summaries, read_plane_histograms
 
-plane = np.random.default_rng(0).integers(100, 4000, (512, 512), dtype=np.uint16)
-record = PlaneRecord(
-    source_relative_path="ctrl/repeat_01/field_01.tif",
-    condition="ctrl",
-    biological_repeat="repeat_01",
-    technical_repeat="single",
-    histograms=[compute_plane_histogram(plane)],  # one per channel
-    position_id="field_01",  # required: the XY position within its technical repeat
-    channels=("DNA",),  # the channel ID of each histogram, in order
+records = read_plane_histograms(
+    "my_experiment_MorphoBricks_Preprocessing/plane_histograms.parquet"
 )
-write_plane_histograms([record], "plane_histograms.parquet", channel_ids=["DNA"])
-
-# In a later tool: pool one channel of any group and derive normalization parameters
-records = read_plane_histograms("plane_histograms.parquet")
-for key, members in group_records(records, "condition").items():
-    pooled = PooledHistogram(members, channel="DNA")
-    params = percentile_range(pooled, low=1, high=99.8)
-    normalized = params.apply(plane, clip=(0, 1))
+table = pd.DataFrame([summary.to_row() for summary in image_summaries(records)])
+table.to_csv("image_intensities.csv", index=False)  # outside the output folder
 ```
 
 </details>
+
+To rescale images, follow the [normalization
+guide](https://github.com/CellMigrationLab/morphobricks-normalization/blob/main/docs/usage.md#your-first-analysis):
+it uses one scaling per biological repeat, shared by its conditions. Never rescale each condition on
+its own if you will compare intensities between conditions: this removes the difference.

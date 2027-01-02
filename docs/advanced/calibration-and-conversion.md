@@ -103,7 +103,7 @@ original images no longer align. Make or check the masks on the copies.
 
 ## The image bank
 
-An image bank is one folder that holds a compressed copy of all your images and the outlines of
+*In the next release.* An image bank is one folder that holds a compressed copy of all your images and the outlines of
 your objects (your masks). You make it before the run, and the run works on it instead of on your
 original files. It is optional.
 
@@ -141,7 +141,8 @@ folder. A run checks that no image in it changed.
 **If a mask changes.** The next run copies it again and says so. Earlier runs on the same image bank
 then have to be run again. You can move the masks folder away once its masks are in the image bank:
 leave out `--masks` then. A mask that cannot be copied is used from the masks folder, with a warning
-that says why, for example when the image bank is on a disk that is full or read-only. If a run was
+that says why, for example when the image bank is on a disk that is full or read-only. A run that read
+its masks from their files must be run again when the masks folder is moved away. If a run was
 stopped while it copied masks, give `--remove-stale-lock` to the next `run`.
 
 **What it does not do.**
