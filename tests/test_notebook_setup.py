@@ -199,7 +199,7 @@ def test_setup_installs_missing_package_from_the_exact_commit(setup_environment,
     target = command[5]
     assert target.startswith("morphobricks-preprocessing[notebook] @ git+")
     assert target.endswith("@" + namespace["RELEASE_REF"])
-    assert namespace["RELEASE_REF"] == "f3c95badbf0f48073db8df458edb5ea3f890ac49"
+    assert namespace["RELEASE_REF"] == "5b8cd54449653b562954de927ed2660a68ec4c86"
     assert "pinned v0.13.0a2 candidate" in capsys.readouterr().out
 
 
