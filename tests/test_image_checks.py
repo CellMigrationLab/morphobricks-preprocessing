@@ -13,6 +13,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 from morphobricks_normalization.checks import IntensityCheckSettings
+from morphobricks_normalization.issues import Issue
 from scipy import ndimage
 
 from described_tree import run_described
@@ -38,14 +39,21 @@ from morphobricks_preprocessing.image_checks_model import (
 from morphobricks_preprocessing.image_groups import ALONE, far_flags, far_from_others
 from morphobricks_preprocessing.image_outlines import outline_checks
 from morphobricks_preprocessing.image_type import RGB
+from morphobricks_preprocessing.intensity import TISSUE_MOSTLY_LOST
 from morphobricks_preprocessing.mask_scan import MaskReport
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_page import render_report
+from morphobricks_preprocessing.report_page_example import (
+    REPRESENTATIVE,
+    nearest_first,
+    why_shown,
+)
 from morphobricks_preprocessing.report_page_image_checks import image_cards, noted_table
 from morphobricks_preprocessing.report_page_model import Picture
 from morphobricks_preprocessing.report_page_repeat_map import repeat_map
 from morphobricks_preprocessing.report_page_sections import mark
-from morphobricks_preprocessing.report_page_shots import plan
+from morphobricks_preprocessing.report_page_shots import channel_shots, plan, second_shots
+from morphobricks_preprocessing.report_page_single import named_images
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
 from morphobricks_preprocessing.run import twice_step
 from morphobricks_preprocessing.whole_objects import ImageObjects, PlaneObjects
@@ -159,6 +167,26 @@ def test_channels_exchanged_in_one_image_are_named(odd):
     result = image_checks(odd).channels
     assert named(result) == ["ctrl/r1/d1/exchanged.tif"]
     assert {(f.channel, f.measure) for f in result.flags} == {("ch1", "ch2"), ("ch2", "ch1")}
+
+
+def test_the_example_is_an_image_no_check_names_and_the_same_in_both_sections(odd):
+    """One condition, two channels: what is called nearest to the median is the nearest one."""
+    checks, order = image_checks(odd), [f.relative_path for f in nearest_first(odd)]
+    alike = {*named(checks.same_file), *named(checks.same_pixels), *named(checks.same_field)}
+    bad = named_images(odd)
+    assert len(alike) == 6 and alike < bad < set(order)
+    assert {*order[-len(bad) :]} == bad
+    assert {s.path for s in second_shots(odd)} == {channel_shots(odd)[0].path} == {order[0]}
+    assert why_shown(odd, order[0]) == REPRESENTATIVE  # what both legends say
+    alone = replace(odd, manifest=replace(odd.manifest, files=odd.manifest.files[:1]))
+    assert channel_shots(alone) and second_shots(alone) == []  # its pictures are there already
+
+
+def test_an_image_that_lost_its_tissue_is_no_example(odd):
+    first = nearest_first(odd)[0].relative_path
+    lost = Issue(code=TISSUE_MOSTLY_LOST, severity="warning", message="", items=(first,))
+    found = replace(odd.findings, intensity=replace(odd.findings.intensity, issues=(lost,)))
+    assert first not in named_images(odd) and first in named_images(replace(odd, findings=found))
 
 
 def test_the_same_field_is_named_when_moved_and_dimmer(odd):

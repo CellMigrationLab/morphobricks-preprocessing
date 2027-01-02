@@ -22,19 +22,19 @@ drug | 5 | 6 | 6 | 17
 
 cyan: DNA · magenta: Actin · yellow: Tubulin50 µm
 
-Merged image field_06.ome.tif · intensity display range set for each channel
+Merged image field_12.ome.tif · intensity display range set for each channel
 
 DNA50 µm
 
-DNA field_06.ome.tif · grey range 192 to 3,429
+DNA field_12.ome.tif · grey range 199 to 3,432
 
 Actin50 µm
 
-Actin field_06.ome.tif · grey range 193 to 1,258
+Actin field_12.ome.tif · grey range 200 to 1,251
 
 Tubulin50 µm
 
-Tubulin field_06.ome.tif · grey range 400 to 768
+Tubulin field_12.ome.tif · grey range 414 to 778
 
 **Legend: Representative image of the DMSO condition**
 
@@ -44,7 +44,7 @@ The image shown is the one whose quality measures, in all its channels, lie near
 
 For a figure legend
 
-Representative image of the DMSO condition. [Cell type, staining] cells were imaged using [microscope, objective]. The merged image (DNA, cyan; Actin, magenta; Tubulin, yellow) and the individual channels (DNA, Actin and Tubulin) are displayed. The intensity display range was adjusted for each channel. Scale bar: 50 µm. Image selected from 18 fields of view, three biological repeats.
+Representative image of the DMSO condition. [Sample, staining] was imaged using [microscope, objective]. The merged image (DNA, cyan; Actin, magenta; Tubulin, yellow) and the individual channels (DNA, Actin and Tubulin) are displayed. The intensity display range was adjusted for each channel. Scale bar: 50 µm. Image selected from 18 fields of view, three biological repeats.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
