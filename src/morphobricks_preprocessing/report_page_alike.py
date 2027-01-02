@@ -69,7 +69,7 @@ def alike_part(inputs: PageInputs, figures: Figures) -> Part:
     more = comparisons_table(inputs, intensity, explained)
     if shown := fold_map(inputs, intensity, explained=explained):
         more = f"<h3>{say('by_channel')}</h3>{shown}{more}"
-    details += folded(f"{say('dig_into')}: {say('comparisons')}", more) if more else ""
+    details += folded(say("comparisons"), more) if more else ""
     without, most_text = one_image_text(inputs), ""
     if ratios := [c for c in intensity.comparisons if c.fold is not None]:
         most = max(ratios, key=lambda c: c.fold)
@@ -96,8 +96,7 @@ def conditions_part(inputs: PageInputs, figures: Figures) -> Part:
         details += f"<h3>{told['imaging']}</h3>{imaging}"
     intensity = inputs.findings.intensity
     if intensity is not None and intensity.summaries:
-        title = f"{say('dig_into')}: {told['by_repeat']}"
-        details += folded(title, conditions_overview(inputs, figures))
+        details += folded(told["by_repeat"], conditions_overview(inputs, figures))
         shown = condition_map(inputs)
         if most := largest_ratio(inputs):
             channel, measure, place, ratio = most

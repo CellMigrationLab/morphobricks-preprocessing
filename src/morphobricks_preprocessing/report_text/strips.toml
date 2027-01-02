@@ -10,7 +10,7 @@ chosen = """
 channel. {held}"""
 how = """
 One plot for each measure of the map. Each point is one image, by condition and biological
-repeat.{order} Lines: the mean of each repeat, which the map compares. Each vertical axis has its own scale and
+repeat{order}. Lines: the mean of each repeat, which the map compares. Each vertical axis has its own scale and
 {start}. {measures}"""
 starts = ["starts at 0", "starts at 0, or below it where a value is negative"]
 lacking = " Not every image has a value of: {names}."

@@ -167,9 +167,14 @@ SCRIPT = r"""
   var opener = null;
   function enlarge(node) {
     var frame = lightbox.querySelector('.frame');
-    var copy = node.cloneNode(true);
-    ['width', 'loading', 'tabindex'].forEach(function (name) { copy.removeAttribute(name); });
-    frame.className = node.tagName === 'IMG' ? 'frame' : 'frame wide';
+    var image = node.tagName === 'IMG';
+    var copy = (image && node.closest('.view') || node).cloneNode(true);
+    (copy.querySelector('img') || copy).removeAttribute('tabindex');
+    frame.className = image ? 'frame' : 'frame wide';
+    if (image) {  // with the channel and the scale bar over it
+      copy.classList.add('whole');
+      copy.style.setProperty('--ratio', node.naturalWidth / node.naturalHeight);
+    }
     frame.innerHTML = '';
     frame.appendChild(copy);
     var text = node.getAttribute('alt') || '', figure = node.closest('figure');
@@ -184,13 +189,16 @@ SCRIPT = r"""
     lightbox.classList.add('open');
     lightbox.querySelector('.close').focus();
   }
-  // A plot: its drawing larger, or drawn again at the size of the window.
-  window.mbEnlarge = function (block) {
+  // A figure: its pictures as one (`sheet`), its drawing larger, or drawn again at this size.
+  window.mbEnlarge = function (block, sheet) {
     var svg = block.querySelector('.plot svg');
-    enlarge(svg || document.createElement('div'));
+    enlarge(sheet || svg || document.createElement('div'));
     var copy = lightbox.querySelector('.frame').firstChild;
-    if (svg) copy.style.maxWidth = 2.5 * svg.viewBox.baseVal.width + 'px';
-    else window.mbDraw(block, copy);
+    if (svg) {  // all of it in the window, but never smaller than on the page
+      var box = svg.viewBox.baseVal, room = copy.parentNode.clientWidth - 16;
+      var fit = Math.min(room, 0.9 * innerHeight * box.width / box.height);
+      copy.style.width = Math.max(fit, Math.min(room, box.width)) + 'px';
+    } else if (!sheet) window.mbDraw(block, copy);
     opener = block.querySelector('.tools button:last-child');
   };
   function shut() {
@@ -389,7 +397,7 @@ PLOTLY_SCRIPT = r"""
   window.mbDraw = function (block, place) {
     place.style.minWidth = least(byId[block.dataset.spec]) + 'px';
     var made = figure(block, place.clientWidth);
-    made.layout.height = Math.round(innerHeight * 0.8);
+    made.layout.height = Math.round(innerHeight * 0.9);
     Plotly.newPlot(place, made);
   };
   // The plot as a file (SVG text, or a PNG's address, 3 dots for each pixel), on white.

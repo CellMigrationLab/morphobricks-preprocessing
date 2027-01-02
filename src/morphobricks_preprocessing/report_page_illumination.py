@@ -30,9 +30,10 @@ from .illumination_text import (
 from .image_check_limits import LIGHT_CORNER
 from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
-from .report_kit import esc, legend_html, note_html, table_html
+from .report_kit import esc, note_html, table_html
 from .report_page_design import named
-from .report_page_model import About, Action, PageInputs, Part
+from .report_page_legends import kind_of, plot_legend, sample, series, units
+from .report_page_model import NO_REPEATS, About, Action, PageInputs, Part
 from .report_page_objects import percent_text
 from .size_checks import role_size
 from .stack_sum import summed
@@ -186,7 +187,7 @@ def light_part(inputs: PageInputs, figures: object = None) -> Part:
     assessed = [e for e in light["groups"] if e.get("darkest_corner")]
     worst = max(drawn or assessed, key=strength, default=None)
     if worst is None:
-        return Part(details=_body(light, drawn))
+        return Part(details=_body(light, drawn, kind_of(inputs)))
     where, channel = in_repeats([worst["repeat_group"]]), worst["channel"]
     if strength(worst)[-1]:
         share = percent_text(worst["shadow_depth"])
@@ -198,22 +199,35 @@ def light_part(inputs: PageInputs, figures: object = None) -> Part:
     figure = legend = ""
     if drawn:
         figure = _picture(worst)
-        legend = _legend([worst], say("how"))
-    return Part((answer, few), figure, legend, _body(light, drawn))
+        legend = _legend([worst], kind_of(inputs))
+    return Part((answer, few), figure, legend, _body(light, drawn, kind_of(inputs)))
 
 
-def _legend(drawn: Sequence[Mapping], how: str) -> str:
-    """Return the legend of the pictures of the light: how to read them, and what each shows."""
-    each = [
-        f"{in_repeats([e['repeat_group']])}, {e['channel']} ({plural(e['images_used'], 'image')})"
+def _legend(drawn: Sequence[Mapping], kind: str) -> str:
+    """Return the legend of the pictures of the light; ``kind`` is what one image is called."""
+    picture, channels = drawn[0]["picture"], list(dict.fromkeys(e["channel"] for e in drawn))
+    groups = {e["repeat_group"]: in_repeats([e["repeat_group"]]) for e in drawn}
+    sizes = {
+        (e["channel"], NO_REPEATS if e["repeat_group"] == SINGLE else e["repeat_group"]): e[
+            "images_used"
+        ]
         for e in drawn
-    ]
-    picture = drawn[0]["picture"]
-    figure = say("figure_legend", each="; ".join(each), low=picture["low"], high=picture["high"])
-    return legend_html(how, figure)
+    }
+    each = [f"{groups[e['repeat_group']]}, {e['channel']}" for e in drawn]
+    figure = say(
+        "figure_legend",
+        channels=series(channels),
+        n=len(channels),
+        ones=units(kind)[1],
+        each="; ".join(each if len(channels) > 1 else groups.values()),
+        low=picture["low"],
+        high=picture["high"],
+        numbers=sample(sizes, kind),
+    )
+    return plot_legend(say("how"), figure)
 
 
-def _body(light: Mapping, drawn: Sequence[Mapping]) -> str:
+def _body(light: Mapping, drawn: Sequence[Mapping], kind: str) -> str:
     """Return the observations, every other picture, what was not assessed, and the values."""
     found = observations(light)
     assessed = any(entry["status"] == ASSESSED for entry in light["groups"])
@@ -224,7 +238,7 @@ def _body(light: Mapping, drawn: Sequence[Mapping]) -> str:
         body += note_html(NO_ROOM) if told.picture is None and told.picture_channel else ""
     if len(drawn) > 1:
         pictures = (_picture(entry) for entry in drawn)
-        body += f'<div class="pairs">{"".join(pictures)}</div>' + _legend(drawn, say("how"))
+        body += f'<div class="pairs">{"".join(pictures)}</div>' + _legend(drawn, kind)
     notes = (*few_images(light), *weak_limits(light), *not_assessed(light))
     body += "".join(note_html(line) for line in notes)
     if rows := [_row(entry) for entry in light["groups"] if "shadow" in entry]:

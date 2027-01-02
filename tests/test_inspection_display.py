@@ -309,7 +309,7 @@ def test_a_smaller_picture_is_reduced_by_the_factor_asked():
 def test_what_cannot_be_drawn_is_refused():
     one, other = shown(noise(np.uint8))[0], shown(noise(np.uint8, (64, 64)))[0]
     for channels in ([], [one, one], [one, one, other]):
-        with pytest.raises(RenderError, match="one channel, or three of one size"):
+        with pytest.raises(RenderError, match="one channel, three of one size"):
             draw(channels)
     with pytest.raises(RenderError, match="no shared range"):
         draw([one] * 3, (0.0, 1.0))

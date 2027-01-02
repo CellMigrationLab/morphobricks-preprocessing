@@ -6,7 +6,11 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-- 12 images: 2 conditions, 3 biological repeats in each. Colour images (RGB).
+- 12 images: 2 conditions, 3 biological repeats in each.
+
+- Colour images (RGB).
+
+- No control is marked.
 
 condition | patient1 | patient2 | patient3 | all images
 
@@ -16,17 +20,17 @@ tumour | 2 | 2 | 2 | 6
 
 colour image
 
-Whole image core_0.tif · each colour stretched for display · no scale bar: pixel size not known
+Colour image core_0.tif · intensity display range set for each channel · no scale bar: pixel size not known
 
-**Legend: One image of healthy, patient1**
+**Legend: Representative image of the healthy condition**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each colour is stretched in each image, so do not compare how strong the colours are.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. It is from biological repeat patient1. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-One image of healthy, patient1. The display range of each colour was stretched in each image. No scale bar: there is no size in micrometres. n = 1 image.
+Representative image of the healthy condition. [Cell type, staining] cells were imaged using [microscope, objective]. The intensity display range was adjusted for each channel. No scale bar: there is no size in micrometres. Image selected from 6 images, three biological repeats.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -68,9 +72,9 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - No single image is named by a check (12 images). The findings on whole repeats, conditions or the experiment concern more images.
 
-- Looked for and not found: a large difference in brightness between the repeats of a condition; an image with too many saturated pixels; a mask file that does not fit its image, and outlines that follow no channel; an image with much less tissue than the others, and an image that is nearly all tissue or shows no clear glass
+- Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions; an image with too many saturated pixels; a mask file that does not fit its image, and outlines that follow no channel; an image with much less tissue than the others, and an image that is nearly all tissue or shows no clear glass
 
-- Not checked, or only in part: Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
+- Not checked, or only in part: Are the repeats of each condition alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
 **Details**
 
@@ -156,71 +160,189 @@ tumour | patient2 | not described | R, G, B | none | 2
 
 tumour | patient3 | not described | R, G, B | none | 2
 
-## Are my repeats and conditions imaged alike? ✅ Nothing found
+## Are the repeats of each condition alike? ➖ Partly checked
 
-- Looked for and not found: a large difference in brightness between the repeats of a condition (12 of 12 images).
+- Each biological repeat is compared with the other repeats of the same condition.
 
-- All repeats of a condition are about equally bright.
+- Looked for and not found: a large difference in intensity between the repeats of a condition (12 of 12 images).
 
-- Not assessed: the settings of the microscope, and whether a difference between conditions is real.
+- All repeats of a condition have about the same intensity.
+
+- Not assessed: B in healthy, tumour (no image of the condition has pixels in the channel); G in healthy, tumour (no image of the condition has pixels in the channel); R in healthy, tumour (no image of the condition has pixels in the channel); the exposure, the laser or lamp power and the gain (they are not read from the files).
 
 R
 
 compared with the other repeats: alike 2.6× or more, up or down
 
-**Legend: Biological repeats compared with each other, R**
+**Legend: Differences between the biological repeats of each condition in the R channel**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Bold: named by a check. Only the intensity (two columns) and the focus have a limit; the other columns are shown to compare. Folds in the text are the highest repeat divided by the lowest, so they are larger than the numbers here. No statistical test was performed.
 
 For a figure legend
 
-Biological repeats compared with each other, R. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats of each condition in the R channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 G
 
 compared with the other repeats: alike 2.6× or more, up or down
 
-**Legend: Biological repeats compared with each other, G**
+**Legend: Differences between the biological repeats of each condition in the G channel**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Bold: named by a check. Only the intensity (two columns) and the focus have a limit; the other columns are shown to compare. Folds in the text are the highest repeat divided by the lowest, so they are larger than the numbers here. No statistical test was performed.
 
 For a figure legend
 
-Biological repeats compared with each other, G. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats of each condition in the G channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 B
 
 compared with the other repeats: alike 2.6× or more, up or down
 
-**Legend: Biological repeats compared with each other, B**
+**Legend: Differences between the biological repeats of each condition in the B channel**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Bold: named by a check. Only the intensity (two columns) and the focus have a limit; the other columns are shown to compare. Folds in the text are the highest repeat divided by the lowest, so they are larger than the numbers here. No statistical test was performed.
 
 For a figure legend
 
-Biological repeats compared with each other, B. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats of each condition in the B channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
-This assumes: all repeats were imaged with the same settings, which this page cannot see: equal brightness does not prove it. Only then does a difference come from the staining or the biology.
+This assumes: all repeats were imaged with the same settings, which this page cannot see: equal intensity does not prove it. Only then does a difference come from the staining or the biology.
 
 **Details**
 
-### How bright the images of each condition are
+R
 
-condition | B: middle brightness, tissue only | B: brightest pixels | G: middle brightness, tissue only | G: brightest pixels | R: middle brightness, tissue only | R: brightest pixels
+**Legend: Measures of the R channel in each biological repeat**
 
-healthy | 189 | - | 159 | - | 221 | -
+How to read this
 
-tumour | 189 | - | 159 | - | 221 | -
+One plot for each measure of the map. Each point is one image, by condition and biological repeat (left to right: patient1, patient2, patient3). Lines: the mean of each repeat, which the map compares. Each vertical axis has its own scale and starts at 0. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Not every image has a value of: brightest pixels, background, focus. No statistical test was performed.
 
-The brightness is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+For a figure legend
 
-Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of the stained pixels of the image, the bare glass left out, so an image with less tissue is not brighter for that. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
+Measures of the R channel in each biological repeat. Each dot represents one image (n = 2 images per repeat, three biological repeats). (A) middle intensity, median of the intensities of the tissue pixels; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). The black lines indicate the mean of each repeat.
+
+**All pixels of each repeat together**
+
+condition | biological repeat | planes | pixels | 1st pct | median, with the glass | 99.8th pct
+
+healthy | patient1 | 2 | 204800 | 106 | 239 | 250
+
+healthy | patient2 | 2 | 204800 | 107 | 241 | 250
+
+healthy | patient3 | 2 | 204800 | 106 | 239 | 250
+
+tumour | patient1 | 2 | 204800 | 107 | 240 | 250
+
+tumour | patient2 | 2 | 204800 | 106 | 239 | 250
+
+tumour | patient3 | 2 | 204800 | 106 | 221 | 249
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle intensity of each image: the two values of one image differ.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Distribution of the pixel intensities of the R channel**
+
+How to read this
+
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect. No statistical test was performed.
+
+For a figure legend
+
+Distribution of the pixel intensities of the R channel. Each line represents one biological repeat: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions (three biological repeats per condition). At most 68 intensities are drawn for each line.
+
+G
+
+**Legend: Measures of the G channel in each biological repeat**
+
+How to read this
+
+One plot for each measure of the map. Each point is one image, by condition and biological repeat (left to right: patient1, patient2, patient3). Lines: the mean of each repeat, which the map compares. Each vertical axis has its own scale and starts at 0. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Not every image has a value of: brightest pixels, background, focus. No statistical test was performed.
+
+For a figure legend
+
+Measures of the G channel in each biological repeat. Each dot represents one image (n = 2 images per repeat, three biological repeats). (A) middle intensity, median of the intensities of the tissue pixels; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). The black lines indicate the mean of each repeat.
+
+**All pixels of each repeat together**
+
+condition | biological repeat | planes | pixels | 1st pct | median, with the glass | 99.8th pct
+
+healthy | patient1 | 2 | 204800 | 66 | 239 | 250
+
+healthy | patient2 | 2 | 204800 | 68 | 241 | 250
+
+healthy | patient3 | 2 | 204800 | 66 | 239 | 250
+
+tumour | patient1 | 2 | 204800 | 67 | 240 | 250
+
+tumour | patient2 | 2 | 204800 | 66 | 239 | 250
+
+tumour | patient3 | 2 | 204800 | 66 | 214 | 249
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle intensity of each image: the two values of one image differ.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Distribution of the pixel intensities of the G channel**
+
+How to read this
+
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect. No statistical test was performed.
+
+For a figure legend
+
+Distribution of the pixel intensities of the G channel. Each line represents one biological repeat: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions (three biological repeats per condition). At most 94 intensities are drawn for each line.
+
+B
+
+**Legend: Measures of the B channel in each biological repeat**
+
+How to read this
+
+One plot for each measure of the map. Each point is one image, by condition and biological repeat (left to right: patient1, patient2, patient3). Lines: the mean of each repeat, which the map compares. Each vertical axis has its own scale and starts at 0. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Not every image has a value of: brightest pixels, background, focus. No statistical test was performed.
+
+For a figure legend
+
+Measures of the B channel in each biological repeat. Each dot represents one image (n = 2 images per repeat, three biological repeats). (A) middle intensity, median of the intensities of the tissue pixels; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). The black lines indicate the mean of each repeat.
+
+**All pixels of each repeat together**
+
+condition | biological repeat | planes | pixels | 1st pct | median, with the glass | 99.8th pct
+
+healthy | patient1 | 2 | 204800 | 136 | 239 | 250
+
+healthy | patient2 | 2 | 204800 | 138 | 241 | 250
+
+healthy | patient3 | 2 | 204800 | 136 | 239 | 250
+
+tumour | patient1 | 2 | 204800 | 137 | 240 | 250
+
+tumour | patient2 | 2 | 204800 | 136 | 239 | 250
+
+tumour | patient3 | 2 | 204800 | 136 | 214 | 249
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle intensity of each image: the two values of one image differ.
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Distribution of the pixel intensities of the B channel**
+
+How to read this
+
+Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect. No statistical test was performed.
+
+For a figure legend
+
+Distribution of the pixel intensities of the B channel. Each line represents one biological repeat: the cumulative distribution of the intensities of all its pixels, from the 0.1th to the 99.9th percentile. Colours indicate the conditions (three biological repeats per condition). At most 93 intensities are drawn for each line.
+
+Each repeat's value is the mean of its images' values, for the middle intensity and for the brightest pixels (for a stain that covers less than half of an image). Middle intensity: the median of the stained pixels of the image, the bare glass left out, so an image with less tissue does not have a higher one for that. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
 
 The focus of the repeats was not judged everywhere: colour images have no such check.
 
@@ -240,303 +362,117 @@ tumour | G | brightest pixels | no image of the condition has pixels in the chan
 
 tumour | R | brightest pixels | no image of the condition has pixels in the channel
 
-**Every value of the repeats (for image analysts)**
+**Dig into the numbers: every comparison of the repeats**
 
 ### The largest difference in each condition and channel
 
-**Legend: Differences between the biological repeats**
+**Legend: Differences between the biological repeats of each condition, in each channel**
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere.
+Each square is one condition and channel: the repeat with the highest intensity divided by the one with the lowest, in the middle intensity. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. No statistical test was performed.
 
 For a figure legend
 
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of the tissue pixels). Bold, flagged from 1.5-fold; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats of each condition, in each channel. The highest mean of a biological repeat was divided by the lowest; the mean of a repeat is that of its images (median of the intensities of the tissue pixels). The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold (three biological repeats per condition). Ratios in bold were flagged by a check (from 1.5-fold).
 
 **Every comparison**
 
-condition | channel | measurement | fold | dimmest | brightest | flagged
+condition | channel | measurement | fold | lowest | highest | flagged
 
-healthy | G | middle brightness | 1 | patient2 (158) | patient1 (159) | no
+healthy | G | middle intensity | 1 | patient2 (158) | patient1 (159) | no
 
-healthy | B | middle brightness | 1 | patient2 (188) | patient1 (189) | no
+healthy | B | middle intensity | 1 | patient2 (188) | patient1 (189) | no
 
-healthy | R | middle brightness | 1 | patient2 (220) | patient1 (221) | no
+healthy | R | middle intensity | 1 | patient2 (220) | patient1 (221) | no
 
-tumour | B | middle brightness | 1 | patient1 (189) | patient1 (189) | no
+tumour | B | middle intensity | 1 | patient1 (189) | patient1 (189) | no
 
-tumour | G | middle brightness | 1 | patient1 (159) | patient1 (159) | no
+tumour | G | middle intensity | 1 | patient1 (159) | patient1 (159) | no
 
-tumour | R | middle brightness | 1 | patient1 (221) | patient1 (221) | no
+tumour | R | middle intensity | 1 | patient1 (221) | patient1 (221) | no
 
-**Brightness of each image, by repeat**
+## Do the conditions differ within a repeat? To know
 
-B
+- Each condition is compared with the other conditions of the same biological repeat.
 
-This figure needs JavaScript; its numbers are in the table below it.
+- Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (12 of 12 images).
 
-**Legend: B: middle brightness of each image**
+- The largest difference in intensity is 1× (G, middle intensity: healthy in patient3). It is shown, not judged.
 
-How to read this
+- Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
-Each point is one image, over all its planes, by condition and, where described, biological repeat.
+R
 
-For a figure legend
+compared with the other conditions of the repeat: alike 2.6× or more, up or down
 
-B: middle brightness of each image. Points show individual images (median of the tissue pixels), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
-
-condition | biological repeat | image | middle brightness, tissue only | brightest pixels | warnings
-
-healthy | patient1 | healthy/patient1/core_0.tif | 189 | - | none
-
-healthy | patient1 | healthy/patient1/core_3.tif | 189 | - | none
-
-healthy | patient2 | healthy/patient2/core_1.tif | 189 | - | none
-
-healthy | patient2 | healthy/patient2/core_4.tif | 188 | - | none
-
-healthy | patient3 | healthy/patient3/core_2.tif | 189 | - | none
-
-healthy | patient3 | healthy/patient3/core_5.tif | 189 | - | none
-
-tumour | patient1 | tumour/patient1/core_0.tif | 189 | - | none
-
-tumour | patient1 | tumour/patient1/core_3.tif | 189 | - | none
-
-tumour | patient2 | tumour/patient2/core_1.tif | 189 | - | none
-
-tumour | patient2 | tumour/patient2/core_4.tif | 189 | - | none
-
-tumour | patient3 | tumour/patient3/core_2.tif | 189 | - | none
-
-tumour | patient3 | tumour/patient3/core_5.tif | 189 | - | none
-
-### All pixels of each repeat together
-
-condition | biological repeat | planes | pixels | 1st pct | median, with the glass | 99.8th pct
-
-healthy | patient1 | 2 | 204800 | 136 | 239 | 250
-
-healthy | patient2 | 2 | 204800 | 138 | 241 | 250
-
-healthy | patient3 | 2 | 204800 | 136 | 239 | 250
-
-tumour | patient1 | 2 | 204800 | 137 | 240 | 250
-
-tumour | patient2 | 2 | 204800 | 136 | 239 | 250
-
-tumour | patient3 | 2 | 204800 | 136 | 214 | 249
-
-All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle brightness of each image: the two values of one image differ.
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: B: distribution of the pixel intensities**
+**Legend: Differences between the conditions within each biological repeat in the R channel**
 
 How to read this
 
-Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
+Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-B: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 93 intensities at most, so between two of them the true line lies higher. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the conditions within each biological repeat in the R channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
 G
 
-This figure needs JavaScript; its numbers are in the table below it.
+compared with the other conditions of the repeat: alike 2.6× or more, up or down
 
-**Legend: G: middle brightness of each image**
-
-How to read this
-
-Each point is one image, over all its planes, by condition and, where described, biological repeat.
-
-For a figure legend
-
-G: middle brightness of each image. Points show individual images (median of the tissue pixels), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
-
-condition | biological repeat | image | middle brightness, tissue only | brightest pixels | warnings
-
-healthy | patient1 | healthy/patient1/core_0.tif | 159 | - | none
-
-healthy | patient1 | healthy/patient1/core_3.tif | 159 | - | none
-
-healthy | patient2 | healthy/patient2/core_1.tif | 159 | - | none
-
-healthy | patient2 | healthy/patient2/core_4.tif | 158 | - | none
-
-healthy | patient3 | healthy/patient3/core_2.tif | 159 | - | none
-
-healthy | patient3 | healthy/patient3/core_5.tif | 158 | - | none
-
-tumour | patient1 | tumour/patient1/core_0.tif | 159 | - | none
-
-tumour | patient1 | tumour/patient1/core_3.tif | 159 | - | none
-
-tumour | patient2 | tumour/patient2/core_1.tif | 159 | - | none
-
-tumour | patient2 | tumour/patient2/core_4.tif | 159 | - | none
-
-tumour | patient3 | tumour/patient3/core_2.tif | 159 | - | none
-
-tumour | patient3 | tumour/patient3/core_5.tif | 159 | - | none
-
-### All pixels of each repeat together
-
-condition | biological repeat | planes | pixels | 1st pct | median, with the glass | 99.8th pct
-
-healthy | patient1 | 2 | 204800 | 66 | 239 | 250
-
-healthy | patient2 | 2 | 204800 | 68 | 241 | 250
-
-healthy | patient3 | 2 | 204800 | 66 | 239 | 250
-
-tumour | patient1 | 2 | 204800 | 67 | 240 | 250
-
-tumour | patient2 | 2 | 204800 | 66 | 239 | 250
-
-tumour | patient3 | 2 | 204800 | 66 | 214 | 249
-
-All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle brightness of each image: the two values of one image differ.
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: G: distribution of the pixel intensities**
+**Legend: Differences between the conditions within each biological repeat in the G channel**
 
 How to read this
 
-Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
+Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-G: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 94 intensities at most, so between two of them the true line lies higher. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the conditions within each biological repeat in the G channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+
+B
+
+compared with the other conditions of the repeat: alike 2.6× or more, up or down
+
+**Legend: Differences between the conditions within each biological repeat in the B channel**
+
+How to read this
+
+Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
+
+For a figure legend
+
+Differences between the conditions within each biological repeat in the B channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the intensities of the tissue pixels; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
+
+This assumes: the conditions of a repeat were stained and imaged alike, which this page cannot see. Only then does a difference between them come from the condition.
+
+**Details**
+
+### How each condition was imaged, and its intensity
+
+condition | B: middle intensity, tissue only | B: brightest pixels | G: middle intensity, tissue only | G: brightest pixels | R: middle intensity, tissue only | R: brightest pixels
+
+healthy | 189 | - | 159 | - | 221 | -
+
+tumour | 189 | - | 159 | - | 221 | -
+
+The intensity is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
+
+**Dig into the numbers: the intensity of each repeat, by condition**
 
 R
 
 This figure needs JavaScript; its numbers are in the table below it.
 
-**Legend: R: middle brightness of each image**
+**Legend: Intensity of the R channel in each condition**
 
 How to read this
 
-Each point is one image, over all its planes, by condition and, where described, biological repeat.
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
 
 For a figure legend
 
-R: middle brightness of each image. Points show individual images (median of the tissue pixels), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
-
-condition | biological repeat | image | middle brightness, tissue only | brightest pixels | warnings
-
-healthy | patient1 | healthy/patient1/core_0.tif | 221 | - | none
-
-healthy | patient1 | healthy/patient1/core_3.tif | 221 | - | none
-
-healthy | patient2 | healthy/patient2/core_1.tif | 221 | - | none
-
-healthy | patient2 | healthy/patient2/core_4.tif | 220 | - | none
-
-healthy | patient3 | healthy/patient3/core_2.tif | 221 | - | none
-
-healthy | patient3 | healthy/patient3/core_5.tif | 221 | - | none
-
-tumour | patient1 | tumour/patient1/core_0.tif | 221 | - | none
-
-tumour | patient1 | tumour/patient1/core_3.tif | 221 | - | none
-
-tumour | patient2 | tumour/patient2/core_1.tif | 221 | - | none
-
-tumour | patient2 | tumour/patient2/core_4.tif | 221 | - | none
-
-tumour | patient3 | tumour/patient3/core_2.tif | 221 | - | none
-
-tumour | patient3 | tumour/patient3/core_5.tif | 221 | - | none
-
-### All pixels of each repeat together
-
-condition | biological repeat | planes | pixels | 1st pct | median, with the glass | 99.8th pct
-
-healthy | patient1 | 2 | 204800 | 106 | 239 | 250
-
-healthy | patient2 | 2 | 204800 | 107 | 241 | 250
-
-healthy | patient3 | 2 | 204800 | 106 | 239 | 250
-
-tumour | patient1 | 2 | 204800 | 107 | 240 | 250
-
-tumour | patient2 | 2 | 204800 | 106 | 239 | 250
-
-tumour | patient3 | 2 | 204800 | 106 | 221 | 249
-
-All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle brightness of each image: the two values of one image differ.
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: R: distribution of the pixel intensities**
-
-How to read this
-
-Each curve is one biological repeat: the share of its pooled pixels at or below each intensity, between the 0.1th and 99.9th percentiles. Curves far apart are a difference to inspect, not a test.
-
-For a figure legend
-
-R: distribution of the pixel intensities. Each line is one biological repeat: share of all its pixels at or below each intensity, from the 0.1th to the 99.9th percentile, coloured by condition. Drawn in steps between 68 intensities at most, so between two of them the true line lies higher. n = 3 biological repeats per condition. No statistical test was performed.
-
-**Brightness of each repeat, by condition**
-
-B
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: B: intensity of all pixels together**
-
-How to read this
-
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
-
-For a figure legend
-
-B: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
-
-condition | biological repeats | planes | lowest median, with the glass | highest
-
-healthy | 3 | 6 | 239 | 241
-
-tumour | 3 | 6 | 214 | 240
-
-G
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: G: intensity of all pixels together**
-
-How to read this
-
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
-
-For a figure legend
-
-G: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
-
-condition | biological repeats | planes | lowest median, with the glass | highest
-
-healthy | 3 | 6 | 239 | 241
-
-tumour | 3 | 6 | 214 | 240
-
-R
-
-This figure needs JavaScript; its numbers are in the table below it.
-
-**Legend: R: intensity of all pixels together**
-
-How to read this
-
-Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. Descriptive only: no condition is compared with another.
-
-For a figure legend
-
-R: intensity of all pixels together. Each point is one biological repeat: median of all pixels, its images taken together; coloured by condition. n = 3 biological repeats per condition. No statistical test was performed.
+Intensity of the R channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (three biological repeats per condition).
 
 condition | biological repeats | planes | lowest median, with the glass | highest
 
@@ -544,7 +480,47 @@ healthy | 3 | 6 | 239 | 241
 
 tumour | 3 | 6 | 221 | 240
 
-All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle brightness of each image: the two values of one image differ.
+G
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Intensity of the G channel in each condition**
+
+How to read this
+
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+
+For a figure legend
+
+Intensity of the G channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (three biological repeats per condition).
+
+condition | biological repeats | planes | lowest median, with the glass | highest
+
+healthy | 3 | 6 | 239 | 241
+
+tumour | 3 | 6 | 214 | 240
+
+B
+
+This figure needs JavaScript; its numbers are in the table below it.
+
+**Legend: Intensity of the B channel in each condition**
+
+How to read this
+
+Each point is one biological repeat: the median of its pooled pixels, by condition. A condition with more images or time points does not weigh more. No statistical test was performed.
+
+For a figure legend
+
+Intensity of the B channel in each condition. Each dot represents one biological repeat: the median of the pixel intensities, its images taken together. Colours indicate the conditions (three biological repeats per condition).
+
+condition | biological repeats | planes | lowest median, with the glass | highest
+
+healthy | 3 | 6 | 239 | 241
+
+tumour | 3 | 6 | 214 | 240
+
+All pixels of each repeat are taken together, over all its images and planes, so within a repeat an image with more pixels or more planes (time points, Z) weighs more. The bare glass is included here, and left out of the middle intensity of each image: the two values of one image differ.
 
 ## Is the signal too bright or cut off? ✅ Nothing found
 
@@ -604,53 +580,53 @@ B
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)
 
-**Legend: B: middle brightness of each image, compared within each condition**
+**Legend: B: middle intensity of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-B: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of the tissue pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+B: middle intensity of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
 
 G
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)
 
-**Legend: G: middle brightness of each image, compared within each condition**
+**Legend: G: middle intensity of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-G: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of the tissue pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+G: middle intensity of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
 
 R
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)
 
-**Legend: R: middle brightness of each image, compared within each condition**
+**Legend: R: middle intensity of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-R: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of the tissue pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+R: middle intensity of each image, compared within each condition. Each square represents one image, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the intensities of the tissue pixels relative to the median of the images of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 images per repeat, three biological repeats).
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
-**Other measures of each image (for image analysts)**
+**Dig into the numbers: other measures of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -668,11 +644,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Otsu threshold, B. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Otsu threshold, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -696,11 +672,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Otsu threshold, G. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Otsu threshold, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -724,11 +700,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Otsu threshold, R. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Otsu threshold, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -760,11 +736,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Otsu separation, B. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Otsu separation, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -788,11 +764,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Otsu separation, G. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Otsu separation, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -816,11 +792,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Otsu separation, R. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Otsu separation, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -852,11 +828,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Share above the Otsu threshold, B. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Share above the Otsu threshold, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -880,11 +856,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Share above the Otsu threshold, G. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Share above the Otsu threshold, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -908,11 +884,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Share above the Otsu threshold, R. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Share above the Otsu threshold, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -944,11 +920,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Entropy, B. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Entropy, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -972,11 +948,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Entropy, G. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Entropy, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1000,11 +976,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Entropy, R. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Entropy, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1022,7 +998,7 @@ tumour | patient3 | 2 | 0 | 3.50346 | 3.38735 | 3.61956
 
 Data of all the measures (CSV)
 
-**Sharpness of each image (for image analysts)**
+**Dig into the numbers: sharpness of each image**
 
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv. They describe the images; none is judged here. They change with the pixel size, the camera and the settings, so compare images taken alike. A blank value is shown as blank with the reason, never as 0.
 
@@ -1040,11 +1016,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Normalised variance, B. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Normalised variance, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1068,11 +1044,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Normalised variance, G. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Normalised variance, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1096,11 +1072,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Normalised variance, R. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Normalised variance, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1132,11 +1108,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Tenengrad (central differences), B. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Tenengrad (central differences), B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1160,11 +1136,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Tenengrad (central differences), G. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Tenengrad (central differences), G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1188,11 +1164,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Tenengrad (central differences), R. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Tenengrad (central differences), R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1224,11 +1200,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Variance of the Laplacian, B. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Variance of the Laplacian, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1252,11 +1228,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Variance of the Laplacian, G. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Variance of the Laplacian, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1280,11 +1256,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Variance of the Laplacian, R. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Variance of the Laplacian, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1316,11 +1292,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 1 px, B. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Neighbour correlation at 1 px, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1344,11 +1320,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 1 px, G. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Neighbour correlation at 1 px, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1372,11 +1348,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 1 px, R. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Neighbour correlation at 1 px, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1408,11 +1384,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 4 px, B. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Neighbour correlation at 4 px, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1436,11 +1412,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 4 px, G. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Neighbour correlation at 4 px, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1464,11 +1440,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 4 px, R. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Neighbour correlation at 4 px, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1500,11 +1476,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 16 px, B. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Neighbour correlation at 16 px, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1528,11 +1504,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 16 px, G. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Neighbour correlation at 16 px, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1556,11 +1532,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Neighbour correlation at 16 px, R. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Neighbour correlation at 16 px, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1592,11 +1568,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Local variance, median tile, B. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Local variance, median tile, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1620,11 +1596,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Local variance, median tile, G. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Local variance, median tile, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1648,11 +1624,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Local variance, median tile, R. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Local variance, median tile, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1684,11 +1660,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Local variance, 10th percentile tile, B. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Local variance, 10th percentile tile, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1712,11 +1688,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Local variance, 10th percentile tile, G. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Local variance, 10th percentile tile, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1740,11 +1716,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Log scale: values of 0 are not drawn. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Local variance, 10th percentile tile, R. Points show individual planes, coloured by condition, with the biological repeats side by side. Log scale. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Local variance, 10th percentile tile, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3). Values are displayed on a logarithmic scale.
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1776,11 +1752,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Unevenness of tile means, B. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Unevenness of tile means, B. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1804,11 +1780,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Unevenness of tile means, G. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Unevenness of tile means, G. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1832,11 +1808,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0.
+Each point is one plane, by condition and, where described, biological repeat. Every value is in image_qc.csv, where slices and time points count from 0. No statistical test was performed.
 
 For a figure legend
 
-Unevenness of tile means, R. Points show individual planes, coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 planes in each. No statistical test was performed.
+Unevenness of tile means, R. Each dot represents one plane. Colours indicate the conditions (n = 2 planes per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: patient1, patient2, patient3).
 
 condition | biological repeat | planes | read in blocks | median | lowest | highest
 
@@ -1868,21 +1844,21 @@ Data of all the measures (CSV)
 
 colour image · green: left out by the mask
 
-healthy core_0.tif · Tissue, in colour · each colour stretched for display · no scale bar: pixel size not known
+healthy core_0.tif · Tissue, in colour · intensity display range set for each channel · no scale bar: pixel size not known
 
 colour image · green: left out by the mask
 
-tumour core_0.tif · Tissue, in colour · each colour stretched for display · no scale bar: pixel size not known
+tumour core_0.tif · Tissue, in colour · intensity display range set for each channel · no scale bar: pixel size not known
 
-**Legend: What Tissue leaves out on one image of each condition**
+**Legend: What Tissue leaves out in one image of each condition**
 
 How to read this
 
-Look for tissue that is left out, and for background that is taken in. The tint is what the mask file leaves out. Each colour is stretched in each image, so do not compare how strong the colours are.
+Look for tissue that is left out, and for background that is taken in. The tint is what the mask file leaves out. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-What Tissue leaves out on one image of each condition. In order: healthy, tumour. Green, area outside Tissue. The display range of each colour was stretched in each image. No scale bar: there is no size in micrometres. n = 2 images.
+What Tissue leaves out in one image of each condition. Images are displayed in this order: healthy, tumour. The area outside Tissue is shown in green. The intensity display range was adjusted for each channel of each image. No scale bar: there is no size in micrometres.
 
 This assumes: each mask has the name of its own image, and most masks of a type are right: only then can the page point out a wrong one.
 
@@ -1894,15 +1870,15 @@ Shown in colour; what is outside Tissue is tinted green.
 
 colour image · green: left out by the mask
 
-tumour core_5.tif · Tissue, in colour · the image these outlines follow least · each colour stretched for display · no scale bar: pixel size not known
+tumour core_5.tif · Tissue, in colour · the image these outlines follow least · intensity display range set for each channel · no scale bar: pixel size not known
 
 colour image · green: left out by the mask
 
-tumour core_5.tif · Tissue, in colour · closer · the image these outlines follow least · at an edge of the mask · each colour stretched for display · no scale bar: pixel size not known
+tumour core_5.tif · Tissue, in colour · closer · the image these outlines follow least · at an edge of the mask · intensity display range set for each channel · no scale bar: pixel size not known
 
 Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
 
-**For image analysts: every mask against every channel**
+**Dig into the numbers: every mask against every channel**
 
 mask | channel | pairs of 100 | mean inside | mean outside | images
 
@@ -1956,21 +1932,21 @@ Validation record used: mask_representation.json, SHA-256 CHECKSUM. A mask file 
 
 colour image
 
-The image with the least tissue core_4.tif · tissue covers 2 % of the image · each colour stretched for display · no scale bar: pixel size not known
+The image with the least tissue core_4.tif · tissue covers 2 % of the image · intensity display range set for each channel · no scale bar: pixel size not known
 
 colour image
 
-A typical one of the same repeat core_1.tif · healthy, patient2 · each colour stretched for display · no scale bar: pixel size not known
+A typical one of the same repeat core_1.tif · healthy, patient2 · intensity display range set for each channel · no scale bar: pixel size not known
 
 **Legend: The image with the least tissue**
 
 How to read this
 
-On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. Each colour is stretched in each image, so do not compare how strong the colours are.
+On the left the image that differs most, on the right a typical one of the same repeat. Each image has the display range of the one it is compared with, so a much brighter image can have white areas: they are above that range, not always saturated. Enlarge a picture to read more. The intensity display range is set for each channel of each image on its own, from its 0.5th to its 99.5th percentile as drawn, so intensities cannot be compared by eye between channels or between images.
 
 For a figure legend
 
-The image with the least tissue. In order: healthy, patient2, healthy/patient2/core_4.tif, tissue covers 2 % of the image; healthy, patient2, healthy/patient2/core_1.tif, for comparison. The display range of each colour was stretched in each image. No scale bar: there is no size in micrometres. n = 2 images.
+The image with the least tissue. Images are displayed in this order: healthy, patient2, healthy/patient2/core_4.tif, tissue covers 2 % of the image; healthy, patient2, healthy/patient2/core_1.tif, for comparison. The intensity display range was adjusted for each channel of each image. No scale bar: there is no size in micrometres.
 
 This assumes: the glass is brighter than the tissue, and the images of a repeat hold about as much tissue.
 
@@ -2008,6 +1984,6 @@ No check looks for: debris, one stain leaking into another channel, seams and em
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 
-- What a typical image looks like: the pictures are examples chosen by a rule.
+- Whether a representative image looks like the others to your eye: it is chosen by its quality measures only.
 
 - Whether the files changed since: the page shows the run it names at the top.

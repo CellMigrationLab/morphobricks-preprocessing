@@ -22,10 +22,10 @@ from .image_checks import image_checks
 from .image_focus import sharpness_by_group
 from .image_groups import Values, measured
 from .notebook_values import natural_key
-from .report_kit import legend_html, note_html, table_html, tabs_html
+from .report_kit import note_html, table_html, tabs_html
 from .report_page_design import channel_orders, named
 from .report_page_findings import recorded_value
-from .report_page_legends import NO_TEST, ratio_map
+from .report_page_legends import plot_legend, ratio_map
 from .report_page_marks import csv_text, figure_html, number, svg_html, text_mark, tip_attribute
 from .report_page_model import PageInputs
 from .report_page_one_image import of_named_images, own_channels
@@ -238,8 +238,8 @@ def _one_channel(inputs: PageInputs, channel: str, ratios: Ratios, kind: Kind, c
     counted = Counter(condition for condition, _ in places)
     most = MOST if kind.largest and table else 0
     legend = ratio_map(name, channel, inputs.findings.intensity, (2**_STRONG, most), counted)
-    how = f"{say('how')[name]} {say('columns_are')}{say('how_end')[name]}{NO_TEST}"
-    return figure_html(plot + comment, legend_html(how, legend), data=csv_text(saved)) + table
+    how = f"{say('how')[name]} {say('columns_are')}{say('how_end')[name]}"
+    return figure_html(plot + comment, plot_legend(how, legend), data=csv_text(saved)) + table
 
 
 def _rest(inputs: PageInputs, channel: str, ratios: Ratios, places: Sequence[Place]) -> str:

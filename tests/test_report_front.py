@@ -13,10 +13,10 @@ from morphobricks_preprocessing.report_page_front import (
     named_series,
     series_facts,
     split_files,
+    together_text,
 )
 from morphobricks_preprocessing.report_page_imaging import (
     background_card,
-    background_text,
     imaging_table,
     setting_facts,
 )
@@ -78,20 +78,18 @@ def test_a_background_that_differs_between_conditions_is_imaged_differently():
         levels = _levels(
             dict(zip("ab", low, strict=True)), dict(zip("ab", high, strict=True)), step, dtype
         )
-        return background_text(_inputs(files, intensity=levels, **limits))
+        cards = background_card(_inputs(files, intensity=levels, **limits))
+        return "".join(card.found for card in cards)
 
     found = said((100, 300), (1000, 40000))
-    assert found.startswith("The background differs between conditions, because of the imaging or")
-    assert "Imaged differently" not in found
-    assert "Background of DNA (darkest pixels): a 102" in found
-    assert "b 302" in found and "its brightest pixels: a 1,002, b 40,002" in found
+    assert "DNA: 102 in a, 302 in b." in found
     assert said((100, 140), (1000, 1000)) == ""  # under 1.5-fold
     assert said((100, 100), (1000, 4000)) == ""  # brightness alone can be the condition
     assert said((1, 5), (1000, 1000)) == ""  # a few grey levels
     assert said((1, 5), (100, 100), 0) == "" != said((1, 5), (100, 100), 0, near_zero_limit=5)
     assert said((-100, 300), (1000, 1000)) == ""  # no ratio with a value below 0
-    assert "a 0, b 300" in said((0, 300), (1000, 1000), 0)
-    assert "a 0, b 30;" in said((0, 30), (200, 200), 0, "uint8")
+    assert "0 in a, 300 in b" in said((0, 300), (1000, 1000), 0)
+    assert "0 in a, 30 in b" in said((0, 30), (200, 200), 0, "uint8")
     assert said((0, 0.00001), (1, 1), 0, "float32") == ""  # negligible
     assert said((100, 200), (1e6, 1e6)) == ""  # negligible against what is bright
     assert said((100, 200), (5000, 5000))
@@ -110,11 +108,11 @@ def test_a_background_the_existing_limit_names_has_a_card_with_advice():
     assert "exposure" in found.steps[0] and "is not comparable" in found.steps[1]
     assert "are taken as its background" in found.found and "outlines fit" in found.steps[1]
     assert "only where a part of the image has no sample" in found.steps[2]
-    assert "at least 1.5 times brighter" in found.body and "fewer than 5 images" in found.body
+    assert "at least 1.5 times higher" in found.body and "fewer than 5 images" in found.body
     assert card((100, 140)) == []  # the same limit as the line on the first card
     assert card((300, 420)) == []
     (lower,) = card((300, 420), background_fold_limit=1.3)
-    assert "at least 1.3 times brighter" in lower.body
+    assert "at least 1.3 times higher" in lower.body
     assert card((100, 300), background_fold_limit=3) == []
 
 
@@ -130,7 +128,7 @@ def test_time_points_are_known_by_name_only_from_three_files_of_one_recording():
     assert [a.title for a in split_files(inputs)] == [
         "3 images look like time points of 1 film, not like separate images"
     ]
-    assert series_facts(inputs) == [TOGETHER]
+    assert together_text(inputs) == TOGETHER and series_facts(inputs) == []
 
 
 def test_slices_saved_one_per_file_are_said_to_be_counted_as_images():
@@ -146,7 +144,7 @@ def test_movies_and_stacks_are_said():
     movie = _inputs([_file("a/m.tif", z=5, t=7)])
     assert series_facts(movie)[0] == "The image is a film: 7 time points."
     assert "The image is a Z-stack: 5 slices." in series_facts(movie)
-    assert series_facts(movie)[-1] == TOGETHER
+    assert together_text(movie) == TOGETHER
     assert series_facts(_inputs([_file("a/s.tif", z=5, kind="volume")])) == [
         "The image is a Z-stack: 5 slices."
     ]

@@ -15,7 +15,6 @@ import pytest
 from morphobricks_preprocessing import report_page_strips as strips
 from morphobricks_preprocessing.description import Condition, Member, Repeat
 from morphobricks_preprocessing.report_page_card import answer_lines
-from morphobricks_preprocessing.report_page_legends import NO_TEST
 from morphobricks_preprocessing.report_page_plots import MAX_POINTS, Figures
 from morphobricks_preprocessing.report_page_repeat_map import condition_map
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
@@ -160,11 +159,12 @@ def test_every_image_is_a_point_and_the_line_is_the_mean_the_map_compares(page):
         ("A", "r1"), ("A", "r1"), ("A", "r2"),
     ]  # fmt: skip
     assert len(rows) == 7 and rows[1]["middle intensity"] == "300"
+    assert "(n = 1-2 fields of view per repeat, two biological repeats)" in drawn
     first = drawn.split("(B) ")[0]
     assert first.count("<circle") == 7 and "mean of 2 images: 200" in first
     assert all(f"({letter}) " in drawn for letter in "ABCDEFG")
-    how, legend = drawn.split("For a figure legend", 1)
-    assert NO_TEST.strip() in how and NO_TEST.strip() not in legend.split("</details>")[0]
+    how, legend = drawn.split("</details>")[0].split("For a figure legend")
+    assert "No statistical test" in how and "No statistical test" not in legend
 
 
 def test_a_repeat_named_by_a_check_is_marked_in_colour_and_with_a_sign(page):

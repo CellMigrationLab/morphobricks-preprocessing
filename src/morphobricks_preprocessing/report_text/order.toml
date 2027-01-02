@@ -6,8 +6,8 @@ aria = "Brightest pixels of each image in the order of imaging"
 columns = ["time", "image", "brightest pixels"]
 how = "Each point is one image, the first taken at the left. A cloud that climbs or falls follows the order."
 order_legend = """
-**Intensity of the {channel} channel in the order of imaging.** The 99.8th percentile of the pixel intensities is
-plotted for each image of the biological repeat {repeat}, from the first image taken to the last (n = {n:,} images)."""
+**Intensity of the {channel} channel of {repeat} in the order of imaging.** The 99.8th percentile of the
+pixel intensities is plotted for each image, from the first to the last acquired (n = {each})."""
 
 [card]
 title = "The intensity follows the order of imaging: {channels}, in {repeats}"

@@ -6,7 +6,7 @@ Each repeat's value is the mean of its images' values, for the middle intensity 
 brightest pixels (for a stain that covers less than half of an image). {intensity} Named from
 {limit}-fold (the limit set; default {default:g}). This does not say which repeat is unusual, nor why."""
 one_repeat = "Not compared, with one biological repeat: {names}."
-comparisons = "every comparison of the repeats"
+comparisons = "{DIG_INTO}: every comparison of the repeats"
 sharpness_not = "The focus of the repeats was not judged everywhere: {why}."
 about_alike = "All repeats of a condition have about the same intensity."
 largest = "The largest difference between the repeats of a condition is {fold}-fold ({channel}, {condition})."
@@ -19,4 +19,4 @@ The largest difference in intensity is {ratio} ({channel}, {measure}: {where}). 
 lead = "Each condition is compared with the other conditions of the same biological repeat."
 lead_control = "Each condition is compared with its control in the same biological repeat."
 imaging = "How each condition was imaged, and its intensity"
-by_repeat = "the intensity of each repeat, by condition"
+by_repeat = "{DIG_INTO}: the intensity of each repeat, by condition"

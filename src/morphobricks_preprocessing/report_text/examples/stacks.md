@@ -6,7 +6,13 @@ This page describes the run of DATE, written by the mask step. Your images were 
 
 ## What did I image?
 
-- 12 images: 2 conditions, 3 biological repeats in each. 1 channel: Tubulin. Every image is a Z-stack: 9 slices. No control is marked. Is DMSO the control?
+- 12 images: 2 conditions, 3 biological repeats in each.
+
+- Every image is a Z-stack: 9 slices.
+
+- 1 channel: Tubulin.
+
+- No control is marked. Is DMSO the control?
 
 condition | day1 | day2 | day3 | all images
 
@@ -14,23 +20,23 @@ DMSO | 2 | 2 | 2 | 6
 
 drug | 2 | 2 | 2 | 6
 
-Tubulin
+Tubulin20 µm
 
-One slice stack_0.ome.tif · Tubulin · grey range 184 to 757 · no scale bar: pixel size not known · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_5.ome.tif · Tubulin · grey range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
-Tubulin
+Tubulin20 µm
 
-Maximum projection stack_0.ome.tif · Tubulin · grey range 192 to 1,585 · no scale bar: pixel size not known · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_5.ome.tif · Tubulin · grey range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
-**Legend: One Z-stack of DMSO, day1: a slice and its maximum projection**
+**Legend: Representative Z-stack of the DMSO condition**
 
 How to read this
 
-The image was chosen by a rule, not because it is typical. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. It is from biological repeat day3. Each picture has its own display range, so intensities cannot be compared by eye between them.
 
 For a figure legend
 
-One Z-stack of DMSO, day1: a slice and its maximum projection. In order: Slice 5 of 9; Maximum over Z of 9 slices. Channel: Tubulin. Each image has its own display range (184 to 757; 192 to 1,585). No scale bar: there is no size in micrometres. n = 1 image.
+Representative Z-stack of the DMSO condition. [Cell type, staining] cells were imaged using [microscope, objective]. The Tubulin channel is displayed. A single Z-plane and the maximum intensity projection are displayed. The intensity display range was adjusted for each image (185 to 771; 191 to 1,619). Scale bar: 20 µm. Z-stack selected from 6 Z-stacks, three biological repeats.
 
 This assumes: the folder names say what was done: conditions and repeats are read from them.
 
@@ -98,9 +104,9 @@ The folders were confirmed as biological repeats on 2026-01-01.
 
 - 2 of 12 images are named by a check of single images or masks. The findings on whole repeats, conditions or the experiment concern more images.
 
-- Looked for and not found: an image with too many saturated pixels, and a weak signal cut off at 0; a mask file that does not fit its image
+- Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions; an image with too many saturated pixels, and a weak signal cut off at 0; a mask file that does not fit its image
 
-- Not checked, or only in part: Are my repeats and conditions imaged alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
+- Not checked, or only in part: Are the repeats of each condition alike?; Is the light even across the image?; Is every image in focus?; Which images are unlike the others?; Is any image there twice?
 
 **Details**
 
@@ -298,121 +304,121 @@ drug/day3/stack_5.ome.tif | 9 | 2 µm | image metadata | plane positions not rec
 
 The Z step is read from the image metadata or stated by you, never guessed. Steps within 1% of each other count as the same; different steps give a warning, and the run goes on. The slice positions (OME PositionZ) only tell whether the slices are evenly spaced: every distance within 5% of the mean.
 
-## Are my repeats and conditions imaged alike? ➖ Partly checked
+## Are the repeats of each condition alike? ➖ Partly checked
 
-- Looked for and not found: a large difference in brightness between the repeats of a condition (12 of 12 images).
+- Each biological repeat is compared with the other repeats of the same condition.
+
+- Looked for and not found: a large difference in intensity between the repeats of a condition (12 of 12 images).
 
 - Of each Z-stack, the sum of its slices is used.
 
 - The largest difference between the repeats of a condition is 1.15-fold (Tubulin, drug).
 
-- Not assessed: the focus of the repeats (the slices of a Z-stack that are out of focus hide a blur in their sum); the settings of the microscope, and whether a difference between conditions is real.
+- Not assessed: the focus of the repeats (the slices of a Z-stack that are out of focus hide a blur in their sum); the exposure, the laser or lamp power and the gain (they are not read from the files).
 
 Tubulin
 
 compared with the other repeats: alike 2.6× or more, up or down
 
-**Legend: Biological repeats compared with each other, Tubulin**
+**Legend: Differences between the biological repeats of each condition in the Tubulin channel**
 
 How to read this
 
-Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. Bold: named by a check. Only the brightness (two columns) and the focus have a limit; the other columns are shown to compare. A dash: no value to compare. Background: the darkest pixels. Unevenness: how much the brightness differs across the image. Amount of stain: the share of the image that is bright. Texture: how alike pixels 4 apart are. Folds in the text are the brightest repeat divided by the dimmest, so they are larger than the numbers here.
+Each square is one repeat: the mean of its images divided by the mean of the other repeats of its condition. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Bold: named by a check. Only the intensity (two columns) and the focus have a limit; the other columns are shown to compare. Folds in the text are the highest repeat divided by the lowest, so they are larger than the numbers here. No statistical test was performed.
 
 For a figure legend
 
-Biological repeats compared with each other, Tubulin. Each square is one biological repeat. Numbers and shades of blue, mean of its images divided by the mean of the other repeats of the condition; strongest colour from 2.6-fold up or down. Bold, named by a check. n = 3 biological repeats per condition. No statistical test was performed.
+Differences between the biological repeats of each condition in the Tubulin channel. For each measure, the mean of the images of a biological repeat was divided by the mean of the other biological repeats of the same condition. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Ratios in bold were flagged by a check. Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
-This assumes: all repeats were imaged with the same settings, which this page cannot see: equal brightness does not prove it. Only then does a difference come from the staining or the biology.
+This assumes: all repeats were imaged with the same settings, which this page cannot see: equal intensity does not prove it. Only then does a difference come from the staining or the biology.
 
 **Details**
 
-### How bright the images of each condition are
+Tubulin
 
-condition | pixel size | Z step | Tubulin: middle brightness, sum of slices | Tubulin: brightest pixels, sum of slices
-
-DMSO | 0.5 x 0.5 µm, not recorded | 3 different values | 1,815 | 5,916
-
-drug | 0.5 x 0.5 µm | 1 µm, 2 µm | 1,818 | 5,898
-
-The settings in the table are those that differ between images. The brightness is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
-
-Each repeat's value is the mean of its images' values, for the middle brightness and for the brightest pixels (for a stain that covers less than half of an image). Middle brightness: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
-
-The focus of the repeats was not judged everywhere: the slices of a Z-stack that are out of focus hide a blur in their sum.
-
-**Every value of the repeats (for image analysts)**
-
-### The largest difference in each condition and channel
-
-**Legend: Differences between the biological repeats**
+**Legend: Measures of the Tubulin channel in each biological repeat**
 
 How to read this
 
-Each square is one condition and channel: the brightest repeat divided by the dimmest, in the middle brightness or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger.
+One plot for each measure of the map. Each point is one image, by condition and biological repeat (left to right: day1, day2, day3). Lines: the mean of each repeat, which the map compares. Each vertical axis has its own scale and starts at 0. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. Not every image has a value of: focus. No statistical test was performed.
 
 For a figure legend
 
-Differences between the biological repeats. Each square is one condition and one channel. Numbers and shades of blue, highest mean of a repeat divided by the lowest; the mean of a repeat is that of its images (median of all pixels or 99.8th percentile of all pixels, whichever differs more). Bold, flagged from 1.5-fold; strongest colour from 2.6-fold. n = 3 biological repeats per condition. No statistical test was performed.
+Measures of the Tubulin channel in each biological repeat. Each dot represents one Z-stack (n = 2 Z-stacks per repeat, three biological repeats). (A) middle intensity, median of the pixel intensities; (B) brightest pixels, 99.8th percentile of the pixel intensities; (C) background, intensity below which 1 % of the pixels lie; (D) focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; (E) unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; (F) amount of stain, share of the pixels above the Otsu threshold; (G) texture, correlation between pixels 4 apart. Biological repeats are displayed next to each other (left to right: day1, day2, day3). The black lines indicate the mean of each repeat.
+
+**All pixels of each repeat together**
+
+No pooled values: Z-stacks are not in the histogram table.
+
+Each repeat's value is the mean of its images' values, for the middle intensity and for the brightest pixels (for a stain that covers less than half of an image). Middle intensity: the median of all pixels of the image, background included, so it also depends on how much of the image the sample covers. Brightest pixels: the value that only the brightest 0.2 % of the pixels pass (the 99.8th percentile). Fewer pixels than that, such as a speck of very bright debris, do not show in it. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. Named from 1.5-fold (the limit set; default 1.5). This does not say which repeat is unusual, nor why.
+
+The focus of the repeats was not judged everywhere: the slices of a Z-stack that are out of focus hide a blur in their sum.
+
+**Dig into the numbers: every comparison of the repeats**
+
+### The largest difference in each condition and channel
+
+**Legend: Differences between the biological repeats of each condition, in each channel**
+
+How to read this
+
+Each square is one condition and channel: the repeat with the highest intensity divided by the one with the lowest, in the middle intensity or the brightest pixels, whichever differs more. The stronger the colour, the larger the difference. Bold: flagged, from 1.5-fold, and not made by images that are named elsewhere. The camera's offset and the background are not taken off, so the true fold above the background is usually larger. No statistical test was performed.
+
+For a figure legend
+
+Differences between the biological repeats of each condition, in each channel. The highest mean of a biological repeat was divided by the lowest; the mean of a repeat is that of its images (median of the pixel intensities or 99.8th percentile of the pixel intensities, whichever differs more). The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold (three biological repeats per condition). Ratios in bold were flagged by a check (from 1.5-fold).
 
 **Every comparison**
 
-condition | channel | measurement | fold | dimmest | brightest | flagged
+condition | channel | measurement | fold | lowest | highest | flagged
 
 drug | Tubulin | brightest pixels | 1.15 | day2 (5,790) | day3 (6,676) | no
 
 DMSO | Tubulin | brightest pixels | 1.03 | day3 (5,915) | day1 (6,097) | no
 
-drug | Tubulin | middle brightness | 1 | day2 (1,816) | day3 (1,818) | no
+drug | Tubulin | middle intensity | 1 | day2 (1,816) | day3 (1,818) | no
 
-DMSO | Tubulin | middle brightness | 1 | day2 (1,814) | day1 (1,815) | no
+DMSO | Tubulin | middle intensity | 1 | day2 (1,814) | day1 (1,815) | no
 
-**Brightness of each image, by repeat**
+## Do the conditions differ within a repeat? To know
+
+- Each condition is compared with the other conditions of the same biological repeat.
+
+- Looked for and not found: a recorded setting (image size, pixel size, Z step, slices, time points) that differs between conditions (12 of 12 images).
+
+- The largest difference in intensity is 0.89× (Tubulin, brightest pixels: DMSO in day3). It is shown, not judged.
+
+- Not assessed: the exposure, the laser or lamp power and the gain (they are not read from the files).
 
 Tubulin
 
-This figure needs JavaScript; its numbers are in the table below it.
+compared with the other conditions of the repeat: alike 2.6× or more, up or down
 
-**Legend: Tubulin: middle brightness of each image**
+**Legend: Differences between the conditions within each biological repeat in the Tubulin channel**
 
 How to read this
 
-Each point is one image, over all its planes, by condition and, where described, biological repeat.
+Each square is one condition in one repeat: the mean of its images divided by the mean of the other conditions of the same repeat. 1× is alike; the colours are explained above the map. A dash: no value to compare. Background: the darkest pixels. Focus: how much fine detail the image has. Unevenness: how much the intensity differs across the image. Amount of stain: the share of the image that is stained. Texture: how alike pixels 4 apart are. No column has a limit: all are shown to compare. A difference can come from the condition, the staining or the imaging. No statistical test was performed.
 
 For a figure legend
 
-Tubulin: middle brightness of each image. Points show individual images (median of all pixels), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+Differences between the conditions within each biological repeat in the Tubulin channel. For each measure, the mean of the images of a condition was divided by the mean of the other conditions of the same biological repeat. The ratios are displayed as numbers and as shades of blue, the strongest from 2.6-fold up or down (three biological repeats per condition). Measures: middle intensity, median of the pixel intensities; brightest pixels, 99.8th percentile of the pixel intensities; background, intensity below which 1 % of the pixels lie; focus, change of the intensity over 1 to 2 pixels divided by that over 1 to 16 pixels; unevenness, standard deviation of the mean intensities of the tiles of the image divided by their mean; amount of stain, share of the pixels above the Otsu threshold; texture, correlation between pixels 4 apart.
 
-condition | biological repeat | image | middle brightness | brightest pixels | warnings
+This assumes: the conditions of a repeat were stained and imaged alike, which this page cannot see. Only then does a difference between them come from the condition.
 
-DMSO | day1 | DMSO/day1/stack_0.ome.tif | 1815 | 5790 | none
+**Details**
 
-DMSO | day1 | DMSO/day1/stack_3.ome.tif | 1815 | 6404 | none
+### How each condition was imaged, and its intensity
 
-DMSO | day2 | DMSO/day2/stack_1.ome.tif | 1813 | 5941 | none
+condition | pixel size | Z step | Tubulin: middle intensity, sum of slices | Tubulin: brightest pixels, sum of slices
 
-DMSO | day2 | DMSO/day2/stack_4.ome.tif | 1815 | 5892 | none
+DMSO | 0.5 x 0.5 µm, not recorded | 3 different values | 1,815 | 5,916
 
-DMSO | day3 | DMSO/day3/stack_2.ome.tif | 1815 | 5940 | none
+drug | 0.5 x 0.5 µm | 1 µm, 2 µm | 1,818 | 5,898
 
-DMSO | day3 | DMSO/day3/stack_5.ome.tif | 1815 | 5890 | none
+The settings in the table are those that differ between images. The intensity is that of the middle image. A difference between conditions can come from the microscope, the staining or the condition. The exposure, the laser power and the gain are not read from the files: compare them yourself.
 
-drug | day1 | drug/day1/stack_0.ome.tif | 1817 | 5793 | none
-
-drug | day1 | drug/day1/stack_3.ome.tif | 1817 | 6404 | none
-
-drug | day2 | drug/day2/stack_1.ome.tif | 1815 | 5675 | none
-
-drug | day2 | drug/day2/stack_4.ome.tif | 1818 | 5905 | none
-
-drug | day3 | drug/day3/stack_2.ome.tif | 1818 | 7462 | none
-
-drug | day3 | drug/day3/stack_5.ome.tif | 1818 | 5891 | none
-
-### All pixels of each repeat together
-
-No pooled values: Z-stacks are not in the histogram table.
-
-**Brightness of each repeat, by condition**
+**Dig into the numbers: the intensity of each repeat, by condition**
 
 No pooled values: Z-stacks are not in the histogram table.
 
@@ -454,17 +460,17 @@ Tubulin
 
 dimmer brighter than the middle image of its condition (ends: 2.4× or more)
 
-**Legend: Tubulin: middle brightness of each image, compared within each condition**
+**Legend: Tubulin: middle intensity of each image, compared within each condition**
 
 How to read this
 
-Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other.
+Each square is one image, beside the others of its biological repeat; its colour is its ratio to the middle image of its condition. Grey: about the same. Odd squares side by side: a whole repeat can be dim or bright. It has no frame for that, as a check compares an image with those of its own repeat. 2 images in each block of squares. Conditions are not compared with each other. No statistical test was performed.
 
 This assumes: most images of a repeat are good.
 
 For a figure legend
 
-Tubulin: middle brightness of each image, compared within each condition. Each square is one image. Rows, conditions; blocks, biological repeats. Colour, median of all pixels relative to the median of the images of the condition: blue, lower; red, higher; strongest colour from 2.4-fold. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+Tubulin: middle intensity of each image, compared within each condition. Each square represents one Z-stack, arranged by condition (rows) and biological repeat (blocks). Colours indicate the median of the pixel intensities relative to the median of the Z-stacks of the condition (blue, lower; red, higher; strongest colour from 2.4-fold) (n = 2 Z-stacks per repeat, three biological repeats).
 
 Limits: more than 3 robust deviations from the others, more than 1 % saturated pixels, comparisons with at least 5 images, biological repeats 1.5-fold apart or more.
 
@@ -496,15 +502,15 @@ How the same field is looked for: images of one pixel size are compared by their
 
 Tubulin through the slices1: drug/day3/stack_2.ome.tifthe other Z-stacks
 
-**Legend: Tubulin: signal of each slice**
+**Legend: Signal of each slice of the Tubulin channel**
 
 How to read this
 
-Each line is one Z-stack, from its first slice to its last. A sample that lies whole in the stack begins and ends low. Point at a line to see which Z-stack it is.
+Each line is one Z-stack, from its first slice to its last. A sample that lies whole in the stack begins and ends low. Point at a line to see which Z-stack it is. No statistical test was performed.
 
 For a figure legend
 
-Tubulin: signal of each slice. Each line is one Z-stack: the brightest pixels of each slice (99.8th percentile) above its middle pixel, the median of all time points. Orange, Z-stacks named by a check; grey, the others. n = 12 Z-stacks. No statistical test was performed.
+Signal of each slice of the Tubulin channel. Each line represents one Z-stack: the difference between the 99.8th percentile and the median of the pixel intensities is plotted for each slice, as the median of all time points. Orange lines indicate Z-stacks named by a check; grey lines indicate the others (n = 12 Z-stacks).
 
 ### What to do
 
@@ -600,6 +606,26 @@ drug/day3/stack_5.ome.tif | 160 × 160 | 0.5 µm | 9 | 2 µm | image file | 1 | 
 
 ### What do the Z-stacks look like?
 
+DMSO/day3/stack_5.ome.tif Tubulin
+
+Tubulin20 µm
+
+One slice stack_5.ome.tif · grey range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+
+Tubulin20 µm
+
+Maximum projection stack_5.ome.tif · grey range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+
+drug/day2/stack_4.ome.tif Tubulin
+
+Tubulin20 µm
+
+One slice stack_4.ome.tif · grey range 185 to 773 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+
+Tubulin20 µm
+
+Maximum projection stack_4.ome.tif · grey range 191 to 1,622 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+
 DMSO/day1/stack_0.ome.tif Tubulin
 
 Tubulin
@@ -609,16 +635,6 @@ One slice stack_0.ome.tif · grey range 184 to 757 · no scale bar: pixel size n
 Tubulin
 
 Maximum projection stack_0.ome.tif · grey range 192 to 1,585 · no scale bar: pixel size not known · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
-
-drug/day1/stack_0.ome.tif Tubulin
-
-Tubulin20 µm
-
-One slice stack_0.ome.tif · grey range 184 to 757 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
-
-Tubulin20 µm
-
-Maximum projection stack_0.ome.tif · grey range 192 to 1,586 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 DMSO/day1/stack_3.ome.tif Tubulin
 
@@ -660,15 +676,15 @@ Tubulin20 µm
 
 Maximum projection stack_2.ome.tif · grey range 191 to 1,635 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
-DMSO/day3/stack_5.ome.tif Tubulin
+drug/day1/stack_0.ome.tif Tubulin
 
 Tubulin20 µm
 
-One slice stack_5.ome.tif · grey range 185 to 771 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
+One slice stack_0.ome.tif · grey range 184 to 757 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
 
 Tubulin20 µm
 
-Maximum projection stack_5.ome.tif · grey range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
+Maximum projection stack_0.ome.tif · grey range 192 to 1,586 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
 drug/day1/stack_3.ome.tif Tubulin
 
@@ -690,16 +706,6 @@ Tubulin20 µm
 
 Maximum projection stack_1.ome.tif · grey range 191 to 1,545 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
-drug/day2/stack_4.ome.tif Tubulin
-
-Tubulin20 µm
-
-One slice stack_4.ome.tif · grey range 185 to 773 · Slice 5 of 9, channel Tubulin: the middle slice. Masks: Cells. For orientation only.
-
-Tubulin20 µm
-
-Maximum projection stack_4.ome.tif · grey range 191 to 1,622 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
-
 drug/day3/stack_2.ome.tif Tubulin
 
 Tubulin20 µm
@@ -720,15 +726,15 @@ Tubulin20 µm
 
 Maximum projection stack_5.ome.tif · grey range 191 to 1,619 · Maximum over Z of 9 slices, channel Tubulin. For orientation only: not a result, not used by any step.
 
-**Legend: Z-stacks, each by one slice and its maximum projection along Z**
+**Legend: Images of the Z-stacks**
 
 How to read this
 
-To recognise each Z-stack. The maximum projection is the brightest value through all slices. For orientation only: nothing was measured on the pictures. Masks are drawn in colour on the slice, not on the maximum projection. Each picture has its own display range, so a weak stain can look as bright as a strong one.
+To recognise each Z-stack. The maximum projection is the brightest value through all slices. For orientation only: nothing was measured on the pictures. Masks are drawn in colour on the slice, not on the maximum projection. Each picture has its own display range, so intensities cannot be compared by eye between them.
 
 For a figure legend
 
-Z-stacks, each by one slice and its maximum projection along Z. In order: Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices; Slice 5 of 9; Maximum over Z of 9 slices. Channel: Tubulin. Each image has its own display range. Scale bar, 20 µm; none where the pixel size is not known. n = 12 images.
+Images of the Z-stacks. The Tubulin channel is displayed. A single Z-plane and the maximum intensity projection are displayed for each Z-stack. The intensity display range was adjusted for each image. Scale bar: 20 µm. Images without a scale bar have no known pixel size.
 
 ## Do the masks belong to these images? Nothing found
 
@@ -786,11 +792,11 @@ This figure needs JavaScript; its numbers are in the table below it.
 
 How to read this
 
-Each point is one image, by condition and, where described, biological repeat.
+Each point is one image, by condition and, where described, biological repeat. No statistical test was performed.
 
 For a figure legend
 
-Outlines of Cells in each image. Points show individual images (number of outlines of Cells), coloured by condition, with the biological repeats side by side. n = 3 biological repeats per condition, with 2 images in each. No statistical test was performed.
+Outlines of Cells in each image. Each dot represents one Z-stack (number of outlines of Cells). Colours indicate the conditions (n = 2 Z-stacks per repeat, three biological repeats). Biological repeats are displayed next to each other (left to right: day1, day2, day3).
 
 ### What to do
 
@@ -884,6 +890,6 @@ No check looks for: debris, one stain leaking into another channel, seams and em
 
 - Whether the conditions differ: they are counted and described, never tested. Whether they can be compared as biology is for you to judge.
 
-- What a typical image looks like: the pictures are examples chosen by a rule.
+- Whether a representative image looks like the others to your eye: it is chosen by its quality measures only.
 
 - Whether the files changed since: the page shows the run it names at the top.

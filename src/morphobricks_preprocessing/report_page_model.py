@@ -138,12 +138,16 @@ class DrawnMask:
     colour: int = 0
 
 
+LARGE = 1080
+"""Pixels on the long side of a picture of a whole image at most: what an enlarged one shows."""
+
+
 @dataclass(frozen=True)
 class Shot:
     """One picture the page wants (:mod:`.report_page_shots` plans them, purely).
 
-    ``channels`` is one channel ID, or the three of a colour image. The pictures of one
-    ``group`` share their grey range: that of the ones that ``lead``, or of all of them.
+    ``channels`` is one channel ID, the three of a colour image, or two or three merged. The
+    pictures of one ``group`` share their grey range: that of the ones that ``lead``, or of all.
     ``centre`` shows the middle of the plane instead of all of it. ``t`` is the time point
     shown, counted from 0 (0 in an image without any).
     ``side`` is the picture's long side at most, ``within`` (0: no limit) the source
@@ -168,6 +172,11 @@ class Shot:
     lead: bool = False
     unit: str = ""
     maximum: bool = False
+
+    @property
+    def merged(self) -> bool:
+        """Whether several channels are drawn together, other than those of a colour image."""
+        return len(self.channels) > 1 and self.channels != ("R", "G", "B")
 
 
 @dataclass(frozen=True)

@@ -28,7 +28,9 @@ suggestion from their overlap.""",
     """
 Whether the conditions differ: they are counted and described, never tested. Whether they can be
 compared as biology is for you to judge.""",
-    "What a typical image looks like: the pictures are examples chosen by a rule.",
+    """
+Whether a representative image looks like the others to your eye: it is chosen by its quality measures \
+only.""",
     "Whether the files changed since: the page shows the run it names at the top.",
 ]
 run_manifest_sha_256 = "Run manifest SHA-256"

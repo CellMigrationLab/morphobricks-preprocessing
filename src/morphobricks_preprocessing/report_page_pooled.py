@@ -17,10 +17,10 @@ from collections import Counter
 from collections.abc import Iterable
 
 from ._report_text import texts
-from .report_kit import legend_html, note_html, table_html, tabs_html
+from .report_kit import note_html, table_html, tabs_html
 from .report_page_design import NOT_DESCRIBED, undescribed_repeats
-from .report_page_legends import NO_TEST, measured, medians
 from .report_page_legends import curves as curves_legend
+from .report_page_legends import measured, medians, plot_legend
 from .report_page_model import NO_REPEATS, PageInputs
 from .report_page_plots import Cluster, Point, figure_block
 from .report_page_repeat_map import channels_of
@@ -122,7 +122,7 @@ def pooled_panel(
     figure = curves_legend(
         channel, max(len(x) for _, _, x, _, _ in curves), dashed, _repeats(inputs, curves)
     )
-    return body + figure_block(figure_id, legend_html(how + NO_TEST, figure))
+    return body + figure_block(figure_id, plot_legend(how, figure))
 
 
 def conditions_overview(inputs: PageInputs, figures: object) -> str:
@@ -159,7 +159,6 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
         how, held = say("medians", one=_unit(inputs)), [s.labels for s in summaries]
         value = measured(None, MEDIAN)  # all pixels: a tissue's bare glass is included here
         figure = medians(channel, value, _repeats(inputs, held))
-        legend = legend_html(how + NO_TEST, figure)
         rows = [
             (
                 inputs.condition(condition),
@@ -181,7 +180,7 @@ def conditions_overview(inputs: PageInputs, figures: object) -> str:
             rows,
             numeric=(1, 2, 3, 4),
         )
-        panels.append((channel, figure_block(figure_id, legend) + table))
+        panels.append((channel, figure_block(figure_id, plot_legend(how, figure)) + table))
     note = f"{POOLED_NOTE}{glass_note(inputs)}"
     return tabs_html("conditions", panels, "Channels") + note_html(note)
 

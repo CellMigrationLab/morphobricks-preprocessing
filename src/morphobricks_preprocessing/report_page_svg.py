@@ -24,10 +24,10 @@ from morphobricks_normalization.repeat_comparison import RepeatComparison
 
 from ._report_text import texts
 from .intensity import IntensityReport
-from .report_kit import esc, legend_html, note_html, tabs_html
+from .report_kit import esc, note_html, tabs_html
 from .report_page_design import undescribed_repeats
 from .report_page_findings import StandOut, near_zero, recorded_value
-from .report_page_legends import NO_TEST, folds, measured, squares
+from .report_page_legends import folds, kind_of, measured, plot_legend, squares
 from .report_page_marks import (
     csv_text,
     figure_html,
@@ -216,7 +216,7 @@ def films_graph(
         key = f'<p class="plot-key">{key}</p>'
     plot = svg_html(left + width + 18, 146, body, told["aria"], told["axis"])
     rows = [(n, t, v) for n, times, values, _ in films for t, v in zip(times, values, strict=True)]
-    legend = legend_html(told["how"], told["legend"])
+    legend = plot_legend(told["how"], told["legend"])
     return figure_html(key + plot, legend, data=csv_text([told["columns"], *rows]))
 
 
@@ -305,7 +305,7 @@ def _fold_legend(intensity: IntensityReport, blank: bool, limit: str) -> str:
         c for c, _ in {(s.condition, s.biological_repeat) for s in intensity.summaries}
     )
     figure = folds(values, limit, 2 ** (_FULL * (_RAMP - 1) / _RAMP), blank, repeats)
-    return legend_html(text + NO_TEST, figure)
+    return plot_legend(text, figure)
 
 
 def image_map(
@@ -475,9 +475,11 @@ def _one_map(
     marks = [name for name, seen in (("framed", " named"), ("blank", "blank")) if seen in drawn]
     having = {k: known for k, g in groups.items() if (known := [m for m in g if m[1] is not None])}
     sizes = _sizes(inputs, having or groups)  # a channel can be in some repeats only
-    figure = squares(title, measured(intensity, statistic), 2 ** (2.5 * _STEP), marks, sizes)
+    figure = squares(
+        title, measured(intensity, statistic), 2 ** (2.5 * _STEP), marks, sizes, kind_of(inputs)
+    )
     how = _map_how(inputs, {len(g) for g in groups.values()}, drawn, each)
-    legend = legend_html(f"{how} {reading[0]}".strip(), figure, reading[1])
+    legend = plot_legend(f"{how} {reading[0]}".strip(), figure, reading[1])
     return figure_html(plot, legend, data=csv_text(saved))
 
 

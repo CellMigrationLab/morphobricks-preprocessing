@@ -103,7 +103,7 @@ def said():
 def test_films_of_stacks_say_why_they_are_not_checked_and_where_to_look(said):
     parts = said(stacks_by_time)
     films = _plain(parts["films"])
-    assert "Not checked: Z-stacks saved as one file for each time point are not followed" in films
+    assert "Z-stacks saved as one file for each time point are not followed" in films
     assert "Open these films yourself" in films and "in the graphs" not in films
 
 

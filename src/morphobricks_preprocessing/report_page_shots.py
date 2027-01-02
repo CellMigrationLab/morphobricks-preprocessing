@@ -31,6 +31,7 @@ from .manifest_files import FileEntry
 from .manifest_volume import VOLUME
 from .report_page_cores import core_shots
 from .report_page_design import several_channels
+from .report_page_example import nearest_first
 from .report_page_film_checks import dark_points
 from .report_page_films import SIDE, film_key, shown_films
 from .report_page_findings import (
@@ -42,7 +43,7 @@ from .report_page_findings import (
 from .report_page_front import listed_time_points
 from .report_page_image_checks import scores, zero_images
 from .report_page_mask_shots import FIELDS, IN_DOUBT, mask_shots
-from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Shot
+from .report_page_model import ALL_IMAGES, LARGE, NO_REPEATS, PageInputs, Shot
 from .report_page_objects import percent_text
 from .report_page_one_image import own_shifts, unexplained
 from .report_page_outlines import alone_shots
@@ -62,8 +63,6 @@ REPEATS = 4
 """Repeats shown for one shared difference at most."""
 CHANNELS = 8
 """Channels of one image shown at most."""
-CHANNEL_SIDE = 360
-"""Pixels on the long side of such a picture at most: it shows the stain, not the detail."""
 
 
 def shown_condition(shift: SharedShift) -> str:
@@ -93,6 +92,7 @@ def shift_shots(
                 middle_of(dict(members[folder])),
                 (shift.channel,),
                 f"shift-{index}",
+                side=LARGE,
             ),
         )
         for i, folder in enumerate(folders)
@@ -288,7 +288,7 @@ def twice_shots(inputs: PageInputs) -> list[tuple[Flag, str, tuple[Shot, Shot]]]
         score = said[id(flag)]
         channels = _field_channel(inputs, entries[flag.images[0]])
         first, second = (
-            Shot(f"twice-{i}-{j}", path, channels, f"twice-{i}", side=CHANNEL_SIDE)
+            Shot(f"twice-{i}-{j}", path, channels, f"twice-{i}", side=LARGE)
             for j, path in enumerate(flag.images)
         )
         found.append((flag, score, (first, second)))
@@ -313,57 +313,60 @@ def _field_channel(inputs: PageInputs, entry: FileEntry) -> tuple[str, ...]:
     return (max(sorted(measured), key=lambda c: median(measured[c])),)
 
 
-def _examples(inputs: PageInputs, named: set[str]) -> list[tuple[str, FileEntry]]:
-    """Return ``(condition, plane image)``: the first by path that ``named`` does not hold."""
+def _examples(inputs: PageInputs) -> list[tuple[str, FileEntry]]:
+    """Return ``(condition, plane image)``: the most representative one of each condition."""
     found: dict[str, FileEntry] = {}
-    planes = (e for e in inputs.manifest.files if e.image_kind != VOLUME)
-    for entry in sorted(planes, key=lambda e: (e.relative_path in named, e.relative_path)):
-        found.setdefault(entry.labels[0], entry)
+    for entry in nearest_first(inputs):
+        if entry.image_kind != VOLUME:
+            found.setdefault(entry.labels[0], entry)
     return sorted(found.items())
 
 
-def field_shots(inputs: PageInputs, named: set[str]) -> list[tuple[str, Shot]]:
+def field_shots(inputs: PageInputs) -> list[tuple[str, Shot]]:
     """Return ``(condition, shot)``: one whole image per condition, for a page without masks."""
     return [
-        (condition, Shot(f"field-{i}", e.relative_path, _field_channel(inputs, e)))
-        for i, (condition, e) in enumerate(_examples(inputs, named)[:FIELDS])
+        (condition, Shot(f"field-{i}", e.relative_path, _field_channel(inputs, e), side=LARGE))
+        for i, (condition, e) in enumerate(_examples(inputs)[:FIELDS])
     ]
 
 
-def channel_shots(inputs: PageInputs, named: set[str]) -> list[Shot]:
+def channel_shots(inputs: PageInputs) -> list[Shot]:
     """Return one image in all its channels together, then in each, in the order of the file.
 
     One picture for a colour image or one channel.
     """
-    examples = _examples(inputs, named)
+    examples = _examples(inputs)
     if not examples:
         return []
     # The first condition's example, or the one with the most channels when they differ.
     entry = max((e for _, e in examples), key=lambda e: len(e.channel_ids))
     ids = tuple(entry.channel_ids)
     if inputs.manifest.image_type == RGB or len(ids) < 2:
-        return [Shot("example", entry.relative_path, _field_channel(inputs, entry))]
-    together = [Shot("example", entry.relative_path, ids[:3], side=CHANNEL_SIDE)]
-    return together * (len(ids) > 2) + _in_each(entry, "channel")
+        return [Shot("example", entry.relative_path, _field_channel(inputs, entry), side=LARGE)]
+    together = [Shot("example", entry.relative_path, ids[:3], side=LARGE)]
+    return together + _in_each(entry, "channel")
 
 
 def _in_each(entry: FileEntry, key: str) -> list[Shot]:
     """Return one image in each of its channels."""
     return [
-        Shot(f"{key}-{i}", entry.relative_path, (c,), side=CHANNEL_SIDE)
+        Shot(f"{key}-{i}", entry.relative_path, (c,), side=LARGE)
         for i, c in enumerate(entry.channel_ids[:CHANNELS])
     ]
 
 
-def second_shots(inputs: PageInputs, named: set[str]) -> list[Shot]:
-    """Return another image in each of its channels, of the last condition; none in colour."""
-    examples = _examples(inputs, named)
+def second_shots(inputs: PageInputs) -> list[Shot]:
+    """Return the example of the last condition in each of its channels; none in colour.
+
+    Where :func:`channel_shots` shows that one already, the next most representative.
+    """
+    examples = _examples(inputs)
     if inputs.manifest.image_type == RGB or not examples or len(examples[-1][1].channel_ids) < 2:
         return []
-    last = examples[-1][0]
-    mine = [f for f in inputs.manifest.files if f.labels[0] == last and f.image_kind != VOLUME]
-    return _in_each(max(mine, key=lambda f: (f.relative_path not in named, f.relative_path)),
-                    "second")  # fmt: skip
+    last, entry = examples[-1]
+    shown = channel_shots(inputs)[0].path
+    mine = [f for f in nearest_first(inputs) if f.labels[0] == last and f.image_kind != VOLUME]
+    return _in_each(next((f for f in mine if f.relative_path != shown), entry), "second")
 
 
 def film_shots(inputs: PageInputs) -> list[Shot]:
@@ -410,11 +413,11 @@ def plan(inputs: PageInputs) -> list[Shot]:
     for m in masks:
         if m.why not in IN_DOUBT:
             first.setdefault(m.condition, m.shot)
-    leading = [*channel_shots(inputs, named), *first.values()]
+    leading = [*channel_shots(inputs), *first.values()]
     examples = [m.shot for m in masks if m.why not in IN_DOUBT and m.shot not in leading]
     if not masks:
-        examples = [shot for _, shot in field_shots(inputs, named)]
-    others = [*alone_shots(inputs), *shifts, *film_shots(inputs), *second_shots(inputs, named)]
+        examples = [shot for _, shot in field_shots(inputs)]
+    others = [*alone_shots(inputs), *shifts, *film_shots(inputs), *second_shots(inputs)]
     stacks = summed(inputs.run_report)  # else shown in their own section only
     others = [s for s in others if s.path not in stacks]
     return by_turn(

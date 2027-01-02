@@ -122,7 +122,7 @@ def test_the_answer_stays_short_with_sixty_conditions(inputs):
 def table_of(page):
     """What the section on the outlines says of itself: its answer, figure and details."""
     part = row_of(page, "objects").part
-    return part.answer + part.figure + part.legend + part.details
+    return " ".join(part.answer) + part.figure + part.legend + part.details
 
 
 # Many cells may have no outline -------------------------------------------------------------------

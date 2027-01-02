@@ -155,7 +155,7 @@ def test_partly_checked_masks_say_so_beside_the_finding(inputs):
     )
     page = replace(inputs, masks=replace(inputs.masks, files=files))
     row = row_of(page, "masks")
-    assert row.mark == "check" and "3 of 4 mask files" in " ".join(answer_lines(row))
+    assert row.mark == "check" and "Not assessed: 1 of 4 mask files" in " ".join(answer_lines(row))
     fits = tuple(i for i in inputs.follows.found if i.path != WRONG)
     fine = replace(page, follows=replace(inputs.follows, found=fits))
     assert row_of(fine, "masks").mark == "partial"

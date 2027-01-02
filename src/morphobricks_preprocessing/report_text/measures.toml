@@ -1,6 +1,6 @@
 # The image measures (image_qc.csv), in the details of two sections.
 
-title = ["Other measures of each image (for image analysts)", "Sharpness of each image (for image analysts)"]
+title = ["{DIG_INTO}: other measures of each image", "{DIG_INTO}: sharpness of each image"]
 intro = """
 One value for each plane (one channel of one slice at one time point), as recorded in image_qc.csv.
 They describe the images; none is judged here. They change with the pixel size, the camera and the

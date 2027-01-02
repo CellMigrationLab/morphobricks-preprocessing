@@ -13,8 +13,8 @@ from statistics import fmean
 from string import ascii_uppercase
 
 from ._report_text import texts
-from .report_kit import folded, legend_html, note_html, tabs_html
-from .report_page_legends import NO_TEST, order_of, strips
+from .report_kit import folded, note_html, tabs_html
+from .report_page_legends import kind_of, order_of, plot_legend, strips
 from .report_page_marks import (
     csv_text,
     figure_html,
@@ -212,7 +212,8 @@ def _legend(
         drawn = sum(min(n, MOST) for n in counts)
         how += say("thinned", drawn=drawn, total=sum(counts))
     told = [mark for mark, there in seen.items() if there]
-    return legend_html(how + NO_TEST, strips(channel, inputs.findings.intensity, sizes, told))
+    figure = strips(channel, inputs.findings.intensity, sizes, told, kind_of(inputs))
+    return plot_legend(how, figure)
 
 
 def _one_channel(
