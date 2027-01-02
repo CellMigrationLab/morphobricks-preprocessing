@@ -186,15 +186,26 @@ def test_a_very_dark_edge_is_not_told_from_the_sample_with_few_images():
     assert many["status"] == light.ASSESSED and many["uneven"]
 
 
+def page_of(data):
+    """A page of plain images that holds only what the run found on the light."""
+    image = SimpleNamespace(t_count=1, z_count=1)
+    return SimpleNamespace(
+        run_report={FIELD: data},
+        manifest=SimpleNamespace(files=(image,), image_type="channels"),
+        findings=SimpleNamespace(intensity=None),
+    )
+
+
 def test_a_group_of_few_images_is_worded_without_a_word_on_shadows_found_or_not():
     many = group(FLAT, images=30, repeat="r2")
     for pattern in (FLAT, VIGNETTE):
         data = illumination_data([*group(pattern, images=12), *many])
-        page = SimpleNamespace(run_report={FIELD: data}, manifest=SimpleNamespace(files=()))
+        page = page_of(data)
         shown, lines = light_part(page).details, "\n".join(light_lines({FIELD: data}))
         assert esc(FEW_IMAGES) in shown and FEW_IMAGES in lines
         assert "not judged" in shown and NOTHING not in lines and esc(NOTHING) not in shown
         assert (NOTHING_SOME in lines) == (pattern is FLAT)
+    page.manifest.files = ()
     (action,) = light_card(page)
     assert FEW_IMAGES in action.found and "always darker" not in action.found
 
@@ -492,8 +503,8 @@ def test_a_stopped_report_with_the_key_is_refused_as_without_it(ran, tmp_path):
 
 
 def test_nothing_found_is_said_only_for_what_was_assessed():
-    clean = SimpleNamespace(run_report={FIELD: illumination_data(group(FLAT))})
-    few = SimpleNamespace(run_report={FIELD: illumination_data(group(FLAT, images=5))})
+    clean = page_of(illumination_data(group(FLAT)))
+    few = page_of(illumination_data(group(FLAT, images=5)))
     assert esc(NOTHING) in light_part(clean).details
     assert esc(LIMITS[0]) in light_part(clean).details
     assert set(WHY) == light.REASONS

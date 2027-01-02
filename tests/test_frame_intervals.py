@@ -107,7 +107,7 @@ def test_a_uniform_interval_is_reported_and_not_a_warning(tmp_path):
     page = (out / "report.html").read_text(encoding="utf-8")
     assert "<h3>Time between frames</h3>" in page and "ImageJ finterval" in page
     # A time step is no length: it must not keep the pictures from the page.
-    assert "Not shown" not in page and "data:image/png;base64," in page
+    assert "Not shown" not in page and "data:image/webp;base64," in page
 
 
 def test_a_difference_within_tolerance_is_the_same_time(tmp_path):
