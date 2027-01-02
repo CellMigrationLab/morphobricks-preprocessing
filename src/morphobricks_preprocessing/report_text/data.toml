@@ -29,6 +29,7 @@ pixels, as you stated; depths cannot be compared in micrometres."""
 pixel_columns = ["X", "X from", "Y", "Y from", "images"]
 no_name = "{axes} (?: not named in the file)"
 axes_columns = ["stored axes", "roles", "roles from", "planes per image", "images"]
+by_acquisition = "Channels of the files, in stored order"
 names_columns = ["condition", "biological repeat", "technical repeat", "channel IDs", "header names"]
 not_declared = "not declared"
 none_headers = "none in the headers"

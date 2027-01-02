@@ -59,9 +59,10 @@ formats shared with later bricks:
 Preprocessing owns everything around those: finding and describing the experiment, reading
 image headers and pixels, checking axes, calibration and masks, computing each plane's histogram
 **by calling normalization**, measuring the image QC metrics in the same pass, recording what it
-read, and publishing the run folder that every later brick opens. `intensity` and
-`channel_identity` are thin: they call normalization's summaries and checks on the table and turn
-the results into the brick's report; no histogram or intensity statistic is reimplemented here.
+read, and publishing the run folder that every later brick opens. `intensity` is
+thin: it calls normalization's summaries and checks on the table and turns the results into the
+brick's report; no histogram or intensity statistic is reimplemented here. `channel_identity`
+compares those summaries and the image QC of each channel between the repeats.
 
 ## 3. Layers
 
@@ -232,7 +233,8 @@ them all; each gives a `CheckResult` (`image_checks_model`), which `image_checks
 card and a finding.
 
 After the rows, `intensity.check_intensities` and `channel_identity.check_channel_identity`
-compare images, repeats and units through normalization's summaries; they change no row.
+compare images, repeats and units from normalization's summaries (and the image QC rows); they
+change no row.
 `signal_checks` then looks at the part that holds the signal (saturation of the pixels above the
 threshold; for colour images, the tissue by `he_tissue_share`, with the tissue rule's constants on
 the histograms) and records its values in the run's report (contract §14.2).

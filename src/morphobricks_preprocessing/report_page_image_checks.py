@@ -153,7 +153,7 @@ def _score(code: str, flag: Flag) -> str:
     if code in (LESS_SHARP, ONE_CHANNEL, REPEAT):
         return say("sharp", share=percent_text(flag.score))
     if code == EXCHANGED:
-        return say("exchanged", other=flag.measure, distance=flag.score)
+        return say("exchanged", other=flag.measure, share=flag.score)
     if code == CUT:
         typical = percent_text(flag.typical_score)
         return say("cut", share=percent_text(flag.score), typical=typical)

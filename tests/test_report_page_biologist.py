@@ -10,16 +10,17 @@ import pytest
 from morphobricks_preprocessing.channel_identity_model import (
     ChannelFinding,
     ChannelIdentityReport,
-    ChannelSignature,
+    ChannelShares,
     Unit,
 )
 from morphobricks_preprocessing.image_groups import NO_STANDARD, no_standard, unlike_others
 from morphobricks_preprocessing.image_type import RGB
-from morphobricks_preprocessing.report_page_actions import ONLY_CHANNEL_UNLIKE, actions
+from morphobricks_preprocessing.report_page_actions import actions
 from morphobricks_preprocessing.report_page_card import answer_lines, first_part, unchecked_part
+from morphobricks_preprocessing.report_page_channels import channels_part
 from morphobricks_preprocessing.report_page_design import by_reason, one_repeat_card
-from morphobricks_preprocessing.report_page_experiment import channels_part, imaged_part
-from morphobricks_preprocessing.report_page_findings import UNLIKE_OTHERS, beside_swaps, unjudged
+from morphobricks_preprocessing.report_page_experiment import imaged_part
+from morphobricks_preprocessing.report_page_findings import UNLIKE_OTHERS, beside_swaps
 from morphobricks_preprocessing.report_page_model import About, Action, MaskPage
 from morphobricks_preprocessing.report_page_one_image import unexplained
 from morphobricks_preprocessing.report_page_sections import in_order, rows_of
@@ -84,13 +85,12 @@ def test_wells_unlike_themselves_are_explained_only_by_a_difference_on_the_page(
     page = of_images(inputs, {"A": {"r1": [*plain[:9], (100, 9000)], "r2": plain}})
     assert any(map(page.findings.intensity.is_named, page.findings.intensity.comparisons))
     unit = Unit("A", "r1", "single")
-    odd = ChannelFinding(UNLIKE_OTHERS, unit, "DNA", 4.0, ("level",), (1, 2, 1))
-    signature = ChannelSignature(unit, "DNA", "uint16", 1, 2, 1, None, 5)
-    others = [replace(signature, unit=Unit("A", "r2", f"w{i}")) for i in range(3)]
-    identity = ChannelIdentityReport(signatures=(signature, *others), findings=(odd,), compared=4)
-    page = replace(page, findings=replace(page.findings, identity=identity))
+    odd = ChannelFinding(UNLIKE_OTHERS, unit, "DNA", 0.0, "ER", 0.6)
+    page = replace(
+        page, findings=replace(page.findings, identity=ChannelIdentityReport(findings=(odd,)))
+    )
     assert unexplained(page) == [odd]
-    assert ONLY_CHANNEL_UNLIKE in {a.about.code for a in actions(page)}  # the run has one channel
+    assert UNLIKE_OTHERS in {a.about.code for a in actions(page)}
 
 
 def of_wells(inputs, swapped, unlike=(), wells=6):
@@ -99,17 +99,14 @@ def of_wells(inputs, swapped, unlike=(), wells=6):
     a, b = entry.channel_ids[:2]
     units = [Unit("A", r, f"w{i}") for r in ("r1", "r2") for i in range(wells)]
     files = tuple(replace(entry, relative_path="/".join(u) + ".tif", labels=u) for u in units)
-    odd = ChannelFinding(UNLIKE_OTHERS, units[0], b, 4.0, ("level",), (1, 2, 1))
-    swap = replace(odd, code="possible_channel_swap", channel=a, nearest=b, nearest_distance=0.1,
-                   clear=True)  # fmt: skip
-    found = [replace(swap, unit=Unit("A", *u)) for u in swapped]
-    found += [replace(odd, unit=Unit("A", *u), distance=9.0) for u in unlike]
-    signature = ChannelSignature(units[0], a, "uint16", 1, 2, 1, None, 5)
-    identity = ChannelIdentityReport(
-        signatures=tuple(replace(signature, unit=u, channel=c) for u in units for c in (a, b)),
-        findings=tuple(found),
-        compared=2 * len(units),
-    )
+    found = [
+        ChannelFinding("possible_channel_swap", Unit("A", *u), one, 0.0, other, 1.0)
+        for u in swapped
+        for one, other in ((a, b), (b, a))
+    ]
+    found += [ChannelFinding(UNLIKE_OTHERS, Unit("A", *u), b, 0.0, a, 0.6) for u in unlike]
+    shares = tuple(ChannelShares(u, c, {a: 0.5, b: 0.5}, True) for u in units for c in (a, b))
+    identity = ChannelIdentityReport(compared=shares, findings=tuple(found))
     page = with_findings(inputs, None, identity)
     manifest = replace(inputs.manifest, files=files)
     return replace(page, manifest=manifest, description=None, masks=MaskPage()), a, b
@@ -119,9 +116,9 @@ def test_channels_exchanged_in_one_well_of_many_say_nothing_of_its_repeat(inputs
     page, a, b = of_wells(inputs, [("r1", "w0")], [("r2", f"w{i}") for i in range(2)])
     found = {x.about.code: x for _, x in row_of(page, "channels").warned}
     exchanged, unlike = found["possible_channel_swap"], found[UNLIKE_OTHERS]
-    assert exchanged.title == f"{a} looks like {b} in 1 of 12 wells or dishes"
+    assert exchanged.title == f"{a} and {b} look exchanged in 1 of 12 wells or dishes"
     assert unlike.title == f"{b} looks unlike itself in 2 of 12 wells or dishes, all in r2"
-    assert (exchanged.about.channels, unlike.about.channels) == ((a,), (b,))
+    assert (exchanged.about.channels, unlike.about.channels) == ((a, b), (b,))
     assert beside_swaps(page) == set() and exchanged.about.pairs == ()
     assert "probably imaged the same way" not in " ".join(exchanged.steps)
     assert "same repeat as" not in section_of(page, "channels")
@@ -130,15 +127,14 @@ def test_channels_exchanged_in_one_well_of_many_say_nothing_of_its_repeat(inputs
 
 
 def test_channels_exchanged_in_half_a_repeat_ask_for_its_other_wells(inputs):
-    page, a, _ = of_wells(inputs, [("r1", "w2"), ("r1", "w3")], wells=4)
+    page, a, b = of_wells(inputs, [("r1", "w2"), ("r1", "w3")], wells=4)
     exchanged = row_of(page, "channels").warned[0][1]
     assert beside_swaps(page) == {("A", "r1", "w0"), ("A", "r1", "w1")}
     assert "The other wells of this repeat" in exchanged.steps[1]
     shift = Action("", "", (), About("repeat_intensity_shift", pairs=(("r1", a),)))
     first, second = in_order([shift, exchanged])
     assert first == exchanged and second.causes
-    shown = section_of(page, "channels").split("<details")[0]
-    assert shown.index("<td>w2</td>") < shown.index("<td>w0</td>")  # those with a finding first
+    assert f">50%, like {b}<" in section_of(page, "channels").split("<details")[0]
 
 
 def test_the_short_answers_stay_short_with_sixty_conditions(inputs):
@@ -168,15 +164,19 @@ def test_two_repeats_and_the_confirmed_folders_are_said_in_the_details(inputs):
     assert "confirmed as" not in imaged_part(never, None).details
 
 
-def test_the_distance_of_every_channel_is_one_table_in_the_details(inputs):
-    unit = ("A", "r1", "single")
-    distances = ((unit, "DNA", 0.84), (unit, "Actin", 4.21), (("A", "r2", "single"), "DNA", 1.0))
+def test_every_share_is_in_the_numbers_and_the_least_is_said_first(inputs):
+    unit = Unit("A", "r1", "single")
+    shares = (
+        ChannelShares(unit, "DNA", {"Actin": 0.25, "DNA": 0.75}, True),
+        ChannelShares(unit, "Actin", {"Actin": 1.0, "DNA": 0.0}, True),
+    )
     page = of_images(inputs, {"A": {"r1": [(1, 2)], "r2": [(1, 2)]}})
-    identity = ChannelIdentityReport(compared=3, distances=distances)
-    page = replace(page, findings=replace(page.findings, identity=identity))
-    told = re.sub(r' class="num"', "", channels_part(page, None).details)
-    assert "<th>Actin</th><th>DNA</th>" in told
-    assert "<td>4.2</td><td>0.84</td>" in told and "<td>-</td><td>1</td>" in told
+    identity = ChannelIdentityReport(compared=shares)
+    part = channels_part(replace(page, findings=replace(page.findings, identity=identity)), None)
+    told = re.sub(r' class="num"', "", part.details)
+    assert "Dig into the numbers: " in told and "<td>DNA</td><td>75%</td>" in told
+    assert part.lead[-1] == "The channel least like itself: DNA in A, r1, 75%."
+    assert "in the other biological repeats" in part.lead[-2]
 
 
 def test_a_repeat_apart_is_named_whatever_the_brightest_is(inputs):
@@ -222,21 +222,6 @@ def test_masks_without_a_finding_have_no_tick(inputs):
 
 def test_a_check_not_made_assumes_nothing(inputs):
     assert "This assumes" not in section_of(inputs, "light")
-
-
-def test_a_channel_that_differs_in_most_wells_is_not_judged(inputs):
-    """More than half of the wells: there is no usual look to compare with, and no warning."""
-    units = [("A", "r1", f"w{i}") for i in range(4)]
-    odd = ChannelFinding("channel_unlike_others", units[0], "DNA", 4.0, ("level",), (1, 2, 1))
-    signatures = tuple(ChannelSignature(u, "DNA", "uint16", 1, 2, 1, None, 5) for u in units)
-
-    def page(n):
-        found = tuple(replace(odd, unit=u) for u in units[:n])
-        identity = ChannelIdentityReport(signatures=signatures, findings=found, compared=4)
-        return replace(inputs, findings=replace(inputs.findings, identity=identity))
-
-    assert unjudged(page(2)) == {} and len(unexplained(page(2))) == 2
-    assert unjudged(page(3)) == {"DNA": (3, 4)} and unexplained(page(3)) == []
 
 
 def test_the_same_reason_is_written_once_with_its_conditions(inputs):

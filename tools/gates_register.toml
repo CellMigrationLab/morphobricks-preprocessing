@@ -16,14 +16,9 @@ other_baselines = ["tools/code_rules_baseline.json"]
 # --- G3: canonical math (one entry per home module, naming its main definition) --------------
 
 [[math]]
-name = "channel_offsets"
+name = "check_channel_identity"
 home = "morphobricks_preprocessing.channel_identity"
-what = "channel identity: offsets, robust spread (median absolute deviation), swap scores"
-
-[[math]]
-name = "ChannelSignature"
-home = "morphobricks_preprocessing.channel_identity_model"
-what = "channel identity: pairing of swapped channels"
+what = "channel check: nearest images by intensity and texture, and the channels they carry"
 
 [[math]]
 name = "histogram_metrics"
@@ -134,13 +129,6 @@ home = "morphobricks_preprocessing.channel_identity"
 value = 0.003
 
 [[constants]]
-name = "PAIR_TOLERANCE"
-home = "morphobricks_preprocessing.channel_identity_model"
-value = 0.5
-scan_value = false
-why = "0.5 is also a widget step and a display percentile; owner decision of 5 December 2026"
-
-[[constants]]
 name = "TILE_GRID"
 home = "morphobricks_preprocessing.image_qc"
 value = 8
@@ -249,7 +237,6 @@ extra = []
 
 [primitives.homes]
 "morphobricks_preprocessing.channel_identity" = ["*"]
-"morphobricks_preprocessing.channel_identity_model" = ["*"]
 "morphobricks_preprocessing.image_qc" = ["*"]
 "morphobricks_preprocessing.image_qc_moments" = ["*"]
 "morphobricks_preprocessing.image_qc_sums" = ["*"]

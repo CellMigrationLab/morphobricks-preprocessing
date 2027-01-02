@@ -79,10 +79,11 @@ def _looked_at(row: Row) -> str:
 def answer_lines(row: Row) -> list[str]:
     """Return the answer: what was found, or looked for and not found; the facts; what was not done.
 
-    One fact in each line, and last what was not assessed.
+    One fact in each line: first what one must know before the findings (:attr:`.Part.lead`), and
+    last what was not assessed.
     """
     cover = row.coverage
-    lines = [_sentence(a.title) for _, a in row.warned[:LINES]]
+    lines = [*row.part.lead, *(_sentence(a.title) for _, a in row.warned[:LINES])]
     if (more := len(row.warned) - LINES) > 0:
         lines.append(say("more_findings", n=more))
     if cover is not None:

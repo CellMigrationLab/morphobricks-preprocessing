@@ -557,26 +557,20 @@ Under **Notes** it lists the checks that could not be made (for example the repe
 of a condition with only one biological repeat); these are not warnings. It draws no plots
 (the report page, `report.html`, does).
 
-Then it prints the channel check: the channels of each well or dish compared with the same
-channels of the other wells or dishes of its condition (a treatment effect is not reported when
-the condition has at least 3 others). It gives these warnings, and lists the channels it could
-not check:
+Then it prints the channel check: each channel image compared with the images of all channels in
+the other biological repeats, by its intensity and texture (with one repeat: in the other wells or
+dishes). It gives these warnings, and lists the channels it could not check:
 
-- `channel_unlike_others`: a channel does not look like the same channel elsewhere.
 - `possible_channel_swap`: for example "channels DAPI and GFP look exchanged".
-- `ambiguous_channel_swap`: channels that look exchanged in more than one way the check cannot tell
-  apart (the pairs within `pair_tolerance`, 0.5 by default, of each other); it names them all and
-  no pair.
+- `channel_unlike_others`: a channel does not look like the same channel elsewhere.
 
-A cycle of three channels (A shows B, B shows C, C shows A) is not a swap and gives three "does
-not look like" warnings. A swap made in every unit of a condition is not found. The report page
-shows the same check. These are warnings only:
-nothing is changed or blocked, and the exit status does not change.
+It also lists single images in which two channels look exchanged. An exchange made in the same way
+in every repeat is not found. These are warnings only: nothing is changed or blocked, and the exit
+status does not change.
 
-The channel check's limits, `pair_tolerance` included, are recorded in `run_manifest.json`
-(`channel_identity`). They have no command-line option or notebook field. To apply others, call
-`check_channel_identity` with `ChannelIdentitySettings(pair_tolerance=...)` from
-`morphobricks_preprocessing.channel_identity` in Python, which recomputes nothing.
+The limits are recorded in `run_manifest.json` (`channel_identity`). They have no command-line
+option or notebook field: to apply others, call `check_channel_identity` with
+`ChannelIdentitySettings(...)` in Python, which recomputes nothing.
 
 Read these warnings as prompts to look, not as verdicts:
 

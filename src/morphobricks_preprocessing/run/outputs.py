@@ -17,7 +17,7 @@ from morphobricks_normalization.parquet_io import write_plane_histograms
 from morphobricks_normalization.records import PlaneRecord
 from morphobricks_normalization.table_format import EARLIER_FILENAME, OUTPUT_FILENAME
 
-from ..channel_identity import ChannelIdentityReport
+from ..channel_identity_model import ChannelIdentityReport
 from ..design import DESIGN_FILENAME, write_experiment_design
 from ..discovery_report import REPORT_FILENAME, REPORT_HTML_FILENAME, REPORT_TEXT_FILENAME
 from ..fov_identity import checked_images

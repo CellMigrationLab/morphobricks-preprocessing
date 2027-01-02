@@ -251,15 +251,15 @@ def doubt_flags(inputs: PageInputs) -> list[tuple[Flag, str]]:
         if f.image_kind != VOLUME:
             images.setdefault(f.labels, f)
     doubted, found = {f.unit for f in findings} | beside_swaps(inputs), []
-    for f in sorted(findings, key=lambda f: -f.distance):
+    for f in sorted(findings, key=lambda f: -f.share):
         near = sorted(images.items(), key=lambda item: (item[0][0] != f.unit[0], item[0]))
         others = [e.relative_path for unit, e in near  # one of the same condition first
                   if unit not in doubted and f.channel in e.channel_ids]  # fmt: skip
-        flag = Flag(
-            (images[f.unit].relative_path,), f.channel, f.distance, next(iter(others), None)
-        )
+        flag = Flag((images[f.unit].relative_path,), f.channel, f.share, next(iter(others), None))
         place = ", ".join(n for n in inputs.place(f.unit) if n not in (ALL_IMAGES, NO_REPEATS))
-        found.append((flag, say("doubt", channel=f.channel, place=place, distance=f.distance)))
+        found.append(
+            (flag, say("doubt", channel=f.channel, place=place, near=f.nearest, share=f.share))
+        )
     return found
 
 

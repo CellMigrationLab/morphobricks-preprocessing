@@ -15,16 +15,17 @@ from dataclasses import dataclass, field, replace
 from morphobricks_normalization.issues import REPEAT_INTENSITY_SHIFT
 
 from ._report_text import texts
-from .channel_identity_model import AMBIGUOUS_CHANNEL_SWAP, POSSIBLE_CHANNEL_SWAP
+from .channel_identity_model import POSSIBLE_CHANNEL_SWAP
 from .image_checks_model import mark_of
 from .image_groups import UNLIKE
 from .intensity import GLASS_CODES
-from .report_page_actions import ONLY_CHANNEL_UNLIKE, UNBALANCED, actions
+from .report_page_actions import UNBALANCED, actions
 from .report_page_alike import alike_part
 from .report_page_causes import causes_first
+from .report_page_channels import channels_part
 from .report_page_coverage import COVERED
 from .report_page_design import ONE_REPEAT
-from .report_page_experiment import channels_part, imaged_part, read_part, steps_part
+from .report_page_experiment import imaged_part, read_part, steps_part
 from .report_page_film_checks import BRIGHTNESS_VARIES, films_part
 from .report_page_illumination import light_part
 from .report_page_images import bright_part, focus_part, twice_part, unlike_part
@@ -68,7 +69,6 @@ class Section:
         return (*self.serious, *self.warns, *self.notes)
 
 
-EXCHANGES = POSSIBLE_CHANNEL_SWAP, AMBIGUOUS_CHANNEL_SWAP
 SECTIONS = (
     Section(
         "imaged",
@@ -109,7 +109,7 @@ SECTIONS = (
         "channels",
         EXPERIMENT,
         channels_part,
-        serious=(*EXCHANGES, "image_channels_exchanged"),
+        serious=(POSSIBLE_CHANNEL_SWAP, "image_channels_exchanged"),
         warns=(
             *("channel_unlike_others", "channel_name_not_in_header", "partial_channel_coverage"),
             *("channel_order_differs_from_header", "channels_without_name", "W_UNUSED_CHANNEL"),
@@ -136,7 +136,7 @@ SECTIONS = (
             *("repeat_intensity_shift", "background_differs", "repeat_less_sharp"),
             "brightness_follows_order",
         ),
-        notes=(ONLY_CHANNEL_UNLIKE, ONE_IMAGE),
+        notes=(ONE_IMAGE,),
     ),
     Section("light", EXPERIMENT, light_part, warns=("uneven_light",)),
     Section("focus", IMAGES, focus_part, warns=("image_less_sharp",)),
@@ -283,7 +283,7 @@ def in_order(found: list[Action]) -> list[Action]:
 
     def place(finding: Action) -> tuple[bool, bool, bool, bool, int, bool]:
         code, section = finding.about.code, HOME.get(finding.about.code, READ)
-        few = code in EXCHANGES and not finding.about.pairs
+        few = code == POSSIBLE_CHANNEL_SWAP and not finding.about.pairs
         serious = finding.error or (code in section.serious and not few)
         late = code == UNLIKE, code == UNBALANCED
         after = HOME[REPEAT_INTENSITY_SHIFT] if few else section

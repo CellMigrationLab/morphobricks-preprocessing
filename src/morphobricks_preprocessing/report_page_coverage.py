@@ -8,6 +8,7 @@ own: :func:`coverage_of`. Pure.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Collection, Iterable
 from dataclasses import replace
 
@@ -25,14 +26,11 @@ from .image_checks_model import CheckResult
 from .image_type import RGB
 from .manifest_volume import VOLUME
 from .report_page_design import (
-    gaps_by_channel,
     named,
-    repeats_by_condition,
     several_channels,
 )
 from .report_page_film_checks import LEAST_ODD, judged_films
 from .report_page_films import films
-from .report_page_findings import unjudged
 from .report_page_front import series_of
 from .report_page_illumination import is_in
 from .report_page_model import CHECKED, NO_LONGER, NOT_CHECKED, REFUSED, Coverage, PageInputs
@@ -115,7 +113,7 @@ def read(inputs: PageInputs) -> Coverage:
 
 
 def channels(inputs: PageInputs) -> Coverage:
-    """Count the channels of each well or dish, compared with the same channel in the others.
+    """Count the images whose channels were compared with those of the images elsewhere.
 
     One channel, or a colour image, has none that could be exchanged.
     """
@@ -124,17 +122,19 @@ def channels(inputs: PageInputs) -> Coverage:
     identity = inputs.findings.identity
     if identity is None:
         return _planes(inputs, (), [inputs.findings.reason])
-    left = {n.unit for n in identity.not_checked}
-    seen = {s.unit for s in identity.signatures} - left if identity.compared else set()
-    done = [f.relative_path for f in inputs.manifest.files if f.labels in seen]
-    why = list(dict.fromkeys(n.reason for n in identity.not_checked)) or [say("few_units")]
-    units, images = _planes(inputs, done, why), coverage_of(image_checks(inputs).channels)
-    gaps = tuple(text for _, text, _ in gaps_by_channel(inputs, repeats_by_condition(inputs)))
-    unknown = unjudged(inputs)
-    gaps += tuple(say("unjudged", channel=c, n=n, total=of) for c, (n, of) in unknown.items())
-    compared = {s.channel for s in identity.signatures} - unknown.keys()
-    parts = _made(wells=units.done and compared, images=images.done)
-    return replace(_all_of(units, images), parts=parts, unmade=gaps)
+    compared, total = (
+        {c.unit for c in identity.compared},
+        len({f.labels for f in inputs.manifest.files}),
+    )
+    left = Counter((n.channel, n.reason) for n in identity.not_checked if n.unit in compared)
+    unmade = [say("channel_left", channel=c, n=n, total=total, why=why)
+              for (c, why), n in left.items()]  # fmt: skip
+    full = [c for c in identity.compared if c.can_be_unlike]
+    if len(full) < len(identity.compared):
+        unmade.append(say("unlike_few"))
+    why = dict.fromkeys(n.reason for n in identity.not_checked if n.unit not in compared)
+    parts = _made(wells=full, images=identity.judged)
+    return replace(_planes(inputs, identity.judged, why), parts=parts, unmade=tuple(unmade))
 
 
 def steps(inputs: PageInputs) -> Coverage:

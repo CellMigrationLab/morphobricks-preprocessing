@@ -345,23 +345,6 @@ def beside_swaps(inputs: PageInputs) -> set[tuple]:
     return {u for u in units if inputs.place(u)[1] in repeats} - _exchanged(inputs)
 
 
-def unjudged(inputs: PageInputs) -> dict[str, tuple[int, int]]:
-    """Return the channels whose usual look is not known: how many wells differ, of how many.
-
-    The check takes most wells or dishes to be right. Where more than half of them look unlike the
-    others in a channel, there is no standard to judge that channel with.
-    """
-    identity = inputs.findings.identity
-    if identity is None:
-        return {}
-    left = {(n.unit, n.channel) for n in identity.not_checked}
-    units = {(s.unit, s.channel) for s in identity.signatures} - left
-    seen = Counter(channel for _, channel in units)
-    found = {(f.unit, f.channel) for f in identity.findings if f.code == UNLIKE_OTHERS}
-    odd = Counter(channel for _, channel in found)
-    return {c: (n, seen[c]) for c, n in sorted(odd.items()) if 2 * n > seen[c]}
-
-
 __all__ = [
     "AT_LEAST",
     "AT_MOST",
@@ -378,7 +361,6 @@ __all__ = [
     "repeats_about",
     "same_repeat",
     "shared_shifts",
-    "unjudged",
     "standing_out",
     "unbound_fold",
 ]

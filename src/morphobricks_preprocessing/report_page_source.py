@@ -33,6 +33,7 @@ from .histogram_parts import PartsUnusable
 from .image_qc import QC_VERSION
 from .image_qc_record import IMAGE_QC_FILENAME
 from .image_qc_table import ImageQcFormatError, QcRow, read_image_qc
+from .image_type import RGB
 from .intensity import IntensityReport, check_intensities
 from .manifest import file_sha256
 from .manifest_volume import ARTIFACTS_NOT_COMPUTED
@@ -386,7 +387,7 @@ def _page_from(
     qc = _qc_rows(output, manifest, rows.identities)
     report, note = _run_report(output, sha256)
     limits = _limits(output)
-    findings, qc = with_sums(_findings(manifest, rows, report, limits), qc, report)
+    findings, qc = with_sums(_findings(manifest, rows, qc, report, limits), qc, report)
     refusals, relationships = masks
     mask_states = mask_page(
         manifest,
@@ -491,14 +492,16 @@ def _limits(output: Path) -> ReportLimits:
 
 
 def _findings(
-    manifest: object, rows: _Rows, report: Mapping | None, limits: ReportLimits
+    manifest: object, rows: _Rows, qc: Sequence[QcRow], report: Mapping | None, limits: ReportLimits
 ) -> Findings:
     """Return the findings recomputed with the recorded settings, under the recorded versions."""
     unavailable = _unavailable(manifest)
     if unavailable is not None:
         return unavailable
     intensity = replace(rows.intensity(manifest.intensity_checks), limits=limits)
-    identity = check_channel_identity(intensity.summaries, manifest.channel_identity)
+    identity = check_channel_identity(
+        intensity.summaries, qc, manifest.channel_identity, colour=manifest.image_type == RGB
+    )
     intensity = with_signal(intensity, (report or {}).get(FIELD))
     return Findings(RECOMPUTED, intensity, identity)
 

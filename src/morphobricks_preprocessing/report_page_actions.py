@@ -44,7 +44,6 @@ from .report_page_design import (
     names_card,
     one_repeat_card,
     repeats_by_condition,
-    several_channels,
     sort_issues,
 )
 from .report_page_film_checks import dark_points, odd_card, steady_card, varies_card
@@ -94,7 +93,7 @@ say = texts("actions")
 
 ONE_TITLE = {TISSUE_MOSTLY_LOST: say("one_thin")}
 """The title of a check's card when it names one image, where it differs."""
-ONLY_CHANNEL_UNLIKE, UNBALANCED = "only_channel_unlike_others", "unbalanced_images"
+UNBALANCED = "unbalanced_images"
 MISSING_CHANNEL = "channel_missing_from_repeats"
 NAMED = 20
 """Images or folders named after one message at most."""
@@ -279,26 +278,11 @@ def _identity_actions(inputs: PageInputs) -> list[Action]:
 
 
 def _exchanged_text(inputs: PageInputs, found: Sequence[ChannelFinding]) -> str:
-    """Return which channels look like which, and in how many of the wells or dishes."""
-    units: dict[tuple, dict[str, set]] = {}
-    for f in found:
-        unit = units.setdefault(f.unit, {"pair": set(), "like": set(), "one_of": set()})
-        if f.alternatives:
-            unit["one_of"].add(f.channel)
-        elif f.mutual:
-            unit["pair"].add(tuple(sorted((f.channel, f.nearest))))
-        else:
-            unit["like"].add((f.channel, f.nearest))
-    count: Counter[str] = Counter()
-    for unit in units.values():
-        count.update(say("exchanged_pair", a=a, b=b) for a, b in unit["pair"])
-        count.update(say("exchanged_like", a=a, b=b) for a, b in unit["like"])
-        if unit["one_of"]:
-            count[say("exchanged_one_of", channels=", ".join(sorted(unit["one_of"])))] += 1
+    """Return which channels look like each other, and in how many of the wells or dishes."""
+    count = Counter((f.channel, f.nearest) for f in found if f.channel < f.nearest)
     total = len({f.labels for f in inputs.manifest.files})
-    return in_conditions(
-        [say("in_wells", said=said, n=n, total=total) for said, n in count.most_common()]
-    )
+    said = [(say("exchanged_pair", a=a, b=b), n) for (a, b), n in count.most_common()]
+    return in_conditions([say("in_wells", said=pair, n=n, total=total) for pair, n in said])
 
 
 def _unlike_text(inputs: PageInputs, found: Sequence[ChannelFinding]) -> str:
@@ -316,7 +300,7 @@ def _unlike_text(inputs: PageInputs, found: Sequence[ChannelFinding]) -> str:
 def _identity_card(inputs: PageInputs, found: Sequence[ChannelFinding], exchanged: bool) -> Action:
     """Return the card on the channels that look exchanged, or on those only unlike themselves."""
     channels = sorted({f.channel for f in found})
-    n, one = len({f.unit for f in found}), not several_channels(inputs)
+    n = len({f.unit for f in found})
     code, pairs = UNLIKE_OTHERS, ()
     if exchanged:
         told, title = say("exchanged", n=n), _exchanged_text(inputs, found)
@@ -328,12 +312,9 @@ def _identity_card(inputs: PageInputs, found: Sequence[ChannelFinding], exchange
             first, *rest = told["steps"]
             said = say("beside_swap", n=len(near), places=in_conditions(near))
             told["steps"] = (first, said, *rest)
-    elif one:
-        told, code = say("only_channel", n=n), ONLY_CHANNEL_UNLIKE
-        title = f"{say('only_channel_title', n=n)}: {named(channels)}"
     else:
         told, title = say("unlike", n=n), _unlike_text(inputs, found)
-    issues = finding_issues(found, inputs.findings.identity.settings)
+    issues = finding_issues(found, inputs.findings.identity.against)
     return Action(
         **told,
         title=title,
@@ -516,4 +497,4 @@ def actions(inputs: PageInputs) -> list[Action]:
     ]
 
 
-__all__ = ["MISSING_CHANNEL", "ONLY_CHANNEL_UNLIKE", "UNBALANCED", "actions", "lacking_card"]
+__all__ = ["MISSING_CHANNEL", "UNBALANCED", "actions", "lacking_card"]

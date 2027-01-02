@@ -10,17 +10,13 @@ from collections import Counter, defaultdict
 
 from ._damaged_images import KEY as DAMAGED_KEY
 from ._report_text import texts
-from .channel_identity_text import describe_settings as identity_limits
-from .channel_identity_text import not_compared_text
 from .discovery_report import left_out_lines
 from .frame_intervals import interval_rows
-from .image_checks import beside_text, image_checks, set_apart
+from .image_checks import set_apart
 from .image_type import RGB
 from .report_kit import list_html, note_html, table_html
-from .report_page_actions import lacking_card
 from .report_page_data import (
     calibration_table,
-    channels_table,
     declared_channels_html,
     dimensions_table,
     pixels_line,
@@ -43,15 +39,12 @@ from .report_page_design import (
     technical_repeats,
     undescribed_repeats,
 )
-from .report_page_findings import beside_swaps, unjudged
 from .report_page_front import series_facts
 from .report_page_gallery import Shown, gallery, pictures_legend
 from .report_page_imaging import condition_names
 from .report_page_model import PageInputs, Part, scrub
-from .report_page_one_image import unexplained
-from .report_page_pair import pair_figure
 from .report_page_plots import Figures
-from .report_page_shots import channel_shots, check_flags, doubt_flags, field_shots, second_shots
+from .report_page_shots import channel_shots, field_shots
 from .report_page_size import data_facts, settled_codes, size_text
 from .validation import plural
 from .z_steps import z_step_rows
@@ -138,12 +131,6 @@ def _sample(inputs: PageInputs, path: str) -> str:
     return sample_text(inputs, path) or say("no_sample")
 
 
-def _missing_channels(inputs: PageInputs) -> str:
-    """Return that some repeats lack a channel, with a leading space; or ""."""
-    names = [c for card in lacking_card(inputs) for c in card.about.channels]
-    return f" {say('lacking', names=named(names), n=len(names))}" if names else ""
-
-
 def _repeats_text(inputs: PageInputs) -> str:
     """Return when the repeats were confirmed, and what two of them cannot tell."""
     if undescribed_repeats(inputs):
@@ -157,23 +144,6 @@ def _repeats_text(inputs: PageInputs) -> str:
     return note_html(" ".join(lines)) if lines else ""
 
 
-def _distances_table(inputs: PageInputs) -> str:
-    """Return how far each channel of each well or dish is from the same one in the others."""
-    found: dict[tuple, dict[str, str]] = defaultdict(dict)
-    for unit, channel, distance in inputs.findings.identity.distances:
-        found[unit][channel] = say("distance", distance=distance)
-    channels = sorted({c for of in found.values() for c in of})
-    rows = [(*inputs.place(u), *(of.get(c, "-") for c in channels)) for u, of in found.items()]
-    if not rows:
-        return ""
-    head = (*say("unit_columns"), *channels)
-    limit = inputs.findings.identity.settings.outlier_limit
-    return (
-        f"<h3>{say('distances')}</h3>{note_html(say('distances_note', limit=limit))}"
-        + table_html(head, rows, numeric=range(3, len(head)))
-    )
-
-
 def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return the experiment: an example image, and the images of each condition and repeat."""
     files, named = inputs.manifest.files, set_apart(inputs)
@@ -182,7 +152,6 @@ def imaged_part(inputs: PageInputs, figures: Figures) -> Part:
     if question := repeats_question(inputs):
         answer += f" {question}"
     answer += "".join(f" {card.title}" for card in control_card(inputs))
-    answer += _missing_channels(inputs)
     if lost := len((inputs.run_report or {}).get(DAMAGED_KEY, ())):
         answer += f" {say('damaged', n=lost)}"
     shots = channel_shots(inputs, named)
@@ -228,7 +197,6 @@ def read_part(inputs: PageInputs, figures: Figures) -> Part:
     details += f"<h3>{say('dimensions')}</h3>{dimensions_table(files)}"
     if not several_channels(inputs):  # the page has no section on the channels
         details += declared_channels_html(inputs)
-        details += f"<h3>{say('by_acquisition')}</h3>{channels_table(inputs)}"
     left = [(scrub(str(e), inputs.roots), say("by_you")) for e in report.get("excluded", ())]
     left += [
         (scrub(str(e["relative_path"]), inputs.roots), scrub(str(e["reason"]), inputs.roots))
@@ -244,86 +212,6 @@ def read_part(inputs: PageInputs, figures: Figures) -> Part:
     if said:
         details += f"<h3>{say('run_notes')}</h3>{messages_html(said, inputs.roots)}"
     return Part(answer, details=details)
-
-
-# Are the channels tagged correctly? ------------------------------------------------------------
-
-
-def _units_table(inputs: PageInputs) -> tuple[str, str]:
-    """Return wells and dishes against channels: those to look at, and all of them.
-
-    A cell says whether the channel is there, and whether it looks like itself elsewhere.
-    """
-    identity = inputs.findings.identity
-    having: dict[tuple, set[str]] = defaultdict(set)
-    for f in inputs.manifest.files:
-        having[f.labels] |= set(f.channel_ids)
-    channels = list(dict.fromkeys(c for f in inputs.manifest.files for c in f.channel_ids))
-    doubted = {(f.unit, f.channel): f for f in (identity.findings if identity else ())}
-    left, beside = {(f.unit, f.channel) for f in unexplained(inputs)}, beside_swaps(inputs)
-    unknown = unjudged(inputs)
-    known = set()
-    if identity is not None and identity.compared:
-        known = {(s.unit, s.channel) for s in identity.signatures}
-        known -= {(n.unit, n.channel) for n in identity.not_checked}
-
-    def cell(unit: tuple, channel: str) -> str:
-        if channel not in having[unit]:
-            return say("missing")
-        if found := doubted.get((unit, channel)):
-            if (unit, channel) not in left:
-                return say("differs") if channel in unknown else say("as_repeat")
-            return say("may_be", other=found.nearest) if found.clear else say("unlike")
-        if unit in beside:
-            return say("beside_swap")
-        return say("ok") if (unit, channel) in known else say("not_compared")
-
-    rows = [(*inputs.place(u), *(cell(u, c) for c in channels)) for u in sorted(having)]
-    calm = {say("ok"), say("not_compared"), say("as_repeat"), say("differs")}
-    asked = [r for r in rows if set(r[3:]) - calm]
-    asked.sort(key=lambda r: not set(r[3:]) - calm - {say("beside_swap")})  # a finding first
-    head = (*say("unit_columns"), *channels)
-    return table_html(head, asked[:ROWS]) if asked else "", table_html(head, rows)
-
-
-def channels_part(inputs: PageInputs, figures: Figures) -> Part:
-    """Return an example of each channel, or the one in doubt beside a typical one."""
-    identity, checks = inputs.findings.identity, image_checks(inputs)
-    if flags := doubt_flags(inputs) + check_flags(inputs, checks.channels):
-        figure, legend = pair_figure(inputs, "doubt", flags)
-    else:
-        shots = second_shots(inputs, set_apart(inputs))
-        items = [Shown(inputs.pictures.get(s.key), s.channels[0]) for s in shots]
-        figure = gallery(items)
-        title = say("second_legend", sample=_sample(inputs, shots[0].path)) if shots else ""
-        legend = pictures_legend(title, items, say("example_how"))
-    asked, every = _units_table(inputs)
-    details = every + declared_channels_html(inputs)
-    details += f"<h3>{say('by_acquisition')}</h3>{channels_table(inputs)}"
-    if identity is not None:
-        details += _distances_table(inputs)
-        if identity.not_checked:
-            details += f"<h3>{say('not_compared_title', n=len(identity.not_checked))}</h3>"
-            rows = [(*inputs.place(n.unit), n.channel, n.reason) for n in identity.not_checked]
-            details += table_html((*say("unit_columns"), *say("why_columns")), rows)
-        if other := not_compared_text(identity):
-            details += note_html(other)
-        details += note_html(say("limits_used", limits=identity_limits(identity.settings)))
-    answer = [beside_text(checks.channels)] if checks.channels.checked else []
-    answer += [missing.strip()] if (missing := _missing_channels(inputs)) else []
-    asked_of, unknown = unexplained(inputs), unjudged(inputs)
-    dim = {
-        f.channel
-        for f in (identity.findings if identity else ())
-        if f not in asked_of and f.channel not in unknown
-    }
-    if dim:
-        said = say("see_repeats", n=len(dim), channels=named(sorted(dim)))
-        if asked_of:  # the answer is long already
-            details = note_html(said) + details
-        else:
-            answer.append(said)
-    return Part(tuple(answer), figure + asked, legend, details)
 
 
 # Are the Z step and the time step the same? ------------------------------------------------------
@@ -358,4 +246,4 @@ def steps_part(inputs: PageInputs, figures: Figures) -> Part:
     return Part(tuple(said), table if columns else "", details=step_tables_html(report))
 
 
-__all__ = ["channels_part", "imaged_part", "read_part", "steps_part"]
+__all__ = ["imaged_part", "read_part", "steps_part"]

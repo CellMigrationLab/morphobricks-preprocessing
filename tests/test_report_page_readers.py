@@ -18,7 +18,7 @@ import pytest
 from morphobricks_preprocessing import report_page_svg as svg
 from morphobricks_preprocessing.channel_identity_model import (
     ChannelIdentityReport,
-    ChannelSignature,
+    ChannelShares,
     NotChecked,
     Unit,
 )
@@ -30,12 +30,12 @@ from morphobricks_preprocessing.preview_render import png_bytes
 from morphobricks_preprocessing.report_findings import findings_of
 from morphobricks_preprocessing.report_kit import esc
 from morphobricks_preprocessing.report_page_actions import actions
+from morphobricks_preprocessing.report_page_channels import share_map
 from morphobricks_preprocessing.report_page_design import (
     NOT_DESCRIBED,
     PAIR,
     shown_repeats,
 )
-from morphobricks_preprocessing.report_page_experiment import _units_table
 from morphobricks_preprocessing.report_page_findings import flagged_measures, shared_shifts
 from morphobricks_preprocessing.report_page_illumination import light_part
 from morphobricks_preprocessing.report_page_imaging import in_text, setting_facts, unmeasured
@@ -153,20 +153,15 @@ def test_the_reason_why_light_was_not_checked_keeps_its_advice(inputs, reason, a
 # Channels -----------------------------------------------------------------------------------
 
 
-def test_a_channel_that_was_not_compared_is_never_as_expected(inputs):
+def test_a_channel_that_was_not_compared_says_so_in_the_map(inputs):
     unit = Unit(*inputs.manifest.files[0].labels)
-    channels = inputs.manifest.files[0].channel_ids
-    signatures = tuple(ChannelSignature(unit, c, "uint16", 5.0, 6.0, 1.0, 0.0, 5) for c in channels)
-    left = (NotChecked(unit, channels[0], "too few pixels"),)
-
-    def cells(**report):
-        identity = ChannelIdentityReport(signatures=signatures, **report)
-        page = replace(inputs, findings=replace(inputs.findings, identity=identity))
-        return _units_table(page)[1]
-
-    assert "as expected" not in cells(compared=0)
-    one = cells(compared=1, not_checked=left)
-    assert one.count("as expected") == len(channels) - 1 and "there, not compared" in one
+    first, *others = inputs.manifest.files[0].channel_ids
+    left = (NotChecked(unit, first, "few images"),)
+    shares = tuple(ChannelShares(unit, c, {c: 0.8}, True) for c in others)
+    drawn = share_map(inputs, ChannelIdentityReport(compared=shares, not_checked=left))
+    wells = len({f.labels for f in inputs.manifest.files})
+    assert drawn.count(">80%<") == len(others)
+    assert drawn.count(">not compared<") == wells * (1 + len(others)) - len(others)
 
 
 # Folds --------------------------------------------------------------------------------------

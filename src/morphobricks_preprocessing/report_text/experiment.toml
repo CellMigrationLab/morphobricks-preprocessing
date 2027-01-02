@@ -12,11 +12,6 @@ confirmed = "The folders were confirmed as biological repeats on {dates}."
 two_repeats = """
 Where a condition has 2 biological repeats, the report can say that they differ, not which of them stands
 apart: that can be told from 3 repeats on."""
-distances = "How far each channel is from the same one in the other wells or dishes"
-distances_note = """
-In usual differences between wells or dishes: about 1 is usual, and one above {limit:g} can be named."""
-distance = "{distance:.2g}"
-why_columns = ["channel", "why"]
 as_declared = "Every biological repeat has the number of images the description declares."
 damaged = "{n:,} more {n:image/images} cannot be read and {n:was/were} left out: see the section on the files."
 not_as_declared = "Not the declared number of images"
@@ -40,21 +35,6 @@ chunks_no_warning = """
 {CHUNKS_NOTE} This is not a warning: the smaller copy of the image in the same file holds nothing there
 either."""
 run_notes = "What the run also noted"
-missing = "missing"
-may_be = "looks like {other}"
-unlike = "looks different"
-differs = "differs, not judged"
-as_repeat = "differs, as its whole repeat does"
-see_repeats = """
-{channels} {n:looks/look} different in some wells or dishes only because the whole repeat is brighter or dimmer.
-The section on repeats and conditions names every channel in which repeats differ."""
-not_compared = "there, not compared"
-ok = "as expected"
-beside_swap = "look: same repeat as the exchanged ones"
-lacking = "{names} {n:is/are} missing in some repeats."
 unit_columns = ["condition", "biological repeat", "well or dish"]
-second_legend = "One image of {sample}, in each of its channels"
-by_acquisition = "Channels of the files, in stored order"
-not_compared_title = "Not compared ({n})"
 step_columns = ["images", "slices", "time points", "Z step", "time step"]
 step = "{what}: {values}."

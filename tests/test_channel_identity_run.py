@@ -8,15 +8,17 @@ import pytest
 
 from described_tree import tree_description
 from morphobricks_preprocessing import prefill_mapping, read_manifest, run_experiment
-from morphobricks_preprocessing.channel_identity import (
+from morphobricks_preprocessing.channel_identity import check_channel_identity
+from morphobricks_preprocessing.channel_identity_model import (
     POSSIBLE_CHANNEL_SWAP,
     ChannelIdentitySettings,
-    check_channel_identity,
 )
 from morphobricks_preprocessing.cli import main
 from morphobricks_preprocessing.description_file import DESCRIPTION_FILENAME
 from morphobricks_preprocessing.description_write import canonical_bytes
 from morphobricks_preprocessing.discovery import default_output_folder
+from morphobricks_preprocessing.image_qc_record import IMAGE_QC_FILENAME
+from morphobricks_preprocessing.image_qc_table import read_image_qc
 from morphobricks_preprocessing.manifest import ManifestFormatError
 from morphobricks_preprocessing.run.preflight import preflight
 from tiff_tree import write_data
@@ -31,8 +33,8 @@ def write_experiment(root):
     rng = np.random.default_rng(3)
     for k, unit in enumerate(UNITS):
         for i in range(2):
-            bright = rng.normal(150 * (1 + 0.02 * k), 25, (16, 16))
-            dim = rng.normal(30 * (1 + 0.02 * k), 4, (16, 16))
+            bright = rng.normal(150 * (1 + 0.02 * k), 25, (64, 64))
+            dim = rng.normal(30 * (1 + 0.02 * k), 4, (64, 64))
             image = np.clip(np.stack([bright, dim]), 0, 254).astype(np.uint8)
             write_data(root / "ctrl" / "rep1" / unit / f"img_{i}.tif", image, axes="CYX")
     return root
@@ -74,14 +76,15 @@ def test_a_run_flags_a_deliberate_tag_swap_and_never_blocks(swapped_run):
     root, result = swapped_run
     assert result.written and result.ok
     report = result.channel_identity
-    assert report is not None and len(report.units) == 5
+    assert report is not None and len(report.compared) == 10
     (issue,) = report.validation_issues()
     assert issue.code == POSSIBLE_CHANNEL_SWAP and issue.paths == ("ctrl/rep1/t3",)
     assert "channels ch1 and ch2 look exchanged" in issue.message
     # A warning beside the intensity checks, never one of the run's issues.
     assert POSSIBLE_CHANNEL_SWAP not in {i.code for i in result.issues}
-    # The same from the written table: no image is needed.
-    from_table = check_channel_identity(result.intensity.summaries)
+    # The same from the written tables: no image is needed.
+    qc = read_image_qc(result.output_folder / IMAGE_QC_FILENAME)
+    from_table = check_channel_identity(result.intensity.summaries, qc)
     assert from_table.validation_issues() == report.validation_issues()
     # The limits are recorded beside intensity_checks, and the report lists the warning.
     assert read_manifest(result.manifest_path).channel_identity == ChannelIdentitySettings()
@@ -94,36 +97,20 @@ def test_the_command_line_prints_the_channel_warnings(swapped_run, capsys):
     assert main(["run", str(root), "--axes", "CYX"]) == 0
     out = capsys.readouterr().out
     assert (
-        "Channel identity: 10 channels of single wells or dishes compared: 1 channel warning."
-        in out
+        "Channel check: 10 channels of single wells or dishes compared with the other wells or "
+        "dishes: 1 channel warning." in out
     )
     assert "(possible_channel_swap, 1):" in out
     assert "In the well or dish ctrl/rep1/t3, channels ch1 and ch2 look exchanged" in out
     out.encode("ascii")  # Windows consoles
 
 
-def test_the_manifest_records_pair_tolerance(swapped_run):
-    """Owner decision of 24 November 2026: ``pair_tolerance`` is in the manifest's limits.
-
-    A manifest without it, or with an invalid value, is refused when it is read.
-    """
+def test_the_manifest_records_the_limits_and_refuses_those_of_the_old_check(swapped_run):
     _, result = swapped_run
     path = result.manifest_path
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["channel_identity"]["pair_tolerance"] == 0.5
-
-    def read_with(edit):
-        edited = json.loads(json.dumps(data))
-        edit(edited)
-        path.write_text(json.dumps(edited), encoding="utf-8")
-        return read_manifest(path)
-
-    def tolerance(value):
-        return lambda d: d["channel_identity"].__setitem__("pair_tolerance", value)
-
-    assert read_with(tolerance(0.8)).channel_identity == ChannelIdentitySettings(pair_tolerance=0.8)
-    with pytest.raises(ManifestFormatError, match="Expected the channel identity limits"):
-        read_with(lambda d: d["channel_identity"].pop("pair_tolerance"))
-    for bad in (-0.5, None, "0.5"):
-        with pytest.raises(ManifestFormatError):
-            read_with(tolerance(bad))
+    assert data["channel_identity"] == {"neighbours": 10, "exchanged": 0.7, "unlike": 0.1}
+    for limits in ({"pair_tolerance": 0.5}, {**data["channel_identity"], "exchanged": 0.5}):
+        path.write_text(json.dumps({**data, "channel_identity": limits}), encoding="utf-8")
+        with pytest.raises(ManifestFormatError, match="exchanged"):
+            read_manifest(path)

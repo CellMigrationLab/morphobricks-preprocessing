@@ -27,7 +27,7 @@ from pathlib import Path
 
 from .._io import write_text_atomic
 from ..calibration import CALIBRATION_FILENAME
-from ..channel_identity import ChannelIdentityReport
+from ..channel_identity_model import ChannelIdentityReport
 from ..content_memo import ContentMemo
 from ..description_file import DESCRIPTION_FILENAME
 from ..fingerprint import Fingerprint

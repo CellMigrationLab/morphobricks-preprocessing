@@ -453,7 +453,7 @@ for reason in field.left_out:
 | `saturated_image`, `saturated_signal` | Too many saturated pixels in a channel. |
 | `no_intensity_spread`, `channel_without_finite_pixels` | A channel is blank. |
 | `image_intensity_outlier` | Far brighter or dimmer than the other images of its condition and repeat. |
-| `possible_channel_swap`, `ambiguous_channel_swap` | Channels look like each other's, compared with those images. |
+| `possible_channel_swap` | Two channels look exchanged, compared with the images of the other repeats (of the other wells or dishes, with one repeat). |
 | `few_whole_outlines` | Fewer than 10 whole outlines, where the middle one of those images has 10 or more. |
 | `outlines_without_partner` | Many outlines without a partner, such as cells without a nucleus: at least `unmatched_outlines_limit`, and at least `image_fold_limit` times their share in those images. |
 | `not_compared_yet` | A note (`warning` is false): too few images of this condition and repeat, as in a new condition. |

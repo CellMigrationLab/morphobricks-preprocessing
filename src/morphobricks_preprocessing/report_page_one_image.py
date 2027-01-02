@@ -17,12 +17,10 @@ from .channel_identity_model import ChannelFinding
 from .image_checks import image_checks, standing
 from .report_page_design import in_conditions, named, short_names
 from .report_page_findings import (
-    UNLIKE_OTHERS,
     SharedShift,
     explained_by,
     other_differences,
     shared_shifts,
-    unjudged,
 )
 from .report_page_model import About, Action, PageInputs
 from .report_page_repeats import limit_text
@@ -131,16 +129,10 @@ def unexplained(inputs: PageInputs) -> list[ChannelFinding]:
     """Return the channels that look unlike themselves for no difference between repeats.
 
     Only a difference that is itself a finding explains one, else neither would be on the page.
-    None of a channel that cannot be judged (:func:`.report_page_findings.unjudged`).
     """
     identity = inputs.findings.identity
     named = [*own_differences(inputs), *(c for s in own_shifts(inputs) for c in s.comparisons)]
-    unknown = unjudged(inputs)
-    return [
-        f
-        for f in (identity.findings if identity else ())
-        if not explained_by(f, named) and not (f.code == UNLIKE_OTHERS and f.channel in unknown)
-    ]
+    return [f for f in (identity.findings if identity else ()) if not explained_by(f, named)]
 
 
 def one_image_text(inputs: PageInputs, known: Mapping[Key, tuple[str, ...]] | None = None) -> str:

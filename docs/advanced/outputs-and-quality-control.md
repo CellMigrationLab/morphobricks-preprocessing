@@ -91,7 +91,7 @@ the page says the rest.
 | Question on the page | What is checked, and what to remember |
 |---|---|
 | Were all my images read, with the right size? | Images that could not be read, pixel sizes, image sizes. Images of different size: compare numbers per area, not per image. Files that differ only in a slice number (`embryo1_z01`, `embryo1_z02`) count as separate images: save a stack as one file. |
-| Are the channels tagged correctly? | Channels that look exchanged. This compares typical brightness patterns; it does not prove what was stained. |
+| Are the channels tagged correctly? | Channels that look exchanged. This compares the intensity and texture of each channel with the other biological repeats; it does not prove what was stained. |
 | Are the Z step and time step the same in all imaging units? | Steps that differ by more than 1 %, or are not recorded. |
 | Are my repeats and conditions imaged alike? | Brightness of repeats, background of conditions, and settings that differ between conditions. Such a difference can look like an effect: look up exposure, lamp or laser power and gain. |
 | Is the light even across the image? | The same place dark in every image: dirt in the light path, or dark corners. Judged from 30 images per repeat and channel; from 10 to 29 only strong uneven light is named. |
@@ -159,7 +159,7 @@ image and never stops a run. Preprocessing records histograms; it does not norma
 | `no_glass_found` | No clear area of empty glass was found in a colour image. | Its palest tissue may be left out as glass. |
 | `glass_not_sure` | Much of a colour image is pure white, and a darker, even area was taken as the glass. | If the white is the glass, pale tissue is missing. |
 | `no_intensity_spread` | An image has no intensity spread in a channel. | A blank or failed channel. |
-| `channel_unlike_others`, `possible_channel_swap`, `ambiguous_channel_swap` | A channel does not look like the same channel elsewhere, or two channels look exchanged. | The channel order of that acquisition and your channel list. |
+| `channel_unlike_others`, `possible_channel_swap` | A channel does not look like the same channel elsewhere, or two channels look exchanged. | The channel order of that acquisition and your channel list. |
 | `narrow_histogram_range` | A channel's central range (1st to 99.8th percentile) covers fewer bins than `min_central_bins`; only for histograms that are not exact. | The bit depth, the exposure and the `histogram_range` setting. |
 
 For colour images (H&E), `image_intensity_outlier` and `repeat_intensity_shift` compare the stained

@@ -1,4 +1,4 @@
-"""The channel-identity check's limits and results (``docs/advanced/contract.md`` §14.1).
+"""The channel check's limits and results (``docs/advanced/contract.md`` §14.1).
 
 :class:`ChannelIdentitySettings` (recorded in the run manifest beside ``intensity_checks``) and
 the frozen results :func:`.channel_identity.check_channel_identity` returns. Pure: nothing here
@@ -7,72 +7,34 @@ computes a verdict or words a message.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any, NamedTuple
-
-import numpy as np
 
 from .validation import ValidationIssue
 
 CHANNEL_UNLIKE_OTHERS = "channel_unlike_others"
 POSSIBLE_CHANNEL_SWAP = "possible_channel_swap"
-AMBIGUOUS_CHANNEL_SWAP = "ambiguous_channel_swap"
-CHANNEL_IDENTITY_CODES = (POSSIBLE_CHANNEL_SWAP, AMBIGUOUS_CHANNEL_SWAP, CHANNEL_UNLIKE_OTHERS)
-PAIR_TOLERANCE = 0.5
-"""The default of :attr:`ChannelIdentitySettings.pair_tolerance` (#395), and the value read
-for a recorded ``channel_identity`` without ``pair_tolerance`` (see
-:meth:`ChannelIdentitySettings.from_dict`). Half a robust deviation (root mean square), below
-the spread of the references themselves (``mad_floor``, ``swap_limit``)."""
-KEY = "channel_identity"
-"""The manifest key of the limits, beside ``intensity_checks``."""
-COMPONENTS = ("level", "bright", "spread")
-_FLOATS = ("outlier_limit", "mad_floor", "min_log_difference", "swap_limit", "swap_ratio")
-_FLOATS += ("partner_ratio",)
-_KEYS = ("outlier_limit", "min_reference", "mad_floor", "min_log_difference")
-_KEYS += ("swap_limit", "swap_ratio", "partner_ratio", "pair_tolerance")
+CHANNEL_IDENTITY_CODES = (POSSIBLE_CHANNEL_SWAP, CHANNEL_UNLIKE_OTHERS)
+REPEATS, WELLS = "repeats", "wells"
+"""What an image is compared with: the images of the other repeats, or of the other wells."""
 
 
 @dataclass(frozen=True)
 class ChannelIdentitySettings:
-    """Limits of the channel-identity check (contract §14.1).
-
-    The defaults were chosen with a simulation of experiments without and with swaps, with
-    between-unit variation of 10 % and 20 % per unit and channel (the pull request records
-    the table). Distances are root mean squares of robust z-scores over the three components.
+    """Limits of the channel check (contract §14.1).
 
     Attributes
     ----------
-    outlier_limit
-        Distance from its own reference above which a unit's channel may be reported;
-        default 3.5.
-    min_reference
-        Fewest other units a reference needs (within the condition, else across the
-        experiment); default 3.
-    mad_floor
-        Smallest robust spread of a component, in natural-log units: about the usual
-        between-unit variation of staining and exposure (default 0.2, about 22 %), so a reference of
-        a few very similar units does not turn ordinary differences into large z-scores.
-    min_log_difference
-        Smallest difference from the reference, in natural-log units, that one component must
-        have before a channel is reported; default 0.6 (a factor of about 1.8).
-    swap_limit
-        Largest distance to another channel's reference for the channel to be said to look
-        like it, when the two channels do not look like each other; default 1.0.
-    swap_ratio
-        How many times closer to the other channel than to its own reference the channel must
-        be (unless the two channels of the unit look like each other); default 3.0.
-    partner_ratio
-        For a mutual swap, how many times nearer the other channel's reference than its own
-        each of the two channels must be, so a normal channel close to a failed one is not
-        named half of a swap; default 2.0.
-    pair_tolerance
-        Two candidate mutual pairs of a unit sharing a channel whose strengths (the larger of a
-        pair's two cross distances) differ by at most this much cannot be told apart: their
-        channels are one ``ambiguous_channel_swap``, never one pair picked (#395); a finite
-        number of at least 0, default 0.5 (:data:`PAIR_TOLERANCE`). At 0 only exact ties are
-        ambiguous.
+    neighbours
+        How many of the nearest images are looked at, or a few more so that each other repeat
+        gives equally many; default 10. Fewer when there are few images to compare with.
+    exchanged
+        Two channels are named as exchanged when at least this share of the neighbours of each
+        carries the other's name; default 0.7. Over 0.5, so a channel is in one pair at most.
+    unlike
+        A channel is named as unlike itself when at most this share of its neighbours carries its
+        own name; default 0.1. Only where that many ``neighbours`` can be looked at.
 
     Raises
     ------
@@ -80,62 +42,37 @@ class ChannelIdentitySettings:
         For a limit outside its range.
     """
 
-    outlier_limit: float = 3.5
-    min_reference: int = 3
-    mad_floor: float = 0.2
-    min_log_difference: float = 0.6
-    swap_limit: float = 1.0
-    swap_ratio: float = 3.0
-    partner_ratio: float = 2.0
-    pair_tolerance: float = PAIR_TOLERANCE
+    neighbours: int = 10
+    exchanged: float = 0.7
+    unlike: float = 0.1
 
     def __post_init__(self) -> None:
-        for name in _FLOATS:
-            value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float, np.number)):
-                raise ValueError(f"{name} must be a number; got {value!r}.")
-            if not (math.isfinite(value) and value > 0):
-                raise ValueError(f"{name} must be a positive finite number; got {value!r}.")
-            object.__setattr__(self, name, float(value))
-        for name in ("swap_ratio", "partner_ratio"):
-            if getattr(self, name) < 1:
-                raise ValueError(f"{name} must be at least 1; got {getattr(self, name)!r}.")
-        count = self.min_reference
-        if isinstance(count, bool) or not isinstance(count, (int, np.integer)) or count < 1:
-            raise ValueError(f"min_reference must be a whole number of at least 1; got {count!r}.")
-        object.__setattr__(self, "min_reference", int(count))
-        tolerance = self.pair_tolerance
-        if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float, np.number)):
-            raise ValueError(f"pair_tolerance must be a number; got {tolerance!r}.")
-        if not (math.isfinite(tolerance) and tolerance >= 0):
-            raise ValueError(
-                f"pair_tolerance must be a finite number of at least 0; got {tolerance!r}."
-            )
-        object.__setattr__(self, "pair_tolerance", float(tolerance))
-
-    def to_dict(self) -> dict[str, Any]:
-        """Return the limits as JSON-compatible data, for the manifest."""
-        return {name: getattr(self, name) for name in _KEYS}
+        if type(self.neighbours) is not int or self.neighbours < 1:
+            raise ValueError(f"neighbours must be a whole number from 1; got {self.neighbours!r}.")
+        if type(self.exchanged) not in (int, float) or not 1 < 2 * self.exchanged <= 2:
+            raise ValueError(f"exchanged must be over 0.5 and up to 1; got {self.exchanged!r}.")
+        if type(self.unlike) not in (int, float) or not 0 <= 2 * self.unlike < 1:
+            raise ValueError(f"unlike must be from 0 and below 0.5; got {self.unlike!r}.")
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ChannelIdentitySettings:
-        """Read limits written by :meth:`to_dict`; every key is required, none is defaulted.
+        """Read recorded limits; every key is required, none is defaulted.
 
         Raises
         ------
         ValueError
             For a missing or unknown key, or a value outside its range.
         """
-        keys = set(data) if isinstance(data, Mapping) else None
-        if keys != set(_KEYS):
-            found = sorted(data) if isinstance(data, Mapping) else data
-            raise ValueError(f"Expected the channel identity limits {list(_KEYS)}; got {found!r}.")
+        keys = sorted(cls.__dataclass_fields__)
+        found = sorted(data) if isinstance(data, Mapping) else data
+        if found != keys:
+            raise ValueError(f"Expected the channel check's limits {keys}; got {found!r}.")
         return cls(**data)
 
 
 def settings_entry(settings: ChannelIdentitySettings | None) -> dict[str, Any] | None:
     """Return the manifest's ``channel_identity`` value: the limits, or None."""
-    return None if settings is None else settings.to_dict()
+    return None if settings is None else asdict(settings)
 
 
 def recorded_settings(data: object) -> ChannelIdentitySettings | None:
@@ -157,42 +94,30 @@ class Unit(NamedTuple):
 
 
 @dataclass(frozen=True)
-class ChannelSignature:
-    """One unit's signature in one channel: medians over its images of three log values.
+class ChannelShares:
+    """Which channels the nearest images of one unit's channel carry.
 
     Attributes
     ----------
-    unit, channel, dtype
-        The unit, the channel ID and the pixel type of the unit's images.
-    level, bright, spread
-        ``log(x + offset)`` of the median, of the high percentile, and of the high minus the
-        low percentile, with the channel's offset (:attr:`ChannelIdentityReport.offsets`).
-    saturated_fraction
-        Median over the images that have one; None when none has (not compared).
-    images
-        The images the signature is the median of.
-    offset
-        The offset added before the log (:func:`.channel_identity.channel_offsets`).
-    raw
-        Per image, ``(median, high, high - low)`` as summarised, so the signature can be taken
-        again with another channel's offset; not compared.
+    unit, channel
+        Where.
+    shares
+        Share of the neighbours with each channel's name, 0 to 1, the mean over the unit's
+        images; the shares add up to 1.
+    can_be_unlike
+        Whether the channel could be called unlike itself: there are ``neighbours`` images to look
+        at, and the condition is elsewhere too, so that it is no effect of the condition.
     """
 
     unit: Unit
     channel: str
-    dtype: str
-    level: float
-    bright: float
-    spread: float
-    saturated_fraction: float | None
-    images: int
-    offset: float = 0.0
-    raw: tuple[tuple[float, float, float], ...] = field(default=(), compare=False, repr=False)
+    shares: Mapping[str, float]
+    can_be_unlike: bool
 
     @property
-    def values(self) -> np.ndarray:
-        """``(level, bright, spread)`` as an array."""
-        return np.array([self.level, self.bright, self.spread])
+    def own(self) -> float:
+        """The share of the neighbours with the channel's own name: how much it is like itself."""
+        return self.shares[self.channel]
 
 
 @dataclass(frozen=True)
@@ -202,55 +127,35 @@ class ChannelFinding:
     Attributes
     ----------
     code
-        ``possible_channel_swap``, ``ambiguous_channel_swap`` or ``channel_unlike_others``.
+        ``possible_channel_swap`` (``nearest`` looks like ``channel`` too) or
+        ``channel_unlike_others``.
     unit, channel
         Where.
-    distance
-        Root mean square of the robust z-scores against the channel's own reference.
-    off
-        The components over the limits (z-score and log difference), in :data:`COMPONENTS` order.
-    reference
-        The centre ``(level, bright, spread)`` of the channel's own reference for this unit.
-    nearest, nearest_distance
-        The other channel whose reference is nearest, and the distance to it; None without one.
-    nearest_absent
-        True when ``nearest`` is a channel this unit does not have.
-    clear
-        True when the channel clearly looks like ``nearest`` (within ``swap_limit`` and
-        ``swap_ratio`` times closer than to its own reference, or a mutual pair).
-    mutual
-        True when the unit's ``nearest`` channel also looks like ``channel``: they look swapped.
-    across_conditions
-        True when a reference used was taken across conditions (too few units in the
-        condition).
-    alternatives
-        For an ``ambiguous_channel_swap``: ``(channel, distance)`` for each other channel of
-        the unit it could be swapped with, the distance being to that channel's reference,
-        sorted by channel; empty otherwise.
+    own
+        The share of its neighbours with its own name.
+    nearest, share
+        The other channel most of its neighbours carry, and their share.
     """
 
     code: str
     unit: Unit
     channel: str
-    distance: float
-    off: tuple[str, ...]
-    reference: tuple[float, float, float]
-    nearest: str | None = None
-    nearest_distance: float | None = None
-    nearest_absent: bool = False
-    clear: bool = False
-    mutual: bool = False
-    across_conditions: bool = False
-    alternatives: tuple[tuple[str, float], ...] = ()
-
-    @property
-    def resembles(self) -> str | None:
-        """The channel this one clearly looks like, or None."""
-        return self.nearest if self.clear else None
+    own: float
+    nearest: str
+    share: float
 
 
-@dataclass(frozen=True)
-class NotChecked:
+class ExchangedImage(NamedTuple):
+    """An image in which two channels look exchanged, by the neighbours of this image alone."""
+
+    image: str
+    unit: Unit
+    channels: tuple[str, str]
+    shares: tuple[float, float]
+    """Of each of the two channels: the share of its neighbours with the other's name."""
+
+
+class NotChecked(NamedTuple):
     """A unit's channel the check could not compare, and why (information, not a warning)."""
 
     unit: Unit
@@ -260,46 +165,36 @@ class NotChecked:
 
 @dataclass(frozen=True)
 class ChannelIdentityReport:
-    """The channel-identity check of one histogram table.
+    """The channel check of one run.
 
     Attributes
     ----------
-    signatures
-        One per unit and channel, sorted by unit and channel.
+    compared
+        What was compared, one for each unit and channel, sorted by unit and channel.
     findings
         One per unit and channel that does not look like itself, sorted the same way.
+    images
+        The single images in which two channels look exchanged, also those of a unit that is named.
+    judged
+        The paths of the images with two compared channels or more.
     not_checked
-        The unit channels without a signature or a reference, with the reason.
+        The unit channels that could not be compared, with the reason.
+    against
+        :data:`REPEATS` or :data:`WELLS`: where the images compared with come from.
     issues
-        The findings as warnings; a mutual swap is one warning naming its unit once.
-    compared
-        How many unit channels were compared with a reference.
-    pixel_types
-        ``(dtype, units)`` per pixel type, sorted; units of different types are not compared.
-    offsets
-        ``(dtype, channel, offset)``: the offset added before the log, per pixel type and
-        channel (:func:`.channel_identity.channel_offsets`).
+        The findings as warnings; an exchange is one warning.
     settings
         The limits used.
-    distances
-        ``(unit, channel, distance)`` of each unit channel compared: how far it is from the same
-        channel of the other units, in robust spreads (a finding from ``outlier_limit`` on).
     """
 
-    signatures: tuple[ChannelSignature, ...] = ()
+    compared: tuple[ChannelShares, ...] = ()
     findings: tuple[ChannelFinding, ...] = ()
+    images: tuple[ExchangedImage, ...] = ()
+    judged: frozenset[str] = frozenset()
     not_checked: tuple[NotChecked, ...] = ()
+    against: str = REPEATS
     issues: tuple[ValidationIssue, ...] = ()
-    compared: int = 0
-    pixel_types: tuple[tuple[str, int], ...] = ()
-    offsets: tuple[tuple[str, str, float], ...] = ()
     settings: ChannelIdentitySettings = field(default_factory=ChannelIdentitySettings)
-    distances: tuple[tuple[Unit, str, float], ...] = ()
-
-    @property
-    def units(self) -> tuple[Unit, ...]:
-        """Every unit with a signature, sorted."""
-        return tuple(sorted({s.unit for s in self.signatures}))
 
     def validation_issues(self) -> list[ValidationIssue]:
         """Return the findings as warnings (:attr:`issues`)."""

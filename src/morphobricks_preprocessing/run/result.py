@@ -7,7 +7,7 @@ from pathlib import Path
 
 from morphobricks_normalization.table_format import OUTPUT_FILENAME
 
-from ..channel_identity import ChannelIdentityReport
+from ..channel_identity_model import ChannelIdentityReport
 from ..chunk_counts import MissingChunks
 from ..design import (
     DESIGN_FILENAME,
@@ -63,8 +63,8 @@ class RunResult:
         The intensity checks of the written table (warnings, never errors), or
         None when nothing was written.
     channel_identity
-        The channel-identity check of the written table (:mod:`..channel_identity`): whether
-        each unit's channels look like the same channels of the other units (warnings, never
+        The channel check of the written tables (:mod:`..channel_identity`): whether each unit's
+        channels look like the same channels in the other repeats (warnings, never
         errors, kept apart from ``issues`` like ``intensity``), or None when nothing was written.
     mode
         ``"restart"`` or ``"full"``.

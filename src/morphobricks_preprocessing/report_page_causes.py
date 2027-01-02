@@ -33,7 +33,6 @@ CAUSES = (
         REPEAT_INTENSITY_SHIFT,
         "pairs",
     ),  # a repeat exchanged in half of it or more, and a channel
-    ("ambiguous_channel_swap", REPEAT_INTENSITY_SHIFT, "pairs"),
     ("outlines_may_not_match", "outlines_without_partner", "pairs"),  # an image and its mask
     ("outlines_missing", "outlines_without_partner", "pairs"),  # a mask and a condition
     ("mask_without_outline", "outlines_without_partner", "pairs"),

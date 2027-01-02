@@ -131,7 +131,7 @@ def dimensions_table(files: Sequence[FileEntry]) -> str:
     return table_html(say("axes_columns"), rows, numeric=(3, 4))
 
 
-def channels_table(inputs: PageInputs) -> str:
+def _channels_table(inputs: PageInputs) -> str:
     """Return the channels each technical repeat's images were read with, in stored order.
 
     One row per technical repeat and distinct assignment (channel IDs and header names), so
@@ -157,7 +157,7 @@ def channels_table(inputs: PageInputs) -> str:
 
 
 def declared_channels_html(inputs: PageInputs) -> str:
-    """Return the declared channels and the header names recorded for them."""
+    """Return the declared channels with their header names, and the channels of the files."""
     names: dict[str, set[str]] = {}
     for f in inputs.manifest.files:
         for i, channel in enumerate(f.channel_ids):
@@ -175,7 +175,8 @@ def declared_channels_html(inputs: PageInputs) -> str:
         )
         for channel in ids
     ]
-    return table_html(say("channel_columns"), rows)
+    declared_table = table_html(say("channel_columns"), rows)
+    return f"{declared_table}<h3>{say('by_acquisition')}</h3>{_channels_table(inputs)}"
 
 
 def csv_link(inputs: PageInputs, name: str, text: str = "") -> str:
@@ -202,7 +203,6 @@ __all__ = [
     "axes_text",
     "calibrated",
     "calibration_table",
-    "channels_table",
     "csv_link",
     "declared_channels_html",
     "dimensions_table",

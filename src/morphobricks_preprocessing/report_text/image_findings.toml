@@ -26,9 +26,6 @@ order, or with the channel that was compared exchanged for another; and most fie
 a third in common. A pair can also be missed when the image has few cells or spots. Images that were not
 compared with all the others are counted, with the reason. A repetitive staining or pattern (such as
 micropatterns) can make different fields look alike and trigger this flag, or hide a real pair: look at the two pictures."""
-image_channels_exchanged = """
-This check compares only the brightness of the channels. It misses most exchanges between two stains
-of similar brightness, so look at a few images of each repeat yourself."""
 image_less_sharp = """
 An image is named below {sharp:.0f} % of the usual sharpness. With several channels, two of them or more must
 be below it: in one alone, few cells or bright debris are the usual reason. These are listed in Details."""
@@ -56,6 +53,7 @@ few_outlines = "too few outlines to give a share"
 no_value = "no value to compare"
 not_available = "the measures were not recorded"
 one_channel = "only one channel"
+no_images_elsewhere = "too few images of its channels elsewhere to compare with"
 no_content = "the run did not record what the file holds"
 images_not_read = """
 read in an earlier run and not again in this one, so not compared with the new images"""
@@ -157,8 +155,7 @@ steps = [
 [findings.image_channels_exchanged]
 title = "Two channels look exchanged in {n:,} {n:image/images}"
 found = """
-Each of the two channels looks like the other one does in the other images of the same condition and
-repeat."""
+Most of the images elsewhere that are most like each of these channels carry the name of the other one."""
 steps = [
     "Compare the channels of this image with those of another image of its repeat.",
     "If they are exchanged, correct the order of the channels, then run preprocessing again.",
