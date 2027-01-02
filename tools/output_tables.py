@@ -40,7 +40,8 @@ QC = {
     ),
     "otsu_threshold": ("Otsu threshold between dark and bright pixels", "pixel value"),
     "otsu_separation": (
-        "How clearly dark and bright pixels separate, 0 to 1; noise alone gives about 0.64",
+        "How clearly dark and bright pixels separate, 0 to 1. Noise alone gives about 0.64, and so "
+        "can a dense field: the value does not show that an image is empty",
         "none",
     ),
     "foreground_fraction": ("Share of the pixels above the Otsu threshold", "fraction"),
@@ -68,7 +69,11 @@ DESIGN = {
     "biological_repeat": LABELS["biological_repeat"],
     "repeat_group": ("Repeats with the same group are paired across conditions", "text"),
     "control": ("Whether another condition is compared against this one", "true/false"),
-    "image_count": ("Images, without those you excluded", "count"),
+    "image_count": (
+        "Images counted in the description; images left out later with `--exclude` are "
+        "still counted",
+        "count",
+    ),
     "technical_repeat_count": ("Technical repeats; 0 if there are no such folders", "count"),
     "confirmed": ("Whether you confirmed that the repeat is comparable", "true/false"),
     "confirmed_on": ("Day of that confirmation", "date"),
@@ -117,7 +122,7 @@ settings and staining.
 **Join two tables** by `plane_id` (one plane), `source_relative_path` (one image), or `condition`
 and `biological_repeat` together. Names such as `01` are text, but Excel and a plain
 `pandas.read_csv` turn them into 1: give `dtype={{"condition": str, "biological_repeat": str,
-"technical_repeat": str, "position_id": str}}`.
+"technical_repeat": str, "position_id": str, "repeat_group": str, "channel": str}}`.
 
 ## `plane_histograms.parquet`
 

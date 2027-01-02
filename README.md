@@ -46,7 +46,7 @@ statements = mp.FastStatements(
     channels=["DNA", "AGP", "Mito"],  # the stored order
     image_type="channels",
     accept_ids=True,  # you agree with the names read from the folders
-    comparable=True,  # your statement: each repeat was prepared and imaged the same way
+    comparable=True,  # your statement: in each repeat, all conditions were prepared and imaged the same way
     confirmed_on="2026-12-27",  # the day of these statements
 )
 mp.register_dataset(mp.scan_dataset(experiment), statements)

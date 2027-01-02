@@ -912,7 +912,7 @@ and moved into place together.
 
 ### The image bank: OME-Zarr copies (`--store ome-zarr`)
 
-*In the next release.* What an image bank is, when to use it and its steps are on the page
+In the next release: masks in the image bank, OME-NGFF 0.5 and the notebook's button. What an image bank is, when to use it and its steps are on the page
 [Calibration, axes and conversion](calibration-and-conversion.md#the-image-bank). `--store ome-zarr` writes every image that is read as an OME-Zarr image (OME-NGFF 0.5, named
 `<image>.ome.zarr`, so its position ID is unchanged), with the same plan, lock, conversion record
 and refusals as the OME-TIFF copies. The notebook's **Work on an image bank** and Python's

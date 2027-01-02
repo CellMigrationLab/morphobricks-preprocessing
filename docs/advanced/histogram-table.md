@@ -50,9 +50,7 @@ each channel ([meaning and unit](../output-tables.md#one-row-per-image)):
 import pandas as pd
 from morphobricks_normalization import image_summaries, read_plane_histograms
 
-records = read_plane_histograms(
-    "my_experiment_MorphoBricks_Preprocessing/plane_histograms.parquet"
-)
+records = read_plane_histograms("my_experiment_MorphoBricks_Preprocessing/plane_histograms.parquet")
 table = pd.DataFrame([summary.to_row() for summary in image_summaries(records)])
 table.to_csv("image_intensities.csv", index=False)  # outside the output folder
 ```

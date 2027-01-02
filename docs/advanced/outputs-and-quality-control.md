@@ -101,6 +101,7 @@ the page says the rest.
 | Is any image there twice? | The same file, the same pixels, or the same field imaged twice. Repetitive patterns can look like a pair: look at both pictures. |
 | Are my films good from start to end? | Dark time points, and films that fade, brighten or move. A growing sample looks the same as a drifting stage. Play each film yourself: a blurred time point is not seen. |
 | Are my Z-stacks complete? | Dark or identical slices, signal that continues at the first or last slice, and signal that changes with depth. |
+| Was the tissue found well? | Colour images only: images with much less tissue than the others of their repeat, and images that are nearly all tissue or show no clear glass. Whether the edge of the tissue is right is not checked. |
 | Do the masks belong to these images? | Whether the image is brighter or dimmer inside the outlines (masks). No difference is normal where the stain is absent, such as in a knock-out; otherwise the mask may belong to another image. It does not judge the segmentation. |
 | Are my objects outlined and whole? | Images with few whole outlines, and objects cut by the border or by the first or last slice. If there really are few cells, keep the image: it can be an effect of the condition. |
 
@@ -108,7 +109,8 @@ the page says the rest.
 - Every fold includes the camera's offset and the background, so the true fold of the signal is usually
   larger.
 - Z-stacks kept in 3-D have no histograms and no focus check. Brightness and light are checked on the
-  sum of their slices, only when all images are Z-stacks with the same number of slices.
+  sum of their slices, only when all images are Z-stacks with the same number of slices. A sum grows with the number of slices.
+- The pictures are selected examples, not representative images.
 - In the mask of a Z-stack, "Counted once per slice" counts one nucleus in every slice it spans.
 - After a run that read only some images of a repeat again, use `--mode full` to assess the light.
 - If you delete `report.html` of a run with Z-stacks, run preprocessing again: the mask step cannot make
