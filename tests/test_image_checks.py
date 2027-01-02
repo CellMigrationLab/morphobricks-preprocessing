@@ -434,8 +434,8 @@ def test_the_map_of_the_repeats_compares_each_with_the_others(tmp_path):
     drawn = repeat_map(inputs)
     saved = re.search(r'data-csv="([^"]*)"', drawn)[1].splitlines()[1:]
     ratios = {(repeat, what): value for _, repeat, what, _, value in (x.split(",") for x in saved)}
-    assert float(ratios["r3", "middle brightness"]) == pytest.approx(3, rel=0.05)
-    assert float(ratios["r1", "middle brightness"]) == pytest.approx(0.5, rel=0.05)
+    assert float(ratios["r3", "median intensity"]) == pytest.approx(3, rel=0.05)
+    assert float(ratios["r1", "median intensity"]) == pytest.approx(0.5, rel=0.05)
     assert float(ratios["r3", "focus"]) == pytest.approx(1, rel=0.2)  # brighter is not sharper
     assert len(ratios) == 3 * 7 and " strong" in drawn
     alone = replace(inputs, findings=replace(inputs.findings, intensity=None))

@@ -342,7 +342,7 @@ def channels_part(inputs: PageInputs, figures: Figures) -> Part:
     """Return an example of each channel, or the one in doubt beside a typical one."""
     identity, checks = inputs.findings.identity, image_checks(inputs)
     if flags := doubt_flags(inputs) + check_flags(inputs, checks.channels):
-        figure, legend = pair_figure(inputs, "doubt", flags)
+        figure, legend = pair_figure(inputs, "doubt", flags), ""
     else:
         shots = second_shots(inputs)
         items = [Shown(inputs.pictures.get(s.key), s.channels[0]) for s in shots]

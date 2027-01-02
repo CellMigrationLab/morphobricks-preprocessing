@@ -82,6 +82,7 @@ assumes = """
 most images of a repeat are good. An image is only compared with the others of its condition and
 repeat."""
 checks = { unlike = "an image unlike the others of its repeat" }
+gap = "a fault no larger than the differences within a small, varied group of images"
 
 [twice]
 title = "Is any image there twice?"

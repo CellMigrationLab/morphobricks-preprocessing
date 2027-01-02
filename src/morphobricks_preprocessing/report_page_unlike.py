@@ -20,6 +20,15 @@ from .report_page_model import PageInputs
 from .report_page_number_map import Square, number_map
 
 say = texts("unlike")
+shared = texts("repeat_map")
+SHARED = {
+    "tile_mean_cv": "evenness",
+    "foreground_fraction": "amount",
+    "correlation_4": "texture",
+    "median": "brightness",
+    "p_high": "brightest",
+}
+"""The measures that the maps of repeats and conditions have too, with their name there."""
 
 NAMED, NEXT = 20, 5
 """Images above the limit, and under it, in the map at most; its CSV file has every image."""
@@ -36,11 +45,18 @@ def _square(spread: float, name: str) -> Square:
     return Square(text.replace("-", "−"), f"d{3 + shade if spread > 0 else 3 - shade}", tip)
 
 
+def _columns() -> list[str]:
+    """Return the names of the measures on the page, each from its one place."""
+    own, others = say("measures"), shared("columns")
+    return [others[SHARED[m]] if m in SHARED else own[m] for m in MEASURES]
+
+
 def _map(inputs: PageInputs, found: Mapping[str, Unlike], title: str) -> str:
     """Return the rows of ``found`` under ``title``; empty without any."""
     if not found:
         return ""
-    names, columns, squares = short_names(inputs, found), say("columns"), {}
+    names = [PurePosixPath(name).stem for name in short_names(inputs, found)]
+    columns, squares = _columns(), {}
     for r, (path, own) in enumerate(found.items()):
         for c, spread in enumerate(own.spreads):
             if spread is not None:
@@ -79,7 +95,8 @@ def unlike_map(inputs: PageInputs, judged: Mapping[str, Unlike]) -> str:
     notes = [say("more", shown=NAMED, total=len(above))] if len(above) > NAMED else []
     (one, ones), (low, middle, high) = units(kind_of(inputs)), STEPS
     legend = plot_legend(
-        say("how"), say("figure", one=one, ones=ones, low=low, middle=middle, high=high)
+        say("how", percentile=inputs.findings.intensity.high_percentile),
+        say("figure", one=one, ones=ones, low=low, middle=middle, high=high),
     )
     data = csv_text([(*say("csv"), *MEASURES), *rows])
     return figure_html(head + plot + "".join(map(note_html, notes)), legend, data=data)

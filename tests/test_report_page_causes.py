@@ -33,7 +33,7 @@ def test_a_cause_comes_first_and_every_other_card_stays_and_names_it():
     assert [a.causes for a in found] == [(), (), ((2, ("a", "c")),), (), ((2, A),)]
     row = Row(HOME["outlines_may_not_match"], warned=((3, found[2]),))
     html = section_html(row, found)
-    assert '<a href="#finding-2">Copied (a, c)</a>' in html
+    assert '<a href="#finding-2">Copied</a>' in html
     assert html.count("This may come from another finding.") == 1
     alone = Row(HOME["same_image_twice"], warned=((2, found[1]),))
     assert "may come from" not in section_html(alone, found)
@@ -71,4 +71,4 @@ def test_the_example_with_problems_puts_the_copied_image_before_its_wrong_outlin
     odd = "4 images are unlike the others of their repeat"
     assert place["1 pair of images is the same file"] < place[wrong] < place[odd]
     assert page.count("This may come from another finding.") == 2
-    assert page.count("1 pair of images is the same file (drug/day1/field_7.ome.tif)") == 2
+    assert "same file (drug/day1/field_7.ome.tif)" not in page  # the title alone

@@ -93,15 +93,11 @@ def answer_lines(row: Row) -> list[str]:
 
 def _causes_html(warned: Sequence[Action], found: Sequence[Action]) -> str:
     """Return the links to the findings these may come from, each once; empty without any."""
-    causes: dict[int, dict[str, None]] = {}
-    for i, names in (cause for action in warned for cause in action.causes):
-        causes.setdefault(i, {}).update(dict.fromkeys(names))
-    links = [
-        f'<a href="#{_anchor(i)}">'
-        + esc(say("cause", title=found[i - 1].title, names=", ".join(list(names)[:LINES])))
-        + "</a>"
-        for i, names in causes.items()
-    ]
+    links = []
+    for i in dict.fromkeys(i for action in warned for i, _ in action.causes):
+        title, count = found[i - 1].title, _count(found[i - 1])
+        said = say("cause", title=title, count=count) if count else title
+        links.append(f'<a href="#{_anchor(i)}">{esc(said)}</a>')
     return f'<p class="note">{esc(say("may_come_from"))} {"; ".join(links)}</p>' if links else ""
 
 

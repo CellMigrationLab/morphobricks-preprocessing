@@ -141,7 +141,7 @@ def test_a_partly_shared_and_a_turned_field_are_named_in_a_run(tmp_path):
         [tuple(map(float, at.split(","))) for at in points.split()]
         for points in re.findall(r'<polygon points="([^"]+)"', page.figure)
     ]
-    assert len(edges) == 4 and "Yellow line" in page.legend
+    assert len(edges) == 4 and "Yellow line" in page.figure
     on_first, on_second = (np.array(sorted(edge)) for edge in edges[:2])
     part = 100 * int(0.4 * SIDE) / SIDE  # the second image lies so much further right
     edge = np.array([[0, 0], [0, 100], [100, 0], [100, 100]])

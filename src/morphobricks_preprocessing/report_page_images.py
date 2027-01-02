@@ -9,7 +9,7 @@ from __future__ import annotations
 import cmath
 import math
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 
 from morphobricks_normalization.issues import (
     SATURATION_NOT_ASSESSABLE,
@@ -22,6 +22,7 @@ from .image_checks_model import Flag
 from .image_focus import deciding_sharpness
 from .image_groups import unlike_judged
 from .image_type import RGB
+from .image_unlike import Unlike
 from .manifest_volume import VOLUME
 from .report_kit import list_html, note_html, tabs_html
 from .report_page_decided import Decided, decided_plot
@@ -32,7 +33,7 @@ from .report_page_design import (
     short_names,
 )
 from .report_page_design import named as listed
-from .report_page_gallery import Shown, gallery, names_more, pictures_legend
+from .report_page_gallery import Shown, names_more, pictures_figure, pictures_legend
 from .report_page_image_checks import flag_table, zero_images, zero_text
 from .report_page_measures import measures_html
 from .report_page_model import ALL_IMAGES, NO_REPEATS, PageInputs, Part
@@ -81,9 +82,8 @@ def _focus_pictures(inputs: PageInputs) -> str:
     for i, (channel, flags) in enumerate(sharp_flags(inputs).items()):
         if any(flag.images in named for flag, _ in flags):
             warned.append(channel)
-        figure, legend = pair_figure(inputs, f"focus-{i}", flags, calm=say("least_sharp"))
-        if figure:
-            panels.append((channel, figure + legend))
+        if figure := pair_figure(inputs, f"focus-{i}", flags, calm=say("least_sharp")):
+            panels.append((channel, figure))
     return tabs_html("focus-channel", panels, "Channels", warned) if panels else ""
 
 
@@ -117,7 +117,9 @@ def bright_part(inputs: PageInputs, figures: Figures) -> Part:
         decided_plot(inputs, figures, key, values, limit)
         for key, values, limit in deciding_shares(inputs)
     )
-    if not plots and any(f.image_kind == VOLUME for f in inputs.manifest.files):
+    if inputs.manifest.image_type == RGB:
+        plots = note_html(say("no_plot_colour"))
+    elif not plots and any(f.image_kind == VOLUME for f in inputs.manifest.files):
         plots = note_html(say("no_plot"))
     lines = [glass_line(inputs), say("zeros", said=zero_text(inputs))]
     lines += _messages(inputs, SATURATION_NOT_ASSESSABLE)
@@ -127,7 +129,7 @@ def bright_part(inputs: PageInputs, figures: Figures) -> Part:
         answer.append(say("of_projection"))
     if len(saturated(inputs)) and zero_images(inputs):
         answer.append(say("both_ends"))
-    return Part(tuple(answer), plots + "".join(pair) + range_table(inputs), "", details)
+    return Part(tuple(answer), plots + pair + range_table(inputs), "", details)
 
 
 def _one_well(inputs: PageInputs, paths: Collection[str]) -> str:
@@ -152,11 +154,24 @@ def unlike_part(inputs: PageInputs, figures: Figures) -> Part:
     flags = unlike_flags(inputs)
     calm = "" if named else say("most_unusual")
     pair = pair_figure(inputs, "unlike", flags, measures_note(intensity), calm=calm)
-    figure = plot + "".join(pair) + unlike_map(inputs, judged)
+    figure = plot + pair + unlike_map(inputs, judged)
     details = measures_html(inputs, sharpness=False)
     if inputs.manifest.image_type == RGB:  # the page has no section on the focus
         details += measures_html(inputs, sharpness=True)
-    return Part((_one_well(inputs, named),), figure, "", details)
+    return Part((*_compared(inputs, judged), _one_well(inputs, named)), figure, "", details)
+
+
+def _compared(inputs: PageInputs, judged: Mapping[str, Unlike]) -> tuple[str, ...]:
+    """Return what is compared with what, how many images are named, and the most unusual one."""
+    if not judged:
+        return ()
+    path, most = next(iter(judged.items()))
+    n, (name,) = sum(v.named for v in judged.values()), short_names(inputs, [path])
+    return (
+        say("compared_with"),
+        say("named_of", n=n, total=len(judged), limit=UNLIKE_LIMIT),
+        say("most", name=name, channel=most.channel, value=most.value),
+    )
 
 
 def _edges(inputs: PageInputs, flag: Flag) -> tuple[tuple, tuple]:
@@ -190,11 +205,11 @@ def _beside(inputs: PageInputs, shot: Shot, note: str, edge: tuple = ()) -> Show
     return Shown(picture, ", ".join(place) or name, note, edge=edge, said=said)
 
 
-def _closest(inputs: PageInputs) -> tuple[str, str, str]:
-    """Return the most alike pair not named as two pictures, their legend, and the pair in words."""
+def _closest(inputs: PageInputs) -> tuple[str, str]:
+    """Return the most alike pair not named as one figure, and the pair in words."""
     flag = closest_pair(inputs)
     if flag is None:
-        return "", "", ""
+        return "", ""
     spots = flag.spots
     value = say(
         "closest_value", matched=spots["matched"], shared=spots["shared"], limit=spots["needed"]
@@ -203,7 +218,7 @@ def _closest(inputs: PageInputs) -> tuple[str, str, str]:
     items = [_beside(inputs, shot, note) for shot, note in shots]
     title = say("closest") + say("twice_compared", channels=flag.channel)
     told = note_html(f"{title}: {', '.join(flag.images)}. {value}.")
-    return gallery(items, "two"), pictures_legend(title, items, say("closest_how")), told
+    return pictures_figure([items], pictures_legend(title, items, say("closest_how")), True), told
 
 
 def twice_part(inputs: PageInputs, figures: Figures) -> Part:
@@ -213,22 +228,23 @@ def twice_part(inputs: PageInputs, figures: Figures) -> Part:
         for flag, score, pair in twice_shots(inputs)
         for shot, said, edge in zip(pair, (score, ""), _edges(inputs, flag), strict=True)
     ]  # fmt: skip
-    checks, pairs = image_checks(inputs), pairs_compared(inputs)
-    compared = (say("compared", n=pairs),) if pairs else ()
+    checks, number = image_checks(inputs), pairs_compared(inputs)
+    compared = (say("compared", n=number),) if number else ()
     details = note_html(beside_text(checks.same_field)) if checks.same_field.checked else ""
     if not items:
-        figure, legend, told = _closest(inputs)
-        return Part(compared, figure, legend, told + details)
+        figure, told = _closest(inputs)
+        return Part(compared, figure, "", told + details)
     every = sum(len(r.flags) for r in (checks.same_file, checks.same_pixels, checks.same_field))
     how = say("twice_how") + (say("twice_edge") if any(i.edge for i in items) else "")
     title = say("twice", n=len(items) // 2)
     seen = {flag.channel for flag, *_ in twice_shots(inputs) if flag.spots and flag.channel}
     title += say("twice_compared", channels=listed(sorted(seen))) if seen else ""
-    figure = gallery(items, "two")
+    pairs = [items[i : i + 2] for i in range(0, len(items), 2)]
+    figure = pictures_figure(pairs, pictures_legend(title, items, how), True)
     if len(items) < 2 * every:
         rest = [" = ".join(flag.images) for flag in twice_flags(inputs)[len(items) // 2 :]]
         figure += names_more(say("twice_some", shown=len(items) // 2, total=every), rest)
-    return Part(compared, figure, pictures_legend(title, items, how), details)
+    return Part(compared, figure, "", details)
 
 
 __all__ = ["bright_part", "focus_part", "twice_part", "unlike_part"]

@@ -24,10 +24,10 @@ from statistics import median
 
 import numpy as np
 from morphobricks_normalization.issues import WARNING, Issue
-from morphobricks_normalization.normalization import NORMAL_CONSISTENCY
 from morphobricks_normalization.summaries import ImageSummary
 
 from .image_check_limits import UNLIKE_FEWEST, UNLIKE_LIMIT
+from .image_qc_moments import robust_spread
 from .image_qc_table import QcRow
 from .intensity import UNLIKE, IntensityReport
 from .validation import told
@@ -150,16 +150,11 @@ def _spreads(summaries: Sequence[ImageSummary], table: np.ndarray) -> np.ndarray
         if len(members) >= UNLIKE_FEWEST:
             apart[members] = _from_others(table[members])
     repeats = _groups(s.biological_repeat for s in summaries)
-    each = np.stack([_robust(apart[members]) for members in repeats])
+    each = np.stack([robust_spread(apart[members]) for members in repeats])
     usual, least = np.nanmedian(each, axis=0), np.array(list(LEAST.values()))
     for members, own in zip(repeats, each, strict=True):
         apart[members] /= np.maximum(np.fmax(own, usual), least)
     return apart
-
-
-def _robust(values: np.ndarray) -> np.ndarray:
-    """Return the robust spread of each column: the median distance from its middle, scaled."""
-    return NORMAL_CONSISTENCY * np.nanmedian(np.abs(values - np.nanmedian(values, 0)), axis=0)
 
 
 def unlike_values(summaries: Iterable[ImageSummary], rows: Iterable[QcRow]) -> dict[str, Unlike]:

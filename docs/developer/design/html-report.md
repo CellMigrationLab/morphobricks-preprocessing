@@ -79,8 +79,10 @@ found. Images without a value are counted under it. `report_page_number_map.numb
 in shaded squares (the darkest corners, `report_page_unlike`).
 
 **Images a check names** are drawn by one function (`report_page_pair.pair_figure`): the first beside a
-typical one of its repeat, then up to 10 others. The pictures of one channel share the grey range of
-a typical one. Under a small picture stand the file and what stands out; enlarged, all of it.
+typical one of its repeat, then up to 10 others. Images compared with the same typical one stand in
+one box with it, and the whole is one figure with one row of links to save it. The pictures of one
+channel share the intensity display range of a typical one. Under a small picture stand the file and
+what stands out; enlarged, all of it.
 
 ### 3a. What the page says first (report audit of 15 December 2026, step 1)
 

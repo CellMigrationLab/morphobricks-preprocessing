@@ -114,7 +114,7 @@ def test_a_check_that_no_stack_had_is_never_said_to_be_fine(two_stacks):
 def test_both_pictures_are_shown_with_their_labels_and_nearest_masked_plane(two_stacks):
     _, page = two_stacks
     shown = section(page, "stacks")
-    assert page.count(IMAGE) == 6 and shown.count("grey range ") == 4
+    assert page.count(IMAGE) == 6 and len(re.findall(r"· intensity display range \d", shown)) == 4
     assert "Slice 4 of 5, channel ch1: the slice nearest the middle (slice 3)" in shown
     assert shown.count("not a result, not used by any step") == 2
     assert "Masks are drawn in colour on the slice, not on the maximum projection" in shown
@@ -133,8 +133,10 @@ def test_the_mask_step_keeps_the_pictures(two_stacks, tmp_path):
     assert "written by the mask step" in after
     images = re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", page)
     assert re.findall(rf"{IMAGE}[A-Za-z0-9+/=]+", after) == images
-    ranges = re.findall(r"grey range [^·]+", text(page))
-    assert len(ranges) == 6 and re.findall(r"grey range [^·]+", text(after)) == ranges
+    ranges = re.findall(r"· intensity display range [^·]+", text(page))
+    assert (
+        len(ranges) == 6 and re.findall(r"· intensity display range [^·]+", text(after)) == ranges
+    )
     assert "(2 of 2 mask files)" in text(after)
     (out / "report.html").unlink()
     check_masks(out)
@@ -339,7 +341,7 @@ def test_a_picture_with_a_refused_mask_is_not_kept_and_a_foreign_page_is_not_use
     page += "".join(picture_html(Shown(p, "x")) for p in made.pictures.values())
     kept = pictures.kept_pictures(asked, page)
     assert kept.stacks == made.stacks
-    assert page.count("grey range 3 to 50,730") == 2
+    assert page.count("intensity display range 3 to 50,730") == 2
     assert [(p.low, p.high) for p in kept.pictures.values()] == [(3.0, 50730.0)] * 2
     older = re.sub(r', ?"limits": ?\[[^]]*\]', "", page)  # a page of v0.11.3 lists no range
     assert older != page

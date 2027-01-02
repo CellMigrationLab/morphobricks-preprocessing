@@ -36,11 +36,6 @@ home = "morphobricks_preprocessing.image_qc_moments"
 what = "image QC: moments and co-moments"
 
 [[math]]
-name = "unlike_values"
-home = "morphobricks_preprocessing.image_unlike"
-what = "images unlike the others: robust spread (median absolute deviation) and distance of an image"
-
-[[math]]
 name = "BlockSums"
 home = "morphobricks_preprocessing.image_qc_sums"
 what = "image QC: banded sums"
@@ -258,7 +253,6 @@ extra = []
 "morphobricks_preprocessing.image_qc" = ["*"]
 "morphobricks_preprocessing.image_qc_moments" = ["*"]
 "morphobricks_preprocessing.image_qc_sums" = ["*"]
-"morphobricks_preprocessing.image_unlike" = ["median of absolute deviations"]
 "morphobricks_preprocessing.he_tissue_rule" = ["*"]
 "morphobricks_preprocessing.projection" = ["*"]
 "morphobricks_preprocessing.masks.binary" = ["*"]

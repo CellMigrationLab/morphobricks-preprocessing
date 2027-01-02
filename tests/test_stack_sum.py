@@ -109,7 +109,7 @@ def test_named_z_stacks_are_shown_beside_a_typical_one_and_read_once(tmp_path, m
     assert codes(out)["same_field_twice"]["images"] == [names[0], names[7]]
     (first, typical, *_) = figures(page, "unlike")
     assert first[0] == "Look at this one first" and first[1].startswith("d.ome.tif")
-    assert typical[0] == "A typical one of the same repeat"
+    assert typical[0].startswith("A typical one of the same repeat")
     twice = figures(page, "twice")
     assert [name.split(" ")[0] for _, name, _ in twice] == ["a.ome.tif", "h.ome.tif"]
     for key in ("unlike", "twice"):

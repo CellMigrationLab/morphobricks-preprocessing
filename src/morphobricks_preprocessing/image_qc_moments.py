@@ -3,12 +3,16 @@
 A count, means and centred sums of squares and products, made from the plane's sums about an
 offset (:meth:`Moments.of_sums`, :meth:`CoMoments.of_sums`). :mod:`.image_qc` adds the sums of a
 plane's blocks first and makes the moments once, so they do not depend on the blocks.
+:func:`robust_spread` is the spread of the metrics of several images (:mod:`.image_unlike`).
 """
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+
+import numpy as np
+from morphobricks_normalization.normalization import NORMAL_CONSISTENCY
 
 
 @dataclass(frozen=True)
@@ -70,3 +74,8 @@ class CoMoments:
         if self.n == 0 or self.caa <= 0.0 or self.cbb <= 0.0:
             return None
         return max(-1.0, min(1.0, self.cab / math.sqrt(self.caa * self.cbb)))
+
+
+def robust_spread(values: np.ndarray) -> np.ndarray:
+    """Return the median absolute deviation of each column, as a normal curve's SD; NaN left out."""
+    return NORMAL_CONSISTENCY * np.nanmedian(np.abs(values - np.nanmedian(values, 0)), axis=0)

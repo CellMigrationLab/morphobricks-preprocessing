@@ -24,15 +24,15 @@ Merged image field_05.tif · intensity display range set for each channel
 
 DNA50 µm
 
-DNA field_05.tif · grey range 659 to 20,741
+DNA field_05.tif · intensity display range 659 to 20,741
 
 AGP50 µm
 
-AGP field_05.tif · grey range 1,843 to 17,912
+AGP field_05.tif · intensity display range 1,843 to 17,912
 
 Mito50 µm
 
-Mito field_05.tif · grey range 1,270 to 8,398
+Mito field_05.tif · intensity display range 1,270 to 8,398
 
 **Legend: Representative image of the DMSO condition**
 
@@ -182,15 +182,15 @@ CYX | CYX | header | 1 | 12
 
 DNA50 µm
 
-DNA field_01.tif · grey range 379 to 21,198
+DNA field_01.tif · intensity display range 379 to 21,198
 
 AGP50 µm
 
-AGP field_01.tif · grey range 700 to 14,764
+AGP field_01.tif · intensity display range 700 to 14,764
 
 Mito50 µm
 
-Mito field_01.tif · grey range 1,132 to 13,452
+Mito field_01.tif · intensity display range 1,132 to 13,452
 
 **Legend: Representative image of the FK-866 condition**
 
@@ -394,15 +394,15 @@ Mito intensity in each biological repeat. Points show individual images (median 
 
 Mito50 µm
 
-repeat_01 field_04.tif · grey range 656 to 13,452
+repeat_01 field_04.tif · intensity display range 656 to 13,452
 
 Mito50 µm
 
-repeat_02 field_05.tif · grey range 656 to 13,452
+repeat_02 field_05.tif · intensity display range 656 to 13,452
 
 Mito50 µm
 
-repeat_03 field_01.tif · grey range 656 to 13,452
+repeat_03 field_01.tif · intensity display range 656 to 13,452
 
 **Legend: FK-866 in each repeat**
 
@@ -934,11 +934,11 @@ Saturated pixels of each image. Each dot represents one field of view (pixels at
 
 Mito50 µm
 
-Look at this one first field_07.tif · saturated, in blue: 9.3 % of the signal · grey range 1,262 to 8,815
+Look at this one first field_07.tif · saturated, in blue: 9.3 % of the signal · intensity display range 1,262 to 8,815
 
 Mito50 µm
 
-A typical one of the same repeat field_05.tif · FK-866, repeat_02 · grey range 1,262 to 8,815
+A typical one of the same repeat field_05.tif · FK-866, repeat_02 · intensity display range 1,262 to 8,815
 
 **Legend: Images with a signal that is cut off**
 
@@ -1048,11 +1048,11 @@ Entropy | entropy | Shannon entropy of the histogram regrouped into 64 bins over
 
 AGP50 µm
 
-DMSO, repeat_02, I15 field_06.tif · 4 of 15 bright spots meet; named from 12 · grey range 700 to 17,950
+DMSO, repeat_02, I15 field_06.tif · 4 of 15 bright spots meet; named from 12 · intensity display range 700 to 17,950
 
 AGP50 µm
 
-FK-866, repeat_03, D19 field_01.tif · grey range 700 to 17,950
+FK-866, repeat_03, D19 field_01.tif · intensity display range 700 to 17,950
 
 **Legend: The two most alike images, not named, compared in AGP**
 
@@ -1082,11 +1082,11 @@ How the same field is looked for: images of one pixel size are compared by their
 
 AGP20 µm
 
-DMSO field_01.tif · Cells on AGP · grey range 1,676 to 20,497
+DMSO field_01.tif · Cells on AGP · intensity display range 1,676 to 20,497
 
 AGP20 µm
 
-FK-866 field_04.tif · Cells on AGP · grey range 1,185 to 11,334
+FK-866 field_04.tif · Cells on AGP · intensity display range 1,185 to 11,334
 
 **Legend: Segmentation of Cells in one image of each condition**
 
@@ -1108,15 +1108,15 @@ Shown on AGP; yellow lines. Inside and outside the outlines differ little in eve
 
 AGP20 µm
 
-DMSO field_06.tif · Cells on AGP · the image these outlines follow least · grey range 1,360 to 13,565
+DMSO field_06.tif · Cells on AGP · the image these outlines follow least · intensity display range 1,360 to 13,565
 
 AGP20 µm
 
-DMSO field_05.tif · Cells on AGP · grey range 2,413 to 18,589
+DMSO field_05.tif · Cells on AGP · intensity display range 2,413 to 18,589
 
 AGP20 µm
 
-FK-866 field_05.tif · Cells on AGP · grey range 1,334 to 15,220
+FK-866 field_05.tif · Cells on AGP · intensity display range 1,334 to 15,220
 
 Nuclei
 
@@ -1124,15 +1124,15 @@ Shown on DNA, where inside and outside the outlines differ most; light blue line
 
 DNA20 µm
 
-FK-866 field_03.tif · Nuclei on DNA · the image these outlines follow least · grey range 866 to 44,914
+FK-866 field_03.tif · Nuclei on DNA · the image these outlines follow least · intensity display range 866 to 44,914
 
 DNA20 µm
 
-DMSO field_05.tif · Nuclei on DNA · grey range 883 to 20,913
+DMSO field_05.tif · Nuclei on DNA · intensity display range 883 to 20,913
 
 DNA20 µm
 
-FK-866 field_05.tif · Nuclei on DNA · grey range 788 to 24,799
+FK-866 field_05.tif · Nuclei on DNA · intensity display range 788 to 24,799
 
 Objects are shown on the middle of the image, or around the nearest one where the middle holds no whole one; regions on the whole image. Each picture has its own display range.
 

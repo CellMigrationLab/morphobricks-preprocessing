@@ -223,7 +223,11 @@ def _profiles(assessed: Sequence[Mapping], kind: str) -> str:
             left = len(mine) - len(drawn)
             note = note_html(say("no_picture", n=left)) if left else ""
             body = f'{_key(drawn[0]["picture"])}<div class="pictures profiles">{pictures}</div>'
-            panels.append((channel, body + note + _legend(drawn, each, kind)))
+            corners = zip(each, map(corner_values, drawn), strict=True)
+            rows = [(name, c, value) for name, of in corners for c, value in of.items()]
+            data = csv_text([say("profile_csv"), *rows])
+            figure = figure_html(body + note, _legend(drawn, each, kind), data=data)
+            panels.append((channel, figure))
     if not panels:
         return note_html(NO_ROOM)
     return tabs_html("light-channel", panels, "Channels", warned)
@@ -316,7 +320,7 @@ def _picture(entry: Mapping, name: str) -> str:
     return (
         '<figure class="shown"><span class="view light">'
         f'<img src="data:image/png;base64,{esc(picture["png"])}" alt="{esc(caption)}">'
-        f"{corners}</span><figcaption>{esc(caption)}</figcaption></figure>"
+        f"{corners}</span><figcaption><strong>{esc(caption)}</strong></figcaption></figure>"
     )
 
 

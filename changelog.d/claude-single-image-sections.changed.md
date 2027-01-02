@@ -15,3 +15,6 @@
   one channel), and the report shows them side by side on one grey scale, with a map of the darkest
   corners. Groups kept from an earlier run have no new picture: for these, run preprocessing again with
   all images read (a new output folder, or `--mode full`).
+- The report: an image that a check names stands in one box with the typical image it is compared
+  with, and the pictures of a check are one figure to save (before: one file for each picture). To see
+  it, run preprocessing again: no image is read again when its files have not changed.

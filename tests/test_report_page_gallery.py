@@ -42,11 +42,14 @@ def test_a_picture_names_its_channels_and_its_grey_range():
     one = Picture(Shot("k", "a.tif", ("D<NA",)), png=b"x", low=12.0, high=3400.5)
     shown = picture_html(Shown(one, "a"))
     assert '<span class="channel">D&lt;NA</span>' in shown
-    assert "grey range 12 to 3,400" in shown
+    assert "intensity display range 12 to 3,400" in shown
     wide = picture_html(Shown(replace(one, low=6621.0, high=50730.0), "a"))
-    assert "grey range 6,621 to 50,730" in wide  # the page's own number(), no exponent
+    assert "intensity display range 6,621 to 50,730" in wide  # the page's own number(), no exponent
     colour = picture_html(Shown(Picture(Shot("k", "a.tif", ("DNA", "ACTIN", "ER")), png=b"x"), "a"))
-    assert "cyan: DNA · magenta: ACTIN · yellow: ER" in colour and "grey range" not in colour
+    assert (
+        "cyan: DNA · magenta: ACTIN · yellow: ER" in colour
+        and "range set for each channel" in colour
+    )
     slide = picture_html(Shown(Picture(Shot("k", "a.tif", ("R", "G", "B")), png=b"x"), "a"))
     assert '<span class="channel">colour image</span>' in slide
     assert "intensity display range set for each channel" in slide
@@ -190,15 +193,21 @@ def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_ch
     }
     made = {s.key: Picture(s, png=b"x", low=1.0, high=9.0) for s in planned}
     said = [(flag, f"{flag.channel}: score") for flag in flags]
-    figure, legend = pair_figure(
+    figure = legend = pair_figure(
         SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=()), run_report={}),
         "unlike",
         said,
     )
     assert figure.count("<strong>A typical one") == 2
+    boxes = figure.split('<div class="unit')[2:]  # after the box of them all: one for each channel
+    assert [re.findall(r"<strong>A typical one of the same repeat (.*?)</strong>", box) for box in boxes] == [
+        ["(numbers 1, 3)"],
+        ["(numbers 2, 4)"],
+    ]
+    assert figure.count('class="tools"') == 1  # one row of links for the whole figure
     assert "Pictures of one channel share one display range" in legend and "1 to 9 for" in legend
     made["unlike-1"] = replace(made["unlike-1"], low=2.0)  # a page of an earlier run: not one range
-    _, other = pair_figure(
+    other = pair_figure(
         SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=()), run_report={}),
         "unlike",
         said,
@@ -206,7 +215,7 @@ def test_the_images_a_check_names_share_the_range_of_the_typical_one_of_their_ch
     assert "share one display range" not in other and "has its own display range" in other
     for key in ("unlike-1", "unlike-typical-1", "unlike-3"):  # one range for each channel
         made[key] = replace(made[key], low=5.0)
-    _, both = pair_figure(
+    both = pair_figure(
         SimpleNamespace(pictures=made, manifest=SimpleNamespace(files=()), run_report={}),
         "unlike",
         said,
@@ -245,7 +254,7 @@ def test_each_named_image_stands_beside_a_typical_one_of_its_own_repeat():
         repeat=lambda _, folder: folder,
         place=lambda labels: labels,
     )
-    figure, _ = pair_figure(page, "unlike", [(flag, "") for flag in flags])
+    figure = pair_figure(page, "unlike", [(flag, "") for flag in flags])
     captions = [c for c in re.findall("<figcaption>(.*?)</figcaption>", figure) if "typical" in c]
     assert [("good_r1.tif" in c, "A, r1" in c) for c in captions] == [(True, True), (False, False)]
     assert "good_r2.tif" in captions[1] and "A, r2" in captions[1]

@@ -556,6 +556,8 @@ All pixels of each repeat are taken together, over all its images and planes, so
 
 - Not assessed: whether the signal is too weak.
 
+No plot for colour images: empty glass is at or near the highest value, so a share of saturated pixels says nothing about the stain.
+
 This assumes: a signal is cut off only at 0 and at the highest value the files or the camera can hold.
 
 **Details**

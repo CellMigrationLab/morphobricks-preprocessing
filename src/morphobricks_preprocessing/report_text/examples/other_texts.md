@@ -390,7 +390,6 @@ What each section on single images shows.
 - `of_projection`: The images are projections: this holds for the projection only. A mean or a sum hides pixels that were cut off in the Z-stack.
 - `both_ends`: Pixels are cut off at both ends: the contrast may have been stretched when the files were saved. Look for the original files.
 - `most_saturated`: The most saturated image
-- `most_unusual`: The most unusual image
 - `twice_some`: [shown] of 3 pairs shown; the names of the others
 - `one_channel`: Less sharp in one channel only
 
@@ -902,12 +901,10 @@ The words in and under the plots: images, films, repeats and the map.
 
 The map of the most unusual images against the ten measures they were compared by.
 
-- `columns.2`: share above threshold
-- `columns.3`: two-class separation
-- `columns.6`: corr. 4 px
-- `columns.7`: corr. 16 px
 - `more`: The [shown] most unusual of 3 named images are shown; the CSV file has every image.
 - `figure`: **Measures of the most unusual [ones].** Each row is one [one], in its most unusual channel, with its distance from the other [ones] of the same condition and biological repeat. Numbers indicate the difference of each measure from the median of the other [ones], in robust standard deviations. Blue, lower; red, higher; the shade changes at 3, 3 and 3.
+- `measures.otsu_separation`: stain apart from background
+- `measures.entropy`: intensity variety
 
 ## unread.toml
 

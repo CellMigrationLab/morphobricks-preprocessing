@@ -52,4 +52,5 @@ corner_figure = """
 **Intensity of the darkest corner relative to the centre.** Each square is one channel in one biological repeat:
 the median of its {ones}, each divided by its own median intensity. Shades of blue, darker corners; framed,
 darker than the limit of the check."""
+profile_csv = ["biological repeat", "corner", "corner / centre"]
 corner_csv = ["channel", "biological repeat", "images", "darkest corner / centre"]

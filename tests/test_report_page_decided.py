@@ -7,14 +7,15 @@ from dataclasses import replace
 import pytest
 
 from morphobricks_preprocessing.image_groups import most_unusual, unlike_judged
-from morphobricks_preprocessing.image_unlike import Unlike
+from morphobricks_preprocessing.image_type import RGB
+from morphobricks_preprocessing.image_unlike import MEASURES, Unlike
 from morphobricks_preprocessing.report_page_decided import Decided, decided_plot
-from morphobricks_preprocessing.report_page_images import twice_part, unlike_part
+from morphobricks_preprocessing.report_page_images import bright_part, twice_part, unlike_part
 from morphobricks_preprocessing.report_page_number_map import Square, number_map
 from morphobricks_preprocessing.report_page_plots import Figures
 from morphobricks_preprocessing.report_page_saturation import deciding_shares, range_table
 from morphobricks_preprocessing.report_page_source import recorded_page_inputs
-from morphobricks_preprocessing.report_page_unlike import unlike_map
+from morphobricks_preprocessing.report_page_unlike import SHARED, say, unlike_map
 from morphobricks_preprocessing.testing import make_clean_run
 
 
@@ -87,6 +88,25 @@ def test_an_image_without_a_saturated_pixel_has_the_value_0(inputs):
     (signal, values, limit), (whole, *_) = deciding_shares(inputs)
     assert (signal, whole, limit) == ("signal", "whole", pytest.approx(5))
     assert values.keys() == set(paths(inputs)) and not any(v.named for v in values.values())
+
+
+def test_the_section_says_what_is_compared_and_how_many_are_named(inputs):
+    compared = unlike_part(unlike(inputs, [3.5, 0.9, 2.8]), figures()).answer[:3]
+    assert "other images of its condition and biological repeat" in compared[0]
+    assert "above 2.5 times" in compared[1] and "2 of the 3 images" in compared[1]
+    assert "in C0 (3.5 times" in compared[2]
+    assert not any(unlike_part(unlike(inputs, []), figures()).answer)
+
+
+def test_every_measure_has_one_name():
+    assert set(MEASURES) == {*SHARED, *say("measures")}
+    assert not {*SHARED} & {*say("measures")}
+
+
+def test_colour_images_say_why_they_have_no_plot_of_saturated_pixels(inputs):
+    slides = replace(inputs, manifest=replace(inputs.manifest, image_type=RGB))
+    assert "No plot for colour images" in bright_part(slides, figures()).figure
+    assert "No plot for colour images" not in bright_part(inputs, figures()).figure
 
 
 def test_the_range_each_channel_uses_is_shown(inputs):
