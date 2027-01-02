@@ -32,7 +32,7 @@ Maximum projection stack_5.ome.tif · Tubulin · grey range 191 to 1,619 · Maxi
 
 How to read this
 
-The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition; an image that a check names is shown only when there is no other. It is from biological repeat day3. Each picture has its own display range, so intensities cannot be compared by eye between them.
+The image shown is the one whose quality measures, in all its channels, lie nearest to the median of its condition. An image named by a check of the image itself is shown only when there is no other; checks of masks, tissue and repeated slices do not count here. It is from biological repeat day3. Each picture has its own display range, so intensities cannot be compared by eye between them.
 
 For a figure legend
 
